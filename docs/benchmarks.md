@@ -53,11 +53,15 @@ with HTTP 400 `model_not_found` ("not supported when using Codex with a ChatGPT 
 listed `gpt-6.1-sol` in the benchmark, and `gpt-6.3-sol` in a one-word check with the Codex CLI.
 So no Sol trial ran.
 
-In the benchmark run this showed up as three "fail" outcomes of about 6 seconds each: Codex
+In the run recorded above this showed up as three "fail" outcomes of about 6 seconds each: Codex
 returned the provider's error as the text of its reply, the runtime found no result block, asked
 again up to its limit, and then ran the checks on an unchanged worktree. Those three rows say
-nothing about the model and are reported here as not run. `gpt-5.6-luna` through the same
-adapter is included instead, so that the Codex adapter is represented.
+nothing about the model and are reported here as not run. The runtime now reports them that way
+itself: a trial that made no tool call, returned no result block and changed nothing, whose
+turns carried the provider's error, is an error of the configuration that did not run, kept out
+of the pass rates, and `ofs bench` exits 1 (see [`measure.md`](measure.md), "A configuration
+that could not run"). `gpt-5.6-luna` through the same adapter is included instead, so that the
+Codex adapter is represented.
 
 ## How to read the numbers
 

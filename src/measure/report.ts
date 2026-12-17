@@ -11,7 +11,8 @@ import type { FinalRepoState } from './trial-workspace.js';
  * - `pass` / `fail`: the task's code checks (exit codes) decided.
  * - `judge-only`: the task has no code checks; only the (unvalidated) judge verdict exists.
  * - `needs_human`: a gate opened that the task file has no scripted answer for.
- * - `error`: the trial could not be set up or the run broke (driver error, ...).
+ * - `error`: the trial could not be set up, the run broke (driver error, ...), or the agent
+ *   measured nothing because the provider or the configuration refused (`ran` is false then).
  * - `not-run`: the combination was filtered out.
  */
 export type TrialOutcome = 'pass' | 'fail' | 'judge-only' | 'needs_human' | 'error' | 'not-run';
@@ -40,6 +41,22 @@ export interface JudgeResult {
   usage?: UsageTotals;
 }
 
+/** What the agent's turns of a trial did; the evidence behind "the configuration did not run". */
+export interface TrialWork {
+  /** Agent turns (judge turns excluded). */
+  turns: number;
+  /** Tool calls the adapter reported over those turns. */
+  toolCalls: number;
+  /** True when a turn ended with a readable `ofs-result` block. */
+  result: boolean;
+  /** True when a repository of the workspace changed. */
+  changed: boolean;
+  /** The adapter's error signals, one per turn that carried one (a stop reason, an error reply). */
+  signals: string[];
+  /** Mean duration of the agent turns in ms. */
+  meanTurnMs?: number;
+}
+
 export interface UsageTotals {
   inputTokens?: number;
   outputTokens?: number;
@@ -54,8 +71,10 @@ export interface TrialRecord {
   outcome: TrialOutcome;
   /** Why the outcome is what it is (setup error, failed checks, open gate, filter, ...). */
   reason?: string;
-  /** False when nothing ran (setup error, filtered). */
+  /** False when nothing was measured (setup error, filtered, a configuration that could not run). */
   ran: boolean;
+  /** What the agent's turns did, for a trial whose run finished (completed or failed). */
+  work?: TrialWork;
   /** The trial's task id in the benchmark store. */
   taskId?: string;
   /** The task status the run ended with. */
@@ -86,6 +105,8 @@ export interface ConfigurationSummary {
   needsHuman: number;
   error: number;
   notRun: number;
+  /** Set when no trial of this configuration ran and at least one was an error: why it did not run. */
+  notRunReason?: string;
   /** pass / (pass + fail): trials decided by code checks only. Null when none was. */
   codePassRate: number | null;
   /** Judge verdicts: passed of judged. Unvalidated. */
@@ -126,6 +147,9 @@ export function summarize(configurations: BenchReport['configurations'], trials:
     const durations = ran.map((t) => t.durationMs).filter((d): d is number => d !== undefined);
     const tokenTrials = ran.filter((t) => t.usage.inputTokens !== undefined || t.usage.outputTokens !== undefined);
     const costTrials = ran.filter((t) => t.usage.costUsd !== undefined);
+    const errors = mine.filter((t) => t.outcome === 'error');
+    // Nothing of this configuration ran, and it was not only the filters: say why, once.
+    const notRunReason = ran.length === 0 && errors.length > 0 ? (errors[0]?.reason ?? 'the trials ended with an error') : undefined;
     return {
       configuration: c.name,
       overrides: c.overrides,
@@ -137,6 +161,7 @@ export function summarize(configurations: BenchReport['configurations'], trials:
       needsHuman: count('needs_human'),
       error: count('error'),
       notRun: count('not-run'),
+      ...(notRunReason !== undefined ? { notRunReason } : {}),
       codePassRate: pass + fail === 0 ? null : pass / (pass + fail),
       judge: { passed: judgePassed, judged: judged.length, rate: judged.length === 0 ? null : judgePassed / judged.length, validated: false },
       meanDurationMs: durations.length === 0 ? null : durations.reduce((a, b) => a + b, 0) / durations.length,
@@ -242,8 +267,13 @@ export function renderMarkdown(report: BenchReport): string {
       .filter(Boolean)
       .join(', ');
     lines.push(
-      `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? ' unvalidated' : ''} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || '-'} |`,
+      `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${s.notRunReason !== undefined ? 'not run' : ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? ' unvalidated' : ''} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || '-'} |`,
     );
+  }
+  const notRun = report.summary.filter((s) => s.notRunReason !== undefined);
+  if (notRun.length > 0) {
+    lines.push('');
+    for (const s of notRun) lines.push(`Not run: \`${cell(s.configuration)}\` — ${cell(s.notRunReason as string)}. Its rows below are not failures of the tasks.`);
   }
   lines.push('', '## Tasks', '');
   for (const task of report.tasks) {

@@ -294,8 +294,9 @@ Try it with [`examples/review-factory`](examples/review-factory). Details:
   (`ofs score agreement`).
 - **Benchmarks** (`ofs bench`) run each configuration (for example two models) on tasks pinned to
   commit SHAs, each trial in a clean worktree. The outcome comes from check commands; the judge's
-  opinion is reported separately. [`examples/bench`](examples/bench) is a small reproducible
-  fixture.
+  opinion is reported separately. A configuration the provider refused (an unusable model id, for
+  example) is reported as not run with the reason instead of as failed tasks.
+  [`examples/bench`](examples/bench) is a small reproducible fixture.
 
 Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model
 combinations is in [`docs/benchmarks.md`](docs/benchmarks.md).

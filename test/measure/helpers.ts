@@ -101,6 +101,19 @@ export function taskOf(turn: TurnRequest): string | undefined {
   return Object.keys(FIXES).find((slug) => turn.prompt.includes(`tasks/${slug}/`));
 }
 
+/**
+ * `taskOf` for a whole conversation: a re-ask carries the retry text, not the task folder, so the
+ * task of the conversation's first turn answers for every later turn of it.
+ */
+export function taskMemory(): (turn: TurnRequest) => string | undefined {
+  const seen = new Map<string, string>();
+  return (turn) => {
+    const slug = taskOf(turn);
+    if (slug !== undefined) seen.set(turn.sessionKey, slug);
+    return seen.get(turn.sessionKey);
+  };
+}
+
 /** A stage reply that claims success, with or without fixing the code. */
 export function claim(turn: TurnRequest, fix: boolean): FakeReply {
   const slug = taskOf(turn);

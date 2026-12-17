@@ -278,6 +278,10 @@ worktree at the task's pinned commits. The outcome comes from the task's check c
 judge's verdict is reported separately. Prints a comparison of the configurations and stores it.
 Benchmark trials never appear in `ofs tasks` or `ofs inbox`.
 
+A configuration that could not run — the provider or the configuration refused every turn, so
+nothing was measured — is reported as not run with the reason, kept out of the pass rates, named
+on stderr, and makes the command exit 1. See [`measure.md`](measure.md).
+
 `ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
 
 ### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`

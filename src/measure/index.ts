@@ -7,6 +7,7 @@ export * from './benchmarks.js';
 export * from './deps.js';
 export * from './evidence.js';
 export * from './judge.js';
+export * from './no-work.js';
 export * from './paths.js';
 export * from './report.js';
 export * from './score.js';

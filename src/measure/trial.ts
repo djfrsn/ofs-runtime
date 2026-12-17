@@ -6,9 +6,10 @@ import { Executor, type RunOutcome } from '../exec/executor.js';
 import { answerGate, type GateAnswerInput } from '../exec/gates.js';
 import { cancelTask, rootRunId } from '../exec/interventions.js';
 import { shortId } from '../exec/ids.js';
-import type { GateRecord, Store } from '../exec/store.js';
+import type { GateRecord, Store, TaskRecord } from '../exec/store.js';
 import { clip } from './evidence.js';
 import { judgePrompt, judgeUsage, recordJudgement, runJudge } from './judge.js';
+import { providerError, recordNotRun, trialWork } from './no-work.js';
 import type { CheckResult, JudgeResult, TrialRecord, UsageTotals } from './report.js';
 import { judgeWorker, type ScorerLabel } from './scorers.js';
 import type { BenchSuite, BenchTask, GateScript } from './suite.js';
@@ -162,16 +163,15 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
 
   const finished = final !== undefined && (final.status === 'completed' || final.status === 'failed');
   if (finished && record.outcome !== 'needs_human') {
-    record.checks = await runChecks(ctx, workspace, created.id);
-    if (task.checks.length === 0) {
-      record.outcome = 'judge-only';
+    record.work = trialWork(store.turns(created.id), record.repos, record.durationMs);
+    const refused = providerError(record.work);
+    if (refused !== undefined) {
+      // Nothing was measured: an error of the configuration, not a failed attempt of the task.
+      // There is nothing for the checks or the judge to read either.
+      recordNotRun(record, refused);
     } else {
-      const failed = record.checks.filter((c) => !c.passed);
-      record.outcome = failed.length === 0 ? 'pass' : 'fail';
-      if (failed.length > 0) record.reason = `failed checks: ${failed.map((c) => c.name).join(', ')}`;
+      await checkAndJudge(ctx, workspace, created.id, record, final);
     }
-    if (final.status === 'failed') record.errors.push(`run failed: ${final.failureReason ?? ''}`);
-    record.judge = await judge(ctx, workspace, created.id, record, final.result ?? null);
   } else if (record.outcome === 'needs_human' || record.outcome === 'error') {
     record.judge.notRun = `the run ended as ${record.outcome}`;
   }
@@ -186,6 +186,21 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
     ...(record.reason !== undefined ? { reason: record.reason } : {}),
   });
   store.append(created.id, [ended], { runId: rootRunId(created.id) });
+}
+
+/** The outcome of a trial that did work: the task's checks in the workspace, then the judge. */
+async function checkAndJudge(ctx: TrialContext, workspace: TrialWorkspace, taskId: string, record: TrialRecord, final: TaskRecord): Promise<void> {
+  const { task } = ctx;
+  record.checks = await runChecks(ctx, workspace, taskId);
+  if (task.checks.length === 0) {
+    record.outcome = 'judge-only';
+  } else {
+    const failed = record.checks.filter((c) => !c.passed);
+    record.outcome = failed.length === 0 ? 'pass' : 'fail';
+    if (failed.length > 0) record.reason = `failed checks: ${failed.map((c) => c.name).join(', ')}`;
+  }
+  if (final.status === 'failed') record.errors.push(`run failed: ${final.failureReason ?? ''}`);
+  record.judge = await judge(ctx, workspace, taskId, record, final.result ?? null);
 }
 
 function collectUsage(store: Store, taskId: string, record: TrialRecord): void {

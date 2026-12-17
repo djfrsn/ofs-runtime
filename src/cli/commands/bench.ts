@@ -22,7 +22,8 @@ const collect = (value: string, all: string[]): string[] => [...all, value];
 function trialLine(t: TrialRecord): string {
   const reason = t.reason ? ` (${t.reason})` : '';
   const judge = t.judge.label ? `, judge ${t.judge.label} (unvalidated)` : '';
-  return `${t.configuration} / ${t.task} #${t.trial}: ${t.outcome}${reason}${judge}\n`;
+  const outcome = t.outcome === 'error' && !t.ran ? 'error, not run' : t.outcome;
+  return `${t.configuration} / ${t.task} #${t.trial}: ${outcome}${reason}${judge}\n`;
 }
 
 function print(io: CliIO, report: BenchReport, opts: { json?: boolean; out?: string }): void {
@@ -101,7 +102,10 @@ export function createBenchCommand(deps: MeasureDeps = notWiredMeasureDeps): Cli
               });
               print(io, report, opts);
               if (files) io.stderr(`report: ${files.markdown}\n`);
-              setExitCode(0);
+              // A configuration that did not run is a run that stopped with an error: exit 1.
+              const notRun = report.summary.filter((s) => s.notRunReason !== undefined);
+              for (const s of notRun) io.stderr(`configuration ${s.configuration} did not run: ${s.notRunReason ?? ''}\n`);
+              setExitCode(notRun.length > 0 ? 1 : 0);
             } finally {
               await judge.close();
               store.close();

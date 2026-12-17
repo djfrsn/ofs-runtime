@@ -3,6 +3,7 @@ import { shortId } from '../exec/ids.js';
 import type { Store } from '../exec/store.js';
 import { DEFAULT_HARNESS_TYPE } from '../resolve/effective.js';
 import { summarize, writeReport, type BenchReport, type TrialRecord } from './report.js';
+import { markNotRun } from './no-work.js';
 import { MeasureError } from './scorers.js';
 import { applyConfiguration, assertStage, loadSuite, workerTargetFactory, type BenchConfiguration } from './suite.js';
 import { runTrial } from './trial.js';
@@ -129,6 +130,8 @@ export async function runBenchmark(options: RunBenchmarkOptions): Promise<BenchR
     }
   }
 
+  // A configuration whose every trial measured nothing did not run: an error of the configuration.
+  markNotRun(records);
   const configurations = suite.configurations.map((c) => ({ name: c.name, overrides: c.overrides, selected: configs.has(c.name) }));
   const report: BenchReport = {
     schemaVersion: 1,

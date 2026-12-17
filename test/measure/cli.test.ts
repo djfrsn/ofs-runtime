@@ -38,7 +38,8 @@ describe('ofs score and ofs bench', () => {
   const home = useTempHome();
   const repo = useFixtureRepo();
 
-  function deps(factory: EffectiveFactory, judgeLabel = 'solid'): { deps: MeasureDeps; selectors: Array<string | undefined>; purposes: string[] } {
+  /** `refused`: configurations whose agent answers with the provider's error instead of working. */
+  function deps(factory: EffectiveFactory, judgeLabel = 'solid', refused: string[] = []): { deps: MeasureDeps; selectors: Array<string | undefined>; purposes: string[] } {
     const selectors: Array<string | undefined> = [];
     const purposes: string[] = [];
     return {
@@ -54,11 +55,11 @@ describe('ofs score and ofs bench', () => {
             checkouts: { [FIXTURE_KEY]: repo.dir },
             createDriver(purpose) {
               purposes.push(purpose.kind === 'judge' ? 'judge' : `trial:${purpose.configuration}`);
-              return new FakeAgent((turn) =>
-                turn.kind === 'judge'
-                  ? { result: { label: turn.worker.id === 'scorer:correctness' ? 'pass' : judgeLabel, reason: 'scripted' } }
-                  : claim(turn, purpose.kind === 'trial' && purpose.configuration === 'sonnet'),
-              );
+              return new FakeAgent((turn) => {
+                if (turn.kind === 'judge') return { result: { label: turn.worker.id === 'scorer:correctness' ? 'pass' : judgeLabel, reason: 'scripted' } };
+                if (purpose.kind === 'trial' && refused.includes(purpose.configuration)) return { raw: '{"error": {"code": "model_not_found"}}' };
+                return claim(turn, purpose.kind === 'trial' && purpose.configuration === 'sonnet');
+              });
             },
             async close() {
               store.close();
@@ -151,5 +152,24 @@ describe('ofs score and ofs bench', () => {
     const bad = await cli(d.deps, ['bench', 'fixture', '--configuration', 'opus']);
     expect(bad.code).toBe(1);
     expect(bad.stderr).toContain('unknown configuration: opus');
+  });
+
+  it('exits 1 and names the configuration that did not run, and keeps its trials out of the pass rate', async () => {
+    const factory = await loadBenchFactory();
+    const d = deps(factory, 'solid', ['haiku']);
+    const ran = await cli(d.deps, ['bench', 'fixture', '--task', 'fix-median', '--json']);
+    expect(ran.code).toBe(1);
+    expect(ran.stderr).toContain('configuration haiku did not run: the agent did no work and the adapter reported an error on every turn');
+    expect(ran.stderr).toContain('haiku / fix-median #1: error, not run (the agent did no work');
+    const report = JSON.parse(ran.stdout) as BenchReport;
+    expect(report.summary.map((s) => [s.configuration, s.ran, s.pass, s.fail, s.error, s.codePassRate])).toEqual([
+      ['haiku', 0, 0, 0, 1, null],
+      ['sonnet', 1, 1, 0, 0, 1],
+    ]);
+    expect(report.summary[0]?.notRunReason).toContain('model_not_found');
+
+    // A run where every configuration ran still exits 0.
+    const fine = await cli(deps(factory).deps, ['bench', 'fixture', '--task', 'fix-median']);
+    expect(fine.code).toBe(0);
   });
 });

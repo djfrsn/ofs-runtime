@@ -15,6 +15,7 @@ marked **Choice**.
 | `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
 | `trial-workspace.ts` | A detached git worktree per trial at the pinned commit |
 | `trial.ts`, `benchmarks.ts` | One trial; `runBenchmark` |
+| `no-work.ts` | A trial or a configuration that measured nothing because the provider refused |
 | `report.ts` | The report (JSON and Markdown) |
 | `paths.ts` | Where measurements live |
 | `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
@@ -148,7 +149,8 @@ each task x N trials (default 1), in order:
 4. **Outcome, in code.** The task's `x-ofs.checks` run in the trial workspace after the run
    (also after a run that failed, since the workspace is what counts). All exit 0: `pass`;
    any other: `fail`. Without checks the outcome is `judge-only`. What the agent claims
-   counts for nothing.
+   counts for nothing. A trial that measured nothing because the provider or the configuration
+   refused is an error that did not run instead (see below); its checks do not decide anything.
 5. **Judge, separately.** The built-in correctness judge (labels `pass` / `fail`) reads the
    task, its `successCriteria`, the check results, the diff against the starting commit, the
    returned result and the agent's last reply. Its model is the suite's
@@ -173,6 +175,54 @@ x-ofs:
       text: Proceed; the migration is reversible.
 ```
 
+### A configuration that could not run
+
+An agent whose model id the account cannot use, or whose provider refuses the request, often
+answers the turn instead of failing it: the reply is the provider's error (`{"error": {"code":
+"model_not_found", ...}}`, an HTTP status line), the runtime finds no `ofs-result` block, asks
+again to the attempt bound, and the checks then run on a worktree nobody touched. Counting that
+as a failed attempt of the task would say "this model failed the tasks", which is not what
+happened. **Choice:** such a trial is an **error of the configuration that did not run**, not a
+`fail`: outcome `error` with `ran: false`, reported as `error, not run (<reason>)`, kept out of
+the code and judge pass rates and out of the duration, token and cost figures.
+
+The rule reads only what the adapter reports, never the prose of a reply. A trial **measured
+nothing** when, over all its agent turns, there was no tool call, no readable `ofs-result` block
+and no change in the workspace (`work` in the trial record holds those counts). On top of that,
+one of two things must hold:
+
+1. **Per trial:** every turn of it carried an adapter error — a stop reason that is not an end of
+   the turn by the agent itself, or a reply that is one JSON document with a top-level `error`
+   field. `end_turn`, `max_tokens`, `max_turn_requests` and `cancelled` are ends by the agent:
+   the model answered, even cut short or stopped, so they are no signal. `refusal` and anything
+   else the adapter sends (`error`, `api_error`, ...) are. The trial is not run; its checks and
+   the judge are skipped, so nothing is spent on it. How long the turns took does not matter
+   here: the adapter said it was an error, so a slow one is an error too.
+2. **Per configuration:** every trial of every task of that configuration measured nothing and
+   its turns ended at once (mean agent turn under 15 s, `FAST_TURN_MS`). This covers an adapter
+   that reports a plain `end_turn` with an error line as prose: there is no signal of its own
+   there, so speed is what separates a provider that answered at once from a model that worked
+   and gave nothing. It is decided after the last trial of the configuration, from the trials
+   together: the live lines of `ofs bench` and the trial's own `bench.trial.ended` event can
+   still say `fail` where the report says not run.
+
+Both are deliberately narrow, so a real failure stays a failure:
+
+- A configuration where one trial made a tool call, returned a result block or changed a file is
+  a configuration that ran: its other trials keep their outcomes, including a trial that did
+  nothing (that is a model that answered badly, not a provider that refused).
+- An agent that answers "I cannot do this" with a result block, one that works and fails the
+  checks, and one whose turn ran out of tokens or turn requests, are all a `fail`.
+- The limits of rule 2, the one that works without a signal of its own: a configuration whose
+  turns all gave nothing but took 15 s or more each is reported as failures, and a configuration
+  that really is broken enough to do nothing on every task, fast, is reported as not run even
+  though the model answered. The 15 s bound is a guess about speed and nothing more; it does not
+  apply to rule 1. The reason is always printed, so a reader can tell which happened.
+
+`ofs bench` exits **1** when a configuration did not run (no trial of it ran and at least one
+was an error), and names it on stderr; the report says it in the configuration table
+(`not run`), in a line under the table and in `--json` (`summary[].notRunReason`).
+
 ### Isolation
 
 **Choice:** trials are tasks in a separate store area, `$OFS_HOME/factories/<id>/bench/`
@@ -192,7 +242,9 @@ printed. `ofs bench report <run-id>` prints it again.
 - Per task: one row per configuration and trial with outcome, checks, judge verdict,
   duration, tokens and cost.
 - Anything that did not run says so with the reason: `not run (filtered: ...)` for filtered
-  configurations or tasks, `error, not run (...)` for setup errors.
+  configurations or tasks, `error, not run (...)` for setup errors and for a configuration the
+  provider refused (above). A configuration where nothing ran shows `not run` instead of a pass
+  rate, and the reason stands under the table.
 - The judge's own usage is one line under the tables, never in the configuration figures.
 
 ## The fixture
@@ -220,8 +272,9 @@ ofs bench fixture --factory examples/bench/factory
 ```
 
 Model ids differ between accounts and change over time. If a configuration's model is not
-available, the trial is reported as an error with the adapter's message, and the other
-configurations still run; edit the suite's `configurations` to models your agent offers.
+available, its trials are reported as not run with the adapter's or the provider's message (see
+"A configuration that could not run"), `ofs bench` exits 1, and the other configurations still
+run; edit the suite's `configurations` to models your agent offers.
 
 `test/measure/fixture.test.ts` checks that the script reproduces the pinned SHAs.
 

@@ -32,6 +32,8 @@ export interface FakeReply {
   /** Simulated tool calls, reported as-is. */
   toolCalls?: ToolCallRecord[];
   usage?: TurnResult['usage'];
+  /** The stop reason the adapter reports. Default `end_turn`. */
+  stopReason?: string;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
   crash?: boolean;
   /** Wait this long before replying (lets concurrent tasks interleave). */
@@ -91,7 +93,7 @@ export class FakeAgent implements AgentDriver {
     }
 
     const text = reply.raw ?? [reply.text, reply.result !== undefined ? resultBlock(reply.result) : undefined].filter(Boolean).join('\n\n');
-    const result: TurnResult = { text, resumed, toolCalls: reply.toolCalls ?? [], sessionId, stopReason: 'end_turn' };
+    const result: TurnResult = { text, resumed, toolCalls: reply.toolCalls ?? [], sessionId, stopReason: reply.stopReason ?? 'end_turn' };
     if (reply.usage) result.usage = reply.usage;
     return result;
   }
