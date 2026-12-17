@@ -6,6 +6,6 @@ configurations:
   - name: stronger-reviewer
     workers:
       - worker: reviewer
-        model: claude-opus-4-5
+        model: opus
 tasks:
   - add-health-endpoint
