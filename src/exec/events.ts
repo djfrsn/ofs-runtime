@@ -1,0 +1,188 @@
+import type { Json, TurnKind } from '../model/types.js';
+import type { Position } from './position.js';
+
+/**
+ * The event log: one append-only log per factory, the source of truth of every run.
+ * Every type and payload is documented in `docs/events.md`. Bump `EVENT_SCHEMA_VERSION` on any
+ * incompatible change and keep readers able to read older versions.
+ */
+export const EVENT_SCHEMA_VERSION = 1;
+
+export type TaskStatusValue = 'queued' | 'running' | 'waiting_gate' | 'completed' | 'failed' | 'cancelled';
+
+/**
+ * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
+ * output) are written to `factories/<id>/blobs/<sha256>`; `blob` is that path relative to the
+ * factory folder and `excerpt` holds the head and tail.
+ */
+export interface TextRef {
+  sha256: string;
+  /** Size in bytes (UTF-8). */
+  size: number;
+  text?: string;
+  blob?: string;
+  excerpt?: { head: string; tail: string };
+}
+
+export interface EdgeOption {
+  to: string;
+  when?: string;
+}
+
+export interface Usage {
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+}
+
+export interface PayloadMap {
+  // --- task lifecycle ------------------------------------------------------
+  'task.created': { request: string; entryStage?: string; position: Position };
+  'task.completed': { result: Json };
+  'task.failed': { reason: string; step: string };
+  'task.cancelled': { reason: string; by: string; channel: string };
+  'task.retried': { by: string; channel: string; previousFailure: string; note?: string; position: Position };
+  /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
+  'task.override': { by: string; channel: string; text: string; change: Json };
+  // --- runners (one `run` call that did work) -------------------------------
+  'runner.started': { runner: string; takeover?: { previousRunner: string } };
+  'runner.stopped': { runner: string; status: TaskStatusValue };
+  error: { during: string; message: string };
+  // --- graph -----------------------------------------------------------------
+  'scope.entered': { scope: string };
+  'scope.left': { scope: string; endedAt: string; result: Json };
+  'visit.counted': { visit: number; maxVisits: number };
+  'visit.limit': { visit: number; maxVisits: number };
+  'stage.started': {
+    visit: number;
+    kind: 'leaf' | 'scope';
+    mode: 'inline' | 'child';
+    session?: 'worker' | 'fresh';
+    headCommit: string | null;
+    baseCommit: string | null;
+  };
+  'stage.ended': { visit: number; headCommit: string | null };
+  'edge.chosen': {
+    scope: string;
+    from: string;
+    to: string;
+    how: 'code' | 'model';
+    choice?: number;
+    reason?: string;
+    options: EdgeOption[];
+    /** The edge follows a human gate answer of `from` and sends work back to a stage already visited. */
+    kickback: boolean;
+    /** Gates of `from` answered by a human in this visit, as `<stage>/<gate>`. */
+    afterGates?: string[];
+  };
+  'edge.rejected': { scope: string; from: string; attempt: number; reason: string; options: EdgeOption[] };
+  // --- agent turns -------------------------------------------------------------
+  'session.started': { sessionKey: string; sessionId: string | null; replayed: boolean };
+  'session.resumed': { sessionKey: string; sessionId: string | null };
+  'turn.completed': {
+    kind: TurnKind;
+    sessionKey: string;
+    attempt: number;
+    visit?: number;
+    gate?: string;
+    afterGate?: string;
+    prompt: TextRef;
+    reply: TextRef;
+    toolCalls: number;
+    usage?: Usage;
+    stopReason?: string;
+  };
+  'permission.decided': { tool: string; toolKind: string; command?: string; decision: 'allowed' | 'denied' };
+  'output.rejected': { visit: number; attempt: number; reason: string };
+  'output.accepted': { visit: number; attempt: number; outputs: Json };
+  'check.ran': {
+    visit: number;
+    attempt: number;
+    name: string;
+    command: string;
+    passed: boolean;
+    exitCode: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    output: TextRef;
+  };
+  // --- gates -------------------------------------------------------------------
+  'gate.evaluated': {
+    gate: string;
+    open: boolean;
+    how: 'unconditional' | 'openIf' | 'model';
+    command?: string;
+    exitCode?: number | null;
+    reason?: string;
+  };
+  'gate.rejected': { gate: string; attempt: number; reason: string };
+  'gate.opened': {
+    gateId: string;
+    gate: string;
+    mode: 'requested' | 'completion';
+    prompt: string;
+    expectedOutputs: string;
+    answers?: string[];
+    /** What the worker presented: the stage's outputs (completion) or its question (requested). */
+    presented: string;
+    question?: string;
+  };
+  'gate.answered': { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string };
+  /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
+  'gate.answer_rejected': {
+    gateId: string;
+    gate: string;
+    choice?: string;
+    text?: string;
+    by: string;
+    channel: string;
+    /** `invalid-choice`, `empty-answer`, `already-answered` or `task-closed`. */
+    reason: string;
+  };
+  'gate.resumed': { gateId: string; gate: string; mode: 'requested' | 'completion' };
+  // --- checkpoint ----------------------------------------------------------------
+  /** Closes every executor step: the task's status and position after the step. */
+  'step.committed': { step: string; status: TaskStatusValue; position: Position };
+}
+
+export type EventType = keyof PayloadMap;
+
+/** Who and where an event is about. */
+export interface EventContext {
+  /** `<task>/root` for the root run; `<task>/<stage>@<visit>` for a child run. */
+  runId: string;
+  stage?: string;
+  worker?: string;
+  /** `worker.harness.type` */
+  adapter?: string;
+  model?: string;
+}
+
+interface Envelope<T extends EventType> extends EventContext {
+  schemaVersion: typeof EVENT_SCHEMA_VERSION;
+  /** Unique event id, e.g. `e-k3m9qa2b7c`. */
+  id: string;
+  /** Position in the factory's log (1-based, increasing, shared by every task of the factory). */
+  seq: number;
+  /** ISO 8601, from the store's clock. */
+  time: string;
+  factoryId: string;
+  taskId: string;
+  type: T;
+  payload: PayloadMap[T];
+}
+
+export type OfsEvent = { [T in EventType]: Envelope<T> }[EventType];
+
+/** An event as the executor hands it to the store; the store fills the envelope. */
+export type NewEvent = { [T in EventType]: { type: T; payload: PayloadMap[T]; context?: Partial<EventContext> } }[EventType];
+
+export function newEvent<T extends EventType>(type: T, payload: PayloadMap[T], context?: Partial<EventContext>): NewEvent {
+  return (context ? { type, payload, context } : { type, payload }) as NewEvent;
+}
+
+export type EventOf<T extends EventType> = Extract<OfsEvent, { type: T }>;
+
+export function isEvent<T extends EventType>(event: OfsEvent, type: T): event is EventOf<T> {
+  return event.type === type;
+}

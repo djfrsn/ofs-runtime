@@ -1,0 +1,175 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import type {
+  AgentDriver,
+  Json,
+  JsonObject,
+  SessionTable,
+  ToolCallRecord,
+  TurnKind,
+  TurnRequest,
+  TurnResult,
+} from '../model/types.js';
+import { SimulatedCrash } from './errors.js';
+import { resultBlock } from './protocol.js';
+
+/**
+ * A scripted `AgentDriver` for deterministic tests: no model, no network. A script maps each
+ * turn request to a reply. Replies should depend only on the request (kind, stage, visit,
+ * attempt, gate), never on call order, so a turn issued again after a crash gets the same reply.
+ */
+
+export interface FakeReply {
+  /** Rendered as the final `ofs-result` block. */
+  result?: Json;
+  /** Prose before the block. */
+  text?: string;
+  /** The whole reply text, verbatim (overrides `text` and `result`). */
+  raw?: string;
+  /** Files to write in the workspace (relative paths); `null` deletes. Applied before replying. */
+  files?: Record<string, string | null>;
+  /** Simulated tool calls, reported as-is. */
+  toolCalls?: ToolCallRecord[];
+  usage?: TurnResult['usage'];
+  /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
+  crash?: boolean;
+  /** Wait this long before replying (lets concurrent tasks interleave). */
+  delayMs?: number;
+}
+
+export type FakeScript = (turn: TurnRequest) => FakeReply | Promise<FakeReply>;
+
+export interface FakeAgentOptions {
+  /** Record sessions here (as the real harness does); `resumed` is true when the key has a record. */
+  sessions?: SessionTable;
+  /** Adapter name for session records. Default `fake`. */
+  adapter?: string;
+  /** 1-based call numbers (counted on this instance) at which to crash before replying. */
+  crashOnCalls?: number[];
+}
+
+export class FakeAgent implements AgentDriver {
+  /** Every request received, in order (including ones that crashed). */
+  readonly calls: TurnRequest[] = [];
+  private readonly memory = new Map<string, number>();
+  private closed = false;
+
+  constructor(
+    private readonly script: FakeScript,
+    private readonly options: FakeAgentOptions = {},
+  ) {}
+
+  async runTurn(request: TurnRequest): Promise<TurnResult> {
+    if (this.closed) throw new Error('fake agent is closed');
+    this.calls.push(request);
+    if (this.options.crashOnCalls?.includes(this.calls.length)) {
+      throw new SimulatedCrash(`fake agent crashed on call ${this.calls.length}`);
+    }
+    const reply = await this.script(request);
+    if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
+    if (reply.files) applyFiles(request.cwd, reply.files);
+    if (reply.crash) throw new SimulatedCrash(`fake agent crashed in ${describe(request)}`);
+
+    const sessionId = `fake-${createHash('sha256').update(request.sessionKey).digest('hex').slice(0, 12)}`;
+    const adapter = this.options.adapter ?? 'fake';
+    let resumed: boolean;
+    if (this.options.sessions) {
+      const existing = this.options.sessions.get(request.sessionKey);
+      resumed = existing !== undefined;
+      this.options.sessions.put({
+        sessionKey: request.sessionKey,
+        adapter,
+        sessionId,
+        cwd: request.cwd,
+        turns: (existing?.turns ?? 0) + 1,
+      });
+    } else {
+      const turns = this.memory.get(request.sessionKey) ?? 0;
+      resumed = turns > 0;
+      this.memory.set(request.sessionKey, turns + 1);
+    }
+
+    const text = reply.raw ?? [reply.text, reply.result !== undefined ? resultBlock(reply.result) : undefined].filter(Boolean).join('\n\n');
+    const result: TurnResult = { text, resumed, toolCalls: reply.toolCalls ?? [], sessionId, stopReason: 'end_turn' };
+    if (reply.usage) result.usage = reply.usage;
+    return result;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+}
+
+function applyFiles(cwd: string, files: Record<string, string | null>): void {
+  for (const [path, content] of Object.entries(files)) {
+    const target = resolve(cwd, path);
+    const rel = relative(cwd, target);
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`fake agent: ${path} is outside the workspace`);
+    if (content === null) {
+      rmSync(target, { force: true });
+    } else {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, content);
+    }
+  }
+}
+
+function describe(r: TurnRequest): string {
+  const m = r.meta;
+  return [r.kind, m.stage, m.gate && `gate ${m.gate}`, m.visit && `visit ${m.visit}`, m.attempt && `attempt ${m.attempt}`]
+    .filter(Boolean)
+    .join(' ');
+}
+
+// ---------------------------------------------------------------------------
+// Reply helpers
+// ---------------------------------------------------------------------------
+
+export const reply = {
+  done: (outputs: JsonObject = {}, extra: Omit<FakeReply, 'result'> = {}): FakeReply => ({
+    ...extra,
+    result: { status: 'done', outputs },
+  }),
+  needsGate: (gate: string, question: string, extra: Omit<FakeReply, 'result'> = {}): FakeReply => ({
+    ...extra,
+    result: { status: 'needs_gate', gate, question },
+  }),
+  edge: (index: number, reason = 'scripted'): FakeReply => ({ result: { edge: index, reason } }),
+  gate: (open: boolean, reason = 'scripted'): FakeReply => ({ result: { open, reason } }),
+  raw: (text: string): FakeReply => ({ raw: text }),
+};
+
+// ---------------------------------------------------------------------------
+// Table scripts
+// ---------------------------------------------------------------------------
+
+export interface FakeRule {
+  kind?: TurnKind;
+  stage?: string;
+  /** For `gate` turns: the gate decided; for `stage` turns: the gate just answered. */
+  gate?: string;
+  visit?: number;
+  attempt?: number;
+  worker?: string;
+  /** Matches the start of a scope (edge turn without a stage) when true. */
+  start?: boolean;
+  reply: FakeReply | ((turn: TurnRequest) => FakeReply);
+}
+
+/** A script from rules; the first rule that matches wins. An unmatched turn is an error. */
+export function scriptTable(rules: FakeRule[]): FakeScript {
+  return (turn) => {
+    for (const rule of rules) {
+      if (rule.kind !== undefined && rule.kind !== turn.kind) continue;
+      if (rule.stage !== undefined && rule.stage !== turn.meta.stage) continue;
+      if (rule.gate !== undefined && rule.gate !== turn.meta.gate) continue;
+      if (rule.visit !== undefined && rule.visit !== turn.meta.visit) continue;
+      if (rule.attempt !== undefined && rule.attempt !== turn.meta.attempt) continue;
+      if (rule.worker !== undefined && rule.worker !== turn.worker.id) continue;
+      if (rule.start !== undefined && rule.start !== (turn.meta.stage === undefined)) continue;
+      return typeof rule.reply === 'function' ? rule.reply(turn) : rule.reply;
+    }
+    throw new Error(`fake agent: no scripted reply for ${describe(turn)} (scope ${turn.meta.scope ?? '?'})`);
+  };
+}

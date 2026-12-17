@@ -1,0 +1,111 @@
+import type { Json } from '../model/types.js';
+import type { TextRef } from './events.js';
+
+/**
+ * The executor's durable position inside a task. Serialized as JSON in the state store and
+ * replaced, together with the events of the step, in one transaction per step.
+ */
+
+/** Outputs of one stage in a scope run (the latest visit wins). */
+export interface StageResult {
+  visit: number;
+  outputs: Json;
+}
+
+/** A human answer to a gate, as recorded in the context of the scope run. */
+export interface GateAnswer {
+  stage: string;
+  /** Visit of `stage` in which the gate was answered. */
+  visit: number;
+  gate: string;
+  choice?: string;
+  text?: string;
+  answeredBy: string;
+}
+
+/** One scope run on the stack. The root frame is first. */
+export interface Frame {
+  /** Scope name: `root`, or the name of the wrapper stage. */
+  scope: string;
+  /** Worker that drives the scope. */
+  worker: string;
+  /** Run the scope's own turns belong to: `<task>/root`, or `<task>/<stage>@<visit>` for a child run. */
+  runId: string;
+  /** For nested scopes: the visit number of the wrapper stage that opened this run. */
+  wrapperVisit?: number;
+  /** Latest outputs of each stage of this scope run, by stage name, in first-completion order. */
+  results: Record<string, StageResult>;
+  /** Latest answer of each gate answered in this scope run, keyed `<stage>/<gate>`. */
+  gateAnswers: Record<string, GateAnswer>;
+}
+
+/** Re-ask state shared by turns that the runtime may ask again. */
+export interface Retry {
+  /** 1-based. Attempt 1 is the first ask; each re-ask adds one. */
+  attempt: number;
+  /**
+   * The message sent instead of the full prompt when asking again (or continuing after a gate).
+   * Kept by reference: it can hold long check output, which belongs in a blob, not in the log.
+   */
+  followUp?: TextRef;
+}
+
+export type Phase =
+  /** Choose the next stage: the scope's `start` edges (`from` absent) or a stage's `to` edges. */
+  | ({ kind: 'edges'; from?: string } & Retry)
+  /** Enter a stage: count the visit, then run a leaf or open a nested scope. */
+  | {
+      kind: 'enter';
+      stage: string;
+      /**
+       * For a task created with an entry stage inside nested scopes: the stages still to descend
+       * into after this one (entering a scope with a path skips its `start` edges).
+       */
+      path?: string[];
+      /** Set by `retryTask` after a visit-limit failure: enter once more without the limit. */
+      force?: boolean;
+    }
+  /** Issue a stage turn for a leaf stage. */
+  | ({
+      kind: 'turn';
+      stage: string;
+      visit: number;
+      /** Gates the stage asked for (and got answered) during this visit. */
+      requested: string[];
+      /** Set when the turn continues the stage after a gate it asked for was answered. */
+      afterGate?: string;
+    } & Retry)
+  /** Run the stage's checks, starting at `index`, on outputs that already passed validation. */
+  | {
+      kind: 'checks';
+      stage: string;
+      visit: number;
+      attempt: number;
+      requested: string[];
+      index: number;
+      outputs: Json;
+    }
+  /** Evaluate the stage's gates, starting at `index`. */
+  | ({ kind: 'gates'; stage: string; visit: number; index: number; skip: string[] } & Retry)
+  /** Waiting for a human answer to a gate row. */
+  | {
+      kind: 'wait';
+      gateId: string;
+      stage: string;
+      gate: string;
+      visit: number;
+      /** `requested`: the stage asked mid-work and continues after the answer. `completion`: next gate or edges. */
+      mode: 'requested' | 'completion';
+      /** For `requested`: the attempt to continue with. For `completion`: the index of this gate. */
+      attempt: number;
+      index: number;
+      requested: string[];
+      skip: string[];
+    }
+  /** The task is finished; no step remains. */
+  | { kind: 'done' };
+
+export interface Position {
+  stack: Frame[];
+  phase: Phase;
+}

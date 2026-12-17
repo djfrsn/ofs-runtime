@@ -1,0 +1,2593 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`every path through the sample blueprint > attempts exhausted: checks keep failing > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=false exitCode=1",
+  "output.rejected [implement] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [implement] kind=stage attempt=2",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=false exitCode=1",
+  "output.rejected [implement] attempt=2",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [implement] kind=stage attempt=3",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=false exitCode=1",
+  "output.rejected [implement] attempt=3",
+  "task.failed reason=stage implement gave up after 3 attempts (maxAttempts 2): check content failed: \`grep -q ready change.txt\` exited with code 1",
+  "step.committed step=task.failed status=failed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > attempts exhausted: checks keep failing > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    check artifact: passed
+    check content: failed (exit 1)
+    output rejected (attempt 1): check content failed: \`grep -q ready change.txt\` exited with code 1
+    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    check artifact: passed
+    check content: failed (exit 1)
+    output rejected (attempt 2): check content failed: \`grep -q ready change.txt\` exited with code 1
+    turn stage implement by builder, attempt 3: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    check artifact: passed
+    check content: failed (exit 1)
+    output rejected (attempt 3): check content failed: \`grep -q ready change.txt\` exited with code 1
+    task failed: stage implement gave up after 3 attempts (maxAttempts 2): check content failed: \`grep -q ready change.txt\` exited with code 1
+"
+`;
+
+exports[`every path through the sample blueprint > check fails, then passes > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=false exitCode=1",
+  "output.rejected [implement] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [implement] kind=stage attempt=2",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=2",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > check fails, then passes > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    check artifact: passed
+    check content: failed (exit 1)
+    output rejected (attempt 1): check content failed: \`grep -q ready change.txt\` exited with code 1
+    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 2): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > conditional gate opens on a risky plan > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=true",
+  "gate.opened [assess] gate=risky mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [assess] gate=risky text=Go ahead, but keep the old loader behind a flag. by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [assess] gate=risky mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > conditional gate opens on a risky plan > trace 1`] = `
+"task created: "Rewrite the config loader."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Replace the loader.\\",\\"risk\\":\\"high\\"}}"
+  outputs accepted (attempt 1): {"plan":"Replace the loader.","risk":"high"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":true,\\"reason\\":\\"risk is high\\"}"
+  gate risky opens (decided by foreman)
+  gate risky opened (completion)
+  gate risky answered by reviewer via cli: text "Go ahead, but keep the old loader behind a flag."
+  gate risky resumed
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > edge answer outside the list every time: failed > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.rejected [review] from=review attempt=1",
+  "step.committed step=edge.rejected status=running",
+  "turn.completed [review] kind=edge attempt=2",
+  "edge.rejected [review] from=review attempt=2",
+  "step.committed step=edge.rejected status=running",
+  "turn.completed [review] kind=edge attempt=3",
+  "edge.rejected [review] from=review attempt=3",
+  "step.committed step=edge.rejected status=running",
+  "turn.completed [review] kind=edge attempt=4",
+  "edge.rejected [review] from=review attempt=4",
+  "task.failed reason=no valid transition chosen after review in scope build (asked 4 times): "edge" must be a whole number from 1 to 2, got 7",
+  "step.committed step=task.failed status=failed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > edge answer outside the list every time: failed > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    edge answer rejected (attempt 1): "edge" must be a whole number from 1 to 2, got 7
+    turn edge by builder, attempt 2: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    edge answer rejected (attempt 2): "edge" must be a whole number from 1 to 2, got 7
+    turn edge by builder, attempt 3: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    edge answer rejected (attempt 3): "edge" must be a whole number from 1 to 2, got 7
+    turn edge by builder, attempt 4: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    edge answer rejected (attempt 4): "edge" must be a whole number from 1 to 2, got 7
+    task failed: no valid transition chosen after review in scope build (asked 4 times): "edge" must be a whole number from 1 to 2, got 7
+"
+`;
+
+exports[`every path through the sample blueprint > edge answer outside the list: re-asked, then accepted > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.rejected [review] from=review attempt=1",
+  "step.committed step=edge.rejected status=running",
+  "turn.completed [review] kind=edge attempt=2",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > edge answer outside the list: re-asked, then accepted > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":3,\\"reason\\":\\"scripted\\"}"
+    edge answer rejected (attempt 1): "edge" must be a whole number from 1 to 2, got 3
+    turn edge by builder, attempt 2: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > entry stage inside the nested scope > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [ship]",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > entry stage inside the nested scope > trace 1`] = `
+"task created: "Review the pending change." (entry stage review)
+scope root entered (worker foreman)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    session builder started
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  session foreman started
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > gate decision answered badly, then validly > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.rejected [assess]",
+  "step.committed step=gate.rejected status=running",
+  "turn.completed [assess] kind=gate attempt=2 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > gate decision answered badly, then validly > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "I think it is fine."
+  gate decision rejected (attempt 1): no ofs-result block found at the end of the reply
+  turn gate risky by foreman, attempt 2: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > happy path: change, review approved, shipped > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > happy path: change, review approved, shipped > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > invalid output, then valid > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.rejected [assess] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [assess] kind=stage attempt=2",
+  "output.accepted [assess] attempt=2",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > invalid output, then valid > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add it.\\",\\"risk\\":\\"medium\\"}}"
+  output rejected (attempt 1): outputs do not match the output schema: outputs/risk must be equal to one of the allowed values
+  turn stage assess by foreman, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 2): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > kickback: go_live answered rework sends the work back to assess > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=rework text=Also cover the config file option. by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=assess how=model choice=2 kickback=true",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=2",
+  "stage.started [assess] visit=2 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=2",
+  "stage.started [build] visit=2 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=2",
+  "stage.started [implement] visit=2 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=2",
+  "stage.started [review] visit=2 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=2",
+  "stage.started [ship] visit=2 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > kickback: go_live answered rework sends the work back to assess > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "rework", text "Also cover the config file option."
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+  edge ship -> assess (by foreman: 2 of 2) [kickback]
+  stage assess started (visit 2, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 2)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 2, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 2, inline, worker builder)
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 2)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 2, child run, worker critic, fresh session)
+    session critic:review@2 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 2)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 2)
+  edge build -> ship (by code)
+  stage ship started (visit 2, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 2)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > missing result block, then valid > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.rejected [assess] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [assess] kind=stage attempt=2",
+  "output.accepted [assess] attempt=2",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > missing result block, then valid > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "The plan is done and the tests pass."
+  output rejected (attempt 1): no ofs-result block found at the end of the reply
+  turn stage assess by foreman, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 2): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > openIf gate opens when the hold flag exists > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=true",
+  "gate.opened [ship] gate=hold mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=hold text=Docs are merged, go on. by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=hold mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > openIf gate opens when the hold flag exists > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added, but hold it.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added, but hold it."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold opens (openIf exit 0)
+  gate hold opened (completion)
+  gate hold answered by reviewer via cli: text "Docs are merged, go on."
+  gate hold resumed
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > question: conditional start picks answer > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=answer how=model choice=2 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [answer] visit=1",
+  "stage.started [answer] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [answer] kind=stage attempt=1",
+  "output.accepted [answer] attempt=1",
+  "stage.ended [answer]",
+  "step.committed step=stage.ended status=running",
+  "edge.chosen [answer] from=answer to=end how=code kickback=false",
+  "scope.left scope=root endedAt=answer",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > question: conditional start picks answer > trace 1`] = `
+"task created: "Does the tool support a quiet mode?"
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+  edge start -> answer (by foreman: 2 of 2)
+  stage answer started (visit 1, inline, worker foreman)
+  turn stage answer by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"answer\\":\\"Yes.\\"}}"
+  outputs accepted (attempt 1): {"answer":"Yes."}
+  stage answer ended (visit 1)
+  edge answer -> end (by code)
+scope root left at answer
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > review loop: changes requested once, then approved > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=implement how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=2",
+  "stage.started [implement] visit=2 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=2",
+  "stage.started [review] visit=2 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > review loop: changes requested once, then approved > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    edge review -> implement (by builder: 1 of 2)
+    stage implement started (visit 2, inline, worker builder)
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 2)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 2, child run, worker critic, fresh session)
+    session critic:review@2 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 2)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > schema checked before checks: invalid implement output runs no check > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "output.rejected [implement] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [implement] kind=stage attempt=2",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=2",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > schema checked before checks: invalid implement output runs no check > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"\\"}}"
+    output rejected (attempt 1): outputs do not match the output schema: outputs/summary must NOT have fewer than 1 characters
+    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 2): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > stage asks for a gate mid-work and continues with the answer > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "gate.opened [implement] gate=clarify mode=requested",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [implement] gate=clarify text=Use --silent, keep -q as a short alias. by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [implement] gate=clarify mode=requested",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [implement] kind=stage attempt=1 afterGate=clarify",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > stage asks for a gate mid-work and continues with the answer > trace 1`] = `
+"task created: "Add a quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"clarify\\",\\"question\\":\\"Should the flag be --quiet or --silent?\\"}"
+    gate clarify opened (requested): "Should the flag be --quiet or --silent?"
+    gate clarify answered by reviewer via cli: text "Use --silent, keep -q as a short alias."
+    gate clarify resumed
+    turn stage implement by builder, attempt 1 after gate clarify: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added --silent.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added --silent."}
+    stage implement ended (visit 1)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > stage asks for an undeclared gate: rejected, then done > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "output.rejected [implement] attempt=1",
+  "step.committed step=output.rejected status=running",
+  "turn.completed [implement] kind=stage attempt=2",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=2",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=end how=model choice=2 kickback=false",
+  "scope.left scope=build endedAt=review",
+  "stage.ended [build]",
+  "step.committed step=scope.left status=running",
+  "edge.chosen [build] from=build to=ship how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [ship] visit=1",
+  "stage.started [ship] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [ship] kind=stage attempt=1",
+  "output.accepted [ship] attempt=1",
+  "stage.ended [ship]",
+  "step.committed step=stage.ended status=running",
+  "gate.evaluated [ship] gate=hold how=openIf open=false",
+  "step.committed step=gate.evaluated status=running",
+  "gate.evaluated [ship] gate=go_live how=unconditional open=true",
+  "gate.opened [ship] gate=go_live mode=completion",
+  "step.committed step=gate.opened status=waiting_gate",
+  "runner.stopped",
+  "gate.answered [ship] gate=go_live choice=ship by=reviewer channel=cli",
+  "runner.started",
+  "gate.resumed [ship] gate=go_live mode=completion",
+  "step.committed step=gate.resumed status=running",
+  "turn.completed [ship] kind=edge attempt=1",
+  "edge.chosen [ship] from=ship to=end how=model choice=1 kickback=false",
+  "scope.left scope=root endedAt=ship",
+  "task.completed",
+  "step.committed step=task.completed status=completed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > stage asks for an undeclared gate: rejected, then done > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"budget\\",\\"question\\":\\"May I spend more?\\"}"
+    output rejected (attempt 1): gate budget is not declared on stage implement (declared: clarify)
+    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 2): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;
+
+exports[`every path through the sample blueprint > visit limit: review never approves > events 1`] = `
+[
+  "task.created",
+  "scope.entered scope=root",
+  "runner.started",
+  "session.started",
+  "turn.completed kind=edge attempt=1",
+  "edge.chosen from=start to=assess how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [assess] visit=1",
+  "stage.started [assess] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [assess] kind=stage attempt=1",
+  "output.accepted [assess] attempt=1",
+  "stage.ended [assess]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [assess] kind=gate attempt=1 gate=risky",
+  "gate.evaluated [assess] gate=risky how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [assess] from=assess to=build how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [build] visit=1",
+  "stage.started [build] visit=1 mode=child",
+  "scope.entered [build] scope=build",
+  "step.committed step=scope.entered status=running",
+  "edge.chosen from=start to=implement how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=1",
+  "stage.started [implement] visit=1 mode=inline",
+  "step.committed step=stage.started status=running",
+  "session.started [implement]",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=1",
+  "stage.started [review] visit=1 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=implement how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=2",
+  "stage.started [implement] visit=2 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=2",
+  "stage.started [review] visit=2 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=implement how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=3",
+  "stage.started [implement] visit=3 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [review] visit=3",
+  "stage.started [review] visit=3 mode=child",
+  "step.committed step=stage.started status=running",
+  "session.started [review]",
+  "turn.completed [review] kind=stage attempt=1",
+  "output.accepted [review] attempt=1",
+  "stage.ended [review]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [review] kind=edge attempt=1",
+  "edge.chosen [review] from=review to=implement how=model choice=1 kickback=false",
+  "step.committed step=edge status=running",
+  "visit.counted [implement] visit=4",
+  "stage.started [implement] visit=4 mode=inline",
+  "step.committed step=stage.started status=running",
+  "turn.completed [implement] kind=stage attempt=1",
+  "step.committed step=turn status=running",
+  "check.ran [implement] name=artifact passed=true exitCode=0",
+  "step.committed step=check status=running",
+  "check.ran [implement] name=content passed=true exitCode=0",
+  "output.accepted [implement] attempt=1",
+  "stage.ended [implement]",
+  "step.committed step=stage.ended status=running",
+  "turn.completed [implement] kind=gate attempt=1 gate=clarify",
+  "gate.evaluated [implement] gate=clarify how=model open=false",
+  "step.committed step=gate.evaluated status=running",
+  "edge.chosen [implement] from=implement to=review how=code kickback=false",
+  "step.committed step=edge status=running",
+  "visit.limit [review]",
+  "task.failed reason=stage review would be entered a 4th time (maxVisits 3)",
+  "step.committed step=task.failed status=failed",
+  "runner.stopped",
+]
+`;
+
+exports[`every path through the sample blueprint > visit limit: review never approves > trace 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    edge review -> implement (by builder: 1 of 2)
+    stage implement started (visit 2, inline, worker builder)
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 2)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 2, child run, worker critic, fresh session)
+    session critic:review@2 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
+    stage review ended (visit 2)
+    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    edge review -> implement (by builder: 1 of 2)
+    stage implement started (visit 3, inline, worker builder)
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 3)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 3, child run, worker critic, fresh session)
+    session critic:review@3 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
+    stage review ended (visit 3)
+    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    edge review -> implement (by builder: 1 of 2)
+    stage implement started (visit 4, inline, worker builder)
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 4)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    visit limit: review would be visit 4 of 3
+    task failed: stage review would be entered a 4th time (maxVisits 3)
+"
+`;
+
+exports[`human answers > rejects a gate answer outside x-ofs.answers, then accepts a valid one 1`] = `
+"task created: "Add a --quiet flag."
+scope root entered (worker foreman)
+  session foreman started
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge start -> assess (by foreman: 1 of 2)
+  stage assess started (visit 1, inline, worker foreman)
+  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
+  stage assess ended (visit 1)
+  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  gate risky stays closed (decided by foreman)
+  edge assess -> build (by code)
+  stage build started (visit 1, child run, worker builder)
+  scope build entered (worker builder)
+    edge start -> implement (by code)
+    stage implement started (visit 1, inline, worker builder)
+    session builder started
+    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    check artifact: passed
+    check content: passed
+    outputs accepted (attempt 1): {"summary":"Added the flag."}
+    stage implement ended (visit 1)
+    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    gate clarify stays closed (decided by builder)
+    edge implement -> review (by code)
+    stage review started (visit 1, child run, worker critic, fresh session)
+    session critic:review@1 started
+    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    outputs accepted (attempt 1): {"verdict":"approved"}
+    stage review ended (visit 1)
+    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    edge review -> end (by builder: 2 of 2)
+  scope build left at review
+  stage build ended (visit 1)
+  edge build -> ship (by code)
+  stage ship started (visit 1, inline, worker foreman)
+  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  outputs accepted (attempt 1): {"notes":"Adds --quiet."}
+  stage ship ended (visit 1)
+  gate hold stays closed (openIf exit 1)
+  gate go_live opens (unconditional)
+  gate go_live opened (completion) [answers: ship, rework]
+  gate go_live answer refused (choice "maybe") from reviewer via api: invalid-choice
+  gate go_live answer refused (text "looks fine") from reviewer via api: invalid-choice
+  gate go_live answered by reviewer via cli: choice "ship"
+  gate go_live resumed
+  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  edge ship -> end (by foreman: 1 of 2)
+scope root left at ship
+task completed
+"
+`;

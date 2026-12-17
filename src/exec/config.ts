@@ -1,0 +1,128 @@
+import type { EffectiveFactory, Gate, Json, JsonObject, Stage } from '../model/types.js';
+
+/**
+ * Typed, defensive readers for this runtime's `x-ofs` extension fields. The loader validates
+ * their shape against the extension schema; the executor still refuses to guess on bad input.
+ */
+
+export const DEFAULT_MAX_ATTEMPTS = 3;
+export const DEFAULT_MAX_VISITS = 5;
+export const DEFAULT_CHECK_TIMEOUT_SECONDS = 600;
+
+export class ConfigError extends Error {}
+
+export interface CheckSpec {
+  name: string;
+  run: string;
+  timeoutSeconds: number;
+}
+
+export interface StageSettings {
+  checks: CheckSpec[];
+  /** How many times one visit may be asked again after a rejected result or a failed check. */
+  maxAttempts: number;
+  maxVisits: number;
+  outputSchema?: JsonObject;
+  session: 'worker' | 'fresh';
+}
+
+export interface GateSettings {
+  answers?: string[];
+  openIf?: { run: string; timeoutSeconds: number };
+}
+
+export interface Defaults {
+  maxAttempts: number;
+  maxVisits: number;
+}
+
+function isObject(v: Json | undefined): v is JsonObject {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function xofs(ext: JsonObject, where: string): JsonObject {
+  const value = ext['x-ofs'];
+  if (value === undefined || value === null) return {};
+  if (!isObject(value)) throw new ConfigError(`${where}: x-ofs must be a mapping`);
+  return value;
+}
+
+function positiveInt(value: Json | undefined, where: string, fallback: number, min = 1): number {
+  if (value === undefined || value === null) return fallback;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < min) {
+    throw new ConfigError(`${where} must be an integer >= ${min}`);
+  }
+  return value;
+}
+
+export function factoryDefaults(factory: EffectiveFactory): Defaults {
+  const x = xofs(factory.ext, 'factory');
+  const d = x.defaults;
+  if (d !== undefined && d !== null && !isObject(d)) throw new ConfigError('factory: x-ofs.defaults must be a mapping');
+  const defaults = isObject(d) ? d : {};
+  return {
+    maxAttempts: positiveInt(defaults.maxAttempts, 'factory: x-ofs.defaults.maxAttempts', DEFAULT_MAX_ATTEMPTS, 0),
+    maxVisits: positiveInt(defaults.maxVisits, 'factory: x-ofs.defaults.maxVisits', DEFAULT_MAX_VISITS),
+  };
+}
+
+export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
+  const where = `stage ${stage.name}`;
+  const x = xofs(stage.ext, where);
+  const checks: CheckSpec[] = [];
+  if (x.checks !== undefined && x.checks !== null) {
+    if (!Array.isArray(x.checks)) throw new ConfigError(`${where}: x-ofs.checks must be a list`);
+    x.checks.forEach((c, i) => {
+      if (!isObject(c) || typeof c.run !== 'string' || c.run.trim() === '') {
+        throw new ConfigError(`${where}: x-ofs.checks[${i}] needs a run command`);
+      }
+      checks.push({
+        name: typeof c.name === 'string' && c.name !== '' ? c.name : `check-${i + 1}`,
+        run: c.run,
+        timeoutSeconds: positiveInt(c.timeoutSeconds, `${where}: x-ofs.checks[${i}].timeoutSeconds`, DEFAULT_CHECK_TIMEOUT_SECONDS),
+      });
+    });
+  }
+  const session = x.session ?? 'worker';
+  if (session !== 'worker' && session !== 'fresh') throw new ConfigError(`${where}: x-ofs.session must be worker or fresh`);
+  const schema = x.outputSchema;
+  if (schema !== undefined && schema !== null && !isObject(schema)) {
+    throw new ConfigError(`${where}: x-ofs.outputSchema must be a JSON Schema object`);
+  }
+  const settings: StageSettings = {
+    checks,
+    maxAttempts: positiveInt(x.maxAttempts, `${where}: x-ofs.maxAttempts`, defaults.maxAttempts, 0),
+    maxVisits: positiveInt(x.maxVisits, `${where}: x-ofs.maxVisits`, defaults.maxVisits),
+    session,
+  };
+  if (isObject(schema)) settings.outputSchema = schema;
+  return settings;
+}
+
+export function gateSettings(stage: Stage, gate: Gate): GateSettings {
+  const where = `stage ${stage.name} gate ${gate.name}`;
+  const x = xofs(gate.ext, where);
+  const settings: GateSettings = {};
+  if (x.answers !== undefined && x.answers !== null) {
+    if (!Array.isArray(x.answers) || x.answers.length === 0 || !x.answers.every((a) => typeof a === 'string' && a !== '')) {
+      throw new ConfigError(`${where}: x-ofs.answers must be a non-empty list of strings`);
+    }
+    settings.answers = x.answers as string[];
+  }
+  if (x.openIf !== undefined && x.openIf !== null) {
+    const o = x.openIf;
+    if (!isObject(o) || typeof o.run !== 'string' || o.run.trim() === '') {
+      throw new ConfigError(`${where}: x-ofs.openIf needs a run command`);
+    }
+    settings.openIf = {
+      run: o.run,
+      timeoutSeconds: positiveInt(o.timeoutSeconds, `${where}: x-ofs.openIf.timeoutSeconds`, DEFAULT_CHECK_TIMEOUT_SECONDS),
+    };
+  }
+  return settings;
+}
+
+/** A gate is unconditional when `when` is absent or empty (an empty override clears it). */
+export function gateCondition(gate: Gate): string | undefined {
+  return gate.when !== undefined && gate.when.trim() !== '' ? gate.when : undefined;
+}

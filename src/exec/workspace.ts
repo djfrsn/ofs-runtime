@@ -1,0 +1,48 @@
+import { mkdirSync } from 'node:fs';
+import type { RepoRef } from '../model/types.js';
+import { runCommand } from './commands.js';
+import { taskWorkspacePath, type FactoryPaths } from './home.js';
+
+/** What a provider gets to prepare a task's working directory. */
+export interface WorkspaceRequest {
+  /** Paths of the factory under `$OFS_HOME` (the workspaces folder is `paths.workspaces`). */
+  paths: FactoryPaths;
+  /** The factory's declared repositories (a git worktree provider checks these out). */
+  repositories: RepoRef[];
+  taskId: string;
+  request: string;
+}
+
+export interface PreparedWorkspace {
+  /** Working directory of the task's agents and checks. */
+  cwd: string;
+  /** True when `cwd` is a git work tree of its own; the executor then records HEAD per stage. */
+  git: boolean;
+  /** The commit the workspace started from, when known. */
+  baseCommit: string | null;
+}
+
+/**
+ * Prepares the working directory of a task. `prepare` is called every time a task is run
+ * (also after a crash), so it must be idempotent: the same directory for the same task, and the
+ * same `baseCommit`.
+ */
+export interface WorkspaceProvider {
+  prepare(request: WorkspaceRequest): Promise<PreparedWorkspace>;
+}
+
+/** A plain folder per task: `$OFS_HOME/factories/<id>/workspaces/<task>`. Not a git work tree. */
+export class DirectoryWorkspaces implements WorkspaceProvider {
+  async prepare(request: WorkspaceRequest): Promise<PreparedWorkspace> {
+    const cwd = taskWorkspacePath(request.paths, request.taskId);
+    mkdirSync(cwd, { recursive: true });
+    return { cwd, git: false, baseCommit: null };
+  }
+}
+
+/** `git rev-parse HEAD` in `cwd`, or null when there is no commit (or no git). */
+export async function headCommit(cwd: string): Promise<string | null> {
+  const result = await runCommand('git rev-parse HEAD', { cwd, timeoutMs: 15_000 });
+  const sha = result.output.trim();
+  return result.exitCode === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
+}

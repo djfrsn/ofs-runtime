@@ -242,8 +242,11 @@ export interface TurnRequest {
    * turns (the adapter cannot resume). Omitted when there is nothing to replay.
    */
   replayContext?: string;
-  /** For logs and traces. */
-  meta: { stage?: string; scope?: string; visit?: number; attempt?: number };
+  /**
+   * For logs and traces. `gate`: for a `gate` turn, the gate being decided; for a `stage` turn, the gate the stage
+   * asked for and that was just answered (the turn continues the stage with the answer).
+   */
+  meta: { stage?: string; scope?: string; visit?: number; attempt?: number; gate?: string };
   signal?: AbortSignal;
 }
 
@@ -266,6 +269,10 @@ export interface TurnResult {
   toolCalls: ToolCallRecord[];
   usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
   stopReason?: string;
+  /** The adapter's session id (ACP `sessionId`) the turn ran in, when known. Logged in session events. */
+  sessionId?: string;
+  /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
+  model?: string;
 }
 
 /**

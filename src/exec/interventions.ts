@@ -1,0 +1,80 @@
+import { UnknownTaskError } from './errors.js';
+import { newEvent } from './events.js';
+import type { Phase, Position } from './position.js';
+import { TERMINAL_STATUSES, type Store } from './store.js';
+
+/** Human interventions besides gate answers. Each one is a first-class event in the log. */
+
+export class InterventionError extends Error {}
+
+export interface Who {
+  /** Who did it (as the channel identifies them). */
+  by: string;
+  /** Where it came from, e.g. `cli`, `mcp`. Default `api`. */
+  channel?: string;
+}
+
+export function rootRunId(taskId: string): string {
+  return `${taskId}/root`;
+}
+
+/**
+ * Cancels a task that has not finished. Open gates stay in the log as they are; a runner working
+ * on the task drops its current step and stops.
+ */
+export function cancelTask(store: Store, taskId: string, who: Who & { reason?: string }): void {
+  store.transaction(() => {
+    const task = store.getTask(taskId);
+    if (!task) throw new UnknownTaskError(taskId);
+    if (TERMINAL_STATUSES.includes(task.status)) {
+      throw new InterventionError(`task ${taskId} is already ${task.status}`);
+    }
+    store.append(
+      taskId,
+      [newEvent('task.cancelled', { reason: who.reason ?? 'cancelled', by: who.by, channel: who.channel ?? 'api' })],
+      { runId: rootRunId(taskId) },
+    );
+  });
+}
+
+/**
+ * Makes a failed task runnable again from the step that failed, with a fresh budget for the
+ * bound that stopped it: attempts start again at 1 (the agent still gets the last feedback), and
+ * a stage whose visit limit was hit may be entered once more. The next `run` continues.
+ */
+export function retryTask(store: Store, taskId: string, who: Who & { note?: string }): void {
+  store.transaction(() => {
+    const task = store.getTask(taskId);
+    if (!task) throw new UnknownTaskError(taskId);
+    if (task.status !== 'failed') throw new InterventionError(`only a failed task can be retried (task ${taskId} is ${task.status})`);
+    const position = retryPosition(store.getPosition(taskId));
+    const payload: { by: string; channel: string; previousFailure: string; note?: string; position: Position } = {
+      by: who.by,
+      channel: who.channel ?? 'api',
+      previousFailure: task.failureReason ?? '',
+      position,
+    };
+    if (who.note !== undefined) payload.note = who.note;
+    store.append(taskId, [newEvent('task.retried', payload)], { runId: rootRunId(taskId) });
+  });
+}
+
+function retryPosition(position: Position): Position {
+  const phase: Phase = structuredClone(position.phase);
+  switch (phase.kind) {
+    case 'edges':
+    case 'turn':
+    case 'gates':
+    case 'checks':
+      phase.attempt = 1;
+      break;
+    case 'enter':
+      phase.force = true;
+      break;
+    case 'wait':
+      break;
+    case 'done':
+      throw new InterventionError('the task has no step left to retry');
+  }
+  return { stack: position.stack, phase };
+}

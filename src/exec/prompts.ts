@@ -1,0 +1,187 @@
+import type { Edge, Gate, Json, JsonObject, LeafStage, Stage } from '../model/types.js';
+import type { Frame, GateAnswer } from './position.js';
+import { resultBlock } from './protocol.js';
+import type { TurnRecord } from './store.js';
+
+/**
+ * Turn prompts. They hold only the turn's own instructions and context; the driver adds the
+ * worker's system prompt. Everything here is deterministic for a given position.
+ */
+
+const json = (value: Json): string => JSON.stringify(value, null, 2);
+
+function heading(title: string, body: string | undefined): string[] {
+  return body !== undefined && body.trim() !== '' ? [`## ${title}`, body.trim(), ''] : [];
+}
+
+function answerText(a: GateAnswer): string {
+  const parts: string[] = [];
+  if (a.choice !== undefined) parts.push(`choice "${a.choice}"`);
+  if (a.text !== undefined) parts.push(`text ${JSON.stringify(a.text)}`);
+  return `${parts.join(', ')} (answered by ${a.answeredBy})`;
+}
+
+/** Outputs of earlier stages and gate answers of the scope runs on the stack (outermost first). */
+export function contextSection(stack: Frame[]): string[] {
+  const lines: string[] = [];
+  for (const frame of stack) {
+    const results = Object.entries(frame.results);
+    const answers = Object.values(frame.gateAnswers);
+    if (results.length === 0 && answers.length === 0) continue;
+    lines.push(`### Scope ${frame.scope}`);
+    for (const [stage, r] of results) {
+      lines.push(`Outputs of stage \`${stage}\` (visit ${r.visit}):`, '```json', json(r.outputs), '```');
+    }
+    for (const a of answers) lines.push(`Answer to gate \`${a.gate}\` of stage \`${a.stage}\`: ${answerText(a)}`);
+    lines.push('');
+  }
+  return lines.length > 0 ? ['## Context', ...lines] : [];
+}
+
+export function stageProtocol(stage: LeafStage, outputSchema: JsonObject | undefined, requestable: Gate[]): string {
+  const lines = [
+    '## Result protocol',
+    'When you are done, end your reply with exactly one fenced block in this form (the runtime reads only the last one):',
+    resultBlock({ status: 'done', outputs: { '...': '...' } }),
+  ];
+  if (outputSchema) lines.push('`outputs` must match this JSON Schema:', '```json', json(outputSchema), '```');
+  if (requestable.length > 0) {
+    lines.push(
+      'If you cannot finish without a human decision, stop and ask for one of these gates instead:',
+      ...requestable.map((g) => `- \`${g.name}\`: ${g.prompt.trim()}`),
+      resultBlock({ status: 'needs_gate', gate: '<gate name>', question: '<what you need to know>' }),
+    );
+  }
+  lines.push(`Claims in prose are not checked; only this block and the stage's checks count (stage \`${stage.name}\`).`);
+  return lines.join('\n');
+}
+
+export function stagePrompt(input: {
+  request: string;
+  stage: LeafStage;
+  stack: Frame[];
+  outputSchema: JsonObject | undefined;
+  requestable: Gate[];
+}): string {
+  const { stage } = input;
+  const title = stage.displayName ? `${stage.displayName} (\`${stage.name}\`)` : `\`${stage.name}\``;
+  return [
+    `# Stage ${title}`,
+    '',
+    ...heading('Task request', input.request),
+    ...heading('About this stage', stage.description),
+    ...heading('Inputs', stage.inputs),
+    ...contextSection(input.stack),
+    ...heading('Instructions', stage.prompt),
+    ...heading('Expected outputs', stage.outputs),
+    stageProtocol(stage, input.outputSchema, input.requestable),
+  ].join('\n');
+}
+
+/** Sent in the same conversation when a result is rejected or a check fails. */
+export function retryPrompt(input: {
+  stage: LeafStage;
+  reason: string;
+  details?: string;
+  attempt: number;
+  maxAttempts: number;
+  outputSchema: JsonObject | undefined;
+  requestable: Gate[];
+}): string {
+  const lines = [
+    `# Stage \`${input.stage.name}\`: not accepted yet`,
+    '',
+    input.reason,
+  ];
+  if (input.details !== undefined && input.details.trim() !== '') lines.push('', '```text', input.details.trimEnd(), '```');
+  lines.push(
+    '',
+    `Fix this and reply again. This is attempt ${input.attempt} of ${input.maxAttempts + 1}.`,
+    '',
+    stageProtocol(input.stage, input.outputSchema, input.requestable),
+  );
+  return lines.join('\n');
+}
+
+/** Sent in the same conversation after a gate the stage asked for was answered. */
+export function afterGatePrompt(input: {
+  stage: LeafStage;
+  answer: GateAnswer;
+  outputSchema: JsonObject | undefined;
+  requestable: Gate[];
+}): string {
+  return [
+    `# Stage \`${input.stage.name}\`: gate \`${input.answer.gate}\` answered`,
+    '',
+    `The human answered: ${answerText(input.answer)}.`,
+    'Continue the stage with this answer.',
+    '',
+    stageProtocol(input.stage, input.outputSchema, input.requestable),
+  ].join('\n');
+}
+
+export function edgePrompt(input: {
+  request: string;
+  scope: string;
+  from: Stage | undefined;
+  edges: Edge[];
+  stack: Frame[];
+  retry?: string;
+}): string {
+  const situation = input.from
+    ? `Stage \`${input.from.name}\` of scope \`${input.scope}\` is finished. Choose where the work goes next.`
+    : `Scope \`${input.scope}\` is starting. Choose the stage to start with.`;
+  return [
+    '# Choose the next stage',
+    '',
+    ...(input.retry ? [input.retry, ''] : []),
+    situation,
+    '',
+    ...heading('Task request', input.request),
+    ...contextSection(input.stack),
+    '## Allowed transitions',
+    ...input.edges.map((e, i) => `${i + 1}. to \`${e.to}\` when: ${e.when ?? '(always)'}`),
+    '',
+    '## Result protocol',
+    `Pick exactly one number from the list (1 to ${input.edges.length}). End your reply with:`,
+    resultBlock({ edge: 1, reason: '<one sentence>' }),
+  ].join('\n');
+}
+
+export function gateDecisionPrompt(input: {
+  request: string;
+  stage: Stage;
+  gate: Gate;
+  condition: string;
+  stack: Frame[];
+  retry?: string;
+}): string {
+  return [
+    `# Does gate \`${input.gate.name}\` open?`,
+    '',
+    ...(input.retry ? [input.retry, ''] : []),
+    `Stage \`${input.stage.name}\` is finished. Its gate \`${input.gate.name}\` asks a human only when this condition holds:`,
+    '',
+    `> ${input.condition}`,
+    '',
+    ...heading('Task request', input.request),
+    ...contextSection(input.stack),
+    '## Result protocol',
+    'Decide whether the condition holds. End your reply with:',
+    resultBlock({ open: true, reason: '<one sentence>' }),
+  ].join('\n');
+}
+
+/** A transcript of earlier turns of one conversation, for a driver that cannot resume it. */
+export function replayContext(turns: TurnRecord[]): string | undefined {
+  if (turns.length === 0) return undefined;
+  const lines = [
+    'This conversation was interrupted. These are its earlier turns, oldest first. Continue from them.',
+    '',
+  ];
+  turns.forEach((t, i) => {
+    const what = [t.kind, t.stage].filter(Boolean).join(' ');
+    lines.push(`--- turn ${i + 1} (${what}) : runtime ---`, t.prompt, `--- turn ${i + 1} : you ---`, t.text, '');
+  });
+  return lines.join('\n');
+}

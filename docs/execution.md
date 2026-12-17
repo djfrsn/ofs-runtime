@@ -1,0 +1,227 @@
+# Execution
+
+How `src/exec` runs a blueprint, as implemented. The contract is SPEC §5.3 and
+[`architecture.md`](architecture.md); this page adds what they leave open. Every
+choice the spec does not make is marked **Choice**.
+
+## Pieces
+
+| File | What it does |
+| --- | --- |
+| `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
+| `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
+| `events.ts`, `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers. See [`events.md`](events.md) |
+| `executor.ts` | The step machine: `createTask`, `run` |
+| `gates.ts` | `answerGate`, the only writer of gate answers |
+| `interventions.ts` | `cancelTask`, `retryTask` |
+| `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
+| `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
+| `trace.ts` | `renderTrace`: the deterministic text view of a task's log |
+
+## Tasks and the state store
+
+- A task is one run of the blueprint for one request. Statuses: `queued`,
+  `running`, `waiting_gate`, `completed`, `failed`, `cancelled`.
+- Task ids look like `t-k3m9qa`, gate ids like `g-x7cw2p`: six characters from
+  an alphabet without look-alikes (no `0 o 1 l i`). They are random, checked for
+  uniqueness in the factory's store, and short enough to type in `ofs answer`.
+- `Store.open(factory)` opens `$OFS_HOME/factories/<id>/state.db`. There is no
+  way to open a store by path. The database records its factory id; opening it
+  for another factory fails. Two factories never share a file, so an id from one
+  cannot be read or answered through the other's store.
+- The log (`events` table) is the source of truth. `tasks`, `visits`,
+  `stage_outputs` and `gates` are caches, updated from each event in the same
+  transaction. `turns` holds the full transcript (prompt and reply per turn) for
+  replay. `sessions` implements `SessionTable`. `leases` guards runners.
+
+## The step machine
+
+The executor keeps a durable **position**: a stack of scope runs (root first)
+and a **phase**. Each step reads the committed position, does at most one
+thing that takes time (an agent turn, a command, reading `HEAD`), then appends
+the step's events plus a `step.committed` checkpoint (status and new position)
+in one transaction. Nothing is awaited inside a transaction.
+
+| Phase | What the step does |
+| --- | --- |
+| `edges` | Choose the next stage from the scope's `start` or a stage's `to` |
+| `enter` | Count the visit, check `maxVisits`, start a leaf or open a nested scope |
+| `turn` | One stage turn; parse, validate, then go to checks or completion |
+| `checks` | Run one check command |
+| `gates` | Evaluate one gate |
+| `wait` | Wait for a gate answer (no step until it is answered) |
+| `done` | Finished (completed) |
+
+**Choice:** a failed task keeps the position of the step that failed (with the
+feedback the agent would have got next), so `retryTask` can continue from it.
+
+### Scopes and workers
+
+- The root scope is driven by its worker (the foreman). `start` picks the first
+  stage.
+- A leaf stage whose worker is the scope's worker runs **inline**; otherwise it
+  is a **child run** with its own run id (`<task>/<stage>@<visit>`). A nested
+  scope is entered through its own `start`; when it reaches `end`, the wrapper
+  stage completes and the parent evaluates the wrapper's gates, then its `to`.
+  `end` in the root scope completes the task.
+- **Choice:** a nested scope driven by a different worker is a child run too:
+  its stages and edge decisions carry the wrapper's child run id.
+- Conversation key: `<task>:<worker>` (one conversation per task and worker).
+  `x-ofs.session: fresh` makes it `<task>:<worker>:<stage>@<visit>`. Edge and
+  gate decisions use the scope worker's `<task>:<worker>` key.
+- **Choice:** a child run is only isolated by its context: it shares the
+  `<task>:<worker>` conversation with other stages of the same worker in the
+  task (decision 8). Use `session: fresh` to isolate a stage per visit.
+
+### Edges
+
+- A single edge is followed by code with no model call. **Choice:** this also
+  holds for a list with one conditional edge (there is nothing to choose).
+- A list of two or more: the scope worker gets an `edge` turn listing the edges
+  numbered from 1 with their `when` text. Only a whole number in range is
+  accepted. Otherwise the worker is asked again in the same conversation.
+- **Choice:** the bound on re-asks is the `maxAttempts` of the stage the edges
+  leave (for `start`, the factory default). After `maxAttempts` re-asks the task
+  fails.
+- An edge is a **kickback** when a human answered a gate of the stage it leaves
+  in this visit, and its target was visited before. It is marked on the
+  `edge.chosen` event.
+
+### A leaf stage
+
+After the stage turn, in this order:
+
+1. Parse the last `ofs-result` block. Missing, not JSON, or the wrong shape:
+   rejected.
+2. `needs_gate`: only a gate declared on this stage is accepted, and **Choice:**
+   each gate at most once per visit. A gate asked for mid-work opens at once
+   and does **not** use up an attempt. After the answer the same conversation
+   continues the stage (turn `meta.gate` names the gate, the attempt number
+   stays). **Choice:** a gate answered mid-work is not evaluated again at
+   completion in that visit.
+3. Validate `outputs` against `x-ofs.outputSchema` (Ajv, all errors). Invalid:
+   rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
+   checked.
+4. Run each `x-ofs.checks` command in the task workspace (`sh` via
+   `spawn(shell)`, async, own process group, killed at `timeoutSeconds`,
+   default 600). Only the exit code counts; the agent's claims count for
+   nothing. A non-zero exit is a rejection; the output tail goes back to the
+   stage. Each check is its own committed step.
+
+A rejection sends the reason (and check output) to the same conversation and
+asks again. The follow-up message is stored by digest (a blob when long), so
+check output never sits inline in a logged position. `x-ofs.maxAttempts` (default 3, factory default
+`x-ofs.defaults.maxAttempts`) is the number of **re-asks** per visit: a stage
+gets at most `maxAttempts + 1` turns per visit. Then the task fails with the
+stage, the count and the last reason.
+
+When the checks pass, the outputs are accepted (`output.accepted`), the stage
+ends, and its gates are evaluated.
+
+### Gates
+
+In declaration order, after the stage's work passed its checks:
+
+| Gate | Decided by |
+| --- | --- |
+| no `when` (or an empty one) | opens |
+| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
+
+An open gate is a row (and a `gate.opened` event with the prompt, the expected
+outputs, the allowed answers and what the worker presented: the stage outputs,
+or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
+again while the gate is open does nothing and writes nothing.
+
+`answerGate(store, gateId, { choice?, text?, channel? }, answeredBy)` checks the
+gate is open and its task is not closed; with `x-ofs.answers` the choice must be
+one of them; without, a choice or text is required. It appends `gate.answered`
+in a transaction that also flips the gate row only if it is still open, so a
+second answer is rejected. A refused answer is logged as
+`gate.answer_rejected` with the human's words and the reason, then the error is
+thrown. **Choice:** the task stays `waiting_gate` until the
+next `run` picks the answer up.
+
+Gate answers join the context of the scope run, keyed by stage and gate; edges
+and later stages see the latest answer of each gate.
+
+### Visits
+
+`visit.counted` increments a counter per (task, stage) when a stage is entered.
+Entering beyond `x-ofs.maxVisits` (default 5, factory default
+`x-ofs.defaults.maxVisits`) fails the task. Counters are per task, across scope
+runs, so they bound review loops even when a nested scope is entered again.
+
+### Context of a stage turn
+
+The prompt holds the task request, the stage description, its `inputs`, the
+outputs of earlier stages and the gate answers, the stage prompt, its `outputs`,
+and the result protocol (with the output schema and the gates it may ask for).
+It never holds the worker's system prompt: the driver adds that.
+
+**Choice:** "earlier stages" are those of every scope run on the stack, outer
+first, latest visit each; a nested scope's stages see the plan made in the
+parent. A new run of a nested scope starts with no outputs of its own.
+
+`replayContext` is the transcript of earlier completed turns of the same
+conversation key, for a driver that cannot resume. It is absent for a new key.
+
+The result of a nested scope (and of the task) is
+`{ stages: { <stage>: <latest outputs> }, endedAt: <stage that took end> }`.
+
+## Crashes, leases and errors
+
+- Every step is committed before the next starts. `run` on a task left
+  `running` by a dead process continues from the last checkpoint; a turn that
+  was in flight is issued again (its transcript row and events are only written
+  with the step).
+- One runner per task: `run` takes a lease (owner, expiry) and renews it on a
+  heartbeat (TTL / 3) and on every commit. A commit checks ownership in its
+  transaction and aborts if the lease was lost. A lease past its expiry is taken
+  over; the takeover is logged (`runner.started` with `takeover`). A second
+  live runner gets `TaskBusyError`.
+- **Choice:** an error thrown by the driver (or the workspace provider) is
+  logged as an `error` event, the position is left unchanged, the task stays
+  `running`, the lease is released, and the error is rethrown. Calling `run`
+  again retries the step. Configuration errors (bad `x-ofs`, unknown worker,
+  invalid schema) fail the task instead.
+- `SimulatedCrash` (thrown by the fake agent or a test's `onStep` hook) makes
+  `run` exit as a killed process would: nothing is written and the lease is
+  kept.
+
+## Interventions
+
+- `cancelTask(store, task, { by, channel, reason })`: any unfinished task. A
+  runner working on it drops its current step at commit and stops.
+- `retryTask(store, task, { by, channel, note })`: a failed task only. It
+  continues from the failed step: attempts start again at 1, so a stage gets
+  `maxAttempts + 1` more turns (the first carries the feedback it would have got
+  next), and a stage that hit its visit limit may be
+  entered once more. Status goes back to `queued`.
+- `task.override` is a reserved event type; no function writes it yet.
+
+## Workspaces
+
+`WorkspaceProvider.prepare({ paths, repositories, taskId, request })` returns
+`{ cwd, git, baseCommit }` and must be idempotent (it is called on every `run`).
+The plain-folder provider uses `$OFS_HOME/factories/<id>/workspaces/<task>`,
+`git: false`, `baseCommit: null`. When `git` is true the executor records
+`git rev-parse HEAD` at each stage start and end; otherwise `null`.
+
+## Fake agent
+
+`new FakeAgent(script, { sessions?, crashOnCalls? })`. A script maps a
+`TurnRequest` to a reply (`result` rendered as the `ofs-result` block, or `raw`
+text, `files` to write or delete in the workspace, `toolCalls`, `usage`,
+`crash`, `delayMs`). `scriptTable(rules)` matches on kind, stage, gate, visit,
+attempt, worker and scope start; `reply.done / needsGate / edge / gate / raw`
+build replies. Replies should depend on the request only, never on call order,
+so a re-issued turn gets the same reply.
+
+## Notes
+
+- `node:sqlite` on Node 24.18 prints no experimental warning; nothing is
+  suppressed.
+- Check and `openIf` commands get the process environment plus
+  `ExecutorOptions.env`, `OFS_TASK_ID` and `OFS_STAGE`. The environment is never
+  logged.

@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import { SimulatedCrash } from '../../src/exec/errors.js';
+import type { OfsEvent } from '../../src/exec/events.js';
+import { Executor } from '../../src/exec/executor.js';
+import { FakeAgent, reply, type FakeRule } from '../../src/exec/fake-agent.js';
+import { normalizeEvents } from '../../src/exec/log.js';
+import { rebuildTaskState } from '../../src/exec/rebuild.js';
+import { Store } from '../../src/exec/store.js';
+import { drive, useTempHome, type ScriptedAnswer } from './helpers.js';
+import { sampleFactory, sampleScript } from './sample.js';
+
+const ctx = useTempHome();
+
+/**
+ * A long path: a gate asked mid-work, a failed check, a review loop, an `openIf` gate and a
+ * human release gate.
+ */
+const OVERRIDES: FakeRule[] = [
+  {
+    kind: 'stage',
+    stage: 'implement',
+    visit: 1,
+    attempt: 1,
+    reply: (t) =>
+      t.meta.gate === 'clarify'
+        ? reply.done({ summary: 'Draft.' }, { files: { 'change.txt': 'draft\n' } })
+        : reply.needsGate('clarify', 'Is -q enough, or also --quiet?'),
+  },
+  {
+    kind: 'stage',
+    stage: 'implement',
+    visit: 1,
+    attempt: 2,
+    reply: reply.done({ summary: 'Added both.' }, { files: { 'change.txt': 'ready\n', 'hold.flag': 'docs pending\n' } }),
+  },
+  { kind: 'stage', stage: 'review', visit: 1, reply: reply.done({ verdict: 'changes requested: add a test' }) },
+  { kind: 'edge', stage: 'review', reply: (t) => reply.edge(t.prompt.includes('"approved"') ? 2 : 1) },
+];
+const ANSWERS: ScriptedAnswer[] = [
+  { gate: 'clarify', text: 'Both.' },
+  { gate: 'hold', text: 'Docs are in.' },
+  { gate: 'go_live', choice: 'ship' },
+];
+const REQUEST = 'Add a quiet mode.';
+
+interface Scenario {
+  /** Kill the run right after the n-th committed step. */
+  afterStep?: number;
+  /** Kill the run when the n-th turn starts, before the agent did anything. */
+  onCall?: number;
+  /** Kill the run after the n-th turn did its work (files written) but before it was committed. */
+  afterTurn?: number;
+}
+
+/** What must survive a crash: everything except runner bookkeeping and error records. */
+function comparable(events: OfsEvent[]): unknown[] {
+  return normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error')).map((e) => {
+    const { n: _n, ...rest } = e as { n: number };
+    return rest;
+  });
+}
+
+async function runScenario(name: string, crash: Scenario) {
+  const factory = sampleFactory(ctx.home, name);
+  let offset = 0;
+  const open = () => Store.open(factory, { now: () => Date.now() + offset });
+  let store = open();
+  let steps = 0;
+  let calls = 0;
+  let crashed = false;
+  const make = (crashing: boolean) => {
+    const agent = new FakeAgent(sampleScript(OVERRIDES), {
+      sessions: store.sessions,
+      crashOnCalls: crashing && crash.onCall !== undefined ? [crash.onCall] : [],
+    });
+    const executor = new Executor({
+      factory,
+      store,
+      driver: {
+        runTurn: async (r) => {
+          calls += 1;
+          const call = calls;
+          const result = await agent.runTurn(r);
+          if (crashing && crash.afterTurn === call) throw new SimulatedCrash(`killed after turn ${call}`);
+          return result;
+        },
+        close: () => agent.close(),
+      },
+      onStep: () => {
+        steps += 1;
+        if (crashing && crash.afterStep === steps) throw new SimulatedCrash(`killed after step ${steps}`);
+      },
+    });
+    return executor;
+  };
+  const first = make(true);
+  const task = first.createTask(REQUEST);
+  const { outcome } = await drive(first, task.id, ANSWERS, () => {
+    crashed = true;
+    store.close(); // the dead process's connection is gone
+    offset += 10 * 60_000; // later than the dead runner's lease
+    store = open();
+    return make(false);
+  });
+  const events = store.events(task.id);
+  const result = {
+    outcome,
+    crashed,
+    steps,
+    calls,
+    events,
+    rebuilt: rebuildTaskState(events),
+    stored: store.taskState(task.id),
+  };
+  store.close();
+  return result;
+}
+
+describe('crash at every step', () => {
+  it('continues from the last committed step and ends with the same log', async () => {
+    const baseline = await runScenario('baseline', {});
+    expect(baseline.outcome.status).toBe('completed');
+    expect(baseline.rebuilt).toEqual(baseline.stored);
+    const expected = comparable(baseline.events);
+    const totalSteps = baseline.steps;
+    const totalCalls = baseline.calls;
+    expect(totalSteps).toBeGreaterThan(30);
+
+    for (let n = 1; n <= totalSteps; n += 1) {
+      const run = await runScenario(`after-step-${n}`, { afterStep: n });
+      expect(run.crashed, `crash after step ${n}`).toBe(true);
+      expect(run.outcome.status, `crash after step ${n}`).toBe('completed');
+      expect(comparable(run.events), `crash after step ${n}`).toEqual(expected);
+      expect(run.rebuilt, `crash after step ${n}`).toEqual(run.stored);
+      // The resumed runner took over the dead runner's lease, and said so in the log (after the
+      // last step the task is already complete and nothing is resumed).
+      const tookOver = run.events.some((e) => e.type === 'runner.started' && e.payload.takeover !== undefined);
+      expect(tookOver, `crash after step ${n}`).toBe(n < totalSteps);
+    }
+
+    for (let k = 1; k <= totalCalls; k += 1) {
+      const run = await runScenario(`mid-turn-${k}`, { onCall: k });
+      expect(run.crashed, `crash in turn ${k}`).toBe(true);
+      expect(run.outcome.status, `crash in turn ${k}`).toBe('completed');
+      // The turn in flight was issued again: one more call than the baseline.
+      expect(run.calls, `crash in turn ${k}`).toBe(totalCalls + 1);
+      expect(comparable(run.events), `crash in turn ${k}`).toEqual(expected);
+      expect(run.rebuilt, `crash in turn ${k}`).toEqual(run.stored);
+    }
+
+    for (let k = 1; k <= totalCalls; k += 1) {
+      const run = await runScenario(`after-turn-${k}`, { afterTurn: k });
+      expect(run.crashed, `crash after turn ${k}`).toBe(true);
+      expect(run.outcome.status, `crash after turn ${k}`).toBe('completed');
+      expect(run.calls, `crash after turn ${k}`).toBe(totalCalls + 1);
+      expect(comparable(run.events), `crash after turn ${k}`).toEqual(expected);
+      expect(run.rebuilt, `crash after turn ${k}`).toEqual(run.stored);
+    }
+  }, 120_000);
+});

@@ -1,0 +1,135 @@
+# Event log
+
+Each factory has one append-only event log, in its state store
+(`$OFS_HOME/factories/<id>/state.db`, table `events`). It is the source of
+truth of every run. The other tables are caches of it, written in the same
+transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
+
+## Guarantees
+
+- **Append-only.** There is no update or delete API, and SQL triggers reject
+  `UPDATE` and `DELETE` on the table. `Store.append` is the one writer; it is
+  public, so validation of human input lives in `answerGate`, `cancelTask` and
+  `retryTask` by convention: other code should call those.
+- **Rebuildable.** `rebuildTaskState(events)` rebuilds a task's status,
+  position, visit counters, gates (open and answered) and accepted outputs from
+  its events alone. Tests compare it with the cached state, also after crashes.
+- **One transaction per step.** An executor step appends its events and a
+  `step.committed` checkpoint together, or nothing.
+- **No secrets.** The runtime never writes environment values or credentials.
+  Check output and agent text are kept as produced: a command or agent that
+  prints a secret puts it in a blob, and possibly in the event's excerpt.
+- **Large texts in blobs.** Texts over 2 KiB, and every check output, are
+  stored once in `factories/<id>/blobs/<sha256>` and referenced by a `TextRef`.
+
+## Reading
+
+```ts
+import { readTaskLog, renderLogText, renderLogJsonl, renderTrace } from './src/exec/index.js';
+readTaskLog(store, taskId);          // OfsEvent[] in log order
+renderLogJsonl(events);              // one JSON event per line, as stored
+renderLogText(events);               // one line per event, with time and seq
+renderTrace(events);                 // deterministic text: no times, ids, runner or checkpoint lines
+```
+
+`normalizeEvents(events)` replaces ids, times, sequence numbers, durations and
+task, gate and session ids with stable placeholders, for tests.
+
+## Envelope
+
+Every event has these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | `1`. Raised on any incompatible change |
+| `id` | Unique event id, `e-` and 10 characters |
+| `seq` | Position in the factory's log: 1, 2, 3, ... shared by all tasks of the factory |
+| `time` | ISO 8601 from the store's clock (injectable) |
+| `factoryId` | `<slug>-<hash>` |
+| `taskId` | The task |
+| `runId` | `<task>/root` for the root run; `<task>/<stage>@<visit>` for a child run (a stage, or a nested scope, staffed by another worker than its scope) |
+| `stage` | When the event is about a stage |
+| `worker` | The worker acting (the stage's worker, or the scope worker for edges and gate decisions) |
+| `adapter` | `worker.harness.type`, when a worker applies |
+| `model` | The model the adapter reported, else `worker.harness.model` |
+| `type` | One of the types below |
+| `payload` | The type's payload |
+
+`TextRef` is `{ sha256, size, text? , blob?, excerpt?: { head, tail } }`: `text`
+for short inline texts, otherwise `blob` (path relative to the factory folder)
+and a head and tail excerpt.
+
+## Types
+
+### Task lifecycle
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `task.created` | `request`, `entryStage?`, `position` (initial) | `createTask` |
+| `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
+| `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
+| `task.cancelled` | `reason`, `by`, `channel` | `cancelTask` (human) |
+| `task.retried` | `by`, `channel`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
+| `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
+
+### Runners
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
+| `runner.stopped` | `runner`, `status` | a `run` call that did work returns normally. Missing after a crash |
+| `error` | `during` (phase), `message` | the driver or workspace provider threw. Position unchanged |
+
+### Graph
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `scope.entered` | `scope` | the root scope at creation; a nested scope when its wrapper is entered |
+| `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
+| `visit.counted` | `visit`, `maxVisits` | a stage was entered (the counter's new value) |
+| `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
+| `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` | a stage was entered |
+| `stage.ended` | `visit`, `headCommit` | a leaf's checks passed, or a nested scope reached `end` |
+| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model`), `choice?` (1-based), `reason?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
+| `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
+
+`kickback` is true when a human answered a gate of `from` in this visit
+(`afterGates` lists them) and `to` was visited before: a human sent the work
+back.
+
+### Agent turns
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
+| `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
+| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` (`inputTokens`, `outputTokens`, `costUsd`), `stopReason?` | an agent turn returned |
+| `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`) | one per tool call in the turn result that carried a permission answer |
+| `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
+| `output.accepted` | `visit`, `attempt`, `outputs` | outputs passed the schema and every check |
+| `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
+
+### Gates
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model`), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
+| `gate.rejected` | `gate`, `attempt`, `reason` | the worker's gate decision was not `{ "open": boolean }` |
+| `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion`), `prompt`, `expectedOutputs`, `answers?`, `presented`, `question?` | a gate opened; the task waits |
+| `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the human's exact words), `by`, `channel` (e.g. `cli`) | `answerGate` (human) |
+| `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused a human answer (an unknown gate id has no task to log it on) |
+| `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
+
+### Checkpoint
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `step.committed` | `step` (what the step did), `status`, `position` | closes every executor step |
+
+## Human interventions
+
+Every human action is an event with who, where and the exact words:
+`gate.opened` (what was asked and shown), `gate.answered`,
+`gate.answer_rejected`, `task.cancelled`,
+`task.retried`, and kickbacks (`edge.chosen` with `kickback: true`).
+`task.override` is reserved for manual overrides.
