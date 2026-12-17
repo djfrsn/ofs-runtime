@@ -125,6 +125,10 @@ name otherwise. A mapping can set `family:` when that guess is wrong (for exampl
 routes to another provider). Models are compared by id (for `opencode` without the provider
 prefix).
 
+At high risk the choice is made among the entries that have an `escalation` model, each on that
+model (see [Risk tiers](#risk-tiers)); when none has one, among all entries on their standard
+models.
+
 The level is recorded in `review.assigned` as `independence`.
 
 ## Risk tiers
@@ -208,10 +212,13 @@ roles:
         model: google/example-model
 ```
 
-Independence: `different-family`. The `codex` candidate wins over the first-listed Sonnet
-because it is another family, and over `opencode` because it is listed first. It has no
-escalation model, so at high it still reviews, on gpt-6.1-sol, with `escalationMissing: true`.
-Add `escalation:` to the candidate to escalate there too.
+Independence at medium: `different-family`. The `codex` candidate wins over the first-listed
+Sonnet because it is another family, and over `opencode` because it is listed first.
+
+At high risk an escalation model reviews, and here only the role's own entry has one: Fable
+reviews, `different-model`. To get both at high risk, give the candidate an escalation model
+too (`candidates: [{ adapter: codex, model: gpt-5.6-luna, escalation: { model: gpt-6.1-sol } }]`):
+then gpt-6.1-sol reviews, `different-family`.
 
 ## Events
 

@@ -254,9 +254,9 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
     reviewer:
       adapter: claude-code
       model: sonnet
-      escalation: { model: claude-fable-5 }       # a stronger model, for high-risk changes
-      candidates:
-        - { adapter: codex, model: gpt-5.6-luna }  # another provider, if you have one
+      escalation: { model: claude-fable-5 }        # a stronger model, for high-risk changes
+      candidates:                                   # other providers, if you have them
+        - { adapter: codex, model: gpt-5.6-luna, escalation: { model: gpt-6.1-sol } }
   ```
 
 - **The most independent reviewer available** is chosen against the author of the change: a

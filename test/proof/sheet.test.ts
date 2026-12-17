@@ -205,6 +205,8 @@ describe('the evidence sheet', () => {
     const reviewed = renderTextSummary([...base, risk, assigned]);
     expect(reviewed).toContain('  risk tier: high (mechanical low, declared high, model none)\n');
     expect(reviewed).toContain('  reviewer: codex/gpt-example, different-family from the author on claude-code/opus, no escalation model set\n');
+    const html = renderSheet([...events(), risk, assigned]);
+    expect(html).toContain('Independence: <strong>different-family</strong>, high risk but no escalation model is set: the standard model reviewed.');
     const skipped = renderTextSummary([...base, { type: 'review.skipped', taskId: 't-plain', payload: { tier: 'low', reason: 'risk tier low: machine checks only, no reviewer turn' } }]);
     expect(skipped).toContain('  review skipped: risk tier low: machine checks only, no reviewer turn\n');
   });

@@ -5,8 +5,11 @@
  *   2. else a different model of the same family: `different-model`;
  *   3. else the same model in a new session: `same-model-new-session`.
  *
- * Ties go to the first listed (the role's own mapping, then its `candidates` in order). At high
- * risk each candidate is replaced by its `escalation` model when it has one.
+ * Ties go to the first listed (the role's own mapping, then its `candidates` in order).
+ *
+ * At high risk the reviewer is an `escalation` model: only the listed entries that have one are
+ * candidates, each on its escalation model, and the most independent of those wins. When no
+ * entry has one, every entry stays a candidate on its standard model, marked `escalationMissing`.
  */
 import type { ReviewIndependence, RiskTier } from '../exec/events.js';
 import type { EffectiveHarness } from '../model/types.js';
@@ -19,7 +22,7 @@ export interface ReviewerCandidate {
   family: string;
   /** The escalation model of the listed entry (high risk). */
   escalated: boolean;
-  /** High risk, and the listed entry has no escalation model: its standard model is used. */
+  /** High risk, and no listed entry has an escalation model: the standard model is used. */
   escalationMissing: boolean;
 }
 
@@ -74,7 +77,9 @@ export function reviewerCandidates(mapping: RoleMapping | undefined, fallback: E
   const listed: Listed[] = mapping
     ? [mapping, ...(mapping.candidates ?? [])]
     : [{ adapter: fallback.type, model: fallback.model, reasoningLevel: fallback.reasoningLevel }];
-  return listed.map((entry) => candidate(entry, tier));
+  // High risk: an escalation model reviews when the mapping names one anywhere.
+  const escalating = tier === 'high' ? listed.filter((entry) => entry.escalation !== undefined) : [];
+  return (escalating.length > 0 ? escalating : listed).map((entry) => candidate(entry, tier));
 }
 
 export function independence(candidate: Pick<ReviewerCandidate, 'adapter' | 'model' | 'family'>, author: AuthorModel): ReviewIndependence {

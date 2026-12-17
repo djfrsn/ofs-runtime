@@ -3,6 +3,7 @@
  * OpenAI only, mixed): the fallback order family -> model -> new session, ties, the `family`
  * override, escalation with and without an escalation model.
  */
+import type { RoleMapping } from '../../src/review/roles.js';
 import { describe, expect, it } from 'vitest';
 import { resolveAdapters } from '../../src/harness/adapters.js';
 import type { EffectiveFactory, EffectiveWorker } from '../../src/model/types.js';
@@ -155,9 +156,14 @@ describe('the most independent reviewer available', () => {
     expect(high).toMatchObject({ candidate: { adapter: 'claude-code', model: 'claude-fable-5', escalated: true, escalationMissing: false }, independence: 'different-model' });
     const none = chooseReviewer(reviewerCandidates({ adapter: 'claude-code', model: 'sonnet' }, { type: 'x', model: 'x' }, 'high'), author(ANTHROPIC_ONLY));
     expect(none).toMatchObject({ candidate: { model: 'sonnet', escalated: false, escalationMissing: true } });
-    // Mixed: the codex candidate has no escalation model: it still wins on independence, at its standard model.
+    // Mixed: at high risk an escalation model reviews. The codex candidate has none, so the role's own does.
     const mixed = chooseReviewer(reviewerCandidates(MIXED.reviewer, { type: 'x', model: 'x' }, 'high'), author(MIXED));
-    expect(mixed).toMatchObject({ candidate: { adapter: 'codex', model: 'gpt-6.1-sol', escalationMissing: true }, independence: 'different-family' });
+    expect(mixed).toMatchObject({ candidate: { adapter: 'claude-code', model: 'claude-fable-5', escalated: true, escalationMissing: false }, independence: 'different-model' });
+    // With an escalation model on the candidate too, the most independent escalation model wins.
+    const both: RoleMapping = { ...(MIXED.reviewer as RoleMapping), candidates: [{ adapter: 'codex', model: 'gpt-5.6-luna', escalation: { model: 'gpt-6.1-sol' } }] };
+    expect(chooseReviewer(reviewerCandidates(both, { type: 'x', model: 'x' }, 'high'), author(MIXED))).toMatchObject({ candidate: { adapter: 'codex', model: 'gpt-6.1-sol', escalated: true }, independence: 'different-family' });
+    // At medium the same mapping gives the candidate's standard model.
+    expect(chooseReviewer(reviewerCandidates(both, { type: 'x', model: 'x' }, 'medium'), author(MIXED))).toMatchObject({ candidate: { adapter: 'codex', model: 'gpt-5.6-luna', escalated: false, escalationMissing: false }, independence: 'different-family' });
     // Independence describes the model that runs after the swap: escalating to the author's own model.
     const toAuthor = chooseReviewer(reviewerCandidates({ adapter: 'claude-code', model: 'sonnet', escalation: { model: 'opus' } }, { type: 'x', model: 'x' }, 'high'), author(ANTHROPIC_ONLY));
     expect(toAuthor).toMatchObject({ candidate: { model: 'opus', escalated: true }, independence: 'same-model-new-session' });
