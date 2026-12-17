@@ -9,7 +9,21 @@
  *   ?factory=<id>             (default: every registered factory together)
  *   ?split=none|worker|model|adapter   (default none)
  */
-import { finishedCount, isRangeKind, isSplitKind, NUMBER_DEFINITIONS, numbersReport, rangeOf, RANGE_LABEL, type RangeKind, type SplitKind, type TaskNumbers } from '../../../numbers/index.js';
+import {
+  finishedCount,
+  inRange,
+  isRangeKind,
+  isSplitKind,
+  NUMBER_DEFINITIONS,
+  numbersReport,
+  rangeOf,
+  RANGE_KINDS,
+  RANGE_LABEL,
+  terminalAt,
+  type RangeKind,
+  type SplitKind,
+  type TaskNumbers,
+} from '../../../numbers/index.js';
 import type { NumbersResponse } from '../../web/api-types.js';
 import type { UiContext } from '../context.js';
 import { HttpError } from '../http.js';
@@ -27,6 +41,28 @@ function splitParam(url: URL): SplitKind {
   if (raw === null || raw === '') return 'none';
   if (!isSplitKind(raw)) throw new HttpError(400, `unknown split ${JSON.stringify(raw)}`);
   return raw;
+}
+
+/**
+ * The next wider range that has a task in it, so a range with nothing in it can offer one instead
+ * of only saying that it is empty. Ranges are offered narrowest first, so every kind after this
+ * one is wider.
+ */
+function widerRange(kind: RangeKind, tasks: readonly TaskNumbers[], now: number, offsetMinutes: number): { kind: RangeKind; label: string; tasks: number } | undefined {
+  const ends = tasks.map(terminalAt).filter((end): end is number => end !== undefined);
+  for (const wider of RANGE_KINDS.slice(RANGE_KINDS.indexOf(kind) + 1)) {
+    const range = rangeOf(wider, now, offsetMinutes);
+    const n = ends.filter((end) => inRange(end, range)).length;
+    if (n > 0) return { kind: wider, label: RANGE_LABEL[wider], tasks: n };
+  }
+  return undefined;
+}
+
+/** When the first and the last task of this scope finished, whatever the range. */
+function finishedSpan(tasks: readonly TaskNumbers[]): { first: string; last: string } | undefined {
+  const ends = tasks.map(terminalAt).filter((end): end is number => end !== undefined);
+  if (ends.length === 0) return undefined;
+  return { first: new Date(Math.min(...ends)).toISOString(), last: new Date(Math.max(...ends)).toISOString() };
 }
 
 export function numbers(ctx: UiContext, url: URL): NumbersResponse {
@@ -48,7 +84,14 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
 
   const response: NumbersResponse = {
     now: ctx.nowIso(),
-    range: { kind, label: RANGE_LABEL[kind], from: new Date(range.from).toISOString(), to: new Date(range.to - 1).toISOString() },
+    range: {
+      kind,
+      label: RANGE_LABEL[kind],
+      from: new Date(range.from).toISOString(),
+      to: new Date(range.to - 1).toISOString(),
+      // `all` starts at the epoch, which is no date a reader should be shown.
+      ...(kind === 'all' ? { allTime: true } : {}),
+    },
     split,
     // Every **registered** factory, readable or not, so the scope control offers all of them.
     factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),
@@ -59,6 +102,12 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
     denials: report.denials,
     definitions: { ...NUMBER_DEFINITIONS },
   };
+  const span = finishedSpan(tasks);
+  if (span !== undefined) response.finished = span;
+  if (report.tasks === 0) {
+    const wider = widerRange(kind, tasks, now, ctx.offsetMinutes());
+    if (wider !== undefined) response.wider = wider;
+  }
   if (factoryId !== null) {
     response.factory = factoryId;
     // A factory whose store cannot be read has no numbers for a reason the page must say, rather

@@ -186,6 +186,8 @@ function json(value: unknown): string {
 /** A button that loads a text of the event on demand (paged), then shows it in place. */
 export function lazyText(ctx: TimelineContext, e: EventView, path: string, label: string, ref: TextRefView | undefined): HTMLElement {
   const box = h('div', { class: 'lazy' });
+  // Nothing to show is said in words: a button offering 0 B of output is a button that does nothing.
+  if (ref !== undefined && ref.size === 0) return h('div', { class: 'lazy' }, h('span', { class: 'muted small' }, `no ${label}`));
   const sizeNote = ref ? ` (${ref.size < 1024 ? `${ref.size} B` : `${(ref.size / 1024).toFixed(1)} KB`})` : '';
   const button = h('button', { type: 'button', class: 'btn-quiet', 'aria-expanded': 'false' }, icon('chevron', 12), `Show ${label}${sizeNote}`);
   const out = h('div', { class: 'lazy-out', hidden: true });

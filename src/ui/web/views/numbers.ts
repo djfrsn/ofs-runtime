@@ -8,9 +8,9 @@
  * one to the task list filtered to the tasks it counted (`#/tasks?ids=…`).
  */
 import { getJson } from '../api.js';
-import type { MeasureView, NamedMeasureView, NumbersGroupView, NumbersResponse, RangeKindView, SplitKindView } from '../api-types.js';
+import type { DenialMeasureView, MeasureView, NamedMeasureView, NumbersGroupView, NumbersResponse, RangeKindView, SplitKindView } from '../api-types.js';
 import { h, keepFocus, replace, type Child } from '../dom.js';
-import { duration, money, plural } from '../format.js';
+import { duration, money, plural, turnsWithNoCost } from '../format.js';
 import { route, type View, type ViewContext } from '../view.js';
 import { empty, errorBox } from '../widgets.js';
 
@@ -137,6 +137,45 @@ function namedList(key: string, rows: readonly NamedMeasureView[], caption: stri
   );
 }
 
+/**
+ * Refused requests, by the class of the request: one line per row, and the examples a row can be
+ * opened on — the whole command of one of them may be long, and a group label never holds a path
+ * of this machine.
+ */
+function denialList(rows: readonly DenialMeasureView[]): HTMLElement {
+  if (rows.length === 0) return h('p', { class: 'muted small', 'data-number': 'denials' }, 'No tool request was refused in this range.');
+  return h(
+    'table',
+    { class: 'num-table denial-table', 'data-number': 'denials' },
+    h('caption', { class: 'sr-only' }, 'Permission denials by the class of the request'),
+    h('thead', {}, h('tr', {}, h('th', {}, 'Request'), h('th', { class: 'c-num' }, 'Count'))),
+    h(
+      'tbody',
+      {},
+      rows.map((row) =>
+        h(
+          'tr',
+          {},
+          h(
+            'td',
+            {},
+            h('span', { class: 'mono ellipsis denial-name', title: row.name }, row.name),
+            row.examples.length > 0
+              ? h(
+                  'details',
+                  { class: 'fold denial-examples' },
+                  h('summary', { 'data-key': `denial:${row.name}` }, `${plural(row.examples.length, 'example')}`),
+                  h('ul', { class: 'paths mono small' }, row.examples.map((example) => h('li', {}, example))),
+                )
+              : null,
+          ),
+          h('td', { class: 'c-num' }, row.tasks.length > 0 ? h('a', { href: tasksLink(row.tasks), 'aria-label': `${row.name}: ${String(row.value)}. Show the tasks behind it.` }, String(row.value)) : String(row.value)),
+        ),
+      ),
+    ),
+  );
+}
+
 function section(title: string, ...children: Child[]): HTMLElement {
   return h('section', { class: 'num-section' }, h('h3', { class: 'num-section-title' }, title), ...children);
 }
@@ -169,8 +208,13 @@ function groupBlock(group: NumbersGroupView, definitions: Record<string, string>
       grid(
         tile('costSum', 'Sum', costText(cost.sum), { measure: cost.sum, definition: def('costSum') }),
         tile('costMedian', 'Median per task', costText(cost.median), { measure: cost.median, definition: def('costMedian'), note: 'over the completed tasks that reported a cost' }),
-        tile('costTasksNotReported', 'Tasks with no cost reported', countText(cost.tasksNotReported), { measure: cost.tasksNotReported, definition: def('costTasksNotReported') }),
-        tile('costTurnsNotReported', 'Turns with no cost reported', countText(cost.turnsNotReported), { measure: cost.turnsNotReported, definition: def('costTurnsNotReported') }),
+        tile('costTasksNotReported', 'Tasks that reported no cost', countText(cost.tasksNotReported), { measure: cost.tasksNotReported, definition: def('costTasksNotReported') }),
+        // The same words a cost carries wherever it has a gap ("2 turns reported no cost").
+        tile('costTurnsNotReported', 'Turns that reported no cost', countText(cost.turnsNotReported), {
+          measure: cost.turnsNotReported,
+          definition: def('costTurnsNotReported'),
+          ...(cost.turnsNotReported.value !== null ? { note: turnsWithNoCost(cost.turnsNotReported.value) } : {}),
+        }),
       ),
     ),
     section(
@@ -211,6 +255,8 @@ function groupBlock(group: NumbersGroupView, definitions: Record<string, string>
     ),
     section(
       'Rework',
+      // The one definition of rework, the same the task list states under its Rework column.
+      h('p', { class: 'muted small num-def', 'data-number': 'reworkMeaning' }, def('rework')),
       grid(tile('rejectedOutputs', 'Rejected outputs', countText(rework.rejectedOutputs), { measure: rework.rejectedOutputs, definition: def('rejectedOutputs') })),
       h('h4', { class: 'num-sub' }, 'Stage visits above one'),
       namedList('reworkStages', rework.stages, 'Stage visits above one', 'Stage', 'No stage was entered twice in this range.'),
@@ -231,6 +277,26 @@ function groupTitle(group: NumbersGroupView, split: SplitKindView): string {
 // The view
 // ---------------------------------------------------------------------------
 
+/**
+ * The window the numbers are of, in words. `all` has no start of its own, so it says "all time"
+ * with the dates of the first and the last task that finished — never the epoch.
+ */
+function rangeWords(data: NumbersResponse): string {
+  const day = (iso: string) => iso.slice(0, 10);
+  if (data.range.allTime !== true) return `${day(data.range.from)} to ${day(data.range.to)}`;
+  if (data.finished === undefined) return 'all time · nothing has finished here yet';
+  return `all time · first finished ${day(data.finished.first)}, last finished ${day(data.finished.last)}`;
+}
+
+/** The address of this view with one control changed. */
+function rangeLink(data: NumbersResponse, range: RangeKindView): string {
+  const p = new URLSearchParams();
+  p.set('range', range);
+  if (data.factory !== undefined) p.set('factory', data.factory);
+  if (data.split !== 'none') p.set('split', data.split);
+  return `#/numbers?${p.toString()}`;
+}
+
 function body(data: NumbersResponse): HTMLElement {
   const out = h('div', { class: 'numbers' });
   if (data.unreadable !== undefined) {
@@ -240,29 +306,38 @@ function body(data: NumbersResponse): HTMLElement {
     return out;
   }
   if (data.tasks === 0) {
-    out.appendChild(
-      data.finishedEver > 0
-        ? empty(
-            `No task finished in this range (${data.range.label.toLowerCase()})`,
-            `Nothing finished between ${data.range.from.slice(0, 10)} and ${data.range.to.slice(0, 10)}, so there is nothing to count: a wider range or another scope has numbers. ${plural(data.finishedEver, 'task')} finished in this scope in all.`,
-          )
-        : empty(
-            'No task has finished here yet',
-            'The numbers count tasks that completed, failed or were cancelled. Hand a factory some work, and they appear here as its tasks finish.',
-            ['ofs run "<what you want done>"'],
-          ),
+    if (data.finishedEver === 0) {
+      out.appendChild(
+        empty(
+          'No task has finished here yet',
+          'The numbers count tasks that completed, failed or were cancelled. Hand a factory some work, and they appear here as its tasks finish.',
+          ['ofs run "<what you want done>"'],
+        ),
+      );
+      return out;
+    }
+    const where = data.range.allTime === true ? 'in this scope' : `between ${data.range.from.slice(0, 10)} and ${data.range.to.slice(0, 10)}`;
+    const box = empty(
+      `No task finished in this range (${data.range.label.toLowerCase()})`,
+      `Nothing finished ${where}, so there is nothing to count. ${plural(data.finishedEver, 'task')} finished in this scope in all.`,
     );
+    // A dead end is no answer: the next wider range that has something is one click away.
+    box.appendChild(
+      data.wider !== undefined
+        ? h(
+            'p',
+            {},
+            h('a', { href: rangeLink(data, data.wider.kind), class: 'btn-link', 'data-key': `range:${data.wider.kind}` }, `Show ${data.wider.label.toLowerCase()}`),
+            h('span', { class: 'muted' }, ` — ${plural(data.wider.tasks, 'task')} finished in it.`),
+          )
+        : h('p', { class: 'muted' }, 'No wider range has anything either: another scope does.'),
+    );
+    out.appendChild(box);
     return out;
   }
   out.appendChild(h('h2', { class: 'section-title' }, `All tasks that finished · ${plural(data.tasks, 'task')}`));
   out.appendChild(groupBlock(data.total, data.definitions));
-  out.appendChild(
-    section(
-      'Permission denials',
-      namedList('denials', data.denials, 'Permission denials by command', 'Command', 'No tool request was refused in this range.'),
-      h('p', { class: 'muted small num-def' }, data.definitions.denials ?? ''),
-    ),
-  );
+  out.appendChild(section('Permission denials', denialList(data.denials), h('p', { class: 'muted small num-def' }, data.definitions.denials ?? '')));
   for (const group of data.groups) {
     out.appendChild(h('h2', { class: 'section-title' }, groupTitle(group, data.split)));
     out.appendChild(groupBlock(group, data.definitions));
@@ -289,7 +364,7 @@ export const numbersView: View = {
     const results = h('div', { class: 'results' });
     const summary = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
     const paint = () => {
-      summary.textContent = `${plural(data.tasks, 'task')} finished in this range · ${data.range.from.slice(0, 10)} to ${data.range.to.slice(0, 10)}`;
+      summary.textContent = `${plural(data.tasks, 'task')} finished in this range · ${rangeWords(data)}`;
       replace(results, body(data));
     };
     const load = async (): Promise<void> => {

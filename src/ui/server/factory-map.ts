@@ -19,11 +19,12 @@ import { resolveAdapters } from '../../harness/adapters.js';
 import { applyPolicyOverride, defaultPermissionPolicy, type PermissionPolicy, type PermissionRule } from '../../harness/permissions.js';
 import { validateFactory } from '../../load/index.js';
 import { sortDiagnostics } from '../../load/diagnostics.js';
-import type { Diagnostic, EffectiveFactory, Json, JsonObject, RepoRef, Scope, Stage } from '../../model/types.js';
+import type { Diagnostic, EffectiveFactory, EffectiveWorker, Json, JsonObject, RepoRef, Scope, Stage } from '../../model/types.js';
 import { collectsEvidence, proofPlanSettings } from '../../proof/settings.js';
 import { componentSourceOptions, type MachineConfig, type RegisteredFactory } from '../../registry/config.js';
 import { checkoutFor, repoLabel } from '../../registry/remote.js';
 import { applyRoles, workerRole } from '../../review/roles.js';
+import { reviewerCandidates, type ReviewerCandidate } from '../../review/select.js';
 import type {
   DiagnosticView,
   FactoryMapResponse,
@@ -34,6 +35,8 @@ import type {
   MapPermissionRuleView,
   MapPermissionsView,
   MapReadinessView,
+  MapReviewerCandidateView,
+  MapReviewerPlanView,
   MapScopeView,
   MapStageView,
   MapWorkerView,
@@ -81,7 +84,32 @@ function checkViews(checks: readonly CheckSpec[]): MapCheckView[] {
   return checks.map((c) => ({ name: c.name, run: c.run, timeoutSeconds: c.timeoutSeconds }));
 }
 
-function stageView(stage: Stage, scope: Scope, factory: EffectiveFactory, defaults: Defaults): MapStageView {
+function candidateView(c: ReviewerCandidate): MapReviewerCandidateView {
+  const view: MapReviewerCandidateView = { adapter: c.adapter, model: c.model, family: c.family };
+  if (c.reasoningLevel !== undefined) view.reasoningLevel = c.reasoningLevel;
+  return view;
+}
+
+/**
+ * Who reviews, for the worker of a review stage: the candidates the review policy picks from, in
+ * the order it ranks them on this machine (the role's own mapping, then its `candidates`; ties go
+ * to the first). The map must not show the first of them as if that model reviewed every task: the
+ * policy chooses per task, by independence from the author's model (decision 191).
+ */
+function reviewerPlan(worker: EffectiveWorker | undefined, config: MachineConfig): MapReviewerPlanView | undefined {
+  if (!worker) return undefined;
+  const role = workerRole(worker);
+  const mapping = role !== undefined ? (config.roles ?? {})[role] : undefined;
+  const plan: MapReviewerPlanView = { candidates: reviewerCandidates(mapping, worker.harness, 'medium').map(candidateView) };
+  if (role !== undefined) plan.role = role;
+  if (mapping === undefined) plan.unmapped = true;
+  const high = reviewerCandidates(mapping, worker.harness, 'high');
+  if (high.some((c) => c.escalated)) plan.escalation = high.map(candidateView);
+  else if (high.some((c) => c.escalationMissing)) plan.escalationMissing = true;
+  return plan;
+}
+
+function stageView(stage: Stage, scope: Scope, factory: EffectiveFactory, defaults: Defaults, config: MachineConfig): MapStageView {
   const settings = stageSettings(stage, defaults);
   const harness = factory.workers[stage.worker]?.harness;
   const view: MapStageView = {
@@ -111,6 +139,8 @@ function stageView(stage: Stage, scope: Scope, factory: EffectiveFactory, defaul
     const review: NonNullable<MapStageView['review']> = { maxDiffBytes: settings.review.maxDiffBytes };
     if (settings.review.author !== undefined) review.author = settings.review.author;
     view.review = review;
+    const plan = reviewerPlan(factory.workers[stage.worker], config);
+    if (plan) view.reviewers = plan;
   }
   const plan = proofPlanSettings(stage);
   if (plan) view.proofPlan = { gate: plan.gate, approve: plan.approve };
@@ -120,7 +150,7 @@ function stageView(stage: Stage, scope: Scope, factory: EffectiveFactory, defaul
 }
 
 /** The blueprint as scopes and stages, in declaration order, root scope first. */
-export function blueprintView(factory: EffectiveFactory): MapBlueprintView | undefined {
+export function blueprintView(factory: EffectiveFactory, config: MachineConfig): MapBlueprintView | undefined {
   if (!factory.blueprint) return undefined;
   const defaults = factoryDefaults(factory);
   const scopes: MapScopeView[] = [];
@@ -128,7 +158,7 @@ export function blueprintView(factory: EffectiveFactory): MapBlueprintView | und
   const walk = (scope: Scope, depth: number): void => {
     scopes.push({ name: scope.name, worker: scope.worker, start: edgeViews(scope.start), stages: Object.keys(scope.stages), depth });
     for (const stage of Object.values(scope.stages)) {
-      stages.push(stageView(stage, scope, factory, defaults));
+      stages.push(stageView(stage, scope, factory, defaults, config));
       if (stage.kind === 'scope') walk(stage.scope, depth + 1);
     }
   };
@@ -137,6 +167,11 @@ export function blueprintView(factory: EffectiveFactory): MapBlueprintView | und
 }
 
 function workerViews(factory: EffectiveFactory, blueprint: MapBlueprintView | undefined, mappedRoles: ReadonlySet<string>): MapWorkerView[] {
+  // A worker that runs a review stage reviews on whichever candidate the policy picks per task.
+  const reviewPlans = new Map<string, MapReviewerPlanView>();
+  for (const stage of blueprint?.stages ?? []) {
+    if (stage.reviewers !== undefined) reviewPlans.set(stage.worker, stage.reviewers);
+  }
   const runs = new Map<string, string[]>();
   for (const scope of blueprint?.scopes ?? []) {
     const list = runs.get(scope.worker) ?? [];
@@ -162,6 +197,8 @@ function workerViews(factory: EffectiveFactory, blueprint: MapBlueprintView | un
     if (worker.description !== undefined) view.description = worker.description;
     if (worker.harness.reasoningLevel !== undefined) view.reasoningLevel = worker.harness.reasoningLevel;
     if (worker.sharedBase !== undefined) view.sharedBase = worker.sharedBase;
+    const plan = reviewPlans.get(worker.id);
+    if (plan !== undefined) view.reviewers = plan;
     const declared = workerRole(worker);
     if (declared !== undefined) {
       view.declaredRole = declared;
@@ -309,7 +346,7 @@ export async function factoryMap(ctx: UiContext, entry: RegisteredFactory): Prom
   let blueprint: MapBlueprintView | undefined;
   const settingDiagnostics: Diagnostic[] = [];
   try {
-    blueprint = blueprintView(mapped);
+    blueprint = blueprintView(mapped, config);
   } catch (error) {
     // A setting the schema allows but the executor's reader refuses: say so instead of a blank page.
     if (!(error instanceof ConfigError)) throw error;

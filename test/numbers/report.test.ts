@@ -165,15 +165,42 @@ describe('numbers of the report: unit', () => {
     expect(report.total.rework.stages).toEqual([{ name: 'implement', value: 2, tasks: ['t-1'] }]);
     expect(report.total.rework.failedChecks).toEqual([{ name: 'build', value: 2, tasks: ['t-1'] }]);
     expect(report.total.rework.rejectedOutputs).toEqual({ value: 1, tasks: ['t-1'] });
+    // Denials group by the class of the request, not by the whole command text, and a request
+    // with no command by the tool and where it aimed.
     expect(report.denials).toEqual([
-      { name: 'rm -rf /', value: 1, tasks: ['t-1'] },
-      { name: 'write', value: 1, tasks: ['t-1'] },
+      { name: 'rm', value: 1, tasks: ['t-1'], examples: ['rm -rf /'] },
+      { name: 'tool write, no path', value: 1, tasks: ['t-1'], examples: ['write'] },
     ]);
     // One turn, no usage: the sum is "not reported", and the turn is counted as such.
     expect(report.total.cost.sum.value).toBeNull();
+    // Nothing reported a cost, so the sum still leads to the completed tasks it is about.
+    expect(report.total.cost.sum.tasks).toEqual(['t-1']);
     expect(report.total.cost.median.value).toBeNull();
     expect(report.total.cost.turnsNotReported).toEqual({ value: 1, tasks: ['t-1'] });
     expect(report.total.cost.tasksNotReported).toEqual({ value: 1, tasks: ['t-1'] });
+  });
+
+  it('a refused tool call is grouped by the workspace the reader names, not by the shape of the path', () => {
+    const denied = (title: string) => ev('permission.decided', '2026-03-01T10:08:00Z', { payload: { tool: title, toolKind: 'read', decision: 'denied' } });
+    const log = [
+      ev('task.created', '2026-03-01T10:00:00Z'),
+      // The task's workspace, reached through a link: `/tmp` is `/private/tmp` on macOS.
+      denied('Read /private/tmp/h/factories/f-1/workspaces/t-1/src/a.ts'),
+      // The shape of a workspace path, but not this task's workspace: another home entirely.
+      denied('Read /elsewhere/factories/f-9/workspaces/t-1/secret.txt'),
+      committed('completed', '2026-03-01T10:11:00Z'),
+    ];
+    const roots = ['/tmp/h/factories/f-1/workspaces/t-1', '/private/tmp/h/factories/f-1/workspaces/t-1'];
+    const told = taskNumbers('t-1', log, { workspaceOf: () => roots });
+    expect(told.denials['tool Read, inside the workspace']?.count).toBe(1);
+    expect(told.denials['tool Read, outside the workspace']?.count).toBe(1);
+    // Without the roots the fold can only read `…/workspaces/<task-id>/…` out of the path, and
+    // then a path of that shape in another home passes as this task's own.
+    const guessed = taskNumbers('t-1', log);
+    expect(guessed.denials['tool Read, inside the workspace']?.count).toBe(2);
+    expect(guessed.denials['tool Read, outside the workspace']).toBeUndefined();
+    // A reader that names no root at all gets the fallback, not an empty answer.
+    expect(taskNumbers('t-1', log, { workspaceOf: () => [] }).denials).toEqual(guessed.denials);
   });
 
   it('a completed task with no agent turn at all reported no cost either', () => {
@@ -316,10 +343,12 @@ describe('numbers of the report: exact values on the fixture home', () => {
     expect(rework.failedChecks).toEqual([{ name: 'change-file', value: 6, tasks: [t('failed'), t('retried')].sort() }]);
   });
 
-  it('permission denials by command, markup in a command included', () => {
+  it('permission denials by the class of the request, with the commands as examples', () => {
+    // The group is the command's class — one line, no path of this machine — and the commands
+    // themselves are the examples the row opens, markup and all.
     expect(report('7d').denials).toEqual([
-      { name: 'echo "<script>alert(1)</script>" > index.html', value: 3, tasks: [t('failed')] },
-      { name: 'rm -rf build && npm run build', value: 3, tasks: [t('failed')] },
+      { name: 'echo', value: 3, tasks: [t('failed')], examples: ['echo "<script>alert(1)</script>" > index.html'] },
+      { name: 'rm', value: 3, tasks: [t('failed')], examples: ['rm -rf build && npm run build'] },
     ]);
   });
 

@@ -46,4 +46,23 @@ describe('import graph of the improve module', () => {
   it('the walker finds the session from the CLI command (control)', () => {
     expect(reach([join(SRC, 'cli/commands/improve.ts')])).toContain('improve/propose.ts');
   });
+
+  /**
+   * The class of a refused request is one rule in one place (`model/commands.ts`), which the
+   * improvement report and the Numbers view both import. The numbers must reach nothing that
+   * starts a session or writes a file to get it (decision 190).
+   */
+  it('the numbers reach the command class without reaching anything that runs or writes', () => {
+    const reached = reach([join(SRC, 'numbers/index.ts')]);
+    expect(reached).toContain('model/commands.ts');
+    for (const file of ['improve/propose.ts', 'improve/prompt.ts', 'improve/record-write.ts', 'improve/records.ts', 'improve/signals.ts', 'runtime/improve.ts', 'runtime/human.ts', 'exec/executor.ts', 'exec/store.ts']) {
+      expect(reached, file).not.toContain(file);
+    }
+    // Nothing of `src/model` reads a file, a store or a clock: it is types and pure functions.
+    for (const name of readdirSync(join(SRC, 'model'))) {
+      const text = readFileSync(join(SRC, 'model', name), 'utf8');
+      expect(text, name).not.toMatch(/from\s+['"]node:/);
+      expect(text, name).not.toMatch(/^import/m);
+    }
+  });
 });

@@ -1,12 +1,16 @@
 /**
- * Shared setup of the browser tests: the fixture home at a neutral path (so screenshots show no
- * personal path), the server over it with the fixture's clock, and a browser.
+ * Shared setup of the browser tests: the fixture home in a temporary folder of its own, the
+ * server over it with the fixture's clock, and a browser.
+ *
+ * The folder is made fresh for each run (`mkdtemp`, under a temporary folder that carries no
+ * personal name) and removed again, so two runs at the same time never share it and nothing of a
+ * previous run is left to confuse one.
  *
  * The browser is chosen by OFS_UI_BROWSER: `chrome` (default: the installed Google Chrome, no
  * download), `msedge`, or `chromium` (Playwright's own build, which CI installs with
  * `npx playwright install --with-deps chromium`).
  */
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,12 +27,23 @@ export const SHOTS = join(ROOT, 'test-output/ui-screenshots');
 /** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */
 export const DOC_SHOTS = join(ROOT, 'docs/images/ui');
 
-/** A fixed, neutral folder for the fixture (on macOS and Linux `/tmp/ofs-control-room-demo`). */
-export function neutralDir(): string {
-  return process.platform === 'win32' ? join(tmpdir(), 'ofs-control-room-demo') : '/tmp/ofs-control-room-demo';
-}
+/**
+ * Where a run's fixture folder is made: `/tmp` when the machine has a writable one, else the
+ * system temporary folder. The folder inside it is still this run's own; `/tmp` is only preferred
+ * because it carries no user name, and the fixture's paths are in the screenshots.
+ */
+export const TEMP_BASE = ((): string => {
+  try {
+    accessSync('/tmp', constants.W_OK);
+    return '/tmp';
+  } catch {
+    return tmpdir();
+  }
+})();
 
 export interface Setup {
+  /** The fixture folder of this run; removed by `close`. */
+  dir: string;
   manifest: FixtureManifest;
   env: NodeJS.ProcessEnv;
   home: ReadHome;
@@ -38,25 +53,11 @@ export interface Setup {
   close(): Promise<void>;
 }
 
-/**
- * Everything `makeFixtureHome` puts in the fixture folder. A folder holding only these was made by
- * it; a run that was interrupted before it wrote `fixture.json` leaves a subset of them.
- */
-const FIXTURE_ENTRIES = new Set(['fixture.json', 'home', 'factories', 'repos', 'components', 'labels.yaml']);
-
-/** True when `dir` is a fixture folder this script made, finished or not. */
-function isFixtureFolder(dir: string): boolean {
-  const entries = readdirSync(dir);
-  return entries.length > 0 && entries.every((name) => FIXTURE_ENTRIES.has(name)) && existsSync(join(dir, 'home'));
-}
-
 export async function setup(): Promise<Setup> {
-  const dir = neutralDir();
-  // Only ever remove a folder this script made before; anything else is a person's and stays.
-  if (existsSync(dir)) {
-    if (!isFixtureFolder(dir)) throw new Error(`${dir} exists and is not a fixture folder; remove it by hand`);
-    rmSync(dir, { recursive: true, force: true });
-  }
+  // A folder of this run's own: two runs at the same time never share one, and nothing outside it
+  // is ever removed.
+  const root = mkdtempSync(join(TEMP_BASE, 'ofs-control-room-'));
+  const dir = join(root, 'fixture');
   const manifest = await makeFixtureHome(dir);
   const env = { ...process.env, OFS_HOME: manifest.home };
   const now = () => FIXTURE_NOW;
@@ -65,6 +66,7 @@ export async function setup(): Promise<Setup> {
   const channel = process.env.OFS_UI_BROWSER ?? 'chrome';
   const browser = await chromium.launch(channel === 'chromium' ? {} : { channel });
   return {
+    dir,
     manifest,
     env,
     home,
@@ -75,7 +77,7 @@ export async function setup(): Promise<Setup> {
       await browser.close();
       await server.close();
       home.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     },
   };
 }

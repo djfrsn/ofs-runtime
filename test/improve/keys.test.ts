@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildReport, commandClass, extractSignals, patternId, scrubPaths, toolLocation, type Pattern } from '../../src/improve/index.js';
 import { firstPrompt, promptSignals, signalText } from '../../src/improve/prompt.js';
+import { commandClass as sharedCommandClass } from '../../src/model/commands.js';
+import { taskNumbers } from '../../src/numbers/index.js';
 import { ev } from './helpers.js';
 
 const OPTS = { improveScorers: new Set<string>() };
@@ -92,6 +94,46 @@ describe('command denials: the class of a command, and roll-ups', () => {
     expect(commandClass('npm run lint')).toBe('npm run');
     expect(commandClass('git -C /x status')).toBe('git');
     expect(commandClass('')).toBe('(empty command)');
+  });
+
+  /**
+   * One implementation: the improvement report and the Numbers view of the control room group a
+   * refused request by the same function, from `src/model/commands.ts` (decision 190).
+   */
+  it('the numbers group refused requests by the very same rule', () => {
+    expect(commandClass).toBe(sharedCommandClass);
+    const taskId = 't-aaaaaa';
+    // Both sides are told where the workspace is, or neither is: what they must never do is
+    // disagree, which is what happened while only the report knew the roots.
+    const of = (payload: Record<string, unknown>, workspaceOf?: (task: string) => readonly string[]) => {
+      const signal = extractSignals([ev(taskId, 'permission.decided', { decision: 'denied', ...payload }, at)], { ...OPTS, ...(workspaceOf ? { workspaceOf } : {}) })[0];
+      const numbers = taskNumbers(
+        taskId,
+        [{ type: 'permission.decided', time: '2026-03-01T10:00:00Z', taskId, payload: { decision: 'denied', ...payload } }],
+        workspaceOf ? { workspaceOf } : {},
+      );
+      return [signal?.detail, Object.keys(numbers.denials)[0]];
+    };
+    const payloads = [
+      { tool: 'Terminal', toolKind: 'execute', command: 'env VAR=1 npm test' },
+      { tool: 'Terminal', toolKind: 'execute', command: 'for n in 1 2; do rm $n; done' },
+      { tool: `Read ${HOME}/${taskId}/src/a.ts`, toolKind: 'read' },
+      { tool: 'Read /etc/hosts', toolKind: 'read' },
+      { tool: 'Fetch https://example.com', toolKind: 'fetch' },
+      // A path of the shape a workspace has, in another home: inside only if nobody knows better.
+      { tool: `Read /elsewhere/factories/f-9/workspaces/${taskId}/secret.txt`, toolKind: 'read' },
+    ];
+    // The workspace reached through a link, as `workspaceSpellings` gives it.
+    const rooted = (task: string) => [`/linked${HOME}/${task}`, `${HOME}/${task}`];
+    for (const payload of payloads) {
+      for (const workspaceOf of [undefined, rooted]) {
+        const [improve, numbers] = of(payload, workspaceOf);
+        expect(numbers, JSON.stringify(payload)).toBe(improve);
+      }
+    }
+    // And the roots are what decide: the planted path is outside the workspace once they are known.
+    expect(of(payloads[5] as Record<string, unknown>, rooted)[1]).toBe('tool Read, outside the workspace');
+    expect(of(payloads[5] as Record<string, unknown>)[1]).toBe('tool Read, inside the workspace');
   });
 
   // The real report: 15 denials over 4 tasks in implement, no single command at the threshold.

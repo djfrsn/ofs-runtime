@@ -3,7 +3,9 @@
  * router, and the views of `views/registry.ts`. Routes: `#/`, `#/tasks`, `#/task/<id>`,
  * `#/task/<id>/e-<event-id>`.
  */
-import { h, replace } from './dom.js';
+import { getJson } from './api.js';
+import type { InboxCountResponse } from './api-types.js';
+import { h, replace, srOnly } from './dom.js';
 import { clock } from './format.js';
 import { icon, mark } from './icons.js';
 import { live, type LiveState } from './live.js';
@@ -30,6 +32,11 @@ function findView(path: string): { view: View; params: Record<string, string> } 
   return undefined;
 }
 
+/**
+ * The state of **this page's event feed** — not of the runtime, which the overview says in its own
+ * words. The badge names what it is in its text, so "live" is never read as "a runtime process is
+ * running" (decision 192).
+ */
 function liveIndicator(): HTMLElement {
   const dot = h('span', { class: 'live-dot', 'aria-hidden': 'true' });
   const text = h('span', { class: 'live-text' });
@@ -37,22 +44,54 @@ function liveIndicator(): HTMLElement {
   const show = (state: LiveState) => {
     box.classList.toggle('is-live', state.live);
     box.classList.toggle('not-live', !state.live);
-    text.textContent = state.live ? 'live' : `not live since ${clock(state.since.toISOString())} · retrying`;
-    box.title = state.live ? 'New events appear as they are written' : 'The page lost its connection to ofs ui and is trying again';
+    text.textContent = state.live ? 'event feed: live' : `event feed: not live since ${clock(state.since.toISOString())} · retrying`;
+    box.title = state.live
+      ? 'This page’s feed of new events: a new event in any factory shows within about a second. It says nothing about whether a runtime process is running.'
+      : 'The page lost its connection to ofs ui and is trying again';
   };
   live.onState(show);
   return box;
 }
 
-/** Nav entries with a count, and the element that shows it. */
-const navCounts = new Map<HTMLElement, () => Promise<number>>();
+/** Nav entries with a count: the element that shows it, what it counts, and how to ask for it. */
+const navCounts = new Map<HTMLElement, { count: () => Promise<number>; what: string }>();
 
-/** Asks each nav entry with a count for its number. A count that fails is left as it was. */
+/**
+ * What needs a person now, and the title of the view: the document title carries the count while
+ * it is above zero ("(3) Inbox · ofs control room"), so a window in the background still says
+ * that something is waiting. It is refreshed on every new event, with the nav counts.
+ */
+let needsYou = 0;
+let viewTitle = '';
+
+function paintTitle(): void {
+  const prefix = needsYou > 0 ? `(${needsYou}) ` : '';
+  document.title = viewTitle === '' ? `${prefix}${PRODUCT}` : `${prefix}${viewTitle} · ${PRODUCT}`;
+}
+
+async function refreshNeedsYou(): Promise<void> {
+  try {
+    const counts = await getJson<InboxCountResponse>('/api/inbox/count');
+    needsYou = counts.needsYou;
+  } catch {
+    // Leave the last count: a failed request is no reason to say nothing needs a person.
+    return;
+  }
+  paintTitle();
+}
+
+/**
+ * Asks each nav entry with a count for its number. A count that fails is left as it was. The
+ * badge carries what it counts in its text (visually hidden beside the number) and in its title,
+ * so the number is never a bare one.
+ */
 function refreshNavCounts(): void {
-  for (const [badge, count] of navCounts) {
-    void count()
+  for (const [badge, entry] of navCounts) {
+    void entry
+      .count()
       .then((n) => {
-        badge.textContent = n > 0 ? String(n) : '';
+        replace(badge, n > 0 ? String(n) : '', n > 0 ? srOnly(` ${entry.what}`) : null);
+        badge.title = `${n} ${entry.what}`;
         badge.hidden = n === 0;
       })
       .catch(() => undefined);
@@ -65,11 +104,14 @@ function buildShell(): void {
   const nav = h('nav', { class: 'nav', 'aria-label': 'Views' });
   for (const view of VIEWS) {
     if (!view.nav) continue;
-    const link = h('a', { href: view.nav.href, class: 'nav-link' }, icon(view.nav.icon), h('span', {}, view.nav.label));
+    // The label carries a tooltip too: a narrow window shows the icons alone, and the label stays
+    // in the markup for the keyboard and the screen reader.
+    const link = h('a', { href: view.nav.href, class: 'nav-link', title: view.nav.label }, icon(view.nav.icon), h('span', {}, view.nav.label));
     if (view.nav.count) {
-      const badge = h('span', { class: 'nav-count', hidden: true, title: `Open gates in ${view.nav.label}` });
+      const what = view.nav.countLabel ?? `in ${view.nav.label}`;
+      const badge = h('span', { class: 'nav-count', hidden: true, title: what });
       link.appendChild(badge);
-      navCounts.set(badge, view.nav.count);
+      navCounts.set(badge, { count: view.nav.count, what });
     }
     navLinks.set(view.id, link);
     nav.appendChild(link);
@@ -104,7 +146,8 @@ async function render(): Promise<void> {
     else link.removeAttribute('aria-current');
   }
   if (!found) {
-    document.title = `Not found · ${PRODUCT}`;
+    viewTitle = 'Not found';
+    paintTitle();
     replace(main, h('section', { class: 'empty' }, h('h1', {}, 'No such page'), h('p', {}, 'This address is not a view of the control room. '), h('a', { href: '#/' }, 'Go to the overview')));
     return;
   }
@@ -113,7 +156,8 @@ async function render(): Promise<void> {
     live,
     signal,
     setTitle: (title) => {
-      document.title = title === '' ? PRODUCT : `${title} · ${PRODUCT}`;
+      viewTitle = title;
+      paintTitle();
     },
     onAppend: (fn) => unsubscribers.push(live.onAppend(fn)),
   };
@@ -152,6 +196,10 @@ window.addEventListener('hashchange', () => {
 
 buildShell();
 refreshNavCounts();
-live.onAppend(() => refreshNavCounts());
+void refreshNeedsYou();
+live.onAppend(() => {
+  refreshNavCounts();
+  void refreshNeedsYou();
+});
 live.start();
 void render();

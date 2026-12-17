@@ -4,11 +4,28 @@ import { h, type Child } from './dom.js';
 import { costText, statusLabel, statusMeaning } from './format.js';
 import { icon, statusIcon } from './icons.js';
 
-/** A status: its shape and its label (never colour alone); `meaning` adds the words. */
-export function statusBadge(status: TaskStatus | string, options: { meaning?: boolean } = {}): HTMLElement {
-  const badge = h('span', { class: `status status-${status}`, title: statusMeaning(status) }, statusIcon(status), h('span', { class: 'status-label' }, statusLabel(status)));
+/**
+ * A task shown as `running` while no `ofs start` process is alive is not moving: the badge says
+ * so wherever it is drawn (the list, the board and the task page).
+ */
+export const NO_RUNTIME_NOTE = 'no runtime process';
+const NO_RUNTIME_MEANING = 'no runtime process is alive, so nothing is working on this task; start one with ofs start';
+
+/** True when this row's `running` means "announced, but nothing is running it". */
+export function runningWithoutRuntime(status: string, runtimeAlive: boolean): boolean {
+  return status === 'running' && !runtimeAlive;
+}
+
+/**
+ * A status: its shape and its label (never colour alone); `meaning` adds the words. `stale` marks
+ * a `running` task that no runtime process is running.
+ */
+export function statusBadge(status: TaskStatus | string, options: { meaning?: boolean; stale?: boolean } = {}): HTMLElement {
+  const meaning = options.stale ? `${statusMeaning(status)} — ${NO_RUNTIME_MEANING}` : statusMeaning(status);
+  const label = options.stale ? `${statusLabel(status)} · ${NO_RUNTIME_NOTE}` : statusLabel(status);
+  const badge = h('span', { class: `status status-${status}${options.stale ? ' is-stale' : ''}`, title: meaning }, statusIcon(status), h('span', { class: 'status-label' }, label));
   if (!options.meaning) return badge;
-  return h('span', { class: 'status-with-meaning' }, badge, h('span', { class: 'status-meaning' }, statusMeaning(status)));
+  return h('span', { class: 'status-with-meaning' }, badge, h('span', { class: 'status-meaning' }, meaning));
 }
 
 /**
@@ -61,14 +78,19 @@ export function empty(title: string, text: string, commands: string[] = []): HTM
 
 export function costCell(cost: CostView): HTMLElement {
   const { main, note } = costText(cost);
-  return h('span', { class: `cost${cost.usd === null ? ' cost-missing' : ''}`, ...(note ? { title: note } : {}) }, main, note && cost.notReported > 0 && cost.usd !== null ? h('span', { class: 'cost-note' }, ` (${cost.notReported} not reported)`) : null);
+  // A gap says what is missing in words ("1 turn reported no cost"), never a bare "(1)".
+  return h('span', { class: `cost${cost.usd === null ? ' cost-missing' : ''}`, ...(note ? { title: note } : {}) }, main, note !== undefined && cost.notReported > 0 && cost.usd !== null ? h('span', { class: 'cost-note' }, note) : null);
 }
 
-export function kv(pairs: Array<[string, Child]>): HTMLElement {
+/**
+ * A list of term and value. A third element is the term's tooltip: what the number means, where
+ * the words would crowd the header.
+ */
+export function kv(pairs: Array<[string, Child] | [string, Child, string]>): HTMLElement {
   return h(
     'dl',
     { class: 'kv' },
-    pairs.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]),
+    pairs.map(([k, v, title]) => [h('dt', title !== undefined ? { title } : {}, k), h('dd', {}, v)]),
   );
 }
 

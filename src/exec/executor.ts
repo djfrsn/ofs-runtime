@@ -692,13 +692,12 @@ export class Executor {
       followUp: this.store.putText(retryPrompt(retryInput)),
     });
     if (phase.attempt > settings.maxAttempts) {
-      return this.fail(
-        pos,
-        next,
-        `stage ${stage.name} gave up after ${phase.attempt} attempts (maxAttempts ${settings.maxAttempts}): ${reason}`,
-        all,
-        turn,
-      );
+      // `x-ofs.maxAttempts` counts re-asks (decision 16), so a visit gets maxAttempts + 1 turns.
+      // The message says both numbers in their own words: "3 attempts (maxAttempts 2)" alone reads
+      // as if the stage had run one attempt more than its limit, which it has not.
+      const allowed = settings.maxAttempts + 1;
+      const limit = `x-ofs.maxAttempts ${settings.maxAttempts} counts re-asks, so ${allowed} attempt${allowed === 1 ? '' : 's'} at most`;
+      return this.fail(pos, next, `stage ${stage.name} gave up after ${phase.attempt} attempts (${limit}): ${reason}`, all, turn);
     }
     const commit: Commit = { step: 'output.rejected', position: next, events: all };
     if (turn) commit.turn = turn;

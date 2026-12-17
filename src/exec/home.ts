@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -57,4 +58,29 @@ const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export function taskWorkspacePath(paths: FactoryPaths, taskId: string): string {
   if (!SAFE_ID.test(taskId)) throw new Error(`invalid task id: ${JSON.stringify(taskId)}`);
   return join(paths.workspaces, taskId);
+}
+
+/**
+ * Every spelling of a folder a log may hold: the path as this machine builds it, and its resolved
+ * one when a link makes them differ (`/tmp` is `/private/tmp` on macOS, and `$OFS_HOME` may itself
+ * be reached through a link). A reader that asks whether a path is **inside a task's workspace**
+ * must know both, or an agent's own absolute path reads as outside it.
+ *
+ * One implementation: the improvement report and the control room's numbers group a refused
+ * request by the same rule, so they must agree on where the workspace is (decision 190).
+ */
+export function workspaceSpellings(dir: string): string[] {
+  const out = [dir];
+  try {
+    const real = realpathSync(dir);
+    if (real !== dir) out.push(real);
+  } catch {
+    // The workspace was cleaned, or never made: the path as given is all there is.
+  }
+  return out;
+}
+
+/** Every spelling of the workspace folder of one task of one factory. */
+export function taskWorkspaceSpellings(paths: FactoryPaths, taskId: string): string[] {
+  return workspaceSpellings(join(paths.workspaces, taskId));
 }

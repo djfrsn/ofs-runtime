@@ -17,6 +17,7 @@
  * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
+import { deniedRequestClass } from '../model/commands.js';
 import { addTurnCost, emptyCost, mergeCost, type CostSum } from './cost.js';
 import { isTerminalStatus, type NumbersEvent, type TaskStatusName, type TerminalStatus } from './facts.js';
 import { isPersonAction } from './gates.js';
@@ -43,6 +44,17 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   'permission.decided',
 ];
 
+/** How many example requests a denial group keeps, and how long each one may be. */
+export const DENIAL_EXAMPLES = 3;
+export const DENIAL_EXAMPLE_CHARS = 300;
+
+/** Refused requests of one class: how many, and up to `DENIAL_EXAMPLES` of them as they were asked. */
+export interface DenialGroup {
+  count: number;
+  /** The request as the log holds it (a command line, or a tool call's title), each cut at `DENIAL_EXAMPLE_CHARS`. */
+  examples: string[];
+}
+
 /** Everything the report needs of one task, folded from its events. */
 export interface TaskNumbers {
   taskId: string;
@@ -66,8 +78,13 @@ export interface TaskNumbers {
   rejectedOutputs: number;
   /** Checks that did not pass, by check name. */
   failedChecks: Record<string, number>;
-  /** Tool requests refused, by the command (or the tool, when the request had none). */
-  denials: Record<string, number>;
+  /**
+   * Tool requests refused, by the **class** of the request (`model/commands.ts`, the rule the
+   * improvement report groups by): the first simple command of the line, or the tool and whether
+   * its target was inside the task's workspace. Each group keeps a few requests as they were
+   * asked, as examples.
+   */
+  denials: Record<string, DenialGroup>;
   /** Worker, adapter and model of the task's last stage turn; absent when the log records none. */
   worker?: string;
   adapter?: string;
@@ -124,8 +141,20 @@ function setStatus(t: TaskNumbers, status: TaskStatusName, time: string): void {
   t.statusSince = time;
 }
 
+/**
+ * What a reader can tell the fold about the task that the events themselves do not say.
+ * `workspaceOf` gives every spelling of a task's workspace folder, so a refused tool call is
+ * grouped by whether it aimed **inside** that folder or outside it. Without it the fold falls
+ * back to reading `…/workspaces/<task-id>/…` out of the path, which a workspace reached through a
+ * link, or a path of that shape somewhere else, would get wrong. The improvement report is given
+ * the same function, so both group one request the same way (decision 190).
+ */
+export interface NumbersOptions {
+  workspaceOf?: (taskId: string) => readonly string[];
+}
+
 /** Folds one event into `t` (mutates and returns it). Events must come in log order. */
-export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent): TaskNumbers {
+export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent, options: NumbersOptions = {}): TaskNumbers {
   switch (event.type) {
     case 'task.created':
       t.createdAt = event.time;
@@ -182,9 +211,26 @@ export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent): TaskNumber
     case 'output.rejected':
       t.rejectedOutputs += 1;
       break;
-    case 'permission.decided':
-      if (field(event.payload, 'decision') === 'denied') bump(t.denials, text(event.payload, 'command') ?? text(event.payload, 'tool') ?? 'unnamed tool');
+    case 'permission.decided': {
+      if (field(event.payload, 'decision') !== 'denied') break;
+      const command = text(event.payload, 'command');
+      const tool = text(event.payload, 'tool');
+      const toolKind = text(event.payload, 'toolKind');
+      // One rule for the whole runtime: the class of the command, or the tool and where it aimed.
+      // The workspace roots are the reader's to supply; the events do not carry them.
+      const key = deniedRequestClass({
+        ...(command !== undefined ? { command } : {}),
+        ...(tool !== undefined ? { tool } : {}),
+        ...(toolKind !== undefined ? { toolKind } : {}),
+        taskId: t.taskId,
+        ...(options.workspaceOf !== undefined ? { workspaceRoots: options.workspaceOf(t.taskId) } : {}),
+      });
+      const group = (t.denials[key] ??= { count: 0, examples: [] });
+      group.count += 1;
+      const asked = command ?? tool;
+      if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES) group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
       break;
+    }
     default:
       break;
   }
@@ -192,9 +238,9 @@ export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent): TaskNumber
 }
 
 /** The numbers of one task from its events. */
-export function taskNumbers(taskId: string, events: readonly NumbersEvent[]): TaskNumbers {
+export function taskNumbers(taskId: string, events: readonly NumbersEvent[], options: NumbersOptions = {}): TaskNumbers {
   const t = emptyTaskNumbers(taskId);
-  for (const event of events) foldTaskNumbers(t, event);
+  for (const event of events) foldTaskNumbers(t, event, options);
   return t;
 }
 
@@ -244,9 +290,15 @@ export interface Intervention {
   mean: number | null;
 }
 
-/** A number about one named thing: a stage, a check or a command. */
+/** A number about one named thing: a stage, a check or a class of refused request. */
 export interface NamedMeasure extends Measure {
   name: string;
+}
+
+/** Refused requests of one class, with examples of what was actually asked. */
+export interface DenialMeasure extends NamedMeasure {
+  /** At most `DENIAL_EXAMPLES` requests as the log holds them, each cut at `DENIAL_EXAMPLE_CHARS`. */
+  examples: string[];
 }
 
 /** Numbers 4 to 9 over one set of tasks: the whole range, or one group of a split. */
@@ -292,8 +344,8 @@ export interface NumbersReport {
   total: NumbersGroup;
   /** One group per split value, most tasks first; empty when the split is `none`. */
   groups: NumbersGroup[];
-  /** Permission denials by command, over the tasks in the range, most first. */
-  denials: NamedMeasure[];
+  /** Permission denials by the class of the request, over the tasks in the range, most first. */
+  denials: DenialMeasure[];
 }
 
 export interface ReportOptions {
@@ -345,6 +397,29 @@ function byName(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => Record<
   }
   return [...counts.entries()]
     .map(([name, entry]): NamedMeasure => ({ name, value: entry.value, tasks: [...entry.tasks].sort() }))
+    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Refused requests by the class of the request, most first, each with up to `DENIAL_EXAMPLES`
+ * examples of what was asked (the examples of the tasks in order, no repetition).
+ */
+function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
+  const groups = new Map<string, { value: number; tasks: Set<string>; examples: string[] }>();
+  for (const t of tasks) {
+    for (const [name, group] of Object.entries(t.denials)) {
+      if (group.count <= 0) continue;
+      const entry = groups.get(name) ?? { value: 0, tasks: new Set<string>(), examples: [] };
+      entry.value += group.count;
+      entry.tasks.add(t.taskId);
+      for (const example of group.examples) {
+        if (entry.examples.length < DENIAL_EXAMPLES && !entry.examples.includes(example)) entry.examples.push(example);
+      }
+      groups.set(name, entry);
+    }
+  }
+  return [...groups.entries()]
+    .map(([name, entry]): DenialMeasure => ({ name, value: entry.value, tasks: [...entry.tasks].sort(), examples: entry.examples }))
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name));
 }
 
@@ -404,10 +479,10 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     failed: withStatus('failed'),
     cancelled: withStatus('cancelled'),
     cost: {
-      sum: measure(
-        sum.usd,
-        perTaskCost.map((t) => t.taskId),
-      ),
+      // The tasks behind the sum are the completed tasks that reported a cost — and, when none
+      // did, the completed tasks themselves, so that "not reported" still leads to the tasks it
+      // is about instead of nowhere (decision 193).
+      sum: measure(sum.usd, (perTaskCost.length > 0 ? perTaskCost : completedTasks).map((t) => t.taskId)),
       median: measure(
         median(perTaskCost.map((t) => t.cost.usd as number)),
         perTaskCost.map((t) => t.taskId),
@@ -473,7 +548,7 @@ export function numbersReport(tasks: Iterable<TaskNumbers>, options: ReportOptio
     groups.sort((a, b) => b.tasks - a.tasks || a.key.localeCompare(b.key));
   }
 
-  return { tasks: picked.length, total: groupOf('', picked), groups, denials: byName(picked, (t) => t.denials) };
+  return { tasks: picked.length, total: groupOf('', picked), groups, denials: denialsOf(picked) };
 }
 
 // ---------------------------------------------------------------------------
@@ -492,7 +567,8 @@ export const NUMBER_DEFINITIONS = {
   completed: 'Tasks whose last terminal event in the range set the status completed.',
   failed: 'Tasks whose last terminal event in the range set the status failed.',
   cancelled: 'Tasks whose last terminal event in the range set the status cancelled.',
-  costSum: 'The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero.',
+  costSum:
+    'The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves.',
   costMedian: 'The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even.',
   costTasksNotReported: 'Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike.',
   costTurnsNotReported: 'Agent turns of the completed tasks in the range whose adapter reported no cost.',
@@ -505,10 +581,12 @@ export const NUMBER_DEFINITIONS = {
   clean: 'The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work.',
   ttcMedian: 'The middle time from task.created to the completing event, over the completed tasks in the range.',
   ttcP90: 'The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times.',
+  rework: 'Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework.',
   reworkStages: 'Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2.',
   rejectedOutputs: 'output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed.',
   failedChecks: 'check.ran events with passed false, by check name.',
-  denials: 'permission.decided events with the decision denied, by the command the agent asked to run (by the tool, when the request named no command).',
+  denials:
+    'permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked.',
 } as const satisfies Record<string, string>;
 
 export type NumberKey = keyof typeof NUMBER_DEFINITIONS;

@@ -119,7 +119,11 @@ asks again. The follow-up message is stored by digest (a blob when long), so
 check output never sits inline in a logged position. `x-ofs.maxAttempts` (default 3, factory default
 `x-ofs.defaults.maxAttempts`) is the number of **re-asks** per visit: a stage
 gets at most `maxAttempts + 1` turns per visit. Then the task fails with the
-stage, the count and the last reason.
+stage, the count, the limit in its own words and the last reason: *stage
+implement gave up after 3 attempts (x-ofs.maxAttempts 2 counts re-asks, so 3
+attempts at most): …*. The count and the limit are different numbers on
+purpose, so the message says both rather than reading as if the stage had run
+one attempt more than it was allowed.
 
 When the checks pass, the outputs are accepted (`output.accepted`), the stage
 ends, and its gates are evaluated.

@@ -57,7 +57,7 @@ exports[`every path through the sample blueprint > attempts exhausted: checks ke
   "step.committed step=check status=running",
   "check.ran [implement] name=content passed=false exitCode=1",
   "output.rejected [implement] attempt=3",
-  "task.failed reason=stage implement gave up after 3 attempts (maxAttempts 2): check content failed: \`grep -q ready change.txt\` exited with code 1",
+  "task.failed reason=stage implement gave up after 3 attempts (x-ofs.maxAttempts 2 counts re-asks, so 3 attempts at most): check content failed: \`grep -q ready change.txt\` exited with code 1",
   "step.committed step=task.failed status=failed",
   "runner.stopped",
 ]
@@ -93,7 +93,7 @@ scope root entered (worker foreman)
     check artifact: passed
     check content: failed (exit 1)
     output rejected (attempt 3): check content failed: \`grep -q ready change.txt\` exited with code 1
-    task failed: stage implement gave up after 3 attempts (maxAttempts 2): check content failed: \`grep -q ready change.txt\` exited with code 1
+    task failed: stage implement gave up after 3 attempts (x-ofs.maxAttempts 2 counts re-asks, so 3 attempts at most): check content failed: \`grep -q ready change.txt\` exited with code 1
 "
 `;
 

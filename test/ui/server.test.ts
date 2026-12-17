@@ -123,6 +123,58 @@ describe('routes', () => {
     expect(row?.statusSince).toBe(running.task.statusSince);
   });
 
+  it('tasks: when each finished, and whether a runtime process is alive', async () => {
+    const all = await json<TasksResponse>(port, '/api/tasks');
+    // No `ofs start` process holds the lock on the fixture home.
+    expect(all.runtimeAlive).toBe(false);
+    expect(all.definitions.rework).toContain('stage visits above one');
+    const finished = all.tasks.find((t) => t.id === tasks().completed);
+    // A finished task's terminal event is the one that set its current status.
+    expect(finished?.finishedAt).toBe(finished?.statusSince);
+    expect(Date.parse(finished?.finishedAt ?? '')).toBeGreaterThan(0);
+    for (const row of all.tasks) {
+      const over = ['completed', 'failed', 'cancelled'].includes(row.status);
+      expect(row.finishedAt === undefined, `${row.id} (${row.status})`).toBe(!over);
+    }
+  });
+
+  it('task: one row per stage visit, with who ran it, its checks, its cost and the event to scroll to', async () => {
+    const kickback = (await json<TaskResponse>(port, `/api/task/${tasks().kickback}`)).task;
+    // The task went round: plan and implement were each entered twice, in the order it made them.
+    expect(kickback.stageVisits.map((v) => [v.stage, v.visit])).toEqual([
+      ['plan', 1],
+      ['implement', 1],
+      ['plan', 2],
+      ['implement', 2],
+      ['report', 1],
+    ]);
+    const first = kickback.stageVisits[0];
+    expect(first?.worker).toBe('planner');
+    expect(typeof first?.adapter).toBe('string');
+    expect(typeof first?.model).toBe('string');
+    // The link target is the `stage.started` event of that visit.
+    expect(first?.eventId).toMatch(/^e-/);
+    expect(first?.turns).toBeGreaterThan(0);
+    const withCheck = kickback.stageVisits.find((v) => v.checks.length > 0);
+    expect(withCheck?.checks[0]).toMatchObject({ name: 'change-file', passed: true, failedBefore: false });
+    // A failed task whose check never passed: the final result is the failure.
+    const failed = (await json<TaskResponse>(port, `/api/task/${tasks().failed}`)).task;
+    const check = failed.stageVisits.flatMap((v) => v.checks).find((c) => c.name === 'change-file');
+    expect(check).toMatchObject({ passed: false });
+    expect(check?.runs).toBe(3);
+    // A task that has entered no stage has no rows at all.
+    expect((await json<TaskResponse>(port, `/api/task/${tasks().queued}`)).task.stageVisits).toEqual([]);
+  });
+
+  it('task: a review stage names the reviewer the review policy chose', async () => {
+    const proof = (await json<TaskResponse>(port, `/api/task/${tasks().proof}`)).task;
+    const review = proof.stageVisits.find((v) => v.stage === 'review');
+    expect(review?.reviewer).toMatchObject({ adapter: 'codex', model: 'fixture-reviewer' });
+    expect(review?.reviewer?.independence).toBe('different-family');
+    // The turn ran on the chosen reviewer, not on the role's first mapping by chance.
+    expect(review?.model).toBe('fixture-reviewer');
+  });
+
   it('shows an unknown event type and a newer schemaVersion as they are, never drops them', async () => {
     const page = await json<EventsPageResponse>(port, `/api/task/${tasks().completed}/events`);
     const unknown = page.events.find((e) => e.id === fixture.manifest.injected.unknownType);

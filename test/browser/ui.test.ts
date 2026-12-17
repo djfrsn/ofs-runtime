@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import type { Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rootRunId } from '../../src/exec/ids.js';
 import { Store } from '../../src/exec/store.js';
@@ -14,7 +15,7 @@ import { MachineState } from '../../src/runtime/machine.js';
 import { ReadHome } from '../../src/runtime/read.js';
 import { FIXTURE_NOW, makeFixtureHome, MARKUP_IMAGE, MARKUP_SCRIPT } from '../../src/ui/fixture/make-fixture-home.js';
 import { startUiServer } from '../../src/ui/server/server.js';
-import { DOC_SHOTS, neutralDir, SHOTS, setup, WEB_ROOT, watchedPage, type Setup, type Watched } from './helpers.js';
+import { DOC_SHOTS, SHOTS, setup, TEMP_BASE, WEB_ROOT, watchedPage, type Setup, type Watched } from './helpers.js';
 
 let s: Setup;
 const t = (role: string) => s.manifest.tasks[role] as string;
@@ -47,13 +48,30 @@ async function expectClean(w: Watched): Promise<void> {
 
 const f = (role: 'storefront' | 'docs' | 'release') => s.manifest.factories[role].id;
 
-const VIEWS: { name: string; route: () => string; ready: string }[] = [
+const VIEWS: { name: string; route: () => string; ready: string; settle?: (page: Page) => Promise<void> }[] = [
   { name: 'overview', route: () => '#/', ready: 'Needs you' },
   { name: 'tasks', route: () => '#/tasks', ready: 'Translate the footer into German' },
   { name: 'board', route: () => '#/tasks?view=board', ready: 'Translate the footer into German' },
-  { name: 'inbox', route: () => '#/inbox', ready: 'Open gates' },
+  {
+    name: 'inbox',
+    route: () => '#/inbox',
+    ready: 'Open gates',
+    // The evidence sheet is a frame of its own, on the one gate whose task has an approved proof
+    // plan: wait until it has rendered and bring it into the window, so the picture shows the
+    // sheet and not an empty slot or the top of the page.
+    settle: async (page) => {
+      const frame = page.locator('iframe.sheet-frame').first();
+      await frame.waitFor();
+      await page.frameLocator('iframe.sheet-frame').first().locator('h1').waitFor({ timeout: 10_000 });
+      await frame.scrollIntoViewIfNeeded();
+      // A little above it, so the heading that names it is in the picture too.
+      await page.evaluate('window.scrollBy(0, -140)');
+    },
+  },
   { name: 'map', route: () => `#/factory/${f('storefront')}`, ready: 'This machine can run this factory' },
   { name: 'map-scopes', route: () => `#/factory/${f('release')}?stage=verify`, ready: 'A criterion failed and nobody waived it' },
+  // A review stage: who reviews is a list of candidates, not one model.
+  { name: 'map-review', route: () => `#/factory/${f('docs')}?stage=review`, ready: 'Who reviews' },
   { name: 'numbers', route: () => '#/numbers', ready: 'Tasks that finished' },
   { name: 'measure', route: () => '#/measure', ready: 'Scorers' },
   { name: 'improve', route: () => `#/improve?factory=${f('docs')}`, ready: 'Candidates' },
@@ -212,6 +230,225 @@ describe('views show the fixture', () => {
   });
 });
 
+/**
+ * The frictions a first-time reader found: a number that does not say what it counts, a command
+ * only a person can run that is not shown, a status that is not the whole truth, a column that
+ * was missing, and words that differ from view to view (docs/ui.md).
+ */
+describe('what the page says in words', () => {
+  it('the fixture home is made in a folder of this run’s own, under a temporary folder', () => {
+    // `mkdtemp`, so two runs at the same time never share one; no fixed path is in the tests.
+    expect(s.dir.startsWith(TEMP_BASE)).toBe(true);
+    expect([tmpdir(), '/tmp']).toContain(TEMP_BASE);
+    expect(s.dir).toMatch(/[/\\]ofs-control-room-[^/\\]{4,}[/\\]fixture$/);
+    // The home of this run is inside that folder (the path may be the resolved one: /var → /private/var).
+    expect(s.manifest.home).toMatch(/[/\\]ofs-control-room-[^/\\]{4,}[/\\]fixture[/\\]home$/);
+  });
+
+  it('“Needs you” says what it counts, the title carries the count, and a failed task shows its retry command', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      // Three open gates and one failed task: the strip says both, in the words of the two lists
+      // under it and of the navigation's badge.
+      expect(await w.page.locator('.needs-you .count-what').innerText()).toBe('3 open gates · 1 failed task');
+      expect(await w.page.locator('.needs-you .count-badge').first().innerText()).toBe('4');
+      // The document title carries the same count while it is above zero.
+      await expect.poll(() => w.page.title()).toBe('(4) Overview · ofs control room');
+      const text = await w.page.locator('main').innerText();
+      expect(text).toContain(`ofs retry ${t('failed')}`);
+      expect(text).toContain('Only a person retries a task, in their own terminal.');
+      // The same copy widget the gates use.
+      expect(await w.page.locator(`.retry-block button[data-key="copy:ofs retry ${t('failed')}"]`).count()).toBe(1);
+      // The task's own page says the same thing, with the same widget: a reader who followed the
+      // link from the strip does not have to go back for the command.
+      await open(w, `#/task/${t('failed')}`, 'gave up after');
+      const page = (await w.page.locator('.task-head').textContent()) ?? '';
+      expect(page).toContain(`ofs retry ${t('failed')}`);
+      expect(page).toContain('Only a person retries a task, in their own terminal.');
+      expect(await w.page.locator(`.task-head .retry-block button[data-key="copy:ofs retry ${t('failed')}"]`).count()).toBe(1);
+      // A task that has not failed carries no retry command.
+      await open(w, `#/task/${t('completed')}`, 'Task completed');
+      expect(await w.page.locator('.retry-block').count()).toBe(0);
+      // A view with no count of its own still carries it: the title is the page's, not the view's.
+      await open(w, '#/numbers', 'Tasks that finished');
+      await expect.poll(() => w.page.title()).toBe('(4) Numbers · ofs control room');
+      // It follows the event stream: a new event makes the page ask again. The count itself comes
+      // from the server, so the answer is replaced here and an event appended to make it look.
+      await w.page.route(
+        (url) => url.pathname === '/api/inbox/count',
+        (r) => r.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify({ now: FIXTURE_NOW, open: 3, failed: 2, needsYou: 5 }) }),
+      );
+      const entry = s.home.factories().find((x) => x.name === 'storefront');
+      if (!entry) throw new Error('storefront');
+      const writer = Store.open({ name: entry.name, root: entry.path }, { env: s.env });
+      try {
+        writer.append(t('queued'), [{ type: 'deploy.announced', payload: { note: 'appended to make the page ask again' } } as never], { runId: rootRunId(t('queued')) });
+      } finally {
+        writer.close();
+      }
+      await expect.poll(() => w.page.title(), { timeout: 10_000 }).toBe('(5) Numbers · ofs control room');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the overview says whether a runtime process is alive, and the header badge names the event feed', async () => {
+    const w = await watchedPage(s);
+    const machine = MachineState.open(s.env, { now: () => FIXTURE_NOW });
+    try {
+      await open(w, '#/', 'Needs you');
+      expect(await w.page.locator('.runtime-state').innerText()).toBe('no runtime process: queued and running tasks will not move');
+      // The header badge is about this page's feed of events, and says so in its text.
+      expect(await w.page.locator('.live-text').innerText()).toBe('event feed: live');
+      const lock = machine.acquireRuntimeLock();
+      try {
+        await w.page.reload();
+        await w.page.getByText('runtime process running').waitFor({ timeout: 10_000 });
+        expect(await w.page.locator('.runtime-state').innerText()).toBe('runtime process running');
+      } finally {
+        lock.held?.release();
+      }
+      await expectClean(w);
+    } finally {
+      machine.close();
+      await w.context.close();
+    }
+  });
+
+  it('a task shown as running while nothing runs it says so in the list, on the board and on its page', async () => {
+    const w = await watchedPage(s);
+    const machine = MachineState.open(s.env, { now: () => FIXTURE_NOW });
+    try {
+      const row = () => w.page.locator(`tr:has(a[data-key="task:${t('running')}"]) .status`).first();
+      await open(w, '#/tasks', 'Translate the footer into German');
+      expect(await row().textContent()).toBe('running · no runtime process');
+      await open(w, '#/tasks?view=board', 'Translate the footer into German');
+      expect(await w.page.locator(`a[data-key="card:${t('running')}"] .status`).textContent()).toBe('running · no runtime process');
+      await open(w, `#/task/${t('running')}`, 'Agent turn asked');
+      expect(await w.page.locator('.task-title-row .status').textContent()).toBe('running · no runtime process');
+      // A live runtime process: the status is the plain one again.
+      const lock = machine.acquireRuntimeLock();
+      try {
+        await open(w, '#/tasks', 'Translate the footer into German');
+        expect(await row().textContent()).toBe('running');
+      } finally {
+        lock.held?.release();
+      }
+      await expectClean(w);
+    } finally {
+      machine.close();
+      await w.context.close();
+    }
+  });
+
+  it('the task list has a Finished column, sorts by it newest first, and keeps the sort in the address', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/tasks', 'Translate the footer into German');
+      const finished = () => w.page.locator('tbody .c-finished').allInnerTexts();
+      // Empty for a task that has not finished, a stamp for one that has.
+      expect((await finished()).some((x) => x === '')).toBe(true);
+      await w.page.locator('[data-key="sort:finished"]').click();
+      await expect.poll(() => w.page.url()).toContain('sort=finished');
+      const sorted = await finished();
+      const times = sorted.filter((x) => x !== '');
+      expect(times.length).toBeGreaterThan(3);
+      expect(times).toEqual([...times].sort().reverse());
+      // Everything that has not finished stands after everything that has.
+      expect(sorted.slice(times.length).every((x) => x === '')).toBe(true);
+      // The address carries the sort: the same list comes back on its own.
+      await open(w, '#/tasks?sort=finished', 'Translate the footer into German');
+      expect(await w.page.locator('[data-key="sort:finished"]').getAttribute('aria-pressed')).toBe('true');
+      expect(await finished()).toEqual(sorted);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the status meaning under the status label is not cut off, and Rework says what it counts', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/tasks', 'Translate the footer into German');
+      // Nothing is clipped: each meaning fits the box it is drawn in, wrapped over as many lines
+      // as it needs.
+      const clipped = (await w.page.evaluate(`[...document.querySelectorAll('.c-status .status-meaning')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+        .map((el) => el.textContent)`)) as string[];
+      expect(clipped).toEqual([]);
+      const meanings = await w.page.locator('tbody .c-status .status-meaning').allInnerTexts();
+      expect(meanings).toContain('waits for a person to answer a gate');
+      expect(meanings).toContain('stopped on an error or a limit; ofs retry continues it');
+      // One definition of rework, stated in the list and in the Numbers view.
+      const legend = await w.page.locator('.list-legend').innerText();
+      expect(legend).toContain('stage visits above one');
+      expect(legend).toContain('A retry, a rejected output and a failed check are counted on their own and are not rework.');
+      // A zero says what it counts, in the same words.
+      expect(await w.page.locator('tbody tr').first().locator('td').nth(8).getAttribute('title')).toContain('stage visits above one');
+      await open(w, '#/numbers?range=all', 'Tasks that finished');
+      expect(await w.page.locator('[data-number="reworkMeaning"]').innerText()).toBe(legend.replace(/^Rework: /, ''));
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a task page lists each stage visit with who ran it, its checks and its cost, and links into the timeline', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/task/${t('kickback')}`, 'Kickback');
+      await w.page.locator('.visit-row').first().waitFor();
+      const rows = await w.page.locator('.visit-row').allTextContents();
+      expect(rows.length).toBe(5);
+      expect(rows[0]).toContain('plan');
+      expect(rows[0]).toContain('visit 1');
+      expect(rows[0]).toMatch(/planner on \S+ \/ \S+/);
+      // The second visit of a stage is marked as rework, as the timeline group is.
+      expect(rows[2]).toContain('rework');
+      // The link scrolls the timeline to that visit.
+      await w.page.locator('.visit-link').nth(2).click();
+      await expect.poll(() => w.page.url()).toMatch(/\/e-e-/);
+      await w.page.locator('.ev.is-target').waitFor();
+      // A check of a visit carries its final result.
+      await open(w, `#/task/${t('failed')}`, 'gave up after');
+      const check = (await w.page.locator('.visit-check').first().textContent()) ?? '';
+      expect(check).toContain('change-file');
+      // The result that stood comes first, then that it had failed before in the same visit.
+      expect(check.indexOf('failed')).toBeLessThan(check.indexOf('after failing earlier'));
+      expect(check).toContain('3 runs');
+      // A review stage names the reviewer the review policy chose, not the role's first mapping.
+      await open(w, `#/task/${t('proof')}`, 'Stages');
+      const review = (await w.page.locator('.visit-row', { hasText: 'review' }).first().textContent()) ?? '';
+      expect(review).toContain('reviewed by codex / fixture-reviewer');
+      expect(review).toContain('the review policy chose it');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the task header says what Duration measures and what a cost gap is, and a check with no output says so', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/task/${t('completed')}`, 'Task completed');
+      const head = (await w.page.locator('.task-head').textContent()) ?? '';
+      expect(head).toContain('wall time from the task’s creation to its terminal event, waiting included');
+      // The same words the Numbers view uses for a turn that reported no cost.
+      expect(head).toMatch(/\d+ turns? reported no cost/);
+      expect(head).not.toMatch(/\(\d+ not reported\)/);
+      // A check whose command printed nothing says so, instead of a button that shows 0 B.
+      const text = await mainText(w);
+      expect(text).toContain('no output');
+      expect(text).not.toContain('Show output (0 B)');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
 describe('the factory map', () => {
   it('draws the blueprint as a graph: a box per stage, the transitions with their conditions, loops as back edges', async () => {
     const w = await watchedPage(s);
@@ -335,6 +572,34 @@ describe('the factory map', () => {
       expect(side).toContain(t('waiting'));
       expect(side).toContain(t('running'));
       expect(side).not.toContain(t('completed'));
+      // The count beside the panel's heading says what it counts.
+      expect(await w.page.locator('#map-live-title .count-what').textContent()).toBe('2 unfinished tasks of this factory');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a review stage says the review policy chooses the reviewer per task, with its candidates in order', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('docs')}?stage=review`, 'Who reviews');
+      const panel = (await w.page.locator('#map-stage').textContent()) ?? '';
+      // Not "runs on codex / fixture-reviewer": the policy picks one of the candidates per task.
+      expect(panel).toContain('the reviewer the review policy chooses for each task');
+      expect(panel).toContain('The reviewer is chosen for each task by the review policy');
+      expect(panel).toContain('(role reviewer)');
+      const candidates = await w.page.locator('#map-stage .reviewer-candidates li').allTextContents();
+      expect(candidates).toEqual(['codex · fixture-reviewer family openai', 'claude-code · fixture-second-reviewer family anthropic']);
+      // The box in the graph and the list under it say the same.
+      expect(await w.page.locator('.map-node[data-stage="review"]').getAttribute('aria-label')).toContain('the review policy chooses the reviewer for each task');
+      // The drawn line is cut to the width of the box, so only its start is asserted here; the
+      // whole of it is in the box's name and in the list under the graph.
+      expect((await w.page.locator('.map-svg').textContent()) ?? '').toContain('reviewer chosen per');
+      expect((await w.page.locator('.map-alt-list').textContent()) ?? '').toContain('on the reviewer the review policy chooses per task');
+      // The workers list says it too, instead of naming the first mapping as the model.
+      const worker = (await w.page.locator('.map-worker', { hasText: 'reviewer' }).first().textContent()) ?? '';
+      expect(worker).toContain('The reviewer is chosen for each task by the review policy');
       await expectClean(w);
     } finally {
       await w.context.close();
@@ -400,7 +665,7 @@ describe('the factory map', () => {
 
   it('says this machine cannot run the factory when a mapped checkout is gone, and still draws the graph', async () => {
     const w = await watchedPage(s);
-    const checkout = join(neutralDir(), 'repos', 'platform');
+    const checkout = join(s.dir, 'repos', 'platform');
     const away = `${checkout}.away`;
     renameSync(checkout, away);
     try {
@@ -562,11 +827,13 @@ describe('inbox', () => {
     }
   });
 
-  it('the navigation shows the number of open gates, and the overview links to the inbox', async () => {
+  it('the navigation says what its number counts, and the overview links to the inbox', async () => {
     const w = await watchedPage(s);
     try {
       await open(w, '#/', 'Needs you');
-      await expect.poll(() => w.page.locator('.nav-count').textContent()).toBe('3');
+      // The badge says what it counts, so a bare "3" beside a view's name is never on its own.
+      await expect.poll(() => w.page.locator('.nav-count').textContent()).toBe('3 open gates');
+      expect(await w.page.locator('.nav-count').getAttribute('title')).toBe('3 open gates');
       await w.page.getByRole('link', { name: /Open 3 gates in the inbox/ }).click();
       await w.page.getByRole('heading', { name: /^Open gates/ }).waitFor();
       expect(w.page.url()).toContain('#/inbox');
@@ -689,6 +956,49 @@ describe('numbers', () => {
       expect(text).toContain('7 tasks finished in this scope in all');
       expect(await w.page.locator('.stat').count()).toBe(0);
       expect(await w.page.locator('.num-table').count()).toBe(0);
+      // A dead end is no answer: the next wider range that has something is one click away.
+      expect(text).toContain('7 tasks finished in it.');
+      await w.page.locator('[data-key="range:7d"]').click();
+      await w.page.getByText('Tasks that finished').first().waitFor();
+      expect(w.page.url()).toContain('range=7d');
+      await expect.poll(() => value(w, 'completed')).toBe('5');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('“all” says all time with the dates of the first and the last finish, never 1970', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers?range=all', 'Tasks that finished');
+      const summary = (await w.page.locator('.view-head p').textContent()) ?? '';
+      expect(summary).toContain('all time · first finished 2026-03-02, last finished 2026-03-07');
+      expect(summary).not.toContain('1970');
+      expect(await mainText(w)).not.toContain('1970-01-01');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('refused requests are grouped by the class of the request, one line each, with the commands behind them', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers?range=all', 'Permission denials');
+      const names = await w.page.locator('.denial-name').allTextContents();
+      // The class of the command, not the command: one row for every `rm …`, one for every `echo …`.
+      expect(names).toEqual(['echo', 'rm']);
+      // One line per row, and no path of this machine in a label.
+      const lines = (await w.page.evaluate(`[...document.querySelectorAll('.denial-name')].map((el) => Math.round(el.getBoundingClientRect().height))`)) as number[];
+      const oneLine = (await w.page.evaluate("Math.round(parseFloat(getComputedStyle(document.querySelector('.denial-name')).lineHeight) || 0)")) as number;
+      for (const height of lines) expect(height).toBeLessThanOrEqual(oneLine + 2);
+      for (const name of names) expect(name).not.toContain('/');
+      // The row opens on the requests as they were asked.
+      await w.page.locator('[data-key="denial:rm"]').click();
+      const examples = await w.page.locator('.denial-examples[open] li').allTextContents();
+      expect(examples).toEqual(['rm -rf build && npm run build']);
+      expect(examples.length).toBeLessThanOrEqual(3);
       await expectClean(w);
     } finally {
       await w.context.close();
@@ -1136,6 +1446,7 @@ describe('accessibility and screenshots', () => {
         for (const view of VIEWS) {
           await page.goto(`${s.base}/${view.route()}`);
           await page.getByText(view.ready).first().waitFor();
+          await view.settle?.(page);
           await page.waitForTimeout(250);
           await page.addScriptTag({ content: axeSource });
           const result = (await page.evaluate(
@@ -1178,7 +1489,7 @@ describe('live', () => {
     try {
       const taskId = t('queued');
       await open(w, `#/task/${taskId}`, 'Task created');
-      await w.page.getByText('live', { exact: true }).waitFor();
+      await w.page.getByText('event feed: live', { exact: true }).waitFor();
       await w.page.evaluate('window.__marker = 1');
       const entry = s.home.factories().find((f) => f.name === 'storefront');
       if (!entry) throw new Error('storefront');
@@ -1208,12 +1519,12 @@ describe('live', () => {
     try {
       const page = await context.newPage();
       await page.goto(`http://127.0.0.1:${server.port}/#/`);
-      await page.getByText('live', { exact: true }).waitFor();
+      await page.getByText('event feed: live', { exact: true }).waitFor();
       await server.close();
       await page.getByText(/not live since \d\d:\d\d:\d\d · retrying/).waitFor({ timeout: 10_000 });
       // A server back on the same port: the page reconnects by itself.
       again = await startUiServer({ home, port: server.port, webRoot: WEB_ROOT, now: () => FIXTURE_NOW, offsetMinutes: () => 0 });
-      await page.getByText('live', { exact: true }).waitFor({ timeout: 10_000 });
+      await page.getByText('event feed: live', { exact: true }).waitFor({ timeout: 10_000 });
     } finally {
       await context.close();
       await again?.close();

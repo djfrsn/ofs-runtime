@@ -4,13 +4,20 @@
  * read changes). Only the Numbers route uses it, so the other views pay nothing for it.
  */
 import type { Store } from '../../exec/store.js';
-import { emptyTaskNumbers, foldTaskNumbers, REPORT_EVENT_TYPES, type NumbersEvent, type TaskNumbers } from '../../numbers/index.js';
+import { emptyTaskNumbers, foldTaskNumbers, REPORT_EVENT_TYPES, type NumbersEvent, type NumbersOptions, type TaskNumbers } from '../../numbers/index.js';
 
 export class NumbersIndex {
   private lastSeq = 0;
   readonly tasks = new Map<string, TaskNumbers>();
 
-  constructor(private readonly store: Store) {}
+  /**
+   * `options.workspaceOf` says where each task's workspace is, so a refused tool call is grouped
+   * by whether it aimed inside it — the very thing the improvement report is told (decision 190).
+   */
+  constructor(
+    private readonly store: Store,
+    private readonly options: NumbersOptions = {},
+  ) {}
 
   /** Reads the events appended since the last call. Returns the new highest sequence number. */
   refresh(): number {
@@ -30,7 +37,7 @@ export class NumbersIndex {
         numbers = emptyTaskNumbers(row.taskId);
         this.tasks.set(row.taskId, numbers);
       }
-      foldTaskNumbers(numbers, event);
+      foldTaskNumbers(numbers, event, this.options);
     }
     this.lastSeq = max;
     return max;

@@ -136,9 +136,13 @@ function overlaps(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-/** The lines a stage box shows, under its name. */
+/**
+ * The lines a stage box shows, under its name. A review stage shows that the reviewer is chosen
+ * for each task, not the first model of its role mapping: that one reviews no more than any other
+ * candidate does (decision 191).
+ */
 function stageLines(stage: MapStageView): string[] {
-  const lines = [stage.worker, `${stage.adapter} · ${stage.model}`];
+  const lines = [stage.worker, stage.reviewers !== undefined ? 'reviewer chosen per task' : `${stage.adapter} · ${stage.model}`];
   const marks: string[] = [stage.session];
   if (stage.conversation === 'fresh') marks.push('fresh session');
   if (stage.checks.length > 0) marks.push(`${stage.checks.length} check${stage.checks.length === 1 ? '' : 's'}`);

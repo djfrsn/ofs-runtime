@@ -349,6 +349,32 @@ main {
   color: var(--text);
 }
 
+/* Whether anything is running the tasks: as plain as the heading beside it. */
+.runtime-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.05rem;
+}
+
+.runtime-state.is-stopped {
+  color: var(--accent-text);
+}
+
+.runtime-state.is-alive {
+  color: var(--text-2);
+}
+
+.runtime-state.is-alive strong {
+  font-weight: 600;
+}
+
+/* What a count beside a heading counts, in words, so no number stands on its own. */
+.count-what {
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
 /* ------------------------------------------------------------- statuses */
 
 .status {
@@ -357,6 +383,12 @@ main {
   gap: 5px;
   white-space: nowrap;
   font-weight: 550;
+}
+
+/* `running` with no runtime process: announced, but nothing is moving it. */
+.status.is-stale .status-label {
+  white-space: normal;
+  color: var(--accent-text);
 }
 
 .st {
@@ -600,12 +632,24 @@ main {
 }
 
 .failed-row {
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.failed-head {
   display: grid;
   grid-template-columns: 82px 96px minmax(80px, 140px) minmax(120px, 1.2fr) minmax(120px, 1fr) 70px;
   gap: 12px;
   align-items: center;
-  padding: 7px 12px;
-  border-top: 1px solid var(--border);
+}
+
+/* The exact command that continues a failed task: only a person runs it. */
+.retry-block {
+  margin: 6px 0 2px;
+}
+
+.retry-block .cmd {
+  max-width: 560px;
 }
 
 .failed-row:first-child {
@@ -870,7 +914,9 @@ main {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
-  min-width: 900px;
+  /* The named columns and a readable request: with the Finished column there is no less room to
+     be had, so a narrow window scrolls the table sideways instead of squeezing the request away. */
+  min-width: 1060px;
 }
 
 .task-table th {
@@ -888,7 +934,7 @@ main {
 .task-table td {
   padding: 6px 10px;
   border-bottom: 1px solid var(--border);
-  vertical-align: middle;
+  vertical-align: top;
   overflow: hidden;
 }
 
@@ -908,15 +954,57 @@ main {
   width: 210px;
 }
 
+/* What a status means is read, not guessed at: it wraps and the row grows with it. */
 .c-status .status-meaning {
   display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
 .c-id {
   width: 96px;
+}
+
+.c-finished {
+  width: 150px;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+
+/* The Finished column sorts the list; the button is the header's own text. */
+.sort-btn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sort-btn:hover {
+  color: var(--text);
+}
+
+.sort-btn.on {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.sort-btn .i-chevron {
+  opacity: 0;
+}
+
+.sort-btn.on .i-chevron {
+  opacity: 1;
+}
+
+.list-legend {
+  margin: 6px 2px 0;
+  max-width: 90ch;
 }
 
 .c-title {
@@ -1636,11 +1724,11 @@ th.c-num {
   main {
     padding: 16px 16px 48px;
   }
-  .failed-row {
+  .failed-head {
     grid-template-columns: 82px 96px minmax(0, 1fr) 70px;
   }
-  .failed-row > :nth-child(3),
-  .failed-row > :nth-child(5) {
+  .failed-head > :nth-child(3),
+  .failed-head > :nth-child(5) {
     display: none;
   }
   .readonly-note {
@@ -1655,6 +1743,17 @@ th.c-num {
   }
   .brand-sub {
     display: none;
+  }
+  /* The live indicator says in words what it is ("event feed: live"), which a narrow header has
+     no room for beside seven labelled links: the links keep their icons, and their labels stay
+     where a screen reader and the tooltip still read them. */
+  .nav-link > span:not(.nav-count) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   .ev {
     grid-template-columns: 28px minmax(0, 1fr);
@@ -1697,6 +1796,10 @@ th.c-num {
   display: block;
   margin: 0;
   font-size: 0.85rem;
+  /* What a cost does not say is read, not cut off halfway through a word. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
 }
 
 /* main takes focus after a route change (for screen readers); it is a landmark, not a control. */
@@ -3006,4 +3109,111 @@ main:focus-visible {
 .improve-dismissed {
   margin: 12px 0 0;
   color: var(--muted);
+}
+
+/* ----------------------------------------------- the stage summary of a task */
+
+.stage-summary {
+  margin: 16px 0 0;
+}
+
+.visit-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.visit-row {
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.visit-row:first-child {
+  border-top: none;
+}
+
+.visit-row.is-rework {
+  border-left: 3px solid var(--accent-border);
+}
+
+.visit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.visit-who {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.visit-cost {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.visit-checks {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.visit-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.92rem;
+}
+
+.visit-check.is-fail {
+  color: var(--accent-text);
+}
+
+/* ------------------------------------------------------ who reviews (the map) */
+
+.reviewer-plan {
+  margin: 4px 0 0;
+}
+
+.reviewer-plan p {
+  margin: 4px 0;
+}
+
+.reviewer-candidates {
+  margin: 2px 0 0;
+  padding-left: 20px;
+}
+
+.reviewer-candidates li {
+  margin: 2px 0;
+}
+
+/* --------------------------------------------- permission denials by request */
+
+/* One row, one line: the whole command lives in the examples the row opens. */
+.denial-name {
+  display: block;
+  max-width: 60ch;
+}
+
+.denial-examples {
+  margin-top: 2px;
+}
+
+.denial-examples .paths li {
+  overflow-wrap: anywhere;
+}
+
+.btn-link {
+  font-weight: 600;
 }

@@ -53,16 +53,31 @@ export function gateCard(gate: GateView, now: string): HTMLElement {
   );
 }
 
+/** The exact command that makes a failed task runnable again, with the note that only a person runs it. */
+export function retryBlock(taskId: string): HTMLElement {
+  return h(
+    'div',
+    { class: 'retry-block' },
+    command(`ofs retry ${taskId}`, { label: `ofs retry ${taskId} (continue the failed task)` }),
+    h('p', { class: 'gate-note' }, icon('person'), 'Only a person retries a task, in their own terminal. This page cannot retry it.'),
+  );
+}
+
 function failedRow(task: FailedTaskView, now: string): HTMLElement {
   return h(
     'li',
     { class: 'failed-row' },
-    h('span', { class: 'status status-failed' }, statusIcon('failed'), h('span', { class: 'status-label' }, 'failed')),
-    h('a', { href: `#/task/${task.id}`, class: 'mono' }, task.id),
-    h('span', { class: 'muted' }, task.factory.name),
-    h('span', { class: 'failed-title ellipsis' }, task.title),
-    h('span', { class: 'failed-reason ellipsis', title: task.failureReason ?? '' }, task.failureReason ?? 'no reason recorded'),
-    h('span', { class: 'muted nowrap' }, task.since ? `${age(task.since, now)} ago` : ''),
+    h(
+      'div',
+      { class: 'failed-head' },
+      h('span', { class: 'status status-failed' }, statusIcon('failed'), h('span', { class: 'status-label' }, 'failed')),
+      h('a', { href: `#/task/${task.id}`, class: 'mono' }, task.id),
+      h('span', { class: 'muted' }, task.factory.name),
+      h('span', { class: 'failed-title ellipsis' }, task.title),
+      h('span', { class: 'failed-reason ellipsis', title: task.failureReason ?? '' }, task.failureReason ?? 'no reason recorded'),
+      h('span', { class: 'muted nowrap' }, task.since ? `${age(task.since, now)} ago` : ''),
+    ),
+    retryBlock(task.id),
   );
 }
 
@@ -120,18 +135,21 @@ function render(ctx: ViewContext, data: OverviewResponse): void {
   }
   const needs = data.gates.length + data.failed.length;
   const machine = data.machine;
+  // Whether anything is running the tasks is as plain as the heading: it decides whether what the
+  // page shows is moving at all.
+  const runtimeState = h(
+    'p',
+    { class: `runtime-state ${machine.runtimeAlive ? 'is-alive' : 'is-stopped'}`, role: 'status' },
+    machine.runtimeAlive ? statusIcon('running') : statusIcon('queued'),
+    h('strong', {}, machine.runtimeAlive ? 'runtime process running' : 'no runtime process: queued and running tasks will not move'),
+  );
   const children: Array<Node | null> = [
     h(
       'div',
       { class: 'view-head' },
       h('h1', { class: 'view-title' }, 'Overview'),
-      h(
-        'p',
-        { class: 'machine' },
-        h('span', {}, h('strong', {}, `${machine.slotsUsed} of ${machine.limit}`), ' run slots in use'),
-        h('span', { class: 'sep' }, '·'),
-        machine.runtimeAlive ? h('span', {}, statusIcon('running'), ' runtime process running') : h('span', {}, statusIcon('queued'), ' no runtime process'),
-      ),
+      runtimeState,
+      h('p', { class: 'machine' }, h('span', {}, h('strong', {}, `${machine.slotsUsed} of ${machine.limit}`), ' run slots in use')),
     ),
   ];
   const running = data.factories.reduce((n, f) => n + f.counts.running, 0);
@@ -146,6 +164,9 @@ function render(ctx: ViewContext, data: OverviewResponse): void {
       ),
     );
   }
+  // The count says what it counts, in the same words as the two lists under it and as the
+  // navigation's badge ("open gates"), so no number stands on its own.
+  const parts = [plural(data.gates.length, 'open gate'), plural(data.failed.length, 'failed task')];
   const strip = h(
     'section',
     { class: `needs-you${needs === 0 ? ' is-clear' : ''}`, 'aria-labelledby': 'needs-title' },
@@ -154,7 +175,8 @@ function render(ctx: ViewContext, data: OverviewResponse): void {
       { id: 'needs-title', class: 'section-title' },
       needs > 0 ? h('span', { class: 'needs-mark', 'aria-hidden': 'true' }) : null,
       'Needs you',
-      h('span', { class: 'count-badge' }, String(needs)),
+      h('span', { class: 'count-badge', title: parts.join(' · ') }, String(needs)),
+      h('span', { class: 'count-what muted' }, parts.join(' · ')),
       // The inbox holds the same gates with the task's request, outputs, commits and evidence.
       h('a', { href: '#/inbox', class: 'section-link' }, data.gates.length > 0 ? `Open ${plural(data.gates.length, 'gate')} in the inbox` : 'Inbox', icon('chevron', 12)),
     ),

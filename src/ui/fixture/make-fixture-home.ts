@@ -608,10 +608,17 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
   const env = operatorEnv({ OFS_HOME: home, OFS_NO_OPEN: '1' });
   const runtimeOptions = { env, driverFactory: script.driver, now: clock.now, pollMs: 20 };
 
-  // Machine config: roles for the review stage (the reviewer on another model family).
+  // Machine config: roles for the review stage (the reviewer on another model family). The
+  // reviewer role lists a second candidate, so the map shows that the review policy picks one of
+  // them per task rather than always the first.
   writeFileSync(
     join(home, 'config.yaml'),
-    stringify({ roles: { worker: { adapter: 'claude-code', model: 'fixture-author' }, reviewer: { adapter: 'codex', model: 'fixture-reviewer' } } }),
+    stringify({
+      roles: {
+        worker: { adapter: 'claude-code', model: 'fixture-author' },
+        reviewer: { adapter: 'codex', model: 'fixture-reviewer', candidates: [{ adapter: 'claude-code', model: 'fixture-second-reviewer' }] },
+      },
+    }),
   );
   const shopRepo = makeRepo(join(root, 'repos', 'storefront'), 'https://github.com/example-org/storefront.git', { 'README.md': '# storefront\n', 'src/templates/product.html': '<main></main>\n' });
   const docsRepo = makeRepo(join(root, 'repos', 'docs'), 'https://github.com/example-org/docs.git', { 'README.md': '# docs\n', 'docs/limits.md': '# Rate limits\n\nTo be written.\n' });

@@ -2,7 +2,7 @@
  * `GET /api/tasks`: every task of every factory (or of `?factory=<id>`), newest first, with the
  * numbers of each row. The page filters and renders the list incrementally.
  */
-import { reworkCount, TASK_STATUSES } from '../../../numbers/index.js';
+import { isTerminalStatus, NUMBER_DEFINITIONS, reworkCount, TASK_STATUSES } from '../../../numbers/index.js';
 import type { TaskRecord } from '../../../exec/store.js';
 import type { RegisteredFactory } from '../../../registry/config.js';
 import type { TaskRowView, TasksResponse, TaskStatus } from '../../web/api-types.js';
@@ -23,6 +23,8 @@ export function taskRow(ctx: UiContext, entry: RegisteredFactory, task: TaskReco
   };
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
+  // A finished task's terminal event is the one that set its current status.
+  if (isTerminalStatus(task.status) && facts.statusSince !== undefined) row.finishedAt = facts.statusSince;
   return row;
 }
 
@@ -45,7 +47,14 @@ export function tasks(ctx: UiContext, url: URL): TasksResponse {
     }
   }
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-  return { now: ctx.nowIso(), tasks: rows, factories: entries.map((e) => ({ id: e.id, name: e.name })), stages: [...stages].sort() };
+  return {
+    now: ctx.nowIso(),
+    tasks: rows,
+    factories: entries.map((e) => ({ id: e.id, name: e.name })),
+    stages: [...stages].sort(),
+    runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
+    definitions: { rework: NUMBER_DEFINITIONS.rework },
+  };
 }
 
 export const routes: Route[] = [{ pattern: /^\/api\/tasks$/, handle: ({ ctx, url }) => tasks(ctx, url) }];

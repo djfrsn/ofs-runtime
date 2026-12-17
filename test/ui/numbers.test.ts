@@ -71,6 +71,41 @@ describe('GET /api/numbers', () => {
     expect(today.total.timeToCompletion.median.value).toBeNull();
   });
 
+  it('offers the next wider range that has something, and only for a range that has nothing', async () => {
+    const today = await numbers('?range=today');
+    expect(today.wider).toEqual({ kind: '7d', label: '7 days', tasks: 7 });
+    // A range that has tasks offers none: there is nothing to widen to.
+    expect((await numbers('?range=7d')).wider).toBeUndefined();
+    // The offer keeps the scope it was asked in.
+    const release = await numbers(`?range=today&factory=${fixture.manifest.factories.release.id}`);
+    expect(release.wider).toBeUndefined();
+    expect(release.finished).toBeUndefined();
+  });
+
+  it('“all” is all time, with the dates of the first and the last task that finished, never 1970', async () => {
+    const all = await numbers('?range=all');
+    expect(all.range.allTime).toBe(true);
+    expect(all.finished?.first.slice(0, 10)).toBe('2026-03-02');
+    expect(all.finished?.last.slice(0, 10)).toBe('2026-03-07');
+    // The window itself still starts at the epoch; the page shows the dates above instead.
+    expect(all.range.from).toBe('1970-01-01T00:00:00.000Z');
+    expect((await numbers('?range=7d')).range.allTime).toBeUndefined();
+  });
+
+  it('groups permission denials by the class of the request, with the commands as examples', async () => {
+    const n = await numbers('?range=all');
+    expect(n.denials.map((d) => d.name)).toEqual(['echo', 'rm']);
+    for (const denial of n.denials) {
+      // One line per row: the class, never the whole command and never a path of this machine.
+      expect(denial.name).not.toContain('\n');
+      expect(denial.name).not.toContain('/');
+      expect(denial.examples.length).toBeGreaterThan(0);
+      expect(denial.examples.length).toBeLessThanOrEqual(3);
+      for (const example of denial.examples) expect(example.length).toBeLessThanOrEqual(300);
+    }
+    expect(n.denials.find((d) => d.name === 'rm')?.examples).toEqual(['rm -rf build && npm run build']);
+  });
+
   it('narrows to one factory, and a factory registered but never run has nothing to count', async () => {
     const shop = await numbers(`?range=all&factory=${fixture.manifest.factories.storefront.id}`);
     expect(shop.factory).toBe(fixture.manifest.factories.storefront.id);

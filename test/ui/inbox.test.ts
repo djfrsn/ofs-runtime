@@ -102,9 +102,12 @@ describe('GET /api/inbox', () => {
     expect((await http(port, '/api/inbox?answered=nonsense')).status).toBe(400);
   });
 
-  it('counts the open gates for the navigation', async () => {
+  it('counts the open gates for the navigation, and what needs a person for the document title', async () => {
     const count = await json<InboxCountResponse>(port, '/api/inbox/count');
     expect(count.open).toBe(3);
+    // One failed task in the fixture: the navigation's badge counts gates, the title counts both.
+    expect(count.failed).toBe(1);
+    expect(count.needsYou).toBe(4);
   });
 });
 

@@ -156,7 +156,12 @@ export interface InboxResponse {
 /** Just the number of open gates, for the navigation. */
 export interface InboxCountResponse {
   now: string;
+  /** Open gates of every factory: the number beside **Inbox** in the navigation. */
   open: number;
+  /** Failed tasks of every factory. */
+  failed: number;
+  /** `open + failed`: the "Needs you" count of the overview, which the document title carries. */
+  needsYou: number;
 }
 
 export interface TaskRowView {
@@ -169,6 +174,8 @@ export interface TaskRowView {
   createdAt: string;
   /** When the task entered its current status (from the log). */
   statusSince?: string;
+  /** Time of the task's terminal event; absent while it has not finished. */
+  finishedAt?: string;
   cost: CostView;
   /** Visits of each stage above one, summed. */
   rework: number;
@@ -180,6 +187,10 @@ export interface TasksResponse {
   factories: FactoryRefView[];
   /** Every stage name seen in the listed tasks. */
   stages: string[];
+  /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
+  runtimeAlive: boolean;
+  /** The definitions the list shows under its numbers, worded by `src/numbers`. */
+  definitions: { rework: string };
 }
 
 export interface RepositoryView {
@@ -210,19 +221,54 @@ export interface TurnInProgressView {
   runtimeAlive: boolean;
 }
 
+/** One check of a stage visit, with the result that stood in the end. */
+export interface VisitCheckView {
+  name: string;
+  /** The result of its last run in the visit. */
+  passed: boolean;
+  runs: number;
+  /** An earlier run of the same check in the same visit did not pass. */
+  failedBefore: boolean;
+}
+
+/** One visit of one stage, shown above the timeline (docs/ui.md, "Task"). */
+export interface StageVisitView {
+  stage: string;
+  visit: number;
+  /** The `stage.started` event: `#/task/<id>/e-<eventId>` scrolls the timeline to this visit. */
+  eventId?: string;
+  startedAt: string;
+  endedAt?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  /** For a review stage: the reviewer the review policy chose for this visit. */
+  reviewer?: { adapter: string; model: string; role?: string; independence?: string; escalated?: boolean };
+  /** Set when the review policy skipped the review for this visit (low risk). */
+  reviewSkipped?: string;
+  checks: VisitCheckView[];
+  /** Cost of the stage's own turns of this visit (an edge, gate or judge turn is not one). */
+  cost: CostView;
+  turns: number;
+}
+
 export interface TaskDetailView extends TaskRowView {
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };
   workspace: string;
   repositories: RepositoryView[];
-  /** From creation to now, or to the final status. */
+  /** Wall time from `task.created` to the terminal event (to now while it has not finished), waiting included. */
   durationMs: number;
   visits: Record<string, number>;
+  /** One row per stage visit, in the order the task made them. */
+  stageVisits: StageVisitView[];
   openGates: GateView[];
   eventCount: number;
   /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
   turnInProgress?: TurnInProgressView;
+  /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
+  runtimeAlive: boolean;
 }
 
 export interface TaskResponse {
@@ -314,6 +360,34 @@ export interface MapCheckView {
   timeoutSeconds: number;
 }
 
+/** One model the review policy may pick as the reviewer. */
+export interface MapReviewerCandidateView {
+  adapter: string;
+  model: string;
+  reasoningLevel?: string;
+  /** The model family (provider) independence is measured against. */
+  family: string;
+}
+
+/**
+ * Who reviews a review stage: not one model, but the candidates the review policy picks from for
+ * each task. It chooses the most independent of the author's model — another family first, then
+ * another model of the same family, then the same model in a new session — and ties go to the
+ * first listed (docs/review.md).
+ */
+export interface MapReviewerPlanView {
+  /** The role the review worker declares, which the machine config maps. */
+  role?: string;
+  /** The candidates in the order the policy ranks them for this machine: ties go to the first. */
+  candidates: MapReviewerCandidateView[];
+  /** The candidates at high risk, when the mapping names escalation models. */
+  escalation?: MapReviewerCandidateView[];
+  /** High risk, but no entry names an escalation model: the standard models review. */
+  escalationMissing?: boolean;
+  /** No role mapping on this machine: the review worker's own harness is the only candidate. */
+  unmapped?: boolean;
+}
+
 /** One stage of the blueprint, as the map draws and explains it. */
 export interface MapStageView {
   name: string;
@@ -345,6 +419,8 @@ export interface MapStageView {
   outputSchema?: unknown;
   /** `x-ofs.review`: the stage is a review (docs/review.md). */
   review?: { author?: string; maxDiffBytes: number };
+  /** Set for a review stage: the reviewer is chosen per task from these, not fixed to `model`. */
+  reviewers?: MapReviewerPlanView;
   /** `x-ofs.proofPlan`: the stage returns a proof plan a person approves at `gate`. */
   proofPlan?: { gate: string; approve: string[] };
   /** `x-ofs.evidence: collect`. */
@@ -391,6 +467,11 @@ export interface MapWorkerView {
   sharedBase?: string;
   /** Stages it runs, and the scopes it drives (as `scope <name>`), in blueprint order. */
   runs: string[];
+  /**
+   * Set when the worker runs a review stage: `adapter` and `model` are then only the first entry
+   * of its role mapping, and the review policy chooses from these for each task.
+   */
+  reviewers?: MapReviewerPlanView;
 }
 
 /** One rule of the permission policy an agent of this factory runs under (docs/harness.md). */
@@ -526,9 +607,14 @@ export interface InterventionView {
   mean: number | null;
 }
 
-/** A number about one named thing: a stage, a check or a command. */
+/** A number about one named thing: a stage, a check or a class of refused request. */
 export interface NamedMeasureView extends MeasureView {
   name: string;
+}
+
+/** Refused requests of one class, with up to three of them as they were asked (each cut at 300 characters). */
+export interface DenialMeasureView extends NamedMeasureView {
+  examples: string[];
 }
 
 /** The numbers over one set of tasks: the whole range, or one group of a split. */
@@ -557,8 +643,19 @@ export interface NumbersGroupView {
 
 export interface NumbersResponse {
   now: string;
-  /** The range asked for, and the window it worked out to. */
-  range: { kind: RangeKindView; label: string; from: string; to: string };
+  /**
+   * The range asked for, and the window it worked out to. `all` has no start of its own (it
+   * counts everything), so it carries `allTime: true` and the page says "all time" with the dates
+   * of the first and the last task that finished instead of the epoch.
+   */
+  range: { kind: RangeKindView; label: string; from: string; to: string; allTime?: boolean };
+  /** The first and last finishing times in this scope, whatever the range; absent when nothing has finished. */
+  finished?: { first: string; last: string };
+  /**
+   * The next wider range that has a task in it, for a range that has none. Absent when the range
+   * has tasks, or when no wider range has any either.
+   */
+  wider?: { kind: RangeKindView; label: string; tasks: number };
   split: SplitKindView;
   /** Every registered factory, readable or not, for the scope control. */
   factories: FactoryRefView[];
@@ -573,8 +670,8 @@ export interface NumbersResponse {
   total: NumbersGroupView;
   /** One per split value, most tasks first; empty when the split is `none`. */
   groups: NumbersGroupView[];
-  /** Permission denials by command, most first. */
-  denials: NamedMeasureView[];
+  /** Permission denials by the class of the request, most first. */
+  denials: DenialMeasureView[];
   /** One line per number, exactly as `src/numbers/report.ts` computes it. */
   definitions: Record<string, string>;
 }

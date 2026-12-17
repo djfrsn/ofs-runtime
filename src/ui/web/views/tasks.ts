@@ -7,13 +7,16 @@
 import { getJson } from '../api.js';
 import type { TaskRowView, TasksResponse, TaskStatus } from '../api-types.js';
 import { h, keepFocus, replace } from '../dom.js';
-import { age, plural, STATUS_LABEL, statusMeaning } from '../format.js';
+import { age, plural, stamp, STATUS_LABEL, statusMeaning } from '../format.js';
 import { icon } from '../icons.js';
 import { route, type View, type ViewContext } from '../view.js';
-import { costCell, empty, errorBox, statusBadge } from '../widgets.js';
+import { costCell, empty, errorBox, runningWithoutRuntime, statusBadge } from '../widgets.js';
 
 const PAGE = 120;
 const BOARD_CARDS = 40;
+
+/** How the list is ordered: newest created first, or newest finished first (`?sort=finished`). */
+type Sort = 'created' | 'finished';
 
 interface Filters {
   factory: string;
@@ -23,6 +26,7 @@ interface Filters {
   /** Exactly these task ids, in `?ids=t-a,t-b`: how the Numbers view links to the tasks behind a number. */
   ids: string[];
   mode: 'list' | 'board';
+  sort: Sort;
 }
 
 function readFilters(query: string): Filters {
@@ -34,6 +38,7 @@ function readFilters(query: string): Filters {
     q: p.get('q') ?? '',
     ids: (p.get('ids') ?? '').split(',').filter((id) => id !== ''),
     mode: p.get('view') === 'board' ? 'board' : 'list',
+    sort: p.get('sort') === 'finished' ? 'finished' : 'created',
   };
 }
 
@@ -45,9 +50,25 @@ function writeFilters(f: Filters): void {
   if (f.q) p.set('q', f.q);
   if (f.ids.length > 0) p.set('ids', f.ids.join(','));
   if (f.mode === 'board') p.set('view', 'board');
+  if (f.sort !== 'created') p.set('sort', f.sort);
   const qs = p.toString();
   // replaceState does not fire hashchange: the view stays, only the address follows the filters.
   history.replaceState(null, '', `#/tasks${qs ? `?${qs}` : ''}`);
+}
+
+/**
+ * The order of the rows. By `finished`, newest first; a task that has not finished has no time, so
+ * it comes after every task that has, in the default order.
+ */
+function sortRows(rows: TaskRowView[], sort: Sort): TaskRowView[] {
+  const byCreated = (a: TaskRowView, b: TaskRowView) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id);
+  if (sort !== 'finished') return [...rows].sort(byCreated);
+  return [...rows].sort((a, b) => {
+    if (a.finishedAt === undefined && b.finishedAt === undefined) return byCreated(a, b);
+    if (a.finishedAt === undefined) return 1;
+    if (b.finishedAt === undefined) return -1;
+    return b.finishedAt.localeCompare(a.finishedAt) || byCreated(a, b);
+  });
 }
 
 function matches(t: TaskRowView, f: Filters): boolean {
@@ -75,24 +96,36 @@ function select(label: string, value: string, options: Array<[string, string]>, 
   return h('label', { class: 'field', for: id }, h('span', { class: 'field-label' }, label), el);
 }
 
-function row(t: TaskRowView, now: string): HTMLElement {
+function row(t: TaskRowView, now: string, options: { runtimeAlive: boolean; rework: string }): HTMLElement {
   const link = `#/task/${t.id}`;
+  const stale = runningWithoutRuntime(t.status, options.runtimeAlive);
+  const badge = statusBadge(t.status, stale ? { stale: true } : {});
   return h(
     'tr',
     { class: `task-row row-${t.status}` },
-    h('td', { class: 'c-status' }, statusBadge(t.status), h('span', { class: 'status-meaning small' }, statusMeaning(t.status))),
+    h('td', { class: 'c-status' }, badge, h('span', { class: 'status-meaning small' }, statusMeaning(t.status))),
     h('td', { class: 'c-id' }, h('a', { href: link, class: 'mono row-link', 'data-key': `task:${t.id}` }, t.id)),
     h('td', { class: 'c-title' }, h('a', { href: link, class: 'title-link ellipsis', tabindex: -1, title: t.title }, t.title || '(empty request)'), h('span', { class: 'muted small factory-name' }, t.factory.name)),
     h('td', { class: 'c-stage mono small' }, t.stage ?? '—'),
     h('td', { class: 'c-num', title: `created ${t.createdAt}` }, age(t.createdAt, now)),
     h('td', { class: 'c-num', title: t.statusSince ? `since ${t.statusSince}` : '' }, age(t.statusSince, now)),
+    h('td', { class: 'c-finished mono small', title: t.finishedAt !== undefined ? `the task's terminal event, ${age(t.finishedAt, now)} ago` : 'this task has not finished' }, t.finishedAt !== undefined ? stamp(t.finishedAt) : ''),
     h('td', { class: 'c-num c-cost' }, costCell(t.cost)),
-    h('td', { class: `c-num${t.rework > 0 ? ' rework' : ''}` }, t.rework > 0 ? [icon('kickback', 12), String(t.rework)] : '0'),
+    // A zero says what it counts: rejected outputs and retries are counted elsewhere, not here.
+    h('td', { class: `c-num${t.rework > 0 ? ' rework' : ''}`, title: options.rework }, t.rework > 0 ? [icon('kickback', 12), String(t.rework)] : '0'),
   );
 }
 
-function listView(rows: TaskRowView[], now: string, signal: AbortSignal, shown: { n: number }): HTMLElement {
+function listView(rows: TaskRowView[], now: string, signal: AbortSignal, shown: { n: number }, options: { runtimeAlive: boolean; rework: string; sort: Sort; onSort: (sort: Sort) => void }): HTMLElement {
   const body = h('tbody', {});
+  const byFinished = options.sort === 'finished';
+  const sortButton = h(
+    'button',
+    { type: 'button', class: `sort-btn${byFinished ? ' on' : ''}`, 'data-key': 'sort:finished', 'aria-pressed': byFinished ? 'true' : 'false' },
+    'Finished',
+    icon('chevron', 11),
+  );
+  sortButton.addEventListener('click', () => options.onSort(byFinished ? 'created' : 'finished'));
   const table = h(
     'table',
     { class: 'task-table' },
@@ -109,8 +142,17 @@ function listView(rows: TaskRowView[], now: string, signal: AbortSignal, shown: 
         h('th', { class: 'c-stage' }, 'Stage'),
         h('th', { class: 'c-num', title: 'Time since the task was created' }, 'Age'),
         h('th', { class: 'c-num', title: 'Time in the current status' }, 'In status'),
+        h(
+          'th',
+          {
+            class: 'c-finished',
+            title: 'When the task’s terminal event was written (empty while it has not finished). Sorts the list, newest first.',
+            ...(byFinished ? { 'aria-sort': 'descending' } : {}),
+          },
+          sortButton,
+        ),
         h('th', { class: 'c-num c-cost', title: 'Cost the agents reported' }, 'Cost'),
-        h('th', { class: 'c-num', title: 'Stage visits above one, summed over stages' }, 'Rework'),
+        h('th', { class: 'c-num', title: options.rework }, 'Rework'),
       ),
     ),
     body,
@@ -121,7 +163,7 @@ function listView(rows: TaskRowView[], now: string, signal: AbortSignal, shown: 
   const addPage = () => {
     const target = Math.min(rows.length, Math.max(done + PAGE, shown.n));
     const frag = document.createDocumentFragment();
-    for (; done < target; done += 1) frag.appendChild(row(rows[done] as TaskRowView, now));
+    for (; done < target; done += 1) frag.appendChild(row(rows[done] as TaskRowView, now, options));
     body.appendChild(frag);
     shown.n = done;
     more.textContent = done < rows.length ? `Showing ${done} of ${rows.length}; more load as you scroll.` : plural(rows.length, 'task');
@@ -132,10 +174,11 @@ function listView(rows: TaskRowView[], now: string, signal: AbortSignal, shown: 
   });
   observer.observe(sentinel);
   signal.addEventListener('abort', () => observer.disconnect());
-  return h('div', { class: 'table-wrap' }, table, sentinel, more);
+  // The legend states the one definition of rework the Numbers view uses too (docs/ui.md).
+  return h('div', { class: 'table-wrap' }, table, sentinel, more, h('p', { class: 'muted small list-legend' }, h('strong', {}, 'Rework: '), options.rework));
 }
 
-function boardView(rows: TaskRowView[], stages: string[], now: string): HTMLElement {
+function boardView(rows: TaskRowView[], stages: string[], now: string, runtimeAlive: boolean): HTMLElement {
   const columns = new Map<string, TaskRowView[]>();
   for (const s of stages) columns.set(s, []);
   for (const t of rows) {
@@ -156,7 +199,7 @@ function boardView(rows: TaskRowView[], stages: string[], now: string): HTMLElem
         h(
           'a',
           { href: `#/task/${t.id}`, class: `board-card row-${t.status}`, 'data-key': `card:${t.id}` },
-          h('span', { class: 'board-card-top' }, statusBadge(t.status), h('span', { class: 'mono small muted' }, t.id)),
+          h('span', { class: 'board-card-top' }, statusBadge(t.status, runningWithoutRuntime(t.status, runtimeAlive) ? { stale: true } : {}), h('span', { class: 'mono small muted' }, t.id)),
           h('span', { class: 'board-title' }, t.title || '(empty request)'),
           h('span', { class: 'small muted' }, `${t.factory.name} · ${age(t.statusSince, now)} in status${t.rework > 0 ? ` · rework ${t.rework}` : ''}`),
         ),
@@ -200,8 +243,8 @@ export const tasksView: View = {
 
     const paint = () => {
       writeFilters(filters);
-      const rows = data.tasks.filter((t) => matches(t, filters));
-      summary.textContent = `${rows.length} of ${plural(data.tasks.length, 'task')}`;
+      const rows = sortRows(data.tasks.filter((t) => matches(t, filters)), filters.sort);
+      summary.textContent = `${rows.length} of ${plural(data.tasks.length, 'task')}${filters.sort === 'finished' ? ', newest finished first' : ''}`;
       idsNote.hidden = filters.ids.length === 0;
       if (filters.ids.length > 0) replace(idsNote, `These are the ${plural(filters.ids.length, 'task')} behind one number or one pattern. `, clearIds);
       else replace(idsNote);
@@ -210,9 +253,21 @@ export const tasksView: View = {
       } else if (rows.length === 0) {
         replace(results, empty('No task matches these filters', 'Change or clear the filters above.'));
       } else if (filters.mode === 'board') {
-        replace(results, boardView(rows, data.stages, data.now));
+        replace(results, boardView(rows, data.stages, data.now, data.runtimeAlive));
       } else {
-        replace(results, listView(rows, data.now, ctx.signal, shown));
+        replace(
+          results,
+          listView(rows, data.now, ctx.signal, shown, {
+            runtimeAlive: data.runtimeAlive,
+            rework: data.definitions.rework,
+            sort: filters.sort,
+            onSort: (sort) => {
+              filters.sort = sort;
+              shown.n = PAGE;
+              paint();
+            },
+          }),
+        );
       }
     };
 

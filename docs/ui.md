@@ -19,15 +19,23 @@ It serves the page from the installed package (`dist/ui/web`, built by `npm run 
 clone builds it on `npm install`). It needs no network and loads nothing from another site. If
 port 7419 is taken, it stops and says to choose another with `--port`. Ctrl-C stops it.
 
-The page stays live: a new event in any factory shows within about a second, with no reload.
-If the stream stops (the server stopped, the laptop slept), the header says
-**not live since HH:MM:SS · retrying**, and the page reconnects on its own.
+The page stays live: a new event in any factory shows within about a second, with no reload. The
+header badge says what it is about in its own text — **event feed: live** — so it is never read as
+"a runtime process is running", which is a different fact and is on the overview (decision 192).
+If the stream stops (the server stopped, the laptop slept), it says
+**event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its own.
+
+The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
+room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
+and follows the event stream, so a window in the background still says that something is waiting.
 
 ## Views
 
-The header holds the product name, the views (Overview, Tasks, Inbox with the number of open
-gates beside it, Map, Numbers, Measure, Improve), a "read-only" note and the live indicator.
-Every view has its own address, so links and the back button work:
+The header holds the product name, the views (Overview, Tasks, Inbox with the number of **open
+gates** beside it — the badge says what it counts, in its text and in its tooltip — Map, Numbers,
+Measure, Improve), a "read-only" note and the event-feed indicator. A narrow window shows the
+view icons alone; their labels stay in the markup for the keyboard, the tooltip and a screen
+reader. Every view has its own address, so links and the back button work:
 
 | Address | View |
 | --- | --- |
@@ -42,27 +50,55 @@ Every view has its own address, so links and the back button work:
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
 
-**Overview.** First, **Needs you**: every open gate in every factory, oldest first, with its
-question, the task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command
-with a copy button, followed by the failed tasks. Then one card per factory: its repositories,
-how many tasks are running, queued, at a gate, failed, completed and cancelled (each number links
-to the filtered task list), open gates, and the cost today and over 7 days. Above them: run slots
-in use out of the machine limit, and whether a runtime process is alive. When none is and tasks
-are queued or running, it says they will not move until you run `ofs start`. A factory registered
-but never run shows as a card with no tasks and the `ofs run` command; a factory whose store
-cannot be read (a newer schema, say) is named below the cards with the reason. Each card links to
-that factory's **Map**. An empty home says how to begin (`ofs register`, `ofs run`).
+**Overview.** At the top, in words as plain as the heading: **runtime process running**, or **no
+runtime process: queued and running tasks will not move**. That is the one fact that decides
+whether anything on the page is moving. Beside it, run slots in use out of the machine limit; when
+no process is alive and tasks are queued or running, a callout says they will not move until you
+run `ofs start`.
+
+Then **Needs you**: its count carries what it counts, in the same words as the lists under it —
+*3 open gates · 1 failed task* — and the link beside the heading says the same (*Open 3 gates in
+the inbox*), as the navigation's badge does (*3 open gates*): no number stands on its own
+(decision 194). Under it: every open gate in every factory, oldest first, with its question, the
+task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command with a copy
+button, followed by the failed tasks. Each failed task carries the exact `ofs retry <task-id>`
+command, with the same copy widget the gates use and the same note that **only a person runs it,
+in their own terminal**.
+
+Then one card per factory: its repositories, how many tasks are running, queued, at a gate,
+failed, completed and cancelled (each number links to the filtered task list), open gates, and the
+cost today and over 7 days. A factory registered but never run shows as a card with no tasks and
+the `ofs run` command; a factory whose store cannot be read (a newer schema, say) is named below
+the cards with the reason. Each card links to that factory's **Map**. An empty home says how to
+begin (`ofs register`, `ofs run`).
 
 **Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
 (id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
-the request, the stage, the status in words, its age, the time in its current status, the cost,
-and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list to
-exactly those tasks and says so above it, with a button that drops the filter again: that is how
+the request, the stage, the status with what it means (the meaning wraps over as many lines as it
+needs; nothing is cut off), its age, the time in its current status, when it **finished**, the
+cost, and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
+to exactly those tasks and says so above it, with a button that drops the filter again: that is how
 each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
 behind them.
 
-**Inbox.** Everything a person has to decide, in one place. The "needs you" strip of the overview
-links here, and the navigation carries the number of open gates.
+**Finished** is the time of the task's terminal event, and is empty for a task that has not
+finished. The column header is a button that sorts the list by it, newest first, with the tasks
+that have not finished after them; the sort is in the address (`?sort=finished`), so the order can
+be linked to and survives a reload.
+
+**Rework** is one number with one definition, stated under the list and used unchanged by the
+Numbers view: *stage visits above one, summed over the stages; a retry, a rejected output and a
+failed check are counted on their own and are not rework*. A task with rejected outputs or a retry
+can therefore show `0` here — the column says what it counts, in its header's tooltip and in the
+legend under the table, so the zero is never a bare one (decision 195).
+
+A task whose status is `running` while **no runtime process is alive** is shown as **running · no
+runtime process** — in the list, on the board and on its own page. The status is what the log says;
+whether anything is working on it is what the machine says, and the page says both.
+
+**Inbox.** Everything a person has to decide, in one place. The "Needs you" strip of the overview
+links here (*Open 3 gates in the inbox*), and the navigation carries the number of open gates with
+those words beside it.
 
 ![Inbox](images/ui/inbox-light.png)
 
@@ -110,14 +146,21 @@ The graph shows, per stage: its name, its worker, the **adapter and model it run
 (after the machine's `roles` mapping, so a role worker shows the model this machine gives it), its
 **session mode** — `inline` when the stage's worker already drives its scope, `child` when the scope
 worker opens a run of its own — and how many checks and gates it has, and its `maxVisits` when that
-is not the runtime's default of five. A **nested scope** is a box that holds its own graph. Each transition carries its
+is not the runtime's default of five. A stage with `x-ofs.review: true` has **no one model**: its
+box says *reviewer chosen per task*, and its panel, the workers list and the list under the graph
+say **who reviews** — that the review policy picks the reviewer for each task, by independence from
+the author's model, and the candidates in the order it would rank them on this machine (the role's
+own mapping, then its `candidates`; ties go to the first), with the escalation models when the
+mapping names them. The first entry of a role mapping is never shown as if that model reviewed
+(decision 191; docs/review.md). A **nested scope** is a box that holds its own graph. Each transition carries its
 `when` text; a transition back to a stage the task has already passed is drawn as a **loop**: dashed,
 out of the top of the box, down a lane on the left and back in above the target, so it never runs
 through another box. `start` and `end` are rounded boxes.
 
 A **live layer** over the drawing marks each stage that has tasks in it with the number, and the
-panel **Where the tasks are** lists every unfinished task with its stage and a link to it. Both
-follow the event stream: a task that moves shows within about a second, with no reload.
+panel **Where the tasks are** lists every unfinished task with its stage and a link to it. Its
+count says what it counts — *2 unfinished tasks of this factory* — beside the number (decision
+194). Both follow the event stream: a task that moves shows within about a second, with no reload.
 
 Click a stage, or Tab to it and press Enter or Space, and its **definition** opens beside the graph:
 the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
@@ -169,6 +212,8 @@ run (a checkout that is gone, a rename) keeps its graph and says so beside it.
 
 ![Map of a factory with a nested scope](images/ui/map-scopes-light.png)
 
+![A review stage: who reviews is the candidates the policy ranks](images/ui/map-review-light.png)
+
 **Numbers.** What finished, what it cost, and what needed a person.
 
 ![Numbers](images/ui/numbers-light.png)
@@ -179,7 +224,8 @@ Three controls sit above the numbers, and all three are in the address
 - **Range**: today, 7 days, 30 days, all.
   *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
   A task that failed and was retried counts by whatever finished it in the end; a task still
-  running counts in no range.
+  running counts in no range. **All** has no start of its own, so it never prints `1970-01-01`: it
+  says **all time**, with the dates of the first and the last task that finished in that scope.
 - **Scope**: *One registered factory, or every registered factory together.*
   Every registered factory is offered, readable or not; one whose state cannot be read has no
   numbers and says why, in the words of the read layer.
@@ -189,8 +235,12 @@ Three controls sit above the numbers, and all three are in the address
 
 Every number carries its definition on the card under it, and its value is a link to the task list
 filtered to exactly the tasks it counted (`#/tasks?ids=…`). A number the log does not report is
-shown as **not reported**, never as zero. A range in which nothing finished shows no numbers at
-all: it says so, says what to do, and says how many tasks have finished in that scope in all.
+shown as **not reported**, never as zero — and it still leads to the tasks it is about: when no
+completed task reported a cost, the sum says *not reported* and links to the completed tasks
+themselves (decision 193). A range in which nothing finished shows no numbers at all: it says so,
+says what to do, says how many tasks have finished in that scope in all, and offers **the next
+wider range that has something** as a link (*Show 7 days — 7 tasks finished in it*). When no wider
+range has anything either, it says that another scope does.
 
 The numbers, as the code computes them (`src/numbers/report.ts`; each line is the one the page
 shows under the number):
@@ -200,7 +250,7 @@ shows under the number):
 | Completed | Tasks whose last terminal event in the range set the status completed. |
 | Failed | Tasks whose last terminal event in the range set the status failed. |
 | Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
-| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. |
+| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
 | Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |
 | Tasks with no cost reported | Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike. |
 | Turns with no cost reported | Agent turns of the completed tasks in the range whose adapter reported no cost. |
@@ -213,14 +263,31 @@ shows under the number):
 | No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |
 | Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
 | Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
+| Rework | Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |
 | Stage visits above one | Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2. |
 | Rejected outputs | output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed. |
 | Failed checks | check.ran events with passed false, by check name. |
-| Permission denials | permission.decided events with the decision denied, by the command the agent asked to run (by the tool, when the request named no command). |
+| Permission denials | permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked. |
+
+The **Rework** line is the one the task list states under its own Rework column: one definition,
+two views.
+
+The **permission denials** are grouped by the *class* of the request, by the very function the
+improvement report groups by (`src/model/commands.ts`, which both `src/improve` and `src/numbers`
+import — one implementation, decision 190; the rule itself is decisions 166 and 168). So fifteen
+different `rm …` lines are one row, `rm`, not fifteen. No row holds more than one line of text and
+none holds a path of this machine; a row opens on up to three of the requests as they were asked,
+each cut at 300 characters.
+
+A tool call is *inside* or *outside* **the task's own workspace folder**, which the view is told,
+as the improvement report is: `$OFS_HOME/factories/<id>/workspaces/<task>`, and the same folder
+with its links resolved (`workspaceSpellings` in `src/exec/home.ts`), because an agent writes the
+path either way. Neither view reads the shape of the path instead: a path that merely looks like a
+workspace, in another home, is outside this task's (decision 190).
 
 Every number but the permission denials follows the split; the denials are always of the whole
-range. A fifth control is not needed for the stages, the checks and the commands: each of those
-is a short list, with one row per name and its count.
+range. A fifth control is not needed for the stages, the checks and the request classes: each of
+those is a short list, with one row per name and its count.
 
 **Measure.** How well the work scores, and what the benchmark runs compared. Read-only, from each
 factory's own records: the scores in its event log, the agreement record of each scorer
@@ -324,7 +391,24 @@ Everything on this view comes from the event log or from a proposal record, and 
 
 **Task.** The header holds the full request, the status and what it means, the position in the
 blueprint, the workspace and branch, the base and head commit of each repository, duration,
-tokens, cost and rework. An open gate shows its answer commands right there.
+tokens, cost and rework. **Duration** says what it measures beside the number and in its tooltip:
+*wall time from the task's creation to its terminal event, waiting included* — not the time its
+agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
+cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
+*(1 not reported)*. A failed task carries the exact `ofs retry <task-id>` command here too, with
+the note that only a person runs it. An open gate shows its answer commands right there.
+
+Above the timeline stands the **stage summary**: one row per stage visit, in the order the task
+made them (`src/numbers/visits.ts`). Each row holds the stage and its visit number (a second visit
+is marked *rework*), the worker and the adapter and model its turns ran on — for a review stage,
+the reviewer the **review policy** chose for that visit, with how independent it was, or the
+reason the review was skipped — every check of the visit with the result that stood (a check that
+failed and later passed shows the final result first and *after failing earlier in this visit*),
+what the visit's own turns cost (*not reported* when no turn reported one), and when it ran. The
+stage name is a link that scrolls the timeline to that visit; when that part of the log has not
+loaded yet, it is scrolled to as soon as it has. The cost of a row is the cost of the stage's own
+turns: an edge choice, a gate decision and a judge are counted on the task, not on the stage
+(decision 196), and the rows say so.
 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
@@ -333,7 +417,8 @@ second is marked *rework*). A rail on the left marks each event by kind:
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
   turn that was asked but has not answered yet shows as *Agent turn asked*, from its
   `turn.started`.
-- Checks: the command, exit code and duration; the output on demand.
+- Checks: the command, exit code and duration; the output on demand, or **no output** when the
+  command printed nothing (never a button offering 0 B).
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
   the reason), commits (with paths), sessions, errors.
 - Edges: every option with its condition, the one chosen and the reason. A *kickback* (back to
@@ -374,7 +459,12 @@ in its section above; these are the ones the other views show.
 | --- | --- |
 | Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created` and `task.retried`, `cancelled` after `task.cancelled`). |
 | Time in current state | Now minus the time of the event that set the current status. An event that repeats the same status does not reset it. |
-| Rework | For each stage, its visits above one, summed over the stages: a stage entered three times adds 2. |
+| Finished (task list) | The time of the task's terminal event: the event that set `completed`, `failed` or `cancelled`. A task that has not finished has none, and sorting by it puts those last. |
+| Duration (task page) | Wall time from `task.created` to the terminal event — to now while the task has not finished — waiting at a gate included. |
+| Stage visits (task page) | One row per `stage.started`, closed by the `stage.ended` of the same stage: the worker, the adapter and model of its own turns (`turn.completed` with `kind: "stage"`), the reviewer a `review.assigned` names, each check of the visit with the result of its **last** run and whether an earlier run failed, and the cost of those turns. |
+| Rework | For each stage, its visits above one, summed over the stages: a stage entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework. |
+| Needs you | Open gates plus failed tasks, over every factory. The navigation's badge is the open gates alone, and both say which they are. |
+| A task running with no runtime process | A task whose status is `running` while no live process holds a slot in `runtime.db`: shown as `running · no runtime process`. |
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
 | Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
 | Turn in flight | The task's latest `turn.started`, unless a `turn.completed` for the same session key came after it. An older unanswered announcement is a turn that died, not one still running: a task's turns are asked one at a time. It counts for nothing (not a turn, not a cost): it only says what is running now, and only on a task whose status is `running`. |
@@ -452,9 +542,10 @@ no network) and a fixed clock:
 
 ```sh
 npm run build
-node dist/ui/fixture/make-fixture-home.js /tmp/ofs-fixture          # or: npm run ui:fixture -- /tmp/ofs-fixture
-OFS_HOME=/tmp/ofs-fixture/home node dist/cli/main.js ui
-node dist/ui/fixture/make-fixture-home.js /tmp/ofs-large --large   # plus 500 tasks and a task with 5,000 events
+dir=$(mktemp -d)/fixture                                     # a folder of this run's own
+node dist/ui/fixture/make-fixture-home.js "$dir"             # or: npm run ui:fixture -- "$dir"
+OFS_HOME="$dir/home" node dist/cli/main.js ui
+node dist/ui/fixture/make-fixture-home.js "$dir-large" --large   # plus 500 tasks and a task with 5,000 events
 ```
 
 The folder must not exist or be empty. It holds three factories. Two of them have run: a task in
@@ -499,22 +590,40 @@ vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chos
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
 does this and sets `OFS_UI_BROWSER=chromium`).
 
+The fixture home of a run is made in a folder of that run's own (`mkdtemp` under `/tmp` when the
+machine has a writable one, else the system temporary folder) and removed again when the run ends:
+two runs at the same time never share one, and no fixed path is in the tests or in this document
+(decision 197). The base is preferred for carrying no user name, because the fixture's paths are
+in the screenshots.
+
 They check each view's content on the fixture home, that markup in a reply shows as text with no
 dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
 test), that there is no CSP violation or console error, that an appended event shows within 2 s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
 (on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
 into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that a narrow window does not scroll sideways. For the map: that every
+when the stream stops, and that a narrow window does not scroll sideways. For what the page says
+in words: that "Needs you" carries what it counts and the document title the same count, that a
+failed task shows its `ofs retry` command with the note that only a person runs it, that the
+overview says whether a runtime process is alive and the header badge names the event feed, that a
+`running` task with no runtime process says so in the list, on the board and on its page, that the
+Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,
+that Rework is stated in the same words in the list and in the Numbers view, that a task's stage
+summary names who ran each visit and links into the timeline, and that Duration, a cost gap and a
+check with no output all say what they mean. For the map: that every
 stage of a flat and of a nested blueprint is drawn in its own box, that loops come out as back
 edges, that a stage is reached and opened with the keyboard only and shows its definition, its
 permission rules and its recent visits, that the live counts match the tasks, that zoom and fit
 change the drawing and not the page, that each factory card and the navigation reach it, that a
 checkout whose folder is gone makes it say the machine cannot run the factory while the graph
-stays, and that a factory that does not load shows its diagnostics and no graph. For the numbers:
+stays, that a factory that does not load shows its diagnostics and no graph, and that a review
+stage names its reviewer candidates rather than one model. For the numbers:
 that the fixture's values appear, that each range, scope and split control can be reached and
 worked with the keyboard only and changes the numbers, that a number links to exactly the tasks
-behind it, that a range in which nothing finished says so instead of showing zeros, and that a
+behind it, that a range in which nothing finished says so instead of showing zeros and offers the
+next wider range that has something, that "all" says all time with the first and last finish and
+never 1970, that refused requests are grouped by the class of the request, one line each, with the
+commands behind them, and that a
 command the log holds which carries `<script>` is shown as text. For the measure: that both
 scorers show with their state, their pass rate and their verdicts, that every score of the
 unvalidated one carries "unvalidated", that the run's cells hold the outcomes with the one that did
@@ -534,8 +643,9 @@ the CSP, so the other tests keep the strict policy.
 
 Each run writes one screenshot per view and colour scheme to `test-output/ui-screenshots/`
 (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run test:browser` also rewrites the committed set in
-`docs/images/ui/`. The fixture for screenshots is made at `/tmp/ofs-control-room-demo`, so no
-personal path appears in them.
+`docs/images/ui/`. The fixture of a run lives in that run's own temporary folder, whose name holds
+no personal path, so none appears in a screenshot. The inbox shot waits until the evidence sheet's
+frame has rendered, so the sheet is in the picture and not an empty slot.
 
 ## Adding a view
 

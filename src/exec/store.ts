@@ -487,13 +487,16 @@ export class Store {
   }
 
   /**
-   * Events of one task after `afterSeq`, in log order, at most `limit`, as stored (the JSON text
-   * is not parsed, so a reader can cope with event types and versions it does not know).
+   * Events of one task after `afterSeq`, in log order, at most `limit`, optionally only of
+   * `types`, as stored (the JSON text is not parsed, so a reader can cope with event types and
+   * versions it does not know).
    */
-  rawTaskEvents(taskId: string, options: { afterSeq?: number; limit?: number } = {}): RawEventRow[] {
+  rawTaskEvents(taskId: string, options: { afterSeq?: number; limit?: number; types?: readonly string[] } = {}): RawEventRow[] {
+    const types = options.types ?? [];
+    const where = types.length > 0 ? ` AND type IN (${types.map(() => '?').join(', ')})` : '';
     const rows = this.db
-      .prepare('SELECT seq, task_id, type, body FROM events WHERE task_id = ? AND seq > ? ORDER BY seq LIMIT ?')
-      .all(taskId, options.afterSeq ?? 0, options.limit ?? -1) as Row[];
+      .prepare(`SELECT seq, task_id, type, body FROM events WHERE task_id = ? AND seq > ?${where} ORDER BY seq LIMIT ?`)
+      .all(taskId, options.afterSeq ?? 0, ...types, options.limit ?? -1) as Row[];
     return rows.map(rawRow);
   }
 

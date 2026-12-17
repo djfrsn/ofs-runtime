@@ -124,10 +124,20 @@ export function inbox(ctx: UiContext, url: URL): InboxResponse {
   return response;
 }
 
+/**
+ * What needs a person, in two numbers: the open gates (the navigation's badge) and the failed
+ * tasks. Their sum is the "Needs you" count of the overview, which the page also carries in the
+ * document title, so one small request answers both.
+ */
 export function inboxCount(ctx: UiContext): InboxCountResponse {
   let open = 0;
-  for (const entry of ctx.home.factories()) open += answerableGates(ctx.home.store(entry)).length;
-  return { now: ctx.nowIso(), open };
+  let failed = 0;
+  for (const entry of ctx.home.factories()) {
+    const store = ctx.home.store(entry);
+    open += answerableGates(store).length;
+    failed += store.listTasks({ status: 'failed' }).length;
+  }
+  return { now: ctx.nowIso(), open, failed, needsYou: open + failed };
 }
 
 export const routes: Route[] = [

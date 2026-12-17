@@ -57,6 +57,8 @@ interface PathCase {
   entryStage?: string;
   status: TaskStatus;
   failure?: RegExp;
+  /** How many turns one stage got in its only visit: `maxAttempts` counts re-asks (decision 16). */
+  attempts?: { stage: string; turns: number };
 }
 
 const draft = reply.done({ summary: 'Draft.' }, { files: { 'change.txt': 'draft\n' } });
@@ -129,7 +131,9 @@ const PATHS: PathCase[] = [
     request: 'Add a --quiet flag.',
     overrides: [{ kind: 'stage', stage: 'implement', reply: { ...draft, text: 'All tests pass.' } }],
     status: 'failed',
-    failure: /stage implement gave up after 3 attempts \(maxAttempts 2\): check content failed/,
+    failure: /stage implement gave up after 3 attempts \(x-ofs\.maxAttempts 2 counts re-asks, so 3 attempts at most\): check content failed/,
+    // The limit is on re-asks: the stage ran 3 turns, which is exactly what maxAttempts 2 allows.
+    attempts: { stage: 'implement', turns: 3 },
   },
   {
     name: 'review loop: changes requested once, then approved',
@@ -224,6 +228,10 @@ describe('every path through the sample blueprint', () => {
       expect(outcome.status).toBe(path.status);
       if (path.failure) expect(outcome.failureReason).toMatch(path.failure);
       const events = store.events(task.id);
+      if (path.attempts) {
+        const turns = events.filter((e) => e.type === 'turn.completed' && e.stage === path.attempts?.stage && e.payload.kind === 'stage');
+        expect(turns.length, `turns of stage ${path.attempts.stage}`).toBe(path.attempts.turns);
+      }
       expect(sequence(events)).toMatchSnapshot('events');
       expect(renderTrace(events)).toMatchSnapshot('trace');
       expect(rebuildTaskState(events)).toEqual(store.taskState(task.id));

@@ -12,7 +12,17 @@
  * where the graph would be, never a blank page.
  */
 import { enc, getJson } from '../api.js';
-import type { DiagnosticView, FactoryLiveResponse, FactoryMapResponse, MapGateView, MapPermissionRuleView, MapStageView, MapVisitView } from '../api-types.js';
+import type {
+  DiagnosticView,
+  FactoryLiveResponse,
+  FactoryMapResponse,
+  MapGateView,
+  MapPermissionRuleView,
+  MapReviewerCandidateView,
+  MapReviewerPlanView,
+  MapStageView,
+  MapVisitView,
+} from '../api-types.js';
 import { h, keepFocus, replace, type Child } from '../dom.js';
 import { age, plural, stamp } from '../format.js';
 import { icon } from '../icons.js';
@@ -47,7 +57,7 @@ function stageLabel(drawn: readonly string[], stage: MapStageView | undefined, f
   const bits = [
     `stage ${stageTitle(stage)}`,
     stage.kind === 'scope' ? 'a scope' : '',
-    `worker ${stage.worker} on ${stage.adapter} ${stage.model}`,
+    stage.reviewers !== undefined ? `worker ${stage.worker}; the review policy chooses the reviewer for each task` : `worker ${stage.worker} on ${stage.adapter} ${stage.model}`,
     stage.session === 'child' ? 'run of its own' : 'in the run of the worker that drives the scope',
     `at most ${plural(stage.maxVisits, 'visit')}`,
     stage.to.map((e) => (e.when !== undefined ? `goes to ${e.to} when ${e.when}` : `goes to ${e.to}`)).join('; '),
@@ -274,6 +284,37 @@ function readiness(data: FactoryMapResponse): HTMLElement {
   return section;
 }
 
+/**
+ * Who reviews: the candidates the review policy picks from, in the order it ranks them on this
+ * machine. The reviewer is chosen for each task (by independence from the author's model), so the
+ * first candidate is never shown as *the* reviewer (decision 191).
+ */
+function reviewerPlanBlock(plan: MapReviewerPlanView, options: { heading?: boolean } = {}): HTMLElement {
+  const candidates = (list: readonly MapReviewerCandidateView[]) =>
+    h(
+      'ol',
+      { class: 'reviewer-candidates' },
+      list.map((c) => h('li', {}, h('span', { class: 'mono' }, `${c.adapter} · ${c.model}${c.reasoningLevel !== undefined ? ` · ${c.reasoningLevel}` : ''}`), h('span', { class: 'muted small' }, ` family ${c.family}`))),
+    );
+  return h(
+    'div',
+    { class: 'reviewer-plan' },
+    options.heading === true ? h('h3', { class: 'map-stage-sub' }, 'Who reviews') : null,
+    h(
+      'p',
+      { class: 'small' },
+      'The reviewer is chosen for each task by the review policy',
+      plan.role !== undefined ? h('span', { class: 'muted' }, ` (role ${plan.role})`) : null,
+      ': the most independent of the author’s model — another model family first, then another model of the same family, then the same model in a new session. Ties go to the first listed.',
+    ),
+    h('p', { class: 'muted small' }, `Candidates on this machine, in that order (${plural(plan.candidates.length, 'candidate')}):`),
+    candidates(plan.candidates),
+    plan.unmapped === true ? h('p', { class: 'muted small' }, 'This machine maps no role for this worker, so its own model is the only candidate.') : null,
+    plan.escalation !== undefined ? [h('p', { class: 'muted small' }, 'At high risk the escalation models review instead:'), candidates(plan.escalation)] : null,
+    plan.escalationMissing === true ? h('p', { class: 'muted small' }, 'At high risk an escalation model would review, but no candidate names one on this machine: the models above review.') : null,
+  );
+}
+
 function workerList(data: FactoryMapResponse): HTMLElement {
   return h(
     'section',
@@ -294,7 +335,9 @@ function workerList(data: FactoryMapResponse): HTMLElement {
             w.declaredRole !== undefined ? h('span', { class: `chip${w.roleMapped === false ? ' is-warn' : ''}` }, `role ${w.declaredRole}${w.roleMapped === false ? ' · not mapped here' : ''}`) : null,
             w.local ? null : h('span', { class: 'chip' }, 'shared'),
           ),
-          h('p', { class: 'map-worker-model mono small' }, `${w.adapter} · ${w.model}${w.reasoningLevel !== undefined ? ` · ${w.reasoningLevel}` : ''}`),
+          w.reviewers !== undefined
+            ? reviewerPlanBlock(w.reviewers)
+            : h('p', { class: 'map-worker-model mono small' }, `${w.adapter} · ${w.model}${w.reasoningLevel !== undefined ? ` · ${w.reasoningLevel}` : ''}`),
           w.description !== undefined ? h('p', { class: 'muted small' }, w.description) : null,
           w.sharedBase !== undefined ? h('p', { class: 'small' }, 'extends ', h('code', { class: 'mono' }, w.sharedBase)) : null,
           h('p', { class: 'muted small' }, w.runs.length > 0 ? `runs ${w.runs.join(', ')}` : 'runs nothing in this blueprint'),
@@ -360,7 +403,10 @@ function diagnosticsPanel(data: FactoryMapResponse): HTMLElement | null {
 // ---------------------------------------------------------------------------
 
 function textBlock(title: string, text: string): HTMLElement | null {
-  return text.trim() === '' ? null : h('div', { class: 'map-stage-block' }, h('h3', { class: 'map-stage-sub' }, title), h('pre', { class: 'text-block' }, text));
+  // A long prompt scrolls inside its box, so the keyboard must be able to reach and scroll it.
+  return text.trim() === ''
+    ? null
+    : h('div', { class: 'map-stage-block' }, h('h3', { class: 'map-stage-sub' }, title), h('pre', { class: 'text-block', tabindex: 0, role: 'group', 'aria-label': title }, text));
 }
 
 function visitRow(visit: MapVisitView, now: string): HTMLElement {
@@ -457,7 +503,12 @@ function stagePanel(stage: MapStageView, data: FactoryMapResponse, live: Factory
   const pairs: Array<[string, Child]> = [
     ['Scope', h('span', { class: 'mono' }, stage.scope)],
     ['Worker', h('span', { class: 'mono' }, stage.worker)],
-    ['Runs on', h('span', { class: 'mono' }, `${stage.adapter} · ${stage.model}${stage.reasoningLevel !== undefined ? ` · ${stage.reasoningLevel}` : ''}`)],
+    [
+      'Runs on',
+      stage.reviewers !== undefined
+        ? h('span', {}, 'the reviewer the review policy chooses for each task — see ', h('strong', {}, 'Who reviews'), ' below')
+        : h('span', { class: 'mono' }, `${stage.adapter} · ${stage.model}${stage.reasoningLevel !== undefined ? ` · ${stage.reasoningLevel}` : ''}`),
+    ],
     [
       'Session',
       h(
@@ -481,6 +532,7 @@ function stagePanel(stage: MapStageView, data: FactoryMapResponse, live: Factory
     h('div', { class: 'map-stage-head' }, h('h2', { id: 'map-stage-title', class: 'sub-title mono' }, stageTitle(stage)), h('span', { class: 'chip' }, stage.kind), close),
     stage.description !== undefined ? h('p', {}, stage.description) : null,
     kv(pairs),
+    stage.reviewers !== undefined ? h('div', { class: 'map-stage-block' }, reviewerPlanBlock(stage.reviewers, { heading: true })) : null,
     h(
       'div',
       { class: 'map-stage-block' },
@@ -564,7 +616,7 @@ function textAlternative(data: FactoryMapResponse, onOpen: (name: string) => voi
         h(
           'span',
           { class: 'muted small' },
-          ` in scope ${scope.name} · ${stage.worker} on ${stage.adapter} ${stage.model} · ${stage.session}${stage.conversation === 'fresh' ? ', fresh session' : ''} · at most ${plural(stage.maxVisits, 'visit')}`,
+          ` in scope ${scope.name} · ${stage.worker} ${stage.reviewers !== undefined ? 'on the reviewer the review policy chooses per task' : `on ${stage.adapter} ${stage.model}`} · ${stage.session}${stage.conversation === 'fresh' ? ', fresh session' : ''} · at most ${plural(stage.maxVisits, 'visit')}`,
         ),
         h(
           'ul',
@@ -613,7 +665,19 @@ function writeAddress(factoryId: string, stage: string | undefined): void {
 
 function livePanel(state: Shown): HTMLElement {
   const positions = state.live?.positions ?? [];
-  const panel = h('section', { class: 'map-panel', 'aria-labelledby': 'map-live-title' }, h('h2', { id: 'map-live-title', class: 'sub-title' }, 'Where the tasks are', h('span', { class: 'count-badge' }, String(positions.length))));
+  // The number is of the tasks in the list under it: unfinished tasks of this factory. A bare
+  // badge beside a heading says nothing about what it counts.
+  const panel = h(
+    'section',
+    { class: 'map-panel', 'aria-labelledby': 'map-live-title' },
+    h(
+      'h2',
+      { id: 'map-live-title', class: 'sub-title' },
+      'Where the tasks are',
+      h('span', { class: 'count-badge', title: 'unfinished tasks of this factory' }, String(positions.length)),
+      h('span', { class: 'count-what muted' }, `${plural(positions.length, 'unfinished task')} of this factory`),
+    ),
+  );
   if (state.live === undefined) {
     panel.appendChild(h('p', { class: 'muted' }, 'Loading…'));
     return panel;

@@ -4,9 +4,7 @@
  * proposals with their state. Reads the event log through a `StoreSource` (the read-only home
  * works), the factory's files (parsed, not resolved) and the proposal records; writes nothing.
  */
-import { realpathSync } from 'node:fs';
-import { join } from 'node:path';
-import { factoryPaths } from '../exec/home.js';
+import { factoryPaths, taskWorkspaceSpellings } from '../exec/home.js';
 import type { OfsEvent } from '../exec/events.js';
 import { loadFactory } from '../load/index.js';
 import type { RegisteredFactory } from '../registry/config.js';
@@ -67,10 +65,10 @@ export interface FactoryImproveReport extends ImproveReport {
 /** The improve report of one factory. Uses no model and changes nothing. */
 export async function improveReport(source: StoreSource, entry: RegisteredFactory, env: NodeJS.ProcessEnv, request: ReportRequest = {}): Promise<FactoryImproveReport> {
   const config = await readImproveConfig(entry.path);
-  const workspaces = factoryPaths({ name: entry.name, root: entry.path }, env).workspaces;
+  const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
   const signals = extractSignals(signalEvents(source, entry), {
     improveScorers: new Set(config.improveScorers),
-    workspaceOf: (taskId) => spellings(join(workspaces, taskId)),
+    workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     includeUnvalidated: request.includeUnvalidated === true,
   });
   const records = readProposals(stateDir(entry, env));
@@ -99,18 +97,6 @@ export async function improveReport(source: StoreSource, entry: RegisteredFactor
     openProposals,
   };
   if (config.problem !== undefined) out.problem = config.problem;
-  return out;
-}
-
-/** A folder as given and with symlinks resolved (macOS `/var` is `/private/var`), when it exists. */
-function spellings(dir: string): string[] {
-  const out = [dir];
-  try {
-    const real = realpathSync(dir);
-    if (real !== dir) out.push(real);
-  } catch {
-    // The workspace was cleaned: the path as given is all there is.
-  }
   return out;
 }
 

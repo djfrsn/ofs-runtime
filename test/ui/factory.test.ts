@@ -118,8 +118,25 @@ describe('GET /api/factory/<id>', () => {
     // `worker` is mapped to fixture-author on this machine.
     expect(stageOf(m, 'implement').model).toBe('fixture-author');
 
+    // Who reviews is not one model: the review policy picks a candidate for each task, and the
+    // candidates come in the order it ranks them on this machine (the mapping, then its list).
+    expect(review.reviewers?.role).toBe('reviewer');
+    expect(review.reviewers?.candidates).toEqual([
+      { adapter: 'codex', model: 'fixture-reviewer', family: 'openai' },
+      { adapter: 'claude-code', model: 'fixture-second-reviewer', family: 'anthropic' },
+    ]);
+    // No candidate names an escalation model on this machine.
+    expect(review.reviewers?.escalation).toBeUndefined();
+    expect(review.reviewers?.escalationMissing).toBe(true);
+    expect(review.reviewers?.unmapped).toBeUndefined();
+    // A stage that is no review has no such plan.
+    expect(stageOf(m, 'implement').reviewers).toBeUndefined();
+
     const workers = new Map(m.workers.map((w) => [w.id, w]));
     expect(workers.get('reviewer')).toMatchObject({ declaredRole: 'reviewer', roleMapped: true, adapter: 'codex', model: 'fixture-reviewer', local: true });
+    // The worker that runs the review stage carries the same plan, so the list says it too.
+    expect(workers.get('reviewer')?.reviewers?.candidates).toEqual(review.reviewers?.candidates);
+    expect(workers.get('planner')?.reviewers).toBeUndefined();
     expect(workers.get('foreman')).toMatchObject({ role: 'foreman', runs: ['the blueprint'] });
     expect(workers.get('planner')?.runs).toEqual(['plan']);
     expect(workers.get('planner')?.declaredRole).toBeUndefined();

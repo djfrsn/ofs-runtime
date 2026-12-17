@@ -9,13 +9,21 @@ export function money(usd: number): string {
 }
 
 /**
- * A cost with its gaps: "$1.20", "$1.20 · 2 turns not reported", "not reported", or "no turns".
+ * What a gap in a cost is, in words: the same ones the Numbers view uses for its "Turns that
+ * reported no cost", so a reader meets one phrase and not two.
+ */
+export function turnsWithNoCost(n: number): string {
+  return `${plural(n, 'turn')} reported no cost`;
+}
+
+/**
+ * A cost with its gaps: "$1.20", "$1.20 · 2 turns reported no cost", "not reported", or "no turns".
  */
 export function costText(cost: CostView): { main: string; note?: string } {
   const turns = cost.reported + cost.notReported;
   if (turns === 0) return { main: '—', note: 'no agent turns' };
-  if (cost.usd === null) return { main: 'not reported', note: `${cost.notReported} turn${cost.notReported === 1 ? '' : 's'}, no cost reported` };
-  if (cost.notReported > 0) return { main: money(cost.usd), note: `+ ${cost.notReported} turn${cost.notReported === 1 ? '' : 's'} not reported` };
+  if (cost.usd === null) return { main: 'not reported', note: turnsWithNoCost(cost.notReported) };
+  if (cost.notReported > 0) return { main: money(cost.usd), note: turnsWithNoCost(cost.notReported) };
   return { main: money(cost.usd) };
 }
 

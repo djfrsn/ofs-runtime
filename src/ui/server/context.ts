@@ -2,6 +2,7 @@
  * What every route of the control room gets: the read-only home, the clock, and the per-factory
  * numbers and scores indexes.
  */
+import { factoryPaths, taskWorkspaceSpellings } from '../../exec/home.js';
 import type { RegisteredFactory } from '../../registry/config.js';
 import type { ReadHome } from '../../runtime/read.js';
 import { FactoryIndex } from './index-cache.js';
@@ -36,7 +37,10 @@ export class UiContext {
   numbers(entry: RegisteredFactory): NumbersIndex {
     let index = this.numberIndexes.get(entry.id);
     if (!index) {
-      index = new NumbersIndex(this.home.store(entry));
+      // Where this factory's workspaces are, so a refused tool call is grouped by whether it
+      // aimed inside the task's own folder — the very thing the improvement report is told.
+      const paths = factoryPaths({ name: entry.name, root: entry.path }, this.home.env);
+      index = new NumbersIndex(this.home.store(entry), { workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId) });
       this.numberIndexes.set(entry.id, index);
     }
     index.refresh();

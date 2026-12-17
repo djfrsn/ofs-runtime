@@ -234,6 +234,8 @@ export const inboxView: View = {
     href: '#/inbox',
     icon: 'inbox',
     count: async () => (await getJson<InboxCountResponse>('/api/inbox/count')).open,
+    // The badge counts open gates only: the overview's "Needs you" says that in the same words.
+    countLabel: 'open gates',
   },
   match: route(/^\/inbox$/),
   async render(ctx: ViewContext) {
