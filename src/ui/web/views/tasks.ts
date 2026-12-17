@@ -1,7 +1,8 @@
 /**
  * Tasks (`#/tasks`): every task of every factory as a list or a board by stage, with filters
- * (factory, status, stage, free text; `/` focuses the text filter). Long lists render in pages
- * of rows as they scroll into view.
+ * (factory, status, stage, free text; `/` focuses the text filter). `?ids=t-a,t-b` narrows the
+ * list to exactly those tasks: that is how each number of the Numbers view links to the tasks
+ * behind it. Long lists render in pages of rows as they scroll into view.
  */
 import { getJson } from '../api.js';
 import type { TaskRowView, TasksResponse, TaskStatus } from '../api-types.js';
@@ -19,6 +20,8 @@ interface Filters {
   status: string;
   stage: string;
   q: string;
+  /** Exactly these task ids, in `?ids=t-a,t-b`: how the Numbers view links to the tasks behind a number. */
+  ids: string[];
   mode: 'list' | 'board';
 }
 
@@ -29,6 +32,7 @@ function readFilters(query: string): Filters {
     status: p.get('status') ?? '',
     stage: p.get('stage') ?? '',
     q: p.get('q') ?? '',
+    ids: (p.get('ids') ?? '').split(',').filter((id) => id !== ''),
     mode: p.get('view') === 'board' ? 'board' : 'list',
   };
 }
@@ -39,6 +43,7 @@ function writeFilters(f: Filters): void {
   if (f.status) p.set('status', f.status);
   if (f.stage) p.set('stage', f.stage);
   if (f.q) p.set('q', f.q);
+  if (f.ids.length > 0) p.set('ids', f.ids.join(','));
   if (f.mode === 'board') p.set('view', 'board');
   const qs = p.toString();
   // replaceState does not fire hashchange: the view stays, only the address follows the filters.
@@ -46,6 +51,7 @@ function writeFilters(f: Filters): void {
 }
 
 function matches(t: TaskRowView, f: Filters): boolean {
+  if (f.ids.length > 0 && !f.ids.includes(t.id)) return false;
   if (f.factory && t.factory.id !== f.factory) return false;
   if (f.status && t.status !== f.status) return false;
   if (f.stage && (t.stage ?? '') !== f.stage) return false;
@@ -183,11 +189,22 @@ export const tasksView: View = {
     const shown = { n: PAGE };
     const results = h('div', { class: 'results' });
     const summary = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
+    // `?ids=` comes from a number of the Numbers view: say so, and offer to drop it.
+    const idsNote = h('p', { class: 'muted small ids-note', hidden: true });
+    const clearIds = h('button', { type: 'button', class: 'btn-quiet', 'data-key': 'clear-ids' }, 'Show every task again');
+    clearIds.addEventListener('click', () => {
+      filters.ids = [];
+      shown.n = PAGE;
+      paint();
+    });
 
     const paint = () => {
       writeFilters(filters);
       const rows = data.tasks.filter((t) => matches(t, filters));
       summary.textContent = `${rows.length} of ${plural(data.tasks.length, 'task')}`;
+      idsNote.hidden = filters.ids.length === 0;
+      if (filters.ids.length > 0) replace(idsNote, `These are the ${plural(filters.ids.length, 'task')} behind one number of the Numbers view. `, clearIds);
+      else replace(idsNote);
       if (data.tasks.length === 0) {
         replace(results, empty('No task yet', 'Hand a factory some work; its tasks appear here as they run.', ['ofs run "<what you want done>"', 'ofs run --detach "<request>"   # queue it for a runtime process']));
       } else if (rows.length === 0) {
@@ -237,7 +254,7 @@ export const tasksView: View = {
       select('Stage', filters.stage, [['', 'All stages'], ...data.stages.map((s): [string, string] => [s, s])], set('stage')),
       h('div', { class: 'segmented', role: 'group', 'aria-label': 'Layout' }, modeButton('list', 'List'), modeButton('board', 'Board')),
     );
-    replace(ctx.main, h('div', { class: 'view-head' }, h('h1', { class: 'view-title' }, 'Tasks'), summary), toolbar, results);
+    replace(ctx.main, h('div', { class: 'view-head' }, h('h1', { class: 'view-title' }, 'Tasks'), summary), toolbar, idsNote, results);
     paint();
 
     let pending = false;

@@ -81,8 +81,10 @@ describe('GET /api/inbox', () => {
     });
     expect(reject?.by).toBeTypeOf('string');
     expect(reject?.taskTitle).toBe('Show the delivery estimate on the cart page');
-    // Every answer of the fixture comes from a non-interactive operator.
-    expect(inbox.answered.every((a) => a.interactive === false)).toBe(true);
+    // Every answer of the fixture comes from a non-interactive operator but one, which the
+    // fixture records as a person's at a terminal (the completed task's ship gate).
+    expect(inbox.answered.filter((a) => a.interactive === false)).toHaveLength(8);
+    expect(inbox.answered.filter((a) => a.interactive === true).map((a) => a.id)).toEqual([gates('completedShip')]);
   });
 
   it('pages the answered gates and refuses a limit that is not a number', async () => {

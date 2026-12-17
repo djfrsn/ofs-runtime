@@ -54,6 +54,7 @@ const VIEWS: { name: string; route: () => string; ready: string }[] = [
   { name: 'inbox', route: () => '#/inbox', ready: 'Open gates' },
   { name: 'map', route: () => `#/factory/${f('storefront')}`, ready: 'This machine can run this factory' },
   { name: 'map-scopes', route: () => `#/factory/${f('release')}?stage=verify`, ready: 'A criterion failed and nobody waived it' },
+  { name: 'numbers', route: () => '#/numbers', ready: 'Tasks that finished' },
   { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
   { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
   { name: 'task-proof', route: () => `#/task/${t('proofSecond')}`, ready: 'Score Clarity' },
@@ -490,9 +491,10 @@ describe('inbox', () => {
       const text = await mainText(w);
       expect(text).toContain('The estimate must use the warehouse zone, not the browser locale.');
       expect(text).toContain('Showing 9 of 9 answered gates.');
-      // Every answer of the fixture is a non-interactive operator's: never labelled a person.
-      expect(await w.page.locator('.answered-row .who-badge.is-person').count()).toBe(0);
-      expect(await w.page.locator('.answered-row .who-badge.is-script').count()).toBe(9);
+      // Every answer of the fixture but one is a non-interactive operator's, and is never
+      // labelled a person; the one the fixture records as typed at a terminal is.
+      expect(await w.page.locator('.answered-row .who-badge.is-person').count()).toBe(1);
+      expect(await w.page.locator('.answered-row .who-badge.is-script').count()).toBe(8);
       expect(text).toContain('not a person');
       expect(text).toMatch(/via cli — non-interactive/);
       await expectClean(w);
@@ -567,6 +569,177 @@ describe('inbox', () => {
       await w.page.getByRole('heading', { name: /^Open gates/ }).waitFor();
       expect(w.page.url()).toContain('#/inbox');
       expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Inbox');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
+describe('numbers', () => {
+  /** The value shown for one number, by the key the view marks it with. */
+  const value = (w: Watched, key: string) => w.page.locator(`[data-number="${key}"] .stat-value`).first().innerText();
+
+  it('shows the numbers of the fixture, each with its definition and a link to the tasks behind it', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers', 'Tasks that finished');
+      expect(await value(w, 'completed')).toBe('5');
+      expect(await value(w, 'failed')).toBe('1');
+      expect(await value(w, 'cancelled')).toBe('1');
+      expect(await value(w, 'costSum')).toBe('$0.73');
+      expect(await value(w, 'costMedian')).toBe('$0.12');
+      expect(await value(w, 'costTasksNotReported')).toBe('0');
+      expect(await value(w, 'costTurnsNotReported')).toBe('9');
+      expect(await value(w, 'gateAnswers')).toBe('8');
+      expect(await value(w, 'gateAnswersPerson')).toBe('1');
+      expect(await value(w, 'gateAnswersNonInteractive')).toBe('7');
+      expect(await value(w, 'kickbacks')).toBe('1');
+      expect(await value(w, 'retries')).toBe('1');
+      expect(await value(w, 'cancels')).toBe('1');
+      expect(await value(w, 'clean')).toBe('60%');
+      expect(await value(w, 'ttcMedian')).toBe('50s');
+      expect(await value(w, 'ttcP90')).toBe('4h 30m');
+      expect(await value(w, 'rejectedOutputs')).toBe('7');
+      const text = await mainText(w);
+      // Rework by stage, failed checks by name, denials by command.
+      expect(text).toContain('change-file');
+      expect(text).toContain('rm -rf build && npm run build');
+      expect(text).toMatch(/implement/);
+      // Every number carries the one line the code computes it by.
+      expect(text).toContain('A task counts in a range by the time of its last terminal event');
+      expect(text).toContain('a turn whose adapter reported no cost is never counted as zero');
+      expect(await w.page.locator('.stat-def').count()).toBeGreaterThanOrEqual(17);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a value from the log that holds markup is shown as text, and nothing runs', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers', 'Permission denials');
+      const text = await mainText(w);
+      expect(text).toContain(MARKUP_SCRIPT);
+      expect(await w.page.locator('main script').count()).toBe(0);
+      expect(await w.page.locator('main img').count()).toBe(0);
+      await w.page.waitForTimeout(300);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a number links to exactly the tasks behind it', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers', 'Tasks that finished');
+      const href = await w.page.locator('[data-number="completed"] .stat-value').first().getAttribute('href');
+      expect(href).toMatch(/^#\/tasks\?ids=/);
+      await w.page.locator('[data-number="completed"] .stat-value').first().click();
+      await w.page.getByText('These are the 5 tasks behind one number of the Numbers view').waitFor();
+      await expect.poll(() => w.page.locator('tbody tr').count()).toBe(5);
+      // The filter can be dropped again, and the whole list comes back.
+      await w.page.getByRole('button', { name: 'Show every task again' }).click();
+      await expect.poll(() => w.page.locator('tbody tr').count()).toBe(12);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the range, scope and split controls are reachable with the keyboard and change the numbers', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers', 'Tasks that finished');
+      const reached = new Set<string>();
+      for (let i = 0; i < 40 && reached.size < 3; i += 1) {
+        await w.page.keyboard.press('Tab');
+        const id = (await w.page.evaluate('document.activeElement && document.activeElement.id')) as string | null;
+        if (id !== null && ['n-range', 'n-factory', 'n-split'].includes(id)) {
+          reached.add(id);
+          expect(await w.page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none');
+        }
+      }
+      expect([...reached].sort()).toEqual(['n-factory', 'n-range', 'n-split']);
+      // Each control changes what is counted, and the address follows it.
+      await w.page.selectOption('#n-split', 'adapter');
+      await w.page.getByRole('heading', { name: /Adapter: codex/ }).waitFor();
+      expect(w.page.url()).toContain('split=adapter');
+      await w.page.selectOption('#n-factory', f('docs'));
+      await expect.poll(() => value(w, 'completed')).toBe('2');
+      expect(w.page.url()).toContain(`factory=${f('docs')}`);
+      await w.page.selectOption('#n-range', 'today');
+      await w.page.getByText('No task finished in this range').waitFor();
+      expect(w.page.url()).toContain('range=today');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a range in which nothing finished says so and shows no number as a zero', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/numbers?range=today', 'No task finished in this range');
+      const text = await mainText(w);
+      expect(text).toContain('7 tasks finished in this scope in all');
+      expect(await w.page.locator('.stat').count()).toBe(0);
+      expect(await w.page.locator('.num-table').count()).toBe(0);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a factory whose state cannot be read says why, instead of showing an empty range', async () => {
+    const w = await watchedPage(s);
+    try {
+      // The fixture's stores are all readable, so the answer of the route is replaced with the
+      // one a factory of a newer schema gets. The page must say it, as text.
+      await w.page.route(
+        (url) => url.pathname === '/api/numbers',
+        (r) =>
+          r.fulfill({
+            status: 200,
+            contentType: 'application/json; charset=utf-8',
+            body: JSON.stringify({
+              now: '2026-03-08T15:00:00.000Z',
+              range: { kind: '7d', label: '7 days', from: '2026-03-02T00:00:00.000Z', to: '2026-03-08T15:00:00.000Z' },
+              split: 'none',
+              factories: [{ id: f('docs'), name: 'docs-site' }],
+              factory: f('docs'),
+              unreadable: { kind: 'schema', message: 'the state of docs-site is schema 99, newer than this runtime' },
+              tasks: 0,
+              finishedEver: 0,
+              groups: [],
+              denials: [],
+              definitions: {},
+            }),
+          }),
+      );
+      await open(w, `#/numbers?factory=${f('docs')}`, 'the state of this factory cannot be read');
+      const text = await mainText(w);
+      expect(text).toContain('newer than this runtime');
+      // No number is shown at all: not one zero.
+      expect(await w.page.locator('.stat').count()).toBe(0);
+      // The scope control is still there, so another factory can be chosen.
+      expect(await w.page.locator('#n-factory').count()).toBe(1);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the navigation reaches it and marks it as the page shown', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      await w.page.getByRole('link', { name: 'Numbers' }).click();
+      await w.page.getByRole('heading', { name: 'Numbers' }).first().waitFor();
+      expect(w.page.url()).toContain('#/numbers');
+      expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Numbers');
       await expectClean(w);
     } finally {
       await w.context.close();

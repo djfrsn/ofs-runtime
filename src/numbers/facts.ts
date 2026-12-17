@@ -10,6 +10,7 @@ export interface NumbersEvent {
   time: string;
   taskId?: string;
   stage?: string;
+  /** Who the event is about, when the log records it (the numbers split by these). */
   worker?: string;
   adapter?: string;
   model?: string;
@@ -18,6 +19,14 @@ export interface NumbersEvent {
 
 export const TASK_STATUSES = ['queued', 'running', 'waiting_gate', 'completed', 'failed', 'cancelled'] as const;
 export type TaskStatusName = (typeof TASK_STATUSES)[number];
+
+/** The statuses a task does not leave on its own: it finished, one way or another. */
+export const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled'] as const;
+export type TerminalStatus = (typeof TERMINAL_STATUSES)[number];
+
+export function isTerminalStatus(status: string | undefined): status is TerminalStatus {
+  return status !== undefined && (TERMINAL_STATUSES as readonly string[]).includes(status);
+}
 
 /** Event types that change a number of `TaskFacts`. Readers may fetch only these. */
 export const FACT_EVENT_TYPES: readonly string[] = [

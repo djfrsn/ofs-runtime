@@ -6,12 +6,15 @@
  * Events are read loosely by their `type` string and payload fields, so a log with event types
  * or versions this module does not know is read, not rejected: unknown events are skipped.
  *
- * Shape for later numbers (interventions, time to completion, failed checks by name, permission
- * denials by command, splits by worker, model or adapter): add a field to `TaskFacts` and one
- * `case` to `foldTaskFacts`, or a function over `NumbersEvent[]` in its own file re-exported here.
+ * `facts.ts` folds what every view needs of a task (status, stage, rework, cost); `report.ts`
+ * folds what the Numbers view needs on top of it (interventions, time to completion, failed checks
+ * by name, permission denials by command, and the splits by worker, model or adapter). A new
+ * number goes in one of them, or in a file of its own re-exported here, never in the page.
  */
 export * from './facts.js';
 export * from './cost.js';
 export * from './gates.js';
 export * from './range.js';
+export * from './report.js';
 export * from './stages.js';
+export * from './stats.js';

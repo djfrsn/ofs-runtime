@@ -2418,3 +2418,123 @@ main:focus-visible {
     max-height: 60vh;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Numbers (#/numbers): a card per number — its label, its value (a link to the
+ * tasks behind it), a note, and the one-line definition the server sent.
+ * ------------------------------------------------------------------------- */
+
+.num-range-note {
+  margin: 0 0 6px;
+  max-width: 90ch;
+}
+
+.ids-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+
+.num-section {
+  margin: 0 0 14px;
+}
+
+.num-section-title {
+  margin: 14px 0 8px;
+  font-size: 0.95rem;
+  color: var(--text-2);
+}
+
+.num-sub {
+  margin: 12px 0 2px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.num-def {
+  margin: 0 0 6px;
+  max-width: 90ch;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px 11px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.stat-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.stat-value.is-link {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+}
+
+.stat-value.is-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.stat-note,
+.stat-def {
+  overflow-wrap: anywhere;
+}
+
+.stat-def {
+  margin: 4px 0 0;
+}
+
+/* Named numbers: by stage, by check, by command. */
+.num-table {
+  width: 100%;
+  max-width: 760px;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.num-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.88rem;
+  color: var(--muted);
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.num-table td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.num-table tbody tr:last-child td {
+  border-bottom: none;
+}

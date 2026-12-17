@@ -182,8 +182,9 @@ describe('numbers: exact values on the fixture home', () => {
   });
 
   it('cost per task, with the turns that reported none', () => {
-    // plan 0.0124 + implement 0.0843; the edge turn and the report turn report no cost.
-    expect(facts('storefront', 'completed').cost).toEqual({ usd: 0.0967, reported: 2, notReported: 2, inputTokens: 9100, outputTokens: 1060 });
+    // plan 0.0124 + the rejected implement result 0.0218 + implement 0.0843; the edge turn and
+    // the report turn report no cost.
+    expect(facts('storefront', 'completed').cost).toEqual({ usd: 0.1185, reported: 3, notReported: 2, inputTokens: 11700, outputTokens: 1250 });
     // Two visits of plan and implement, two edge turns, one report.
     expect(facts('storefront', 'kickback').cost).toEqual({ usd: 0.1934, reported: 4, notReported: 3, inputTokens: 18200, outputTokens: 2120 });
     // Three failed attempts at 0.0391 after a 0.0124 plan.
@@ -198,7 +199,7 @@ describe('numbers: exact values on the fixture home', () => {
     const shop = turnCosts(eventsOf('storefront'));
     const docs = turnCosts(eventsOf('docs-site'));
     expect(costOf(shop, today)).toEqual({ usd: 0.096, reported: 3, notReported: 0, inputTokens: 10000, outputTokens: 1110 });
-    expect(costOf(shop, week)).toEqual({ usd: 0.7917, reported: 20, notReported: 7, inputTokens: 78600, outputTokens: 8080 });
+    expect(costOf(shop, week)).toEqual({ usd: 0.8135, reported: 21, notReported: 7, inputTokens: 81200, outputTokens: 8270 });
     expect(costOf(docs, today)).toEqual({ usd: 0.1293, reported: 5, notReported: 0, inputTokens: 11800, outputTokens: 1490 });
     expect(costOf(docs, week)).toEqual({ usd: 0.3611, reported: 13, notReported: 2, inputTokens: 35000, outputTokens: 3830 });
   });

@@ -1,0 +1,186 @@
+/**
+ * `GET /api/numbers` over the fixture home: what it answers for each range, scope and split, that
+ * it refuses anything else, and that it is a GET-only route like every other.
+ */
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isPersonAction, NUMBER_DEFINITIONS } from '../../src/numbers/index.js';
+import type { NumbersResponse } from '../../src/ui/web/api-types.js';
+import { actor } from '../../src/ui/web/format.js';
+import { http, json, makeFixture, serve, type Fixture, type Running } from './helpers.js';
+
+let fixture: Fixture;
+let ui: Running;
+let port: number;
+
+beforeAll(async () => {
+  fixture = await makeFixture();
+  ui = await serve(fixture);
+  port = ui.server.port;
+}, 60_000);
+
+afterAll(async () => {
+  await ui?.close();
+  fixture?.cleanup();
+});
+
+const tasks = () => fixture.manifest.tasks as Record<string, string>;
+const numbers = (query = '') => json<NumbersResponse>(port, `/api/numbers${query}`);
+
+describe('GET /api/numbers', () => {
+  it('defaults to the last 7 days of every factory, with no split', async () => {
+    const n = await numbers();
+    expect(n.now).toBe('2026-03-08T15:00:00.000Z');
+    expect(n.range).toEqual({ kind: '7d', label: '7 days', from: '2026-03-02T00:00:00.000Z', to: '2026-03-08T15:00:00.000Z' });
+    expect(n.split).toBe('none');
+    expect(n.factory).toBeUndefined();
+    expect(n.factories.map((f) => f.name)).toEqual(['storefront', 'docs-site', 'release-train']);
+    expect(n.tasks).toBe(7);
+    expect(n.finishedEver).toBe(7);
+    expect(n.groups).toEqual([]);
+    expect(n.total.completed.value).toBe(5);
+    expect(n.total.failed.tasks).toEqual([tasks().failed]);
+    expect(n.total.cancelled.tasks).toEqual([tasks().cancelled]);
+    expect(n.total.cost.sum.value).toBe(0.7313);
+    expect(n.total.cost.turnsNotReported.value).toBe(9);
+    expect(n.total.interventions.gateAnswers.count.value).toBe(8);
+    expect(n.total.interventions.gateAnswersPerson.count.tasks).toEqual([tasks().completed]);
+    expect(n.total.clean.share.value).toBe(0.6);
+    expect(n.total.timeToCompletion.p90.value).toBe(16_230_000);
+    expect(n.total.rework.failedChecks.map((c) => c.name)).toEqual(['change-file']);
+    expect(n.denials.map((d) => d.value)).toEqual([3, 3]);
+  });
+
+  it('sends one line per number, exactly as src/numbers computes it', async () => {
+    const n = await numbers();
+    expect(n.definitions).toEqual({ ...NUMBER_DEFINITIONS });
+    for (const key of ['range', 'scope', 'split', 'completed', 'costSum', 'clean', 'ttcP90', 'denials']) {
+      expect(n.definitions[key], key).toBeTypeOf('string');
+    }
+  });
+
+  it('says so when nothing finished in the range, and shows no number as a zero', async () => {
+    const today = await numbers('?range=today');
+    expect(today.range.kind).toBe('today');
+    expect(today.tasks).toBe(0);
+    // Nothing finished today, but seven tasks have finished in all: the page says to widen the range.
+    expect(today.finishedEver).toBe(7);
+    expect(today.total.cost.sum.value).toBeNull();
+    expect(today.total.clean.share.value).toBeNull();
+    expect(today.total.timeToCompletion.median.value).toBeNull();
+  });
+
+  it('narrows to one factory, and a factory registered but never run has nothing to count', async () => {
+    const shop = await numbers(`?range=all&factory=${fixture.manifest.factories.storefront.id}`);
+    expect(shop.factory).toBe(fixture.manifest.factories.storefront.id);
+    expect(shop.tasks).toBe(5);
+    expect(shop.total.completed.value).toBe(3);
+    const docs = await numbers(`?range=all&factory=${fixture.manifest.factories.docs.id}`);
+    expect(docs.tasks).toBe(2);
+    expect(docs.total.completed.value).toBe(2);
+    const release = await numbers(`?range=all&factory=${fixture.manifest.factories.release.id}`);
+    expect(release.tasks).toBe(0);
+    expect(release.finishedEver).toBe(0);
+    expect(shop.tasks + docs.tasks + release.tasks).toBe((await numbers('?range=all')).tasks);
+  });
+
+  it('splits by worker, model and adapter; the groups add up to the whole', async () => {
+    for (const split of ['worker', 'model', 'adapter'] as const) {
+      const n = await numbers(`?range=all&split=${split}`);
+      expect(n.split).toBe(split);
+      expect(n.groups.reduce((sum, g) => sum + g.tasks, 0)).toBe(n.tasks);
+      // Most tasks first.
+      expect([...n.groups].sort((a, b) => b.tasks - a.tasks).map((g) => g.key)).toEqual(n.groups.map((g) => g.key));
+      for (const group of n.groups) expect(group.key).not.toBe('');
+    }
+    expect((await numbers('?range=all&split=adapter')).groups.map((g) => [g.key, g.tasks])).toEqual([
+      ['claude-code', 5],
+      ['codex', 2],
+    ]);
+  });
+
+  it('refuses a range, a split or a factory it does not know', async () => {
+    expect((await http(port, '/api/numbers?range=fortnight')).status).toBe(400);
+    expect((await http(port, '/api/numbers?split=stage')).status).toBe(400);
+    expect((await http(port, '/api/numbers?factory=nope-00000000')).status).toBe(404);
+    // Empty values fall back to the defaults.
+    expect((await http(port, '/api/numbers?range=&split=&factory=')).status).toBe(200);
+  });
+
+  it('answers only GET, and only on its own loopback Host', async () => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']) {
+      const r = await http(port, '/api/numbers', { method });
+      expect(r.status, method).toBe(405);
+      expect(r.headers.allow).toBe('GET');
+    }
+    for (const host of ['evil.example', `evil.example:${port}`, `127.0.0.1:${port + 1}`]) {
+      expect((await http(port, '/api/numbers', { host })).status, host).toBe(403);
+    }
+    for (const host of [`127.0.0.1:${port}`, `localhost:${port}`]) {
+      expect((await http(port, '/api/numbers', { host })).status, host).toBe(200);
+    }
+  });
+
+  it('carries no prompt, reply or check output, and no path of this machine', async () => {
+    const body = JSON.stringify(await numbers('?range=all&split=worker'));
+    expect(body).not.toContain('ofs-result');
+    expect(body).not.toContain(fixture.manifest.home);
+    expect(body).not.toMatch(/\/Users\/|\/home\/[a-z]/);
+  });
+});
+
+describe('a factory whose state cannot be read', () => {
+  it('is still offered as a scope, and says why it has no numbers', async () => {
+    // Its own fixture: the store is made unreadable, so the shared one stays as it is.
+    const own = await makeFixture();
+    const docsDb = join(own.manifest.home, 'factories', own.manifest.factories.docs.id, 'state.db');
+    const writer = new DatabaseSync(docsDb);
+    writer.exec('UPDATE schema_version SET version = 99');
+    writer.close();
+    const server = await serve(own);
+    try {
+      const all = await json<NumbersResponse>(server.server.port, '/api/numbers?range=all');
+      // Every registered factory is in the scope control, the unreadable one included.
+      expect(all.factories.map((f) => f.name)).toEqual(['storefront', 'docs-site', 'release-train']);
+      expect(all.unreadable).toBeUndefined();
+      // Its tasks are not counted in "all factories together": its log cannot be read at all.
+      expect(all.tasks).toBe(5);
+      const docs = await json<NumbersResponse>(server.server.port, `/api/numbers?range=all&factory=${own.manifest.factories.docs.id}`);
+      expect(docs.tasks).toBe(0);
+      expect(docs.unreadable?.kind).toBe('schema');
+      expect(docs.unreadable?.message).toMatch(/newer/);
+      // A factory registered but never run is not "unreadable": it simply has nothing yet.
+      const release = await json<NumbersResponse>(server.server.port, `/api/numbers?range=all&factory=${own.manifest.factories.release.id}`);
+      expect(release.unreadable).toBeUndefined();
+      expect(release.finishedEver).toBe(0);
+    } finally {
+      await server.close();
+      own.cleanup();
+    }
+  }, 60_000);
+});
+
+describe('who answered', () => {
+  it('the numbers and the page agree on what counts as a person', () => {
+    const cases = [
+      { by: 'human', channel: 'cli', interactive: true },
+      { by: 'human', channel: 'cli', interactive: false },
+      { by: 'human', channel: 'cli' },
+      { by: 'human', channel: 'script', interactive: true },
+      { by: 'ci-bot', channel: 'cli', interactive: true },
+      { by: 'test-operator', channel: 'cli', interactive: true },
+      // A CI or bot channel named by one of its words, and words that only look like one.
+      { by: 'human', channel: 'ci-runner', interactive: true },
+      { by: 'human', channel: 'bot-api', interactive: true },
+      { by: 'human', channel: 'github_ci', interactive: true },
+      { by: 'human', channel: 'latest', interactive: true },
+      { by: 'human', channel: 'robot', interactive: true },
+      {},
+    ];
+    for (const who of cases) expect(isPersonAction(who), JSON.stringify(who)).toBe(actor(who).person);
+    // Both say the same thing, and both say "not a person" for a CI channel.
+    expect(actor({ by: 'human', channel: 'ci-runner', interactive: true }).person).toBe(false);
+    expect(actor({ by: 'human', channel: 'latest', interactive: true }).person).toBe(true);
+  });
+});

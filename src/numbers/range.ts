@@ -30,3 +30,28 @@ export function standardRanges(now: number, offsetMinutes = 0): { today: TimeRan
   const midnight = startOfDay(now, offsetMinutes);
   return { today: { from: midnight, to: now + 1 }, week: { from: midnight - 6 * DAY, to: now + 1 } };
 }
+
+/** The time ranges a reader may ask for, in the order they are offered. */
+export const RANGE_KINDS = ['today', '7d', '30d', 'all'] as const;
+export type RangeKind = (typeof RANGE_KINDS)[number];
+
+/** What each range is called. */
+export const RANGE_LABEL: Record<RangeKind, string> = { today: 'Today', '7d': '7 days', '30d': '30 days', all: 'All' };
+
+/** How many calendar days each range covers, today included (`all` covers everything). */
+const RANGE_DAYS: Record<RangeKind, number | undefined> = { today: 1, '7d': 7, '30d': 30, all: undefined };
+
+export function isRangeKind(value: string): value is RangeKind {
+  return (RANGE_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * One of the offered ranges, ending at `now` (inclusive). `today` starts at local midnight, `7d`
+ * and `30d` that many calendar days back (today counted as one of them), and `all` at the epoch,
+ * which is before any event a log can hold.
+ */
+export function rangeOf(kind: RangeKind, now: number, offsetMinutes = 0): TimeRange {
+  const days = RANGE_DAYS[kind];
+  if (days === undefined) return { from: 0, to: now + 1 };
+  return { from: startOfDay(now, offsetMinutes) - (days - 1) * DAY, to: now + 1 };
+}

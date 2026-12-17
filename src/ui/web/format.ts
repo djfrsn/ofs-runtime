@@ -96,12 +96,17 @@ export function shortSha(sha: string | null | undefined): string {
  * Who made a recorded human action (a gate answer, a cancel, a retry), from `by`, `channel` and
  * `interactive` (decision 86). An answer by a script, a test, CI or a bot is never called a
  * person; one the log says nothing about says so.
+ *
+ * `by` and `channel` are read as words separated by `-`, `_` or a space, so `ci-runner` and
+ * `bot-api` count as much as `ci` and `bot` do. The rule itself is `isPersonAction` in
+ * `src/numbers/gates.ts`, which the page cannot import (it compiles on its own); the two are the
+ * same test and `test/ui/numbers.test.ts` fails if they ever disagree.
  */
 export function actor(who: { by?: unknown; channel?: unknown; interactive?: unknown }): { person: boolean; text: string } {
   const by = typeof who.by === 'string' ? who.by : 'unknown';
   const channel = typeof who.channel === 'string' ? who.channel : 'unknown';
   const interactive = who.interactive;
-  const scripted = interactive === false || /^(script|test|benchmark|ci|bot)$/i.test(channel) || /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i.test(by);
+  const scripted = interactive === false || /(^|[-_ ])(script|test|benchmark|ci|bot)([-_ ]|$)/i.test(channel) || /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i.test(by);
   if (scripted) return { person: false, text: `by ${by} via ${channel} — non-interactive: a script or test operator, not a person at a terminal` };
   if (interactive === true) return { person: true, text: `by ${by} via ${channel}, in an interactive terminal` };
   return { person: false, text: `by ${by} via ${channel} — whether a person typed it is not recorded` };

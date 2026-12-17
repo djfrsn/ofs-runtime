@@ -61,3 +61,24 @@ export function gateAnswers(events: readonly NumbersEvent[]): Map<string, GateAn
   for (const event of events) foldGateAnswer(answers, event);
   return answers;
 }
+
+/**
+ * A `by` or `channel` that names a script, a test, CI or a bot rather than a person. Both are
+ * read as words separated by `-`, `_` or a space, so `ci-runner`, `bot-api` and `release bot`
+ * count as much as `ci` and `bot` do, while `cli` and `latest` are left alone.
+ */
+const SCRIPTED_CHANNEL = /(^|[-_ ])(script|test|benchmark|ci|bot)([-_ ]|$)/i;
+const SCRIPTED_BY = /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i;
+
+/**
+ * Whether a recorded human action (a gate answer, a cancel, a retry) was a person's at a terminal
+ * (decision 86). An action recorded as non-interactive, or from a script, test, CI or bot channel
+ * or operator, is never counted as a person's; nor is one the log says nothing about. The control
+ * room's `actor()` (src/ui/web/format.ts) says the same thing in words for the page.
+ */
+export function isPersonAction(who: { by?: unknown; channel?: unknown; interactive?: unknown }): boolean {
+  if (who.interactive !== true) return false;
+  const by = typeof who.by === 'string' ? who.by : 'unknown';
+  const channel = typeof who.channel === 'string' ? who.channel : 'unknown';
+  return !SCRIPTED_CHANNEL.test(channel) && !SCRIPTED_BY.test(by);
+}

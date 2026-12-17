@@ -501,6 +501,84 @@ export interface FactoryLiveResponse {
   visits: MapVisitView[];
 }
 
+// ---------------------------------------------------------------------------
+// The numbers (`#/numbers`)
+// ---------------------------------------------------------------------------
+
+/** Which finishing times count. */
+export type RangeKindView = 'today' | '7d' | '30d' | 'all';
+/** What the numbers of a range may be split by. */
+export type SplitKindView = 'none' | 'worker' | 'model' | 'adapter';
+
+/**
+ * One number and the tasks behind it, computed by `src/numbers/report.ts`. `value` is null when
+ * the log reported none, which the page shows as "not reported", never as 0. `tasks` are the task
+ * ids the number counted; the page links to the task list filtered to them.
+ */
+export interface MeasureView {
+  value: number | null;
+  tasks: string[];
+}
+
+/** A count of human interventions and its mean over the tasks in the range. */
+export interface InterventionView {
+  count: MeasureView;
+  mean: number | null;
+}
+
+/** A number about one named thing: a stage, a check or a command. */
+export interface NamedMeasureView extends MeasureView {
+  name: string;
+}
+
+/** The numbers over one set of tasks: the whole range, or one group of a split. */
+export interface NumbersGroupView {
+  /** `''` for every task in the range; otherwise the worker, model or adapter (or `not recorded`). */
+  key: string;
+  tasks: number;
+  completed: MeasureView;
+  failed: MeasureView;
+  cancelled: MeasureView;
+  cost: { sum: MeasureView; median: MeasureView; tasksNotReported: MeasureView; turnsNotReported: MeasureView };
+  interventions: {
+    gateAnswers: InterventionView;
+    gateAnswersPerson: InterventionView;
+    gateAnswersNonInteractive: InterventionView;
+    kickbacks: InterventionView;
+    retries: InterventionView;
+    cancels: InterventionView;
+  };
+  /** `share.value` is a fraction of 1 over `of` completed tasks. */
+  clean: { share: MeasureView; of: number };
+  /** Milliseconds from `task.created` to the completing event. */
+  timeToCompletion: { median: MeasureView; p90: MeasureView };
+  rework: { stages: NamedMeasureView[]; rejectedOutputs: MeasureView; failedChecks: NamedMeasureView[] };
+}
+
+export interface NumbersResponse {
+  now: string;
+  /** The range asked for, and the window it worked out to. */
+  range: { kind: RangeKindView; label: string; from: string; to: string };
+  split: SplitKindView;
+  /** Every registered factory, readable or not, for the scope control. */
+  factories: FactoryRefView[];
+  /** The factory the numbers are of; absent when they are of all of them together. */
+  factory?: string;
+  /** Set when that factory's state cannot be read: there are no numbers, and this says why. */
+  unreadable?: { kind: FactoryProblemView['kind']; message: string };
+  /** Tasks that finished in the range and the scope. */
+  tasks: number;
+  /** Tasks that have finished in the scope, whatever the range (an empty range says so). */
+  finishedEver: number;
+  total: NumbersGroupView;
+  /** One per split value, most tasks first; empty when the split is `none`. */
+  groups: NumbersGroupView[];
+  /** Permission denials by command, most first. */
+  denials: NamedMeasureView[];
+  /** One line per number, exactly as `src/numbers/report.ts` computes it. */
+  definitions: Record<string, string>;
+}
+
 /** A new event in some factory's log, as the live stream announces it. */
 export interface LiveAppend {
   factoryId: string;

@@ -5,9 +5,11 @@
 import type { RegisteredFactory } from '../../registry/config.js';
 import type { ReadHome } from '../../runtime/read.js';
 import { FactoryIndex } from './index-cache.js';
+import { NumbersIndex } from './numbers-index.js';
 
 export class UiContext {
   private readonly indexes = new Map<string, FactoryIndex>();
+  private readonly numberIndexes = new Map<string, NumbersIndex>();
 
   constructor(
     readonly home: ReadHome,
@@ -23,6 +25,17 @@ export class UiContext {
     if (!index) {
       index = new FactoryIndex(this.home.store(entry));
       this.indexes.set(entry.id, index);
+    }
+    index.refresh();
+    return index;
+  }
+
+  /** The Numbers index of a factory whose store is readable, refreshed to the end of its log. */
+  numbers(entry: RegisteredFactory): NumbersIndex {
+    let index = this.numberIndexes.get(entry.id);
+    if (!index) {
+      index = new NumbersIndex(this.home.store(entry));
+      this.numberIndexes.set(entry.id, index);
     }
     index.refresh();
     return index;

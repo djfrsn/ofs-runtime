@@ -1,0 +1,73 @@
+/**
+ * `GET /api/numbers`: what finished in a time range, what it cost, what needed a person, how long
+ * it took and what had to be done again — over one factory or all of them together.
+ *
+ * Every number comes from `src/numbers/report.ts`; this route only chooses the range, the scope
+ * and the split, and sends the definitions along so the page words none of its own.
+ *
+ *   ?range=today|7d|30d|all   (default 7d)
+ *   ?factory=<id>             (default: every registered factory together)
+ *   ?split=none|worker|model|adapter   (default none)
+ */
+import { finishedCount, isRangeKind, isSplitKind, NUMBER_DEFINITIONS, numbersReport, rangeOf, RANGE_LABEL, type RangeKind, type SplitKind, type TaskNumbers } from '../../../numbers/index.js';
+import type { NumbersResponse } from '../../web/api-types.js';
+import type { UiContext } from '../context.js';
+import { HttpError } from '../http.js';
+import type { Route } from '../routes.js';
+
+function rangeParam(url: URL): RangeKind {
+  const raw = url.searchParams.get('range');
+  if (raw === null || raw === '') return '7d';
+  if (!isRangeKind(raw)) throw new HttpError(400, `unknown range ${JSON.stringify(raw)}`);
+  return raw;
+}
+
+function splitParam(url: URL): SplitKind {
+  const raw = url.searchParams.get('split');
+  if (raw === null || raw === '') return 'none';
+  if (!isSplitKind(raw)) throw new HttpError(400, `unknown split ${JSON.stringify(raw)}`);
+  return raw;
+}
+
+export function numbers(ctx: UiContext, url: URL): NumbersResponse {
+  const kind = rangeParam(url);
+  const split = splitParam(url);
+  // An empty `factory` means every factory, as an empty `range` means the default range.
+  const factoryId = url.searchParams.get('factory') === '' ? null : url.searchParams.get('factory');
+  // A factory registered but never run has no store yet: its numbers are empty, not an error.
+  if (factoryId !== null && !ctx.home.registered().some((e) => e.id === factoryId)) throw new HttpError(404, 'no such factory');
+  const now = ctx.now();
+  const range = rangeOf(kind, now, ctx.offsetMinutes());
+
+  const tasks: TaskNumbers[] = [];
+  for (const entry of ctx.home.factories()) {
+    if (factoryId !== null && entry.id !== factoryId) continue;
+    for (const task of ctx.numbers(entry).tasks.values()) tasks.push(task);
+  }
+  const report = numbersReport(tasks, { range, split });
+
+  const response: NumbersResponse = {
+    now: ctx.nowIso(),
+    range: { kind, label: RANGE_LABEL[kind], from: new Date(range.from).toISOString(), to: new Date(range.to - 1).toISOString() },
+    split,
+    // Every **registered** factory, readable or not, so the scope control offers all of them.
+    factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),
+    tasks: report.tasks,
+    finishedEver: finishedCount(tasks),
+    total: report.total,
+    groups: report.groups,
+    denials: report.denials,
+    definitions: { ...NUMBER_DEFINITIONS },
+  };
+  if (factoryId !== null) {
+    response.factory = factoryId;
+    // A factory whose store cannot be read has no numbers for a reason the page must say, rather
+    // than an empty range. A factory with no store *yet* (`missing`) is simply one nothing has
+    // run in, which the empty range already says in the right words.
+    const problem = ctx.home.problems().find(({ entry }) => entry.id === factoryId)?.problem;
+    if (problem !== undefined && problem.kind !== 'missing') response.unreadable = { kind: problem.kind, message: problem.message };
+  }
+  return response;
+}
+
+export const routes: Route[] = [{ pattern: /^\/api\/numbers$/, handle: ({ ctx, url }) => numbers(ctx, url) }];

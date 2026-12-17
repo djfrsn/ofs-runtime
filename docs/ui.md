@@ -26,16 +26,17 @@ If the stream stops (the server stopped, the laptop slept), the header says
 ## Views
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of open
-gates beside it, Map), a "read-only" note and the live indicator. Every view has its own address,
-so links and the back button work:
+gates beside it, Map, Numbers), a "read-only" note and the live indicator. Every view has its own
+address, so links and the back button work:
 
 | Address | View |
 | --- | --- |
 | `#/` | Overview |
-| `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `view=board`) |
+| `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `ids=`, `view=board`) |
 | `#/inbox` | Inbox |
 | `#/factory` | Map of the first registered factory (where the navigation's **Map** goes, from wherever it is clicked) |
 | `#/factory/<factory-id>` | Map of one factory (`?stage=<name>` opens one stage) |
+| `#/numbers` | Numbers (`?range=`, `factory=`, `split=`) |
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
 
@@ -53,7 +54,9 @@ that factory's **Map**. An empty home says how to begin (`ofs register`, `ofs ru
 **Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
 (id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
 the request, the stage, the status in words, its age, the time in its current status, the cost,
-and the rework count. Long lists load in pages as you scroll.
+and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list to
+exactly those tasks and says so above it, with a button that drops the filter again: that is how
+each number of the **Numbers** view links to the tasks behind it.
 
 **Inbox.** Everything a person has to decide, in one place. The "needs you" strip of the overview
 links here, and the navigation carries the number of open gates.
@@ -84,7 +87,9 @@ Below them, the **answered gates** of every factory, most recently answered firs
 time ("show more" loads the next page). Each shows the gate, the task, the answer, the person's
 exact words, and `by`, `channel` and whether the answer was interactive. An answer recorded as
 non-interactive, or from a script, test, CI or bot channel or operator, is labelled **not a
-person**, never as one — the same rule as the timeline (decision 86).
+person**, never as one — the same rule as the timeline (decision 86). `by` and `channel` are read
+as words separated by `-`, `_` or a space, so `ci-runner` and `bot-api` count as much as `ci` and
+`bot` (decision 128).
 
 Every text on this view comes from the event log and is shown as text.
 
@@ -161,6 +166,59 @@ run (a checkout that is gone, a rename) keeps its graph and says so beside it.
 
 ![Map of a factory with a nested scope](images/ui/map-scopes-light.png)
 
+**Numbers.** What finished, what it cost, and what needed a person.
+
+![Numbers](images/ui/numbers-light.png)
+
+Three controls sit above the numbers, and all three are in the address
+(`#/numbers?range=30d&factory=<id>&split=model`):
+
+- **Range**: today, 7 days, 30 days, all.
+  *A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.*
+  A task that failed and was retried counts by whatever finished it in the end; a task still
+  running counts in no range.
+- **Scope**: *One registered factory, or every registered factory together.*
+  Every registered factory is offered, readable or not; one whose state cannot be read has no
+  numbers and says why, in the words of the read layer.
+- **Split**: none, by worker, by model, by adapter. The whole range comes first, then one block per
+  group.
+  *The worker, model or adapter of the task’s last stage turn (a judge’s turn does not count); a task whose log records none is in the group “not recorded”.*
+
+Every number carries its definition on the card under it, and its value is a link to the task list
+filtered to exactly the tasks it counted (`#/tasks?ids=…`). A number the log does not report is
+shown as **not reported**, never as zero. A range in which nothing finished shows no numbers at
+all: it says so, says what to do, and says how many tasks have finished in that scope in all.
+
+The numbers, as the code computes them (`src/numbers/report.ts`; each line is the one the page
+shows under the number):
+
+| Number | Definition |
+| --- | --- |
+| Completed | Tasks whose last terminal event in the range set the status completed. |
+| Failed | Tasks whose last terminal event in the range set the status failed. |
+| Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
+| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. |
+| Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |
+| Tasks with no cost reported | Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike. |
+| Turns with no cost reported | Agent turns of the completed tasks in the range whose adapter reported no cost. |
+| Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
+| …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
+| …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
+| Kickbacks | edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed. |
+| Retries | task.retried events: a person made a failed task runnable again. |
+| Cancels | task.cancelled events: a person stopped a task. |
+| No intervention but a required gate answer | The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work. |
+| Time to completion, median | The middle time from task.created to the completing event, over the completed tasks in the range. |
+| Time to completion, 90th percentile | The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times. |
+| Stage visits above one | Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2. |
+| Rejected outputs | output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed. |
+| Failed checks | check.ran events with passed false, by check name. |
+| Permission denials | permission.decided events with the decision denied, by the command the agent asked to run (by the tool, when the request named no command). |
+
+Every number but the permission denials follows the split; the denials are always of the whole
+range. A fifth control is not needed for the stages, the checks and the commands: each of those
+is a short list, with one row per name and its count.
+
 **Task.** The header holds the full request, the status and what it means, the position in the
 blueprint, the workspace and branch, the base and head commit of each repository, duration,
 tokens, cost and rework. An open gate shows its answer commands right there.
@@ -205,8 +263,9 @@ row with its raw JSON. It is never dropped.
 
 ## The numbers
 
-All numbers come from pure functions over events in `src/numbers/` (tested on their own), so a
-later Numbers view can reuse them.
+All numbers come from pure functions over events in `src/numbers/` (tested on their own), the
+Numbers view's included: no view computes a number of its own. The ones the Numbers view shows are
+in its section above; these are the ones the other views show.
 
 | Number | Definition |
 | --- | --- |
@@ -281,15 +340,19 @@ node dist/ui/fixture/make-fixture-home.js /tmp/ofs-large --large   # plus 500 ta
 The folder must not exist or be empty. It holds three factories. Two of them have run: a task in
 each status (queued, running, at a gate, completed, failed, cancelled), three open gates (one of
 them on a task whose proof plan was approved, so it has an evidence sheet) and nine answered ones,
-a kickback, a failed check, a denied permission, a retry, a cancel, a turn with no reported cost,
+a kickback, a failed check, a result the runtime sent back because it did not match the stage's
+output schema, a denied permission, a retry, a cancel, a turn with no reported cost,
 scores of a validated and an unvalidated scorer, a benchmark run, a proof plan with evidence and a
 reviewer assignment, an event of an unknown type, one with a newer `schemaVersion`, and a reply
-holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`. The third,
+holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`, as well as a
+refused command holding the same markup. The third,
 `release-train`, is registered but never run: it is the blueprint the map view needs — a nested
 build scope, three loops back to an earlier stage, a gate a command opens (`x-ofs.openIf`),
 per-stage `maxVisits`, a permission rule of its own (`x-ofs.permissions`), and a worker that
-`extends` a shared component from the local registry in `components/` beside the factories. Human actions go through `runtime/human.ts` as a
-non-interactive operator, so the log carries what such an operator leaves. `fixture.json` maps each
+`extends` a shared component from the local registry in `components/` beside the factories. Human
+actions go through `runtime/human.ts`, nearly all as a non-interactive operator, so the log carries
+what such an operator leaves; one gate answer (the completed task's `ship`) is recorded as a
+person's at a terminal, so a reader can tell the two apart. `fixture.json` maps each
 role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
@@ -318,7 +381,11 @@ edges, that a stage is reached and opened with the keyboard only and shows its d
 permission rules and its recent visits, that the live counts match the tasks, that zoom and fit
 change the drawing and not the page, that each factory card and the navigation reach it, that a
 checkout whose folder is gone makes it say the machine cannot run the factory while the graph
-stays, and that a factory that does not load shows its diagnostics and no graph. axe-core runs on each view in light and dark and must
+stays, and that a factory that does not load shows its diagnostics and no graph. For the numbers:
+that the fixture's values appear, that each range, scope and split control can be reached and
+worked with the keyboard only and changes the numbers, that a number links to exactly the tasks
+behind it, that a range in which nothing finished says so instead of showing zeros, and that a
+command the log holds which carries `<script>` is shown as text. axe-core runs on each view in light and dark and must
 find no serious or critical violation; it is injected in a separate browser context that bypasses
 the CSP, so the other tests keep the strict policy.
 
@@ -343,8 +410,8 @@ The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web
    `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
    place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
    views, so nothing links to a view that does not exist. A `nav.count` (a function returning a
-   number) puts a badge beside the label, refreshed on every new event. The planned ones are
-   Numbers and Measure.
+   number) puts a badge beside the label, refreshed on every new event. The planned one is
+   Measure.
 3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
    inline handler: lint fails); SVG goes through `svg()` and `svgText()` from `svg.ts`, which allow
    no `style`, no `on…` and no `href` attribute. Every status shows its shape and label

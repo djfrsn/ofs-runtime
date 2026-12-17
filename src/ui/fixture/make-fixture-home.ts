@@ -17,14 +17,17 @@
  * a benchmark run; an event of an unknown type and one with a newer `schemaVersion`; a reply
  * holding markup; a proof plan with evidence and a review assignment; a task waiting at a gate
  * with an approved proof plan, so it has an evidence sheet; a task with a turn in flight (its
- * runner died mid-turn, so its log ends in a `turn.started` with no answer). The third factory (`release-train`)
+ * runner died mid-turn, so its log ends in a `turn.started` with no answer); a result the runtime
+ * sent back because it did not match the stage's output schema; a refused command holding markup.
+ * The third factory (`release-train`)
  * is registered but never run: it holds a nested scope, three loops, a gate a command opens and a
  * worker that extends a shared component, for the factory map. `--large` adds a fourth factory
  * with 500 tasks and one task with 5,000 events.
  *
- * Human actions go through `runtime/human.ts`, as a non-interactive operator does
- * (`interactive: false`), so the log carries what such an operator leaves. This module is not
- * part of the control room's server and is never imported by it.
+ * Human actions go through `runtime/human.ts`, nearly all as a non-interactive operator does
+ * (`interactive: false`), so the log carries what such an operator leaves; one gate answer is
+ * recorded as a person's at a terminal (`interactive: true`), so a reader can tell the two apart.
+ * This module is not part of the control room's server and is never imported by it.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
@@ -493,7 +496,10 @@ class Clock {
   }
 }
 
+/** How nearly every human action of the fixture is recorded: a script operator, never a person. */
 const NON_INTERACTIVE = { interactive: false } as const;
+/** One answer is recorded as typed by a person at a terminal, so the numbers can count the two apart. */
+const INTERACTIVE = { interactive: true } as const;
 
 export async function makeFixtureHome(dir: string, options: FixtureOptions = {}): Promise<FixtureManifest> {
   mkdirSync(dir, { recursive: true });
@@ -535,18 +541,28 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
     if (!gate) throw new Error(`task ${taskId} has no open gate`);
     return gate.id;
   };
-  const answer = async (taskId: string, choice: string, text?: string) => {
+  const answer = async (taskId: string, choice: string, text?: string, who: { interactive: boolean } = NON_INTERACTIVE) => {
     const gateId = openGateOf(taskId);
-    answerGate(runtime, gateId, { choice, ...(text !== undefined ? { text } : {}) }, NON_INTERACTIVE);
+    answerGate(runtime, gateId, { choice, ...(text !== undefined ? { text } : {}) }, who);
     await continueTask(runtime, taskId);
     return gateId;
   };
 
   try {
     // Day -6: a completed task (plan, implement, ship approved, report with no reported cost).
+    // Its first implement result leaves out the summary the stage's output schema requires, so
+    // the runtime sends it back (`output.rejected`) and takes the second attempt.
     clock.at(-6, 9);
-    tasks.completed = await start('storefront', 'Add a size guide to the product page\n\nShow a table of sizes under the size picker.');
-    gates.completedShip = await answer(tasks.completed, 'approve');
+    tasks.completed = await start('storefront', 'Add a size guide to the product page\n\nShow a table of sizes under the size picker.', true);
+    let summarised = false;
+    script.byTask.set(tasks.completed, (turn) => {
+      if (turn.meta.stage !== 'implement' || summarised) return undefined;
+      summarised = true;
+      return { ...reply.done({ note: 'Added the size table.' }, { files: { 'change.txt': 'ready\n' }, text: 'Added the size table under the size picker.' }), usage: COST(0.0218, 2600, 190) };
+    });
+    await continueTask(runtime, tasks.completed);
+    // The one answer of the fixture a person typed at a terminal; every other one is a script's.
+    gates.completedShip = await answer(tasks.completed, 'approve', undefined, INTERACTIVE);
 
     // Day -5: a kickback: a person rejects at ship, the work goes back to plan, then ships.
     clock.at(-5, 10);
@@ -563,7 +579,11 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
       turn.meta.stage === 'implement'
         ? {
             ...reply.done({ summary: 'Renamed the button.' }, { text: 'I could not run the build: the command was denied.' }),
-            toolCalls: [{ kind: 'execute', title: 'rm -rf build && npm run build', command: 'rm -rf build && npm run build', permission: 'denied' }],
+            toolCalls: [
+              { kind: 'execute', title: 'rm -rf build && npm run build', command: 'rm -rf build && npm run build', permission: 'denied' },
+              // A refused command that holds markup: every view shows it as text, never as markup.
+              { kind: 'execute', title: `echo "${MARKUP_SCRIPT}" > index.html`, command: `echo "${MARKUP_SCRIPT}" > index.html`, permission: 'denied' },
+            ],
             usage: COST(0.0391, 4100, 300),
           }
         : undefined,
