@@ -10,6 +10,9 @@ export interface NumbersEvent {
   time: string;
   taskId?: string;
   stage?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
   payload?: unknown;
 }
 
@@ -24,8 +27,38 @@ export const FACT_EVENT_TYPES: readonly string[] = [
   'task.retried',
   'stage.started',
   'visit.counted',
+  'turn.started',
   'turn.completed',
 ];
+
+/**
+ * A turn the runtime asked for and has not recorded the answer of: the task's **latest**
+ * `turn.started`, unless a `turn.completed` for the same session key came after it.
+ *
+ * Only the latest one can be running. A task's turns are asked one at a time — one runner holds
+ * the task's lease, and judge turns run only on a task that has completed or failed — so a
+ * `turn.started` that a later `turn.started` follows is a turn that died with its process, never
+ * one still in flight. Keeping such a start (one per session key, say) would show a turn that
+ * answers nothing as running for the rest of the task's life, which is exactly what this is
+ * meant to tell apart.
+ *
+ * It counts for nothing (not a turn, not a cost); it only says what is running now. A crash
+ * leaves one behind until the turn is asked again, so a reader must also check that a runtime
+ * process is alive.
+ */
+export interface OpenTurn {
+  /** `stage`, `edge`, `gate` or `judge`, as `turn.completed` names them. */
+  kind: string;
+  sessionKey: string;
+  attempt: number;
+  visit?: number;
+  /** Time of the `turn.started` event. */
+  startedAt: string;
+  stage?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+}
 
 export interface TaskFacts {
   taskId: string;
@@ -40,6 +73,8 @@ export interface TaskFacts {
   visits: Record<string, number>;
   /** Cost the agents reported, over every turn of the task (judge turns included). */
   cost: CostSum;
+  /** A turn asked whose answer the log does not hold yet; absent when no turn is in flight. */
+  openTurn?: OpenTurn;
   /** Time of the latest event folded. */
   lastEventAt?: string;
 }
@@ -88,8 +123,30 @@ export function foldTaskFacts(facts: TaskFacts, event: NumbersEvent): TaskFacts 
       if (event.stage !== undefined && typeof visit === 'number') facts.visits[event.stage] = Math.max(facts.visits[event.stage] ?? 0, visit);
       break;
     }
+    case 'turn.started': {
+      const sessionKey = field(event.payload, 'sessionKey');
+      const kind = field(event.payload, 'kind');
+      const attempt = field(event.payload, 'attempt');
+      const visit = field(event.payload, 'visit');
+      const open: OpenTurn = {
+        kind: typeof kind === 'string' ? kind : 'stage',
+        sessionKey: typeof sessionKey === 'string' ? sessionKey : '',
+        attempt: typeof attempt === 'number' ? attempt : 1,
+        startedAt: event.time,
+      };
+      if (typeof visit === 'number') open.visit = visit;
+      for (const key of ['stage', 'worker', 'adapter', 'model'] as const) {
+        if (event[key] !== undefined) open[key] = event[key];
+      }
+      // The latest announcement replaces any earlier one: an earlier turn without an answer is a
+      // turn that died, because a task's turns are asked one at a time (see `OpenTurn`).
+      facts.openTurn = open;
+      break;
+    }
     case 'turn.completed':
       addTurnCost(facts.cost, field(event.payload, 'usage'));
+      // The answer to the turn in flight: nothing is running on that conversation any more.
+      if (facts.openTurn !== undefined && facts.openTurn.sessionKey === field(event.payload, 'sessionKey')) delete facts.openTurn;
       break;
     default:
       break;

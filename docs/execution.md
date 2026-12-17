@@ -42,6 +42,12 @@ thing that takes time (an agent turn, a command, reading `HEAD`), then appends
 the step's events plus a `step.committed` checkpoint (status and new position)
 in one transaction. Nothing is awaited inside a transaction.
 
+A step that asks an agent for a turn first appends one event on its own,
+`turn.started`, so that a turn of twenty minutes is visible while it runs
+([`events.md`](events.md)). It is the only event written before its step ends,
+and it changes nothing: a turn that was started and never completed is asked
+again on resume, exactly as before.
+
 | Phase | What the step does |
 | --- | --- |
 | `edges` | Choose the next stage from the scope's `start` or a stage's `to` |

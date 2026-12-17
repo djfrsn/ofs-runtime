@@ -22,7 +22,12 @@ export interface TextLogOptions {
   deterministic?: boolean;
 }
 
-const RUNTIME_ONLY = new Set(['runner.started', 'runner.stopped', 'error', 'step.committed', 'visit.counted']);
+/**
+ * Bookkeeping, not work: left out of a deterministic trace. `turn.started` says a turn is in
+ * flight, which `turn.completed` then records; a crash leaves one of them without the other, so a
+ * trace that held it would differ between a run and the same run after a crash.
+ */
+const RUNTIME_ONLY = new Set(['runner.started', 'runner.stopped', 'error', 'step.committed', 'visit.counted', 'turn.started']);
 
 /** Human-readable rendering, one line per event, indented by scope depth. */
 export function renderLogText(events: readonly OfsEvent[], options: TextLogOptions = {}): string {
@@ -111,6 +116,10 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `session ${e.payload.sessionKey.replace(taskPrefix, '')} started${e.payload.replayed ? ' (replayed)' : ''}`;
     case 'session.resumed':
       return `session ${e.payload.sessionKey.replace(taskPrefix, '')} resumed`;
+    case 'turn.started': {
+      const about = e.payload.kind === 'stage' ? ` ${stage}` : '';
+      return `turn ${e.payload.kind}${about} started by ${worker}, attempt ${e.payload.attempt}${e.adapter ? ` (${e.adapter}/${e.model ?? '?'})` : ''}`;
+    }
     case 'turn.completed': {
       const about = e.payload.kind === 'gate' ? ` ${e.payload.gate ?? '?'}` : e.payload.kind === 'stage' ? ` ${stage}` : '';
       const after = e.payload.afterGate ? ` after gate ${e.payload.afterGate}` : '';

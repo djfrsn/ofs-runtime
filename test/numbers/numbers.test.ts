@@ -89,6 +89,60 @@ describe('numbers: unit', () => {
     expect(costOf(turns).usd).toBe(7);
   });
 
+  it('the turn in flight is the latest turn.started, unless its session key was answered after it', () => {
+    const started = (time: string, sessionKey: string, extra: Partial<NumbersEvent> = {}) =>
+      ev('turn.started', time, { stage: 'implement', worker: 'implementer', adapter: 'claude-code', model: 'm-1', ...extra, payload: { kind: 'stage', sessionKey, attempt: 1, visit: 2 } });
+    const completed = (time: string, sessionKey: string) => ev('turn.completed', time, { payload: { sessionKey, usage: { costUsd: 0.5 } } });
+
+    const running = taskFacts('t-1', [ev('task.created', '2026-03-01T10:00:00Z'), started('2026-03-01T10:00:05Z', 't-1:implementer')]);
+    expect(running.openTurn).toEqual({
+      kind: 'stage',
+      sessionKey: 't-1:implementer',
+      attempt: 1,
+      visit: 2,
+      startedAt: '2026-03-01T10:00:05Z',
+      stage: 'implement',
+      worker: 'implementer',
+      adapter: 'claude-code',
+      model: 'm-1',
+    });
+    // The answer clears it; the cost is the one number it touches, and only through turn.completed.
+    const answered = taskFacts('t-1', [ev('task.created', '2026-03-01T10:00:00Z'), started('2026-03-01T10:00:05Z', 't-1:implementer'), completed('2026-03-01T10:20:00Z', 't-1:implementer')]);
+    expect(answered.openTurn).toBeUndefined();
+    expect(answered.cost.reported).toBe(1);
+    // A turn that died (no answer) and the turn asked again: the latest announcement is the one.
+    const resumed = taskFacts('t-1', [
+      ev('task.created', '2026-03-01T10:00:00Z'),
+      started('2026-03-01T10:00:05Z', 't-1:implementer'),
+      started('2026-03-01T11:00:00Z', 't-1:implementer'),
+    ]);
+    expect(resumed.openTurn?.startedAt).toBe('2026-03-01T11:00:00Z');
+    expect(resumed.cost.reported + resumed.cost.notReported).toBe(0);
+    // A judge turn of another conversation does not clear a stage turn in flight.
+    const other = taskFacts('t-1', [ev('task.created', '2026-03-01T10:00:00Z'), started('2026-03-01T10:00:05Z', 't-1:implementer'), completed('2026-03-01T10:10:00Z', 't-1:score:x')]);
+    expect(other.openTurn?.sessionKey).toBe('t-1:implementer');
+    // A turn that died, then a turn of another conversation that answered (a retry on another
+    // worker): nothing is in flight. The dead one must not come back as "running" for ever — a
+    // task's turns are asked one at a time, so an older announcement is never one still running.
+    const elsewhere = taskFacts('t-1', [
+      ev('task.created', '2026-03-01T10:00:00Z'),
+      started('2026-03-01T10:00:05Z', 't-1:implementer'),
+      started('2026-03-01T11:00:00Z', 't-1:reviewer', { worker: 'reviewer' }),
+      completed('2026-03-01T11:05:00Z', 't-1:reviewer'),
+    ]);
+    expect(elsewhere.openTurn).toBeUndefined();
+    // ... and the turn asked after that one is in flight again.
+    const again = taskFacts('t-1', [
+      ev('task.created', '2026-03-01T10:00:00Z'),
+      started('2026-03-01T10:00:05Z', 't-1:implementer'),
+      started('2026-03-01T11:00:00Z', 't-1:reviewer', { worker: 'reviewer' }),
+      completed('2026-03-01T11:05:00Z', 't-1:reviewer'),
+      started('2026-03-01T11:06:00Z', 't-1:implementer'),
+    ]);
+    expect(again.openTurn?.sessionKey).toBe('t-1:implementer');
+    expect(again.openTurn?.startedAt).toBe('2026-03-01T11:06:00Z');
+  });
+
   it('counts by status name every status, zero included, and ignores unknown ones', () => {
     expect(countByStatus(['queued', 'failed', 'failed', 'nonsense'])).toEqual({ queued: 1, running: 0, waiting_gate: 0, completed: 0, failed: 2, cancelled: 0 });
   });

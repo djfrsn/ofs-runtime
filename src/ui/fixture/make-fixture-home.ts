@@ -16,7 +16,8 @@
  * retry; a cancel; a turn with no reported cost; scores of a validated and an unvalidated scorer;
  * a benchmark run; an event of an unknown type and one with a newer `schemaVersion`; a reply
  * holding markup; a proof plan with evidence and a review assignment; a task waiting at a gate
- * with an approved proof plan, so it has an evidence sheet. The third factory (`release-train`)
+ * with an approved proof plan, so it has an evidence sheet; a task with a turn in flight (its
+ * runner died mid-turn, so its log ends in a `turn.started` with no answer). The third factory (`release-train`)
  * is registered but never run: it holds a nested scope, three loops, a gate a command opens and a
  * worker that extends a shared component, for the factory map. `--large` adds a fourth factory
  * with 500 tasks and one task with 5,000 events.
@@ -622,7 +623,8 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
     tasks.docsWaiting = await start('docs-site', 'Fix the broken links in the API guide');
     gates.docsWaitingPlan = openGateOf(tasks.docsWaiting);
 
-    // Today: a task left running (its runner died mid-turn) and a queued one.
+    // Today: a task left running (its runner died mid-turn, so its implement turn is still in
+    // flight: a `turn.started` with no `turn.completed`), and a queued one.
     clock.at(0, 11);
     tasks.running = await start('storefront', 'Speed up the search results page', true);
     script.byTask.set(tasks.running, (turn) => (turn.meta.stage === 'implement' ? { crash: true } : undefined));

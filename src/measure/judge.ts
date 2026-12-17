@@ -75,6 +75,8 @@ export interface JudgeRequest {
   /** A scratch directory is created under this folder for the judge's working directory, then removed. */
   scratchDir: string;
   meta?: TurnRequest['meta'];
+  /** Called right before each judge turn is asked (`noteJudgeTurnStarted` writes `turn.started`). */
+  onTurnStarted?: (attempt: number) => void;
 }
 
 /** Runs the judge until it returns a valid label, or gives up after `maxAttempts` re-asks. */
@@ -86,6 +88,7 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
   try {
     let prompt = request.prompt;
     for (let attempt = 1; attempt <= request.maxAttempts + 1; attempt += 1) {
+      request.onTurnStarted?.(attempt);
       const result = await request.driver.runTurn({
         taskId: request.taskId,
         kind: 'judge',
@@ -112,6 +115,20 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
+}
+
+/**
+ * `turn.started` for each judge turn, appended on its own before the judge is asked, as the
+ * executor does for every other turn (docs/events.md): a judgement that is still running shows.
+ */
+export function noteJudgeTurnStarted(
+  store: Store,
+  input: { taskId: string; sessionKey: string; context: EventContext },
+): (attempt: number) => void {
+  return (attempt) => {
+    const started: PayloadMap['turn.started'] = { kind: 'judge', sessionKey: input.sessionKey, attempt };
+    store.append(input.taskId, [newEvent('turn.started', started)], input.context);
+  };
 }
 
 /**

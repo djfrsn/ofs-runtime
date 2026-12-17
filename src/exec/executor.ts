@@ -973,6 +973,10 @@ export class Executor {
     const replay = replayContext(earlier);
     if (replay !== undefined) request.replayContext = replay;
     if (rs.signal.aborted) throw rs.signal.reason;
+    // The only event written before its step ends, in its own transaction: without it a turn of
+    // twenty minutes leaves no trace until it returns. Information only (docs/events.md).
+    const started: PayloadMap['turn.started'] = defined({ kind, sessionKey, attempt: meta.attempt ?? 1, visit: meta.visit });
+    this.store.append(rs.task.id, [newEvent('turn.started', started)], context);
     const result = await this.driver.runTurn(request);
     if (rs.signal.aborted) throw rs.signal.reason;
 

@@ -169,7 +169,9 @@ Below is the **timeline**, grouped by stage visit (a stage entered twice has two
 second is marked *rework*). A rail on the left marks each event by kind:
 
 - Agent turns: worker, adapter, model, tokens and cost, and the first line of the reply. The full
-  prompt and reply unfold in place, loaded only when you open them, in pages for large ones.
+  prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
+  turn that was asked but has not answered yet shows as *Agent turn asked*, from its
+  `turn.started`.
 - Checks: the command, exit code and duration; the output on demand.
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
   the reason), commits (with paths), sessions, errors.
@@ -181,6 +183,18 @@ second is marked *rework*). A rail on the left marks each event by kind:
   person.
 - Proof plans, criteria and their evidence, the computed risk tier, the reviewer chosen, scores
   (always marked *unvalidated* unless the scorer's agreement with a person's labels validated it).
+
+**A turn in flight.** At the foot of the timeline stands the turn the runtime is waiting for: the
+task's latest `turn.started`, unless a `turn.completed` for the same session key came after it,
+and while the task is still `running`. Only the latest one can be running — a task's turns are
+asked one at a time — so an older announcement without an answer is a turn that died with its
+process, and showing it would be a lie. It reads *Turn running since `<time>`*, with the stage (or
+the decision), the attempt, and the worker, adapter and model the turn runs on. It goes away as
+soon as the turn completes or the task leaves `running`. When **no runtime process is alive** — the
+same fact the overview shows — it says *Turn started `<time>`; no runtime process is running it
+now* instead: the turn was announced and nothing is working on it, which is what a runner that
+died leaves behind. This changes nothing in the task list: its *In status* cell still says when
+the status last changed.
 
 Chips above the timeline show or hide each kind of event. Runtime bookkeeping (steps, runners,
 leases) is hidden at first. Each event has a link to itself and a **JSON** button that shows the
@@ -201,6 +215,7 @@ later Numbers view can reuse them.
 | Rework | For each stage, its visits above one, summed over the stages: a stage entered three times adds 2. |
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
 | Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
+| Turn in flight | The task's latest `turn.started`, unless a `turn.completed` for the same session key came after it. An older unanswered announcement is a turn that died, not one still running: a task's turns are asked one at a time. It counts for nothing (not a turn, not a cost): it only says what is running now, and only on a task whose status is `running`. |
 | Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
 | Tasks at a stage (map) | Tasks whose status is `queued`, `running` or `waiting_gate` and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
 | Entries into a stage (map) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |

@@ -8,7 +8,7 @@ import { cancelTask, rootRunId } from '../exec/interventions.js';
 import { shortId } from '../exec/ids.js';
 import type { GateRecord, Store, TaskRecord } from '../exec/store.js';
 import { clip } from './evidence.js';
-import { judgePrompt, judgeUsage, recordJudgement, runJudge } from './judge.js';
+import { judgePrompt, judgeUsage, noteJudgeTurnStarted, recordJudgement, runJudge } from './judge.js';
 import { providerError, recordNotRun, trialWork } from './no-work.js';
 import type { CheckResult, JudgeResult, TrialRecord, UsageTotals } from './report.js';
 import { judgeWorker, type ScorerLabel } from './scorers.js';
@@ -297,6 +297,7 @@ async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: strin
   ].join('\n');
   const worker = judgeWorker({ id: 'scorer:correctness', model, harnessType: ctx.harnessType });
   const sessionKey = `${taskId}:correctness:${shortId('j')}`;
+  const context = { runId: `${taskId}/judge`, worker: worker.id, adapter: worker.harness.type, model };
   let outcome;
   try {
     outcome = await runJudge({
@@ -308,6 +309,7 @@ async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: strin
       labels: CORRECTNESS_LABELS.map((l) => l.value),
       maxAttempts: 2,
       scratchDir: join(ctx.store.paths.dir, 'judge'),
+      onTurnStarted: noteJudgeTurnStarted(ctx.store, { taskId, sessionKey, context }),
     });
   } catch (error) {
     out.notRun = `judge error: ${(error as Error).message}`;
@@ -315,7 +317,6 @@ async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: strin
     return out;
   }
   out.usage = judgeUsage(outcome);
-  const context = { runId: `${taskId}/judge`, worker: worker.id, adapter: worker.harness.type, model };
   const id = { scorer: 'correctness (built-in)', slug: 'correctness' };
   if (!outcome.ok) {
     recordJudgement(ctx.store, { taskId, sessionKey, context, id, target: { kind: 'task' }, outcome });

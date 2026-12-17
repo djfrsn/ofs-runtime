@@ -27,9 +27,13 @@ const PLAN: JsonObject = {
   ],
 };
 
-/** Everything that must survive a crash: runner bookkeeping, error records, commit SHAs and durations aside. */
+/**
+ * Everything that must survive a crash: runner bookkeeping, error records, commit SHAs and
+ * durations aside. `turn.started` is left out with them: a crash mid-turn leaves one without its
+ * `turn.completed`, and the turn is asked again, which writes a second one.
+ */
 function comparable(events: OfsEvent[]): string {
-  const kept = normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error')).map((e) => {
+  const kept = normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error' && e.type !== 'turn.started')).map((e) => {
     const { n: _n, ...rest } = e as { n: number };
     return rest;
   });

@@ -1196,6 +1196,28 @@ th.c-num {
   gap: 14px;
 }
 
+/* The turn in flight, below the last group: a long turn says so while it runs. */
+.turn-live:empty {
+  display: none;
+}
+
+.turn-live-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius);
+  background: var(--accent-tint);
+}
+
+.turn-live-row.is-stale {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
 .group {
   background: var(--surface);
   border: 1px solid var(--border);

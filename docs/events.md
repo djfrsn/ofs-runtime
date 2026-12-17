@@ -15,7 +15,10 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
   position, visit counters, gates (open and answered) and accepted outputs from
   its events alone. Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
-  `step.committed` checkpoint together, or nothing.
+  `step.committed` checkpoint together, or nothing. The one exception is
+  `turn.started`, appended on its own before the turn the step waits for (see
+  below); the step's own events, `turn.completed` among them, still come
+  together at its end.
 - **No secrets.** The runtime never writes environment values or credentials.
   Check output and agent text are kept as produced: a command or agent that
   prints a secret puts it in a blob, and possibly in the event's excerpt.
@@ -104,11 +107,31 @@ back.
 | --- | --- | --- |
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
+| `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?` | right before the runtime asks an agent for a turn |
 | `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` (`inputTokens`, `outputTokens`, `costUsd`), `stopReason?` | an agent turn returned |
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`) | one per tool call in the turn result that carried a permission answer |
 | `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
+
+`turn.started` is **the one event written before its step ends**, in a
+transaction of its own. Every other event of a step is written when the step
+ends, which is right for its result but leaves a turn of twenty minutes
+invisible: nothing in the log, the timeline or the live stream would say whether
+the task is working or stuck, or on which worker, adapter and model. Its
+envelope carries the `worker`, `adapter` and `model` the turn runs on as far as
+the runtime knows them before the turn (`turn.completed` may carry a model the
+adapter reported instead), and it uses no name `turn.completed` does not.
+
+It is **information only**. Replay, resume after a crash, the visit and attempt
+counters, the cost totals and every reader of `turn.completed` behave exactly
+the same whether it is there or not; `rebuildTaskState` ignores it, and a log
+written before it existed loads and replays unchanged. A turn that was started
+and never completed (the process died) is simply asked again on resume, which
+writes a second `turn.started`: nothing counts the first one as a turn. For the
+same reason `renderTrace` leaves it out, with the other bookkeeping: a trace
+that held it would differ between a run and the same run after a crash.
+`ofs log` shows it.
 
 ### Gates
 
@@ -128,6 +151,7 @@ Written after a task's run, into that task's log. They never change the task's s
 
 | Type | Payload | When |
 | --- | --- | --- |
+| `turn.started` with `kind: judge` | as above | right before a judge turn is asked, on its own, as for every other turn |
 | `turn.completed` with `kind: judge` | as above (`sessionKey` is unique per judgement) | a judge turn returned. Envelope: `worker` is `scorer:<slug>` (or `scorer:correctness`), `runId` is `<task>/score` (or `<task>/judge` in a benchmark trial) |
 | `score.rejected` | `scorer` (name), `slug`, `target` (`{ kind: worker / stage / task, name? }`), `attempt`, `reason` | the judge gave no `ofs-result` block or a label the scorer does not define; it is asked again |
 | `score.recorded` | `scorer`, `slug`, `target`, `label`, `score`, `passingScore`, `passed`, `reason`, `validated`, `rubricDigest`, `attempts` | a verdict. `validated` is false until the scorer has an agreement record for this `rubricDigest` that meets its thresholds. The built-in benchmark judge uses slug `correctness` and digest `built-in` |

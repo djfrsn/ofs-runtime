@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rootRunId } from '../../src/exec/ids.js';
 import { Store } from '../../src/exec/store.js';
+import { MachineState } from '../../src/runtime/machine.js';
 import { ReadHome } from '../../src/runtime/read.js';
 import { FIXTURE_NOW, makeFixtureHome, MARKUP_IMAGE, MARKUP_SCRIPT } from '../../src/ui/fixture/make-fixture-home.js';
 import { startUiServer } from '../../src/ui/server/server.js';
@@ -145,6 +146,37 @@ describe('views show the fixture', () => {
       expect(text).toMatch(/denied/i);
       expect(text).toContain('rm -rf build && npm run build');
       expect(text).toMatch(/Check change-file failed/);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a turn in flight: the timeline says it was started and nothing runs it, and "running" while a runtime process is alive', async () => {
+    const w = await watchedPage(s);
+    try {
+      // The fixture's running task died mid-turn: its implement turn was announced, never answered.
+      await open(w, `#/task/${t('running')}`, 'Agent turn asked');
+      let text = await mainText(w);
+      expect(text).toMatch(/Turn started 2026-03-08 11:\d\d:\d\d \([^)]+ ago\); no runtime process is running it now/);
+      expect(text).toContain('stage implement · attempt 1 · implementer');
+      expect(text).not.toContain('Turn running');
+      // The same log while an `ofs start` process holds the lock: the turn is running.
+      const machine = MachineState.open(s.env, { now: () => FIXTURE_NOW });
+      const lock = machine.acquireRuntimeLock();
+      try {
+        await w.page.reload();
+        await w.page.getByText(/Turn running since/).waitFor({ timeout: 10_000 });
+        text = await mainText(w);
+        expect(text).toMatch(/Turn running since 2026-03-08 11:\d\d:\d\d \([^)]+ ago\)/);
+        expect(text).not.toContain('no runtime process is running it now');
+      } finally {
+        lock.held?.release();
+        machine.close();
+      }
+      // A task whose turns were all answered shows no note at all.
+      await open(w, `#/task/${t('completed')}`, 'Task completed');
+      expect(await mainText(w)).not.toMatch(/Turn (running|started) /);
       await expectClean(w);
     } finally {
       await w.context.close();

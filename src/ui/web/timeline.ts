@@ -4,9 +4,9 @@
  * `schemaVersion`, are shown as a generic row with their raw JSON, never dropped.
  */
 import { enc, getJson, getText } from './api.js';
-import type { EventView, TextRefView } from './api-types.js';
+import type { EventView, TextRefView, TurnInProgressView } from './api-types.js';
 import { h, type Child } from './dom.js';
-import { actor, clock, duration, money, plural, shortSha, stamp, tokens } from './format.js';
+import { actor, age, clock, duration, money, plural, shortSha, stamp, tokens } from './format.js';
 import { icon, type IconName } from './icons.js';
 import { command, whoBadge } from './widgets.js';
 
@@ -34,6 +34,7 @@ export const KINDS: Array<{ kind: Kind; label: string; icon: IconName; hidden?: 
 ];
 
 const KIND_OF: Record<string, Kind> = {
+  'turn.started': 'turn',
   'turn.completed': 'turn',
   'check.ran': 'check',
   'bench.check.ran': 'check',
@@ -129,7 +130,8 @@ export class Grouper {
   add(e: EventView): { group: Group; created: boolean } {
     let created = false;
     let group = this.current();
-    const scoring = e.type.startsWith('score.') || (e.type === 'turn.completed' && obj(e.payload).kind === 'judge');
+    const scoring =
+      e.type.startsWith('score.') || ((e.type === 'turn.started' || e.type === 'turn.completed') && obj(e.payload).kind === 'judge');
     if (e.type === 'stage.started') {
       const p = obj(e.payload);
       group = { key: `g${this.groups.length}`, kind: 'stage', events: [] };
@@ -241,6 +243,40 @@ function usageText(p: P): Child {
   return parts.flatMap((x, i) => (i === 0 ? [x] : [' · ', x]));
 }
 
+/** What a turn is about: the gate it decides, the edge it picks, the judgement, or its stage. */
+function turnAbout(kind: string, p: P, stage: string | undefined): string {
+  if (kind === 'gate') return `decides gate ${str(p.gate) ?? '?'}`;
+  if (kind === 'edge') return 'picks an edge';
+  if (kind === 'judge') return 'judges';
+  return `stage ${stage ?? '?'}`;
+}
+
+/** The worker, adapter and model of a turn, as the envelope records them. */
+function turnWho(e: EventView): string {
+  return [e.worker ?? '?', e.adapter && e.model ? `${e.adapter} / ${e.model}` : (e.model ?? e.adapter ?? null)].filter(Boolean).join(' · ');
+}
+
+/**
+ * The turn in flight, at the foot of the timeline: "Turn running since <time>" with the worker,
+ * adapter and model. When no runtime process is alive it says the turn was started and nothing
+ * runs it now, never that it is running (docs/ui.md).
+ */
+export function runningTurnNote(turn: TurnInProgressView, now: string): HTMLElement {
+  const what =
+    turn.kind === 'gate' ? 'a gate decision' : turn.kind === 'edge' ? 'an edge choice' : turn.kind === 'judge' ? 'a judgement' : `stage ${turn.stage ?? '?'}`;
+  const who = [turn.worker, turn.adapter && turn.model ? `${turn.adapter} / ${turn.model}` : (turn.model ?? turn.adapter)].filter(Boolean).join(' · ');
+  const when = `${stamp(turn.startedAt)} (${age(turn.startedAt, now)} ago)`;
+  return h(
+    'p',
+    { class: `turn-live-row${turn.runtimeAlive ? '' : ' is-stale'}`, role: 'status' },
+    icon('turn', 13),
+    turn.runtimeAlive
+      ? h('span', {}, h('strong', {}, 'Turn running'), ` since ${when}`)
+      : h('span', {}, h('strong', {}, 'Turn started'), ` ${when}; no runtime process is running it now`),
+    h('span', { class: 'muted small' }, ` · ${what} · attempt ${turn.attempt} · ${who}`),
+  );
+}
+
 function edgeOptions(p: P): HTMLElement {
   const choice = num(p.choice);
   const to = str(p.to);
@@ -300,14 +336,19 @@ function body(ctx: TimelineContext, e: EventView): Child[] {
       const title = e.type === 'gate.answered' ? `Gate ${str(p.gate) ?? '?'} answered` : `Answer to gate ${str(p.gate) ?? '?'} refused (${str(p.reason) ?? '?'})`;
       return personCard(title, p, words);
     }
+    case 'turn.started':
+      return [
+        t(`Agent turn asked · ${turnAbout(str(p.kind) ?? 'stage', p, e.stage)}`, h('span', { class: 'muted' }, ` · attempt ${num(p.attempt) ?? '?'}`)),
+        h('p', { class: 'meta small' }, turnWho(e), h('span', { class: 'muted' }, ' · the reply is logged when the turn returns')),
+      ];
     case 'turn.completed': {
       const kind = str(p.kind) ?? 'stage';
-      const about = kind === 'gate' ? `decides gate ${str(p.gate) ?? '?'}` : kind === 'edge' ? 'picks an edge' : kind === 'judge' ? 'judges' : `stage ${e.stage ?? '?'}`;
+      const about = turnAbout(kind, p, e.stage);
       const reply = isRef(p.reply) ? p.reply : undefined;
       const promptRef = isRef(p.prompt) ? p.prompt : undefined;
       return [
         t(`Agent turn · ${about}`, h('span', { class: 'muted' }, ` · attempt ${num(p.attempt) ?? '?'}`), str(p.afterGate) ? h('span', { class: 'muted' }, ` · after gate ${str(p.afterGate)}`) : null),
-        h('p', { class: 'meta small' }, [e.worker ?? '?', e.adapter && e.model ? `${e.adapter} / ${e.model}` : e.model ?? e.adapter ?? null, plural(num(p.toolCalls) ?? 0, 'tool call')].filter(Boolean).join(' · '), ' · ', usageText(p)),
+        h('p', { class: 'meta small' }, [turnWho(e), plural(num(p.toolCalls) ?? 0, 'tool call')].join(' · '), ' · ', usageText(p)),
         reply && reply.preview ? h('p', { class: 'preview' }, reply.preview) : null,
         h('div', { class: 'lazy-row' }, lazyText(ctx, e, 'payload.prompt', 'prompt', promptRef), lazyText(ctx, e, 'payload.reply', 'reply', reply)),
       ];

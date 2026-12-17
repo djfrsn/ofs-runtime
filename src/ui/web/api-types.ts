@@ -191,6 +191,25 @@ export interface RepositoryView {
   headCommit?: string;
 }
 
+/**
+ * A turn the runtime asked for and whose answer the log does not hold yet: a `turn.started` with
+ * no `turn.completed` after it for the same session key, on a task that is still `running`.
+ */
+export interface TurnInProgressView {
+  /** `stage`, `edge`, `gate` or `judge`. */
+  kind: string;
+  sessionKey: string;
+  attempt: number;
+  visit?: number;
+  stage?: string;
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  startedAt: string;
+  /** False when no `ofs start` process is alive: the turn was started, but nothing runs it now. */
+  runtimeAlive: boolean;
+}
+
 export interface TaskDetailView extends TaskRowView {
   request: string;
   failureReason?: string;
@@ -202,6 +221,8 @@ export interface TaskDetailView extends TaskRowView {
   visits: Record<string, number>;
   openGates: GateView[];
   eventCount: number;
+  /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
+  turnInProgress?: TurnInProgressView;
 }
 
 export interface TaskResponse {

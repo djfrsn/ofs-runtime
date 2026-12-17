@@ -28,6 +28,7 @@ function sequence(events: OfsEvent[]): string[] {
       'edge.rejected': ['from', 'attempt'],
       'stage.started': ['visit', 'mode'],
       'visit.counted': ['visit'],
+      'turn.started': ['kind', 'attempt'],
       'turn.completed': ['kind', 'attempt', 'gate', 'afterGate'],
       'output.rejected': ['attempt'],
       'output.accepted': ['attempt'],

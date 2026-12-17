@@ -52,12 +52,21 @@ interface Scenario {
   afterTurn?: number;
 }
 
-/** What must survive a crash: everything except runner bookkeeping and error records. */
+/**
+ * What must survive a crash: everything except runner bookkeeping, error records and
+ * `turn.started`. A crash mid-turn leaves a `turn.started` without its `turn.completed`; the turn
+ * is asked again and writes a second one, which `startedTurns` counts.
+ */
 function comparable(events: OfsEvent[]): unknown[] {
-  return normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error')).map((e) => {
+  return normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error' && e.type !== 'turn.started')).map((e) => {
     const { n: _n, ...rest } = e as { n: number };
     return rest;
   });
+}
+
+/** Turns the runtime asked for, completed or not. */
+function startedTurns(events: OfsEvent[]): number {
+  return events.filter((e) => e.type === 'turn.started').length;
 }
 
 async function runScenario(name: string, crash: Scenario) {
@@ -125,6 +134,8 @@ describe('crash at every step', () => {
     const totalSteps = baseline.steps;
     const totalCalls = baseline.calls;
     expect(totalSteps).toBeGreaterThan(30);
+    // One `turn.started` per turn asked, and a `turn.completed` for each of them.
+    expect(startedTurns(baseline.events)).toBe(totalCalls);
 
     for (let n = 1; n <= totalSteps; n += 1) {
       const run = await runScenario(`after-step-${n}`, { afterStep: n });
@@ -146,6 +157,8 @@ describe('crash at every step', () => {
       expect(run.calls, `crash in turn ${k}`).toBe(totalCalls + 1);
       expect(comparable(run.events), `crash in turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash in turn ${k}`).toEqual(run.stored);
+      // The turn that died was announced, and announced again when it was asked again.
+      expect(startedTurns(run.events), `crash in turn ${k}`).toBe(totalCalls + 1);
     }
 
     for (let k = 1; k <= totalCalls; k += 1) {
@@ -155,6 +168,7 @@ describe('crash at every step', () => {
       expect(run.calls, `crash after turn ${k}`).toBe(totalCalls + 1);
       expect(comparable(run.events), `crash after turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash after turn ${k}`).toEqual(run.stored);
+      expect(startedTurns(run.events), `crash after turn ${k}`).toBe(totalCalls + 1);
     }
   }, 120_000);
 });

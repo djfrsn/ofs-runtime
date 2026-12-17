@@ -4,11 +4,11 @@
  * grouped by stage visit, filterable by kind, loaded page by page and rendered incrementally.
  */
 import { enc, getJson } from '../api.js';
-import type { EventsPageResponse, EventView, TaskDetailView, TaskResponse } from '../api-types.js';
+import type { EventsPageResponse, EventView, TaskDetailView, TaskResponse, TurnInProgressView } from '../api-types.js';
 import { h, keepFocus, later, replace } from '../dom.js';
 import { age, clock, costText, duration, plural, shortSha, stamp, tokens } from '../format.js';
 import { icon } from '../icons.js';
-import { eventItem, Grouper, KINDS, kindOf, type Group, type Kind, type TimelineContext } from '../timeline.js';
+import { eventItem, Grouper, KINDS, kindOf, runningTurnNote, type Group, type Kind, type TimelineContext } from '../timeline.js';
 import { route, type View, type ViewContext } from '../view.js';
 import { errorBox, kv, statusBadge } from '../widgets.js';
 import { gateCard } from './overview.js';
@@ -74,6 +74,8 @@ function groupHead(group: Group): HTMLElement {
 class Timeline {
   readonly root: HTMLElement;
   private readonly list: HTMLElement;
+  /** The foot of the timeline: the turn in flight, when there is one. */
+  private readonly live: HTMLElement;
   private readonly grouper = new Grouper();
   private readonly groupEls = new Map<string, { section: HTMLElement; items: HTMLElement; span: HTMLElement; count: number }>();
   private readonly counts = new Map<Kind, number>();
@@ -97,7 +99,13 @@ class Timeline {
       chips.appendChild(chip);
       if (k.hidden) this.list.classList.add(`hide-${k.kind}`);
     }
-    this.root = h('section', { class: 'timeline', 'aria-labelledby': 'timeline-title' }, h('div', { class: 'timeline-head' }, h('h2', { id: 'timeline-title', class: 'section-title' }, 'Timeline'), chips), this.list);
+    this.live = h('div', { class: 'turn-live' });
+    this.root = h('section', { class: 'timeline', 'aria-labelledby': 'timeline-title' }, h('div', { class: 'timeline-head' }, h('h2', { id: 'timeline-title', class: 'section-title' }, 'Timeline'), chips), this.list, this.live);
+  }
+
+  /** Shows or clears the note about the turn in flight (nothing when the task has none). */
+  setRunningTurn(turn: TurnInProgressView | undefined, now: string): void {
+    replace(this.live, turn ? runningTurnNote(turn, now) : null);
   }
 
   toggle(kind: Kind, on?: boolean): void {
@@ -207,6 +215,7 @@ export const taskView: View = {
     const gates = h('div', { class: 'task-gates' }, data.task.openGates.map((g) => gateCard(g, data.now)));
     const progress = h('p', { class: 'muted small', role: 'status' }, `Loading ${plural(data.task.eventCount, 'event')}…`);
     replace(ctx.main, head, gates, timeline.root, progress);
+    timeline.setRunningTurn(data.task.turnInProgress, data.now);
 
     let found = target === undefined;
     timeline.onDrained = () => {
@@ -244,6 +253,7 @@ export const taskView: View = {
           keepFocus(() => {
             replace(head, header(next.task, next.now));
             replace(gates, next.task.openGates.map((g) => gateCard(g, next.now)));
+            timeline.setRunningTurn(next.task.turnInProgress, next.now);
           });
           timeline.add(page.events);
         } catch {

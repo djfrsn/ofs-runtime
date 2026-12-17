@@ -32,7 +32,7 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
-const tasks = () => fixture.manifest.tasks as Record<string, string> & Record<"queued" | "waiting" | "failed" | "kickback" | "completed", string>;
+const tasks = () => fixture.manifest.tasks as Record<string, string> & Record<"queued" | "waiting" | "failed" | "kickback" | "completed" | "running", string>;
 const gates = () => fixture.manifest.gates as Record<string, string>;
 
 describe('routes', () => {
@@ -98,6 +98,29 @@ describe('routes', () => {
     expect((await http(port, `/api/task/${id}/event/${tasks().failed}`)).status).toBe(400);
     expect((await http(port, `/api/task/t-zzzzzz`)).status).toBe(404);
     expect((await http(port, `/api/task/not-a-task`)).status).toBe(400);
+  });
+
+  it('task: the turn in flight, while the task runs and nothing runs it; the task list is unchanged', async () => {
+    // The fixture's running task died mid-turn: a `turn.started` with no answer after it.
+    const running = await json<TaskResponse>(port, `/api/task/${tasks().running}`);
+    expect(running.task.status).toBe('running');
+    const turn = running.task.turnInProgress;
+    expect(turn).toMatchObject({ kind: 'stage', stage: 'implement', worker: 'implementer', attempt: 1, visit: 1 });
+    expect(turn?.sessionKey).toBe(`${tasks().running}:implementer`);
+    expect(typeof turn?.adapter).toBe('string');
+    expect(typeof turn?.model).toBe('string');
+    // No `ofs start` process holds the lock on the fixture home: it was started, nothing runs it.
+    expect(turn?.runtimeAlive).toBe(false);
+    expect(Date.parse(turn?.startedAt ?? '')).toBeLessThanOrEqual(Date.parse(running.now));
+    // A task whose turns all answered, and one that never ran, have none.
+    expect((await json<TaskResponse>(port, `/api/task/${tasks().waiting}`)).task.turnInProgress).toBeUndefined();
+    expect((await json<TaskResponse>(port, `/api/task/${tasks().completed}`)).task.turnInProgress).toBeUndefined();
+    expect((await json<TaskResponse>(port, `/api/task/${tasks().queued}`)).task.turnInProgress).toBeUndefined();
+    // The task list says nothing about it: its "In status" cell is the status change, as before.
+    const list = await json<TasksResponse>(port, '/api/tasks');
+    const row = list.tasks.find((t) => t.id === tasks().running);
+    expect(row).not.toHaveProperty('turnInProgress');
+    expect(row?.statusSince).toBe(running.task.statusSince);
   });
 
   it('shows an unknown event type and a newer schemaVersion as they are, never drops them', async () => {

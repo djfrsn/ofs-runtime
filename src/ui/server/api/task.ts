@@ -4,11 +4,11 @@
  * stored, for the raw view), `/api/task/<id>/text/<event-id>?path=&offset=&limit=` (the full text
  * of one `TextRef` of an event, paged).
  */
-import { reworkCount } from '../../../numbers/index.js';
+import { reworkCount, type OpenTurn } from '../../../numbers/index.js';
 import { TERMINAL_STATUSES, type TaskStatus as StoreStatus } from '../../../exec/store.js';
 import { getTask, readTaskEventsPage } from '../../../runtime/read.js';
 import { locateTask, LookupError } from '../../../runtime/records.js';
-import type { EventsPageResponse, TaskDetailView, TaskResponse } from '../../web/api-types.js';
+import type { EventsPageResponse, TaskDetailView, TaskResponse, TurnInProgressView } from '../../web/api-types.js';
 import type { UiContext } from '../context.js';
 import { HttpError, intParam } from '../http.js';
 import type { Route } from '../routes.js';
@@ -59,7 +59,32 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     rework: reworkCount(facts),
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
+  const inFlight = turnInProgress(ctx, task.status, facts.openTurn);
+  if (inFlight !== undefined) view.turnInProgress = inFlight;
   return { now: ctx.nowIso(), task: view };
+}
+
+/**
+ * The turn a person can see running: the task's latest `turn.started` with no answer yet
+ * (`OpenTurn`), while the task is still `running`. A task that left `running`, or whose turn
+ * completed, has none. When no runtime process is alive the turn was started and nothing runs it
+ * now (docs/ui.md).
+ */
+function turnInProgress(ctx: UiContext, status: string, open: OpenTurn | undefined): TurnInProgressView | undefined {
+  if (open === undefined || status !== 'running') return undefined;
+  const view: TurnInProgressView = {
+    kind: open.kind,
+    sessionKey: open.sessionKey,
+    attempt: open.attempt,
+    startedAt: open.startedAt,
+    runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
+  };
+  if (open.visit !== undefined) view.visit = open.visit;
+  if (open.stage !== undefined) view.stage = open.stage;
+  if (open.worker !== undefined) view.worker = open.worker;
+  if (open.adapter !== undefined) view.adapter = open.adapter;
+  if (open.model !== undefined) view.model = open.model;
+  return view;
 }
 
 export function eventsPage(ctx: UiContext, taskId: string, url: URL): EventsPageResponse {

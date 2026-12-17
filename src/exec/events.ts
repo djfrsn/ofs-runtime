@@ -121,6 +121,13 @@ export interface PayloadMap {
   // --- agent turns -------------------------------------------------------------
   'session.started': { sessionKey: string; sessionId: string | null; replayed: boolean };
   'session.resumed': { sessionKey: string; sessionId: string | null };
+  /**
+   * The one event written before its step ends: appended in its own transaction right before the
+   * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
+   * worker, adapter and model are the envelope's, as in `turn.completed`. Information only:
+   * nothing counts it, and a turn that was started and never completed is simply asked again.
+   */
+  'turn.started': { kind: TurnKind; sessionKey: string; attempt: number; visit?: number };
   'turn.completed': {
     kind: TurnKind;
     sessionKey: string;

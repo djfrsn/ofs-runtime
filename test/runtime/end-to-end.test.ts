@@ -93,7 +93,15 @@ describe('eval (a): one factory driving a repository elsewhere', () => {
     // The log has the whole story.
     const log = await cli(['log', taskId], opts);
     expect(log.code).toBe(0);
-    for (const line of ['task created: "Add a change file"', 'check change-file: passed', 'gate ship opened', 'gate ship answered by human via cli: choice "approve"', 'task completed']) {
+    for (const line of [
+      'task created: "Add a change file"',
+      // Every turn says when it was asked, before its step ended, and what it runs on.
+      'turn stage implement started by implementer',
+      'check change-file: passed',
+      'gate ship opened',
+      'gate ship answered by human via cli: choice "approve"',
+      'task completed',
+    ]) {
       expect(log.out).toContain(line);
     }
     const jsonl = (await cli(['log', taskId, '--json'], opts)).out.trim().split('\n').map((l) => JSON.parse(l) as { type: string });

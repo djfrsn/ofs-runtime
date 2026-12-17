@@ -6,7 +6,7 @@ import type { Store } from '../exec/store.js';
 import { DEFAULT_HARNESS_TYPE } from '../resolve/effective.js';
 import { scorerValidation, type ValidationStatus } from './agreement.js';
 import { buildEvidence, targetApplies } from './evidence.js';
-import { judgePrompt, recordJudgement, runJudge } from './judge.js';
+import { judgePrompt, noteJudgeTurnStarted, recordJudgement, runJudge } from './judge.js';
 import { effectiveScorers, findScorer, isSampled, judgeWorker, labelScore, MeasureError, type EffectiveScorer } from './scorers.js';
 
 /** Scoring a finished task with the factory's scorers (SPEC §5.7). */
@@ -125,6 +125,7 @@ async function judgeTarget(input: {
   });
   const sessionKey = `${taskId}:score:${scorer.slug}:${target.name ?? 'task'}:${shortId('j')}`;
   const evidence = buildEvidence({ factory: options.factory, store, task, target });
+  const context = { runId: `${taskId}/score`, worker: worker.id, adapter: worker.harness.type, model: worker.harness.model };
   const outcome = await runJudge({
     driver: options.driver,
     worker,
@@ -134,8 +135,8 @@ async function judgeTarget(input: {
     labels: scorer.labels.map((l) => l.value),
     maxAttempts: scorer.maxAttempts,
     scratchDir: join(store.paths.dir, 'judge'),
+    onTurnStarted: noteJudgeTurnStarted(store, { taskId, sessionKey, context }),
   });
-  const context = { runId: `${taskId}/score`, worker: worker.id, adapter: worker.harness.type, model: worker.harness.model };
   const id = { scorer: scorer.name, slug: scorer.slug };
   if (!outcome.ok) {
     recordJudgement(store, { taskId, sessionKey, context, id, target, outcome });
