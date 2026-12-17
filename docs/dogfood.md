@@ -130,6 +130,7 @@ or expensive.
 | Reading which model ran which visit of a task, and what each visit cost, needed `ofs log --json` | the task page has a stage summary: one row for each visit with the worker, the model, the checks and the cost (`t-kx383j`) |
 | The task list had no finish time; rework had three counts that looked like one; "all" printed 1970-01-01; an empty range said nothing | a Finished column; one stated definition of rework; "all time" with the first and last dates; an empty range offers the next wider one (`t-kx383j`) |
 | The browser tests wrote their fixture to one fixed folder under `/tmp`: a stale folder broke the next run and two runs could not go at once | each run makes and removes its own folder (`t-kx383j`) |
+| `main` had a red CI run for 93 minutes. With the eighth view in the header, the overview scrolled sideways by 19 px at 760 px wide on CI's Chromium; the same test passed on the local Chrome, and the foreman pushed the merge (`665af26`) without reading CI | the fix task made the header's links icon-only at that width, for another reason, and CI is green again. Nobody saw the red run until CI was read before the tag: neither the factory nor the control room knows about CI |
 | A failure said "gave up after 3 attempts (maxAttempts 2)" | the stage had not run more than its limit: the limit counts re-asks. The message now says both numbers in their own words (`t-kx383j`) |
 
 ### Open
