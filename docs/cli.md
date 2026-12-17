@@ -87,6 +87,34 @@ adapter that no factory uses is a warning), that each registered factory is stil
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 It sends no prompt to any model. Exit 1 when a check fails.
 
+### `ofs models <adapter> [--json]`
+
+The models that adapter's agent offers **on this machine**, with the one it uses by default.
+Model ids differ per account and change over time, so this answers which ids a worker's
+`model` (or `workerDefaults.model`) may use before a run finds out the hard way.
+
+It starts the agent over ACP exactly as a run does: the same environment handling (the
+adapter's `stripEnv` and `env`), and no credential of its own — the runtime signs nobody in.
+It opens one session in an empty temporary directory, reads the model options the agent
+reports for that session, and closes the session and the process again. It sends no prompt,
+so it spends nothing, and the temporary directory is removed.
+
+The shape of the output (which ids an agent offers depends on the agent and the account, so
+this is an example, not a list of ids to copy):
+
+```console
+$ ofs models <adapter>
+adapter <adapter>: 2 models (option `model`)
+  fast-model     Fast model     (default)
+  careful-model  Careful model
+use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+```
+
+An agent that reports no model list says so and exits 0 (for such an adapter the model is
+whatever the agent itself is configured with, unless the adapter passes it in an environment
+variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
+not installed, is not signed in, or stops with an error — each naming what to do about it.
+
 ### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each

@@ -1,0 +1,103 @@
+/**
+ * `ofs models <adapter>`: the model list an adapter's agent reports, through the scripted ACP
+ * agent of `test/harness/fixtures/mock-agent.ts`. No real agent and no model are involved.
+ */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { defaultConfig, writeConfig, type MachineConfig } from '../../src/registry/config.js';
+import { MOCK_AGENT } from '../harness/helpers.js';
+import { cli, useTemp } from './helpers.js';
+
+const temp = useTemp();
+
+/** A machine config whose adapters are all the mock agent, each with its own behaviour. */
+function home(stateDir: string): string {
+  const dir = temp('home');
+  const mock = (env: Record<string, string>) => ({ command: process.execPath, args: [MOCK_AGENT], env });
+  const config: MachineConfig = defaultConfig();
+  config.adapters = {
+    mock: mock({ MOCK_STATE_DIR: stateDir }),
+    'mock-no-models': mock({ MOCK_MODELS: '0' }),
+    'mock-exits': mock({ MOCK_EXIT: '7' }),
+    'mock-signed-out': mock({ MOCK_AUTH: 'required' }),
+    'mock-missing': { command: 'ofs-agent-that-is-not-installed-anywhere', args: [], env: {} },
+  };
+  writeConfig(config, { OFS_HOME: dir });
+  return dir;
+}
+
+describe('ofs models', () => {
+  it('lists the models the agent reports, marking the default', async () => {
+    const run = await cli(['models', 'mock'], { home: home(temp('state')) });
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    expect(run.out).toContain('adapter mock: 2 models (option `model`)');
+    expect(run.out).toContain('mock-small  Mock Small  (default)');
+    expect(run.out).toContain('mock-large  Mock Large');
+    expect(run.out).toContain("use an id as a worker's `model`");
+  });
+
+  it('prints them as JSON with --json', async () => {
+    const run = await cli(['models', 'mock', '--json'], { home: home(temp('state')) });
+    expect(run.code).toBe(0);
+    expect(JSON.parse(run.out)).toEqual({
+      adapter: 'mock',
+      option: 'model',
+      default: 'mock-small',
+      models: [
+        { id: 'mock-small', name: 'Mock Small', default: true },
+        { id: 'mock-large', name: 'Mock Large', default: false },
+      ],
+    });
+  });
+
+  it('sends no prompt, opens the session in an empty temporary directory and removes it', async () => {
+    const stateDir = temp('state');
+    const run = await cli(['models', 'mock'], { home: home(stateDir), cwd: temp('elsewhere') });
+    expect(run.code).toBe(0);
+    const files = readdirSync(stateDir);
+    expect(files).toHaveLength(1);
+    const session = JSON.parse(readFileSync(join(stateDir, files[0] as string), 'utf8')) as { cwd: string; prompts: string[]; cost: number; mcp: string[] };
+    expect(session.prompts).toEqual([]);
+    expect(session.cost).toBe(0);
+    expect(session.mcp).toEqual([]);
+    expect(session.cwd).toContain('ofs-models-');
+    expect(existsSync(session.cwd)).toBe(false);
+  });
+
+  it('says so and exits 0 when the agent reports no model list', async () => {
+    const run = await cli(['models', 'mock-no-models'], { home: home(temp('state')) });
+    expect(run.code).toBe(0);
+    expect(run.out).toContain('adapter mock-no-models reports no model list for a new session.');
+    expect(run.out).toContain("a worker's `model` cannot be selected for this adapter");
+  });
+
+  it('reports an agent that exits early', async () => {
+    const run = await cli(['models', 'mock-exits'], { home: home(temp('state')) });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain('Agent `mock-exits` stopped (exit code 7)');
+  });
+
+  it('reports an agent that is not signed in and says who signs in', async () => {
+    const run = await cli(['models', 'mock-signed-out'], { home: home(temp('state')) });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain('Agent `mock-signed-out` is not signed in.');
+    expect(run.err).toContain('the runtime never signs in');
+  });
+
+  it('reports an agent that is not installed, naming what to do', async () => {
+    const run = await cli(['models', 'mock-missing'], { home: home(temp('state')) });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain('ofs-agent-that-is-not-installed-anywhere not found on PATH');
+    expect(run.err).toContain('adapters.mock-missing.command');
+  });
+
+  it('rejects an unknown adapter with the list of known ones', async () => {
+    const run = await cli(['models', 'nope'], { home: home(temp('state')) });
+    expect(run.code).toBe(2);
+    expect(run.err).toContain('no adapter `nope`');
+    expect(run.err).toContain('claude-code');
+    expect(run.err).toContain('mock-no-models');
+  });
+});

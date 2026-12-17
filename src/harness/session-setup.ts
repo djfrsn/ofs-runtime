@@ -69,18 +69,34 @@ export function composeFirstPrompt(adapter: AdapterConfig, worker: EffectiveWork
   return `${parts.join('\n\n')}\n\n${prompt}`;
 }
 
-/** All selectable values of a select option (flattening groups). */
-export function optionValues(option: SessionConfigOption): string[] {
-  if (option.type !== 'select') return [];
-  const values: string[] = [];
-  for (const entry of option.options) {
-    if ('options' in entry && Array.isArray(entry.options)) values.push(...entry.options.map((o) => o.value));
-    else if ('value' in entry) values.push(entry.value);
-  }
-  return values;
+/** One selectable value of a select option, with its label and the group it was listed under. */
+export interface OptionChoice {
+  value: string;
+  name: string;
+  group?: string;
 }
 
-function findOption(options: SessionConfigOption[], route: SettingRoute): SessionConfigOption | undefined {
+/** All selectable values of a select option, with their labels (groups flattened). */
+export function optionChoices(option: SessionConfigOption): OptionChoice[] {
+  if (option.type !== 'select') return [];
+  const choices: OptionChoice[] = [];
+  for (const entry of option.options) {
+    if ('options' in entry && Array.isArray(entry.options)) {
+      for (const o of entry.options) choices.push({ value: o.value, name: o.name, group: entry.name });
+    } else if ('value' in entry) {
+      choices.push({ value: entry.value, name: entry.name });
+    }
+  }
+  return choices;
+}
+
+/** All selectable values of a select option (flattening groups). */
+export function optionValues(option: SessionConfigOption): string[] {
+  return optionChoices(option).map((c) => c.value);
+}
+
+/** The config option a setting route points at: the first id it lists, else the first of its category. */
+export function findOption(options: SessionConfigOption[], route: SettingRoute): SessionConfigOption | undefined {
   for (const id of route.configOptions) {
     const found = options.find((o) => o.id === id);
     if (found) return found;

@@ -211,6 +211,26 @@ export class AcpAgentProcess {
     return this.agentCapabilities?.loadSession === true;
   }
 
+  /** The agent advertises `session/close`. */
+  get canCloseSession(): boolean {
+    return this.agentCapabilities?.sessionCapabilities?.close != null;
+  }
+
+  /**
+   * Ends a session: `session/close` when the agent offers it, and the handlers are detached
+   * either way. Best effort — a failure is not worth reporting, since closing the process
+   * frees the session too.
+   */
+  async closeSession(sessionId: string): Promise<void> {
+    this.detach(sessionId);
+    if (this.exited || !this.canCloseSession) return;
+    try {
+      await this.withTimeout(this.connection.agent.request('session/close', { sessionId }), 'session/close');
+    } catch {
+      // the agent is going away anyway
+    }
+  }
+
   private exitError(): HarnessError {
     const how = this.exitInfo?.signal ? `signal ${this.exitInfo.signal}` : `exit code ${this.exitInfo?.code ?? 'unknown'}`;
     return new HarnessError('agent-exited', this.name, `Agent \`${this.name}\` stopped (${how}).`);

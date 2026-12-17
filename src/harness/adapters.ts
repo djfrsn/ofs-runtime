@@ -2,8 +2,11 @@
  * Adapter configuration. An adapter is plain data: how to start an ACP agent and what it
  * can do. The runtime ships presets for `claude-code`, `codex` and `opencode`; the machine
  * config can add adapters or override preset fields, so any ACP agent works by config alone.
+ * `locateAdapter` answers whether that agent is installed on this machine.
  */
+import { accessSync, constants, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { delimiter, isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import type { Diagnostic, JsonObject } from '../model/types.js';
 import { DEFAULT_BILLING_KEYS } from './env.js';
@@ -157,6 +160,39 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
       sessionMeta: {},
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Finding the agent on this machine
+// ---------------------------------------------------------------------------
+
+/** The full path of `command`: itself when absolute and present, else the first hit on `PATH`. */
+export function commandPath(command: string, env: NodeJS.ProcessEnv): string | undefined {
+  if (isAbsolute(command)) return existsSync(command) ? command : undefined;
+  for (const dir of (env.PATH ?? '').split(delimiter).filter(Boolean)) {
+    const candidate = join(dir, command);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // not here
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether an adapter's agent is installed here: its command, and for a Node entry script
+ * (the Claude preset) that the script exists. `what` describes the result either way.
+ */
+export function locateAdapter(adapter: AdapterConfig, env: NodeJS.ProcessEnv): { found: boolean; what: string } {
+  const command = commandPath(adapter.command, env);
+  if (!command) return { found: false, what: `${adapter.command} not found on PATH` };
+  const script = adapter.args[0];
+  if (script !== undefined && isAbsolute(script) && /\.[cm]?js$/.test(script)) {
+    return existsSync(script) ? { found: true, what: 'adapter entry found' } : { found: false, what: 'adapter entry script is missing (reinstall ofs-runtime)' };
+  }
+  return { found: true, what: `${adapter.command} found` };
 }
 
 // ---------------------------------------------------------------------------

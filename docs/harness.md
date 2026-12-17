@@ -12,6 +12,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
 | `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
 | `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
+| `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
 | `permissions.ts` | The permission policy and its evaluation. |
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
@@ -119,6 +120,15 @@ level the agent does not offer fails the turn with a `config` error that lists w
 offers. When the agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
 `haiku` through the config option) the event reports what it chose. For Claude the model is
 also passed as `ANTHROPIC_MODEL`, which selects the exact id.
+
+Which ids an agent accepts depends on the account and changes over time, so the list belongs
+to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
+starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMeta`; the
+runtime signs nobody in), opens one session in an empty temporary directory, reads the
+`modelVia` config option of that session — ids, labels, groups and the current value as the
+default — and closes the session (`session/close` when the agent offers it) and the process.
+It sends no prompt and no MCP server, selects no mode, model or reasoning level, and removes
+the directory afterwards. An agent that reports no such option has no model list.
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each

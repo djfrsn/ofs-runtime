@@ -9,6 +9,7 @@ import { unregisterCommand } from './unregister.js';
 import { checkoutCommand } from './checkout.js';
 import { listCommand } from './list.js';
 import { doctorCommand } from './doctor.js';
+import { modelsCommand } from './models.js';
 import { runCommand } from './run.js';
 import { startCommand } from './start.js';
 import { inboxCommand } from './inbox.js';
@@ -33,6 +34,7 @@ export const commands: readonly CliCommand[] = [
   checkoutCommand,
   listCommand,
   doctorCommand,
+  modelsCommand,
   runCommand,
   startCommand,
   inboxCommand,

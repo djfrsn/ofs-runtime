@@ -7,6 +7,8 @@
  *   MOCK_LOAD       `0` to not advertise `loadSession`
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
+ *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
  *
@@ -50,6 +52,8 @@ interface MockSession {
   cost: number;
 }
 
+if (process.env.MOCK_EXIT !== undefined) process.exit(Number(process.env.MOCK_EXIT));
+
 const stateDir = process.env.MOCK_STATE_DIR ?? '';
 const sessions = new Map<string, MockSession>();
 if (process.env.MOCK_CHILD === '1') {
@@ -85,9 +89,20 @@ function configOptions(session: MockSession): SessionConfigOption[] {
     currentValue: session.config[id] ?? values[0] ?? '',
     options: values.map((value) => ({ value, name: value })),
   });
+  const models: SessionConfigOption = {
+    id: 'model',
+    name: 'Model',
+    category: 'model',
+    type: 'select',
+    currentValue: session.config.model ?? 'mock-small',
+    options: [
+      { value: 'mock-small', name: 'Mock Small' },
+      { value: 'mock-large', name: 'Mock Large' },
+    ],
+  };
   return [
     select('mode', 'mode', ['auto', 'ask']),
-    select('model', 'model', ['mock-small', 'mock-large']),
+    ...(process.env.MOCK_MODELS === '0' ? [] : [models]),
     select('effort', 'thought_level', ['low', 'high']),
   ];
 }

@@ -1,6 +1,5 @@
-import { accessSync, constants, existsSync } from 'node:fs';
-import { delimiter, isAbsolute, join } from 'node:path';
-import { resolveAdapters, type AdapterConfig } from '../../harness/adapters.js';
+import { existsSync } from 'node:fs';
+import { locateAdapter, resolveAdapters } from '../../harness/adapters.js';
 import { findCheckout } from '../../registry/registry.js';
 import { git, workTreeRoot } from '../../registry/git.js';
 import { repoLabel } from '../../registry/remote.js';
@@ -17,31 +16,6 @@ export interface DoctorCheck {
 }
 
 const MIN_NODE_MAJOR = 24;
-
-function onPath(command: string, env: NodeJS.ProcessEnv): string | undefined {
-  if (isAbsolute(command)) return existsSync(command) ? command : undefined;
-  for (const dir of (env.PATH ?? '').split(delimiter).filter(Boolean)) {
-    const candidate = join(dir, command);
-    try {
-      accessSync(candidate, constants.X_OK);
-      return candidate;
-    } catch {
-      // not here
-    }
-  }
-  return undefined;
-}
-
-/** An adapter's command, and for a Node entry script (the Claude preset) that the script exists. */
-function adapterFound(adapter: AdapterConfig, env: NodeJS.ProcessEnv): { found: boolean; what: string } {
-  const command = onPath(adapter.command, env);
-  if (!command) return { found: false, what: `${adapter.command} not found on PATH` };
-  const script = adapter.args[0];
-  if (script !== undefined && isAbsolute(script) && /\.[cm]?js$/.test(script)) {
-    return existsSync(script) ? { found: true, what: 'adapter entry found' } : { found: false, what: 'adapter entry script is missing (reinstall ofs-runtime)' };
-  }
-  return { found: true, what: `${adapter.command} found` };
-}
 
 /** `ofs doctor [--json]`: checks this machine without sending a prompt to any model. */
 export const doctorCommand: CliCommand = {
@@ -96,7 +70,7 @@ export const doctorCommand: CliCommand = {
 
           const { adapters } = resolveAdapters(config.adapters);
           for (const [type, adapter] of Object.entries(adapters).sort(([a], [b]) => a.localeCompare(b))) {
-            const { found, what } = adapterFound(adapter, runtime.env);
+            const { found, what } = locateAdapter(adapter, runtime.env);
             if (found) add('ok', `adapter ${type}`, what);
             else add(used.has(type) ? 'fail' : 'warn', `adapter ${type}`, `${what}${used.has(type) ? '' : ' (no registered factory uses it)'}`);
           }
