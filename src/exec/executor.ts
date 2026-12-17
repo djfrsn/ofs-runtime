@@ -27,7 +27,7 @@ import {
 import { isSimulatedCrash, LeaseLostError, TaskBusyError, UnknownTaskError } from './errors.js';
 import { newEvent, type EdgeOption, type EventContext, type NewEvent, type PayloadMap } from './events.js';
 import { BlueprintIndex } from './graph.js';
-import { rootRunId } from './interventions.js';
+import { rootRunId } from './ids.js';
 import type { Frame, GateAnswer, Phase, Position } from './position.js';
 import { afterGatePrompt, edgePrompt, gateDecisionPrompt, replayContext, retryPrompt, stagePrompt } from './prompts.js';
 import { parseEdgeReply, parseGateReply, parseStageReply } from './protocol.js';

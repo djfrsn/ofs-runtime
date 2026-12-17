@@ -6,6 +6,7 @@ import { validateFactory } from '../../load/index.js';
 import { countBySeverity } from '../../load/diagnostics.js';
 import { renderEffective, renderEffectiveText } from '../../resolve/render.js';
 import type { SourceOptions, SourceSpec } from '../../resolve/sources/index.js';
+import { componentSourceOptions, readConfig } from '../../registry/config.js';
 import type { CliCommand } from '../context.js';
 import { formatDiagnostic, formatSummary } from '../format.js';
 
@@ -42,8 +43,16 @@ export interface SourceFlags {
   offline?: boolean;
 }
 
-export function sourceOptions(flags: SourceFlags): SourceOptions {
-  const options: SourceOptions = { sources: (flags.source ?? []).map(parseSourceArg) };
+/**
+ * Source options for `validate` and `resolve`: the `--source` flags, then the machine
+ * config's `sources`, so both commands resolve what `ofs register` and `ofs run` resolve.
+ */
+export function sourceOptions(flags: SourceFlags, env: NodeJS.ProcessEnv = process.env): SourceOptions {
+  const machine = componentSourceOptions(readConfig(env), env);
+  const options: SourceOptions = {
+    sources: [...(flags.source ?? []).map(parseSourceArg), ...(machine.sources ?? [])],
+  };
+  if (machine.cacheDir !== undefined) options.cacheDir = machine.cacheDir;
   if (flags.refresh) options.refresh = true;
   if (flags.offline) options.offline = true;
   return options;
@@ -59,7 +68,7 @@ export function withSourceFlags(command: Command): Command {
 
 /** `ofs resolve <dir> [--json]`: prints the expanded factory; exit 0 only for a valid factory. */
 export const resolveCommand: CliCommand = {
-  register(program, { io, setExitCode }) {
+  register(program, { io, setExitCode, options: cli }) {
     withSourceFlags(
       program
         .command('resolve')
@@ -69,7 +78,7 @@ export const resolveCommand: CliCommand = {
     ).action(async (dir: string, opts: SourceFlags & { json?: boolean }) => {
       let options: SourceOptions;
       try {
-        options = sourceOptions(opts);
+        options = sourceOptions(opts, cli.env ?? process.env);
       } catch (err) {
         io.stderr(`${(err as Error).message}\n`);
         setExitCode(2);

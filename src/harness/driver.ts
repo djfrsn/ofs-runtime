@@ -50,6 +50,8 @@ interface LiveSession {
   turns: number;
   /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
   lastReportedCost?: number;
+  /** The model selected when the session was opened or loaded, when known. */
+  model?: string;
 }
 
 interface OpenedSession {
@@ -186,8 +188,9 @@ export class AcpAgentDriver implements AgentDriver {
       proc.attach(record.sessionId, { onUpdate: () => undefined, onPermission: () => ({ outcome: { outcome: 'cancelled' } }) });
       try {
         const loaded = await proc.loadSession({ sessionId: record.sessionId, cwd, mcpServers, ...(meta ? { _meta: meta } : {}) });
-        await configure(record.sessionId, loaded.configOptions, loaded.modes);
+        const { model } = await configure(record.sessionId, loaded.configOptions, loaded.modes);
         const session: LiveSession = { processKey, process: proc, sessionId: record.sessionId, adapter: name, cwd, turns: record.turns };
+        if (model !== undefined) session.model = model;
         this.live.set(request.sessionKey, session);
         this.emit?.({ type: 'session', sessionKey: request.sessionKey, adapter: name, sessionId: record.sessionId, action: 'load' });
         return { live: session, resumed: true, fresh: false };
@@ -199,8 +202,9 @@ export class AcpAgentDriver implements AgentDriver {
     }
 
     const created = await proc.newSession({ cwd, mcpServers, ...(meta ? { _meta: meta } : {}) });
-    await configure(created.sessionId, created.configOptions, created.modes);
+    const { model } = await configure(created.sessionId, created.configOptions, created.modes);
     const session: LiveSession = { processKey, process: proc, sessionId: created.sessionId, adapter: name, cwd, turns: 0 };
+    if (model !== undefined) session.model = model;
     this.live.set(request.sessionKey, session);
     this.emit?.({ type: 'session', sessionKey: request.sessionKey, adapter: name, sessionId: created.sessionId, action: 'new' });
     return { live: session, resumed: false, fresh: true };
@@ -292,7 +296,9 @@ export class AcpAgentDriver implements AgentDriver {
       resumed: opened.resumed,
       toolCalls: collected.toolCalls,
       stopReason: response.stopReason,
+      sessionId: live.sessionId,
     };
+    if (live.model !== undefined) result.model = live.model;
     const usage: NonNullable<TurnResult['usage']> = {};
     if (response.usage) {
       usage.inputTokens = response.usage.inputTokens + (response.usage.cachedReadTokens ?? 0) + (response.usage.cachedWriteTokens ?? 0);

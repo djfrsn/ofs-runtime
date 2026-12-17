@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { Command, CommanderError } from 'commander';
 import { commands } from './commands/index.js';
-import type { CliIO } from './context.js';
+import type { CliIO, CliOptions } from './context.js';
+import { EXIT } from './exit.js';
 
 function packageVersion(): string {
   try {
@@ -18,8 +19,11 @@ const processIO: CliIO = {
   stderr: (text) => void process.stderr.write(text),
 };
 
-/** Runs the CLI with `argv` (without the node and script entries) and returns the exit code. */
-export async function runCli(argv: readonly string[], io: CliIO = processIO): Promise<number> {
+/**
+ * Runs the CLI with `argv` (without the node and script entries) and returns the exit code:
+ * 0 success (a task completed or waits at a gate), 1 a task or check failed, 2 usage or configuration error.
+ */
+export async function runCli(argv: readonly string[], io: CliIO = processIO, options: CliOptions = {}): Promise<number> {
   let exitCode = 0;
   const program = new Command('ofs')
     .description('Runtime for the Open Factory Spec (OFS) v0.2.0')
@@ -27,12 +31,12 @@ export async function runCli(argv: readonly string[], io: CliIO = processIO): Pr
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
   for (const command of commands) {
-    command.register(program, { io, setExitCode: (code) => void (exitCode = code) });
+    command.register(program, { io, setExitCode: (code) => void (exitCode = code), options });
   }
   try {
     await program.parseAsync([...argv], { from: 'user' });
   } catch (err) {
-    if (err instanceof CommanderError) return err.exitCode;
+    if (err instanceof CommanderError) return err.exitCode === 0 ? EXIT.ok : EXIT.usage;
     throw err;
   }
   return exitCode;

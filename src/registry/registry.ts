@@ -1,0 +1,273 @@
+/**
+ * The factory registry: which factories this machine runs, where their roots are, and where the
+ * repositories they drive are checked out. Stored in the machine config.
+ */
+import { existsSync, statSync } from 'node:fs';
+import { sep } from 'node:path';
+import { factoryId } from '../exec/home.js';
+import { loadFactory, validateFactory } from '../load/index.js';
+import type { Diagnostic, Json, RepoRef } from '../model/types.js';
+import { componentSourceOptions, readConfig, updateConfig, type MachineConfig, type RegisteredFactory } from './config.js';
+import { realPath, remotes, workTreeRoot } from './git.js';
+import {
+  checkoutFor,
+  describeRemote,
+  formatCheckoutKey,
+  keyMatches,
+  parseCheckoutKey,
+  remoteMatches,
+  repoLabel,
+  type CheckoutKey,
+} from './remote.js';
+
+/** A usage or configuration problem in choosing or registering a factory. */
+export class RegistryError extends Error {
+  constructor(
+    message: string,
+    readonly diagnostics: Diagnostic[] = [],
+  ) {
+    super(message);
+  }
+}
+
+export type { RegisteredFactory };
+
+export function describeFactory(f: RegisteredFactory): string {
+  return `${f.name} (${f.id}) at ${f.path}`;
+}
+
+function candidatesText(factories: readonly RegisteredFactory[]): string {
+  if (factories.length === 0) return 'No factory is registered. Register one with: ofs register <path>';
+  return `Registered factories:\n${factories.map((f) => `  ${describeFactory(f)}`).join('\n')}`;
+}
+
+// ---------------------------------------------------------------------------
+// Repositories of a registered factory
+// ---------------------------------------------------------------------------
+
+function asRepo(value: Json): RepoRef | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  if (typeof value.owner !== 'string' || typeof value.name !== 'string') return undefined;
+  const repo: RepoRef = { owner: value.owner, name: value.name };
+  if (typeof value.codeForge === 'string') repo.codeForge = value.codeForge;
+  if (value.deferred === true) repo.deferred = true;
+  return repo;
+}
+
+/** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
+export async function declaredRepositories(root: string): Promise<RepoRef[]> {
+  const { loaded } = await loadFactory(root);
+  const list = loaded?.factory.data.repositories;
+  if (!Array.isArray(list)) return [];
+  const forges = loaded?.factory.data.codeForges;
+  const onlyForge = Array.isArray(forges) && forges.length === 1 && typeof forges[0] === 'string' ? forges[0] : undefined;
+  return list
+    .map(asRepo)
+    .filter((r): r is RepoRef => r !== undefined)
+    .map((r) => (r.codeForge === undefined && onlyForge !== undefined ? { ...r, codeForge: onlyForge } : r));
+}
+
+// ---------------------------------------------------------------------------
+// Checkouts
+// ---------------------------------------------------------------------------
+
+export interface CheckoutResult {
+  key: string;
+  path: string;
+  warnings: string[];
+}
+
+/**
+ * Maps a repository to a local checkout. The directory must be a git work tree (its top level is
+ * recorded). Warns when no remote of the checkout is that repository, and refuses a key without
+ * forge that registered factories declare on several forges.
+ */
+export async function mapCheckout(rawKey: string, dir: string, env: NodeJS.ProcessEnv = process.env): Promise<CheckoutResult> {
+  const key = parseCheckoutKey(rawKey);
+  if (!key) throw new RegistryError(`${JSON.stringify(rawKey)} is not a repository: write owner/name, or forge:owner/name`);
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new RegistryError(`${dir} is not a directory`);
+  const top = await workTreeRoot(dir);
+  if (top === undefined) throw new RegistryError(`${dir} is not a git work tree`);
+  const warnings: string[] = [];
+  if (top !== realPath(dir)) warnings.push(`using the work tree's top level ${top}`);
+
+  const config = readConfig(env);
+  if (key.forge === undefined) {
+    const forges = new Set<string>();
+    for (const f of config.factories) {
+      for (const repo of await declaredRepositories(f.path)) {
+        if (keyMatches(key, repo) && repo.codeForge !== undefined) forges.add(repo.codeForge.toLowerCase());
+      }
+    }
+    if (forges.size > 1) {
+      throw new RegistryError(
+        `${formatCheckoutKey(key)} is declared on several forges (${[...forges].sort().join(', ')}); name one: ${[...forges]
+          .sort()
+          .map((f) => `${f}:${key.owner}/${key.name}`)
+          .join(' or ')}`,
+      );
+    }
+  }
+
+  const found = await remotes(top);
+  const probe: RepoRef = { owner: key.owner, name: key.name, ...(key.forge !== undefined ? { codeForge: key.forge } : {}) };
+  if (found.length === 0) warnings.push('the checkout has no remote of a known form; it cannot be matched by its remote');
+  else if (!found.some((r) => remoteMatches(probe, r.repo))) {
+    warnings.push(
+      `no remote of the checkout is ${formatCheckoutKey(key)} (remotes: ${found.map((r) => `${r.remote} = ${describeRemote(r.repo)}`).join(', ')})`,
+    );
+  }
+
+  const keyText = formatCheckoutKey(key);
+  updateConfig(env, (c) => {
+    for (const existing of Object.keys(c.checkouts)) {
+      if (existing.toLowerCase() === keyText.toLowerCase()) delete c.checkouts[existing];
+    }
+    c.checkouts[keyText] = top;
+  });
+  return { key: keyText, path: top, warnings };
+}
+
+/** The checkout of a repository, from the config. */
+export function findCheckout(config: MachineConfig, repo: RepoRef): string | undefined {
+  return checkoutFor(config.checkouts, repo);
+}
+
+// ---------------------------------------------------------------------------
+// Register / unregister
+// ---------------------------------------------------------------------------
+
+export interface RegisterResult {
+  factory: RegisteredFactory;
+  /** False when the factory was registered already (its entry is refreshed). */
+  created: boolean;
+  diagnostics: Diagnostic[];
+  warnings: string[];
+  checkouts: CheckoutResult[];
+  /** Each non-deferred repository and its mapped checkout, if any. */
+  repositories: Array<{ repo: string; checkout?: string }>;
+}
+
+/** Validates the factory at `path` and records it. `checkouts` maps `owner/name` keys to directories. */
+export async function registerFactory(
+  path: string,
+  options: { checkouts?: Record<string, string>; env?: NodeJS.ProcessEnv } = {},
+): Promise<RegisterResult> {
+  const env = options.env ?? process.env;
+  if (!existsSync(path) || !statSync(path).isDirectory()) throw new RegistryError(`${path} is not a directory`);
+  const root = realPath(path);
+  const config = readConfig(env);
+  const { effective, diagnostics } = await validateFactory(root, {
+    defaultHarnessType: config.defaultHarness,
+    ...componentSourceOptions(config, env),
+  });
+  if (!effective) throw new RegistryError(`the factory at ${root} is not valid; fix it and register again (see: ofs validate ${root})`, diagnostics);
+
+  const entry: RegisteredFactory = { id: factoryId({ name: effective.name, root }), name: effective.name, path: root };
+  const warnings: string[] = [];
+  let created = true;
+  updateConfig(env, (c) => {
+    const same = c.factories.find((f) => f.path === root);
+    if (same) {
+      created = false;
+      if (same.id !== entry.id) {
+        warnings.push(`the factory was renamed from ${same.name} to ${entry.name}: its id is now ${entry.id}; the state of ${same.id} is kept but no longer used`);
+      }
+      Object.assign(same, entry);
+    } else {
+      c.factories.push(entry);
+    }
+    const homonyms = c.factories.filter((f) => f.name === entry.name && f.path !== root);
+    if (homonyms.length > 0) warnings.push(`another registered factory is also named ${entry.name}; select these by id or path`);
+  });
+
+  const checkouts: CheckoutResult[] = [];
+  for (const [key, dir] of Object.entries(options.checkouts ?? {})) checkouts.push(await mapCheckout(key, dir, env));
+
+  const after = readConfig(env);
+  const repositories = effective.repositories
+    .filter((r) => !r.deferred)
+    .map((r) => {
+      const checkout = findCheckout(after, r);
+      return checkout !== undefined ? { repo: repoLabel(r), checkout } : { repo: repoLabel(r) };
+    });
+  return { factory: entry, created, diagnostics, warnings, checkouts, repositories };
+}
+
+/** Removes a factory from the registry. Its state under `$OFS_HOME/factories/<id>` is kept. */
+export function unregisterFactory(selector: string, env: NodeJS.ProcessEnv = process.env): RegisteredFactory {
+  const target = findFactory(readConfig(env).factories, selector);
+  updateConfig(env, (c) => {
+    c.factories = c.factories.filter((f) => f.id !== target.id);
+  });
+  return target;
+}
+
+// ---------------------------------------------------------------------------
+// Selection
+// ---------------------------------------------------------------------------
+
+/** A factory by id, then by name, then by path. Throws a `RegistryError` listing the candidates. */
+export function findFactory(factories: readonly RegisteredFactory[], selector: string): RegisteredFactory {
+  const byId = factories.find((f) => f.id === selector);
+  if (byId) return byId;
+  const byName = factories.filter((f) => f.name === selector);
+  if (byName.length === 1) return byName[0] as RegisteredFactory;
+  if (byName.length > 1) {
+    throw new RegistryError(`several registered factories are named ${selector}; use the id or the path.\n${candidatesText(byName)}`);
+  }
+  const path = realPath(selector);
+  const byPath = factories.find((f) => f.path === path);
+  if (byPath) return byPath;
+  throw new RegistryError(`no registered factory matches ${JSON.stringify(selector)}.\n${candidatesText(factories)}`);
+}
+
+function inside(dir: string, root: string): boolean {
+  return dir === root || dir.startsWith(root.endsWith(sep) ? root : root + sep);
+}
+
+export interface SelectOptions {
+  /** `--factory`: a name, id or path. */
+  factory?: string;
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
+/**
+ * The factory a command acts on: `--factory` when given; else the registered factory whose root
+ * holds the current directory; else the factory whose `repositories` hold the repository checked
+ * out in the current directory (by its git remotes, or by a mapped checkout path).
+ */
+export async function selectFactory(options: SelectOptions = {}): Promise<RegisteredFactory> {
+  const env = options.env ?? process.env;
+  const factories = readConfig(env).factories;
+  if (options.factory !== undefined) return findFactory(factories, options.factory);
+  const cwd = realPath(options.cwd ?? process.cwd());
+
+  const roots = factories.filter((f) => inside(cwd, f.path)).sort((a, b) => b.path.length - a.path.length);
+  if (roots.length > 0) return roots[0] as RegisteredFactory;
+
+  const top = await workTreeRoot(cwd);
+  if (top === undefined) {
+    throw new RegistryError(`the current directory is neither inside a registered factory nor in a git checkout; pass --factory <name | id | path>.\n${candidatesText(factories)}`);
+  }
+  const found = await remotes(top);
+  const config = readConfig(env);
+  const mappedKeys: CheckoutKey[] = Object.entries(config.checkouts)
+    .filter(([, dir]) => realPath(dir) === top)
+    .map(([key]) => parseCheckoutKey(key))
+    .filter((k): k is CheckoutKey => k !== undefined);
+
+  const matches: RegisteredFactory[] = [];
+  for (const f of factories) {
+    const repos = await declaredRepositories(f.path);
+    const hit = repos.some((r) => found.some((x) => remoteMatches(r, x.repo)) || mappedKeys.some((k) => keyMatches(k, r)));
+    if (hit) matches.push(f);
+  }
+  if (matches.length === 1) return matches[0] as RegisteredFactory;
+  const what = found.length > 0 ? found.map((r) => describeRemote(r.repo)).join(', ') : `the checkout at ${top}`;
+  if (matches.length === 0) {
+    throw new RegistryError(`no registered factory drives ${what}; pass --factory <name | id | path>.\n${candidatesText(factories)}`);
+  }
+  throw new RegistryError(`several registered factories drive ${what}; pass --factory <name | id | path>.\n${candidatesText(matches)}`);
+}

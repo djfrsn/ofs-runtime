@@ -1,5 +1,6 @@
 import { UnknownTaskError } from './errors.js';
 import { newEvent } from './events.js';
+import { rootRunId } from './ids.js';
 import type { Phase, Position } from './position.js';
 import { TERMINAL_STATUSES, type Store } from './store.js';
 
@@ -14,9 +15,7 @@ export interface Who {
   channel?: string;
 }
 
-export function rootRunId(taskId: string): string {
-  return `${taskId}/root`;
-}
+export { rootRunId };
 
 /**
  * Cancels a task that has not finished. Open gates stay in the log as they are; a runner working

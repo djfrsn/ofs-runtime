@@ -25,6 +25,8 @@ secrets:
 mcpServers:
   docs:
     url: https://docs.example.com/mcp
+    x-ofs:
+      transport: sse
 
 hooks:
   - format: cursor
@@ -70,7 +72,11 @@ x-ofs:
       ref: main
     - path: ../shared-components
   permissions:
-    allow: [read]
+    mode: extend
+    rules:
+      - action: deny
+        commands: ['\bnpm\s+publish\b']
+        reason: no publishing from agents
   defaults:
     maxAttempts: 2
     maxVisits: 4

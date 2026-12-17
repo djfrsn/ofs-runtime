@@ -1,0 +1,206 @@
+/**
+ * Plain records the runtime API returns (no store or executor handles), and finding a task or
+ * gate id across every registered factory.
+ */
+import { GATE_ID_PATTERN, TASK_ID_PATTERN } from '../exec/ids.js';
+import { taskWorkspacePath } from '../exec/home.js';
+import type { Frame, Phase } from '../exec/position.js';
+import { TERMINAL_STATUSES, type GateRecord, type Store, type TaskRecord, type TaskStatus } from '../exec/store.js';
+import type { Json } from '../model/types.js';
+import type { RegisteredFactory } from '../registry/config.js';
+import type { Runtime } from './runtime.js';
+
+/** An unknown or ambiguous task or gate id (a usage error). */
+export class LookupError extends Error {}
+
+export interface FactoryRef {
+  id: string;
+  name: string;
+}
+
+export interface TaskSummary {
+  factory: FactoryRef;
+  id: string;
+  request: string;
+  status: TaskStatus;
+  entryStage?: string;
+  failureReason?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GateSummary {
+  factory: FactoryRef;
+  id: string;
+  taskId: string;
+  stage: string;
+  gate: string;
+  /** What the human is asked (the gate's `prompt`). */
+  question: string;
+  /** What the worker presented: the stage outputs, or its question for a gate asked mid-work. */
+  presented: string;
+  /** The gate's `outputs`: the expected response. */
+  expectedOutputs: string;
+  /** `x-ofs.answers`, when the gate restricts the answer. */
+  answers?: string[];
+  mode: 'requested' | 'completion';
+  status: 'open' | 'answered';
+  openedAt: string;
+  ageSeconds: number;
+  /** The exact commands that answer the gate (one per allowed answer). */
+  answerCommands: string[];
+  choice?: string;
+  text?: string;
+  answeredBy?: string;
+  answeredAt?: string;
+}
+
+export interface TaskPosition {
+  /** Scope names from the root down. */
+  scopes: string[];
+  /** Step machine phase: edges, enter, turn, checks, gates, wait, done. */
+  phase: Phase['kind'];
+  /** The stage the phase concerns, when there is one. */
+  stage?: string;
+}
+
+export interface TaskDetail extends TaskSummary {
+  position: TaskPosition;
+  openGates: GateSummary[];
+  gates: GateSummary[];
+  /** Latest accepted outputs per stage. */
+  outputs: Record<string, { visit: number; outputs: Json }>;
+  visits: Record<string, number>;
+  result?: Json;
+  /** The task's workspace folder. */
+  workspace: string;
+  /** Sum of the cost the agents reported, in USD, when any did. */
+  costUsd?: number;
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+export function factoryRef(entry: RegisteredFactory): FactoryRef {
+  return { id: entry.id, name: entry.name };
+}
+
+export function taskSummary(entry: RegisteredFactory, task: TaskRecord): TaskSummary {
+  const out: TaskSummary = {
+    factory: factoryRef(entry),
+    id: task.id,
+    request: task.request,
+    status: task.status,
+    createdAt: iso(task.createdAt),
+    updatedAt: iso(task.updatedAt),
+  };
+  if (task.entryStage !== undefined) out.entryStage = task.entryStage;
+  if (task.failureReason !== undefined) out.failureReason = task.failureReason;
+  return out;
+}
+
+/** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
+export function answerCommands(gate: Pick<GateRecord, 'id' | 'answers'>): string[] {
+  const quote = (s: string) => (/^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+  if (gate.answers && gate.answers.length > 0) return gate.answers.map((a) => `ofs answer ${gate.id} ${quote(a)}`);
+  return [`ofs answer ${gate.id} --text "<your answer>"`];
+}
+
+export function gateSummary(entry: RegisteredFactory, gate: GateRecord, now: number): GateSummary {
+  const out: GateSummary = {
+    factory: factoryRef(entry),
+    id: gate.id,
+    taskId: gate.taskId,
+    stage: gate.stage,
+    gate: gate.gate,
+    question: gate.prompt,
+    presented: gate.presented,
+    expectedOutputs: gate.expectedOutputs,
+    mode: gate.mode,
+    status: gate.status,
+    openedAt: iso(gate.createdAt),
+    ageSeconds: Math.max(0, Math.round((now - gate.createdAt) / 1000)),
+    answerCommands: answerCommands(gate),
+  };
+  if (gate.answers !== undefined) out.answers = gate.answers;
+  if (gate.choice !== undefined) out.choice = gate.choice;
+  if (gate.text !== undefined) out.text = gate.text;
+  if (gate.answeredBy !== undefined) out.answeredBy = gate.answeredBy;
+  if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
+  return out;
+}
+
+function phaseStage(phase: Phase): string | undefined {
+  return 'stage' in phase && typeof phase.stage === 'string' ? phase.stage : 'from' in phase && typeof phase.from === 'string' ? phase.from : undefined;
+}
+
+export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRecord): TaskDetail {
+  const position = store.getPosition(task.id);
+  const gates = store.listGates({ taskId: task.id }).map((g) => gateSummary(entry, g, store.now()));
+  const stage = phaseStage(position.phase);
+  const detail: TaskDetail = {
+    ...taskSummary(entry, task),
+    position: { scopes: position.stack.map((f: Frame) => f.scope), phase: position.phase.kind, ...(stage !== undefined ? { stage } : {}) },
+    // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
+    openGates: TERMINAL_STATUSES.includes(task.status) ? [] : gates.filter((g) => g.status === 'open'),
+    gates,
+    outputs: store.outputs(task.id),
+    visits: store.visits(task.id),
+    workspace: taskWorkspacePath(store.paths, task.id),
+  };
+  if (task.result !== undefined) detail.result = task.result;
+  let cost = 0;
+  let reported = false;
+  for (const turn of store.turns(task.id)) {
+    if (turn.usage?.costUsd !== undefined) {
+      cost += turn.usage.costUsd;
+      reported = true;
+    }
+  }
+  if (reported) detail.costUsd = Math.round(cost * 1e6) / 1e6;
+  return detail;
+}
+
+export interface Located {
+  entry: RegisteredFactory;
+  store: Store;
+}
+
+function stores(runtime: Runtime): Located[] {
+  return runtime.factories().map((entry) => ({ entry, store: runtime.store(entry) }));
+}
+
+function ambiguous(kind: string, id: string, found: Located[]): LookupError {
+  return new LookupError(`${kind} ${id} exists in several factories: ${found.map((f) => `${f.entry.name} (${f.entry.id})`).join(', ')}`);
+}
+
+/** The factory holding task `taskId`, looked up across every registered factory. */
+export function locateTask(runtime: Runtime, taskId: string): Located & { task: TaskRecord } {
+  if (!TASK_ID_PATTERN.test(taskId)) throw new LookupError(`${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`);
+  const found = stores(runtime).filter((l) => l.store.getTask(taskId) !== undefined);
+  if (found.length === 0) throw new LookupError(`no task ${taskId} in any registered factory`);
+  if (found.length > 1) throw ambiguous('task', taskId, found);
+  const hit = found[0] as Located;
+  return { ...hit, task: hit.store.getTask(taskId) as TaskRecord };
+}
+
+/** The factory holding gate `gateId`, looked up across every registered factory. */
+export function locateGate(runtime: Runtime, gateId: string): Located & { gate: GateRecord } {
+  if (!GATE_ID_PATTERN.test(gateId)) throw new LookupError(`${JSON.stringify(gateId)} is not a gate id (gate ids look like g-x7cw2p)`);
+  const found = stores(runtime).filter((l) => l.store.getGate(gateId) !== undefined);
+  if (found.length === 0) throw new LookupError(`no gate ${gateId} in any registered factory`);
+  if (found.length > 1) throw ambiguous('gate', gateId, found);
+  const hit = found[0] as Located;
+  return { ...hit, gate: hit.store.getGate(gateId) as GateRecord };
+}
+
+export function allStores(runtime: Runtime): Located[] {
+  return stores(runtime);
+}
+
+/** Open gates that can still be answered: those of tasks that have not finished. */
+export function answerableGates(store: Store): GateRecord[] {
+  return store.listGates({ status: 'open' }).filter((g) => {
+    const task = store.getTask(g.taskId);
+    return task !== undefined && !TERMINAL_STATUSES.includes(task.status);
+  });
+}

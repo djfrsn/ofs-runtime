@@ -119,7 +119,7 @@ files; later milestones implement them.
 | §5.8 | Every listed task slug has a file; every task file is listed exactly once | code, schema | `benchmarks/missing-task-file`, `benchmarks/unlisted-task-file`, `schema/unique-items` |
 | §5.8 | Configuration workers exist; configuration names are unique | code | `benchmarks/unknown-configuration-worker`, `benchmarks/duplicate-configuration-name` |
 | §5.8 | `startingRepoRefs` pin 40-character hexadecimal SHAs | schema | `schema/pattern` |
-| x-ofs | Shape of `x-ofs` on the factory, stages and gates | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
+| x-ofs | Shape of `x-ofs` on the factory, stages, gates and MCP server entries (`transport`) | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
 | x-ofs | Check names unique per stage; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when` |
 
 ## Diagnostic codes

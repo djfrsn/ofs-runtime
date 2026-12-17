@@ -1,0 +1,239 @@
+/**
+ * Runtime assembly: the machine config, the registry, and per registered factory its state
+ * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
+ * machine; each factory keeps its own store, sessions and workspaces.
+ */
+import { Executor, type StepInfo } from '../exec/executor.js';
+import { ofsHome } from '../exec/home.js';
+import { Store } from '../exec/store.js';
+import { resolveAdapters, type AdapterConfig } from '../harness/adapters.js';
+import { checkCapabilities } from '../harness/capabilities.js';
+import { AcpAgentDriver } from '../harness/driver.js';
+import type { HarnessEventListener } from '../harness/events.js';
+import { applyPolicyOverride, defaultPermissionPolicy, type PermissionPolicy } from '../harness/permissions.js';
+import { validateFactory } from '../load/index.js';
+import type { AgentDriver, Diagnostic, EffectiveFactory, SessionTable } from '../model/types.js';
+import { componentSourceOptions, readConfig, type MachineConfig, type RegisteredFactory } from '../registry/config.js';
+import { findCheckout, findFactory } from '../registry/registry.js';
+import { GitWorktreeWorkspaces } from '../registry/worktrees.js';
+import { MachineState, type MachineTiming } from './machine.js';
+
+/** What a driver factory gets to build the agent driver of one factory. */
+export interface DriverContext {
+  factory: EffectiveFactory;
+  entry: RegisteredFactory;
+  /** The factory's session table (in its state store). */
+  sessions: SessionTable;
+  adapters: Record<string, AdapterConfig>;
+  policy: PermissionPolicy;
+  /** The runtime's environment (the parent environment of agent processes). */
+  env: NodeJS.ProcessEnv;
+  onEvent?: HarnessEventListener;
+}
+
+export type DriverFactory = (context: DriverContext) => AgentDriver;
+
+export interface RuntimeOptions {
+  /** Environment: `OFS_HOME`, and the parent environment of agent processes. Default `process.env`. */
+  env?: NodeJS.ProcessEnv;
+  /** Builds each factory's agent driver. Default: an `AcpAgentDriver`. Tests inject the fake agent. */
+  driverFactory?: DriverFactory;
+  /** Current directory for factory selection. Default `process.cwd()`. */
+  cwd?: string;
+  /** Slot and runtime-process heartbeat timing. */
+  timing?: MachineTiming;
+  /** How often a waiting command checks for a free slot or follows another runner. Default 500 ms. */
+  pollMs?: number;
+  /** Task lease TTL for the executors. Default the executor's (60 s). */
+  leaseTtlMs?: number;
+  /** Transcript events of the default driver (tool calls, permissions). */
+  onHarnessEvent?: HarnessEventListener;
+}
+
+/** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
+export class FactoryNotRunnableError extends Error {
+  constructor(
+    readonly factory: RegisteredFactory,
+    readonly diagnostics: Diagnostic[],
+    message?: string,
+  ) {
+    super(message ?? `factory ${factory.name} (${factory.id}) cannot run`);
+  }
+}
+
+/** A registered factory, validated and ready to run tasks. */
+export class FactoryRuntime {
+  private readonly listeners = new Set<(info: StepInfo) => void>();
+  readonly executor: Executor;
+
+  constructor(
+    readonly entry: RegisteredFactory,
+    readonly effective: EffectiveFactory,
+    readonly store: Store,
+    readonly driver: AgentDriver,
+    /** Warnings from validation and the capability check. */
+    readonly warnings: Diagnostic[],
+    workspaces: GitWorktreeWorkspaces,
+    options: { leaseTtlMs?: number; env?: NodeJS.ProcessEnv },
+  ) {
+    this.executor = new Executor({
+      factory: effective,
+      store,
+      driver,
+      workspaces,
+      onStep: (info) => {
+        for (const listener of this.listeners) listener(info);
+      },
+      ...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
+      ...(options.env !== undefined ? { env: options.env } : {}),
+    });
+  }
+
+  /** Called after every committed step of any task of this factory. Returns the unsubscribe function. */
+  onStep(listener: (info: StepInfo) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+}
+
+export class Runtime {
+  readonly env: NodeJS.ProcessEnv;
+  readonly cwd: string;
+  readonly pollMs: number;
+  readonly machine: MachineState;
+  private readonly options: RuntimeOptions;
+  private readonly stores = new Map<string, Store>();
+  private readonly prepared = new Map<string, Promise<FactoryRuntime>>();
+
+  constructor(options: RuntimeOptions = {}) {
+    this.options = options;
+    this.env = options.env ?? process.env;
+    this.cwd = options.cwd ?? process.cwd();
+    this.pollMs = options.pollMs ?? 500;
+    this.machine = MachineState.open(this.env, options.timing);
+  }
+
+  get home(): string {
+    return ofsHome(this.env);
+  }
+
+  /** The machine config, read fresh. */
+  config(): MachineConfig {
+    return readConfig(this.env);
+  }
+
+  factories(): RegisteredFactory[] {
+    return this.config().factories;
+  }
+
+  factory(selector: string): RegisteredFactory {
+    return findFactory(this.factories(), selector);
+  }
+
+  /**
+   * The state store of a registered factory, opened by its registered name and path (so a
+   * renamed factory.yaml cannot move its state). Needs no valid factory.
+   */
+  store(entry: RegisteredFactory): Store {
+    let store = this.stores.get(entry.id);
+    if (!store) {
+      store = Store.open({ name: entry.name, root: entry.path }, { env: this.env });
+      if (store.factoryId !== entry.id) {
+        store.close();
+        throw new FactoryNotRunnableError(entry, [], `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}`);
+      }
+      this.stores.set(entry.id, store);
+    }
+    return store;
+  }
+
+  /** Validates the factory, checks capabilities and builds its driver and executor (cached). */
+  prepare(entry: RegisteredFactory): Promise<FactoryRuntime> {
+    let pending = this.prepared.get(entry.id);
+    if (!pending) {
+      pending = this.build(entry);
+      this.prepared.set(entry.id, pending);
+      pending.catch(() => this.prepared.delete(entry.id));
+    }
+    return pending;
+  }
+
+  /** Closes the driver of a prepared factory (stopping its agent processes); the next `prepare` builds a new one. */
+  async release(entry: RegisteredFactory): Promise<void> {
+    const pending = this.prepared.get(entry.id);
+    this.prepared.delete(entry.id);
+    const ready = await pending?.catch(() => undefined);
+    await ready?.driver.close();
+  }
+
+  async close(): Promise<void> {
+    const all = [...this.prepared.values()];
+    this.prepared.clear();
+    for (const pending of all) {
+      const ready = await pending.catch(() => undefined);
+      await ready?.driver.close().catch(() => undefined);
+    }
+    for (const store of this.stores.values()) store.close();
+    this.stores.clear();
+    this.machine.close();
+  }
+
+  private async build(entry: RegisteredFactory): Promise<FactoryRuntime> {
+    const config = this.config();
+    const { effective, diagnostics } = await validateFactory(entry.path, {
+      defaultHarnessType: config.defaultHarness,
+      ...componentSourceOptions(config, this.env),
+    });
+    if (!effective) throw new FactoryNotRunnableError(entry, diagnostics, `factory ${entry.name} (${entry.id}) is not valid`);
+    if (effective.name !== entry.name) {
+      throw new FactoryNotRunnableError(
+        entry,
+        [],
+        `factory.yaml now names the factory ${effective.name}, but it is registered as ${entry.name}; run: ofs register ${entry.path}`,
+      );
+    }
+    const problems: Diagnostic[] = [];
+    const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(config.adapters);
+    problems.push(...adapterDiagnostics);
+    problems.push(...checkCapabilities(effective, adapters, { acknowledgeLocalRunner: config.acknowledgeLocalRunners }));
+    const machinePolicy = applyPolicyOverride(defaultPermissionPolicy(), config.permissions, 'config.yaml permissions');
+    const xofs = effective.ext['x-ofs'];
+    const factoryOverride = typeof xofs === 'object' && xofs !== null && !Array.isArray(xofs) ? xofs.permissions : undefined;
+    const factoryPolicy = applyPolicyOverride(machinePolicy.policy, factoryOverride, 'x-ofs.permissions');
+    problems.push(...machinePolicy.diagnostics, ...factoryPolicy.diagnostics);
+    const errors = problems.filter((d) => d.severity === 'error');
+    if (errors.length > 0) {
+      throw new FactoryNotRunnableError(entry, errors, `factory ${entry.name} (${entry.id}) cannot run on this machine`);
+    }
+    const warnings = [...diagnostics, ...problems].filter((d) => d.severity === 'warning');
+
+    const store = this.store(entry);
+    const context: DriverContext = {
+      factory: effective,
+      entry,
+      sessions: store.sessions,
+      adapters,
+      policy: factoryPolicy.policy,
+      env: this.env,
+      ...(this.options.onHarnessEvent ? { onEvent: this.options.onHarnessEvent } : {}),
+    };
+    const driver = this.options.driverFactory
+      ? this.options.driverFactory(context)
+      : new AcpAgentDriver({
+          adapters,
+          sessions: store.sessions,
+          policy: context.policy,
+          env: this.env,
+          ...(context.onEvent ? { onEvent: context.onEvent } : {}),
+        });
+    const workspaces = new GitWorktreeWorkspaces({ checkoutFor: (repo) => findCheckout(this.config(), repo) });
+    return new FactoryRuntime(entry, effective, store, driver, warnings, workspaces, {
+      ...(this.options.leaseTtlMs !== undefined ? { leaseTtlMs: this.options.leaseTtlMs } : {}),
+    });
+  }
+}
+
+/** Opens the runtime for this machine (`$OFS_HOME` from `env`). Close it when done. */
+export function openRuntime(options: RuntimeOptions = {}): Runtime {
+  return new Runtime(options);
+}

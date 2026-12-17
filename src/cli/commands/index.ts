@@ -1,6 +1,39 @@
 import type { CliCommand } from '../context.js';
 import { resolveCommand } from './resolve.js';
 import { validateCommand } from './validate.js';
+import { registerCommand } from './register.js';
+import { unregisterCommand } from './unregister.js';
+import { checkoutCommand } from './checkout.js';
+import { listCommand } from './list.js';
+import { doctorCommand } from './doctor.js';
+import { runCommand } from './run.js';
+import { startCommand } from './start.js';
+import { inboxCommand } from './inbox.js';
+import { answerCommand } from './answer.js';
+import { tasksCommand } from './tasks.js';
+import { showCommand } from './show.js';
+import { logCommand } from './log.js';
+import { cancelCommand } from './cancel.js';
+import { retryCommand } from './retry.js';
+import { resumeCommand } from './resume.js';
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
-export const commands: readonly CliCommand[] = [validateCommand, resolveCommand];
+export const commands: readonly CliCommand[] = [
+  validateCommand,
+  resolveCommand,
+  registerCommand,
+  unregisterCommand,
+  checkoutCommand,
+  listCommand,
+  doctorCommand,
+  runCommand,
+  startCommand,
+  inboxCommand,
+  answerCommand,
+  tasksCommand,
+  showCommand,
+  logCommand,
+  cancelCommand,
+  retryCommand,
+  resumeCommand,
+];

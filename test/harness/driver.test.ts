@@ -191,6 +191,9 @@ describe('AcpAgentDriver session settings', () => {
     const w = worker({}, { model: 'mock-large', reasoningLevel: 'HIGH' });
     const result = await driver.runTurn(turn(work.dir, '@config', { worker: w }));
     expect(JSON.parse(result.text)).toEqual({ mode: 'ask', model: 'mock-large', effort: 'high' });
+    // The result names the ACP session and the model the agent reports.
+    expect(result.model).toBe('mock-large');
+    expect(result.sessionId).toMatch(/\S/);
   });
 
   it('fails clearly on a model the agent does not offer', async () => {

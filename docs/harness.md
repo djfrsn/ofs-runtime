@@ -126,6 +126,9 @@ turn the record is written to the `SessionTable`. `close()` stops every process:
 closed, then SIGTERM, then SIGKILL, and finally what is left of the adapter's own process
 group (the adapter is started in its own group so its children go too).
 
+`TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
+the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
+
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.
 `usage.inputTokens` includes cached input. `usage.costUsd` is the cost the agent reported;
@@ -261,5 +264,8 @@ what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.
   through `session/load` in a new driver, and a denied command. `test/real/presets.test.ts`
   sends one trivial prompt through `codex` and `opencode` (models from
   `OFS_REAL_CODEX_MODEL`, `OFS_REAL_OPENCODE_MODEL`). Both remove the host's `ANTHROPIC_*`
-  and `CLAUDE*` variables from the environment they pass to the driver. The agents must
+  and `CLAUDE*` variables from the environment they pass to the driver. `test/real/blueprint.test.ts` runs
+  the whole runtime (registry, worktree, executor, this driver) through a check, a gate and a human answer
+  (adapter and model from `OFS_REAL_ADAPTER`, default `claude-code`, and `OFS_REAL_MODEL`, default
+  `claude-haiku-4-5`). The agents must
   already be signed in; the tests never sign in.

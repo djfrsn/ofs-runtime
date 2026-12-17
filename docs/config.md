@@ -1,0 +1,112 @@
+# Machine config
+
+Everything that is specific to one machine lives in `$OFS_HOME/config.yaml` (default
+`~/.ofs/config.yaml`): which factories are registered and where, where the repositories
+they drive are checked out, adapter overrides, limits. Factory files never hold machine
+paths: `factory.yaml` names repositories by owner and name, and this file maps each one to
+a local checkout.
+
+`ofs register`, `ofs unregister` and `ofs checkout` write the file. You can also edit it by
+hand. The runtime validates it on every read and refuses to work with an invalid file
+(exit code 2, every problem listed). Writes are atomic (a temporary file renamed over the
+old one); comments are not kept.
+
+## Full example
+
+```yaml
+# Registered factories. Written by `ofs register`; the id names the state folder
+# ($OFS_HOME/factories/<id>) and is a slug of the name plus a hash of the path.
+factories:
+  - id: web-factory-3f9a1c2e
+    name: web-factory
+    path: /path/to/factories/web
+  - id: docs-factory-8b07d4aa
+    name: docs-factory
+    path: /path/to/factories/docs
+
+# Repository -> local checkout (a git work tree). Key: owner/name, or forge:owner/name
+# when the factories on this machine declare the same owner/name on several forges.
+# Written by `ofs checkout` and `ofs register --checkout`.
+checkouts:
+  example-org/web: /path/to/src/web
+  github:example-org/docs: /path/to/src/docs
+  gitlab:example-org/docs: /path/to/src/docs-mirror
+
+# Adapter overrides and additions, merged into the built-in presets (docs/harness.md).
+adapters:
+  claude-code:
+    stripEnv: false          # keep ANTHROPIC_API_KEY: this machine bills an API key
+  gemini:
+    command: gemini
+    args: [--experimental-acp]
+    capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
+
+# The harness type that a worker's `model: <id>` shorthand selects.
+defaultHarness: claude-code
+
+# Component sources for `extends` (used once shared components are resolved).
+sources:
+  - git: example-org/factory-components
+    ref: main
+
+limits:
+  parallelRuns: 2            # tasks running at the same time on this machine, all factories together
+  factories:                 # optional share per factory (by name or id)
+    docs-factory: 1
+
+# Machine-level permission policy override, applied before each factory's x-ofs.permissions.
+permissions:
+  mode: extend
+  rules:
+    - action: deny
+      commands: ['\bnpm\s+publish\b']
+      reason: nothing is published from this machine
+
+# Workers that name a `runner` run on this machine (there are no remote runners yet).
+acknowledgeLocalRunners: false
+```
+
+## Fields
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`. |
+| `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
+| `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
+| `defaultHarness` | `claude-code` | Harness type of the `model:` shorthand. |
+| `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
+| `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
+| `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
+| `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
+| `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
+
+## How the runtime uses it
+
+- **Permission policy** of a factory: the runtime default, then `permissions` here, then the
+  factory's `x-ofs.permissions` (each applied with `applyPolicyOverride`). An invalid override
+  refuses the factory rather than dropping a rule.
+- **Checkouts.** For each task, each non-deferred repository of the factory gets a git
+  worktree of its checkout under `$OFS_HOME/factories/<id>/workspaces/<task>/<repo>`, on a new
+  branch `ofs/<task>` cut from the checkout's default branch tip (`origin/HEAD`, else `HEAD`).
+  The checkout's working tree and current branch are never changed. The checkout key with a
+  forge is used first when the repository declares one; then `owner/name`.
+- **Parallel limit.** A task holds a run slot only while a runner works on it (a task waiting
+  at a gate holds none). Slots live in `$OFS_HOME/runtime.db`, shared by `ofs start` and
+  foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
+  finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
+  is taken over.
+
+## Everything under `$OFS_HOME`
+
+```text
+$OFS_HOME/
+  config.yaml                          # this file
+  runtime.db                           # run slots and the `ofs start` lock and heartbeat
+  cache/                               # fetched components (later)
+  factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
+  factories/<id>/blobs/                # long texts of the event log
+  factories/<id>/workspaces/<task>/    # the task's worktrees (or a plain folder)
+```
+
+The runtime never signs anyone in and never stores or prints a credential value. Remote URLs
+are shown as `host/owner/name`, never as written (a URL can carry a token).

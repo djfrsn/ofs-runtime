@@ -1,0 +1,188 @@
+/**
+ * Helpers for the runtime and CLI tests: temporary homes, git repositories and factories, the
+ * fake agent wired in through the driver factory, and an in-process CLI.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach } from 'vitest';
+import { runCli } from '../../src/cli/program.js';
+import { FakeAgent, reply, scriptTable, type FakeRule } from '../../src/exec/fake-agent.js';
+import type { AgentDriver, TurnRequest, TurnResult } from '../../src/model/types.js';
+import type { DriverFactory, RuntimeOptions } from '../../src/runtime/runtime.js';
+
+const GIT_IDENTITY = ['-c', 'user.name=ofs-test', '-c', 'user.email=ofs-test@example.invalid', '-c', 'commit.gpgsign=false'];
+
+/** Temp directories removed after each test. Paths are real paths (macOS: /private/var/...). */
+export function useTemp(): (prefix: string) => string {
+  const made: string[] = [];
+  afterEach(() => {
+    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  return (prefix) => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), `ofs-m5-${prefix}-`)));
+    made.push(dir);
+    return dir;
+  };
+}
+
+export function gitIn(dir: string, ...args: string[]): string {
+  return execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+}
+
+/** A git repository with one commit on `main` and an `origin` remote (never fetched). */
+export function makeRepo(dir: string, remote: string): string {
+  mkdirSync(dir, { recursive: true });
+  gitIn(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'README.md'), '# test repository\n');
+  gitIn(dir, 'add', '.');
+  gitIn(dir, 'commit', '-q', '-m', 'initial');
+  gitIn(dir, 'remote', 'add', 'origin', remote);
+  return dir;
+}
+
+export interface FactoryFiles {
+  name: string;
+  repositories: Array<{ owner: string; name: string; codeForge?: string }>;
+  /** Extra frontmatter lines for the implementer worker (e.g. hooks). */
+  implementerExtra?: string;
+}
+
+/**
+ * Writes a small factory: foreman + implementer; `implement` (a check that `change.txt` exists)
+ * with an unconditional gate `ship` (answers approve | reject), then `report`, then end.
+ */
+export function writeFactory(dir: string, spec: FactoryFiles): string {
+  const write = (rel: string, text: string) => {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  };
+  const repos = spec.repositories.length
+    ? spec.repositories.map((r) => `  - owner: ${r.owner}\n    name: ${r.name}${r.codeForge ? `\n    codeForge: ${r.codeForge}` : ''}`).join('\n')
+    : '  []';
+  write(
+    'factory.yaml',
+    `schemaVersion: "0.2.0"
+name: ${spec.name}
+repositories:${spec.repositories.length ? '\n' : ' '}${spec.repositories.length ? repos : '[]'}
+workerDefaults:
+  model: test-model
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Make the change and write change.txt.
+      outputs: A summary of the change.
+      x-ofs:
+        checks:
+          - name: change-file
+            run: test -f change.txt
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      gates:
+        ship:
+          prompt: Ship the change?
+          outputs: approve or reject
+          x-ofs:
+            answers: [approve, reject]
+      to: report
+    report:
+      worker: foreman
+      prompt: Report what was done.
+      outputs: A one-line report.
+      to: end
+`,
+  );
+  write('workers/foreman/worker.md', '---\nworkerRole: foreman\n---\nYou run the factory.\n');
+  write('workers/implementer/worker.md', `---\ndescription: Implements changes.\n${spec.implementerExtra ?? ''}---\nYou implement changes.\n`);
+  return dir;
+}
+
+/** The script of the sample factory: implement writes change.txt, report reports. */
+export function sampleRules(extra: FakeRule[] = []): FakeRule[] {
+  return [
+    ...extra,
+    { kind: 'stage', stage: 'implement', reply: reply.done({ summary: 'wrote change.txt' }, { files: { 'change.txt': 'ready\n' } }) },
+    { kind: 'stage', stage: 'report', reply: reply.done({ report: 'shipped' }) },
+  ];
+}
+
+/** A driver factory that builds a fake agent per factory and keeps every instance. */
+export function fakeDrivers(rules: FakeRule[] = sampleRules()): { factory: DriverFactory; agents: FakeAgent[]; calls: () => TurnRequest[] } {
+  const agents: FakeAgent[] = [];
+  return {
+    agents,
+    calls: () => agents.flatMap((a) => a.calls),
+    factory: (ctx) => {
+      const agent = new FakeAgent(scriptTable(rules), { sessions: ctx.sessions });
+      agents.push(agent);
+      return agent;
+    },
+  };
+}
+
+/** Wraps a driver to measure how many turns run at the same time (across every wrapped driver). */
+export function concurrencyProbe(delayMs: number): { wrap: (inner: AgentDriver) => AgentDriver; max: () => number } {
+  let active = 0;
+  let max = 0;
+  return {
+    max: () => max,
+    wrap: (inner) => ({
+      async runTurn(request: TurnRequest): Promise<TurnResult> {
+        active += 1;
+        max = Math.max(max, active);
+        try {
+          await new Promise((r) => setTimeout(r, delayMs));
+          return await inner.runTurn(request);
+        } finally {
+          active -= 1;
+        }
+      },
+      close: () => inner.close(),
+    }),
+  };
+}
+
+export interface CliRun {
+  code: number;
+  out: string;
+  err: string;
+}
+
+/** Runs the CLI in process with an injected home, current directory and driver factory. */
+export async function cli(args: string[], options: { home: string; cwd?: string; driverFactory?: DriverFactory; env?: NodeJS.ProcessEnv; runtime?: Omit<RuntimeOptions, 'env' | 'cwd'> }): Promise<CliRun> {
+  let out = '';
+  let err = '';
+  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env, OFS_HOME: options.home };
+  delete env.OFS_AGENT_SESSION;
+  if (options.env?.OFS_AGENT_SESSION !== undefined) env.OFS_AGENT_SESSION = options.env.OFS_AGENT_SESSION;
+  const code = await runCli(
+    args,
+    { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
+    {
+      env,
+      ...(options.cwd ? { cwd: options.cwd } : {}),
+      runtime: { pollMs: 20, ...options.runtime, ...(options.driverFactory ? { driverFactory: options.driverFactory } : {}) },
+    },
+  );
+  return { code, out, err };
+}
+
+export function gateIdFrom(text: string): string {
+  const m = /ofs answer (g-[a-z0-9]+)/.exec(text);
+  if (!m) throw new Error(`no gate id in:\n${text}`);
+  return m[1] as string;
+}
+
+export function taskIdFrom(text: string): string {
+  const m = /task (t-[a-z0-9]+)/.exec(text);
+  if (!m) throw new Error(`no task id in:\n${text}`);
+  return m[1] as string;
+}

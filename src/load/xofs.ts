@@ -48,9 +48,23 @@ export function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[
   return validateXOfsShape('factory', value, file, pointer('', KEY));
 }
 
-/** Every `x-ofs` value of factory.yaml: the factory itself, each stage and each gate. */
+/** Validates `x-ofs` on each entry of an `mcpServers` map. `mapPointer` points at the map. */
+export function checkMcpServersXOfs(servers: Json | undefined, file: string, mapPointer: string): Diagnostic[] {
+  if (!isObject(servers)) return [];
+  const out: Diagnostic[] = [];
+  for (const [name, entry] of Object.entries(servers)) {
+    if (!isObject(entry) || entry[KEY] === undefined) continue;
+    out.push(...validateXOfsShape('mcpServer', entry[KEY], file, pointer(mapPointer, name, KEY)));
+  }
+  return out;
+}
+
+/** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage and each gate. */
 export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const out = checkFactoryXOfs(factory, file);
+  out.push(...checkMcpServersXOfs(factory.mcpServers, file, '/mcpServers'));
+  const defaults = factory.workerDefaults;
+  if (isObject(defaults)) out.push(...checkMcpServersXOfs(defaults.mcpServers, file, '/workerDefaults/mcpServers'));
   walkRawStages(factory.blueprint, '/blueprint', ({ stage, pointer: stagePointer }) => {
     out.push(...checkStageXOfs(stage, file, stagePointer));
     const gates = stage.gates;

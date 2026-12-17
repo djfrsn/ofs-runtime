@@ -12,3 +12,8 @@ export function shortId(prefix: string, length = 6): string {
 
 export const TASK_ID_PATTERN = /^t-[a-z0-9]{4,16}$/;
 export const GATE_ID_PATTERN = /^g-[a-z0-9]{4,16}$/;
+
+/** Run id of a task's root scope. */
+export function rootRunId(taskId: string): string {
+  return `${taskId}/root`;
+}

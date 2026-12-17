@@ -13,7 +13,7 @@ stages.
 | Resolve | `src/resolve` | `LoadedFactory` + component sources | `EffectiveFactory` + diagnostics |
 | Execute | `src/exec` | `EffectiveFactory`, a state store, an `AgentDriver` | task runs, gates, traces |
 | Harness | `src/harness` | adapter config | an `AgentDriver` over ACP |
-| Interfaces | `src/cli`, `src/registry`, `src/mcp` | the user, the user's agent | commands, MCP tools |
+| Interfaces | `src/registry`, `src/runtime`, `src/cli`, `src/mcp` | the user, the user's agent | the machine config and registry, the assembled runtime, commands (docs/cli.md), MCP tools |
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
@@ -25,7 +25,8 @@ default `~/.ofs`. Factory files never hold machine paths.
 
 ```text
 $OFS_HOME/
-  config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits
+  config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits (docs/config.md)
+  runtime.db                          # machine-wide run slots, the `ofs start` lock and heartbeat
   cache/components/                   # fetched shared components (git sources)
   factories/<factory-id>/state.db     # one state store per factory
   factories/<factory-id>/workspaces/  # one workspace (git worktree or plain folder) per task
@@ -49,7 +50,8 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
-| factory | `x-ofs.permissions` | The permission policy for agent tool calls. |
+| factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
+| MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`. |
 
 ## Execution model

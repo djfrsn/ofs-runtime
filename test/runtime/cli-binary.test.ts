@@ -1,0 +1,108 @@
+/**
+ * The built CLI (`dist/cli/main.js`) for commands that run no agent turn, plus `ofs doctor`
+ * in process. Every run sets OFS_HOME to a temp directory.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { cli, fakeDrivers, makeRepo, useTemp, writeFactory } from './helpers.js';
+
+const REPO = fileURLToPath(new URL('../..', import.meta.url));
+/**
+ * Built into a package folder of its own, because another test file builds `dist/` at the same
+ * time. It lives inside node_modules so the dependencies resolve; `schemas` and `package.json`
+ * are linked next to its `dist` as in the package.
+ */
+const PKG = join(REPO, 'node_modules', '.cache', 'ofs-m5-cli-test');
+const OUT = join(PKG, 'dist');
+const temp = useTemp();
+
+function bin(args: string[], home: string, cwd = REPO): { status: number | null; stdout: string; stderr: string } {
+  const env: NodeJS.ProcessEnv = { ...process.env, OFS_HOME: home };
+  delete env.OFS_AGENT_SESSION;
+  const r = spawnSync(process.execPath, [join(OUT, 'cli/main.js'), ...args], { cwd, encoding: 'utf8', env });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+describe('ofs (built CLI, no agent turns)', () => {
+  beforeAll(() => {
+    rmSync(PKG, { recursive: true, force: true });
+    mkdirSync(PKG, { recursive: true });
+    symlinkSync(join(REPO, 'schemas'), join(PKG, 'schemas'), 'dir');
+    symlinkSync(join(REPO, 'package.json'), join(PKG, 'package.json'));
+    execFileSync(process.execPath, [fileURLToPath(new URL('../../node_modules/typescript/bin/tsc', import.meta.url)), '-p', 'tsconfig.build.json', '--outDir', OUT], { cwd: REPO, stdio: 'pipe' });
+  }, 120_000);
+
+  it('registers, maps, queues, lists and reports exit codes', () => {
+    const home = temp('home');
+    const factory = writeFactory(temp('factory'), { name: 'bin-factory', repositories: [{ owner: 'acme-test', name: 'bin' }] });
+    const repo = makeRepo(join(temp('repo'), 'bin'), 'git@github.com:acme-test/bin.git');
+
+    const help = bin(['--help'], home);
+    expect(help.status).toBe(0);
+    for (const command of ['register', 'unregister', 'checkout', 'list', 'doctor', 'run', 'start', 'inbox', 'answer', 'tasks', 'show', 'log', 'cancel', 'retry', 'resume']) {
+      expect(help.stdout).toContain(`  ${command} `);
+    }
+    expect(bin(['nope'], home).status).toBe(2);
+    expect(bin(['run'], home).status).toBe(2);
+
+    const registered = bin(['register', factory], home);
+    expect(registered.status).toBe(0);
+    expect(bin(['checkout', 'acme-test/bin', repo], home).stdout).toBe(`acme-test/bin -> ${repo}\n`);
+
+    const queued = bin(['run', 'queued from the binary', '--detach', '--json'], home, repo);
+    expect(queued.status).toBe(0);
+    const task = (JSON.parse(queued.stdout) as { task: { id: string; status: string; factory: { name: string } } }).task;
+    expect([task.status, task.factory.name]).toEqual(['queued', 'bin-factory']);
+
+    const list = JSON.parse(bin(['list', '--json'], home).stdout) as Array<{ name: string; tasks: { queued: number } }>;
+    expect(list.map((f) => [f.name, f.tasks.queued])).toEqual([['bin-factory', 1]]);
+    expect(bin(['inbox'], home).stdout).toBe('no open gates\n');
+    const tasks = JSON.parse(bin(['tasks', '--json'], home, repo).stdout) as Array<{ id: string }>;
+    expect(tasks.map((t) => t.id)).toEqual([task.id]);
+    expect(bin(['log', task.id], home).stdout).toContain('task created: "queued from the binary"');
+
+    const badGate = bin(['answer', 'g-zzzzzz', 'approve'], home);
+    expect(badGate.status).toBe(2);
+    expect(badGate.stderr).toBe('error: no gate g-zzzzzz in any registered factory\n');
+
+    const cancelled = bin(['cancel', task.id], home);
+    expect(cancelled.status).toBe(0);
+    expect(bin(['resume', task.id], home).status).toBe(1);
+    expect(bin(['unregister', 'bin-factory'], home).status).toBe(0);
+  });
+});
+
+describe('ofs doctor', () => {
+  it('checks the machine without running any turn', async () => {
+    const home = temp('home');
+    const factory = writeFactory(temp('factory'), { name: 'doc-factory', repositories: [{ owner: 'acme-test', name: 'doc' }] });
+    const drivers = fakeDrivers();
+    const opts = { home, driverFactory: drivers.factory };
+    expect((await cli(['register', factory], opts)).code).toBe(0);
+
+    const unmapped = await cli(['doctor'], opts);
+    expect(unmapped.code).toBe(1);
+    expect(unmapped.out).toMatch(/^ok {4}node: v\d+/m);
+    expect(unmapped.out).toMatch(/^ok {4}git: git version/m);
+    expect(unmapped.out).toMatch(/^ok {4}factory doc-factory \(doc-factory-[0-9a-f]{8}\): valid/m);
+    expect(unmapped.out).toContain('fail  factory doc-factory');
+    expect(unmapped.out).toContain('repository acme-test/doc: no checkout; map it with: ofs checkout acme-test/doc <dir>');
+    expect(unmapped.out).toMatch(/^ok {4}adapter claude-code: adapter entry found/m);
+
+    const repo = makeRepo(join(temp('repo'), 'doc'), 'git@github.com:acme-test/doc.git');
+    expect((await cli(['checkout', 'acme-test/doc', repo], opts)).code).toBe(0);
+    const mapped = await cli(['doctor', '--json'], opts);
+    const report = JSON.parse(mapped.out) as { ok: boolean; checks: Array<{ status: string; check: string }> };
+    expect(report.checks.filter((c) => c.status === 'fail')).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(mapped.code).toBe(0);
+    // Adapters no factory uses are only warnings when missing.
+    for (const c of report.checks.filter((x) => x.check === 'adapter codex' || x.check === 'adapter opencode')) {
+      expect(['ok', 'warn']).toContain(c.status);
+    }
+    expect(drivers.calls()).toEqual([]);
+  });
+});

@@ -1,0 +1,24 @@
+import { retryTask } from '../../runtime/human.js';
+import type { CliCommand } from '../context.js';
+import { continueAfter } from './answer.js';
+import { withRuntime } from '../shared.js';
+
+/** `ofs retry <task> [--note "..."] [--no-run] [--json]` */
+export const retryCommand: CliCommand = {
+  register(program, context) {
+    program
+      .command('retry')
+      .description('Retry a failed task from the step that failed, then continue it here (unless a runtime process runs it)')
+      .argument('<task>', 'task id')
+      .option('--note <text>', 'a note for the log')
+      .option('--no-run', 'only mark the task for retry')
+      .option('--json', 'print the result as JSON')
+      .action((taskId: string, opts: { note?: string; run: boolean; json?: boolean }) =>
+        withRuntime(context, async (runtime) => {
+          const task = retryTask(runtime, taskId, opts.note !== undefined ? { note: opts.note } : {});
+          if (!opts.json) context.io.stdout(`task ${task.id} in ${task.factory.name} will be retried\n`);
+          return continueAfter(runtime, context.io, task.id, opts.run, opts.json === true);
+        }),
+      );
+  },
+};

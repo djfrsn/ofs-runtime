@@ -82,6 +82,8 @@ export interface StoreOptions {
   now?: () => number;
   /** SQLite busy timeout. Default 5000 ms. */
   busyTimeoutMs?: number;
+  /** Environment that decides `$OFS_HOME`. Default `process.env`. */
+  env?: NodeJS.ProcessEnv;
 }
 
 /** Texts up to this many bytes stay inline in events; longer ones go to a blob file. */
@@ -227,7 +229,7 @@ export class Store {
 
   /** Opens (and creates or migrates) the store of `factory` under `$OFS_HOME`. */
   static open(factory: FactoryIdentity, options: StoreOptions = {}): Store {
-    const paths = factoryPaths(factory);
+    const paths = factoryPaths(factory, options.env);
     mkdirSync(paths.dir, { recursive: true });
     const db = new DatabaseSync(paths.stateDb, { timeout: options.busyTimeoutMs ?? 5000 });
     const store = new Store(paths, db, options.now ?? Date.now);

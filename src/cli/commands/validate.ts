@@ -7,7 +7,7 @@ import { type SourceFlags, sourceOptions, withSourceFlags } from './resolve.js';
 
 /** `ofs validate <dir> [--json] [--source ...] [--refresh] [--offline]`: exit 0 only for a valid factory. */
 export const validateCommand: CliCommand = {
-  register(program, { io, setExitCode }) {
+  register(program, { io, setExitCode, options: cli }) {
     withSourceFlags(
       program
         .command('validate')
@@ -17,7 +17,7 @@ export const validateCommand: CliCommand = {
     ).action(async (dir: string, opts: SourceFlags & { json?: boolean }) => {
       let options: SourceOptions;
       try {
-        options = sourceOptions(opts);
+        options = sourceOptions(opts, cli.env ?? process.env);
       } catch (err) {
         io.stderr(`${(err as Error).message}\n`);
         setExitCode(2);

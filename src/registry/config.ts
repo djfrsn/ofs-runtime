@@ -1,0 +1,158 @@
+/**
+ * The machine config: `$OFS_HOME/config.yaml`. It holds everything that is specific to one
+ * machine (where factories and checkouts are, adapter overrides, limits), so factory files never
+ * hold machine paths. See docs/config.md.
+ */
+import { randomBytes } from 'node:crypto';
+import { defaultCacheDir, type SourceOptions, type SourceSpec } from '../resolve/sources/index.js';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
+import { parse, stringify } from 'yaml';
+import { z } from 'zod';
+import { ofsHome } from '../exec/home.js';
+import { resolveAdapters } from '../harness/adapters.js';
+import { applyPolicyOverride, defaultPermissionPolicy } from '../harness/permissions.js';
+
+export const DEFAULT_PARALLEL_RUNS = 2;
+export const DEFAULT_HARNESS = 'claude-code';
+
+/** A configuration problem: the file cannot be read, parsed or validated. */
+export class MachineConfigError extends Error {}
+
+const absolutePath = z.string().min(1).refine((p) => isAbsolute(p), { message: 'must be an absolute path' });
+
+/** `owner/name` (the owner may hold `/`, as GitLab groups do), or `forge:owner/name` when ambiguous. */
+export const CHECKOUT_KEY = /^(?:([A-Za-z0-9][A-Za-z0-9_.-]*):)?([^\s:/]+(?:\/[^\s:/]+)*)\/([^\s:/]+)$/;
+
+const factoryEntrySchema = z
+  .object({
+    /** Factory id: slug of the name plus a short hash of the path. Names the state folder. */
+    id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/, 'must be a factory id'),
+    name: z.string().min(1),
+    /** Absolute (real) path of the factory root. */
+    path: absolutePath,
+  })
+  .strict();
+
+const limitsSchema = z
+  .object({
+    /** Tasks running at the same time on this machine, across all factories. */
+    parallelRuns: z.number().int().min(1).default(DEFAULT_PARALLEL_RUNS),
+    /** Optional per-factory share of `parallelRuns`, keyed by factory id or name. */
+    factories: z.record(z.string().min(1), z.number().int().min(1)).default({}),
+  })
+  .strict();
+
+const configSchema = z
+  .object({
+    factories: z.array(factoryEntrySchema).default([]),
+    checkouts: z
+      .record(z.string().regex(CHECKOUT_KEY, 'must be owner/name or forge:owner/name'), absolutePath)
+      .default({}),
+    /** Adapter overrides and additions, passed to `resolveAdapters`. */
+    adapters: z.record(z.string().min(1), z.unknown()).optional(),
+    /** Harness type selected by the `model:` shorthand. */
+    defaultHarness: z.string().min(1).default(DEFAULT_HARNESS),
+    /** Component sources for `extends`, consulted after a factory's own `x-ofs.sources`. */
+    sources: z.array(z.record(z.string(), z.unknown())).default([]),
+    limits: limitsSchema.prefault({}),
+    /** Machine-level permission policy override (the shape of `x-ofs.permissions`). */
+    permissions: z.unknown().optional(),
+    /** Acknowledge that workers naming a `runner` run on this machine. */
+    acknowledgeLocalRunners: z.boolean().default(false),
+  })
+  .strict();
+
+export type MachineConfig = z.output<typeof configSchema>;
+export type RegisteredFactory = z.output<typeof factoryEntrySchema>;
+
+export function configPath(env: NodeJS.ProcessEnv = process.env): string {
+  return join(ofsHome(env), 'config.yaml');
+}
+
+export function defaultConfig(): MachineConfig {
+  return configSchema.parse({});
+}
+
+/** Validates a parsed config value. Throws `MachineConfigError` listing every problem. */
+export function parseConfig(value: unknown, where = 'config.yaml'): MachineConfig {
+  const parsed = configSchema.safeParse(value ?? {});
+  if (!parsed.success) {
+    const issues = parsed.error.issues.map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n');
+    throw new MachineConfigError(`${where} is invalid:\n${issues}`);
+  }
+  const config = parsed.data;
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  for (const f of config.factories) {
+    if (ids.has(f.id)) problems.push(`  factories: id ${f.id} is listed twice`);
+    ids.add(f.id);
+  }
+  for (const d of resolveAdapters(config.adapters).diagnostics) {
+    if (d.severity === 'error') problems.push(`  adapters: ${d.message}`);
+  }
+  for (const d of applyPolicyOverride(defaultPermissionPolicy(), config.permissions, 'permissions').diagnostics) {
+    problems.push(`  ${d.message}`);
+  }
+  if (problems.length > 0) throw new MachineConfigError(`${where} is invalid:\n${problems.join('\n')}`);
+  return config;
+}
+
+/** Reads `$OFS_HOME/config.yaml`. A missing file is the default config. */
+export function readConfig(env: NodeJS.ProcessEnv = process.env): MachineConfig {
+  const file = configPath(env);
+  if (!existsSync(file)) return defaultConfig();
+  let raw: unknown;
+  try {
+    raw = parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    throw new MachineConfigError(`config.yaml cannot be parsed: ${(error as Error).message}`);
+  }
+  return parseConfig(raw);
+}
+
+/** The config as written: defaults that were not changed are left out, to keep the file short. */
+function serializable(config: MachineConfig): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  out.factories = config.factories;
+  out.checkouts = config.checkouts;
+  if (config.adapters !== undefined) out.adapters = config.adapters;
+  out.defaultHarness = config.defaultHarness;
+  if (config.sources.length > 0) out.sources = config.sources;
+  const limits: Record<string, unknown> = { parallelRuns: config.limits.parallelRuns };
+  if (Object.keys(config.limits.factories).length > 0) limits.factories = config.limits.factories;
+  out.limits = limits;
+  if (config.permissions !== undefined) out.permissions = config.permissions;
+  out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
+  return out;
+}
+
+const HEADER = '# ofs-runtime machine config. See docs/config.md. Rewritten by `ofs register` and `ofs checkout` (comments are not kept).\n';
+
+/** Validates and writes the config atomically (a temporary file renamed over the old one). */
+export function writeConfig(config: MachineConfig, env: NodeJS.ProcessEnv = process.env): void {
+  const valid = parseConfig(serializable(config));
+  const file = configPath(env);
+  mkdirSync(ofsHome(env), { recursive: true });
+  const tmp = `${file}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+  try {
+    writeFileSync(tmp, HEADER + stringify(serializable(valid)), { mode: 0o600 });
+    renameSync(tmp, file);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    throw error;
+  }
+}
+
+/** Read, change, write. */
+export function updateConfig<T>(env: NodeJS.ProcessEnv, change: (config: MachineConfig) => T): T {
+  const config = readConfig(env);
+  const result = change(config);
+  writeConfig(config, env);
+  return result;
+}
+
+/** The machine config's component sources and cache directory, as options for `validateFactory`. */
+export function componentSourceOptions(config: MachineConfig, env: NodeJS.ProcessEnv = process.env): SourceOptions {
+  return { sources: config.sources as unknown as SourceSpec[], cacheDir: defaultCacheDir(env) };
+}

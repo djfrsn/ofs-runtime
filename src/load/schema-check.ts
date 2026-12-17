@@ -1,7 +1,7 @@
 import type { Diagnostic } from '../model/types.js';
 import type { FactoryTree } from './loader.js';
 import { type DocumentKind, validateDocument } from './schemas.js';
-import { checkAllXOfs } from './xofs.js';
+import { checkAllXOfs, checkMcpServersXOfs } from './xofs.js';
 
 export interface SchemaCheckResult {
   diagnostics: Diagnostic[];
@@ -25,7 +25,10 @@ export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
     // block cross-file checks or the effective factory.
     diagnostics.push(...checkAllXOfs(tree.factory.data, tree.factory.file));
   }
-  for (const doc of Object.values(tree.workers)) run('worker', doc);
+  for (const doc of Object.values(tree.workers)) {
+    run('worker', doc);
+    diagnostics.push(...checkMcpServersXOfs(doc.data.mcpServers, doc.file, '/mcpServers'));
+  }
   for (const doc of Object.values(tree.automations)) run('automation', doc);
   for (const doc of Object.values(tree.runners)) run('runner', doc);
   for (const doc of Object.values(tree.webhooks)) run('webhook', doc);
