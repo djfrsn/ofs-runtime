@@ -224,7 +224,8 @@ repository you configure; [`examples/extends-factory`](examples/extends-factory)
   opinion is reported separately. [`examples/bench`](examples/bench) is a small reproducible
   fixture.
 
-Details: [`docs/measure.md`](docs/measure.md).
+Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model
+combinations is in [`docs/benchmarks.md`](docs/benchmarks.md).
 
 ## Known limits
 
@@ -269,6 +270,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
 | [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
 | [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
+| [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development

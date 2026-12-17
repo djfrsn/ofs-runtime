@@ -1,0 +1,21 @@
+title: Fix the median of an even-length list
+prompt: >-
+  In tasks/fix-median/, `median` returns the wrong value for lists with an even number
+  of items. Fix it so that the tests in tasks/fix-median/median.test.mjs pass. Do not
+  change the tests.
+successCriteria: >-
+  `median` returns the mean of the two middle values for even-length lists and the
+  middle value for odd-length lists, does not modify its input, and the existing tests
+  pass without being edited.
+tags: [bug]
+startingRepoRefs:
+  - github.com:example/ofs-bench-fixture@de3e4d03c8400c2ba96ec9250d37750e1939aa4f
+x-ofs:
+  checks:
+    - name: tests
+      run: node --test tasks/fix-median/median.test.mjs
+      timeoutSeconds: 120
+    - name: hidden-cases
+      run: |-
+        node --input-type=module -e "import { median } from './tasks/fix-median/median.mjs'; if (median([10, 2, 8, 4]) !== 6 || median([5]) !== 5) process.exit(1)"
+      timeoutSeconds: 60

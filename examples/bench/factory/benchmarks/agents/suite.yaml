@@ -1,0 +1,40 @@
+name: Agents and models
+description: >-
+  The three fixture exercises on several agent and model combinations: two Claude models
+  through the Claude adapter, a local model through OpenCode, and OpenAI models through
+  Codex. Outcomes come from the code checks of each task; the correctness judge is a
+  second, unvalidated opinion. Model ids are examples: use ones your agents offer.
+worker: implementer
+correctnessScorer:
+  model: claude-haiku-4-5
+configurations:
+  - name: claude-opus
+    workers:
+      - worker: implementer
+        model: opus
+  - name: claude-sonnet
+    workers:
+      - worker: implementer
+        model: sonnet
+  - name: qwen-local-opencode
+    workers:
+      - worker: implementer
+        harness:
+          type: opencode
+          model: splash/incoai/Qwen3.8-27B-Splash
+  - name: openai-sol-codex
+    workers:
+      - worker: implementer
+        harness:
+          type: codex
+          model: gpt-6.1-sol
+  - name: openai-luna-codex
+    workers:
+      - worker: implementer
+        harness:
+          type: codex
+          model: gpt-5.6-luna
+tasks:
+  - fix-median
+  - add-word-count
+  - extract-discount

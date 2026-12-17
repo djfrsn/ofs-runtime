@@ -41,6 +41,28 @@ describe('examples/bench fixture', () => {
     expect(r.stderr).toContain('is not empty');
   });
 
+  it('the agents suite runs the same task files as the fixture suite, on several agent and model combinations', () => {
+    const agents = join(BENCH_FACTORY, 'benchmarks', 'agents');
+    const suite = parse(readFileSync(join(agents, 'suite.yaml'), 'utf8')) as {
+      tasks: string[];
+      configurations: Array<{ name: string; workers: Array<{ model?: string; harness?: { type: string; model: string } }> }>;
+    };
+    expect(suite.tasks).toEqual(['fix-median', 'add-word-count', 'extract-discount']);
+    for (const task of suite.tasks) {
+      expect(readFileSync(join(agents, 'tasks', `${task}.yaml`), 'utf8'), task).toBe(readFileSync(join(SUITE, 'tasks', `${task}.yaml`), 'utf8'));
+    }
+    expect(suite.configurations.map((c) => [c.name, c.workers[0]?.harness?.type ?? 'default'])).toEqual([
+      ['claude-opus', 'default'],
+      ['claude-sonnet', 'default'],
+      ['qwen-local-opencode', 'opencode'],
+      ['openai-sol-codex', 'codex'],
+      ['openai-luna-codex', 'codex'],
+    ]);
+    // The OpenCode provider file for the local server holds no machine path and no credential.
+    const provider = JSON.parse(readFileSync(join(BENCH_FACTORY, '..', 'opencode.splash.json'), 'utf8')) as { provider: Record<string, { options: Record<string, string> }> };
+    expect(provider.provider.splash?.options).toEqual({ baseURL: 'http://127.0.0.1:8000/v1' });
+  });
+
   it('is a valid factory, x-ofs included', async () => {
     const { diagnostics, effective } = await validateFactory(BENCH_FACTORY);
     expect(diagnostics).toEqual([]);
