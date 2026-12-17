@@ -2540,6 +2540,261 @@ main:focus-visible {
 }
 
 /* ---------------------------------------------------------------------------
+ * Measure (#/measure): a card per scorer with its state and its latest
+ * verdicts, the benchmark runs, and one run as a table plus a chart of cost
+ * against pass rate. The chart is greyscale: each point carries its own name.
+ * ------------------------------------------------------------------------- */
+
+.measure-section {
+  margin: 0 0 22px;
+}
+
+.measure-note {
+  margin: 0 0 10px;
+  max-width: 90ch;
+}
+
+.measure-sub {
+  margin: 14px 0 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.scorer-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+.scorer-card {
+  padding: 12px 14px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.scorer-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scorer-name {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.scorer-state {
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+}
+
+.scorer-rate {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+
+.scorer-rate-value {
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scorer-agreement {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.verdicts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.verdict {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.verdict-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 2px;
+}
+
+.verdict .reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-list {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.run-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.run-row:last-child {
+  border-bottom: none;
+}
+
+.run-row.is-shown {
+  background: var(--surface-2);
+}
+
+.run-row.is-shown .run-link {
+  font-weight: 600;
+}
+
+.run-row .reason {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+}
+
+.bench-run-head .sub-title {
+  margin: 0 0 2px;
+}
+
+.bench-run-head p {
+  margin: 0 0 2px;
+  max-width: 90ch;
+  overflow-wrap: anywhere;
+}
+
+.bench-table {
+  max-width: none;
+}
+
+.bench-table .reason {
+  margin: 2px 0 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.bench-cells th {
+  vertical-align: bottom;
+}
+
+.bench-cells tbody th {
+  text-align: left;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.bench-task-title {
+  display: block;
+  font-weight: 400;
+}
+
+.bench-cell {
+  vertical-align: top;
+  min-width: 150px;
+}
+
+.bench-cell-trial + .bench-cell-trial {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.bench-outcome {
+  font-weight: 600;
+}
+
+.bench-cell-trial.is-not-run .bench-outcome {
+  color: var(--muted);
+}
+
+.bench-cell p {
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-box {
+  margin: 0 0 10px;
+}
+
+.chart-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.chart-axis {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.chart-tick,
+.chart-axis-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.chart-point {
+  fill: var(--text);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.chart-point-label {
+  fill: var(--text-2);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.chart-omitted {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.chart-omitted li {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-table {
+  margin: 8px 0 0;
+}
+
+.chart-caption {
+  text-align: left;
+  padding: 6px 10px 0;
+}
+
+/* ---------------------------------------------------------------------------
  * Improve (#/improve): the patterns of one factory's log, which of them are
  * candidates, and the proposals a person started. Read-only: a candidate and an
  * open proposal carry the exact command, never a button that acts.

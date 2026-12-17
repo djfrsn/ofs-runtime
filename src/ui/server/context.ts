@@ -1,15 +1,17 @@
 /**
  * What every route of the control room gets: the read-only home, the clock, and the per-factory
- * numbers index.
+ * numbers and scores indexes.
  */
 import type { RegisteredFactory } from '../../registry/config.js';
 import type { ReadHome } from '../../runtime/read.js';
 import { FactoryIndex } from './index-cache.js';
+import { ScoresIndex } from './measure-index.js';
 import { NumbersIndex } from './numbers-index.js';
 
 export class UiContext {
   private readonly indexes = new Map<string, FactoryIndex>();
   private readonly numberIndexes = new Map<string, NumbersIndex>();
+  private readonly scoreIndexes = new Map<string, ScoresIndex>();
 
   constructor(
     readonly home: ReadHome,
@@ -36,6 +38,17 @@ export class UiContext {
     if (!index) {
       index = new NumbersIndex(this.home.store(entry));
       this.numberIndexes.set(entry.id, index);
+    }
+    index.refresh();
+    return index;
+  }
+
+  /** The scorer verdicts of a factory whose store is readable, refreshed to the end of its log. */
+  scores(entry: RegisteredFactory): ScoresIndex {
+    let index = this.scoreIndexes.get(entry.id);
+    if (!index) {
+      index = new ScoresIndex(this.home.store(entry));
+      this.scoreIndexes.set(entry.id, index);
     }
     index.refresh();
     return index;

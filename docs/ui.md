@@ -26,8 +26,8 @@ If the stream stops (the server stopped, the laptop slept), the header says
 ## Views
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of open
-gates beside it, Map, Numbers, Improve), a "read-only" note and the live indicator. Every view has
-its own address, so links and the back button work:
+gates beside it, Map, Numbers, Measure, Improve), a "read-only" note and the live indicator.
+Every view has its own address, so links and the back button work:
 
 | Address | View |
 | --- | --- |
@@ -37,6 +37,7 @@ its own address, so links and the back button work:
 | `#/factory` | Map of the first registered factory (where the navigation's **Map** goes, from wherever it is clicked) |
 | `#/factory/<factory-id>` | Map of one factory (`?stage=<name>` opens one stage) |
 | `#/numbers` | Numbers (`?range=`, `factory=`, `split=`) |
+| `#/measure` | Measure (`?run=<run-id>` shows one benchmark run) |
 | `#/improve` | Improve, for the first registered factory (`?factory=<id>`, `proposal=<id>`) |
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
@@ -221,6 +222,67 @@ Every number but the permission denials follows the split; the denials are alway
 range. A fifth control is not needed for the stages, the checks and the commands: each of those
 is a short list, with one row per name and its count.
 
+**Measure.** How well the work scores, and what the benchmark runs compared. Read-only, from each
+factory's own records: the scores in its event log, the agreement record of each scorer
+(`factories/<id>/scorers/<slug>/agreement.json`) and the benchmark reports under
+`factories/<id>/bench/runs/<run-id>/` in `$OFS_HOME`. Nothing here runs a scorer or a suite; for
+that it shows the command.
+
+![Measure](images/ui/measure-light.png)
+
+**Scorers.** One card per scorer of each factory — a scorer with a verdict in the log, a scorer
+with an agreement record, or both. Each one carries:
+
+- its **state**, from its agreement record alone: **validated** only when the record's `n` and
+  `agreement` meet the thresholds the record itself stores *and* it was computed under the rubric
+  the latest verdict was made with. The numbers are checked again here; the record's own
+  `validated` flag decides nothing, so a stale or hand-written file cannot turn an unvalidated
+  judge into a measurement. The rubric must be named on **both** sides: a record that does not say
+  which rubric it is of, and a latest score that does not say which rubric it was made under, each
+  leave the scorer unvalidated, because neither can then be tied to the other. Only a scorer with
+  no score in the log at all is judged on its record alone. Anything else is **unvalidated**, with
+  the reason in words (no record yet, no rubric named, no thresholds to judge by, the rubric or the
+  labels changed since the record, or the agreement is below the thresholds);
+- its **pass rate** with the number of verdicts behind it (`passed / verdicts`), which is **not
+  reported** when the log holds no verdict of it, never 0%;
+- the record's own numbers: the agreement, `n`, Cohen's kappa (reported, never a threshold) and
+  the thresholds it was judged against;
+- its **last verdicts**, at most ten, newest first: the label, pass or fail, the target
+  (`worker <id>`, `stage <name>` or `task`), the judge's reason as text, when it was recorded, and
+  a link to the task it judged.
+
+**Every score of a scorer that is not validated carries "unvalidated" beside it** — the rule of
+docs/measure.md, in the view: an LLM judge is a measurement only after it agrees with a person's
+labels. A validated scorer's scores say "validated" instead, by the scorer's state now, not by the
+flag the event carried when it was written (decision 132).
+
+**Benchmarks.** Every run of every factory, newest first, with its suite, its factory, when it
+started and how much it holds. One of them is shown — the newest whose report file reads, or the
+one `?run=<run-id>` asks for — as:
+
+- its **configurations**: what each overrode, its code pass rate (`pass / (pass + fail)`), its cost
+  and its mean duration. A configuration that did not run says so with the reason instead of a rate,
+  and a cost no adapter reported is **not reported**, never `$0.0000`;
+- a **chart of cost against pass rate**, one point per configuration, drawn by the page's own code
+  as SVG (`src/ui/web/chart-layout.ts`, no library): the pass-rate axis is always the whole of 0 to
+  100%, and the cost axis runs from zero to a round number at or above the highest cost. A
+  configuration with no reported cost **is not drawn at zero**: it stands under the chart as *cost
+  not reported*. The same values are in a table beside it, so the drawing is never the only way to
+  read them;
+- a **table of configuration by task**: each cell holds that pair's trials with the outcome the
+  task's **code checks** decided, the time and the cost. A cell that did not run says **not run**
+  with the reason (a filter, a setup error, or a provider that refused), and a cost the adapter did
+  not report says **not reported**;
+- the **judge**: how many verdicts it gave and what its turns cost, apart from the configurations'
+  cost and never counted in it, as the report of `ofs bench` prints it. The two are counted apart: a
+  verdict is a label the judge gave, whether or not its adapter said what the turn cost, and a judge
+  turn that gave no label still counts what it spent. A judge verdict is always unvalidated.
+
+A run whose `report.json` cannot be read is still in the list, with the reason, and the newest
+readable run is still shown: one broken file never takes the view down. A home with no scorer and
+no run says what to do, with the commands (`ofs score`, `ofs bench`). Every text on this view comes
+from a log or from a run file and is shown as text.
+
 **Improve.** What repeats in one factory's log, and the changes a person has proposed from it
 ([improve.md](improve.md)). Read-only like every view: it starts no proposal and dismisses none.
 
@@ -319,6 +381,10 @@ in its section above; these are the ones the other views show.
 | Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
 | Tasks at a stage (map) | Tasks whose status is `queued`, `running` or `waiting_gate` and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
 | Entries into a stage (map) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
+| Scorer pass rate (measure) | `score.recorded` events of that scorer with `passed` true, over all of them. A scorer with no verdict in the log has no pass rate: "not reported", never 0%. |
+| Scorer state (measure) | Validated only when the agreement record's `n` and `agreement` meet the thresholds it stores (the same test `meetsThresholds` makes, not the record's own `validated` flag) and its `rubricDigest` is the one the scorer's latest `score.recorded` names. A record or a latest score that names no rubric validates nothing; a scorer with no score at all is judged on its record alone. Anything else is unvalidated, with the reason. |
+| Judge verdicts and cost (measure) | Verdicts are the judge labels of the run's trials; the cost is summed over the judge turns whose adapter reported one, which need not be the same trials. A verdict whose turn reported no cost is still a verdict, and a judge turn that gave no label still counts what it spent. |
+| Cost against pass rate (measure) | One point per configuration of the shown run: the cost summed over the trials that reported one, against `pass / (pass + fail)`. A configuration that reported no cost, or that no code check decided, is listed under the chart instead of drawn at zero. |
 
 ## Security model
 
@@ -335,6 +401,11 @@ The control room is a read-only window for the person at this computer. What it 
   store with a newer schema is named on the overview, not migrated. When no other process has a
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
+- **Reads a factory's own measurement records** for the Measure view — the agreement record of each
+  scorer and the `report.json` of each benchmark run, under that factory's folder in `$OFS_HOME`.
+  They are opened for reading, parsed defensively and shown as text; a file it cannot read is
+  reported with its run, never guessed at. Nothing outside the factory's folder is opened: a scorer
+  slug or run id that could leave it is refused.
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
@@ -391,11 +462,15 @@ each status (queued, running, at a gate, completed, failed, cancelled), three op
 them on a task whose proof plan was approved, so it has an evidence sheet) and nine answered ones,
 a kickback, a failed check, a result the runtime sent back because it did not match the stage's
 output schema, a denied permission, a retry, a cancel, a turn with no reported cost,
-scores of a validated and an unvalidated scorer, a benchmark run, a proof plan with evidence and a
+scores of a validated and an unvalidated scorer, a proof plan with evidence and a
 reviewer assignment, an event of an unknown type, one with a newer `schemaVersion`, and a reply
 holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`, as well as a
-refused command holding the same markup. The second factory, `docs-site`, also carries the
-**improve loop**: refused edge answers, reached visit limits and recorded errors that repeat
+refused command holding the same markup. It also holds one **benchmark run** of three
+configurations over two tasks: one configuration passes both, one fails a task's check, and one is
+a model the provider refuses — so that run has a cell that did not run (with the provider's message,
+which holds the same markup) and a configuration whose cost nobody reported. The second factory,
+`docs-site`, also carries the **improve loop**: refused edge answers, reached visit limits and
+recorded errors that repeat
 (appended to its log the way the two events above are, because the fake agent never fails), which
 make one candidate, one roll-up of two patterns and one pattern under the thresholds; its folder
 is a git repository; and three proposal records written the way the runtime writes them, with no
@@ -440,7 +515,13 @@ stays, and that a factory that does not load shows its diagnostics and no graph.
 that the fixture's values appear, that each range, scope and split control can be reached and
 worked with the keyboard only and changes the numbers, that a number links to exactly the tasks
 behind it, that a range in which nothing finished says so instead of showing zeros, and that a
-command the log holds which carries `<script>` is shown as text. For improve: that the fixture's
+command the log holds which carries `<script>` is shown as text. For the measure: that both
+scorers show with their state, their pass rate and their verdicts, that every score of the
+unvalidated one carries "unvalidated", that the run's cells hold the outcomes with the one that did
+not run, that the chart draws a point per configuration with a cost and lists the one without under
+it with the same values in a table, that the judge's cost stands apart, that a run of the list is
+reached and opened with the keyboard only, and that a provider's message holding `<script>` is
+shown as text. For improve: that the fixture's
 patterns show with their counts, candidates first, with the thresholds and the roll-up's members;
 that a candidate's `ofs improve --pattern` command and an open proposal's
 `ofs improve dismiss` command can each be reached and copied with the keyboard only; that one
@@ -472,8 +553,7 @@ The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web
    `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
    place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
    views, so nothing links to a view that does not exist. A `nav.count` (a function returning a
-   number) puts a badge beside the label, refreshed on every new event. The planned one is
-   Measure.
+   number) puts a badge beside the label, refreshed on every new event.
 3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
    inline handler: lint fails); SVG goes through `svg()` and `svgText()` from `svg.ts`, which allow
    no `style`, no `on…` and no `href` attribute. Every status shows its shape and label

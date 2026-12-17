@@ -14,11 +14,13 @@
  * What it holds: three factories; a task in each status (queued, running, waiting at a gate,
  * completed, failed, cancelled); open gates; a kickback; a failed check; a denied permission; a
  * retry; a cancel; a turn with no reported cost; scores of a validated and an unvalidated scorer;
- * a benchmark run; an event of an unknown type and one with a newer `schemaVersion`; a reply
+ * a benchmark run of three configurations over two tasks, one of whose cells did not run and one
+ * of whose configurations reported no cost; an event of an unknown type and one with a newer `schemaVersion`; a reply
  * holding markup; a proof plan with evidence and a review assignment; a task waiting at a gate
  * with an approved proof plan, so it has an evidence sheet; a task with a turn in flight (its
  * runner died mid-turn, so its log ends in a `turn.started` with no answer); a result the runtime
- * sent back because it did not match the stage's output schema; a refused command holding markup.
+ * sent back because it did not match the stage's output schema; a refused command holding markup;
+ * a benchmark configuration whose provider error holds the same markup.
  * The second factory also carries the improve loop: refused edge answers, reached visit limits and
  * recorded errors that repeat (one candidate, one roll-up, one pattern under the thresholds), its
  * folder in git, and three proposal records — one open on a branch, one dismissed as a patch, one
@@ -268,12 +270,30 @@ function docsFactory(dir: string): string {
       'Judge whether the page reads clearly.',
       '',
     ].join('\n'),
-    'benchmarks/smoke/suite.yaml': stringify({ name: 'Smoke', description: 'One tiny exercise.', worker: 'implementer', tasks: ['hello'] }),
+    // Two exercises and three configurations, so a run compares models over the same tasks: one
+    // that does both, one that misses the second, and one the provider refuses on the second.
+    'benchmarks/smoke/suite.yaml': stringify({
+      name: 'Smoke',
+      description: 'Two tiny exercises, three configurations.',
+      worker: 'implementer',
+      configurations: [
+        { name: 'careful', workers: [{ worker: 'implementer', model: 'fixture-careful' }] },
+        { name: 'thrifty', workers: [{ worker: 'implementer', model: 'fixture-thrifty' }] },
+        { name: 'fast', workers: [{ worker: 'implementer', model: 'fixture-fast' }] },
+      ],
+      tasks: ['hello', 'greeting'],
+    }),
     'benchmarks/smoke/tasks/hello.yaml': stringify({
       title: 'Write a hello page',
       prompt: 'Write hello.md with a greeting.',
       successCriteria: 'hello.md exists.',
       'x-ofs': { checks: [{ name: 'page', run: 'test -f hello.md' }] },
+    }),
+    'benchmarks/smoke/tasks/greeting.yaml': stringify({
+      title: 'Write a greeting for a new reader',
+      prompt: 'Write greeting.md with a greeting for a first-time reader.',
+      successCriteria: 'greeting.md exists and greets the reader.',
+      'x-ofs': { checks: [{ name: 'page', run: 'test -f greeting.md' }] },
     }),
   });
   return dir;
@@ -455,6 +475,12 @@ class Script {
   /** Tasks whose ship gate a person rejects on the first visit (the kickback). */
   readonly kickback = new Set<string>();
   private readonly sentBack = new Set<string>();
+  /**
+   * Which benchmark task a trial's task is, by task id. A re-ask carries only the stage's
+   * complaint, not the request, so the exercise is read from the first turn and remembered: the
+   * reply then depends on the trial, not on the order its turns came in.
+   */
+  private readonly benchTask = new Map<string, string>();
 
   driver: DriverFactory = (ctx) => new FakeAgent((turn) => this.answer(turn), { sessions: ctx.sessions });
 
@@ -463,6 +489,18 @@ class Script {
     if (special) return special;
     const stage = turn.meta.stage;
     if (turn.kind === 'judge') {
+      // The built-in correctness judge of a benchmark trial has two labels of its own, and it
+      // reads the code checks: a trial whose check failed is a `fail`.
+      if (turn.worker.id === 'scorer:correctness') {
+        const failed = turn.prompt.includes('failed, exit');
+        return {
+          result: {
+            label: failed ? 'fail' : 'pass',
+            reason: failed ? 'A code check of the task failed, so a success criterion is not met.' : 'The code checks passed and the change meets every success criterion.',
+          },
+          usage: COST(0.0042, 900, 60),
+        };
+      }
       const clarity = turn.worker.id.includes('clarity');
       return { result: { label: clarity ? 'clear' : 'solid', reason: clarity ? 'The page is short and direct.' : 'The change is correct and the check proves it.' }, usage: COST(0.0042, 900, 60) };
     }
@@ -497,6 +535,34 @@ class Script {
       case 'report':
         // A turn with no usage: its cost is "not reported", never zero.
         return reply.done({ report: 'Shipped.' }, { text: 'Shipped the change.' });
+      case 'benchmark': {
+        // The benchmark suite's three configurations over its two tasks: `careful` does both and
+        // its adapter reports a cost; `thrifty` is cheaper and misses the second task's check;
+        // `fast` is a model the account cannot use, so its second trial measured nothing at all
+        // and is an error that did not run (docs/measure.md).
+        const seen = this.benchTask.get(turn.taskId);
+        const slug = seen ?? (turn.prompt.includes('greeting.md') ? 'greeting' : 'hello');
+        if (seen === undefined) this.benchTask.set(turn.taskId, slug);
+        const greeting = slug === 'greeting';
+        const files: Record<string, string> = greeting ? { 'greeting.md': '# Hello there\n\nNew here? Start with the tour.\n' } : { 'hello.md': '# Hello\n' };
+        const wrote = `Wrote ${greeting ? 'greeting.md' : 'hello.md'}.`;
+        switch (turn.worker.harness.model) {
+          case 'fixture-fast':
+            // The provider's error passed through as the whole reply: no result block, no tool
+            // call, nothing changed, so there is nothing this trial measured. Its message holds
+            // markup, so the views have a run file value that must be shown as text.
+            if (greeting) {
+              return reply.raw(JSON.stringify({ error: { code: 'model_not_found', message: `the model fixture-fast is not available to this account ${MARKUP_SCRIPT}` } }));
+            }
+            // It did the work, but the adapter reported no usage: the cost is "not reported".
+            return reply.done({ summary: wrote }, { files, text: wrote });
+          case 'fixture-thrifty':
+            if (greeting) return { ...reply.done({ summary: 'Left the greeting alone.' }, { text: 'I could not tell where the greeting belongs, so I changed nothing.' }), usage: COST(0.0061, 700, 40) };
+            return { ...reply.done({ summary: wrote }, { files, text: wrote }), usage: COST(0.0074, 800, 55) };
+          default:
+            return { ...reply.done({ summary: wrote }, { files, text: wrote }), usage: COST(greeting ? 0.0214 : 0.0177, 2100, 240) };
+        }
+      }
       case 'import':
         return { ...reply.done({ count: 1 }), usage: COST(0.001, 100, 10) };
       default:

@@ -55,6 +55,7 @@ const VIEWS: { name: string; route: () => string; ready: string }[] = [
   { name: 'map', route: () => `#/factory/${f('storefront')}`, ready: 'This machine can run this factory' },
   { name: 'map-scopes', route: () => `#/factory/${f('release')}?stage=verify`, ready: 'A criterion failed and nobody waived it' },
   { name: 'numbers', route: () => '#/numbers', ready: 'Tasks that finished' },
+  { name: 'measure', route: () => '#/measure', ready: 'Scorers' },
   { name: 'improve', route: () => `#/improve?factory=${f('docs')}`, ready: 'Candidates' },
   { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
   { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
@@ -748,6 +749,134 @@ describe('numbers', () => {
   });
 });
 
+describe('measure', () => {
+  it('shows the fixture’s scorers: the validated one, the unvalidated one, their rates and their verdicts', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/measure', 'Scorers');
+      const text = await mainText(w);
+      expect(text).toContain('Docs quality');
+      expect(text).toContain('Clarity');
+      // The validated scorer says what validated it; the other says what is missing.
+      expect(text).toContain('agreement 100% on n=1 meets the thresholds');
+      expect(text).toContain('no agreement record');
+      expect(text).toContain('ofs score agreement');
+      expect(await w.page.locator('[data-scorer$="/docs-quality"] .tag').first().innerText()).toBe('validated');
+      expect(await w.page.locator('[data-scorer$="/clarity"] .tag-warn').first().innerText()).toBe('unvalidated');
+      // The pass rate with the verdicts behind it, and the verdicts themselves with their reasons.
+      expect(await w.page.locator('[data-rate="docs-quality"]').innerText()).toBe('100%');
+      expect(text).toContain('over 2 verdicts');
+      expect(text).toContain('The change is correct and the check proves it.');
+      expect(text).toContain('worker implementer');
+      // Every score of a scorer that is not validated carries "unvalidated" beside it.
+      const clarityTags = await w.page.locator('[data-scorer$="/clarity"] .verdict .tag').allInnerTexts();
+      expect(clarityTags.length).toBeGreaterThanOrEqual(2);
+      expect(clarityTags.every((t) => t === 'unvalidated')).toBe(true);
+      // Each verdict links to the task behind it.
+      expect(await w.page.locator(`[data-scorer$="/clarity"] a[href="#/task/${t('proof')}"]`).count()).toBe(1);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('shows the run as configurations by task, with a cell that did not run and a cost nobody reported', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/measure', 'Benchmarks');
+      const text = await mainText(w);
+      expect(text).toContain('Smoke');
+      expect(text).toContain('worker implementer');
+      for (const name of ['careful', 'thrifty', 'fast', 'hello', 'greeting']) expect(text).toContain(name);
+      // The configuration table: the pass rates and the costs as the report sums them.
+      const configurations = await w.page.locator('[data-bench="configurations"] tbody tr').allInnerTexts();
+      expect(configurations[0]).toContain('2/2 (100%)');
+      expect(configurations[0]).toContain('$0.0391');
+      expect(configurations[1]).toContain('1/2 (50%)');
+      expect(configurations[2]).toContain('not reported');
+      // Six cells, one per configuration and task; the refused one says it did not run, with why.
+      expect(await w.page.locator('[data-bench="cells"] tbody td').count()).toBe(6);
+      const refused = w.page.locator('[data-bench="cells"] tbody tr').nth(2).locator('td').nth(1);
+      expect(await refused.innerText()).toContain('not run');
+      expect(await refused.innerText()).toContain('model_not_found');
+      // The judge's verdicts and its cost stand apart from the configurations'.
+      const judge = await w.page.locator('[data-bench="judge"]').innerText();
+      expect(judge).toContain('5 verdicts');
+      expect(judge).toContain('$0.0210');
+      expect(judge).toContain('5 judge turns that reported one');
+      expect(judge).toMatch(/never counted in it/);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('draws the chart as SVG, leaves an unreported cost out of it, and says the same in a table', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/measure', 'Cost against pass rate');
+      // One point per configuration that reported a cost: the third is not drawn at zero.
+      expect(await w.page.locator('.chart-svg').count()).toBe(1);
+      expect(await w.page.locator('.chart-point').count()).toBe(2);
+      expect(await w.page.locator('.chart-point[data-point="fast"]').count()).toBe(0);
+      expect(await w.page.locator('[data-chart="omitted"]').innerText()).toContain('cost not reported');
+      expect(await w.page.locator('[data-chart="omitted"]').innerText()).toContain('fast');
+      // The drawing is never the only way to read it.
+      const table = await w.page.locator('[data-chart="table"]').innerText();
+      expect(table).toContain('$0.0391');
+      expect(table).toContain('$0.0135');
+      expect(table).toContain('not reported');
+      expect(table).toContain('100%');
+      expect(table).toContain('50%');
+      // Nothing in the drawing points anywhere.
+      expect(await w.page.locator('.chart-svg [href], .chart-svg a, .chart-svg image').count()).toBe(0);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a value from a run file that holds markup is shown as text, and nothing runs or loads', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/measure', 'Benchmarks');
+      const text = await mainText(w);
+      expect(text).toContain(MARKUP_SCRIPT);
+      expect(await w.page.locator('main script').count()).toBe(0);
+      expect(await w.page.locator('main img').count()).toBe(0);
+      await w.page.waitForTimeout(300);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a run is reached and opened with the keyboard only, and the navigation marks the view', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      await w.page.getByRole('link', { name: 'Measure' }).click();
+      await w.page.getByRole('heading', { name: 'Measure' }).first().waitFor();
+      expect(w.page.url()).toContain('#/measure');
+      expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Measure');
+      let found = false;
+      for (let i = 0; i < 80 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate("(() => { const a = document.activeElement; return !!a && a.classList.contains('run-link'); })()")) as boolean;
+      }
+      expect(found, 'a run of the list is reachable with Tab').toBe(true);
+      expect(await w.page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none');
+      await w.page.keyboard.press('Enter');
+      await expect.poll(() => w.page.url()).toContain('#/measure?run=b-');
+      await w.page.locator('[data-bench="cells"]').waitFor();
+      expect(await w.page.locator('.run-row.is-shown').count()).toBe(1);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
 describe('improve', () => {
   const im = () => s.manifest.improve;
 
@@ -1110,6 +1239,12 @@ describe('an empty home', () => {
       await page.getByText('ofs run').first().waitFor();
       await page.goto(`http://127.0.0.1:${server.port}/#/inbox`);
       await page.getByText('No gate has ever opened on this machine').waitFor();
+      // Nothing has been measured: the view says what to do, with both commands.
+      await page.goto(`http://127.0.0.1:${server.port}/#/measure`);
+      await page.getByText('Nothing has been measured yet').waitFor();
+      const measure = (await page.locator('main').textContent()) ?? '';
+      expect(measure).toContain('ofs score <task>');
+      expect(measure).toContain('ofs bench <suite>');
     } finally {
       await context.close();
       await server.close();

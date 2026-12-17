@@ -580,6 +580,161 @@ export interface NumbersResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Measure (`#/measure`)
+// ---------------------------------------------------------------------------
+
+/** One verdict of a scorer's judge, from the task's log. Every text is shown as text. */
+export interface ScoreVerdictView {
+  taskId: string;
+  /** `worker <id>`, `stage <name>` or `task`. */
+  target: string;
+  label: string;
+  passed: boolean;
+  /** The judge's own words. */
+  reason: string;
+  at: string;
+}
+
+/** The agreement record of a scorer (`scorers/<slug>/agreement.json`), as it reads. */
+export interface AgreementView {
+  n: number;
+  /** Share of pairs where the judge chose the person's label; null when the record has none. */
+  agreement: number | null;
+  /** Cohen's kappa; null when it is undefined. Reported, never used as a threshold. */
+  kappa: number | null;
+  minSamples: number | null;
+  minAgreement: number | null;
+  computedAt?: string;
+}
+
+/** One scorer of one factory: its state, its pass rate, and its latest verdicts. */
+export interface ScorerRowView {
+  factory: FactoryRefView;
+  slug: string;
+  /** The scorer's name as its latest verdict recorded it; the slug until one does. */
+  name: string;
+  /** True only with an agreement record that passes under the rubric the verdicts were made with. */
+  validated: boolean;
+  /** Why it is validated or not, in words. */
+  state: string;
+  /** Absent when the scorer has no agreement record at all. */
+  agreement?: AgreementView;
+  verdicts: number;
+  passed: number;
+  /** `passed / verdicts`; null when the log holds no verdict of this scorer. */
+  passRate: number | null;
+  /** The most recent verdicts, newest first, at most ten. */
+  last: ScoreVerdictView[];
+}
+
+/** One trial of one configuration on one task, as a cell of the run's table shows it. */
+export interface BenchTrialView {
+  /** 1-based. */
+  trial: number;
+  /** `pass`, `fail`, `judge-only`, `needs_human`, `error`, `not-run`, or whatever the file says. */
+  outcome: string;
+  /** False when nothing was measured (filtered, a setup error, a configuration that refused). */
+  ran: boolean;
+  /** Why the outcome is what it is, when the run recorded a reason. */
+  reason?: string;
+  /** The agent run only; null when the run recorded none. */
+  durationMs: number | null;
+  /** Null when the adapter reported no cost: the page shows "not reported", never zero. */
+  costUsd: number | null;
+  /** The judge's verdict, always unvalidated; absent when it did not run. */
+  judge?: string;
+}
+
+/** One cell of the configuration-by-task table: every trial of that pair, in order. */
+export interface BenchCellView {
+  configuration: string;
+  task: string;
+  trials: BenchTrialView[];
+}
+
+/** One configuration of a run, as the report summarises it. */
+export interface BenchConfigurationView {
+  name: string;
+  /** What the configuration overrode, in the report's own words. */
+  overrides: string;
+  trials: number;
+  ran: number;
+  pass: number;
+  fail: number;
+  /** `pass / (pass + fail)`; null when no code check decided a trial of it. */
+  codePassRate: number | null;
+  /** Set when no trial of this configuration ran: why. */
+  notRunReason?: string;
+  /** Summed over the trials that reported one; null when none did. */
+  costUsd: number | null;
+  /** Trials that reported a cost, of the ones that ran. */
+  costReported: number;
+  meanDurationMs: number | null;
+}
+
+/** One point of the cost-against-pass-rate chart. */
+export interface BenchChartPointView {
+  configuration: string;
+  costUsd: number;
+  passRate: number;
+  ran: number;
+}
+
+/** A benchmark run as the list shows it. */
+export interface BenchRunRowView {
+  factory: FactoryRefView;
+  runId: string;
+  suite: string;
+  startedAt?: string;
+  configurations: number;
+  tasks: number;
+  trials: number;
+  /** Set when the run's report file cannot be read: the run is listed, with the reason. */
+  problem?: string;
+}
+
+/** The run the view shows: its configurations, its table and its chart. */
+export interface BenchRunView {
+  factory: FactoryRefView;
+  runId: string;
+  suite: { slug: string; name: string };
+  target: string;
+  startedAt?: string;
+  endedAt?: string;
+  trialsPerTask: number;
+  judgeModel?: string;
+  configurations: BenchConfigurationView[];
+  tasks: Array<{ slug: string; title: string }>;
+  /** One per configuration and task, configuration by configuration. */
+  cells: BenchCellView[];
+  /**
+   * The judge's own work, kept apart from the configurations' cost, as `ofs bench` does.
+   * `verdicts` counts the labels the judge gave; `costUsd` is summed over the judge turns whose
+   * adapter reported a cost (`costReported` of them), which need not be the same trials.
+   */
+  judge: { verdicts: number; costUsd: number | null; costReported: number };
+  chart: {
+    points: BenchChartPointView[];
+    /** Configurations not drawn, with the reason (a cost nobody reported is never a zero). */
+    omitted: Array<{ configuration: string; reason: string }>;
+  };
+}
+
+export interface MeasureResponse {
+  now: string;
+  /** Every registered factory, readable or not. */
+  factories: FactoryRefView[];
+  /** One row per scorer of every factory, by factory and then by slug. */
+  scorers: ScorerRowView[];
+  /** Every benchmark run of every factory, newest first. */
+  runs: BenchRunRowView[];
+  /** The run shown: the newest, or the one `?run=` asked for. Absent when there is none. */
+  run?: BenchRunView;
+  /** Set when the run asked for is unknown or its report file cannot be read. */
+  runProblem?: { runId: string; message: string };
+}
+
+// ---------------------------------------------------------------------------
 // Improve (`#/improve`)
 // ---------------------------------------------------------------------------
 

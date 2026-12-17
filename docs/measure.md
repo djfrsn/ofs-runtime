@@ -86,7 +86,10 @@ scorer regardless.
 ### Unvalidated until validated
 
 An LLM judge is a measurement only after it agrees with human labels. Until then every score
-carries `validated: false`, and every report prints "unvalidated" next to it.
+carries `validated: false`, and every report prints "unvalidated" next to it. The control room's
+**Measure** view (`ofs ui`, docs/ui.md) shows the same thing: one row per scorer with the state its
+agreement record gives it, its pass rate and its last verdicts, each marked unvalidated until the
+record passes.
 
 To validate a scorer:
 
@@ -246,6 +249,9 @@ printed. `ofs bench report <run-id>` prints it again.
   provider refused (above). A configuration where nothing ran shows `not run` instead of a pass
   rate, and the reason stands under the table.
 - The judge's own usage is one line under the tables, never in the configuration figures.
+
+`ofs ui` reads the same `report.json` and shows a run as a table of configuration by task, with a
+chart of cost against pass rate (docs/ui.md, "Measure"). It never runs a suite.
 
 ## The fixture
 

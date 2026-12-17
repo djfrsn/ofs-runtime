@@ -12,6 +12,7 @@ import { routes as blobRoutes } from './api/blobs.js';
 import { routes as inboxRoutes } from './api/inbox.js';
 import { routes as factoryRoutes } from './api/factory.js';
 import { routes as numbersRoutes } from './api/numbers.js';
+import { routes as measureRoutes } from './api/measure.js';
 import { routes as improveRoutes } from './api/improve.js';
 
 export interface RouteRequest {
@@ -35,7 +36,7 @@ export interface Route {
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes, ...factoryRoutes, ...numbersRoutes, ...improveRoutes];
+export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes, ...factoryRoutes, ...numbersRoutes, ...measureRoutes, ...improveRoutes];
 
 export function matchRoute(path: string): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {

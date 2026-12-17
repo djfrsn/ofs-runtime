@@ -80,6 +80,7 @@ export type IconName =
   | 'inbox'
   | 'map'
   | 'numbers'
+  | 'measure'
   | 'improve'
   | 'zoom-in'
   | 'zoom-out'
@@ -115,6 +116,11 @@ const ICONS: Record<IconName, Shape[]> = {
   numbers: [
     ['path', { d: 'M2 14h12', ...STROKE }],
     ['path', { d: 'M4.6 14V9.4M8 14V4.2M11.4 14v-6.6', ...STROKE, 'stroke-width': 2 }],
+  ],
+  // A ruler with its marks: what was measured.
+  measure: [
+    ['rect', { x: 1.6, y: 4.6, width: 12.8, height: 6.8, rx: 1.2, ...STROKE }],
+    ['path', { d: 'M4.4 4.6v2.4M7 4.6v3.4M9.6 4.6v2.4M12.2 4.6v3.4', ...STROKE }],
   ],
   // A line that rises to an arrow head: what repeats, and the change made from it.
   improve: [
