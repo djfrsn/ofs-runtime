@@ -64,6 +64,11 @@ permissions:
 
 # Workers that name a `runner` run on this machine (there are no remote runners yet).
 acknowledgeLocalRunners: false
+
+# The MCP server (`ofs mcp`, docs/mcp.md): start a detached `ofs start --drain` for tasks
+# queued through MCP when no runtime process is running.
+mcp:
+  autoStart: true
 ```
 
 ## Fields
@@ -79,6 +84,7 @@ acknowledgeLocalRunners: false
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
+| `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 
 ## How the runtime uses it
 

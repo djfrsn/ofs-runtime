@@ -22,6 +22,7 @@ describe('machine config', () => {
       sources: [],
       limits: { parallelRuns: 2, factories: {} },
       acknowledgeLocalRunners: false,
+      mcp: { autoStart: true },
     });
   });
 

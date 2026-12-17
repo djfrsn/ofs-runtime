@@ -1,0 +1,12 @@
+{
+  "name": "ofs-runtime",
+  "description": "Plugins for ofs-runtime, a runtime for the Open Factory Spec.",
+  "owner": { "name": "ofs-runtime" },
+  "plugins": [
+    {
+      "name": "ofs",
+      "source": "./plugin",
+      "description": "Hand work to your software factory and check on its tasks and gates. Start and read only: gates are answered by you, in your own terminal."
+    }
+  ]
+}

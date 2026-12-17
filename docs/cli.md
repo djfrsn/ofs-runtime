@@ -181,3 +181,10 @@ Makes a failed task runnable again from the step that failed, then continues it 
 
 Continues a task here: a queued one, one whose gate was answered, or one left running by a
 process that stopped. A task at an open gate stays there (the command shows the gate).
+
+### `ofs mcp`
+
+The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.md)). Its tools
+start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
+task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
+to stderr. It exits when the client closes its stdin.

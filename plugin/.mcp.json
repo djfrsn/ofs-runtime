@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ofs": {
+      "command": "ofs",
+      "args": ["mcp"]
+    }
+  }
+}

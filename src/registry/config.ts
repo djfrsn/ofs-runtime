@@ -43,6 +43,13 @@ const limitsSchema = z
   })
   .strict();
 
+const mcpSchema = z
+  .object({
+    /** `start_task` starts a detached `ofs start --drain` when no runtime process is alive. */
+    autoStart: z.boolean().default(true),
+  })
+  .strict();
+
 const configSchema = z
   .object({
     factories: z.array(factoryEntrySchema).default([]),
@@ -60,6 +67,8 @@ const configSchema = z
     permissions: z.unknown().optional(),
     /** Acknowledge that workers naming a `runner` run on this machine. */
     acknowledgeLocalRunners: z.boolean().default(false),
+    /** The MCP server (`ofs mcp`). */
+    mcp: mcpSchema.prefault({}),
   })
   .strict();
 
@@ -124,6 +133,7 @@ function serializable(config: MachineConfig): Record<string, unknown> {
   out.limits = limits;
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
+  if (!config.mcp.autoStart) out.mcp = { autoStart: false };
   return out;
 }
 

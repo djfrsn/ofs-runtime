@@ -16,6 +16,7 @@ import { logCommand } from './log.js';
 import { cancelCommand } from './cancel.js';
 import { retryCommand } from './retry.js';
 import { resumeCommand } from './resume.js';
+import { mcpCommand } from './mcp.js';
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
 export const commands: readonly CliCommand[] = [
@@ -36,4 +37,5 @@ export const commands: readonly CliCommand[] = [
   cancelCommand,
   retryCommand,
   resumeCommand,
+  mcpCommand,
 ];

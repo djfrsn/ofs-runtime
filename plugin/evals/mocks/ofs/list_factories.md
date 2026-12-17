@@ -1,0 +1,1 @@
+{"factories":[{"name":"web-factory","id":"web-factory-3f9a1c2e","path":"/srv/factories/web","repositories":[{"repository":"example-org/web","checkout":"/srv/src/web"}],"tasks":{"running":1,"queued":0,"waitingGate":0},"openGates":0}]}
