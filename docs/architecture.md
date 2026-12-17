@@ -1,0 +1,88 @@
+# Architecture
+
+`ofs-runtime` reads a factory written in the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec)
+(v0.2.0, pinned to commit `b1eb020`), and runs its blueprint. Agents do the work
+inside a stage. The runtime, which is ordinary code, decides what happens between
+stages.
+
+## Layers
+
+| Layer | Folder | Input | Output |
+| --- | --- | --- | --- |
+| Load | `src/load` | a factory directory | `LoadedFactory` + diagnostics |
+| Resolve | `src/resolve` | `LoadedFactory` + component sources | `EffectiveFactory` + diagnostics |
+| Execute | `src/exec` | `EffectiveFactory`, a state store, an `AgentDriver` | task runs, gates, traces |
+| Harness | `src/harness` | adapter config | an `AgentDriver` over ACP |
+| Interfaces | `src/cli`, `src/registry`, `src/mcp` | the user, the user's agent | commands, MCP tools |
+| Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
+
+The shared types are in [`src/model/types.ts`](../src/model/types.ts).
+
+## Runtime home
+
+Everything the runtime writes on a machine is under one directory: `$OFS_HOME`,
+default `~/.ofs`. Factory files never hold machine paths.
+
+```text
+$OFS_HOME/
+  config.yaml                         # machine config: registered factories, checkouts, adapters, sources, limits
+  cache/components/                   # fetched shared components (git sources)
+  factories/<factory-id>/state.db     # one state store per factory
+  factories/<factory-id>/workspaces/  # one workspace (git worktree or plain folder) per task
+```
+
+`<factory-id>` is a slug of the factory name plus a short hash of the factory's
+absolute path. Tests set `OFS_HOME` to a temporary directory.
+
+## Extension fields
+
+The spec lets tools add fields with an `x-` prefix. This runtime reads only the
+`x-ofs` key. Its shape is validated by `schemas/x-ofs.schema.json`.
+
+| Where | Field | Meaning |
+| --- | --- | --- |
+| stage | `x-ofs.checks` | List of `{ name, run, timeoutSeconds? }`. The runtime runs each command in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage; the stage does not advance. |
+| stage | `x-ofs.maxAttempts` | How many times the stage is asked again in one visit after a failed check or an invalid output (default 3). After that the task fails. |
+| stage | `x-ofs.maxVisits` | How many times a task may enter the stage (default 5). The counter is in the state store. Exceeding it fails the task. |
+| stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |
+| stage | `x-ofs.session` | `worker` (default): one conversation per task and worker. `fresh`: a new conversation for each visit. |
+| gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
+| gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
+| factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
+| factory | `x-ofs.permissions` | The permission policy for agent tool calls. |
+| factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`. |
+
+## Execution model
+
+- A **task** is one run of the blueprint for one request.
+- Each **scope** has a worker that drives it. A stage with the same worker runs
+  in that worker's conversation. A stage with another worker is a child run.
+- By default a task has one conversation per worker (`sessionKey = task + worker`).
+- After a leaf stage's turn the runtime, in this order: parses and validates the
+  outputs, runs the stage's checks, evaluates the stage's gates in order, then
+  picks the next edge.
+- An unconditional edge is followed by code. For a conditional list, the scope's
+  worker is asked to pick one, and the runtime accepts only an index in the list.
+- A gate without `when` always opens. With `when`, the scope's worker decides;
+  with `x-ofs.openIf`, a command decides. A stage can also ask for one of its own
+  declared gates before its work is done.
+- An open gate is a row in the state store. The task stops. Only `ofs answer`
+  writes the answer. No agent tool can.
+- Every step is committed to the state store before the next one starts, so a
+  task continues after a crash from the last committed step.
+
+## Agent turn protocol
+
+The runtime asks each agent to end its turn with one fenced block. It parses the
+last block of that kind and ignores the rest of the message.
+
+````text
+```ofs-result
+{ "status": "done", "outputs": { ... } }
+```
+````
+
+- Stage turn: `status` is `done`, or `needs_gate` with `gate` (a gate declared on
+  the stage) and `question`.
+- Edge turn: `{ "edge": <1-based index>, "reason": "..." }`.
+- Gate turn: `{ "open": true | false, "reason": "..." }`.

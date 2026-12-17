@@ -1,0 +1,279 @@
+/**
+ * Shared contracts between the layers of the runtime.
+ *
+ *   load  ->  LoadedFactory       (parsed, schema-valid documents, no expansion)
+ *   resolve -> EffectiveFactory   (extends expanded, inheritance applied)
+ *   exec  ->  runs an EffectiveFactory's blueprint through an AgentDriver
+ *
+ * Layers import these types and nothing else from each other where possible.
+ */
+
+// ---------------------------------------------------------------------------
+// Diagnostics
+// ---------------------------------------------------------------------------
+
+export type Severity = 'error' | 'warning';
+
+export interface Diagnostic {
+  /** Stable machine-readable code, e.g. `yaml/duplicate-key`, `blueprint/end-unreachable`. */
+  code: string;
+  severity: Severity;
+  message: string;
+  /** Path relative to the factory root, with `/` separators. Never absolute. */
+  file?: string;
+  /** Location inside the document, as a JSON pointer (e.g. `/blueprint/stages/triage/to/0`). */
+  pointer?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Loaded (raw) factory
+// ---------------------------------------------------------------------------
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type JsonObject = { [key: string]: Json };
+
+export interface LoadedYamlFile {
+  /** Factory-relative path with `/` separators. */
+  file: string;
+  /** The parsed mapping. */
+  data: JsonObject;
+}
+
+export interface LoadedMarkdownFile extends LoadedYamlFile {
+  /** Raw Markdown body after the closing frontmatter fence, line endings normalised to LF. */
+  body: string;
+}
+
+export interface LoadedBenchmarkSuite {
+  slug: string;
+  suite: LoadedYamlFile;
+  /** Task slug -> task file. */
+  tasks: Record<string, LoadedYamlFile>;
+}
+
+/** A factory tree as read from disk. Documents are schema-valid but nothing is expanded. */
+export interface LoadedFactory {
+  /** Absolute path of the factory root. Never copy this into diagnostics, snapshots or factory files. */
+  root: string;
+  factory: LoadedYamlFile;
+  /** Keyed by directory name (path-derived identity). */
+  workers: Record<string, LoadedMarkdownFile>;
+  automations: Record<string, LoadedMarkdownFile>;
+  runners: Record<string, LoadedYamlFile>;
+  webhooks: Record<string, LoadedYamlFile>;
+  /** Keyed by slug (directory name). */
+  scorers: Record<string, LoadedMarkdownFile>;
+  /** Keyed by suite slug. */
+  benchmarks: Record<string, LoadedBenchmarkSuite>;
+  /** Factory-relative paths of every `SKILL.md` found under `skills/**` and `workers/<name>/skills/**`. */
+  skillFiles: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Effective (resolved) factory
+// ---------------------------------------------------------------------------
+
+export interface RepoRef {
+  owner: string;
+  name: string;
+  codeForge?: string;
+  deferred?: boolean;
+}
+
+export interface EffectiveHarness {
+  /** Adapter name, e.g. `claude-code`. `model: <id>` shorthand resolves to the runtime's default harness type. */
+  type: string;
+  model: string;
+  reasoningLevel?: string;
+  auth?: JsonObject;
+}
+
+export interface EffectiveWorker {
+  /**
+   * Local workers: the directory name. Shared workers staffed directly by a blueprint
+   * (no local directory): the versionless shared name, e.g. `warp/core/task-worker`.
+   */
+  id: string;
+  /** True when the worker has a `workers/<id>/worker.md` in the factory tree. */
+  local: boolean;
+  /** `foreman`, `custom`, or any other declared role. */
+  role: string;
+  description?: string;
+  /** Final system prompt, with shared-component parameters applied. */
+  prompt: string;
+  harness: EffectiveHarness;
+  runner?: string;
+  secrets: string[];
+  mcpServers: JsonObject;
+  requiredRepos: RepoRef[];
+  /** Effective hook sources: the worker's list (or the default), then the factory-level list. */
+  hooks: JsonObject[];
+  networkPolicy?: JsonObject | null;
+  /** Resolved shared base, when the worker extends or is a shared component: `warp/core/task-worker@1.0.0`. */
+  sharedBase?: string;
+  /** Extension fields (`x-*`) of the worker frontmatter, by key. */
+  ext: JsonObject;
+}
+
+/** One outgoing transition. An unconditional edge has no `when`. */
+export interface Edge {
+  /** Sibling stage name, or `end`. */
+  to: string;
+  when?: string;
+  ext: JsonObject;
+}
+
+export interface Gate {
+  name: string;
+  when?: string;
+  prompt: string;
+  outputs: string;
+  ext: JsonObject;
+}
+
+interface StageBase {
+  name: string;
+  displayName?: string;
+  description?: string;
+  /** Effective worker id (key of `EffectiveFactory.workers`). */
+  worker: string;
+  inputs?: string;
+  outputs?: string;
+  /** In declaration order. */
+  gates: Gate[];
+  /** In declaration order. Never empty. */
+  to: Edge[];
+  /** Extension fields (`x-*`) of the stage, by key. `x-ofs` holds this runtime's settings. */
+  ext: JsonObject;
+  /** Set on stages that came from a shared blueprint: the resolved reference, e.g. `warp/core@1.0.0`. */
+  importedFrom?: string;
+}
+
+export interface LeafStage extends StageBase {
+  kind: 'leaf';
+  /** Resolved prompt text: file contents loaded, shared-component parameters applied. */
+  prompt: string;
+}
+
+export interface ScopeStage extends StageBase {
+  kind: 'scope';
+  /** The nested scope. `scope.worker === worker`. */
+  scope: Scope;
+}
+
+export type Stage = LeafStage | ScopeStage;
+
+export interface Scope {
+  /** `root` for the root scope, otherwise the name of the stage that holds the scope. */
+  name: string;
+  /** Effective worker id that drives this scope. */
+  worker: string;
+  /** Entry edges, in order. Targets are stages of this scope. */
+  start: Edge[];
+  /** In declaration order (insertion order of the record). */
+  stages: Record<string, Stage>;
+}
+
+export interface ExpandedBlueprint {
+  root: Scope;
+}
+
+export interface EffectiveFactory {
+  /** Absolute path of the factory root. */
+  root: string;
+  name: string;
+  description?: string;
+  repositories: RepoRef[];
+  codeForges: string[];
+  /** Keyed by effective worker id. */
+  workers: Record<string, EffectiveWorker>;
+  /** Id of the single effective foreman. */
+  foreman: string;
+  blueprint?: ExpandedBlueprint;
+  /** Extension fields (`x-*`) of factory.yaml, by key. */
+  ext: JsonObject;
+  /** The loaded tree the factory was resolved from (scorers, benchmarks, automations, ... live here). */
+  loaded: LoadedFactory;
+  /** Resolved shared components, for `ofs validate --explain` and lock output: ref -> resolved version and source. */
+  components: ResolvedComponent[];
+}
+
+export interface ResolvedComponent {
+  kind: 'blueprint' | 'worker';
+  /** As authored, e.g. `warp/core@^1`. */
+  ref: string;
+  /** Selected version, e.g. `1.0.0`. */
+  version: string;
+  /** Human-readable source description without machine-local paths, e.g. `git:owner/repo@ref` or `registry:<name>`. */
+  source: string;
+}
+
+// ---------------------------------------------------------------------------
+// Agent driver (the seam between the executor and the harness layer)
+// ---------------------------------------------------------------------------
+
+/** What the runtime asks an agent session to do in one turn. */
+export type TurnKind =
+  /** Do the work of a leaf stage and return its outputs. */
+  | 'stage'
+  /** Scope worker: pick one of the allowed edges. */
+  | 'edge'
+  /** Scope worker: decide whether a conditional gate opens. */
+  | 'gate'
+  /** LLM judge (scorers, benchmark success criteria). */
+  | 'judge';
+
+export interface TurnRequest {
+  taskId: string;
+  kind: TurnKind;
+  /** The worker whose session runs this turn. */
+  worker: EffectiveWorker;
+  /**
+   * Stable key of the conversation this turn belongs to. The executor decides the key
+   * (by default one conversation per task and worker); the driver maps it to an adapter session.
+   */
+  sessionKey: string;
+  /** Working directory for the agent (the task workspace). */
+  cwd: string;
+  /** Full prompt for this turn. */
+  prompt: string;
+  /**
+   * Context to replay if the driver has to open a new session for a key that already had
+   * turns (the adapter cannot resume). Omitted when there is nothing to replay.
+   */
+  replayContext?: string;
+  /** For logs and traces. */
+  meta: { stage?: string; scope?: string; visit?: number; attempt?: number };
+  signal?: AbortSignal;
+}
+
+export interface ToolCallRecord {
+  /** ACP tool kind when known: read, edit, delete, move, search, execute, think, fetch, other. */
+  kind: string;
+  title: string;
+  /** For `execute`: the command line, when the adapter reports it. */
+  command?: string;
+  /** What the runtime's permission policy answered, when the agent asked. */
+  permission?: 'allowed' | 'denied';
+  status?: string;
+}
+
+export interface TurnResult {
+  /** The agent's final message text for the turn. */
+  text: string;
+  /** True when an existing adapter session was continued or loaded for `sessionKey`. */
+  resumed: boolean;
+  toolCalls: ToolCallRecord[];
+  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+  stopReason?: string;
+}
+
+/**
+ * Runs agent turns. Implemented by the ACP harness layer for real agents and by the
+ * scripted fake agent for deterministic tests.
+ */
+export interface AgentDriver {
+  runTurn(request: TurnRequest): Promise<TurnResult>;
+  /** Release every session and child process. */
+  close(): Promise<void>;
+}
