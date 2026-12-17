@@ -4,6 +4,9 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['test/real/**/*.test.ts'],
+    // These tests act as the person too, so they need a person's shell. The home directory stays
+    // the real one: the agents sign in with the credentials under it.
+    setupFiles: ['test/helpers/no-agent-markers.ts'],
     testTimeout: 900_000,
     hookTimeout: 120_000,
     fileParallelism: false,

@@ -22,15 +22,15 @@ const crit = (id: string, proof: JsonObject | null, text = `criterion ${id}`): J
 
 describe('command proofs', () => {
   it('runs marked as an agent session, without the non-interactive human override', async () => {
-    const previous = process.env.OFS_HUMAN_NON_INTERACTIVE;
+    // The suite runs with it unset (test/helpers/no-agent-markers.ts); this test sets it itself,
+    // so that the proof command proving it absent proves the runtime removed it.
     process.env.OFS_HUMAN_NON_INTERACTIVE = '1';
     try {
       const h = setup({ criteria: [crit('c1', { type: 'command', run: 'test "$OFS_AGENT_SESSION" = 1 && test -z "$OFS_HUMAN_NON_INTERACTIVE"' })] });
       const { events } = await runTask(h);
       expect(evidenceById(events).get('c1')?.status).toBe('passed');
     } finally {
-      if (previous === undefined) delete process.env.OFS_HUMAN_NON_INTERACTIVE;
-      else process.env.OFS_HUMAN_NON_INTERACTIVE = previous;
+      delete process.env.OFS_HUMAN_NON_INTERACTIVE;
     }
   });
 

@@ -7,8 +7,9 @@ export default defineConfig({
   test: {
     include: ['test/browser/**/*.test.ts'],
     exclude: ['node_modules/**', 'dist/**', '.claude/**'],
-    // As in `npm test`: no test may touch the machine's default $OFS_HOME.
-    setupFiles: ['test/helpers/no-default-home.ts'],
+    // As in `npm test`: no test may touch the machine's default $OFS_HOME, and none may see the
+    // agent markers of the shell that runs the suite.
+    setupFiles: ['test/helpers/no-default-home.ts', 'test/helpers/no-agent-markers.ts'],
     testTimeout: 60_000,
     hookTimeout: 120_000,
     fileParallelism: false,

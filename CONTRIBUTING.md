@@ -15,6 +15,12 @@ npm run check
 no network and no sign-in: agents are played by a scripted fake agent (`src/exec/fake-agent.ts`)
 and a mock ACP agent (`test/harness/fixtures/mock-agent.ts`). CI runs the same on every push.
 
+They are hermetic in their environment too: every test file starts with a throwaway home
+directory and without the agent markers of the shell that ran the suite (`OFS_AGENT_SESSION`,
+`CLAUDECODE`, ..., `OFS_HUMAN_NON_INTERACTIVE`; `test/helpers/`), so `npm run check` gives the
+same result in your terminal and inside a coding agent. A test that needs a marker sets it
+itself; `test/hermetic-env.test.ts` fails if a test reads one from the surrounding environment.
+
 `npm run test:real` drives real agents with the sign-in on your machine and spends model credit.
 It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `OFS_REAL_MODEL`.
 
