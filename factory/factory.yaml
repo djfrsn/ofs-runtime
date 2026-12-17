@@ -1,0 +1,99 @@
+schemaVersion: "0.2.0"
+name: ofs-runtime
+description: >-
+  The factory this repository uses for its own changes. An implementer makes the change, the
+  runtime runs the hard checks itself (install, typecheck, lint, tests), a reviewer on another
+  model reviews the diff in a new session, and a person decides at the `ship` gate. Changes
+  that touch only the control room and the documents skip the gate (see docs/dogfood.md).
+
+codeForges:
+  - github
+
+repositories:
+  - owner: djfrsn
+    name: ofs-runtime
+
+workerDefaults:
+  model: sonnet
+
+x-ofs:
+  defaults:
+    maxAttempts: 3
+    maxVisits: 4
+  risk:
+    # Reviewed by default. Changes to what keeps people in control are high risk.
+    default: medium
+    rules:
+      - tier: high
+        paths:
+          - "src/runtime/human.ts"
+          - "src/exec/gates.ts"
+          - "src/harness/permissions.ts"
+          - "src/harness/env.ts"
+          - "src/proof/collect.ts"
+          - ".github/**"
+          - "factory/**"
+    testFiles: ["test/**"]
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt:
+        file: stages/implement.md
+      outputs: A summary of the change, the files changed, and how it was tested.
+      x-ofs:
+        checks:
+          - name: install
+            run: npm ci --no-audit --no-fund
+            timeoutSeconds: 600
+          - name: typecheck
+            run: npm run typecheck
+            timeoutSeconds: 600
+          - name: lint
+            run: npm run lint
+            timeoutSeconds: 600
+          - name: tests
+            run: npm test
+            timeoutSeconds: 900
+      to: review
+
+    review:
+      worker: reviewer
+      prompt:
+        file: stages/review.md
+      x-ofs:
+        review: true
+      to:
+        - stage: implement
+          when: The review requested changes (verdict changes_requested).
+        - stage: ship
+          when: The review approved the change (verdict approved).
+
+    ship:
+      worker: reporter
+      prompt:
+        file: stages/ship.md
+      outputs: A note for the person who decides whether this change is merged.
+      gates:
+        ship:
+          prompt: >-
+            Read the note, the review and the diff of the task branch. Answer 'ship' to accept
+            the change as it is (you merge the branch yourself), or 'rework' with what to change.
+          outputs: "'ship', or 'rework' with notes."
+          x-ofs:
+            answers: [ship, rework]
+            # Computed by the runtime, not by a model: the gate opens when the task changed any
+            # file outside the control room and the documents.
+            openIf:
+              run: >-
+                git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
+                | grep -qvE '^(src/ui/|test/ui/|docs/)'
+      to:
+        - stage: implement
+          when: The ship gate was answered 'rework'.
+        - stage: end
+          when: The ship gate was answered 'ship', or the ship gate did not open.
