@@ -34,6 +34,23 @@ describe('command proofs', () => {
     }
   });
 
+  it('does not see the model credentials of the agents', async () => {
+    const keys = ['CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY'];
+    const previous = keys.map((k) => process.env[k]);
+    for (const k of keys) process.env[k] = 'placeholder-not-a-credential';
+    try {
+      const run = keys.map((k) => `test -z "$${k}"`).join(' && ');
+      const h = setup({ criteria: [crit('c1', { type: 'command', run })] });
+      const { events } = await runTask(h);
+      expect(evidenceById(events).get('c1')?.status).toBe('passed');
+    } finally {
+      keys.forEach((k, i) => {
+        if (previous[i] === undefined) Reflect.deleteProperty(process.env, k);
+        else process.env[k] = previous[i];
+      });
+    }
+  });
+
   it('passes when the command exits 0 on the head commit', async () => {
     const h = setup({ criteria: [crit('c1', { type: 'command', run: 'grep -q 2 value.txt' })] });
     const { outcome, events } = await runTask(h);

@@ -24,6 +24,7 @@ This page is for someone setting it up for the first time. The example factory i
    stages:
      review:
        worker: reviewer          # its worker.md says `x-role: reviewer`
+       prompt: Pay attention to inputs the tests do not cover.   # added after the runtime's brief
        x-ofs:
          review: true
        to:

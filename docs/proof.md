@@ -138,7 +138,10 @@ A criterion without a proof (`proof` absent or `null`) is `unproven` when the fa
 
 Proof commands get the runtime's environment (as checks do) plus `OFS_TASK_ID`, `OFS_STAGE`,
 `OFS_PROOF_CRITERION`, `OFS_PROOF_COMMIT` and `OFS_EVIDENCE_DIR`, with `OFS_AGENT_SESSION=1` and without
-`OFS_HUMAN_NON_INTERACTIVE`.
+`OFS_HUMAN_NON_INTERACTIVE`. The agents' model credentials (`CLAUDE_CODE_OAUTH_TOKEN`,
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`) are removed: a proof command's
+output is stored and shown on the sheet. Any other secret in your shell's environment is visible
+to proof commands, as it is to checks: read the commands at the plan gate.
 
 ### Several repositories
 

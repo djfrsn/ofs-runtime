@@ -7,7 +7,7 @@
 import { existsSync, lstatSync, mkdirSync, rmSync } from 'node:fs';
 import { join, relative, resolve, isAbsolute } from 'node:path';
 import { runCommand } from '../exec/commands.js';
-import { AGENT_SESSION_MARKER } from '../harness/env.js';
+import { AGENT_SESSION_MARKER, DEFAULT_BILLING_KEYS } from '../harness/env.js';
 import type { Store } from '../exec/store.js';
 import { mediaType, storeFile } from './blobs.js';
 import { changedFiles, CheckoutError, overlay, resetCheckout, restoreFile, withCheckout, type ChangedFile } from './checkout.js';
@@ -347,6 +347,8 @@ class CriterionCollector {
       [AGENT_SESSION_MARKER]: '1',
     };
     delete env.OFS_HUMAN_NON_INTERACTIVE;
+    // Their output is stored and shown on the sheet: they never see the agents' model credentials.
+    for (const key of MODEL_CREDENTIALS) delete env[key];
     const started = Date.now();
     const result = await runCommand(command, { cwd, timeoutMs: timeoutSeconds * 1000, env });
     const run: ProofRun = {
@@ -362,6 +364,9 @@ class CriterionCollector {
     return { ...run, text: result.output };
   }
 }
+
+/** Model credentials of the coding agents: removed from the environment of proof commands. */
+const MODEL_CREDENTIALS: readonly string[] = [...DEFAULT_BILLING_KEYS, 'CLAUDE_CODE_OAUTH_TOKEN'];
 
 /** The path of `file` inside `dir`, or undefined when it would leave it. */
 function inside(dir: string, file: string): string | undefined {

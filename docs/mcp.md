@@ -163,4 +163,4 @@ is the server's `tools/list` answer; with it the mock stand-ins show the model t
 descriptions and input schemas (a test keeps the file equal to what the server returns). Without
 it the model has to guess argument names, and the cases that call `get_task` abort.
 
-Results at v0.1.0 are in [`status.md`](status.md).
+Results are in [`status.md`](status.md).

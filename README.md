@@ -22,9 +22,15 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
   append-only log (`ofs log <task>`). A run that crashes resumes from its last committed step.
 
+- **Proof, not claims** (optional). A person approves how each acceptance criterion will be
+  proven before work starts; afterwards the runtime runs those proofs itself in a clean checkout
+  and writes an evidence sheet. What the agent says about its own results is ignored.
+- **Independent review** (optional). A review stage gets a new session, sees only the criteria,
+  the diff and the runtime's evidence, and runs on the most independent model your machine has.
+
 The runtime is generic: it holds no workflow of its own. The factory files decide everything.
 
-**Status:** v0.1.0. It runs real factories on a real model, on one machine. It is young: read
+**Status:** v0.2.0. It runs real factories on real models, on one machine. It is young: read
 [Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
 
 ## Requirements
@@ -166,7 +172,9 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
+| `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
+| `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
 | `ofs mcp` | The MCP server for your own coding agent. |
 
 One factory per project, at any path; one runtime for all of them. Inside a checkout, commands
@@ -214,6 +222,56 @@ stages:
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
 repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
 
+## Proof and the evidence sheet
+
+"The tests pass" from an agent proves nothing. With proof settings a factory works like this:
+
+1. A plan stage lists each acceptance criterion and how it will be proven: a command, a red/green
+   test (it must fail on the base commit and pass on the final one), a screenshot or video
+   script, a metric with a threshold, a file checked by digest, or "a person must look".
+2. You approve that plan at a gate, commands included. Implementation cannot start before that.
+   A criterion with no proof blocks the plan, or is carried as "unproven" if the factory allows
+   it. It is never dropped.
+3. After the work, the **runtime** runs every proof in a clean checkout of the final commit and
+   records the result with digests in the event log. Evidence the agent supplies is ignored, and
+   changes to existing test files named in a proof are flagged.
+4. `ofs evidence <task>` writes one self-contained HTML file: each criterion as pass, fail,
+   unproven or needs-human, with the output inline, the commits, the reviewer, and what was not
+   proven. No network, no scripts.
+
+Try it with [`examples/proof-factory`](examples/proof-factory). Details:
+[`docs/proof.md`](docs/proof.md).
+
+## Review policy
+
+- **Roles in the factory, models on the machine.** A worker says `x-role: reviewer`; your
+  `~/.ofs/config.yaml` says which adapter and model that role uses here. The same factory runs on
+  a machine with only Anthropic models, only OpenAI models, or both:
+
+  ```yaml
+  roles:
+    worker:   { adapter: claude-code, model: opus }
+    reviewer:
+      adapter: claude-code
+      model: sonnet
+      escalation: { model: claude-fable-5 }       # a stronger model, for high-risk changes
+      candidates:
+        - { adapter: codex, model: gpt-5.6-luna }  # another provider, if you have one
+  ```
+
+- **The most independent reviewer available** is chosen against the author of the change: a
+  different model family first, then a different model, then the same model in a new session.
+  The level is recorded in the log and on the evidence sheet. Model names are examples: use the
+  ones your account offers.
+- **The reviewer sees only the criteria, the diff and the runtime's evidence**, under an
+  adversarial brief, always in a new session. It never sees the author's conversation or summary.
+- **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
+  changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
+  reviewer. High: the reviewer's escalation model. A model can raise the tier, never lower it.
+
+Try it with [`examples/review-factory`](examples/review-factory). Details:
+[`docs/review.md`](docs/review.md).
+
 ## Measure
 
 - **Scorers** (`ofs score`) run an LLM judge on a finished task. Every score is marked
@@ -252,6 +310,11 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 - **The human-only guard is not a security boundary.** It stops a well-behaved agent and
   accidents. A process that runs as your OS user could still write the state store.
 - **Scorers are unvalidated** until you validate them; treat their numbers as a hint.
+- **Proof commands run as you.** They are written by an agent, shown to you at the plan gate and
+  checked against the deny list, then run by the runtime outside the agent's permission policy.
+  Read the plan before you approve it. Screenshot and video proofs need your own browser script;
+  the runtime bundles no browser.
+- **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
   (`limits.parallelRuns`, default 2).
 

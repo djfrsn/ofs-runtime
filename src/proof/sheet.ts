@@ -246,5 +246,17 @@ export function renderTextSummary(events: readonly LooseEvent[]): string {
     const passed = checks.filter((e) => (e.payload as { passed?: boolean }).passed === true).length;
     lines.push(`  checks run: ${checks.length}, passed: ${passed}`);
   }
+  // The review policy's decision, when the task had a review stage (latest visit).
+  const latest = (type: string) => [...events].reverse().find((e) => e.type === type)?.payload as Record<string, unknown> | undefined;
+  const risk = latest('risk.computed');
+  const assigned = latest('review.assigned');
+  const skipped = latest('review.skipped');
+  const text = (v: unknown) => (typeof v === 'string' ? v : String(v ?? 'none'));
+  if (risk) lines.push(`  risk tier: ${text(risk.tier)} (mechanical ${text(risk.mechanicalTier)}, declared ${text(risk.declaredTier)}, model ${text(risk.modelTier)})`);
+  if (assigned) {
+    lines.push(
+      `  reviewer: ${text(assigned.adapter)}/${text(assigned.model)}, ${text(assigned.independence)} from the author on ${text(assigned.authorAdapter)}/${text(assigned.authorModel)}${assigned.escalated === true ? ', escalated' : ''}${assigned.escalationMissing === true ? ', no escalation model set' : ''}`,
+    );
+  } else if (skipped) lines.push(`  review skipped: ${text(skipped.reason)}`);
   return lines.join('\n') + '\n';
 }

@@ -198,6 +198,17 @@ describe('the evidence sheet', () => {
     expect(text).toBe('task t-plain: no proof plan, so there is no evidence sheet\n  request: Fix the typo\n  status: completed\n  checks run: 1, passed: 1\n');
   });
 
+  it('the text summary names the risk tier and the reviewer when the task had a review stage', () => {
+    const base = [{ type: 'task.created', taskId: 't-plain', payload: { request: 'Fix the typo' } }];
+    const risk = { type: 'risk.computed', taskId: 't-plain', payload: { tier: 'high', mechanicalTier: 'low', declaredTier: 'high', modelTier: null, reasons: [] } };
+    const assigned = { type: 'review.assigned', taskId: 't-plain', payload: { role: 'reviewer', adapter: 'codex', model: 'gpt-example', authorAdapter: 'claude-code', authorModel: 'opus', independence: 'different-family', escalated: false, escalationMissing: true } };
+    const reviewed = renderTextSummary([...base, risk, assigned]);
+    expect(reviewed).toContain('  risk tier: high (mechanical low, declared high, model none)\n');
+    expect(reviewed).toContain('  reviewer: codex/gpt-example, different-family from the author on claude-code/opus, no escalation model set\n');
+    const skipped = renderTextSummary([...base, { type: 'review.skipped', taskId: 't-plain', payload: { tier: 'low', reason: 'risk tier low: machine checks only, no reviewer turn' } }]);
+    expect(skipped).toContain('  review skipped: risk tier low: machine checks only, no reviewer turn\n');
+  });
+
   it('says when the plan was not approved or later commits were not proven', () => {
     const all = events().filter((e) => e.type !== 'proof.plan.approved');
     all.push({ type: 'stage.ended', stage: 'report', taskId: 't-sample', payload: { visit: 1, headCommit: 'c'.repeat(40) } });
