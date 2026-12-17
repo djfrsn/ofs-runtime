@@ -1,0 +1,417 @@
+/**
+ * One ACP agent process: spawned from an adapter config, spoken to over stdio with the
+ * SDK's client-side connection. It initializes, opens and loads sessions, runs prompt turns
+ * with a timeout and cancellation, answers permission requests through a callback, and shuts
+ * the process (and its process group) down.
+ *
+ * The client advertises no file-system, terminal, elicitation or terminal-auth capabilities:
+ * the agent works on the real file system itself, and nothing it sends can wait for a human.
+ */
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { Readable, Writable } from 'node:stream';
+import {
+  client as acpClient,
+  ndJsonStream,
+  RequestError,
+  type AgentCapabilities,
+  type AuthMethod,
+  type ClientConnection,
+  type ContentBlock,
+  type LoadSessionRequest,
+  type LoadSessionResponse,
+  type NewSessionRequest,
+  type NewSessionResponse,
+  type PromptResponse,
+  type RequestPermissionRequest,
+  type RequestPermissionResponse,
+  type SessionConfigOption,
+  type SessionNotification,
+} from '@agentclientprotocol/sdk';
+import { checkInitializeCapabilities } from './capabilities.js';
+import type { AdapterCapabilities } from './adapters.js';
+import { describeError, HarnessError } from './errors.js';
+
+/** JSON-RPC error code ACP uses for `auth_required`. */
+const AUTH_REQUIRED = -32000;
+/** JSON-RPC error code ACP uses for `resource_not_found`. */
+const RESOURCE_NOT_FOUND = -32002;
+
+/**
+ * Exact sentinels only: the Claude CLI's "Please run /login" message (the Claude adapter
+ * turns it into `auth_required`, older adapters pass it through as text) and the SDK's
+ * `auth_required` message. A broader pattern would misread ordinary answers about 401s.
+ */
+const AUTH_TEXT = /Please run \/login|^Authentication required\b/;
+
+export interface SessionHandlers {
+  onUpdate(notification: SessionNotification): void;
+  onPermission(request: RequestPermissionRequest): RequestPermissionResponse | Promise<RequestPermissionResponse>;
+}
+
+export interface AcpProcessOptions {
+  /** Adapter name (`harness.type`), for errors. */
+  name: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  cwd: string;
+  /** Capabilities the adapter config declares; checked against `initialize`. */
+  declared?: AdapterCapabilities;
+  /** Timeout for `initialize`, `session/new`, `session/load` and config requests. Default 120 s. */
+  requestTimeoutMs?: number;
+  /** How long to wait for a cancelled prompt to return before the process is killed. Default 10 s. */
+  cancelGraceMs?: number;
+}
+
+export interface PromptOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+}
+
+function isRequestError(error: unknown): error is RequestError {
+  return error instanceof RequestError || (typeof error === 'object' && error !== null && typeof (error as { code?: unknown }).code === 'number');
+}
+
+/** True when an error from the agent says the user is not signed in. */
+export function isAuthError(error: unknown): boolean {
+  if (isRequestError(error) && error.code === AUTH_REQUIRED) return true;
+  return AUTH_TEXT.test(describeError(error));
+}
+
+/** True when the agent's turn text is only a sign-in complaint. */
+export function isAuthText(text: string): boolean {
+  return text.trim().length < 300 && AUTH_TEXT.test(text.trim());
+}
+
+export function isNotFound(error: unknown): boolean {
+  return isRequestError(error) && error.code === RESOURCE_NOT_FOUND;
+}
+
+export function authError(name: string, cause?: unknown): HarnessError {
+  return new HarnessError(
+    'auth-required',
+    name,
+    `Agent \`${name}\` is not signed in. Sign in to that agent yourself (for example by running it once interactively and logging in, or with its own token setup command); the runtime never signs in and never stores credentials.`,
+    cause === undefined ? undefined : { cause },
+  );
+}
+
+export class AcpAgentProcess {
+  readonly name: string;
+  agentCapabilities: AgentCapabilities | undefined;
+  authMethods: AuthMethod[] = [];
+
+  private readonly child: ChildProcessWithoutNullStreams;
+  private readonly connection: ClientConnection;
+  private readonly sessions = new Map<string, SessionHandlers>();
+  private readonly requestTimeoutMs: number;
+  private readonly cancelGraceMs: number;
+  private exitInfo: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+  private readonly exitPromise: Promise<void>;
+  private stderrTail = '';
+  private closing = false;
+  private closed: Promise<void> | undefined;
+
+  private constructor(options: AcpProcessOptions, child: ChildProcessWithoutNullStreams) {
+    this.name = options.name;
+    this.child = child;
+    this.requestTimeoutMs = options.requestTimeoutMs ?? 120_000;
+    this.cancelGraceMs = options.cancelGraceMs ?? 10_000;
+    this.exitPromise = new Promise((resolve) => {
+      child.once('exit', (code, signal) => {
+        this.exitInfo = { code, signal };
+        this.connection.close(this.exitError());
+        resolve();
+      });
+    });
+    // Drain stderr so the child never blocks on a full pipe. Kept only in memory, never logged.
+    child.stderr.on('data', (chunk: Buffer) => {
+      this.stderrTail = (this.stderrTail + chunk.toString('utf8')).slice(-4096);
+    });
+    child.stdin.on('error', () => {
+      // EPIPE after the child exited; reported through the exit handler.
+    });
+    const stream = ndJsonStream(
+      Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
+      Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
+    );
+    const app = acpClient({ name: 'ofs-runtime' })
+      .onNotification('session/update', ({ params }) => {
+        this.sessions.get(params.sessionId)?.onUpdate(params);
+      })
+      .onRequest('session/request_permission', async ({ params }) => {
+        const handlers = this.sessions.get(params.sessionId);
+        if (!handlers) return { outcome: { outcome: 'cancelled' } };
+        return handlers.onPermission(params);
+      });
+    this.connection = app.connect(stream);
+  }
+
+  /** Spawns the adapter, runs `initialize` and checks the declared capabilities against the agent's answer. */
+  static async start(options: AcpProcessOptions): Promise<AcpAgentProcess> {
+    const child = await new Promise<ChildProcessWithoutNullStreams>((resolve, reject) => {
+      let proc: ChildProcessWithoutNullStreams;
+      try {
+        proc = spawn(options.command, options.args, {
+          cwd: options.cwd,
+          env: options.env,
+          stdio: ['pipe', 'pipe', 'pipe'],
+          // Own process group, so shutdown reaches the adapter's own children.
+          detached: process.platform !== 'win32',
+        });
+      } catch (error) {
+        reject(new HarnessError('spawn-failed', options.name, `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`, { cause: error }));
+        return;
+      }
+      proc.once('error', (error) => {
+        reject(new HarnessError('spawn-failed', options.name, `Could not start adapter \`${options.name}\` (${options.command}): ${describeError(error)}`, { cause: error }));
+      });
+      proc.once('spawn', () => resolve(proc));
+    });
+    const agent = new AcpAgentProcess(options, child);
+    try {
+      const init = await agent.withTimeout(
+        agent.connection.agent.request('initialize', {
+          protocolVersion: 1,
+          clientCapabilities: {},
+          clientInfo: { name: 'ofs-runtime', version: '0.1.0' },
+        }),
+        'initialize',
+      );
+      agent.agentCapabilities = init.agentCapabilities;
+      agent.authMethods = init.authMethods ?? [];
+      if (options.declared) {
+        const problems = checkInitializeCapabilities(options.name, options.declared, init.agentCapabilities);
+        if (problems.length > 0) {
+          throw new HarnessError('capability-mismatch', options.name, `Capability mismatch: ${problems.join('; ')}. Fix the adapter's \`capabilities\` in the machine config.`);
+        }
+      }
+      return agent;
+    } catch (error) {
+      const failure = await agent.fail(error, 'initialize');
+      await agent.close();
+      throw failure;
+    }
+  }
+
+  get exited(): boolean {
+    return this.exitInfo !== undefined;
+  }
+
+  get pid(): number | undefined {
+    return this.child.pid;
+  }
+
+  /** The last few KB of the adapter's stderr, for debugging. May contain anything the adapter printed; never logged by the runtime. */
+  get stderr(): string {
+    return this.stderrTail;
+  }
+
+  get canLoad(): boolean {
+    return this.agentCapabilities?.loadSession === true;
+  }
+
+  private exitError(): HarnessError {
+    const how = this.exitInfo?.signal ? `signal ${this.exitInfo.signal}` : `exit code ${this.exitInfo?.code ?? 'unknown'}`;
+    return new HarnessError('agent-exited', this.name, `Agent \`${this.name}\` stopped (${how}).`);
+  }
+
+  /**
+   * Maps an error from a request to a `HarnessError`. When the connection closed because the
+   * process is exiting, waits briefly for the exit so the error names the exit status.
+   */
+  private async fail(error: unknown, what: string): Promise<HarnessError> {
+    if (error instanceof HarnessError) return error;
+    if (!this.exited && !this.closing && this.connection.signal.aborted) {
+      await Promise.race([this.exitPromise, new Promise((r) => setTimeout(r, 1000).unref())]);
+    }
+    if (this.exited && !this.closing) return this.exitError();
+    if (isAuthError(error)) return authError(this.name, error);
+    return new HarnessError('protocol', this.name, `Agent \`${this.name}\` failed during ${what}: ${describeError(error)}`, { cause: error });
+  }
+
+  private async withTimeout<T>(promise: Promise<T>, what: string, ms = this.requestTimeoutMs): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new HarnessError('timeout', this.name, `Agent \`${this.name}\` did not answer ${what} within ${Math.round(ms / 1000)} s.`));
+      }, ms);
+    });
+    try {
+      return await Promise.race([promise, timeout]);
+    } catch (error) {
+      if (error instanceof HarnessError && error.code === 'timeout') await this.close();
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Routes updates and permission requests of a session to `handlers` (replacing earlier ones). */
+  attach(sessionId: string, handlers: SessionHandlers): void {
+    this.sessions.set(sessionId, handlers);
+  }
+
+  detach(sessionId: string): void {
+    this.sessions.delete(sessionId);
+  }
+
+  async newSession(request: NewSessionRequest): Promise<NewSessionResponse> {
+    try {
+      return await this.withTimeout(this.connection.agent.request('session/new', request), 'session/new');
+    } catch (error) {
+      throw await this.fail(error, 'session/new');
+    }
+  }
+
+  /** `session/load`. Updates that replay the history arrive while this runs; attach a handler that ignores them. */
+  async loadSession(request: LoadSessionRequest): Promise<LoadSessionResponse> {
+    try {
+      return await this.withTimeout(this.connection.agent.request('session/load', request), 'session/load');
+    } catch (error) {
+      if (isNotFound(error)) throw error;
+      throw await this.fail(error, 'session/load');
+    }
+  }
+
+  async setConfigOption(sessionId: string, configId: string, value: string): Promise<SessionConfigOption[]> {
+    try {
+      const response = await this.withTimeout(
+        this.connection.agent.request('session/set_config_option', { sessionId, configId, value }),
+        'session/set_config_option',
+      );
+      return response.configOptions;
+    } catch (error) {
+      throw await this.fail(error, `session/set_config_option ${configId}`);
+    }
+  }
+
+  async setMode(sessionId: string, modeId: string): Promise<void> {
+    try {
+      await this.withTimeout(this.connection.agent.request('session/set_mode', { sessionId, modeId }), 'session/set_mode');
+    } catch (error) {
+      throw await this.fail(error, `session/set_mode ${modeId}`);
+    }
+  }
+
+  /**
+   * Runs one `session/prompt`. On abort or timeout it sends `session/cancel`, waits a grace
+   * period for the agent to stop, and kills the process if it does not.
+   */
+  async prompt(sessionId: string, prompt: ContentBlock[], options: PromptOptions = {}): Promise<PromptResponse> {
+    if (this.exited) throw this.exitError();
+    const request = this.connection.agent.request('session/prompt', { sessionId, prompt });
+    request.catch(() => undefined);
+    let stop: { code: 'timeout' | 'cancelled'; message: string } | undefined;
+    let timer: NodeJS.Timeout | undefined;
+    let onAbort: (() => void) | undefined;
+    const interrupted = new Promise<'interrupted'>((resolve) => {
+      if (options.timeoutMs !== undefined) {
+        timer = setTimeout(() => {
+          stop = { code: 'timeout', message: `Agent \`${this.name}\` did not finish the turn within ${Math.round((options.timeoutMs ?? 0) / 1000)} s.` };
+          resolve('interrupted');
+        }, options.timeoutMs);
+      }
+      if (options.signal) {
+        onAbort = () => {
+          stop = { code: 'cancelled', message: `The turn on agent \`${this.name}\` was cancelled.` };
+          resolve('interrupted');
+        };
+        if (options.signal.aborted) onAbort();
+        else options.signal.addEventListener('abort', onAbort, { once: true });
+      }
+    });
+    try {
+      const first = await Promise.race([request, interrupted]);
+      if (first !== 'interrupted') return first;
+      await this.cancel(sessionId);
+      const settled = await Promise.race([
+        request.then(
+          () => 'stopped' as const,
+          () => 'stopped' as const,
+        ),
+        new Promise<'grace-expired'>((resolve) => setTimeout(() => resolve('grace-expired'), this.cancelGraceMs).unref()),
+      ]);
+      if (settled === 'grace-expired') await this.close();
+      throw new HarnessError(stop?.code ?? 'cancelled', this.name, stop?.message ?? 'Turn interrupted.');
+    } catch (error) {
+      throw await this.fail(error, 'session/prompt');
+    } finally {
+      clearTimeout(timer);
+      if (onAbort) options.signal?.removeEventListener('abort', onAbort);
+    }
+  }
+
+  /** Sends `session/cancel` and answers that session's later permission requests with `cancelled`. */
+  async cancel(sessionId: string): Promise<void> {
+    const handlers = this.sessions.get(sessionId);
+    if (handlers) {
+      this.sessions.set(sessionId, {
+        onUpdate: (n) => handlers.onUpdate(n),
+        onPermission: () => ({ outcome: { outcome: 'cancelled' } }),
+      });
+    }
+    if (this.exited) return;
+    try {
+      await this.connection.agent.notify('session/cancel', { sessionId });
+    } catch {
+      // The connection is closing; the caller kills the process if needed.
+    }
+  }
+
+  private signal(sig: NodeJS.Signals): void {
+    const pid = this.child.pid;
+    if (pid === undefined || this.exited) return;
+    try {
+      if (process.platform !== 'win32') process.kill(-pid, sig);
+      else this.child.kill(sig);
+    } catch {
+      try {
+        this.child.kill(sig);
+      } catch {
+        // already gone
+      }
+    }
+  }
+
+  /** Closes stdin, then SIGTERM, then SIGKILL (to the adapter's process group), waiting briefly between steps. */
+  async close(): Promise<void> {
+    this.closing = true;
+    this.closed ??= this.shutdown();
+    return this.closed;
+  }
+
+  private async shutdown(): Promise<void> {
+    const waitExit = (ms: number) =>
+      Promise.race([this.exitPromise.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms).unref())]);
+    if (!this.exited) {
+      this.connection.close();
+      this.child.stdin.end();
+      if (!(await waitExit(1500))) {
+        this.signal('SIGTERM');
+        if (!(await waitExit(3000))) {
+          this.signal('SIGKILL');
+          await waitExit(2000);
+        }
+      }
+    }
+    await this.reapGroup();
+  }
+
+  /** After the adapter exited, stops whatever is left of its process group (e.g. the agent CLI it started). */
+  private async reapGroup(): Promise<void> {
+    const pid = this.child.pid;
+    if (pid === undefined || process.platform === 'win32') return;
+    const send = (sig: NodeJS.Signals): boolean => {
+      try {
+        process.kill(-pid, sig);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    if (!send('SIGTERM')) return;
+    await new Promise((r) => setTimeout(r, 500).unref());
+    send('SIGKILL');
+  }
+}

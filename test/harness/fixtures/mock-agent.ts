@@ -1,0 +1,224 @@
+/**
+ * A scripted ACP agent for deterministic harness tests. Run by Node with type stripping;
+ * it imports only the ACP SDK.
+ *
+ * Environment:
+ *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
+ *   MOCK_LOAD       `0` to not advertise `loadSession`
+ *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
+ *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
+ *
+ * Prompt directives (the last line starting with `@` decides):
+ *   @echo            reply with the full prompt text received
+ *   @env             reply with the sorted names (never values) of environment variables
+ *   @pid             reply with the agent's process id
+ *   @history         reply with the prompts of earlier turns in this session
+ *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
+ *   @config          reply with the current config option values
+ *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
+ *   @sleep           wait until cancelled
+ *   @hang            ignore cancellation and never answer
+ *   @crash           exit with code 3
+ *   @auth            reply like an agent that is not signed in
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { Readable, Writable } from 'node:stream';
+import { randomUUID } from 'node:crypto';
+import {
+  agent,
+  ndJsonStream,
+  RequestError,
+  type AgentContext,
+  type SessionConfigOption,
+  type SessionUpdate,
+} from '@agentclientprotocol/sdk';
+
+interface MockSession {
+  id: string;
+  cwd: string;
+  prompts: string[];
+  config: Record<string, string>;
+  meta: unknown;
+  mcp: string[];
+  cost: number;
+}
+
+const stateDir = process.env.MOCK_STATE_DIR ?? '';
+const sessions = new Map<string, MockSession>();
+const cancels = new Map<string, () => void>();
+
+function statePath(id: string): string {
+  return path.join(stateDir, `${id}.json`);
+}
+
+function save(session: MockSession): void {
+  if (!stateDir) return;
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(statePath(session.id), JSON.stringify(session));
+}
+
+function restore(id: string): MockSession | undefined {
+  if (!stateDir) return undefined;
+  try {
+    return JSON.parse(readFileSync(statePath(id), 'utf8')) as MockSession;
+  } catch {
+    return undefined;
+  }
+}
+
+function configOptions(session: MockSession): SessionConfigOption[] {
+  const select = (id: string, category: string, values: string[]): SessionConfigOption => ({
+    id,
+    name: id,
+    category,
+    type: 'select',
+    currentValue: session.config[id] ?? values[0] ?? '',
+    options: values.map((value) => ({ value, name: value })),
+  });
+  return [
+    select('mode', 'mode', ['auto', 'ask']),
+    select('model', 'model', ['mock-small', 'mock-large']),
+    select('effort', 'thought_level', ['low', 'high']),
+  ];
+}
+
+async function update(client: AgentContext, sessionId: string, u: SessionUpdate): Promise<void> {
+  await client.notify('session/update', { sessionId, update: u });
+}
+
+async function say(client: AgentContext, sessionId: string, text: string): Promise<void> {
+  await update(client, sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } });
+}
+
+const app = agent({ name: 'mock-agent' })
+  .onRequest('initialize', () => ({
+    protocolVersion: 1,
+    agentCapabilities: {
+      loadSession: process.env.MOCK_LOAD !== '0',
+      mcpCapabilities: { http: process.env.MOCK_HTTP_MCP !== '0', sse: false },
+    },
+    authMethods: [],
+  }))
+  .onRequest('session/new', ({ params }) => {
+    if (process.env.MOCK_AUTH === 'required') throw RequestError.authRequired();
+    const session: MockSession = {
+      id: randomUUID(),
+      cwd: params.cwd,
+      prompts: [],
+      config: {},
+      meta: params._meta ?? null,
+      mcp: params.mcpServers.map((s) => s.name),
+      cost: 0,
+    };
+    sessions.set(session.id, session);
+    save(session);
+    return { sessionId: session.id, configOptions: configOptions(session) };
+  })
+  .onRequest('session/load', async ({ params, client }) => {
+    if (process.env.MOCK_LOAD === '0') throw RequestError.methodNotFound('session/load');
+    const session = restore(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    session.meta = params._meta ?? null;
+    session.mcp = params.mcpServers.map((s) => s.name);
+    session.config = {};
+    sessions.set(session.id, session);
+    // Replay the history, as ACP requires.
+    for (const prompt of session.prompts) {
+      await update(client, session.id, { sessionUpdate: 'user_message_chunk', content: { type: 'text', text: prompt } });
+      await say(client, session.id, `(replayed answer to: ${prompt.slice(0, 20)})`);
+    }
+    return { configOptions: configOptions(session) };
+  })
+  .onRequest('session/set_config_option', ({ params }) => {
+    const session = sessions.get(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const option = configOptions(session).find((o) => o.id === params.configId);
+    const value = String(params.value);
+    const allowed = option && option.type === 'select' ? option.options.map((o) => ('value' in o ? o.value : '')) : [];
+    if (!allowed.includes(value)) throw RequestError.invalidParams({ value }, `unknown value ${value}`);
+    session.config[params.configId] = value;
+    return { configOptions: configOptions(session) };
+  })
+  .onNotification('session/cancel', ({ params }) => {
+    cancels.get(params.sessionId)?.();
+  })
+  .onRequest('session/prompt', async ({ params, client }) => {
+    const session = sessions.get(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const text = params.prompt.map((b) => (b.type === 'text' ? b.text : '')).join('');
+    const directive = text.split('\n').filter((l) => l.startsWith('@')).pop() ?? '@echo';
+    const [command = '@echo', ...rest] = directive.split(' ');
+    const earlier = [...session.prompts];
+    session.prompts.push(text);
+    session.cost += 0.01;
+    save(session);
+    let stopReason: 'end_turn' | 'cancelled' = 'end_turn';
+
+    switch (command) {
+      case '@echo':
+        await say(client, session.id, `PROMPT:${text}`);
+        break;
+      case '@env': {
+        const names = Object.keys(process.env).sort();
+        await say(client, session.id, JSON.stringify(names));
+        break;
+      }
+      case '@pid':
+        await say(client, session.id, String(process.pid));
+        break;
+      case '@history':
+        await say(client, session.id, JSON.stringify(earlier));
+        break;
+      case '@meta':
+        await say(client, session.id, JSON.stringify({ meta: session.meta, mcp: session.mcp }));
+        break;
+      case '@config':
+        await say(client, session.id, JSON.stringify(session.config));
+        break;
+      case '@tool': {
+        const [kind = 'other', ...target] = rest;
+        const arg = target.join(' ');
+        const toolCallId = randomUUID();
+        const rawInput = kind === 'execute' ? { command: arg } : { file_path: arg };
+        await update(client, session.id, { sessionUpdate: 'tool_call', toolCallId, title: `${kind} ${arg}`, kind: kind as never, status: 'pending', rawInput });
+        const answer = await client.request('session/request_permission', {
+          sessionId: session.id,
+          toolCall: { toolCallId, title: `${kind} ${arg}`, kind: kind as never, rawInput },
+          options: [
+            { optionId: 'yes-always', name: 'Always', kind: 'allow_always' },
+            { optionId: 'yes', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'no', name: 'Deny', kind: 'reject_once' },
+          ],
+        });
+        const allowed = answer.outcome.outcome === 'selected' && answer.outcome.optionId === 'yes';
+        await update(client, session.id, { sessionUpdate: 'tool_call_update', toolCallId, status: allowed ? 'completed' : 'failed' });
+        await say(client, session.id, allowed ? 'ALLOWED' : `DENIED(${answer.outcome.outcome === 'selected' ? answer.outcome.optionId : 'cancelled'})`);
+        break;
+      }
+      case '@sleep':
+        await new Promise<void>((resolve) => cancels.set(session.id, resolve));
+        stopReason = 'cancelled';
+        break;
+      case '@hang':
+        await new Promise(() => undefined);
+        break;
+      case '@crash':
+        process.exit(3);
+        break;
+      case '@auth':
+        await say(client, session.id, 'Not logged in · Please run /login');
+        break;
+      default:
+        await say(client, session.id, `unknown directive ${command}`);
+    }
+    await update(client, session.id, { sessionUpdate: 'usage_update', used: 100, size: 1000, cost: { amount: session.cost, currency: 'USD' } });
+    return { stopReason, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } };
+  });
+
+const stream = ndJsonStream(
+  Writable.toWeb(process.stdout) as WritableStream<Uint8Array>,
+  Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>,
+);
+const connection = app.connect(stream);
+void connection.closed.then(() => process.exit(0));

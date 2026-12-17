@@ -1,0 +1,265 @@
+# Harness
+
+The harness layer (`src/harness`) runs agent turns for the executor. Every agent is
+reached over [ACP](https://agentclientprotocol.com) (Agent Client Protocol) on stdio,
+through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
+`AgentDriver` contract from [`src/model/types.ts`](../src/model/types.ts).
+
+| Module | What it does |
+| --- | --- |
+| `adapters.ts` | Adapter config (plain data), the built-in presets, merging the machine config's `adapters`. |
+| `env.ts` | The environment of an agent child process. |
+| `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
+| `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
+| `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
+| `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
+| `permissions.ts` | The permission policy and its evaluation. |
+| `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
+| `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
+
+Everything is exported from `src/harness/index.ts`.
+
+## Using the driver
+
+```ts
+const { adapters, diagnostics } = resolveAdapters(machineConfig.adapters);
+const problems = checkCapabilities(effectiveFactory, adapters, { acknowledgeLocalRunner: false });
+// refuse to start when `problems` has an error
+
+const { policy } = applyPolicyOverride(defaultPermissionPolicy(), effectiveFactory.ext['x-ofs']?.permissions);
+const driver = new AcpAgentDriver({ adapters, sessions: stateStore.sessions, policy, onEvent });
+const result = await driver.runTurn(request);
+await driver.close();
+```
+
+`AcpAgentDriverOptions`: `adapters`, `sessions` (default in memory), `policy` (default
+`defaultPermissionPolicy()`), `env` (parent environment, default `process.env`),
+`turnTimeoutMs` (default 30 min), `requestTimeoutMs` (setup requests, default 120 s),
+`cancelGraceMs` (default 10 s), `onEvent`.
+
+## Adapters
+
+An adapter is data, keyed by `harness.type`:
+
+| Field | Meaning |
+| --- | --- |
+| `command`, `args` | How to start the agent. `command` is looked up on `PATH` unless absolute. |
+| `env` | Extra variables for the agent process. |
+| `stripEnv` | Variable names removed from the agent's environment. In the machine config also `true` (the default billing keys) or `false` (strip nothing). |
+| `capabilities` | `loadSession`, `mcp: { stdio, http, sse }`, `modelSelection`, `reasoningLevel`, `permissionRequests`, `hooks` (formats; none in this version). |
+| `modelVia`, `reasoningVia` | `{ configOptions: [ids], category?, env? }`: the ACP config option ids (then category) to set, or an environment variable for the process. |
+| `systemPrompt` | `meta`: the worker prompt goes in `_meta.systemPrompt.append` on `session/new` and `session/load`. `prompt`: it is prepended to the first prompt of a new session. |
+| `sessionMeta` | Merged into `_meta` of `session/new` and `session/load`. |
+| `mode` | Session mode selected after a session opens (fails the turn if the agent does not offer it). |
+
+Presets:
+
+| Type | Command | Strips | Notes |
+| --- | --- | --- | --- |
+| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through `effort`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
+| `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). |
+| `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
+
+The machine config (read by another layer from `$OFS_HOME/config.yaml`) can override any
+field of a preset or add an adapter; a new adapter must set `command`:
+
+```yaml
+adapters:
+  claude-code:
+    stripEnv: false          # my work credential is an API key
+  gemini:
+    command: gemini
+    args: [--experimental-acp]
+    capabilities: { loadSession: true, permissionRequests: true, mcp: { stdio: true } }
+```
+
+## Environment
+
+The agent's environment is the parent's environment minus:
+
+- the adapter's `stripEnv` (default on), so a subscription credential (for Claude:
+  `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, or the machine login) is used
+  rather than API credit;
+- the markers a Claude Code session sets for its children: `CLAUDECODE`,
+  `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_AGENT_SDK_VERSION`, `CLAUDE_CODE_SESSION_ID`,
+  `CLAUDE_CODE_HOST_SESSION_ID`, `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_SESSION_ATTENDED`,
+  `CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_PID`.
+
+Provider routing is kept (`ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`,
+`CLAUDE_CODE_USE_VERTEX`, `AWS_*`, `CLAUDE_CONFIG_DIR`, ...). `OFS_AGENT_SESSION=1` is set in
+every agent process so runtime commands can tell an agent runs them.
+
+How the marker list was found: on a machine where the runtime itself ran inside a Claude
+Code session, the Claude adapter answered `session/new` and a prompt both with the full
+inherited environment and with the list above removed, so no variable had to go for it to
+work. But with the full environment `session/new` offered an extra agent persona of the
+parent app; with the list removed the session looked exactly like one started from a clean
+environment. The list removes what ties a child to its parent session (the parent's session
+ids and messaging socket, the entrypoint and SDK identity, which the Agent SDK only sets
+when they are absent). Other host settings variables (for example `CLAUDE_CODE_SIMPLE`,
+`CLAUDE_EFFORT`) pass through unchanged; their effect on the child was not tested. The runtime never signs in, never stores a credential and never prints
+environment values.
+
+## Sessions
+
+Per `sessionKey`, in order:
+
+1. A live session of this driver (same adapter, workspace and process): reused, `resumed: true`.
+2. A `SessionTable` record for the same adapter and workspace, and the adapter declares and
+   the agent reports `loadSession`: `session/load` with the same `_meta` and MCP servers as
+   `session/new`, `resumed: true`. History the agent replays during the load is ignored.
+   If the load fails with a protocol error (for example the session is gone) the driver
+   reports a `load-failed` event and goes on with step 3.
+3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
+   executor's `replayContext`. `resumed: false`.
+
+After a session opens the driver selects the adapter's `mode`, then `harness.model`, then
+`harness.reasoningLevel`, and checks each value the agent reports back. A model or reasoning
+level the agent does not offer fails the turn with a `config` error that lists what it
+offers. When the agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
+`haiku` through the config option) the event reports what it chose. For Claude the model is
+also passed as `ANTHROPIC_MODEL`, which selects the exact id.
+
+One agent process serves all sessions of the same adapter, workspace (realpath) and
+model-environment value. Turns of the same `sessionKey` run one after another. After each
+turn the record is written to the `SessionTable`. `close()` stops every process: stdin is
+closed, then SIGTERM, then SIGKILL, and finally what is left of the adapter's own process
+group (the adapter is started in its own group so its children go too).
+
+`TurnResult.text` is the agent's message text of the turn: the message segments
+(separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.
+`usage.inputTokens` includes cached input. `usage.costUsd` is the cost the agent reported;
+the Claude adapter reports a running total for the session since its process opened or
+loaded it, so the driver reports the difference to the previous turn of the same live
+session (verified: 0.0185 then 0.0319 USD reported, 0.0133 attributed to the second turn).
+
+## Errors
+
+Failures are `HarnessError` with a `code`: `spawn-failed`, `agent-exited` (with exit status),
+`auth-required` (ACP `auth_required`, or a turn whose only text is a sign-in complaint; the
+message tells the user to sign in to that agent themselves), `capability-mismatch`
+(unknown harness type, or declared capabilities the agent's `initialize` does not report),
+`timeout` (setup requests and turns), `cancelled` (the request's `AbortSignal`), `config`,
+`protocol`. On timeout or abort the driver sends `session/cancel`, answers further permission
+requests of that session with `cancelled`, waits `cancelGraceMs` and kills the process if the
+agent does not stop.
+
+## Permission policy
+
+Every `session/request_permission` is answered from one policy, the same for every agent.
+Nothing is shown to a person and nothing waits for one. A policy is data:
+
+```yaml
+default: deny            # when no rule matches
+mode: extend             # overrides only: extend (append rules) or replace
+rules:
+  - action: deny         # deny rules win over allow rules
+    kinds: [execute]     # ACP tool kinds; omitted = any
+    location: outside    # inside | outside the task workspace; omitted = anywhere
+    commands: ['\bterraform\s+apply\b']   # regexes searched in the command line
+    tools: ['^mcp__deploy__']             # regexes searched in the tool name
+    paths: ['^secrets/']                  # regexes searched in the paths (workspace-relative when inside)
+    reason: no deploys from agents
+```
+
+A request is `inside` when every path it names is inside the workspace (after resolving
+symlinks); paths are the tool call's locations and path fields, and for commands the words
+that look like paths (absolute, `~`, `..`). The default policy:
+
+- allow `read`/`search` inside, and `edit`/`delete`/`move` inside;
+- allow `execute`, `fetch`, `think`, and `other` tools named `mcp__*` (the worker's MCP servers);
+- deny `git push`, `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
+  answer its own gate; also tools named like `ofs*answer`), `sudo`/`su`;
+- deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
+  name a path outside the workspace;
+- deny everything else (reads or edits outside the workspace, `switch_mode`, unknown tools).
+
+`applyPolicyOverride(base, override)` applies the factory's `x-ofs.permissions` or the
+machine config's override and reports invalid shapes or regexes as diagnostics. The driver
+answers with a one-time option only (`allow_once`, `reject_once`): an "always" answer would
+make the agent skip later requests. Every answer is recorded in `ToolCallRecord.permission`
+and reported as a `permission` event.
+
+A command line is checked as text. The policy is a guard against an agent's mistakes, not
+a sandbox: an agent determined to get around it can, for example, write a script and run it.
+
+### What each adapter asks about
+
+**Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
+
+```json
+{ "claudeCode": { "options": {
+  "settingSources": [],
+  "strictMcpConfig": true,
+  "settings": { "permissions": { "ask": ["Bash", "Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"] } }
+} } }
+```
+
+- `settingSources: []` stops the agent from loading the user's and the project's settings
+  files (allow lists, hooks, plugins, `env`, CLAUDE.md memory). `strictMcpConfig` drops MCP
+  servers other than the worker's.
+- The `ask` rules make those tools reach `session/request_permission`, including reads and
+  read-only commands such as `ls`, which Claude Code's `default` mode does not ask about
+  (verified with a real Haiku turn: Read, `ls`, Edit and `touch` were all asked; the
+  behaviour without the rules was not re-measured here).
+- After the session opens the driver switches the mode to `default`, because the adapter
+  takes the initial mode from the settings files (`permissions.defaultMode` in the user's
+  settings or the workspace's `.claude/settings.local.json`) regardless of `settingSources`.
+  Ask rules also apply in `bypassPermissions` mode.
+- The real eval puts a `.claude/settings.json` (allowing `Bash(touch:*)`, with a
+  `PreToolUse` hook that would create a file) and a `.claude/settings.local.json`
+  (`defaultMode: bypassPermissions`) in the workspace: the mode was switched back to
+  `default`, `touch` was still asked and denied, and the hook never ran.
+- The client advertises no elicitation support, so the adapter disables `AskUserQuestion`.
+- MCP tools ask by default in `default` mode. Sub-agent tool calls are asked like the main
+  agent's.
+
+What cannot be forced:
+
+- Managed policy settings (`managed-settings.json`, MDM profiles) always apply; the adapter
+  reads them at start. They can allow or deny tools or set environment variables.
+- Tools that are not in the ask list and that Claude Code never asks about (for example
+  `TodoWrite`, starting a sub-agent) run without a permission request.
+- `settingSources: []` also drops the user's settings `env` (for example provider routing set
+  there instead of in the environment); override `sessionMeta` in the machine config if needed.
+- The agent writes its transcripts under its own config directory (`~/.claude/projects/...`);
+  `session/load` depends on them.
+
+**Codex (`codex-acp` 1.1.7).** Runs in its `agent` mode with its own sandbox and asks only
+when a command needs to leave it, so the policy sees fewer requests than Claude's. Not
+verified beyond one prompt without tool calls.
+
+**opencode (1.18.30).** Asks according to its own permission configuration. Not verified
+beyond one prompt without tool calls.
+
+## Capability checks
+
+`checkCapabilities(factory, adapters, { acknowledgeLocalRunner })` returns diagnostics; the
+runtime refuses to start on any error:
+
+| Code | When |
+| --- | --- |
+| `harness/unknown-type` | `harness.type` has no adapter. |
+| `harness/hooks-unsupported` | The worker has hooks. The spec says a runtime that cannot enforce hooks must reject them; this version enforces none. |
+| `harness/mcp-unsupported`, `harness/mcp-invalid` | An MCP server's transport is not supported by the adapter (`command`: stdio; `url`: http, or sse with `x-ofs.transport: sse`). |
+| `harness/reasoning-unsupported`, `harness/model-unsupported` | The adapter cannot select them. |
+| `harness/network-policy-unsupported` | Any non-null `networkPolicy`, including `{}` (which the spec defines as "deny all egress"). The runtime cannot enforce egress rules. |
+| `harness/runner-local-only` | A `runner` without `acknowledgeLocalRunner`: this version runs agents on the local machine only. |
+| `harness/auth-secret-unsupported` | `harness.auth.source: secret`: the runtime never handles credential values. |
+| `harness/permissions-not-enforced` (warning) | The adapter does not send permission requests. |
+
+At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
+what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.
+
+## Tests
+
+- `npm test` runs the deterministic tests against `test/harness/fixtures/mock-agent.ts`, a
+  scripted ACP agent (sessions persisted to a temp directory so `session/load` works across
+  processes).
+- `npm run test:real` drives real agents and spends model credit. `test/real/claude.test.ts`
+  uses Haiku on a throwaway git repository: a fix turn checked with `node --test`, a resume
+  through `session/load` in a new driver, and a denied command. `test/real/presets.test.ts`
+  sends one trivial prompt through `codex` and `opencode` (models from
+  `OFS_REAL_CODEX_MODEL`, `OFS_REAL_OPENCODE_MODEL`). Both remove the host's `ANTHROPIC_*`
+  and `CLAUDE*` variables from the environment they pass to the driver. The agents must
+  already be signed in; the tests never sign in.

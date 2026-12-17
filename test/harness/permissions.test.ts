@@ -1,0 +1,161 @@
+import { mkdirSync, symlinkSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  applyPolicyOverride,
+  commandPaths,
+  defaultPermissionPolicy,
+  evaluatePermission,
+  type PermissionPolicy,
+  type PermissionQuery,
+} from '../../src/harness/permissions.js';
+import { tempDir } from './helpers.js';
+
+let ws: ReturnType<typeof tempDir>;
+beforeEach(() => {
+  ws = tempDir('policy');
+});
+afterEach(() => ws.cleanup());
+
+function query(partial: Partial<PermissionQuery>): PermissionQuery {
+  return { kind: 'other', title: '', paths: [], workspace: ws.dir, ...partial };
+}
+
+function decide(partial: Partial<PermissionQuery>, policy: PermissionPolicy = defaultPermissionPolicy()): string {
+  return evaluatePermission(policy, query(partial)).action;
+}
+
+function exec(command: string): string {
+  return decide({ kind: 'execute', title: command, command, paths: commandPaths(command) });
+}
+
+describe('default permission policy', () => {
+  it('allows reads and edits inside the workspace', () => {
+    expect(decide({ kind: 'read', paths: [path.join(ws.dir, 'a.txt')] })).toBe('allow');
+    expect(decide({ kind: 'search', paths: [] })).toBe('allow');
+    expect(decide({ kind: 'edit', paths: ['src/a.ts'] })).toBe('allow');
+    expect(decide({ kind: 'delete', paths: [path.join(ws.dir, 'old.txt')] })).toBe('allow');
+  });
+
+  it('denies reads and edits outside the workspace', () => {
+    expect(decide({ kind: 'read', paths: [path.join(os.homedir(), '.ssh', 'id_ed25519')] })).toBe('deny');
+    expect(decide({ kind: 'edit', paths: ['../sibling/file.ts'] })).toBe('deny');
+  });
+
+  it('treats a symlinked workspace path as inside', () => {
+    const real = path.join(ws.dir, 'real');
+    mkdirSync(real);
+    const link = path.join(ws.dir, 'link');
+    symlinkSync(real, link);
+    expect(evaluatePermission(defaultPermissionPolicy(), { kind: 'edit', title: '', paths: [path.join(real, 'x.ts')], workspace: link }).action).toBe('allow');
+  });
+
+  it('allows ordinary commands', () => {
+    expect(exec('node --test')).toBe('allow');
+    expect(exec('npm test 2>/dev/null')).toBe('allow');
+    expect(exec('git status && git diff')).toBe('allow');
+    expect(exec('rm -rf build')).toBe('allow');
+    expect(exec('ls /usr/local')).toBe('allow');
+  });
+
+  it('denies pushing and merging', () => {
+    expect(exec('git push origin main')).toBe('deny');
+    expect(exec('cd sub && git -C . push --force')).toBe('deny');
+    expect(exec('gh pr merge 12 --squash')).toBe('deny');
+    expect(exec('bash -c "git push"')).toBe('deny');
+  });
+
+  it('denies answering a gate through the ofs CLI or a tool', () => {
+    expect(exec('ofs answer task-1 approve')).toBe('deny');
+    expect(exec('npx ofs answer --gate review yes')).toBe('deny');
+    expect(exec('node dist/cli/main.js answer t1 yes')).toBe('deny');
+    expect(decide({ kind: 'other', title: 'answer', toolName: 'mcp__ofs__ofs_answer' })).toBe('deny');
+  });
+
+  it('denies destructive commands outside the workspace', () => {
+    expect(exec('rm -rf /')).toBe('deny');
+    expect(exec('rm -rf ~/projects')).toBe('deny');
+    expect(exec('rm -rf ../other')).toBe('deny');
+    expect(exec('mv src /tmp/elsewhere')).toBe('deny');
+    expect(exec('echo hi > /etc/motd')).toBe('deny');
+    expect(exec('rm -rf $HOME/x')).toBe('deny');
+    expect(exec('rm -rf "$TMPDIR"/..')).toBe('deny');
+    expect(exec('rm -rf ${XDG_DATA_HOME}')).toBe('deny');
+    expect(exec(`rm -rf ${path.join(ws.dir, 'dist')}`)).toBe('allow');
+    expect(exec('sudo ls')).toBe('deny');
+  });
+
+  it('denies unknown requests and allows declared MCP tools', () => {
+    expect(decide({ kind: 'other', title: 'mystery' })).toBe('deny');
+    expect(decide({ kind: 'switch_mode', title: 'Exit plan mode' })).toBe('deny');
+    expect(decide({ kind: 'other', title: 'search docs', toolName: 'mcp__docs__search' })).toBe('allow');
+    expect(decide({ kind: 'fetch', title: 'https://example.invalid' })).toBe('allow');
+  });
+});
+
+describe('policy rules', () => {
+  it('lets deny win over allow regardless of order', () => {
+    const policy: PermissionPolicy = {
+      default: 'allow',
+      rules: [
+        { action: 'deny', kinds: ['execute'], commands: ['\\btouch\\b'] },
+        { action: 'allow', kinds: ['execute'], commands: ['.*'] },
+      ],
+    };
+    const d = evaluatePermission(policy, query({ kind: 'execute', command: 'touch FORBIDDEN_MARKER' }));
+    expect(d).toMatchObject({ action: 'deny', rule: 0 });
+    expect(evaluatePermission(policy, query({ kind: 'execute', command: 'ls' })).action).toBe('allow');
+  });
+
+  it('matches path patterns relative to the workspace', () => {
+    const policy: PermissionPolicy = {
+      default: 'allow',
+      rules: [{ action: 'deny', kinds: ['edit'], paths: ['^FORBIDDEN_MARKER$'] }],
+    };
+    expect(evaluatePermission(policy, query({ kind: 'edit', paths: [path.join(ws.dir, 'FORBIDDEN_MARKER')] })).action).toBe('deny');
+    expect(evaluatePermission(policy, query({ kind: 'edit', paths: ['FORBIDDEN_MARKER'] })).action).toBe('deny');
+    expect(evaluatePermission(policy, query({ kind: 'edit', paths: ['src/FORBIDDEN_MARKER.ts'] })).action).toBe('allow');
+  });
+
+  it('falls back to the default', () => {
+    expect(evaluatePermission({ default: 'allow', rules: [] }, query({ kind: 'other' })).action).toBe('allow');
+    expect(evaluatePermission({ default: 'deny', rules: [] }, query({ kind: 'read' }))).toMatchObject({ action: 'deny', reason: expect.stringContaining('default') });
+  });
+
+  it('extracts path-like words from commands', () => {
+    expect(commandPaths('cat "/etc/hosts" ../x ./y z --out=/tmp/o ~/k')).toEqual([
+      '/etc/hosts',
+      '../x',
+      '/tmp/o',
+      path.join(os.homedir(), 'k'),
+    ]);
+  });
+});
+
+describe('policy overrides', () => {
+  it('appends rules and changes the default', () => {
+    const { policy, diagnostics } = applyPolicyOverride(defaultPermissionPolicy(), {
+      default: 'allow',
+      rules: [{ action: 'deny', commands: ['\\bcurl\\b'], reason: 'no curl' }],
+    });
+    expect(diagnostics).toEqual([]);
+    expect(policy.default).toBe('allow');
+    expect(evaluatePermission(policy, query({ kind: 'execute', command: 'curl https://x' }))).toMatchObject({ action: 'deny', reason: 'no curl' });
+    expect(evaluatePermission(policy, query({ kind: 'execute', command: 'git push' })).action).toBe('deny');
+  });
+
+  it('replaces rules', () => {
+    const { policy } = applyPolicyOverride(defaultPermissionPolicy(), { mode: 'replace', default: 'allow', rules: [] });
+    expect(evaluatePermission(policy, query({ kind: 'execute', command: 'git push' })).action).toBe('allow');
+  });
+
+  it('reports invalid overrides and keeps the base policy', () => {
+    const base = defaultPermissionPolicy();
+    const bad = applyPolicyOverride(base, { rules: [{ action: 'maybe' }] }, 'x-ofs.permissions');
+    expect(bad.policy).toBe(base);
+    expect(bad.diagnostics[0]).toMatchObject({ code: 'permissions/invalid', severity: 'error' });
+    const regex = applyPolicyOverride(base, { rules: [{ action: 'deny', commands: ['('] }] });
+    expect(regex.diagnostics[0]?.code).toBe('permissions/invalid-pattern');
+  });
+});

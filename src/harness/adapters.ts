@@ -1,0 +1,315 @@
+/**
+ * Adapter configuration. An adapter is plain data: how to start an ACP agent and what it
+ * can do. The runtime ships presets for `claude-code`, `codex` and `opencode`; the machine
+ * config can add adapters or override preset fields, so any ACP agent works by config alone.
+ */
+import { createRequire } from 'node:module';
+import { z } from 'zod';
+import type { Diagnostic, JsonObject } from '../model/types.js';
+import { DEFAULT_BILLING_KEYS } from './env.js';
+
+export interface McpTransportSupport {
+  stdio: boolean;
+  http: boolean;
+  sse: boolean;
+}
+
+/** What an adapter can do. Checked against the factory before a run and against `initialize` at session start. */
+export interface AdapterCapabilities {
+  /** The agent implements `session/load`, so a conversation survives a process restart. */
+  loadSession: boolean;
+  /** MCP server transports the agent accepts in `session/new`. */
+  mcp: McpTransportSupport;
+  /** The worker's `harness.model` can be selected (config option or environment variable). */
+  modelSelection: boolean;
+  /** The worker's `harness.reasoningLevel` can be selected. */
+  reasoningLevel: boolean;
+  /** The agent sends `session/request_permission` for tool calls, so the runtime's policy applies. */
+  permissionRequests: boolean;
+  /** Hook file formats the runtime can enforce for this adapter. None in this version. */
+  hooks: string[];
+}
+
+/** How a session setting (model, reasoning level) reaches the agent. */
+export interface SettingRoute {
+  /** ACP session config option ids to try, in order (`session/set_config_option`). */
+  configOptions: string[];
+  /** ACP config option category to fall back on (e.g. `model`, `thought_level`). */
+  category?: string;
+  /** Environment variable set on the adapter process. Processes are then keyed by its value. */
+  env?: string;
+}
+
+export interface AdapterConfig {
+  /** Executable. Resolved through `PATH` unless absolute. */
+  command: string;
+  args: string[];
+  /** Extra environment variables for the adapter process (values are never logged). */
+  env: Record<string, string>;
+  /**
+   * Environment variable names removed from the adapter's environment so a subscription
+   * credential is used instead of API credit. Empty to keep them (opt-out).
+   */
+  stripEnv: string[];
+  capabilities: AdapterCapabilities;
+  modelVia: SettingRoute;
+  reasoningVia: SettingRoute;
+  /**
+   * How the worker's system prompt reaches the agent:
+   * `meta` sends it as `_meta.systemPrompt.append` on `session/new` and `session/load`
+   * (the Claude adapter's mechanism); `prompt` prepends it to the first prompt of a new session.
+   */
+  systemPrompt: 'meta' | 'prompt';
+  /** Merged into `_meta` of every `session/new` and `session/load`. */
+  sessionMeta: JsonObject;
+  /** Session mode (config option `mode`) to select after a session is opened, e.g. one in which the agent asks for permission. */
+  mode?: string;
+}
+
+/** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
+export const CLAUDE_ASK_TOOLS = [
+  'Bash',
+  'Read',
+  'Glob',
+  'Grep',
+  'Edit',
+  'Write',
+  'NotebookEdit',
+  'WebFetch',
+  'WebSearch',
+];
+
+const FULL_MCP: McpTransportSupport = { stdio: true, http: true, sse: true };
+
+/** Absolute path of the Claude ACP adapter entry point in this package's `node_modules`. */
+export function claudeAdapterEntry(): string {
+  const require = createRequire(import.meta.url);
+  return require.resolve('@agentclientprotocol/claude-agent-acp/dist/index.js');
+}
+
+/** The built-in adapter presets. */
+export function builtinAdapters(): Record<string, AdapterConfig> {
+  return {
+    'claude-code': {
+      // The adapter is a Node script; start it with this Node binary, never from PATH.
+      command: process.execPath,
+      args: [claudeAdapterEntry()],
+      env: {},
+      stripEnv: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
+      capabilities: {
+        loadSession: true,
+        mcp: FULL_MCP,
+        modelSelection: true,
+        reasoningLevel: true,
+        permissionRequests: true,
+        hooks: [],
+      },
+      modelVia: { configOptions: ['model'], category: 'model', env: 'ANTHROPIC_MODEL' },
+      reasoningVia: { configOptions: ['effort'], category: 'thought_level' },
+      systemPrompt: 'meta',
+      sessionMeta: {
+        claudeCode: {
+          options: {
+            // Ignore the user's own settings files (allow lists, hooks, plugins, env) and
+            // their MCP servers, and make the adapter ask before every tool that matters.
+            settingSources: [],
+            strictMcpConfig: true,
+            settings: { permissions: { ask: CLAUDE_ASK_TOOLS } },
+          },
+        },
+      },
+      mode: 'default',
+    },
+    codex: {
+      command: 'codex-acp',
+      args: [],
+      env: {},
+      stripEnv: ['OPENAI_API_KEY'],
+      capabilities: {
+        loadSession: true,
+        mcp: { stdio: true, http: true, sse: false },
+        modelSelection: true,
+        reasoningLevel: true,
+        permissionRequests: true,
+        hooks: [],
+      },
+      modelVia: { configOptions: ['model'], category: 'model' },
+      reasoningVia: { configOptions: ['reasoning_effort'], category: 'thought_level' },
+      systemPrompt: 'prompt',
+      sessionMeta: {},
+    },
+    opencode: {
+      command: 'opencode',
+      args: ['acp'],
+      env: {},
+      stripEnv: [...DEFAULT_BILLING_KEYS],
+      capabilities: {
+        loadSession: true,
+        mcp: FULL_MCP,
+        modelSelection: true,
+        reasoningLevel: true,
+        permissionRequests: true,
+        hooks: [],
+      },
+      modelVia: { configOptions: ['model'], category: 'model' },
+      reasoningVia: { configOptions: ['effort'], category: 'thought_level' },
+      systemPrompt: 'prompt',
+      sessionMeta: {},
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Machine-config overrides
+// ---------------------------------------------------------------------------
+
+const jsonObject = z.record(z.string(), z.unknown());
+
+const settingRouteSchema = z
+  .object({
+    configOptions: z.array(z.string()).optional(),
+    category: z.string().optional(),
+    env: z.string().optional(),
+  })
+  .strict();
+
+const capabilitiesSchema = z
+  .object({
+    loadSession: z.boolean().optional(),
+    mcp: z
+      .object({ stdio: z.boolean().optional(), http: z.boolean().optional(), sse: z.boolean().optional() })
+      .strict()
+      .optional(),
+    modelSelection: z.boolean().optional(),
+    reasoningLevel: z.boolean().optional(),
+    permissionRequests: z.boolean().optional(),
+    hooks: z.array(z.string()).optional(),
+  })
+  .strict();
+
+const adapterOverrideSchema = z
+  .object({
+    command: z.string().min(1).optional(),
+    args: z.array(z.string()).optional(),
+    env: z.record(z.string(), z.string()).optional(),
+    /** `true`: the default billing keys; `false`: strip nothing; a list: exactly these names. */
+    stripEnv: z.union([z.boolean(), z.array(z.string())]).optional(),
+    capabilities: capabilitiesSchema.optional(),
+    modelVia: settingRouteSchema.optional(),
+    reasoningVia: settingRouteSchema.optional(),
+    systemPrompt: z.enum(['meta', 'prompt']).optional(),
+    sessionMeta: jsonObject.optional(),
+    mode: z.string().optional(),
+  })
+  .strict();
+
+/** One adapter entry of the machine config, as read from YAML. */
+export type AdapterOverride = z.input<typeof adapterOverrideSchema>;
+
+const NO_CAPABILITIES: AdapterCapabilities = {
+  loadSession: false,
+  mcp: { stdio: false, http: false, sse: false },
+  modelSelection: false,
+  reasoningLevel: false,
+  permissionRequests: false,
+  hooks: [],
+};
+
+function mergeRoute(base: SettingRoute, over: z.infer<typeof settingRouteSchema> | undefined): SettingRoute {
+  if (!over) return base;
+  const merged: SettingRoute = { configOptions: over.configOptions ?? base.configOptions };
+  const category = over.category ?? base.category;
+  const env = over.env ?? base.env;
+  if (category !== undefined) merged.category = category;
+  if (env !== undefined) merged.env = env;
+  return merged;
+}
+
+function mergeAdapter(base: AdapterConfig, over: z.infer<typeof adapterOverrideSchema>): AdapterConfig {
+  const caps = over.capabilities;
+  const merged: AdapterConfig = {
+    command: over.command ?? base.command,
+    args: over.args ?? base.args,
+    env: { ...base.env, ...over.env },
+    stripEnv:
+      over.stripEnv === undefined
+        ? base.stripEnv
+        : over.stripEnv === true
+          ? [...DEFAULT_BILLING_KEYS]
+          : over.stripEnv === false
+            ? []
+            : over.stripEnv,
+    capabilities: {
+      loadSession: caps?.loadSession ?? base.capabilities.loadSession,
+      mcp: { ...base.capabilities.mcp, ...caps?.mcp },
+      modelSelection: caps?.modelSelection ?? base.capabilities.modelSelection,
+      reasoningLevel: caps?.reasoningLevel ?? base.capabilities.reasoningLevel,
+      permissionRequests: caps?.permissionRequests ?? base.capabilities.permissionRequests,
+      hooks: caps?.hooks ?? base.capabilities.hooks,
+    },
+    modelVia: mergeRoute(base.modelVia, over.modelVia),
+    reasoningVia: mergeRoute(base.reasoningVia, over.reasoningVia),
+    systemPrompt: over.systemPrompt ?? base.systemPrompt,
+    sessionMeta: (over.sessionMeta as JsonObject | undefined) ?? base.sessionMeta,
+  };
+  const mode = over.mode ?? base.mode;
+  if (mode !== undefined) merged.mode = mode;
+  return merged;
+}
+
+/**
+ * Builds the adapter table: built-in presets, then the machine config's `adapters` entries.
+ * An entry with a preset's name overrides only the fields it sets; a new name must set `command`.
+ */
+export function resolveAdapters(overrides: unknown = undefined): {
+  adapters: Record<string, AdapterConfig>;
+  diagnostics: Diagnostic[];
+} {
+  const adapters = builtinAdapters();
+  const diagnostics: Diagnostic[] = [];
+  if (overrides === undefined || overrides === null) return { adapters, diagnostics };
+  if (typeof overrides !== 'object' || Array.isArray(overrides)) {
+    diagnostics.push({
+      code: 'adapters/invalid',
+      severity: 'error',
+      message: 'The machine config `adapters` must be a mapping from harness type to adapter settings.',
+    });
+    return { adapters, diagnostics };
+  }
+  for (const [name, raw] of Object.entries(overrides as Record<string, unknown>)) {
+    const parsed = adapterOverrideSchema.safeParse(raw ?? {});
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(entry)'}: ${i.message}`).join('; ');
+      diagnostics.push({
+        code: 'adapters/invalid',
+        severity: 'error',
+        message: `Adapter \`${name}\` in the machine config is invalid: ${issues}`,
+      });
+      continue;
+    }
+    const base = adapters[name];
+    if (!base && !parsed.data.command) {
+      diagnostics.push({
+        code: 'adapters/missing-command',
+        severity: 'error',
+        message: `Adapter \`${name}\` is not a built-in preset, so it must set \`command\`.`,
+      });
+      continue;
+    }
+    adapters[name] = mergeAdapter(
+      base ?? {
+        command: '',
+        args: [],
+        env: {},
+        stripEnv: [...DEFAULT_BILLING_KEYS],
+        capabilities: NO_CAPABILITIES,
+        modelVia: { configOptions: ['model'], category: 'model' },
+        reasoningVia: { configOptions: [], category: 'thought_level' },
+        systemPrompt: 'prompt',
+        sessionMeta: {},
+      },
+      parsed.data,
+    );
+  }
+  return { adapters, diagnostics };
+}
