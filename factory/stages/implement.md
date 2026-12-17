@@ -18,3 +18,6 @@ Before you finish, run `npm run check` and make it pass. The runtime runs the in
 typecheck, the lint and the tests again itself; your word is not what counts.
 
 When a review listed findings, fix each one, or say in your summary why one is wrong.
+
+Before you finish, read the request once more, sentence by sentence, and check your diff against
+each one: the reviewer does the same, and a missed sentence costs a whole round.
