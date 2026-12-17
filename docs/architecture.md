@@ -30,6 +30,8 @@ $OFS_HOME/
   cache/components/                   # fetched shared components (git sources)
   factories/<factory-id>/state.db     # one state store per factory
   factories/<factory-id>/workspaces/  # one workspace (git worktree or plain folder) per task
+  factories/<factory-id>/evidence/    # evidence sheets written by `ofs evidence` (docs/proof.md)
+  factories/<factory-id>/proof/       # temporary clean checkouts while the runtime proves a plan
 ```
 
 `<factory-id>` is a slug of the factory name plus a short hash of the factory's
@@ -48,6 +50,8 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |
 | stage | `x-ofs.session` | `worker` (default): one conversation per task and worker. `fresh`: a new conversation for each visit. |
 | stage | `x-ofs.review` | `true` or `{ author?, maxDiffBytes? }`: the stage is a review. Risk tier, the most independent reviewer, a fresh session, a prompt of criteria, diff and evidence only, and a fixed result shape. See [`review.md`](review.md). |
+| stage | `x-ofs.proofPlan` | `{ gate, approve? }`: the stage returns an `x-proof` plan (how each acceptance criterion will be proven); a person approves it at `gate`. See [`proof.md`](proof.md). |
+| stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
@@ -56,6 +60,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
+| factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
 | scorer | `x-ofs.validation` | `{ minSamples, minAgreement }`: when human-label agreement validates the scorer (defaults 20 and 0.8). See [`measure.md`](measure.md). |
 | scorer | `x-ofs.maxAttempts` | Re-asks after a judge answer that is not one of the labels. |
 | benchmark task | `x-ofs.checks` | Commands run in the trial workspace after the run; their exit codes decide the outcome. |

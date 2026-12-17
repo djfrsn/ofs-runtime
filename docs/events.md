@@ -138,6 +138,39 @@ Written after a task's run, into that task's log. They never change the task's s
 Scripted gate answers of benchmark trials are ordinary `gate.answered` events with
 `by: benchmark-script` and `channel: benchmark`.
 
+### Proof
+
+Written by plan and evidence stages ([`proof.md`](proof.md)). They never change the task's
+state: `rebuildTaskState` ignores them. Types: [`src/proof/types.ts`](../src/proof/types.ts).
+`proofSummary(events)` ([`src/proof/summary.ts`](../src/proof/summary.ts)) reads them.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `proof.plan.recorded` | `visit`, `planDigest` (sha256 of the canonical JSON of `plan`: keys sorted, no spaces), `gate` (the approving gate), `approve` (its approving answers), `plan` (`{ criteria: [{ id, text, proof }] }`, `proof` null when the criterion has none; agent-written result keys removed), `unproven` (ids without a proof), `commands` (every command the runtime will run, one labelled line each, as shown at the gate) | a plan stage's outputs were accepted; in the same step as `output.accepted`, before `stage.ended` |
+| `proof.plan.approved` | `planDigest`, `planStage`, `planVisit`, `gateId`, `gate`, `choice`, `by` | the next `run` after a person answered the plan gate, opened after that plan in the same visit, with an approving answer; in the step of `gate.resumed` |
+| `proof.agent_evidence.ignored` | `visit`, `attempt`, `keys` (paths such as `outputs.evidence`, `outputs.x-proof.criteria[0].status`), `digest` (sha256 of the canonical JSON of the ignored values; the values are not copied) | a plan or evidence stage returned results or evidence of its own |
+| `proof.evidence.collected` | see below | one per criterion of the approved plan, after an evidence stage's checks passed and the runtime committed its work |
+| `proof.tamper.flagged` | `visit`, `attempt`, `criterion`, `repository`, `file`, `change` (`modified` / `deleted`), `baseCommit`, `headCommit` | a test file named in a `test` proof existed on the base commit and the task modified or deleted it |
+
+`proof.evidence.collected` payload:
+
+| Field | Meaning |
+| --- | --- |
+| `visit`, `attempt` | The evidence stage's visit and attempt. A later attempt's events replace an earlier one's. |
+| `planDigest` | The approved plan the evidence is for. |
+| `criterion`, `text` | The criterion's id and text. |
+| `type` | `command`, `test`, `screenshot`, `video`, `metric`, `artifact`, `human`, or null (no proof). |
+| `status` | `passed`, `failed`, `unproven` (no proof method), `needs_human` (a `human` proof). |
+| `reason` | Why it passed or failed, or what the status means. |
+| `repository`, `baseCommit`, `headCommit` | Where the proof ran: `owner/name`, the task branch's base and the commit proven. Null for `human` and unproven criteria. |
+| `runs` | `[{ label, command, commit, exitCode, timedOut, durationMs, output }]`. `label`: `head`, `base`, `viewport <w>x<h>`, `setup <checkout>`, `artifact check`, `mutation <file>`. `output`: a TextRef, always a blob, of the last 16000 characters of stdout and stderr. |
+| `files` | `[{ path, viewport?, sha256, size, blob, mediaType }]`: screenshots, videos, artifacts. `blob` is `blobs/<sha256>`, or null over 50 MiB. `mediaType` from the extension. |
+| `metric?` | `{ direction, bound?, minChange?, head, base? }` (values null when not read). |
+| `mutation?` | `{ reverted, killed, survived, skipped }` (file lists; `skipped` counts files over the limit of 20). |
+| `instructions?` | A `human` proof's instructions. |
+
+The evidence sheet also shows the events of the review policy below, when a task has them.
+
 ### Review policy
 
 Written at the start of a review stage's visit (`x-ofs.review`), in that stage's run. See

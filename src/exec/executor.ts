@@ -34,6 +34,16 @@ import { ReviewPolicy } from '../review/policy.js';
 import { parseEdgeReply, parseGateReply, parseStageReply } from './protocol.js';
 import { TERMINAL_STATUSES, type GateRecord, type NewTurn, type Store, type TaskRecord, type TaskStatus } from './store.js';
 import { DirectoryWorkspaces, headCommit, type PreparedWorkspace, type WorkspaceProvider } from './workspace.js';
+import {
+  checkStageOutputs,
+  evidenceStartRefusal,
+  planApproval,
+  planGatePrompt,
+  planRecorded,
+  proofPrompt,
+  refuseGateRequest,
+  stageEvidence,
+} from '../proof/hooks.js';
 
 export const DEFAULT_LEASE_TTL_MS = 60_000;
 
@@ -506,6 +516,9 @@ export class Executor {
     if (!this.factory.workers[stage.worker]) {
       return this.fail(pos, pos, `stage ${stage.name} is staffed by unknown worker ${stage.worker}`, []);
     }
+    // Proof: a stage that collects evidence starts only after a person approved the proof plan.
+    const refused = evidenceStartRefusal(stage, () => this.store.events(taskId));
+    if (refused !== undefined) return this.fail(pos, pos, refused, []);
     const started: PayloadMap['stage.started'] = {
       visit: count,
       kind: stage.kind,
@@ -562,7 +575,8 @@ export class Executor {
     const requestable = stage.gates.filter((g) => !phase.requested.includes(g.name));
     const prompt =
       (phase.followUp && this.store.readText(phase.followUp)) ??
-      stagePrompt({ request: rs.task.request, stage, stack: pos.stack, outputSchema: settings.outputSchema, requestable });
+      stagePrompt({ request: rs.task.request, stage, stack: pos.stack, outputSchema: settings.outputSchema, requestable }) +
+        proofPrompt(this.factory, stage, () => this.store.events(rs.task.id));
     const asked = await this.turn(rs, 'stage', worker, this.stageKey(rs.task.id, stage, phase.visit, settings), prompt, ctx, {
       stage: stage.name,
       scope: frame.scope,
@@ -585,6 +599,8 @@ export class Executor {
         );
       }
       if (phase.requested.includes(declared.name)) return reject(`gate ${declared.name} was already asked and answered in this visit`);
+      const planGate = refuseGateRequest(stage, declared.name);
+      if (planGate !== undefined) return reject(planGate);
       const gateId = this.store.newGateId();
       const gs = gateSettings(stage, declared);
       const opened: PayloadMap['gate.opened'] = {
@@ -624,6 +640,10 @@ export class Executor {
         return reject(`outputs do not match the output schema: ${this.ajv.errorsText(validate.errors, { dataVar: 'outputs' })}`);
       }
     }
+    // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
+    const proof = checkStageOutputs(this.factory, stage, reply.outputs, phase, ctx);
+    const turnEvents = [...asked.events, ...proof.events];
+    if (proof.reject !== undefined) return this.reject(rs, pos, phase, stage, settings, proof.reject, undefined, turnEvents, asked.turn);
     if (settings.checks.length > 0) {
       const next = withPhase(pos, {
         kind: 'checks',
@@ -634,9 +654,9 @@ export class Executor {
         index: 0,
         outputs: reply.outputs,
       });
-      return { step: 'turn', position: next, turn: asked.turn, events: asked.events };
+      return { step: 'turn', position: next, turn: asked.turn, events: turnEvents };
     }
-    const done = await this.completeStage(rs, pos, stage, phase.visit, phase.attempt, reply.outputs, phase.requested, asked.events);
+    const done = await this.completeStage(rs, pos, stage, phase.visit, phase.attempt, reply.outputs, phase.requested, turnEvents);
     return { ...done, turn: asked.turn };
   }
 
@@ -734,6 +754,25 @@ export class Executor {
   ): Promise<Commit> {
     const ctx = this.stageContext(rs.task.id, pos, stage, visit);
     const committed = await this.commitWork(rs, stage, visit, ctx);
+    // Proof: an evidence stage proves the approved plan on the committed work before it ends.
+    const evidence = await stageEvidence({
+      factory: this.factory,
+      store: this.store,
+      taskId: rs.task.id,
+      stage,
+      visit,
+      attempt,
+      workspace: rs.workspace,
+      env: this.commandEnv(rs, stage),
+      context: ctx,
+    });
+    if (evidence.fatal !== undefined) return this.fail(pos, pos, evidence.fatal, [...events, ...committed]);
+    if (evidence.failed !== undefined) {
+      const leaf = this.leaf(stage.name);
+      const phase = { stage: stage.name, visit, attempt, requested };
+      const all = [...events, ...committed, ...evidence.events];
+      return this.reject(rs, pos, phase, leaf, this.settings(leaf), evidence.failed.reason, evidence.failed.details, all);
+    }
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
     next.phase = this.normalizeGates(stage, { kind: 'gates', stage: stage.name, visit, index: 0, skip: requested, attempt: 1 });
@@ -744,6 +783,8 @@ export class Executor {
         ...events,
         newEvent('output.accepted', { visit, attempt, outputs }, ctx),
         ...committed,
+        ...evidence.events,
+        ...planRecorded(this.factory, stage, visit, outputs, ctx),
         newEvent('stage.ended', { visit, headCommit: await this.head(rs) }, ctx),
       ],
     };
@@ -821,7 +862,8 @@ export class Executor {
       gateId,
       gate: gate.name,
       mode: 'completion',
-      prompt: gate.prompt,
+      // Proof: the plan gate shows the whole plan, every command included.
+      prompt: planGatePrompt(this.factory, stage, gate, phase.visit, () => this.store.events(rs.task.id)) ?? gate.prompt,
       expectedOutputs: gate.outputs,
       presented: JSON.stringify(frame.results[stage.name]?.outputs ?? null, null, 2),
     };
@@ -854,7 +896,10 @@ export class Executor {
     const stage = this.graph.stage(phase.stage);
     const ctx =
       phase.mode === 'requested' ? this.stageContext(rs.task.id, pos, stage, phase.visit) : this.scopeContext(pos, stage.name);
-    const events = [newEvent('gate.resumed', { gateId: gate.id, gate: gate.gate, mode: phase.mode }, ctx)];
+    const events = [
+      newEvent('gate.resumed', { gateId: gate.id, gate: gate.gate, mode: phase.mode }, ctx),
+      ...planApproval(stage, { ...gate, mode: phase.mode }, phase.visit, () => this.store.events(rs.task.id), this.stageContext(rs.task.id, pos, stage, phase.visit)),
+    ];
     if (phase.mode === 'requested') {
       const leaf = this.leaf(stage.name);
       const settings = this.settings(leaf);

@@ -1,0 +1,251 @@
+/**
+ * What the executor asks the proof feature at each step. Every function returns nothing (or no
+ * events) for a factory without proof settings, so such a factory runs exactly as before.
+ */
+import { taskWorkspacePath } from '../exec/home.js';
+import { newEvent, type EventContext, type NewEvent, type OfsEvent } from '../exec/events.js';
+import type { Store } from '../exec/store.js';
+import type { PreparedWorkspace } from '../exec/workspace.js';
+import type { EffectiveFactory, Gate, Json, Stage } from '../model/types.js';
+import { repoLabel } from '../registry/remote.js';
+import { taskWorktrees } from '../registry/worktrees.js';
+import { headOf } from './checkout.js';
+import { collectEvidence, type TaskRepo } from './collect.js';
+import { checkPlan, findAgentEvidence, PLAN_KEY, planCommands, planDigest, planState, renderPlanText, type PlanContext } from './plan.js';
+import { collectsEvidence, factoryProofSettings, proofPlanSettings, usesProof } from './settings.js';
+
+function repositories(factory: EffectiveFactory): string[] {
+  return factory.repositories.filter((r) => !r.deferred).map((r) => repoLabel(r));
+}
+
+function planContext(factory: EffectiveFactory): PlanContext {
+  return { repositories: repositories(factory), allowUnproven: factoryProofSettings(factory).allowUnproven };
+}
+
+/** A stage with a proof setting: a plan stage or an evidence stage. */
+function hasProofSetting(stage: Stage): boolean {
+  return proofPlanSettings(stage) !== undefined || collectsEvidence(stage);
+}
+
+/** `needs_gate` for the plan gate is refused: the plan is approved only after it is recorded. */
+export function refuseGateRequest(stage: Stage, gate: string): string | undefined {
+  const settings = proofPlanSettings(stage);
+  if (settings?.gate !== gate) return undefined;
+  return `gate ${gate} approves the proof plan; it opens by itself when you finish the stage with the plan in "${PLAN_KEY}". Finish the stage instead of asking for it`;
+}
+
+/**
+ * After a stage turn's outputs passed the output schema: records agent-supplied evidence as
+ * ignored (on stages with a proof setting), and validates the plan of a plan stage.
+ */
+export function checkStageOutputs(
+  factory: EffectiveFactory,
+  stage: Stage,
+  outputs: Json,
+  at: { visit: number; attempt: number },
+  context: Partial<EventContext>,
+): { reject?: string; events: NewEvent[] } {
+  if (!hasProofSetting(stage)) return { events: [] };
+  const events: NewEvent[] = [];
+  const agent = findAgentEvidence(outputs);
+  if (agent) events.push(newEvent('proof.agent_evidence.ignored', { visit: at.visit, attempt: at.attempt, keys: agent.keys, digest: agent.digest }, context));
+  if (proofPlanSettings(stage) !== undefined) {
+    const checked = checkPlan(outputs, planContext(factory));
+    if (!checked.ok) return { reject: checked.error, events };
+  }
+  return { events };
+}
+
+/** The `proof.plan.recorded` event of a plan stage whose outputs were accepted. */
+export function planRecorded(factory: EffectiveFactory, stage: Stage, visit: number, outputs: Json, context: Partial<EventContext>): NewEvent[] {
+  const settings = proofPlanSettings(stage);
+  if (!settings) return [];
+  const checked = checkPlan(outputs, planContext(factory));
+  if (!checked.ok) return [];
+  const setup = factoryProofSettings(factory).setup;
+  return [
+    newEvent(
+      'proof.plan.recorded',
+      {
+        visit,
+        planDigest: planDigest(checked.plan),
+        gate: settings.gate,
+        approve: settings.approve,
+        plan: checked.plan,
+        unproven: checked.unproven,
+        commands: planCommands(checked.plan, setup),
+      },
+      context,
+    ),
+  ];
+}
+
+/** The prompt of the plan gate: the gate's prompt, then the full plan with every command. */
+export function planGatePrompt(factory: EffectiveFactory, stage: Stage, gate: Gate, visit: number, events: () => readonly OfsEvent[]): string | undefined {
+  const settings = proofPlanSettings(stage);
+  if (settings?.gate !== gate.name) return undefined;
+  const { recorded } = planState(events());
+  if (!recorded || recorded.stage !== stage.name || recorded.visit !== visit) return undefined;
+  const setup = factoryProofSettings(factory).setup;
+  const text = renderPlanText(recorded.plan, { approve: recorded.approve, digest: recorded.planDigest, ...(setup !== undefined ? { setup } : {}) });
+  return `${gate.prompt.trim()}\n\n${text}`;
+}
+
+/** `proof.plan.approved` when a person answered the plan gate with an approving answer. */
+export function planApproval(
+  stage: Stage,
+  gate: { id: string; gate: string; mode: 'requested' | 'completion'; choice?: string; answeredBy?: string },
+  visit: number,
+  events: () => readonly OfsEvent[],
+  context: Partial<EventContext>,
+): NewEvent[] {
+  const settings = proofPlanSettings(stage);
+  if (settings?.gate !== gate.gate || gate.mode !== 'completion' || gate.choice === undefined || !settings.approve.includes(gate.choice)) return [];
+  const { recorded } = planState(events());
+  if (!recorded || recorded.stage !== stage.name || recorded.visit !== visit) return [];
+  return [
+    newEvent(
+      'proof.plan.approved',
+      { planDigest: recorded.planDigest, planStage: stage.name, planVisit: visit, gateId: gate.id, gate: gate.gate, choice: gate.choice, by: gate.answeredBy ?? 'unknown' },
+      context,
+    ),
+  ];
+}
+
+/** Why an evidence stage may not start: no plan, or the latest plan is not approved. */
+export function evidenceStartRefusal(stage: Stage, events: () => readonly OfsEvent[]): string | undefined {
+  if (!collectsEvidence(stage)) return undefined;
+  const { recorded, approved } = planState(events());
+  if (!recorded) return `stage ${stage.name} collects evidence, but the task has no proof plan; a plan stage must record one and a person must approve it before implementation starts`;
+  if (!approved) {
+    return `stage ${stage.name} collects evidence, but the latest proof plan (from stage ${recorded.stage}, sha256 ${recorded.planDigest.slice(0, 12)}) is not approved; a person must answer gate ${recorded.gate} with ${recorded.approve.join(' or ')} first`;
+  }
+  return undefined;
+}
+
+/** Extra prompt text for plan and evidence stages (empty for other stages). */
+export function proofPrompt(factory: EffectiveFactory, stage: Stage, events: () => readonly OfsEvent[]): string {
+  if (!usesProof(factory)) return '';
+  const plan = proofPlanSettings(stage);
+  if (plan) return `\n\n${planInstructions(factory, plan.gate)}`;
+  if (collectsEvidence(stage)) {
+    const { recorded } = planState(events());
+    if (!recorded) return '';
+    const setup = factoryProofSettings(factory).setup;
+    return [
+      '',
+      '',
+      '## Proof',
+      'When your turn ends and the checks pass, the runtime commits your work and then proves each criterion of the approved plan itself, in a clean checkout of the final commit (untracked and ignored files, such as installed dependencies, are not there). Results or evidence you report are ignored.',
+      '',
+      renderPlanText(recorded.plan, { approve: recorded.approve, digest: recorded.planDigest, ...(setup !== undefined ? { setup } : {}) }),
+    ].join('\n');
+  }
+  return '';
+}
+
+function planInstructions(factory: EffectiveFactory, gate: string): string {
+  const repos = repositories(factory);
+  const settings = factoryProofSettings(factory);
+  const example = {
+    criteria: [
+      { id: 'c1', text: 'The bug is fixed: add(2, 3) returns 5', proof: { type: 'test', run: 'node --test add.test.mjs', files: ['add.test.mjs'] } },
+      { id: 'c2', text: 'The whole test suite passes', proof: { type: 'command', run: 'node --test' } },
+    ],
+  };
+  return [
+    '## Proof plan',
+    `List the acceptance criteria of the request and how each will be proven, under the key "${PLAN_KEY}" of your outputs:`,
+    '```json',
+    JSON.stringify({ [PLAN_KEY]: example }, null, 2),
+    '```',
+    'Proof types (each `run` is a shell command, run from the repository root):',
+    '- `command`: `run` exits 0 on the final commit.',
+    '- `test`: `run` runs the named test `files`; it must FAIL on the base commit (with these test files added) and PASS on the final commit.',
+    '- `screenshot`: `run` (a browser script) writes the image `files` into `$OFS_EVIDENCE_DIR`, once per entry of `viewports` ([{ "width", "height" }], given as `$OFS_VIEWPORT_WIDTH` and `$OFS_VIEWPORT_HEIGHT`), and exits 0.',
+    '- `video`: like screenshot, writing recorded `files`; `viewports` optional.',
+    '- `metric`: the last line `run` prints is a number; `direction` (lower or higher is better) with `bound` and/or `minChange` against the base commit.',
+    '- `artifact`: a file at `path` in the final commit, checked by `digest` (sha256) or by `run` (`$OFS_ARTIFACT` is its path).',
+    '- `human`: what only a person can check (`instructions`); never passes automatically.',
+    settings.allowUnproven
+      ? 'A criterion without "proof" is carried as unproven.'
+      : 'Every criterion needs a proof; a plan with a criterion without one is rejected.',
+    repos.length > 1 ? `Name the repository of each proof ("repository": one of ${repos.join(', ')}).` : '',
+    `The runtime runs these commands itself after implementation, in clean checkouts (no installed dependencies, no untracked files). A person approves the plan at gate \`${gate}\` before implementation starts. Do not report results: they are ignored.`,
+  ]
+    .filter((l) => l !== '')
+    .join('\n');
+}
+
+/** The task's git worktrees with their base and current head commits. */
+export async function taskRepos(factory: EffectiveFactory, store: Store, taskId: string, workspace: PreparedWorkspace): Promise<TaskRepo[]> {
+  const out: TaskRepo[] = [];
+  for (const wt of taskWorktrees(taskWorkspacePath(store.paths, taskId))) {
+    if (!wt.present) continue;
+    out.push({ repository: wt.repository, dir: wt.path, baseCommit: wt.baseCommit, headCommit: await headOf(wt.path) });
+  }
+  if (out.length === 0 && workspace.git && workspace.baseCommit !== null) {
+    const only = repositories(factory);
+    out.push({ repository: only.length === 1 ? (only[0] as string) : 'workspace', dir: workspace.cwd, baseCommit: workspace.baseCommit, headCommit: await headOf(workspace.cwd) });
+  }
+  return out;
+}
+
+export interface EvidenceOutcome {
+  events: NewEvent[];
+  /** Set when a criterion failed: the reason and the feedback for the agent. */
+  failed?: { reason: string; details: string };
+  /** Set when evidence cannot be collected at all (the task fails). */
+  fatal?: string;
+}
+
+/** Collects the evidence of an evidence stage (after its checks and the runtime's commit). */
+export async function stageEvidence(input: {
+  factory: EffectiveFactory;
+  store: Store;
+  taskId: string;
+  stage: Stage;
+  visit: number;
+  attempt: number;
+  workspace: PreparedWorkspace;
+  env: NodeJS.ProcessEnv;
+  context: Partial<EventContext>;
+}): Promise<EvidenceOutcome> {
+  if (!collectsEvidence(input.stage)) return { events: [] };
+  const { recorded, approved } = planState(input.store.events(input.taskId));
+  if (!recorded || !approved) return { events: [], fatal: evidenceStartRefusal(input.stage, () => input.store.events(input.taskId)) ?? 'no approved proof plan' };
+  const repos = await taskRepos(input.factory, input.store, input.taskId, input.workspace);
+  const needsRepo = recorded.plan.criteria.some((c) => c.proof !== null && c.proof.type !== 'human');
+  if (needsRepo && repos.length === 0) {
+    return { events: [], fatal: `stage ${input.stage.name} collects evidence, but the task has no git worktree to prove the plan in` };
+  }
+  const result = await collectEvidence({
+    store: input.store,
+    taskId: input.taskId,
+    stage: input.stage.name,
+    visit: input.visit,
+    attempt: input.attempt,
+    planDigest: recorded.planDigest,
+    plan: recorded.plan,
+    repos,
+    settings: factoryProofSettings(input.factory),
+    env: input.env,
+  });
+  const events: NewEvent[] = [
+    ...result.evidence.map((p) => newEvent('proof.evidence.collected', p, input.context)),
+    ...result.tamper.map((p) => newEvent('proof.tamper.flagged', p, input.context)),
+  ];
+  const failed = result.evidence.filter((e) => e.status === 'failed');
+  if (failed.length === 0) return { events };
+  const details = failed
+    .map((e) => {
+      const last = e.runs[e.runs.length - 1];
+      const tail = last ? (last.output.excerpt?.tail || last.output.excerpt?.head || '').trim() : '';
+      return [`criterion ${e.criterion} (${e.type ?? 'none'}): ${e.reason}`, tail !== '' ? `last output:\n${tail}` : ''].filter(Boolean).join('\n');
+    })
+    .join('\n\n');
+  return {
+    events,
+    failed: { reason: `the runtime could not prove ${failed.length === 1 ? 'criterion' : 'criteria'} ${failed.map((e) => e.criterion).join(', ')}`, details },
+  };
+}

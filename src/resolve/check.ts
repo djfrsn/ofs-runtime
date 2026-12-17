@@ -5,6 +5,7 @@
 import type { Diagnostic, Edge, EffectiveFactory, Scope, Stage } from '../model/types.js';
 import { diag } from '../load/codes.js';
 import { isObject, isString, pointer } from '../load/json.js';
+import { checkProofSettings } from '../proof/validate.js';
 
 const RESERVED = new Set(['start', 'end', 'foreman']);
 
@@ -228,5 +229,5 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
 }
 
 export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
-  return [...checkWorkers(effective), ...checkBlueprint(effective), ...checkStageReferences(effective)];
+  return [...checkWorkers(effective), ...checkBlueprint(effective), ...checkStageReferences(effective), ...checkProofSettings(effective)];
 }

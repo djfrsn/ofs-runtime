@@ -1,0 +1,121 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the evidence sheet > matches the snapshot 1`] = `
+"<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; media-src data:; style-src 'unsafe-inline'">
+<meta name="color-scheme" content="light dark">
+<title>Evidence: t-sample</title>
+<style>
+:root { color-scheme: light dark; --bg: #ffffff; --fg: #1d2125; --muted: #5d6670; --line: #d9dde1; --card: #f6f7f8;
+  --pass: #1f7a3d; --fail: #b42318; --warn: #946200; --info: #3a5a8c; }
+@media (prefers-color-scheme: dark) { :root { --bg: #15181b; --fg: #e4e7ea; --muted: #9aa3ad; --line: #30363d; --card: #1d2226;
+  --pass: #5cc983; --fail: #ff7b72; --warn: #e3b341; --info: #8fb3e8; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 980px; padding: 24px; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+.meta, .reason { color: var(--muted); font-size: 13px; margin: 4px 0; }
+.verdict { font-size: 16px; margin: 12px 0; padding: 10px 12px; border-radius: 6px; background: var(--card); border-left: 4px solid var(--info); }
+.verdict.all { border-left-color: var(--pass); } .verdict.some { border-left-color: var(--warn); }
+.badge { display: inline-block; min-width: 92px; text-align: center; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 10px; border: 1px solid currentColor; }
+.badge.passed { color: var(--pass); } .badge.failed { color: var(--fail); } .badge.unproven, .badge.not_collected { color: var(--warn); } .badge.needs_human { color: var(--info); }
+.cid { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--muted); }
+.criterion { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 12px 0; }
+.run { margin: 8px 0; } .run-head { font-size: 13px; } .label { font-weight: 600; }
+.exit.ok { color: var(--pass); } .exit.bad { color: var(--fail); }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+pre { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; max-height: 320px; }
+table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.kv { width: auto; } figure { margin: 8px 0; } figure img, figure video { max-width: 100%; border: 1px solid var(--line); }
+figcaption { color: var(--muted); font-size: 12px; } footer { color: var(--muted); font-size: 12px; margin-top: 32px; }
+</style>
+</head>
+<body>
+<header>
+<h1>Evidence for task t-sample</h1>
+<p class="meta">status completed · proof plan sha256 999999999999 from stage plan, approved at gate approve-plan (approve) by person</p>
+</header>
+<h2>Request</h2>
+<pre>Make value.txt hold 2 and show the page.</pre>
+<div class="verdict some">4 of 7 criteria proven by the runtime.</div>
+<h2>Criteria</h2>
+<table><thead><tr><th>Status</th><th>Id</th><th>Criterion</th><th>Proof</th></tr></thead><tbody>
+<tr><td><span class="badge passed">pass</span></td><td class="cid">c1</td><td>value.txt holds 2</td><td>test</td></tr>
+<tr><td><span class="badge passed">pass</span></td><td class="cid">c2</td><td>the page renders</td><td>screenshot</td></tr>
+<tr><td><span class="badge passed">pass</span></td><td class="cid">c3</td><td>the flow is recorded</td><td>video</td></tr>
+<tr><td><span class="badge passed">pass</span></td><td class="cid">c4</td><td>the bundle stays small</td><td>metric</td></tr>
+<tr><td><span class="badge needs_human">needs human</span></td><td class="cid">c5</td><td>the copy reads well</td><td>human</td></tr>
+<tr><td><span class="badge unproven">unproven</span></td><td class="cid">c6</td><td>nobody notices</td><td>none</td></tr>
+<tr><td><span class="badge failed">fail</span></td><td class="cid">c7</td><td>lint passes</td><td>command</td></tr>
+</tbody></table>
+<section class="criterion" id="criterion-c1">
+<h3><span class="badge passed">pass</span> <span class="cid">c1</span> value.txt holds 2</h3>
+<p class="reason">test: fails on the base commit (exited with code 1) and passes on the head commit</p>
+<p class="meta">repository example-org/app · base aaaaaaaaaaaa · head bbbbbbbbbbbb · collected in stage implement, visit 1, attempt 2</p>
+<div class="run"><div class="run-head"><span class="label">base</span> <code>sh tests/value.test.sh</code> <span class="exit bad">exit 1</span></div><div class="meta">commit aaaaaaaaaaaa · output sha256 2222222222222222222222222222222222222222222222222222222222222222 (20 bytes)</div><pre>not ok 1 - value is 2</pre></div>
+<div class="run"><div class="run-head"><span class="label">head</span> <code>sh tests/value.test.sh</code> <span class="exit ok">exit 0</span></div><div class="meta">commit bbbbbbbbbbbb · output sha256 1111111111111111111111111111111111111111111111111111111111111111 (20 bytes)</div><pre>ok 1 - value is 2
+# pass 1</pre></div>
+</section>
+<section class="criterion" id="criterion-c2">
+<h3><span class="badge passed">pass</span> <span class="cid">c2</span> the page renders</h3>
+<p class="reason">screenshot: exits 0 and writes home.png at 1 viewport</p>
+<p class="meta">repository example-org/app · base aaaaaaaaaaaa · head bbbbbbbbbbbb · collected in stage implement, visit 1, attempt 2</p>
+<div class="run"><div class="run-head"><span class="label">viewport 1280x720</span> <code>node scripts/shot.mjs</code> <span class="exit ok">exit 0</span></div><div class="meta">commit bbbbbbbbbbbb · output sha256 1111111111111111111111111111111111111111111111111111111111111111 (20 bytes)</div><pre>ok 1 - value is 2
+# pass 1</pre></div>
+<div class="files"><figure><img alt="home.png" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=="><figcaption>home.png at 1280x720 · sha256 3333333333333333333333333333333333333333333333333333333333333333 · 16 bytes</figcaption></figure></div>
+</section>
+<section class="criterion" id="criterion-c3">
+<h3><span class="badge passed">pass</span> <span class="cid">c3</span> the flow is recorded</h3>
+<p class="reason">video: exits 0 and writes flow.webm, long.webm</p>
+<p class="meta">repository example-org/app · base aaaaaaaaaaaa · head bbbbbbbbbbbb · collected in stage implement, visit 1, attempt 2</p>
+<div class="run"><div class="run-head"><span class="label">head</span> <code>node scripts/record.mjs</code> <span class="exit ok">exit 0</span></div><div class="meta">commit bbbbbbbbbbbb · output sha256 1111111111111111111111111111111111111111111111111111111111111111 (20 bytes)</div><pre>ok 1 - value is 2
+# pass 1</pre></div>
+<div class="files"><figure><video controls src="data:video/webm;base64,GkXfow=="></video><figcaption>flow.webm · sha256 4444444444444444444444444444444444444444444444444444444444444444 · 4 bytes</figcaption></figure><figure><div class="meta">not inlined: 5242881 bytes is over the inline cap of 5242880 bytes; the file is kept as blobs/5555555555555555555555555555555555555555555555555555555555555555</div><figcaption>long.webm · sha256 5555555555555555555555555555555555555555555555555555555555555555 · 5242881 bytes</figcaption></figure></div>
+</section>
+<section class="criterion" id="criterion-c4">
+<h3><span class="badge passed">pass</span> <span class="cid">c4</span> the bundle stays small</h3>
+<p class="reason">metric: the metric is 3</p>
+<p class="meta">repository example-org/app · base aaaaaaaaaaaa · head bbbbbbbbbbbb · collected in stage implement, visit 1, attempt 2</p>
+<table class="kv"><tr><th>head</th><td>3</td></tr><tr><th>better</th><td>lower</td></tr><tr><th>bound</th><td>4</td></tr></table>
+<div class="run"><div class="run-head"><span class="label">head</span> <code>node scripts/size.mjs</code> <span class="exit ok">exit 0</span></div><div class="meta">commit bbbbbbbbbbbb · output sha256 6666666666666666666666666666666666666666666666666666666666666666 (20 bytes)</div><pre>3</pre></div>
+</section>
+<section class="criterion" id="criterion-c5">
+<h3><span class="badge needs_human">needs human</span> <span class="cid">c5</span> the copy reads well</h3>
+<p class="reason">human: a person must check this criterion; the runtime never passes it</p>
+<p>Instructions for the person: Read the new message.</p>
+</section>
+<section class="criterion" id="criterion-c6">
+<h3><span class="badge unproven">unproven</span> <span class="cid">c6</span> nobody notices</h3>
+<p class="reason">no proof method: the plan gives no proof method for this criterion</p>
+</section>
+<section class="criterion" id="criterion-c7">
+<h3><span class="badge failed">fail</span> <span class="cid">c7</span> lint passes</h3>
+<p class="reason">command: \`npm run lint\` exited with code 2 on the head commit</p>
+<p class="meta">repository example-org/app · base aaaaaaaaaaaa · head bbbbbbbbbbbb · collected in stage implement, visit 1, attempt 2</p>
+<div class="run"><div class="run-head"><span class="label">head</span> <code>npm run lint</code> <span class="exit bad">exit 2</span></div><div class="meta">commit bbbbbbbbbbbb · output sha256 2222222222222222222222222222222222222222222222222222222222222222 (20 bytes)</div><pre>not ok 1 - value is 2</pre></div>
+</section>
+<h2>Commits</h2>
+<table><tbody><tr><td>example-org/app</td><td>base <code>aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa</code></td><td>head <code>bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</code></td></tr></tbody></table>
+<p>Commits the runtime made:</p><ul><li><code>bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</code> in example-org/app: work of stage implement (visit 1), 2 files</li></ul>
+<p class="meta">last stage ended at <code>bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb</code></p>
+<h2>Tamper flags</h2>
+<ul><li>c1: test file <code>tests/old.test.sh</code> existed on the base commit and was <strong>modified</strong> by the task (example-org/app, aaaaaaaaaaaa..bbbbbbbbbbbb)</li></ul>
+<h2>Review</h2>
+<p>Risk tier: <strong>medium</strong> (mechanical low, declared none, model medium)</p>
+<ul><li>touches 2 files</li><li>changes a test</li></ul>
+<p>Reviewer: <strong>reviewer</strong> (codex, example-model-b); author claude-code, example-model-a. Independence: <strong>different-family</strong>.</p>
+<h2>Evidence from the agent</h2>
+<p>The agent reported results or evidence itself. They were ignored and changed no status:</p><ul><li>stage implement, visit 1, attempt 1: <code>outputs.evidence</code></li></ul>
+<h2>What was not proven</h2>
+<ul><li>c5: needs a human (Read the new message.); the runtime does not prove it.</li><li>c6: no proof method; carried as unproven.</li><li>c7: the runtime&#39;s proof failed: \`npm run lint\` exited with code 2 on the head commit</li><li>c1: the task modified the existing test file tests/old.test.sh; check that the test still tests what it did.</li></ul>
+<h2>Commands of the approved plan</h2><ul><li><code>c1 (test, must fail on the base commit and pass on the head commit): sh tests/value.test.sh</code></li><li><code>c7 (command, on the head commit): npm run lint</code></li></ul>
+<footer>Generated by ofs-runtime from the task's event log. Every status above comes from commands the runtime ran itself; nothing the agent reported counts.</footer>
+</body>
+</html>
+"
+`;

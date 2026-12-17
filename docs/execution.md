@@ -131,6 +131,13 @@ leaves nothing to commit). **Choice:** the commit is made before the step is
 stored; after a crash in between, the stage's checks run again and find nothing
 left to commit, so the commit exists without its event.
 
+**Proof** ([`proof.md`](proof.md)). A stage with `x-ofs.evidence: collect` is refused at
+`enter` (the task fails) unless the latest `proof.plan.recorded` has a `proof.plan.approved`.
+After its commit, in the same step, the runtime proves every criterion of the approved plan in
+clean checkouts and appends one `proof.evidence.collected` per criterion after
+`output.accepted` and `workspace.committed`, before `stage.ended`; a failed criterion is a rejection like a failed check. A plan stage's plan is
+validated after the output schema and recorded (`proof.plan.recorded`) with `output.accepted`.
+
 ### Gates
 
 In declaration order, after the stage's work passed its checks:

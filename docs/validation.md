@@ -126,6 +126,7 @@ files; later milestones implement them.
 | x-ofs | Shape of `x-ofs` on the factory, stages, gates, MCP server entries (`transport`), scorers and benchmark tasks | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
 | x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when` |
 | x-ofs | Review policy ([review.md](review.md)): a worker's role is a role name and declared once; a review stage is a leaf, has no `outputSchema`, names an existing `author`, and is staffed by a worker with a role; the risk rules match the schema | code, schema | `x-ofs/invalid-role`, `x-ofs/invalid-review`, `x-ofs/review-without-role` |
+| x-ofs | Proof settings ([proof.md](proof.md)): the plan gate is a gate of the leaf stage, unconditional, with `x-ofs.answers`, and `approve` lists allowed answers; `evidence: collect` is on a leaf stage that is not the plan stage, some stage sets `proofPlan`, and the factory does not turn commits off | code | `proof/invalid-plan-gate`, `proof/invalid-evidence-stage` |
 
 ## Diagnostic codes
 
@@ -174,6 +175,8 @@ expanded graph.
 | `x-ofs/invalid-role` | error | x-ofs | code (post-expansion) | A worker's `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles. |
 | `x-ofs/review-without-role` | error | x-ofs | code (post-expansion) | A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`). |
 | `x-ofs/invalid-review` | error | x-ofs | code (post-expansion) | `x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker. |
+| `proof/invalid-plan-gate` | error | x-ofs | code (post-expansion) | `x-ofs.proofPlan` is on a nested scope, names a gate the stage does not declare, or a gate that is conditional (`when`, `x-ofs.openIf`) or has no `x-ofs.answers`; or `approve` lists an answer the gate does not allow. |
+| `proof/invalid-evidence-stage` | error | x-ofs | code (post-expansion) | `x-ofs.evidence: collect` is on a nested scope, on the plan stage itself, in a blueprint with no `x-ofs.proofPlan` stage, or in a factory with `x-ofs.defaults.commit: off`. |
 | `hooks/invalid-repository-path` | error | §4 | code | With `repository`, `path` must be relative, use `/` separators and contain no `..` segment. |
 | `hooks/path-not-absolute` | error | §4 | code | Without `repository`, `path` must be absolute. |
 | `hooks/unknown-repository` | error | §4 | code | A hook `repository` does not match a repository attached to the factory. |

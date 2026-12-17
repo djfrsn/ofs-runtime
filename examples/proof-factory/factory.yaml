@@ -1,0 +1,59 @@
+schemaVersion: "0.2.0"
+name: proof-factory
+description: Plans how each acceptance criterion will be proven, gets the plan approved, implements, and lets the runtime collect the evidence.
+
+repositories:
+  - owner: example-org
+    name: app
+
+workerDefaults:
+  model: sonnet
+
+x-ofs:
+  proof:
+    # A criterion without a proof method blocks the plan (set true to carry it as unproven).
+    allowUnproven: false
+    # Off by default. When on, a test or command proof must fail when a changed source file is reverted.
+    mutation: false
+    # Run in each clean checkout before a proof command, for example `npm ci`.
+    # setup: npm ci
+
+blueprint:
+  worker: foreman
+  start:
+    to: plan
+  stages:
+    plan:
+      worker: planner
+      prompt: |
+        Read the request and the repository. List the acceptance criteria of the request and,
+        for each, how it will be proven. Prefer a red/green `test` proof for behaviour, a
+        `command` proof for whole-suite checks, and `human` only for what a person must judge.
+      outputs: The acceptance criteria and how each is proven, under "x-proof".
+      x-ofs:
+        proofPlan:
+          gate: approve-plan
+      gates:
+        approve-plan:
+          prompt: Approve the proof plan? Implementation starts only after you approve it.
+          outputs: "'approve', or 'revise' with notes."
+          x-ofs:
+            answers: [approve, revise]
+      to:
+        - stage: implement
+          when: The approve-plan answer is 'approve'.
+        - stage: plan
+          when: The approve-plan answer is 'revise'.
+
+    implement:
+      worker: implementer
+      prompt: |
+        Implement the request. Add the test files named in the approved proof plan, with the
+        exact paths it gives. Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        evidence: collect
+        checks:
+          - name: tests
+            run: node --test
+      to: end

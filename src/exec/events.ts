@@ -1,5 +1,12 @@
 import type { Json, TurnKind } from '../model/types.js';
 import type { Position } from './position.js';
+import type {
+  ProofAgentEvidenceIgnoredPayload,
+  ProofEvidenceCollectedPayload,
+  ProofPlanApprovedPayload,
+  ProofPlanRecordedPayload,
+  ProofTamperFlaggedPayload,
+} from '../proof/types.js';
 
 /**
  * The event log: one append-only log per factory, the source of truth of every run.
@@ -235,6 +242,12 @@ export interface PayloadMap {
   };
   /** Low risk: no reviewer turn; the stage completes with a synthetic result. */
   'review.skipped': { visit: number; tier: RiskTier; reason: string };
+  // --- proof (docs/proof.md): plans, approvals and evidence the runtime collected ---
+  'proof.plan.recorded': ProofPlanRecordedPayload;
+  'proof.plan.approved': ProofPlanApprovedPayload;
+  'proof.agent_evidence.ignored': ProofAgentEvidenceIgnoredPayload;
+  'proof.evidence.collected': ProofEvidenceCollectedPayload;
+  'proof.tamper.flagged': ProofTamperFlaggedPayload;
   // --- checkpoint ----------------------------------------------------------------
   /** Closes every executor step: the task's status and position after the step. */
   'step.committed': { step: string; status: TaskStatusValue; position: Position };

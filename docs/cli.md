@@ -275,6 +275,24 @@ $ ofs bench reviewers --case paginate-offset --case escape-order --case retry-sw
 | sonnet | claude-code / sonnet | 3 / 3 | 0 / 1 | 0 | 56.8 | 311869 | 4764 | 0.4269 |
 ```
 
+### `ofs evidence <task> [--out <file>] [--no-open] [--json]`
+
+Writes the task's evidence sheet: one self-contained HTML file generated from the event log
+(no network, no scripts), with each acceptance criterion of the approved proof plan, its status
+(pass, fail, unproven, needs human) and the evidence the runtime collected, the commits, tamper
+flags, the reviewer, and what was not proven. Default location
+`$OFS_HOME/factories/<id>/evidence/<task>.html`; then opens it with the platform's opener unless
+`--no-open` (or `OFS_NO_OPEN=1`). `--json` prints the summary and the path and opens nothing. A
+task without a proof plan gets a short text summary instead (exit 0). See [`proof.md`](proof.md).
+
+```console
+$ ofs evidence t-k3m9qa --no-open
+evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/evidence/t-k3m9qa.html
+  2 of 2 criteria proven by the runtime
+  passed: c1 add(2, 3) returns 5
+  passed: c2 The whole suite passes
+```
+
 
 ## Who can answer a gate
 

@@ -33,23 +33,30 @@ describe('criteria and evidence', () => {
     expect(prompt).toContain('- stage `implement`, check `tests` (`npm test`): passed');
   });
 
-  it('with a proof plan and evidence: the plan\'s criteria and the latest evidence per criterion', () => {
-    const events: LooseEvent[] = [
-      { type: 'proof.plan.recorded', payload: { planDigest: 'd1', criteria: [{ id: 'c1', text: 'greet returns Hello', proof: { type: 'test' } }, { id: 'c2', text: 'no other file changes', proof: null }] } },
-      { type: 'proof.evidence.collected', payload: { criterionId: 'c1', proofType: 'test', status: 'fail', summary: 'first run' } },
-      { type: 'proof.evidence.collected', payload: { criterionId: 'c1', proofType: 'test', status: 'pass', summary: 'node --test passed', extra: 1 } },
-      { type: 'proof.evidence.collected', payload: { criterionId: 'c2', proofType: 'diff', status: 'needs_human', summary: '' } },
-    ];
-    const ctx = readReviewContext(events, 'ignored request');
+  it('with an approved proof plan: the plan\'s criteria and the latest evidence the runtime collected (payloads of docs/events.md)', () => {
+    const plan = { criteria: [{ id: 'c1', text: 'greet returns Hello', proof: { type: 'test', run: 'node --test', files: ['greet.test.js'] } }, { id: 'c2', text: 'a person reads the copy', proof: { type: 'human' } }] };
+    const recorded: LooseEvent = { type: 'proof.plan.recorded', stage: 'plan', payload: { visit: 1, planDigest: 'd1', gate: 'approve-plan', approve: ['approve'], plan, unproven: [], commands: ['node --test'] } };
+    const evidence = (criterion: string, type: string, status: string, reason: string, attempt: number): LooseEvent => ({
+      type: 'proof.evidence.collected',
+      stage: 'implement',
+      payload: { visit: 1, attempt, planDigest: 'd1', criterion, text: '', type, status, reason, repository: null, baseCommit: null, headCommit: null, runs: [], files: [] },
+    });
+    const collected = [evidence('c1', 'test', 'failed', 'first run', 1), evidence('c1', 'test', 'passed', 'fails on base, passes on head', 2), evidence('c2', 'human', 'needs_human', 'a person must check this', 2)];
+
+    // A plan nobody approved gives no criteria: the request stays the criterion.
+    expect(readReviewContext([recorded, ...collected], 'the request').criteriaSource).toBe('request');
+
+    const approved: LooseEvent = { type: 'proof.plan.approved', stage: 'plan', payload: { planDigest: 'd1', planStage: 'plan', planVisit: 1, gateId: 'g-aaaaaa', gate: 'approve-plan', choice: 'approve', by: 'human' } };
+    const ctx = readReviewContext([recorded, approved, ...collected], 'ignored request');
     expect(ctx.criteriaSource).toBe('proof-plan');
-    expect(ctx.criteria).toEqual([{ id: 'c1', text: 'greet returns Hello' }, { id: 'c2', text: 'no other file changes' }]);
+    expect(ctx.criteria).toEqual([{ id: 'c1', text: 'greet returns Hello' }, { id: 'c2', text: 'a person reads the copy' }]);
     expect(ctx.proof).toEqual([
-      { criterionId: 'c1', proofType: 'test', status: 'pass', summary: 'node --test passed' },
-      { criterionId: 'c2', proofType: 'diff', status: 'needs_human', summary: '' },
+      { criterionId: 'c1', proofType: 'test', status: 'passed', summary: 'fails on base, passes on head' },
+      { criterionId: 'c2', proofType: 'human', status: 'needs human', summary: 'a person must check this' },
     ]);
     const prompt = reviewPrompt({ title: 'x', context: ctx, diff: renderDiff(oneRepo(patch(3)), 10_000), protocol: 'PROTOCOL' });
     expect(prompt).toContain('- `c1` greet returns Hello');
-    expect(prompt).toContain('- `c1` (test): pass: node --test passed');
+    expect(prompt).toContain('- `c1` (test): passed: fails on base, passes on head');
     expect(prompt).not.toContain('ignored request');
   });
 

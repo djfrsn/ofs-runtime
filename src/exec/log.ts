@@ -164,6 +164,16 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ', escalated' : ''}${e.payload.escalationMissing ? ', no escalation model set' : ''})`;
     case 'review.skipped':
       return `${stage}: review skipped (${e.payload.reason})`;
+    case 'proof.plan.recorded':
+      return `proof plan recorded: ${e.payload.plan.criteria.length} criteria${e.payload.unproven.length ? `, unproven: ${e.payload.unproven.join(', ')}` : ''} (sha256 ${e.payload.planDigest.slice(0, 12)})`;
+    case 'proof.plan.approved':
+      return `proof plan approved at gate ${e.payload.gate} (${e.payload.choice}) by ${e.payload.by}`;
+    case 'proof.agent_evidence.ignored':
+      return `evidence from the agent ignored: ${e.payload.keys.join(', ')}`;
+    case 'proof.evidence.collected':
+      return `proof ${e.payload.criterion}${e.payload.type ? ` (${e.payload.type})` : ''}: ${e.payload.status.replace('_', ' ')}${e.payload.status === 'failed' ? `: ${e.payload.reason}` : ''}`;
+    case 'proof.tamper.flagged':
+      return `tamper flag: ${e.payload.criterion} test file ${e.payload.file} ${e.payload.change}`;
   }
 }
 

@@ -84,6 +84,16 @@ const cases: Case[] = [
   { name: 'fully featured factory is valid', base: 'full', expect: [] },
   { name: 'sample factory is valid', base: 'sample', expect: [] },
   {
+    name: 'proof settings are valid',
+    base: 'full',
+    mutate: (f) => {
+      f.set(F, [...CHECK, 'x-ofs'], { proofPlan: { gate: 'signoff', approve: ['yes'] } });
+      f.set(F, [...CODE, 'x-ofs', 'evidence'], 'collect');
+      f.set(F, ['x-ofs', 'proof'], { allowUnproven: true, mutation: true, setup: 'npm ci' });
+    },
+    expect: [],
+  },
+  {
     name: 'valid: empty frontmatter, CRLF line endings, BOM, unknown top-level files',
     base: 'minimal',
     mutate: (f) =>
@@ -244,6 +254,11 @@ const cases: Case[] = [
   { name: 'x-ofs: duplicate check names', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'checks', 1], { name: 'unit', run: 'npm run lint' }), expect: [['x-ofs/duplicate-check-name', F]] },
   { name: 'x-ofs: outputSchema is not a JSON Schema', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'outputSchema'], { type: 12 }), expect: [['x-ofs/invalid-output-schema', F]] },
   { name: 'gate with both when and x-ofs.openIf', base: 'full', mutate: (f) => f.set(F, [...CHECK, 'gates', 'auto', 'when'], 'Sometimes.'), expect: [['gate/openif-with-when', F]] },
+  { name: 'proof: plan gate not declared on the stage', base: 'full', mutate: (f) => f.set(F, [...CHECK, 'x-ofs', 'proofPlan'], { gate: 'nope' }), expect: [['proof/invalid-plan-gate', F]] },
+  { name: 'proof: plan gate opens by a command', base: 'full', mutate: (f) => f.set(F, [...CHECK, 'x-ofs', 'proofPlan'], { gate: 'auto' }), expect: [['proof/invalid-plan-gate', F]] },
+  { name: 'proof: plan gate approve is not an answer', base: 'full', mutate: (f) => f.set(F, [...CHECK, 'x-ofs', 'proofPlan'], { gate: 'signoff', approve: ['maybe'] }), expect: [['proof/invalid-plan-gate', F]] },
+  { name: 'proof: evidence without a plan stage', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'evidence'], 'collect'), expect: [['proof/invalid-evidence-stage', F]] },
+  { name: 'proof: x-ofs.evidence has an unknown value', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'evidence'], 'later'), expect: [['schema/enum', F]] },
 
   // ----- x-ofs review policy (docs/review.md) ----------------------------------
   { name: 'review: a role and a review stage are valid', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'reviewer').set(F, [...CHECK, 'x-ofs', 'review'], true).set(F, ['x-ofs', 'risk'], { default: 'medium', rules: [{ tier: 'high', paths: ['migrations/**'] }] }), expect: [] },
