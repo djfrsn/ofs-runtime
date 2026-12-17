@@ -14,3 +14,4 @@ export * from './facts.js';
 export * from './cost.js';
 export * from './gates.js';
 export * from './range.js';
+export * from './stages.js';

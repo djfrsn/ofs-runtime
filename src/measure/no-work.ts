@@ -6,7 +6,7 @@ import type { FinalRepoState } from './trial-workspace.js';
 /**
  * A trial whose turns did no work because the provider or the configuration refused is an error
  * of the configuration, not a failed attempt of the task (SPEC §5.8 says nothing about it; see
- * `docs/measure.md`, "A configuration that could not run", and decision 91).
+ * `docs/measure.md`, "A configuration that could not run", and decision 93).
  *
  * Only signals the adapter gives are used, never the prose of a reply:
  * - the turn made no tool call and its reply holds no `ofs-result` block, and nothing changed in

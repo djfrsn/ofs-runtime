@@ -6,7 +6,7 @@
  * download), `msedge`, or `chromium` (Playwright's own build, which CI installs with
  * `npx playwright install --with-deps chromium`).
  */
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,11 +38,23 @@ export interface Setup {
   close(): Promise<void>;
 }
 
+/**
+ * Everything `makeFixtureHome` puts in the fixture folder. A folder holding only these was made by
+ * it; a run that was interrupted before it wrote `fixture.json` leaves a subset of them.
+ */
+const FIXTURE_ENTRIES = new Set(['fixture.json', 'home', 'factories', 'repos', 'components', 'labels.yaml']);
+
+/** True when `dir` is a fixture folder this script made, finished or not. */
+function isFixtureFolder(dir: string): boolean {
+  const entries = readdirSync(dir);
+  return entries.length > 0 && entries.every((name) => FIXTURE_ENTRIES.has(name)) && existsSync(join(dir, 'home'));
+}
+
 export async function setup(): Promise<Setup> {
   const dir = neutralDir();
-  // Only ever remove a folder this script made before (it holds fixture.json).
+  // Only ever remove a folder this script made before; anything else is a person's and stays.
   if (existsSync(dir)) {
-    if (!existsSync(join(dir, 'fixture.json'))) throw new Error(`${dir} exists and is not a fixture folder; remove it by hand`);
+    if (!isFixtureFolder(dir)) throw new Error(`${dir} exists and is not a fixture folder; remove it by hand`);
     rmSync(dir, { recursive: true, force: true });
   }
   const manifest = await makeFixtureHome(dir);

@@ -6,17 +6,20 @@
  *   node dist/ui/fixture/make-fixture-home.js <dir> [--large]
  *   npm run ui:fixture -- <dir> [--large]
  *
- * `<dir>` must not exist or be empty. It gets `home/` (the `$OFS_HOME`), `factories/` (two
- * factory folders) and `repos/` (their git checkouts), and `fixture.json` (the manifest: which
- * task and gate is which). Then: `OFS_HOME=<dir>/home ofs ui`.
+ * `<dir>` must not exist or be empty. It gets `home/` (the `$OFS_HOME`), `factories/` (three
+ * factory folders), `components/` (a local component registry) and `repos/` (their git
+ * checkouts), and `fixture.json` (the manifest: which task and gate is which). Then:
+ * `OFS_HOME=<dir>/home ofs ui`.
  *
- * What it holds: two factories; a task in each status (queued, running, waiting at a gate,
+ * What it holds: three factories; a task in each status (queued, running, waiting at a gate,
  * completed, failed, cancelled); open gates; a kickback; a failed check; a denied permission; a
  * retry; a cancel; a turn with no reported cost; scores of a validated and an unvalidated scorer;
  * a benchmark run; an event of an unknown type and one with a newer `schemaVersion`; a reply
  * holding markup; a proof plan with evidence and a review assignment; a task waiting at a gate
- * with an approved proof plan, so it has an evidence sheet. `--large` adds a third factory with
- * 500 tasks and one task with 5,000 events.
+ * with an approved proof plan, so it has an evidence sheet. The third factory (`release-train`)
+ * is registered but never run: it holds a nested scope, three loops, a gate a command opens and a
+ * worker that extends a shared component, for the factory map. `--large` adds a fourth factory
+ * with 500 tasks and one task with 5,000 events.
  *
  * Human actions go through `runtime/human.ts`, as a non-interactive operator does
  * (`interactive: false`), so the log carries what such an operator leaves. This module is not
@@ -51,7 +54,7 @@ export const MARKUP_IMAGE = '<img src="http://example.invalid/x">';
 export interface FixtureManifest {
   home: string;
   now: string;
-  factories: Record<'storefront' | 'docs', { id: string; name: string }> & { bulk?: { id: string; name: string } };
+  factories: Record<'storefront' | 'docs' | 'release', { id: string; name: string }> & { bulk?: { id: string; name: string } };
   tasks: Record<string, string>;
   gates: Record<string, string>;
   injected: { unknownType: string; newerSchema: string };
@@ -242,6 +245,141 @@ function docsFactory(dir: string): string {
   return dir;
 }
 
+/**
+ * A local component registry beside the factories, so one factory can `extends` a shared worker
+ * without a network: `components/workers/<roster>/<name>/agent.md`.
+ */
+function componentRegistry(dir: string): string {
+  write(dir, {
+    'workers/core/triage/agent.md': [
+      '---',
+      'version: 1.0.0',
+      'description: Sorts a request into a lane and says what the build must produce.',
+      'agentType: CUSTOM',
+      'harness:',
+      '  type: claude-code',
+      '  model: fixture-model',
+      '---',
+      'You sort each request into a lane and write down what the build has to produce.',
+      '',
+      '<slot name="additional_instructions" description="Extra guidance from the factory."/>',
+      '',
+    ].join('\n'),
+  });
+  return dir;
+}
+
+/**
+ * The third factory: a nested build scope, three loops, a gate that a command opens, per-stage
+ * visit limits and a worker that extends a shared component. It is registered but never run, so
+ * the map view has a blueprint with structure in it while the other two carry the live tasks.
+ */
+function releaseFactory(dir: string): string {
+  write(dir, {
+    'factory.yaml': stringify({
+      schemaVersion: '0.2.0',
+      name: 'release-train',
+      description: 'Triage, a nested build scope with a rework loop, and a release a person cuts.',
+      repositories: [{ owner: 'example-org', name: 'platform' }],
+      workerDefaults: { model: 'fixture-model' },
+      'x-ofs': {
+        sources: [{ path: '../../components' }],
+        defaults: { maxAttempts: 2, maxVisits: 4 },
+        // A factory rule on top of the runtime's policy: the map shows where each rule came from.
+        permissions: { rules: [{ action: 'deny', kinds: ['execute'], commands: ['\\bnpm\\b[^;&|\\n]*\\bpublish\\b'], reason: 'publishing a package is a person’s decision, not an agent’s' }] },
+      },
+      blueprint: {
+        worker: 'foreman',
+        start: {
+          to: [
+            { stage: 'triage', when: 'The request asks for a change to the platform.' },
+            { stage: 'answer', when: 'The request is a question and needs no change.' },
+          ],
+        },
+        stages: {
+          triage: {
+            worker: 'triager',
+            prompt: 'Sort the request into a lane and write down what the build must produce.',
+            outputs: 'The lane and the acceptance criteria.',
+            'x-ofs': { maxVisits: 3 },
+            to: [
+              { stage: 'build', when: 'The request is ready to build.' },
+              { stage: 'clarify', when: 'The request is missing something the build needs.' },
+            ],
+          },
+          clarify: {
+            worker: 'foreman',
+            prompt: 'Ask the requester for the missing detail and record the answer.',
+            outputs: 'The missing detail, or a note that the request was dropped.',
+            gates: {
+              detail: { prompt: 'The request is missing a detail. Add it, or drop the request.', outputs: 'added or drop', 'x-ofs': { answers: ['added', 'drop'] } },
+            },
+            to: [
+              { stage: 'triage', when: 'A person added the missing detail.' },
+              { stage: 'end', when: 'A person dropped the request.' },
+            ],
+          },
+          // A nested scope: the builder drives it, and one of its stages runs on another worker.
+          build: {
+            worker: 'builder',
+            inputs: 'The acceptance criteria from triage.',
+            outputs: 'The build result and what proved it.',
+            start: { to: 'compile' },
+            stages: {
+              compile: {
+                worker: 'builder',
+                prompt: 'Make the change and build the platform.',
+                outputs: 'A summary of the change.',
+                'x-ofs': { checks: [{ name: 'build', run: 'test -f build.ok', timeoutSeconds: 300 }], maxVisits: 4 },
+                to: 'verify',
+              },
+              verify: {
+                worker: 'verifier',
+                prompt: 'Run the acceptance checks against the build and say which criteria passed.',
+                outputs: 'Which criteria passed, and the evidence for each.',
+                'x-ofs': { session: 'fresh', checks: [{ name: 'acceptance', run: 'test -f verified.ok' }] },
+                gates: {
+                  waiver: {
+                    when: 'A criterion failed and the release still has to go out today.',
+                    prompt: 'One criterion failed. Waive it, or send the build back?',
+                    outputs: 'waive or rework',
+                    'x-ofs': { answers: ['waive', 'rework'] },
+                  },
+                },
+                to: [
+                  { stage: 'compile', when: 'A criterion failed and nobody waived it.' },
+                  { stage: 'end', when: 'Every criterion passed, or a person waived the one that failed.' },
+                ],
+              },
+            },
+            to: 'release',
+          },
+          release: {
+            worker: 'foreman',
+            prompt: 'Cut the release and write the notes.',
+            outputs: 'The release notes.',
+            gates: {
+              // A gate a command opens, not a person's judgement and not the scope worker's.
+              cut: { prompt: 'Cut the release?', outputs: 'release or hold', 'x-ofs': { answers: ['release', 'hold'], openIf: { run: 'test -f build.ok' } } },
+            },
+            to: [
+              { stage: 'build', when: 'A person held the release.' },
+              { stage: 'announce', when: 'A person cut the release, or the gate never opened.' },
+            ],
+          },
+          announce: { worker: 'foreman', prompt: 'Announce what shipped, in one paragraph.', outputs: 'The announcement.', to: 'end' },
+          answer: { worker: 'foreman', prompt: 'Answer the question directly.', outputs: 'The answer.', to: 'end' },
+        },
+      },
+    }),
+    'workers/foreman/worker.md': '---\nworkerRole: foreman\n---\nYou run the release train.\n',
+    'workers/triager/worker.md': '---\nextends: warp/core/triage@^1\ndescription: Sorts requests into lanes.\n---\nYou also name the repository each lane touches.\n',
+    'workers/builder/worker.md': '---\ndescription: Builds the platform.\n---\nYou build the platform and keep the build green.\n',
+    'workers/verifier/worker.md': '---\ndescription: Checks a build against the acceptance criteria.\nx-role: reviewer\n---\nYou check a build against its acceptance criteria.\n',
+  });
+  return dir;
+}
+
 function bulkFactory(dir: string): string {
   write(dir, {
     'factory.yaml': stringify({
@@ -374,10 +512,15 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
   );
   const shopRepo = makeRepo(join(root, 'repos', 'storefront'), 'https://github.com/example-org/storefront.git', { 'README.md': '# storefront\n', 'src/templates/product.html': '<main></main>\n' });
   const docsRepo = makeRepo(join(root, 'repos', 'docs'), 'https://github.com/example-org/docs.git', { 'README.md': '# docs\n', 'docs/limits.md': '# Rate limits\n\nTo be written.\n' });
+  const platformRepo = makeRepo(join(root, 'repos', 'platform'), 'https://github.com/example-org/platform.git', { 'README.md': '# platform\n' });
+  componentRegistry(join(root, 'components'));
   const shopDir = storefrontFactory(join(root, 'factories', 'storefront'));
   const docsDir = docsFactory(join(root, 'factories', 'docs-site'));
+  const releaseDir = releaseFactory(join(root, 'factories', 'release-train'));
   const shop = (await registerFactory(shopDir, { env, checkouts: { 'example-org/storefront': shopRepo } })).factory;
   const docs = (await registerFactory(docsDir, { env, checkouts: { 'example-org/docs': docsRepo } })).factory;
+  // Registered, never run: the map shows its blueprint, and the overview shows an empty card.
+  const release = (await registerFactory(releaseDir, { env, checkouts: { 'example-org/platform': platformRepo } })).factory;
 
   const tasks: Record<string, string> = {};
   const gates: Record<string, string> = {};
@@ -520,7 +663,7 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
   const manifest: FixtureManifest = {
     home,
     now: new Date(FIXTURE_NOW).toISOString(),
-    factories: { storefront: { id: shop.id, name: shop.name }, docs: { id: docs.id, name: docs.name } },
+    factories: { storefront: { id: shop.id, name: shop.name }, docs: { id: docs.id, name: docs.name }, release: { id: release.id, name: release.name } },
     tasks,
     gates,
     injected,

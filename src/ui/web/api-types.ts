@@ -251,6 +251,235 @@ export interface EventsPageResponse {
   total: number;
 }
 
+// ---------------------------------------------------------------------------
+// The factory map (`#/factory/<id>`)
+// ---------------------------------------------------------------------------
+
+/** A validation diagnostic, as the load layer reports it. Paths are factory-relative, never absolute. */
+export interface DiagnosticView {
+  code: string;
+  severity: 'error' | 'warning';
+  message: string;
+  file?: string;
+  pointer?: string;
+}
+
+/** One outgoing transition of a stage, or one entry edge of a scope. */
+export interface MapEdgeView {
+  /** A sibling stage name, or `end` (leaving the scope). */
+  to: string;
+  /** The condition the scope's worker decides on; absent on an unconditional edge. */
+  when?: string;
+}
+
+/** A gate of a stage, and how it opens. */
+export interface MapGateView {
+  name: string;
+  /** `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides. */
+  opens: 'always' | 'when' | 'openIf';
+  /** The condition, for `opens: when`. */
+  when?: string;
+  /** The command, for `opens: openIf`. */
+  openIf?: string;
+  prompt: string;
+  outputs: string;
+  /** The permitted answers (`x-ofs.answers`), when the gate restricts them. */
+  answers?: string[];
+}
+
+export interface MapCheckView {
+  name: string;
+  run: string;
+  timeoutSeconds: number;
+}
+
+/** One stage of the blueprint, as the map draws and explains it. */
+export interface MapStageView {
+  name: string;
+  displayName?: string;
+  description?: string;
+  /** The scope that holds the stage: `root`, or the name of the scope stage. */
+  scope: string;
+  kind: 'leaf' | 'scope';
+  /** Effective worker id. */
+  worker: string;
+  /** The adapter and model the worker runs on this machine, after the machine's role mapping. */
+  adapter: string;
+  model: string;
+  reasoningLevel?: string;
+  /** `inline`: the stage's worker drives its scope too. `child`: the scope's worker opens a child run. */
+  session: 'inline' | 'child';
+  /** `x-ofs.session`: one conversation per task and worker, or a fresh one for each visit. */
+  conversation: 'worker' | 'fresh';
+  maxVisits: number;
+  maxAttempts: number;
+  gates: MapGateView[];
+  checks: MapCheckView[];
+  to: MapEdgeView[];
+  /** The resolved prompt. Empty for a scope stage. */
+  prompt: string;
+  inputs?: string;
+  outputs?: string;
+  /** `x-ofs.outputSchema`, as stored. */
+  outputSchema?: unknown;
+  /** `x-ofs.review`: the stage is a review (docs/review.md). */
+  review?: { author?: string; maxDiffBytes: number };
+  /** `x-ofs.proofPlan`: the stage returns a proof plan a person approves at `gate`. */
+  proofPlan?: { gate: string; approve: string[] };
+  /** `x-ofs.evidence: collect`. */
+  collectsEvidence?: boolean;
+  /** The resolved shared component this stage came from (`extends`). */
+  importedFrom?: string;
+}
+
+export interface MapScopeView {
+  /** `root` for the blueprint's own scope, else the name of the stage that holds it. */
+  name: string;
+  /** The worker that drives the scope: it chooses the edges and decides the conditional gates. */
+  worker: string;
+  /** Entry edges, in order. */
+  start: MapEdgeView[];
+  /** Stage names of this scope, in declaration order. */
+  stages: string[];
+  /** Nesting depth: 0 for the root scope. */
+  depth: number;
+}
+
+export interface MapBlueprintView {
+  /** The root scope first, then each nested scope in declaration order. */
+  scopes: MapScopeView[];
+  /** Every stage of every scope, in declaration order. */
+  stages: MapStageView[];
+}
+
+export interface MapWorkerView {
+  id: string;
+  /** False for a shared worker staffed straight from the blueprint (no `workers/<id>/` folder). */
+  local: boolean;
+  /** `foreman`, `custom`, or another declared role. */
+  role: string;
+  description?: string;
+  /** The role the worker declares with `x-role`, which this machine maps to an adapter and a model. */
+  declaredRole?: string;
+  /** False when the worker declares a role this machine does not map: its harness is the factory's. */
+  roleMapped?: boolean;
+  adapter: string;
+  model: string;
+  reasoningLevel?: string;
+  /** The resolved shared worker it extends, e.g. `warp/core/triage@1.0.0`. */
+  sharedBase?: string;
+  /** Stages it runs, and the scopes it drives (as `scope <name>`), in blueprint order. */
+  runs: string[];
+}
+
+/** One rule of the permission policy an agent of this factory runs under (docs/harness.md). */
+export interface MapPermissionRuleView {
+  action: 'allow' | 'deny';
+  /** Where the rule comes from: the runtime's own policy, the machine config, or the factory. */
+  from: 'runtime' | 'machine' | 'factory';
+  /** ACP tool kinds the rule is about; absent means any kind. */
+  kinds?: string[];
+  /** Where the request's paths are, relative to the task workspace; absent means anywhere. */
+  location?: 'inside' | 'outside';
+  /** Regular expressions searched in the command line. */
+  commands?: string[];
+  /** Regular expressions searched in the tool name. */
+  tools?: string[];
+  /** Regular expressions searched in the request's paths. */
+  paths?: string[];
+  reason?: string;
+}
+
+/**
+ * The permission policy every agent of this factory runs under: the runtime's own policy, with the
+ * machine config's override and then the factory's `x-ofs.permissions` applied. There is no
+ * per-stage override, so one policy answers for every stage.
+ */
+export interface MapPermissionsView {
+  /** What applies when no rule matches. */
+  default: 'allow' | 'deny';
+  /** In order. A matching `deny` rule wins over any matching `allow` rule. */
+  rules: MapPermissionRuleView[];
+  /** The machine config's override dropped the rules before it (`mode: replace`). */
+  machineReplaced: boolean;
+  /** The factory's override dropped the rules before it (`mode: replace`). */
+  factoryReplaced: boolean;
+}
+
+/** A shared component the factory resolved through `extends`. */
+export interface MapComponentView {
+  kind: 'blueprint' | 'worker';
+  /** As authored, e.g. `warp/core/triage@^1`. */
+  ref: string;
+  version: string;
+  /** Where it came from, without any machine-local path. */
+  source: string;
+}
+
+/** Whether this machine can run the factory, and what is missing when it cannot. */
+export interface MapReadinessView {
+  canRun: boolean;
+  /** Roles the factory's workers declare that the machine config does not map. */
+  unmappedRoles: Array<{ role: string; workers: string[] }>;
+  /** Harness types with no adapter on this machine. */
+  missingAdapters: Array<{ adapter: string; workers: string[] }>;
+  /**
+   * Declared repositories a task could not get a worktree of, with the command that maps one.
+   * `unmapped`: no checkout on this machine. `gone`: one is mapped but its folder is not there.
+   */
+  missingCheckouts: Array<{ repository: string; reason: 'unmapped' | 'gone'; command: string }>;
+  /** Set when `factory.yaml` names the factory something else than the registry does. */
+  renamed?: { registeredAs: string; nowNamed: string };
+  /** Anything else that stops a run, in the words of the diagnostic. */
+  other: string[];
+}
+
+export interface FactoryMapResponse {
+  now: string;
+  factory: { id: string; name: string; description?: string; repositories: string[] };
+  /** Every registered factory, for the picker. */
+  factories: FactoryRefView[];
+  /** Absent when the factory does not load or does not validate: the diagnostics say why. */
+  blueprint?: MapBlueprintView;
+  workers: MapWorkerView[];
+  components: MapComponentView[];
+  /** The policy every agent of this factory answers tool requests under. */
+  permissions: MapPermissionsView;
+  /** Sorted; the factory is valid when none has severity `error`. */
+  diagnostics: DiagnosticView[];
+  readiness: MapReadinessView;
+}
+
+/** One task of the factory and the stage it sits at now. */
+export interface MapTaskPositionView {
+  id: string;
+  /** First line of the request. */
+  title: string;
+  status: TaskStatus;
+  stage: string;
+  /** When the task entered its current status. */
+  since?: string;
+}
+
+/** One past entry into a stage. */
+export interface MapVisitView {
+  taskId: string;
+  title: string;
+  status: TaskStatus;
+  visit: number;
+  at: string;
+}
+
+export interface FactoryLiveResponse {
+  now: string;
+  /** Per stage name: tasks there now, and entries into it over the whole log. */
+  stages: Record<string, { here: number; entries: number }>;
+  /** Every unfinished task of the factory that has reached a stage, newest status first. */
+  positions: MapTaskPositionView[];
+  /** Recent entries into the stage named by `?stage=`, newest first; empty without it. */
+  visits: MapVisitView[];
+}
+
 /** A new event in some factory's log, as the live stream announces it. */
 export interface LiveAppend {
   factoryId: string;

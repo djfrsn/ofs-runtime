@@ -3,7 +3,7 @@
  * as text, no request leaving the origin, no CSP violation or console error, live updates,
  * keyboard-only copy of a gate's answer command, axe in light and dark, and screenshots.
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import { Store } from '../../src/exec/store.js';
 import { ReadHome } from '../../src/runtime/read.js';
 import { FIXTURE_NOW, makeFixtureHome, MARKUP_IMAGE, MARKUP_SCRIPT } from '../../src/ui/fixture/make-fixture-home.js';
 import { startUiServer } from '../../src/ui/server/server.js';
-import { DOC_SHOTS, SHOTS, setup, WEB_ROOT, watchedPage, type Setup, type Watched } from './helpers.js';
+import { DOC_SHOTS, neutralDir, SHOTS, setup, WEB_ROOT, watchedPage, type Setup, type Watched } from './helpers.js';
 
 let s: Setup;
 const t = (role: string) => s.manifest.tasks[role] as string;
@@ -44,11 +44,15 @@ async function expectClean(w: Watched): Promise<void> {
   expect(await w.csp(), 'CSP violations').toEqual([]);
 }
 
+const f = (role: 'storefront' | 'docs' | 'release') => s.manifest.factories[role].id;
+
 const VIEWS: { name: string; route: () => string; ready: string }[] = [
   { name: 'overview', route: () => '#/', ready: 'Needs you' },
   { name: 'tasks', route: () => '#/tasks', ready: 'Translate the footer into German' },
   { name: 'board', route: () => '#/tasks?view=board', ready: 'Translate the footer into German' },
   { name: 'inbox', route: () => '#/inbox', ready: 'Open gates' },
+  { name: 'map', route: () => `#/factory/${f('storefront')}`, ready: 'This machine can run this factory' },
+  { name: 'map-scopes', route: () => `#/factory/${f('release')}?stage=verify`, ready: 'A criterion failed and nobody waived it' },
   { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
   { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
   { name: 'task-proof', route: () => `#/task/${t('proofSecond')}`, ready: 'Score Clarity' },
@@ -171,6 +175,243 @@ describe('views show the fixture', () => {
       await w.context.close();
     }
   });
+});
+
+describe('the factory map', () => {
+  it('draws the blueprint as a graph: a box per stage, the transitions with their conditions, loops as back edges', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('storefront')}`, 'Factory map');
+      // One box per stage, plus start and end.
+      await expect.poll(() => w.page.locator('.map-node[data-stage]').count()).toBe(3);
+      for (const stage of ['plan', 'implement', 'report']) {
+        expect(await w.page.locator(`.map-node[data-stage="${stage}"]`).count(), stage).toBe(1);
+      }
+      expect(await w.page.locator('.map-term.is-start').count()).toBe(1);
+      expect(await w.page.locator('.map-term.is-end').count()).toBe(1);
+      // The transition conditions are drawn as text on the graph.
+      const graph = (await w.page.locator('.map-svg').textContent()) ?? '';
+      expect(graph).toContain('A person approved the change.');
+      expect(graph).toContain('fixture-model');
+      expect(graph).toContain('implementer');
+      // The loop implement -> plan is drawn as a back edge, and it is the only one here.
+      expect(await w.page.locator('.map-edge.is-back').count()).toBe(1);
+      // The drawing is laid out: nothing sits at 0,0 on top of everything else.
+      const boxes = (await w.page.evaluate(
+        "Array.from(document.querySelectorAll('.map-node[data-stage] .map-box')).map((r) => [r.getAttribute('x'), r.getAttribute('y')].join(','))",
+      )) as string[];
+      expect(new Set(boxes).size).toBe(boxes.length);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('shows nested scopes, visit limits, the gate a command opens, what `extends` resolved to, and the workers', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('release')}`, 'Triage, a nested build scope');
+      const text = await mainText(w);
+      // A scope stage is a container holding the stages of its scope.
+      expect(await w.page.locator('.map-node.is-scope[data-stage="build"]').count()).toBe(1);
+      for (const stage of ['triage', 'clarify', 'build', 'compile', 'verify', 'release', 'announce', 'answer']) {
+        expect(await w.page.locator(`.map-node[data-stage="${stage}"]`).count(), stage).toBe(1);
+      }
+      const graph = (await w.page.locator('.map-svg').textContent()) ?? '';
+      expect(graph).toContain('max 3 visits');
+      // The worker list, what came from `extends`, and the readiness of this machine.
+      expect(text).toContain('warp/core/triage@^1');
+      expect(text).toContain('path:../../components');
+      expect(text).toContain('warp/core/triage@1.0.0');
+      expect(text).toContain('This machine can run this factory');
+      expect(text).toMatch(/codex/); // the reviewer role, mapped by the machine config
+      expect(text).toContain('runs scope build, compile');
+      // A rule the factory adds is shown as the factory's, beside the runtime's own.
+      await w.page.locator('.map-node[data-stage="compile"]').click();
+      await w.page.locator('#map-stage .map-rule').first().waitFor();
+      const rules = (await w.page.locator('#map-stage .map-rule-list').textContent()) ?? '';
+      expect(rules).toContain('publishing a package is a person’s decision');
+      expect(rules).toContain('the factory');
+      expect(rules).toContain('the runtime');
+      // The list under the graph names every stage and every transition.
+      expect(text).toContain('Stages and transitions as a list');
+      expect(text).toContain('goes to compile when A criterion failed and nobody waived it.');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('opens a stage with the keyboard only and shows its definition and recent visits', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('storefront')}`, 'Factory map');
+      let found = false;
+      for (let i = 0; i < 60 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate("(() => { const a = document.activeElement; return !!a && a.getAttribute('data-stage') === 'implement'; })()")) as boolean;
+      }
+      expect(found, 'the implement stage is reachable with Tab').toBe(true);
+      expect(await w.page.evaluate("getComputedStyle(document.activeElement).outlineStyle || 'none'")).toBeTruthy();
+      await w.page.keyboard.press('Enter');
+      await w.page.getByRole('heading', { name: 'implement' }).waitFor();
+      const panel = (await w.page.locator('#map-stage').textContent()) ?? '';
+      expect(panel).toContain('Make the change and write change.txt.');
+      expect(panel).toContain('test -f change.txt');
+      expect(panel).toContain('Ship this change to the storefront?');
+      expect(panel).toContain('always opens');
+      expect(panel).toContain('child');
+      // The permission policy its agent runs under, rule by rule, not a description of one.
+      expect(panel).toContain('deny by default');
+      // The rules are there without a click; the disclosure only lets a person fold them away.
+      await w.page.locator('#map-stage .map-rule').first().waitFor();
+      const rules = (await w.page.locator('#map-stage .map-rule-list').textContent()) ?? '';
+      expect(rules).toContain('read inside the workspace');
+      expect(rules).toContain('pushing is the runtime’s job, not the agent’s');
+      expect(rules).toContain('\\bsudo\\b');
+      expect(await w.page.locator('#map-stage .map-rule').count()).toBeGreaterThanOrEqual(8);
+      expect(await w.page.locator('#map-stage .map-rule.is-deny').count()).toBeGreaterThanOrEqual(4);
+      // Its recent visits link to the tasks that made them.
+      await expect.poll(() => w.page.locator('#map-stage .map-visit a').count()).toBeGreaterThan(0);
+      const href = await w.page.locator('#map-stage .map-visit a').first().getAttribute('href');
+      expect(href).toMatch(/^#\/task\/t-/);
+      // The selection is in the address, so the stage can be linked to.
+      expect(w.page.url()).toContain('?stage=implement');
+      // Closing gives the keyboard back to the box the stage was opened from.
+      await w.page.getByRole('button', { name: 'Close' }).click();
+      await expect.poll(() => w.page.locator('#map-stage').count()).toBe(0);
+      expect(await w.page.evaluate("document.activeElement && document.activeElement.getAttribute('data-stage')")).toBe('implement');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('shows where the tasks are now, with a count on each stage, and follows the event stream', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('storefront')}`, 'Where the tasks are');
+      // Two tasks sit at `implement` (one running, one at its gate); none at `plan`.
+      await expect.poll(() => w.page.locator('.map-count.is-on[data-stage="implement"]').count()).toBe(1);
+      expect(await w.page.locator('.map-count[data-stage="implement"] .map-count-text').textContent()).toBe('2');
+      expect(await w.page.locator('.map-count.is-on[data-stage="plan"]').count()).toBe(0);
+      expect(await w.page.locator('.map-node[data-stage="implement"]').getAttribute('aria-label')).toContain('2 tasks here now');
+      const side = (await w.page.locator('.map-side').textContent()) ?? '';
+      expect(side).toContain(t('waiting'));
+      expect(side).toContain(t('running'));
+      expect(side).not.toContain(t('completed'));
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('zooms and fits, and the graph scrolls instead of stretching the page', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/factory/${f('release')}`, 'Factory map');
+      const width = async () => Number((await w.page.locator('.map-svg').getAttribute('width')) ?? '0');
+      const canvas = (await w.page.evaluate("document.querySelector('.map-canvas').clientWidth")) as number;
+      // It opens fitted: this blueprint is wider than the window, so it is shrunk to it.
+      await expect.poll(width).toBeLessThanOrEqual(canvas);
+      await w.page.getByRole('button', { name: 'Zoom in' }).click();
+      const bigger = await width();
+      expect(bigger).toBeGreaterThan(canvas);
+      await w.page.getByRole('button', { name: 'Zoom out' }).click();
+      expect(await width()).toBeLessThan(bigger);
+      await w.page.getByRole('button', { name: 'Fit the graph to the window' }).click();
+      expect(await width()).toBeLessThanOrEqual(canvas);
+      expect(await w.page.locator('.map-zoom-value').textContent()).toMatch(/^\d+%$/);
+      // The page itself never scrolls sideways, however large the blueprint.
+      expect(await w.page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBeLessThanOrEqual(1);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('is reached from the navigation and from each factory card of the overview', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      await w.page.locator(`.factory-card a[href="#/factory/${f('docs')}"]`).click();
+      await w.page.getByRole('heading', { name: 'Factory map' }).waitFor();
+      await expect.poll(() => w.page.locator('#map-factory').inputValue()).toBe(f('docs'));
+      expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Map');
+      // The picker moves to another factory.
+      await w.page.locator('#map-factory').selectOption(f('release'));
+      await w.page.getByRole('heading', { name: 'release-train' }).waitFor();
+      expect(w.page.url()).toContain(`#/factory/${f('release')}`);
+      // The Map link means the first registered factory, from whichever factory it is clicked.
+      await w.page.locator('.nav-link[href="#/factory"]').click();
+      await w.page.getByRole('heading', { name: 'storefront' }).waitFor();
+      await expect.poll(() => w.page.locator('#map-factory').inputValue()).toBe(f('storefront'));
+      await expect.poll(() => w.page.url()).toContain(`#/factory/${f('storefront')}`);
+      // Clicking it again, already on the first factory, closes the open stage and keeps the graph.
+      await w.page.locator('.map-node[data-stage="plan"]').click();
+      await expect.poll(() => w.page.url()).toContain('?stage=plan');
+      const svg = await w.page.locator('.map-svg').getAttribute('width');
+      await w.page.locator('.nav-link[href="#/factory"]').click();
+      // The view rewrites the address once it has read the route, so this waits for it to react.
+      await expect.poll(() => w.page.url()).toBe(`${s.base}/#/factory/${f('storefront')}`);
+      expect(await w.page.locator('#map-stage').count()).toBe(0);
+      expect(await w.page.locator('#map-factory').inputValue()).toBe(f('storefront'));
+      expect(await w.page.locator('.map-svg').getAttribute('width')).toBe(svg);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('says this machine cannot run the factory when a mapped checkout is gone, and still draws the graph', async () => {
+    const w = await watchedPage(s);
+    const checkout = join(neutralDir(), 'repos', 'platform');
+    const away = `${checkout}.away`;
+    renameSync(checkout, away);
+    try {
+      await open(w, `#/factory/${f('release')}`, 'cannot run this factory');
+      const side = (await w.page.locator('.map-side').textContent()) ?? '';
+      expect(side).toContain('The checkout of example-org/platform is gone');
+      expect(side).toContain('ofs checkout example-org/platform <directory>');
+      expect(await w.page.locator('.map-readiness.is-blocked').count()).toBe(1);
+      // The files are fine, so the blueprint is still drawn.
+      expect(await w.page.locator('.map-node[data-stage="compile"]').count()).toBe(1);
+      await expectClean(w);
+    } finally {
+      renameSync(away, checkout);
+      await w.context.close();
+    }
+  });
+
+  it('shows the diagnostics instead of a graph when the factory does not load, never a blank page', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ofs-ui-browser-broken-'));
+    try {
+      const manifest = await makeFixtureHome(join(dir, 'fx'));
+      const env = { ...process.env, OFS_HOME: manifest.home };
+      const home = new ReadHome({ env, now: () => FIXTURE_NOW });
+      const entry = home.registered().find((e) => e.name === 'release-train');
+      if (!entry) throw new Error('release-train');
+      writeFileSync(join(entry.path, 'factory.yaml'), 'schemaVersion: "0.2.0"\nname: release-train\nblueprint:\n  worker: nobody\n  start:\n    to: nowhere\n');
+      const server = await startUiServer({ home, port: 0, webRoot: WEB_ROOT, now: () => FIXTURE_NOW, offsetMinutes: () => 0 });
+      const context = await s.browser.newContext({ viewport: { width: 1360, height: 900 } });
+      try {
+        const page = await context.newPage();
+        await page.goto(`http://127.0.0.1:${server.port}/#/factory/${entry.id}`);
+        await page.getByText('does not load').waitFor();
+        const text = (await page.locator('main').textContent()) ?? '';
+        expect(text).toContain('ofs validate');
+        expect(text).toMatch(/blueprint|worker/);
+        expect(await page.locator('.map-svg').count()).toBe(0);
+        expect(await page.locator('.map-diagnostic').count()).toBeGreaterThan(0);
+      } finally {
+        await context.close();
+        await server.close();
+        home.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
 });
 
 describe('inbox', () => {

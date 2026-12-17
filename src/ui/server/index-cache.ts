@@ -3,15 +3,31 @@
  * the events appended since the last read (the log is append-only, so nothing read changes).
  */
 import type { Store } from '../../exec/store.js';
-import { emptyFacts, FACT_EVENT_TYPES, foldGateAnswer, foldTaskFacts, GATE_ANSWER_EVENT_TYPES, type GateAnswerFact, type NumbersEvent, type TaskFacts, type TurnCost } from '../../numbers/index.js';
+import {
+  emptyFacts,
+  emptyStageFacts,
+  FACT_EVENT_TYPES,
+  foldGateAnswer,
+  foldStageEntry,
+  foldTaskFacts,
+  GATE_ANSWER_EVENT_TYPES,
+  STAGE_EVENT_TYPES,
+  type GateAnswerFact,
+  type NumbersEvent,
+  type StageFacts,
+  type TaskFacts,
+  type TurnCost,
+} from '../../numbers/index.js';
 
-/** Every event type the index folds (the numbers of each task, and who answered each gate). */
-const INDEX_EVENT_TYPES: readonly string[] = [...FACT_EVENT_TYPES, ...GATE_ANSWER_EVENT_TYPES];
+/** Every event type the index folds (the numbers of each task and stage, and who answered each gate). */
+const INDEX_EVENT_TYPES: readonly string[] = [...new Set([...FACT_EVENT_TYPES, ...GATE_ANSWER_EVENT_TYPES, ...STAGE_EVENT_TYPES])];
 
 export class FactoryIndex {
   private lastSeq = 0;
   readonly facts = new Map<string, TaskFacts>();
   readonly turns: TurnCost[] = [];
+  /** Entries into each stage of the blueprint, over every task (the factory map). */
+  readonly stages: StageFacts = emptyStageFacts();
   /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
   readonly gateAnswers = new Map<string, GateAnswerFact>();
 
@@ -40,6 +56,7 @@ export class FactoryIndex {
         this.facts.set(row.taskId, facts);
       }
       foldTaskFacts(facts, event);
+      if (row.type === 'stage.started') foldStageEntry(this.stages, { ...event, taskId: event.taskId ?? row.taskId });
       if (row.type === 'turn.completed') {
         const payload = typeof event.payload === 'object' && event.payload !== null ? (event.payload as Record<string, unknown>) : {};
         this.turns.push({ at: Date.parse(event.time), usage: payload.usage });

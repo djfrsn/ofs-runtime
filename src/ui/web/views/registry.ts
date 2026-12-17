@@ -4,12 +4,13 @@
  * `nav` entry puts it in the navigation. Its server routes go in `src/ui/server/api/<name>.ts`
  * and `src/ui/server/routes.ts`.
  *
- * Planned, not yet built (no nav entry until they exist): map, numbers, measure.
+ * Planned, not yet built (no nav entry until they exist): numbers, measure.
  */
 import type { View } from '../view.js';
 import { overviewView } from './overview.js';
 import { tasksView } from './tasks.js';
 import { inboxView } from './inbox.js';
+import { factoryView } from './factory.js';
 import { taskView } from './task.js';
 
-export const VIEWS: readonly View[] = [overviewView, tasksView, inboxView, taskView];
+export const VIEWS: readonly View[] = [overviewView, tasksView, inboxView, factoryView, taskView];

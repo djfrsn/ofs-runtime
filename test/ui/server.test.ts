@@ -45,7 +45,10 @@ describe('routes', () => {
     expect(o.factories.map((f) => [f.name, f.counts, f.openGates, f.repositories])).toEqual([
       ['storefront', { queued: 1, running: 1, waiting_gate: 1, completed: 3, failed: 1, cancelled: 1 }, 1, ['example-org/storefront']],
       ['docs-site', { queued: 0, running: 0, waiting_gate: 2, completed: 2, failed: 0, cancelled: 0 }, 2, ['example-org/docs']],
+      // Registered, never run: a card with no task at all.
+      ['release-train', { queued: 0, running: 0, waiting_gate: 0, completed: 0, failed: 0, cancelled: 0 }, 0, ['example-org/platform']],
     ]);
+    expect(o.registered).toBe(3);
     expect(o.factories[0]?.cost.today).toEqual({ usd: 0.096, reported: 3, notReported: 0, inputTokens: 10000, outputTokens: 1110 });
     expect(o.machine).toEqual({ slotsUsed: 0, limit: 2, runtimeAlive: false });
     expect(o.queued).toBe(1);

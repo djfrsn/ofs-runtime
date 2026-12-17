@@ -108,6 +108,14 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
   const hub = new LiveHub(ctx, options.pollMs ?? 500);
   let port = 0;
 
+  const fail = (res: ServerResponse, error: unknown) => {
+    if (res.headersSent) {
+      res.end();
+      return;
+    }
+    sendError(res, error instanceof HttpError ? error : new HttpError(500, error instanceof Error ? error.message : String(error)));
+  };
+
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     try {
       guard(req, port);
@@ -121,6 +129,11 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
         const found = matchRoute(path);
         if (!found) throw new HttpError(404, 'no such route');
         const value = found.route.handle({ ctx, url, params: found.params, res });
+        // A route may answer later (the factory map reads and resolves the factory's files).
+        if (value instanceof Promise) {
+          value.then((settled) => (settled === undefined ? undefined : sendJson(res, 200, settled))).catch((error: unknown) => fail(res, error));
+          return;
+        }
         if (value !== undefined) sendJson(res, 200, value);
         return;
       }
@@ -131,11 +144,7 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
       if (path !== '/' && !ASSET.test(path)) throw new HttpError(404, 'not found');
       serveAsset(res, webRoot, path);
     } catch (error) {
-      if (res.headersSent) {
-        res.end();
-        return;
-      }
-      sendError(res, error instanceof HttpError ? error : new HttpError(500, error instanceof Error ? error.message : String(error)));
+      fail(res, error);
     }
   };
 

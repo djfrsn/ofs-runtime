@@ -1828,3 +1828,571 @@ main:focus-visible {
     height: 320px;
   }
 }
+
+/* ------------------------------------------------- the factory map (#/factory/<id>) */
+
+.map-toolbar {
+  margin-bottom: 0;
+}
+
+.map-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--gap);
+  align-items: start;
+}
+
+.map-graph {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 12px 14px;
+}
+
+.map-graph-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.map-graph-head .sub-title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.map-factory-desc {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.map-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.map-zoom-value {
+  min-width: 46px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+/* The drawing scrolls both ways; "fit" shrinks it to the width instead. */
+.map-canvas {
+  margin-top: 10px;
+  max-height: 72vh;
+  overflow: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.map-svg {
+  display: block;
+}
+
+/* The text and the counts are drawn above the boxes; a click goes to the box under them. */
+.map-labels,
+.map-counts {
+  pointer-events: none;
+}
+
+.map-box {
+  fill: var(--surface);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.map-node.is-scope .map-box {
+  fill: none;
+  stroke-dasharray: 4 3;
+}
+
+.map-box-head {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.map-name {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.map-line {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.map-node {
+  cursor: pointer;
+}
+
+.map-node:hover .map-box {
+  stroke: var(--text-2);
+}
+
+.map-node.has-tasks .map-box {
+  stroke: var(--accent);
+  stroke-width: 1.8;
+}
+
+.map-node.is-selected .map-box {
+  stroke: var(--text);
+  stroke-width: 2.2;
+}
+
+.map-node:focus {
+  outline: none;
+}
+
+.map-node:focus-visible .map-box {
+  stroke: var(--focus);
+  stroke-width: 2.6;
+}
+
+.map-term-box {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.map-term-text {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+/* The live count: the only accent on the drawing. */
+.map-count {
+  display: none;
+}
+
+.map-count.is-on {
+  display: block;
+}
+
+.map-count-dot {
+  fill: var(--accent);
+}
+
+.map-count-text {
+  fill: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-edge {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.4;
+}
+
+/* A loop is drawn as one: dashed, down the left-hand gutter. */
+.map-edge.is-back {
+  stroke-dasharray: 5 3;
+  stroke: var(--muted);
+}
+
+.map-arrow-head {
+  fill: var(--border-strong);
+  stroke: none;
+}
+
+.map-arrow-head.is-back {
+  fill: var(--muted);
+}
+
+.map-when-box {
+  fill: var(--surface);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.map-when.is-back .map-when-box {
+  stroke-dasharray: 3 2;
+}
+
+.map-when-text {
+  fill: var(--text-2);
+  font-size: 11px;
+}
+
+/* The list under the drawing: the same blueprint as text. */
+.map-alt {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.map-alt > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.map-alt-start {
+  margin: 8px 0 4px;
+  color: var(--text-2);
+}
+
+.map-alt-list {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.map-alt-item {
+  margin: 6px 0;
+}
+
+.map-alt-item.depth-1 {
+  margin-left: 16px;
+}
+
+.map-alt-item.depth-2 {
+  margin-left: 32px;
+}
+
+.map-alt-item.depth-3 {
+  margin-left: 48px;
+}
+
+.map-alt-open {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-family: var(--mono);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+}
+
+.map-alt-open:hover {
+  text-decoration-color: currentColor;
+}
+
+.map-alt-edges {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  list-style: none;
+}
+
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.map-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px 14px;
+  min-width: 0;
+}
+
+.map-panel .sub-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.map-panel p {
+  margin: 6px 0 0;
+}
+
+.map-readiness.is-blocked {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+}
+
+.map-readiness.is-blocked .sub-title {
+  color: var(--accent-text);
+}
+
+.map-workers,
+.map-components,
+.map-diagnostics,
+.map-visit-list,
+.map-edge-list,
+.map-check-list,
+.map-gate-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-worker {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.map-worker:first-child {
+  border-top: none;
+}
+
+.map-worker-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-worker-model {
+  margin: 3px 0 0;
+  color: var(--text-2);
+}
+
+.map-worker p {
+  margin: 2px 0 0;
+}
+
+.chip.is-warn {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.map-components li {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+
+.map-diagnostic {
+  margin: 6px 0;
+  padding-left: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.tag.is-error {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.tag.is-warning {
+  border-style: dashed;
+}
+
+.map-visit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.map-visit:first-child {
+  border-top: none;
+}
+
+/* The request takes a line of its own, so the id and the stage never break mid-word. */
+.map-visit-title {
+  flex: 1 1 100%;
+  order: 9;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.map-visit > .mono {
+  white-space: nowrap;
+}
+
+.map-visit .muted,
+.map-visit .mono {
+  font-size: 0.88rem;
+}
+
+.map-stage {
+  border-color: var(--border-strong);
+}
+
+.map-stage:focus,
+.map-stage:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.map-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-stage-head .sub-title {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+
+.map-stage-close {
+  margin-left: auto;
+}
+
+.map-stage-block {
+  margin-top: 10px;
+}
+
+.map-stage-sub {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.map-stage .text-block {
+  max-height: 220px;
+}
+
+.map-edge-list li,
+.map-check-list li,
+.map-gate-list li {
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+
+.map-check-list li,
+.map-edge-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.map-gate-list li {
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+}
+
+.map-gate-list li:first-child {
+  border-top: none;
+}
+
+.map-gate-list p {
+  margin: 3px 0 0;
+}
+
+/* The permission policy: one entry per rule, in the order the runtime reads them. */
+.map-rules > summary {
+  margin-top: 6px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.map-rule-list {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: none;
+}
+
+.map-rule {
+  padding: 6px 0 6px 9px;
+  border-top: 1px solid var(--border);
+  border-left: 2px solid var(--border-strong);
+  overflow-wrap: anywhere;
+}
+
+.map-rule:first-child {
+  border-top: none;
+}
+
+.map-rule.is-deny {
+  border-left-color: var(--accent);
+}
+
+.map-rule-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-rule-action {
+  font-weight: 700;
+  font-size: 0.88rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.map-rule-action.is-deny {
+  color: var(--accent-text);
+}
+
+.map-rule-conds {
+  margin: 3px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+
+.map-rule-cond code {
+  color: var(--text-2);
+}
+
+.chip.small {
+  font-size: 0.82rem;
+}
+
+/* A factory whose files do not load: the diagnostics stand where the graph would. */
+.map-broken {
+  margin-top: 10px;
+  padding: 14px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-tint);
+  border-radius: var(--radius-sm);
+}
+
+.map-broken h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+  color: var(--accent-text);
+}
+
+.card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+
+.card-link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+@media (max-width: 1100px) {
+  .map-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map-canvas {
+    max-height: 60vh;
+  }
+}

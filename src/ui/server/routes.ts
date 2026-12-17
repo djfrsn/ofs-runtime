@@ -10,6 +10,7 @@ import { routes as tasksRoutes } from './api/tasks.js';
 import { routes as taskRoutes } from './api/task.js';
 import { routes as blobRoutes } from './api/blobs.js';
 import { routes as inboxRoutes } from './api/inbox.js';
+import { routes as factoryRoutes } from './api/factory.js';
 
 export interface RouteRequest {
   ctx: UiContext;
@@ -20,14 +21,19 @@ export interface RouteRequest {
 }
 
 export interface Route {
-  /** Matched against the URL path (anchored). Named groups become `params`. */
+  /**
+   * Matched against the URL path (anchored). Named groups become `params`.
+   */
   pattern: RegExp;
-  /** Returns a value to send as JSON, or `undefined` when it wrote the response itself. */
+  /**
+   * Returns a value to send as JSON, or `undefined` when it wrote the response itself. A promise
+   * is awaited (the factory map reads and resolves the factory's files).
+   */
   handle(request: RouteRequest): unknown;
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes];
+export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes, ...factoryRoutes];
 
 export function matchRoute(path: string): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {

@@ -25,15 +25,17 @@ If the stream stops (the server stopped, the laptop slept), the header says
 
 ## Views
 
-The header holds the product name, the views (Overview, Tasks, Inbox, with the number of open
-gates beside it), a "read-only" note and the live indicator. Every view has its own address, so
-links and the back button work:
+The header holds the product name, the views (Overview, Tasks, Inbox with the number of open
+gates beside it, Map), a "read-only" note and the live indicator. Every view has its own address,
+so links and the back button work:
 
 | Address | View |
 | --- | --- |
 | `#/` | Overview |
 | `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `view=board`) |
 | `#/inbox` | Inbox |
+| `#/factory` | Map of the first registered factory (where the navigation's **Map** goes, from wherever it is clicked) |
+| `#/factory/<factory-id>` | Map of one factory (`?stage=<name>` opens one stage) |
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
 
@@ -45,8 +47,8 @@ to the filtered task list), open gates, and the cost today and over 7 days. Abov
 in use out of the machine limit, and whether a runtime process is alive. When none is and tasks
 are queued or running, it says they will not move until you run `ofs start`. A factory registered
 but never run shows as a card with no tasks and the `ofs run` command; a factory whose store
-cannot be read (a newer schema, say) is named below the cards with the reason. An empty home
-says how to begin (`ofs register`, `ofs run`).
+cannot be read (a newer schema, say) is named below the cards with the reason. Each card links to
+that factory's **Map**. An empty home says how to begin (`ofs register`, `ofs run`).
 
 **Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
 (id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
@@ -85,6 +87,79 @@ non-interactive, or from a script, test, CI or bot channel or operator, is label
 person**, never as one — the same rule as the timeline (decision 86).
 
 Every text on this view comes from the event log and is shown as text.
+
+**Map.** The blueprint of one registered factory, drawn as a graph.
+
+![Map](images/ui/map-light.png)
+
+The blueprint comes from the factory's files, loaded and resolved by the very functions a run uses
+(`validateFactory`: the schemas, the invariants, `extends`, the §4 cascade and the post-expansion
+checks; then the machine's role mapping, its adapters and its permission policy). Component sources
+are opened **offline**: a git source is read from its cache or reported as unavailable, and nothing
+is fetched or written (decision 95).
+
+The graph shows, per stage: its name, its worker, the **adapter and model it runs on this machine**
+(after the machine's `roles` mapping, so a role worker shows the model this machine gives it), its
+**session mode** — `inline` when the stage's worker already drives its scope, `child` when the scope
+worker opens a run of its own — and how many checks and gates it has, and its `maxVisits` when that
+is not the runtime's default of five. A **nested scope** is a box that holds its own graph. Each transition carries its
+`when` text; a transition back to a stage the task has already passed is drawn as a **loop**: dashed,
+out of the top of the box, down a lane on the left and back in above the target, so it never runs
+through another box. `start` and `end` are rounded boxes.
+
+A **live layer** over the drawing marks each stage that has tasks in it with the number, and the
+panel **Where the tasks are** lists every unfinished task with its stage and a link to it. Both
+follow the event stream: a task that moves shows within about a second, with no reload.
+
+Click a stage, or Tab to it and press Enter or Space, and its **definition** opens beside the graph:
+the scope, the worker and what it runs on, the session mode, the visit and attempt limits, every
+transition with its condition, the prompt, the inputs, the outputs and the output schema, the checks
+with their commands and timeouts, the gates (with **how each one opens**: always, by `when` — the
+scope worker decides — or by `x-ofs.openIf`, a command), the review and proof-plan settings, the
+**permission policy** its agent answers tool requests under, and the **recent visits** of that stage
+with a link to each task. The open stage is in the address (`?stage=<name>`), so it can be linked
+to; a picker above the graph moves to another factory, and the navigation's **Map** always goes to
+the first registered one.
+
+The permission policy is the effective one, built as a run builds it (`defaultPermissionPolicy`,
+then the machine config's `permissions`, then the factory's `x-ofs.permissions`): what applies when
+no rule matches, then every rule in order with its action, the kinds, location, command, tool and
+path patterns it matches, its reason, and **which layer it came from** — the runtime, this machine
+or the factory. When a layer used `mode: replace`, the panel says that it dropped the rules before
+it. `x-ofs` has no per-stage override, so one policy answers for every stage and the panel says so.
+
+Beside the graph:
+
+- **whether this machine can run the factory**: it says yes only when a run would start. It says no
+  for an unmapped role, a harness type with no adapter, a declared repository with no checkout or
+  whose checkout folder is gone (with `ofs checkout <owner>/<name> <directory>`), a `factory.yaml`
+  that now names the factory something else than the registry does (with `ofs register`), a
+  permission override the runtime refuses, and a setting the schema allows but the executor's
+  readers cannot read;
+- the **workers**: the role each declares, the adapter and model it runs on here, the shared
+  component it extends, and what it runs in this blueprint;
+- **from `extends`**: each resolved component with the reference as authored, the version chosen and
+  the source it came from (never a path of this machine), and each stage an import supplied;
+- the **validation diagnostics**, with their code, file and pointer.
+
+The whole blueprint is also an ordered list under the graph (**Stages and transitions as a list**),
+scope by scope, with every stage's worker, model, session and visit limit, each transition with its
+condition in full, and how each gate opens: the drawing is never the only way to read it, and no
+text a box had to clip is lost. Each entry in the list opens the same stage panel.
+
+The drawing is SVG built element by element — no HTML string anywhere — laid out by the page's own
+code (`src/ui/web/map-layout.ts`, no dependency). The layout is a pure function of the blueprint, so
+the same factory looks the same on every reload; it is tested on its own (`test/ui/map-layout.test.ts`:
+determinism, no two boxes and no two condition labels on each other, a blueprint with forty stages,
+nested scopes and loops). The graph scrolls, and the zoom buttons shrink it, enlarge it or fit it to
+the window; it opens fitted.
+
+A factory that does not load or does not validate has **no graph**: its diagnostics stand where the
+graph would, with the `ofs validate` command. The live layer still works, because the event log is
+readable even when the files are not. A factory whose files are fine but which this machine cannot
+run (a checkout that is gone, a rename) keeps its graph and says so beside it.
+
+![Map of a factory with a nested scope](images/ui/map-scopes-light.png)
 
 **Task.** The header holds the full request, the status and what it means, the position in the
 blueprint, the workspace and branch, the base and head commit of each repository, duration,
@@ -127,6 +202,8 @@ later Numbers view can reuse them.
 | Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
 | Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
 | Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
+| Tasks at a stage (map) | Tasks whose status is `queued`, `running` or `waiting_gate` and whose latest `stage.started` names that stage. A task that has started no stage is at none. |
+| Entries into a stage (map) | `stage.started` events for that stage, over every task of the factory. The ten most recent are kept with their task and visit number. |
 
 ## Security model
 
@@ -143,6 +220,9 @@ The control room is a read-only window for the person at this computer. What it 
   store with a newer schema is named on the overview, not migrated. When no other process has a
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
+- **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
+  **offline**: a git component source is read from its cache or reported, never fetched, and
+  nothing is written. No absolute path of this machine is ever in a response.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -183,17 +263,21 @@ OFS_HOME=/tmp/ofs-fixture/home node dist/cli/main.js ui
 node dist/ui/fixture/make-fixture-home.js /tmp/ofs-large --large   # plus 500 tasks and a task with 5,000 events
 ```
 
-The folder must not exist or be empty. It holds two factories with a task in each status (queued,
-running, at a gate, completed, failed, cancelled), three open gates (one of them on a task whose
-proof plan was approved, so it has an evidence sheet) and nine answered ones, a kickback, a failed
-check, a denied permission, a retry, a cancel, a turn with no reported cost, scores of a validated
-and an unvalidated scorer, a benchmark run, a proof plan with evidence and a reviewer assignment,
-an event of an unknown type, one with a newer `schemaVersion`, and a reply holding
-`<script>alert(1)</script>` and `<img src="http://example.invalid/x">`. Human actions go through
-`runtime/human.ts` as a non-interactive operator, so the log carries what such an operator leaves.
-`fixture.json` maps each role to its task and gate ids. Counts, costs and texts are the same on
-every run; ids and commit SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page
-are measured against the real clock unless a test passes the fixture's.
+The folder must not exist or be empty. It holds three factories. Two of them have run: a task in
+each status (queued, running, at a gate, completed, failed, cancelled), three open gates (one of
+them on a task whose proof plan was approved, so it has an evidence sheet) and nine answered ones,
+a kickback, a failed check, a denied permission, a retry, a cancel, a turn with no reported cost,
+scores of a validated and an unvalidated scorer, a benchmark run, a proof plan with evidence and a
+reviewer assignment, an event of an unknown type, one with a newer `schemaVersion`, and a reply
+holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`. The third,
+`release-train`, is registered but never run: it is the blueprint the map view needs — a nested
+build scope, three loops back to an earlier stage, a gate a command opens (`x-ofs.openIf`),
+per-stage `maxVisits`, a permission rule of its own (`x-ofs.permissions`), and a worker that
+`extends` a shared component from the local registry in `components/` beside the factories. Human actions go through `runtime/human.ts` as a
+non-interactive operator, so the log carries what such an operator leaves. `fixture.json` maps each
+role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
+SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
+clock unless a test passes the fixture's.
 
 ## Browser tests
 
@@ -213,10 +297,15 @@ test), that there is no CSP violation or console error, that an appended event s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
 (on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
 into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that a narrow window does not scroll
-sideways. axe-core runs on each view in light and dark and must find no serious or critical
-violation; it is injected in a separate browser context that bypasses the CSP, so the other tests
-keep the strict policy.
+when the stream stops, and that a narrow window does not scroll sideways. For the map: that every
+stage of a flat and of a nested blueprint is drawn in its own box, that loops come out as back
+edges, that a stage is reached and opened with the keyboard only and shows its definition, its
+permission rules and its recent visits, that the live counts match the tasks, that zoom and fit
+change the drawing and not the page, that each factory card and the navigation reach it, that a
+checkout whose folder is gone makes it say the machine cannot run the factory while the graph
+stays, and that a factory that does not load shows its diagnostics and no graph. axe-core runs on each view in light and dark and must
+find no serious or critical violation; it is injected in a separate browser context that bypasses
+the CSP, so the other tests keep the strict policy.
 
 Each run writes one screenshot per view and colour scheme to `test-output/ui-screenshots/`
 (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run test:browser` also rewrites the committed set in
@@ -230,7 +319,8 @@ The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web
 `scripts/copy-ui-assets.mjs`.
 
 1. **Data.** Add a read-only route in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
-   a `handle` that returns JSON) and list it in `ROUTES` in `src/ui/server/routes.ts`. Read
+   a `handle` that returns JSON, or a promise of it) and list it in `ROUTES` in
+   `src/ui/server/routes.ts`. Read
    through `UiContext` (the `ReadHome` and the per-factory numbers index); never import
    `runtime/api.ts`, `runtime/runtime.ts` or `runtime/human.ts`. Put any new number in
    `src/numbers/` with unit tests. Add the response type to `src/ui/web/api-types.ts`.
@@ -238,11 +328,13 @@ The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web
    `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
    place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
    views, so nothing links to a view that does not exist. A `nav.count` (a function returning a
-   number) puts a badge beside the label, refreshed on every new event. The planned ones are Map,
+   number) puts a badge beside the label, refreshed on every new event. The planned ones are
    Numbers and Measure.
 3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
-   inline handler: lint fails). Every status shows its shape and label (`statusBadge`). Every
-   empty state says what to do, with the command (`empty`). Use the accent colour only for what
-   needs a person.
+   inline handler: lint fails); SVG goes through `svg()` and `svgText()` from `svg.ts`, which allow
+   no `style`, no `on…` and no `href` attribute. Every status shows its shape and label
+   (`statusBadge`). Every empty state says what to do, with the command (`empty`). Use the accent
+   colour only for what needs a person. Anything drawn is also available as text, as the map's list
+   of stages is.
 4. **Tests.** An HTTP test in `test/ui/` and a browser test in `test/browser/` (content, no
    outside request, axe in light and dark).

@@ -80,6 +80,8 @@ function factoryCard(f: FactoryCardView): HTMLElement {
       { class: 'factory-head' },
       h('h3', { id: `fc-${f.id}` }, h('a', { href: `#/tasks?factory=${encodeURIComponent(f.id)}` }, f.name)),
       h('span', { class: 'muted mono small' }, plural(total, 'task')),
+      // The blueprint of this factory, stage by stage.
+      h('a', { href: `#/factory/${encodeURIComponent(f.id)}`, class: 'card-link' }, icon('map', 12), 'Map', srOnly(` of ${f.name}`)),
     ),
     h('p', { class: 'repos mono small' }, f.repositories.length ? f.repositories.join('  ') : 'no repositories'),
     f.fresh ? h('div', { class: 'fresh' }, h('p', { class: 'muted' }, 'No task yet. Start one in a terminal:'), command(`ofs run --factory ${f.name} "<request>"`)) : null,

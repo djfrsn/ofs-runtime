@@ -77,7 +77,11 @@ export type IconName =
   | 'board'
   | 'kickback'
   | 'runtime'
-  | 'inbox';
+  | 'inbox'
+  | 'map'
+  | 'zoom-in'
+  | 'zoom-out'
+  | 'fit';
 
 const ICONS: Record<IconName, Shape[]> = {
   copy: [['rect', { x: 5.5, y: 5.5, width: 8, height: 8, rx: 1.5, ...STROKE }], ['path', { d: 'M3.5 10.5h-.2A1.3 1.3 0 0 1 2 9.2V3.3C2 2.6 2.6 2 3.3 2h5.9c.7 0 1.3.6 1.3 1.3v.2', ...STROKE }]],
@@ -105,6 +109,11 @@ const ICONS: Record<IconName, Shape[]> = {
   kickback: [['path', { d: 'M6 3.5 2.5 7 6 10.5', ...STROKE }], ['path', { d: 'M2.8 7h6.7a4 4 0 0 1 0 8H8', ...STROKE }]],
   inbox: [['path', { d: 'M2.2 9.5 4 3.2h8L13.8 9.5M2.2 9.5v3.3h11.6V9.5M2.2 9.5h3.3l.9 1.7h3.2l.9-1.7h3.3', ...STROKE }]],
   runtime: [['circle', { cx: 8, cy: 8, r: 2, ...STROKE }], ['path', { d: 'M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4', ...STROKE }]],
+  // Two boxes joined by a line: the blueprint as a graph.
+  map: [['rect', { x: 2, y: 1.8, width: 6, height: 4.4, rx: 1, ...STROKE }], ['rect', { x: 8, y: 9.8, width: 6, height: 4.4, rx: 1, ...STROKE }], ['path', { d: 'M5 6.2v2.3a1.5 1.5 0 0 0 1.5 1.5H8', ...STROKE }]],
+  'zoom-in': [['circle', { cx: 7, cy: 7, r: 4.2, ...STROKE }], ['path', { d: 'M10.2 10.2 13.8 13.8M5.2 7h3.6M7 5.2v3.6', ...STROKE }]],
+  'zoom-out': [['circle', { cx: 7, cy: 7, r: 4.2, ...STROKE }], ['path', { d: 'M10.2 10.2 13.8 13.8M5.2 7h3.6', ...STROKE }]],
+  fit: [['path', { d: 'M2.2 5.6V2.5h3.1M10.7 2.5h3.1v3.1M13.8 10.4v3.1h-3.1M5.3 13.5H2.2v-3.1', ...STROKE }]],
 };
 
 export function icon(name: IconName, size = 14): SVGSVGElement {

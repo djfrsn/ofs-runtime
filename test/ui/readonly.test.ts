@@ -135,7 +135,8 @@ describe('the control room writes nothing', () => {
       const ui = await serve(fixture);
       try {
         const o = await json<OverviewResponse>(ui.server.port, '/api/overview');
-        expect(o.factories.map((f) => f.name)).toEqual(['storefront']);
+        // docs-site is now unreadable; release-train has no store yet, so it still shows as a fresh card.
+        expect(o.factories.map((f) => f.name)).toEqual(['storefront', 'release-train']);
         expect(o.problems).toHaveLength(1);
         expect(o.problems[0]).toMatchObject({ kind: 'schema' });
         expect(o.problems[0]?.message).toMatch(/newer/);
