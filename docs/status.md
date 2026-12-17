@@ -1,7 +1,7 @@
 # Status
 
 Version 0.1.0. Each milestone has an eval; the result column says what was actually run and
-what came out. "Deterministic tests" need no model and run in CI on every push (531 tests at
+what came out. "Deterministic tests" need no model and run in CI on every push (532 tests at
 v0.1.0, 2 skipped: both need a local clone of Warp's components, which are not bundled). Real-model
 runs were made by hand on macOS with the maintainer's own sign-in; they never run in CI.
 
