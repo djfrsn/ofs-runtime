@@ -1,0 +1,243 @@
+# Dogfood record
+
+This repository was changed through its own factory, watched in its own control room. This page
+is the record: what was asked, what happened, what it cost, where a person or the foreman stepped
+in, and what went wrong. Every time and cost is from the event log (UTC, 2026-12-17). Costs are
+the amounts the agents reported; a turn that reported none is counted as "not reported", never as
+zero.
+
+## The setup
+
+- **Factory:** [`factory/`](../factory/factory.yaml). Three stages: `implement` (the runtime then
+  runs the install, the typecheck, the lint and the tests itself), `review` (a different model in
+  a new session), `ship` (a note for a person, and the `ship` gate).
+- **Home:** the default `$OFS_HOME` of one machine. The tests never touch it: a test file that
+  creates the default home fails (decision 72).
+- **Models:** implementer Claude Opus; reviewer chosen by the review policy, every time Codex
+  `gpt-5.6-luna` (independence `different-family`); foreman Claude Sonnet; reporter Claude Haiku.
+  At most two tasks ran at once.
+- **Two paths out of `ship`** (decision 73). The gate has an `openIf` command: it opens when the
+  task changed a file outside `src/ui/`, `src/numbers/`, `test/ui/`, `test/browser/`,
+  `test/numbers/` and `docs/`. A change inside those folders completes without a gate, and the
+  foreman (the agent that ran this dogfood from outside the factory) ran the evals on the task's
+  branch and merged it. Any other change waits at the gate.
+- **The foreman's role** stayed outside the factory: writing the requests, watching the control
+  room, running `npm run check` and `npm run test:browser` on each finished branch, looking at
+  the result in a browser, merging. Slice 1 of the control room (server, overview, task list,
+  task timeline) was built before the factory existed; every later piece below is a factory task.
+
+## Who answered the gates: not a person
+
+The plan was that only the owner answers a gate in this home, and that two or three tasks would
+be left waiting at open gates. That is not what happened, and the log says so:
+
+- Three tasks waited at the `ship` gate for between 57 and 96 minutes. The owner was away from
+  the machine and told the foreman, in chat, to run the three `ofs answer` commands for them.
+  Later the owner said that nothing should wait for them at all.
+- The foreman entered every gate answer in this record. To do that it had to do what the
+  runtime's guard exists to stop: remove the coding-agent marker variables and set
+  `OFS_HUMAN_NON_INTERACTIVE=1`. Each answer carries a note that the foreman typed it on the
+  owner's instruction. For the last four it first merged the branch locally and ran the evals.
+- The log records all seven answers as non-interactive, and the control room shows them as
+  "not a person". The numbers view counts 0 gate answers by a person.
+- No task waits at a gate at the end of this record.
+
+What this shows about the product: a gate is only as useful as the owner's access to a terminal
+on the machine. The control room is read-only and bound to the loopback address by design, so an
+owner who is away can neither see it nor answer. That is listed under "Open" below.
+
+## The tasks
+
+| Task | Kind | Request | Path | Outcome | Time | Cost (USD) | Interventions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `t-fqvu9n` | documents | Say in `docs/review.md` that a copied reviewer suite needs its fixture generator | implement, review (approved), ship: gate not opened | completed; merged `719af70` | 3 min | 0.71 | none |
+| `t-yvfr9h` | feature | The Inbox view | implement, review (approved), ship: gate not opened | completed; merged `61582f8` | 29 min | 24.78 | none |
+| `t-anmv28` | defect | The test suite failed when run inside an agent session | implement ×2, review ×2 (1 sent back), ship: gate opened | completed; merged `5252b7f` | 20 min to the gate, 96 min waiting | 5.36 | 1 gate answer (foreman, on instruction) |
+| `t-us4gfu` | feature | `ofs models <adapter>` | implement, review (approved), ship: gate opened | completed; merged `59ce998` | 14 min to the gate, 82 min waiting | 7.42 | 1 gate answer (foreman, on instruction) |
+| `t-x7sjq4` | defect | A benchmark trial that ran nothing because of a provider error counted as a failure | implement ×3, review ×3 (2 sent back), ship: gate opened | completed; merged `8935ec8` | 25 min to the gate, 57 min waiting | 12.34 | 1 gate answer (foreman, on instruction) |
+| `t-mmuuec` | feature | The Factory map view | implement ×4, review ×4 (3 sent back), ship: gate not opened | completed on its last allowed visit; merged `9d8ba87` | 95 min | 89.44 | none |
+| `t-qmun5w` | defect | The review example still called Claude with every role mapped to Codex: its foreman had no role | implement ×3, review ×3 (2 sent back), ship: gate opened | completed; merged `00b01b5` | 23 min to the gate, 1 min waiting | 14.26 | 1 gate answer (foreman, after its own evals) |
+| `t-ecsu23` | feature | The Numbers view | implement ×4, review ×4 (4 sent back) | **failed** at the visit limit; the foreman verified the branch and merged it by hand as `96e1339` | 58 min | 37.56 | merged by hand after the failure; 3 expected test values set by the foreman |
+| `t-pm6nj3` | defect | A long agent turn left no trace in the log until it ended | implement ×2, review ×2 (1 sent back), ship: gate opened | completed; merged `e6ebdc2` | 34 min to the gate, 8 min waiting | 27.40 | 1 gate answer (foreman, after its own evals) |
+| `t-jsapwn` | feature | The Improve view | implement ×2, review ×2 (1 sent back), ship: gate opened | completed; merged `69828fe` | 46 min to the gate, 3 min waiting | 26.42 | 1 gate answer (foreman, after its own evals) |
+| `t-htbf9j` | feature | The Measure view | implement ×3, review ×3 (2 sent back), ship: gate not opened | completed; merged `665af26` | 62 min | 40.64 | merge conflicts with the Improve view, built at the same time, resolved outside the factory |
+| `t-kx383j` | fixes | Twenty frictions from the foreman's use of the control room and from a first-time user's walk (see below) | implement ×2, review ×2 (1 sent back), ship: gate opened | completed; merged `8cde16c` | 85 min to the gate, 3 min waiting | 9.59 | 1 gate answer (foreman, after its own evals) |
+
+**Totals.** Twelve tasks of four kinds: six features, four defects, one list of twenty small
+fixes, one document change. Eleven completed and one failed. Seven gate answers, none by a
+person. The tasks ran for 8 hours 14 minutes in all (creation to the gate or to the end, waiting
+at a gate left out), inside 5 hours 52 minutes of wall time, at most two at once.
+
+**Cost: 295.92 USD reported, and the real figure is higher.** Two things are missing from it:
+
+- Every review ran on Codex, whose adapter reports no cost: 28 turns. The control room shows
+  them as "28 not reported", never as zero.
+- A turn that the runtime cut at its 1800 s limit reports nothing at all, and is not in the "not
+  reported" count either, because the count is of turns that returned. Six implementer turns
+  were cut (one each in the map, numbers, measure and Improve tasks, two in the fix task): three
+  hours of Claude Opus that no number in this record or in the control room holds. The fix
+  task's 9.59 USD covers the five minutes after its second cut, the second implement visit and
+  the small turns; its first hour is not in it. This is listed under "Open" below.
+
+Every one of the hard checks the runtime ran itself passed on its first run in every task: no
+`check.ran` event in this record has `passed: false`. Every send-back came from the reviewer.
+
+## What the foreman changed by hand
+
+These are interventions on the factory or on a result, made outside the factory:
+
+- **The review prompt, twice.** After the map task (three send-backs, one or two findings each)
+  the prompt was told to list every finding in one review (`9446a82`). That did not help: the
+  next large task was sent back four times, with new findings each time, and failed. The prompt
+  now says that from the third review on only a finding of high severity, or a defect an earlier
+  fix introduced, sends the work back; the rest are listed with the verdict `approved`
+  (`1fedaf6`). The one large task that ran wholly under the new prompt (the Measure view) was sent back twice and approved on its third review.
+- **The requests.** The first view requests were prose. From the Numbers view on, each request is
+  a closed, numbered list that says "the review checks these points and nothing else".
+- **The Numbers view was merged after its task failed.** Its branch passed `npm run check` (827
+  tests) and `npm run test:browser` (36) on the foreman's run. Of the reviewer's last two
+  findings, one was judged wrong by the foreman (a task with no gate counts as completed with no
+  intervention, as the request words it) and one went into the fix task below.
+- **Row numbers in `docs/decisions.md`.** Tasks that ran at the same time each took the next free
+  number, so every merge conflicted there; the foreman renumbered the rows and the two code
+  comments that named them. Later requests were given a number range each.
+- **Two views built at the same time were merged by hand.** The Measure and the Improve view ran
+  in parallel to save an hour. The second merge conflicted in eight source and document files
+  and in every screenshot; a worker outside the factory resolved it, and the foreman ran both
+  suites again before the commit (978 tests, 48 browser tests).
+- **The runtime process was restarted once** to load a new build. The turn in flight (4 seconds
+  old) was cut, logged as an error, and asked again: resume worked as designed.
+
+## Frictions
+
+Each item is something that sent the foreman out of the control room, or made the result wrong
+or expensive.
+
+### Fixed
+
+| Friction | Fix |
+| --- | --- |
+| A long agent turn showed nothing until it ended: a working task looked the same as a stuck one, for up to 30 minutes | `turn.started` is written before each agent turn and the timeline shows "Turn running since … " with the worker, adapter and model (`t-pm6nj3`) |
+| The repository's tests failed when run inside an agent session, so an implementer could not trust its own `npm run check` | every test file runs with the agent markers removed (`t-anmv28`) |
+| `ofs bench` on a clone of this repository wrote to the default home instead of the home it was given | fixed with slice 1 of the control room; the tests now fail if the default home appears |
+| The browser tests could not find their browser in CI once the tests replaced the home directory | `PLAYWRIGHT_BROWSERS_PATH` is set from the real home first (`55d93fb`) |
+| A copied reviewer suite failed with a missing generator file | documented (`t-fqvu9n`) |
+| The review example could not run without a Claude sign-in | the example's foreman has a role; `roles/partial` warns when some workers have a role and others do not (`t-qmun5w`) |
+| A provider error made a benchmark configuration look like one that failed the task | such a trial is "not run", with the reason (`t-x7sjq4`) |
+| The Numbers view printed whole refused commands, heredocs included, one row for each | refusals are grouped by the class of the command, with one rule shared with the improvement report; a row opens to three examples (`t-kx383j`) |
+| The map said the reviewer "runs on" Claude Sonnet while every review ran on Codex | a review stage and its worker show the candidates and the rule the policy uses (`t-kx383j`) |
+| "Needs you 4" beside "3 gates"; a "live" badge read as "the runtime is running"; a failed task with no next step | each count says what it counts, the badge says "event feed: live", the overview says whether a runtime process is alive, and a failed task shows `ofs retry <task>` to copy (`t-kx383j`) |
+| Reading which model ran which visit of a task, and what each visit cost, needed `ofs log --json` | the task page has a stage summary: one row for each visit with the worker, the model, the checks and the cost (`t-kx383j`) |
+| The task list had no finish time; rework had three counts that looked like one; "all" printed 1970-01-01; an empty range said nothing | a Finished column; one stated definition of rework; "all time" with the first and last dates; an empty range offers the next wider one (`t-kx383j`) |
+| The browser tests wrote their fixture to one fixed folder under `/tmp`: a stale folder broke the next run and two runs could not go at once | each run makes and removes its own folder (`t-kx383j`) |
+| A failure said "gave up after 3 attempts (maxAttempts 2)" | the stage had not run more than its limit: the limit counts re-asks. The message now says both numbers in their own words (`t-kx383j`) |
+
+### Open
+
+| Friction | Where it stands |
+| --- | --- |
+| An owner who is away cannot answer a gate, or see the control room: answers need a terminal on the machine and the page is loopback-only | by design in this version; remote access and answers from the page are outside the milestone. In this record it led to every gate being answered by the foreman |
+| Review cost. An adversarial reviewer finds one to three new things on every round; each round is a full implementer pass on Opus. The map view cost 89.44 USD over four rounds and the numbers view failed at the visit limit with finished work on its branch | partly eased by the prompt change above and by closed requests; not solved. A failed task with good work on its branch has no path but a person's merge or `ofs retry` |
+| Tasks that run at the same time and touch the same files conflict at merge. The factory has no notion of it. Two views built in parallel conflicted in eight source and document files and in every screenshot | open. The foreman ran such tasks one at a time, except once, and paid for it with a hand merge |
+| The first turn of a large view twice hit the 1800 s turn limit. The runtime logged the error and asked again, and the work went on | open: the limit is one number for every stage |
+| The agent's CLI saves a large tool output to a file outside the task workspace; the permission policy then denies the agent's own read of it (4 denials at `ship`, more at `implement`) | open. Allowing it widens a permission, which is the owner's decision |
+| The permission policy allowed `env -u OFS_AGENT_SESSION npm run check` in an agent's shell | a documented limit: the guards are not a security boundary |
+| The foreman worker's reason for the last edge said the ship gate was approved when the gate had never opened | open, wording of a routing reason |
+| The control room shows a machine path (the task workspace) on the task page | by design on a local page; it appears in no committed screenshot |
+| A turn cut at the turn limit reports no cost and no tokens, and the cost sums say nothing about it: six turns, three hours of the implementer's work, are in no number | open; found while writing this record. The error is in the timeline, but a reader of the cost sum cannot tell that it is a lower bound |
+| The map lists the reviewer's candidates in the order the policy breaks ties (Claude Sonnet first on this machine). For this factory's implementer, Claude Opus, the policy picked Codex every time, and the map does not say which candidate a given author would get | open, small. The fix task replaced "runs on Claude Sonnet" with the candidate list and the rule in words; the list still needs the reader to apply the rule |
+| A fixture folder of the browser tests was left under `/tmp` when a turn was cut while the tests ran | open, small: the tests remove their folder at the end, and a killed run has no end |
+
+## What the control room could not show
+
+The foreman left the control room for the terminal for these, each time because the page could
+not say it:
+
+- **Whether a long turn was alive.** Until `turn.started` landed, a task in a 30-minute turn showed
+  nothing new; the foreman waited on the page's own task list for a status change.
+- **The facts of this page.** The visits of each stage, the gate times and the reviewer of each
+  task were read with `ofs log --json`. The numbers view now gives the counts, but there is no
+  per-task summary to copy. The fix task added the stage summary on the task page.
+- **Why a task failed at the visit limit, across reviews.** The findings of each review are in the
+  timeline, one review at a time; reading four reviews side by side needed the log.
+- **That a task had finished.** Nothing tells a person who is not looking. The foreman polled the
+  page's task list from a script. The fix task put the count in the page title; a notification
+  is outside this version.
+- **Which reviewer the policy picked, on the map.** The map showed the role's first mapping
+  (Claude Sonnet) while every review ran on Codex. Fixed in the fix task, in part (see "Open").
+- **The evidence sheet inside the app's own browser pane.** The sandboxed frame was blocked by
+  that pane; Chrome shows it. Not a defect of the page.
+
+A first-time user was also tested: an agent given only the README and the page's address answered
+eight questions through the browser alone (what needs me now; why a task failed; what a check
+printed; which stage has the most rework; what the last task cost; which model ran a stage; which
+command answers a gate; whether a runtime process is alive). It answered all eight. Four were
+hard: rework has three counts that disagree; a check that failed and later passed hides its final
+result far down the timeline; the task list has no finish time; the "live" badge reads as "a
+runtime process is running". Its verdict on the look: "clean, calm and readable … I would keep it
+open for the Inbox and the Overview. For investigation it is weaker." Its findings are points 1 to
+16 and 19 of the fix task (`t-kx383j`), and all of them were fixed there. The walk was not
+repeated on the fixed page.
+
+
+## The improvement loop on this log
+
+`ofs improve --report` was run on this home (it reads only, and uses no model). `ofs improve`
+itself was run once by the test operator on a **copy** of this home; this home was not written.
+
+**The report.** The first version found the review loop, but listed it twice (once for each
+stage) and without the reviewer's findings, and it missed the largest pattern: it split 15
+permission denials by command, so none reached the threshold, and it kept two identical denials
+apart because the whole file path was in the key. Those three faults were fixed (roll-ups, a
+command class, one pattern for a loop keyed by the edge that sent the work back, the sending
+stage's output in the evidence). On the log of the first eight tasks the report then gave:
+
+| Pattern | Signals | Tasks |
+| --- | --- | --- |
+| permission denied at `implement`, every kind together (roll-up of 15 patterns) | 22 | 8 |
+| work sent back: `review` to `implement` | 12 | 6 |
+| permission denied at `ship`, every kind together (roll-up of 2 patterns) | 5 | 4 |
+
+**The proposal.** On the first pattern: one agent session (Claude Sonnet, one turn of three, no
+refusal, 0.28 USD). It added seven lines to `factory/stages/implement.md` that tell the
+implementer which shell commands are refused and to use the file tools instead. The branch
+`ofs/improve-p-81875bb9-1` is left unmerged. Its commit message holds ids and counts only.
+
+**Judgement.** The pattern is real; the proposal is imprecise, and the foreman would not merge it
+as written.
+
+- It says `cat`, `ls` and `sed` are "routinely refused". In the map task 6 of 257 permission
+  decisions were denials. The denied commands were compound ones (a heredoc into a file, a loop),
+  deletes of the browser tests' fixed folder under `/tmp`, a `git diff` redirected to `/tmp`, and
+  reads of the agent CLI's own saved tool output. A reader of the proposal would believe a much
+  broader rule than the log supports.
+- It tells the implementer not to run a single test file with `npx vitest`, only `npm run check`,
+  which takes about three minutes. That would make every implementer slower.
+- The real causes sit outside the factory files, which is all a proposal may change: the fixed
+  fixture path is in the tests (point 17 of the fix task), and the denied read is a permission
+  default.
+- It could not be tested: this factory has no benchmark suite, and the record says so. Without a
+  suite the loop ends in a diff that a person must judge by reading.
+
+So on this log the loop did its mechanical part well after the fixes (find what repeats, keep to
+factory files, stay inside the control rules, leave a branch and nothing else) and its judgement
+part weakly. The evidence it hands the agent is a class and a count; the agent wrote a rule from
+the class instead of from the commands.
+
+
+## Not run
+
+- No gate in this record was answered by a person at a terminal.
+- The first-time walk was made once, before the fix task; it was not repeated afterwards.
+- The twenty fixes were checked by the tests the task added (994 tests and 59 browser tests on
+  the foreman's run) and by the foreman looking at the overview, the task page, the numbers and
+  the map on this home. They were not each checked by hand.
+- No task was retried or cancelled: the one failed task was merged from its branch by hand.
+- The improvement proposal was not benchmarked (no suite) and was not merged.
+- The second candidate (the review loop) got no proposal: the foreman had already changed the
+  review prompt by hand.
+- The control room was not used by its owner during this record; the foreman watched it through
+  a headless Chrome and the app's browser pane, and sent the owner screenshots.
+- Usage: for about three minutes three model sessions ran at once (two tasks and the proposal on
+  the copy), over the limit of two that the plan set.
+

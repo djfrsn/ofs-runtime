@@ -30,7 +30,7 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 
 The runtime is generic: it holds no workflow of its own. The factory files decide everything.
 
-**Status:** v0.2.0. It runs real factories on real models, on one machine. It is young: read
+**Status:** v0.2.1. It runs real factories on real models, on one machine. It is young: read
 [Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
 
 ## Requirements
@@ -226,12 +226,30 @@ repository you configure; [`examples/extends-factory`](examples/extends-factory)
 
 ## Control room
 
-`ofs ui` opens a local, read-only page over every registered factory: the gates and failed
-tasks that need you (with the exact `ofs answer` command to copy), each factory's counts and
-cost, the task list and board, and each task's timeline grouped by stage visit, with turns,
-checks, edges, kickbacks and every human intervention. New events appear while it is open. It
-listens on `127.0.0.1` only, answers GET only, opens the state stores read-only, and loads
-nothing from another site; it cannot answer, cancel or retry. See [`docs/ui.md`](docs/ui.md).
+`ofs ui` opens a local, read-only page over every registered factory. New events appear while
+it is open. Its views:
+
+- **Overview**: what needs you now (open gates and failed tasks), each factory's counts and cost,
+  and whether a runtime process is alive.
+- **Tasks**: a list and a board, with filters.
+- **Task**: the timeline grouped by stage visit, with turns (a running turn shows while it runs),
+  checks, edges, kickbacks and every human intervention.
+- **Inbox**: each open gate with what the stage presented, the commits, the evidence sheet, and
+  the exact `ofs answer` command to copy.
+- **Map**: the factory's blueprint drawn from the validated files: stages, loops, gates, workers,
+  and where the tasks are.
+- **Numbers**: tasks, cost, interventions, time to completion, rework and permission denials, each
+  with its definition and a link to the tasks behind it. A cost that was not reported is never
+  shown as zero.
+- **Measure**: scorers (marked unvalidated until they have an agreement record) and benchmark
+  runs, with a chart of cost against pass rate.
+- **Improve**: the patterns `ofs improve --report` finds, and the proposals.
+
+It listens on `127.0.0.1` only, answers GET only, opens the state stores read-only, and loads
+nothing from another site; it cannot answer, cancel, retry or start anything, and it shows an
+answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This repository was
+changed through its own factory while the page was built; [`docs/dogfood.md`](docs/dogfood.md) is
+the record, with the costs and what went wrong.
 
 ![The control room overview](docs/images/ui/overview-light.png)
 
@@ -376,6 +394,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
+| [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development
