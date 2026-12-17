@@ -69,6 +69,18 @@ acknowledgeLocalRunners: false
 # queued through MCP when no runtime process is running.
 mcp:
   autoStart: true
+
+# Roles (docs/review.md): the adapter and model of each worker role on this machine. A worker
+# with `x-role: reviewer` runs on this mapping instead of its own model.
+roles:
+  worker: { adapter: claude-code, model: opus }
+  reviewer:
+    adapter: claude-code
+    model: sonnet
+    escalation: { model: claude-fable-5 }   # high-risk reviews
+    candidates:                              # more reviewers; the most independent one is used
+      - adapter: codex
+        model: gpt-6.1-sol
 ```
 
 ## Fields
@@ -84,6 +96,7 @@ mcp:
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`). See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 
 ## How the runtime uses it

@@ -1,4 +1,6 @@
 import type { EffectiveFactory, Gate, Json, JsonObject, Stage } from '../model/types.js';
+import { REVIEW_RESULT_SCHEMA } from '../review/prompt.js';
+import { reviewSettings, type ReviewSettings } from '../review/settings.js';
 
 /**
  * Typed, defensive readers for this runtime's `x-ofs` extension fields. The loader validates
@@ -24,6 +26,8 @@ export interface StageSettings {
   maxVisits: number;
   outputSchema?: JsonObject;
   session: 'worker' | 'fresh';
+  /** `x-ofs.review`: a review stage (docs/review.md). Its session is always fresh and its outputs follow the review result schema. */
+  review?: ReviewSettings;
 }
 
 export interface GateSettings {
@@ -105,6 +109,17 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     session,
   };
   if (isObject(schema)) settings.outputSchema = schema;
+  let review: ReviewSettings | undefined;
+  try {
+    review = reviewSettings(x.review, where);
+  } catch (error) {
+    throw new ConfigError((error as Error).message);
+  }
+  if (review) {
+    settings.review = review;
+    settings.session = 'fresh';
+    settings.outputSchema = REVIEW_RESULT_SCHEMA;
+  }
   return settings;
 }
 

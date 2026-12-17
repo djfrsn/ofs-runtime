@@ -158,6 +158,12 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `benchmark check ${e.payload.name}: ${e.payload.passed ? 'passed' : e.payload.timedOut ? 'timed out' : `failed (exit ${e.payload.exitCode ?? 'none'})`}`;
     case 'bench.trial.ended':
       return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
+    case 'risk.computed':
+      return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? 'none'}, model ${e.payload.modelTier ?? 'none'})`;
+    case 'review.assigned':
+      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ', escalated' : ''}${e.payload.escalationMissing ? ', no escalation model set' : ''})`;
+    case 'review.skipped':
+      return `${stage}: review skipped (${e.payload.reason})`;
   }
 }
 

@@ -1,9 +1,10 @@
+import { isTier } from '../../review/risk.js';
 import { runtimeProcessAlive, startTask } from '../../runtime/api.js';
 import type { CliCommand } from '../context.js';
 import { EXIT } from '../exit.js';
 import { EventPrinter, json, reportOutcome, withRuntime } from '../shared.js';
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -13,15 +14,21 @@ export const runCommand: CliCommand = {
       .argument('<request>', 'what the task should do')
       .option('--factory <factory>', 'factory name, id or path (default: chosen from the current directory)')
       .option('--stage <stage>', 'start at this stage instead of the blueprint start')
+      .option('--risk <tier>', 'declare a risk tier for review stages: low, medium or high (it can raise the computed tier, never lower it)')
       .option('--detach', 'only queue the task; a runtime process (ofs start) runs it')
       .option('--json', 'print only the result, as JSON')
-      .action((request: string, opts: { factory?: string; stage?: string; detach?: boolean; json?: boolean }) =>
+      .action((request: string, opts: { factory?: string; stage?: string; risk?: string; detach?: boolean; json?: boolean }) =>
         withRuntime(context, async (runtime) => {
+          if (opts.risk !== undefined && !isTier(opts.risk)) {
+            io.stderr(`error: --risk must be low, medium or high, not ${JSON.stringify(opts.risk)}\n`);
+            return EXIT.usage;
+          }
           const printer = new EventPrinter(io);
           const result = await startTask(runtime, {
             request,
             ...(opts.factory !== undefined ? { factory: opts.factory } : {}),
             ...(opts.stage !== undefined ? { entryStage: opts.stage } : {}),
+            ...(opts.risk !== undefined && isTier(opts.risk) ? { risk: opts.risk } : {}),
             ...(opts.detach ? { detach: true } : {}),
             ...(opts.json
               ? {}

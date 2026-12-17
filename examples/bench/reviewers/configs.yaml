@@ -1,0 +1,11 @@
+# Reviewer configurations of `ofs bench reviewers`: each one reviews every case in a new session.
+# `adapter` names an adapter of this machine (claude-code, codex, opencode or one from the machine
+# config); `model` is passed to it. Model ids are examples and differ per account.
+
+configs:
+  - name: haiku
+    adapter: claude-code
+    model: haiku
+  - name: sonnet
+    adapter: claude-code
+    model: sonnet

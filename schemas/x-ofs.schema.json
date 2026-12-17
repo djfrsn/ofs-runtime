@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ofs-runtime extension key (x-ofs)",
-  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate), #/$defs/mcpServer (an mcpServers entry), #/$defs/scorer (a scorer's frontmatter) or #/$defs/benchmarkTask (a benchmark task file). Other tools ignore x- keys.",
+  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate), #/$defs/mcpServer (an mcpServers entry), #/$defs/scorer (a scorer's frontmatter), #/$defs/benchmarkTask (a benchmark task file) or #/$defs/worker (a worker's frontmatter). Other tools ignore x- keys.",
   "$defs": {
     "nonEmptyString": {
       "type": "string",
@@ -57,6 +57,20 @@
           "type": "string",
           "enum": ["worker", "fresh"],
           "description": "worker (default): one conversation per task and worker. fresh: a new conversation for each visit."
+        },
+        "review": {
+          "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema.",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "author": { "$ref": "#/$defs/nonEmptyString", "description": "The worker whose change is reviewed (default: the worker of the latest non-review stage the runtime committed work for)." },
+                "maxDiffBytes": { "$ref": "#/$defs/positiveInteger", "description": "Most bytes of diff in the review prompt (default 60000); a longer diff is cut with a note." }
+              }
+            }
+          ]
         }
       }
     },
@@ -171,6 +185,50 @@
             }
           },
           "description": "Defaults for the stage settings maxAttempts and maxVisits, and whether the runtime commits a stage's work."
+        },
+        "risk": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Risk tiers of review stages (docs/review.md), computed from the task's diff.",
+          "properties": {
+            "default": { "$ref": "#/$defs/riskTier", "description": "The tier when no rule matches. Unset: medium, so a review stage is reviewed unless the factory says low." },
+            "rules": { "type": "array", "items": { "$ref": "#/$defs/riskRule" } },
+            "testFiles": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/nonEmptyString" },
+              "description": "Globs of test files, for testFilesChanged (default: *.test.*, *.spec.*, test/**, tests/**, **/__tests__/**)."
+            }
+          }
+        }
+      }
+    },
+    "riskTier": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "riskRule": {
+      "type": "object",
+      "required": ["tier"],
+      "additionalProperties": false,
+      "description": "A rule matches when every condition it sets holds. The highest matching tier wins.",
+      "properties": {
+        "tier": { "$ref": "#/$defs/riskTier" },
+        "paths": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonEmptyString" }, "description": "Globs; the rule matches when a changed path matches one." },
+        "minDiffLines": { "type": "integer", "minimum": 0, "description": "The rule matches when added plus removed lines reach this number." },
+        "testFilesChanged": { "type": "boolean", "description": "true: matches when a test file changed; false: when none did." }
+      },
+      "anyOf": [{ "required": ["paths"] }, { "required": ["minDiffLines"] }, { "required": ["testFilesChanged"] }]
+    },
+    "worker": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in a worker's frontmatter.",
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "description": "The worker's role (the same as x-role). The machine config maps it to an adapter and a model (docs/review.md)."
         }
       }
     },

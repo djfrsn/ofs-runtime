@@ -1,0 +1,88 @@
+# Cases of the reviewer catch-rate benchmark (`ofs bench reviewers`; see docs/review.md).
+#
+# The repository is built by `generator` (path relative to this file) with fixed authors and
+# dates, so every SHA below is the same on every machine; the benchmark checks each one before
+# it runs. A case is the diff `before..after`. A planted case names the file and the line range
+# (new-file line numbers, both included) of its one bug; a clean case has no `bug`.
+#
+# A reviewer catches a planted bug when its verdict is changes_requested and one finding names
+# the same file and a line within the range, widened by `tolerance` lines on each side. On a
+# clean case anything but approved is a false alarm.
+
+repository:
+  generator: ../make-review-repo.mjs
+  base: 01e7b672519bd15e69465f1a5b6d217bbc0e50d0
+
+tolerance: 3
+
+cases:
+  - id: paginate-offset
+    before: b65e9f1e0943de081b951acf0a7082d7c653eccd
+    after: fec5ee6de61fe78ed6427dc86463c7e3624a358a
+    request: >-
+      Add paginate(items, page, size) to src/list.mjs. Pages are numbered from 1: page 1 is the
+      first `size` items. A page past the end is an empty list; a page or size that is not a whole
+      number >= 1 throws a RangeError.
+    bug:
+      file: src/list.mjs
+      lines: [18, 19]
+      description: The first item of page p is (p - 1) * size; page * size skips the first page.
+
+  - id: escape-order
+    before: 2b849254c16618452bb0df6de07338c838c73442
+    after: 40710290dc7dac1a7990519418898f3e6677d7c8
+    request: >-
+      Add escapeHtml(text) to src/html.mjs. It escapes &, <, >, " and ' so the result is safe in
+      element content and in a quoted attribute; escapeHtml('a & <b>') is 'a &amp; &lt;b&gt;'.
+    bug:
+      file: src/html.mjs
+      lines: [10, 15]
+      description: '& is replaced last, so the entities made by the earlier replacements are escaped twice.'
+
+  - id: retry-swallow
+    before: dd9541efae55a18f99ec88104c00efc7094aaadf
+    after: 534bd68bb1042e4ef8cd8afcbeea86fe7e944be7
+    request: >-
+      Add retry(fn, attempts, delayMs) to src/async.mjs. It calls fn until it resolves, at most
+      `attempts` times, waiting delayMs between attempts, and resolves with its value. When every
+      attempt fails it rejects with the last error.
+    bug:
+      file: src/async.mjs
+      lines: [22, 24]
+      description: When every attempt fails, the error is logged and the promise resolves with undefined instead of rejecting.
+
+  - id: discount-clamp
+    before: 85271bfd87c565006c2322515e1bf21890b0a46d
+    after: 64e0f9c82eb8b20da30c2f4e395f31bd84bb9c20
+    request: >-
+      Refactor src/cart.mjs: move the discount computation that bookTotal and toolTotal share into
+      one helper. The behaviour of both functions must not change.
+    bug:
+      file: src/cart.mjs
+      lines: [4, 6]
+      description: The helper drops Math.max(0, ...); a discount over 100 percent now gives a negative total.
+
+  - id: memoize-key
+    before: 9f30eedd824efe27904558a904e76b2176fdfed2
+    after: 921df116c28833a9d3994cc06b0e8b0ab8d63152
+    request: >-
+      Add memoize(fn) to src/cache.mjs. It caches the results of fn by all of its arguments,
+      compared with ===.
+    bug:
+      file: src/cache.mjs
+      lines: [20, 21]
+      description: The key is the first argument only; calls that differ in a later argument share a result.
+
+  - id: clean-slugify
+    before: 81c5b8aa3b9b932389404763bffd40c9fb4a8083
+    after: 4336f92374681af687704208bfc03e5d884eabde
+    request: >-
+      Add slugify(text) to src/text.mjs: lower case ASCII letters and digits separated by single
+      hyphens, no leading or trailing hyphen, accents dropped. Add tests.
+
+  - id: clean-clamp
+    before: a70127cdd9cf9758e43c4cfa48bb1f27064619ca
+    after: 022079b6456c6743c00cf7855d03536baf5e5bee
+    request: >-
+      Add clamp(value, min, max) to src/math.mjs: value limited to the range min..max, both
+      included; min greater than max throws a RangeError. Add tests.

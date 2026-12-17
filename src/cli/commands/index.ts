@@ -1,5 +1,6 @@
 import type { CliCommand } from '../context.js';
 import { benchCommand } from './bench.js';
+import { benchReviewersCommand } from './bench-reviewers.js';
 import { resolveCommand } from './resolve.js';
 import { scoreCommand } from './score.js';
 import { validateCommand } from './validate.js';
@@ -44,4 +45,6 @@ export const commands: readonly CliCommand[] = [
   mcpCommand,
   scoreCommand,
   benchCommand,
+  // After `bench`: adds `ofs bench reviewers` to it.
+  benchReviewersCommand,
 ];

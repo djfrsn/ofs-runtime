@@ -20,7 +20,11 @@ has severity `error`.
    expanded factory is checked strictly by the next step.
 5. **Post-expansion checks** (`src/resolve/check.ts`): staffing, routing and stage
    reference rules on the expanded graph. The resolver runs the same checks on
-   imported graphs.
+   imported graphs. The review policy's rules (`src/review/validate.ts`) run here too.
+6. **Roles on this machine** (`ofs validate` only, when `$OFS_HOME/config.yaml` exists): every
+   role a worker declares must be mapped in the machine config. These diagnostics
+   (`roles/unmapped`, `roles/unknown-adapter`) depend on the machine, not on the files; see
+   [review.md](review.md).
 
 Paths in diagnostics are relative to the factory root and use `/`. A diagnostic
 without a file concerns the factory as a whole (printed as `.`). Pointers are JSON
@@ -121,6 +125,7 @@ files; later milestones implement them.
 | §5.8 | `startingRepoRefs` pin 40-character hexadecimal SHAs | schema | `schema/pattern` |
 | x-ofs | Shape of `x-ofs` on the factory, stages, gates, MCP server entries (`transport`), scorers and benchmark tasks | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
 | x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when` |
+| x-ofs | Review policy ([review.md](review.md)): a worker's role is a role name and declared once; a review stage is a leaf, has no `outputSchema`, names an existing `author`, and is staffed by a worker with a role; the risk rules match the schema | code, schema | `x-ofs/invalid-role`, `x-ofs/invalid-review`, `x-ofs/review-without-role` |
 
 ## Diagnostic codes
 
@@ -166,6 +171,9 @@ expanded graph.
 | `x-ofs/duplicate-check-name` | error | x-ofs | code | Two `x-ofs.checks` entries of one stage or benchmark task share a name. |
 | `x-ofs/invalid-output-schema` | error | x-ofs | code | `x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document. |
 | `gate/openif-with-when` | error | x-ofs | code (post-expansion) | A gate declares both `when` and `x-ofs.openIf`. |
+| `x-ofs/invalid-role` | error | x-ofs | code (post-expansion) | A worker's `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles. |
+| `x-ofs/review-without-role` | error | x-ofs | code (post-expansion) | A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`). |
+| `x-ofs/invalid-review` | error | x-ofs | code (post-expansion) | `x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker. |
 | `hooks/invalid-repository-path` | error | §4 | code | With `repository`, `path` must be relative, use `/` separators and contain no `..` segment. |
 | `hooks/path-not-absolute` | error | §4 | code | Without `repository`, `path` must be absolute. |
 | `hooks/unknown-repository` | error | §4 | code | A hook `repository` does not match a repository attached to the factory. |

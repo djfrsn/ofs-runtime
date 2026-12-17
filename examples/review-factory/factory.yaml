@@ -1,0 +1,59 @@
+schemaVersion: "0.2.0"
+name: review-factory
+description: >-
+  Implements a small change, then has it reviewed by the most independent reviewer this machine
+  offers. The workers declare roles; the machine config says which adapter and model each role
+  uses (see docs/review.md). This factory does not run on a machine that maps no `worker` and
+  `reviewer` roles.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+x-ofs:
+  risk:
+    # No rule matched: machine checks only, no reviewer turn.
+    default: low
+    rules:
+      - tier: high
+        paths: ["migrations/**", "src/api/**"]
+      - tier: medium
+        minDiffLines: 20
+      # Code changed without a test change.
+      - tier: medium
+        testFilesChanged: false
+    testFiles: ["*.test.*", "test/**"]
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Make the change the request describes. Keep the diff small and add or update tests.
+      outputs: A one-paragraph summary of the change.
+      x-ofs:
+        checks:
+          - name: tests
+            run: npm test
+            timeoutSeconds: 600
+      to: review
+
+    review:
+      worker: reviewer
+      prompt: Pay attention to inputs the tests do not cover.
+      x-ofs:
+        review: true
+        maxVisits: 3
+      to:
+        - stage: implement
+          when: The review requested changes (verdict changes_requested).
+        - stage: end
+          when: The review approved the change (verdict approved).

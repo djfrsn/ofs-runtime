@@ -8,6 +8,7 @@ import { factoryId } from '../exec/home.js';
 import { loadFactory, validateFactory } from '../load/index.js';
 import type { Diagnostic, Json, RepoRef } from '../model/types.js';
 import { componentSourceOptions, readConfig, updateConfig, type MachineConfig, type RegisteredFactory } from './config.js';
+import { roleDiagnostics } from '../review/machine.js';
 import { realPath, remotes, workTreeRoot } from './git.js';
 import {
   checkoutFor,
@@ -162,6 +163,11 @@ export async function registerFactory(
     ...componentSourceOptions(config, env),
   });
   if (!effective) throw new RegistryError(`the factory at ${root} is not valid; fix it and register again (see: ofs validate ${root})`, diagnostics);
+  // Every role a worker declares (`x-role`) must be mapped on this machine (docs/review.md).
+  const roleErrors = roleDiagnostics(effective, config).filter((d) => d.severity === 'error');
+  if (roleErrors.length > 0) {
+    throw new RegistryError(`the factory at ${root} declares roles this machine does not map; add them under \`roles\` in the machine config and register again`, roleErrors);
+  }
 
   const entry: RegisteredFactory = { id: factoryId({ name: effective.name, root }), name: effective.name, path: root };
   const warnings: string[] = [];

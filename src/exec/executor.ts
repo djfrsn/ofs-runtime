@@ -25,11 +25,12 @@ import {
   type StageSettings,
 } from './config.js';
 import { isSimulatedCrash, LeaseLostError, TaskBusyError, UnknownTaskError } from './errors.js';
-import { newEvent, type EdgeOption, type EventContext, type NewEvent, type PayloadMap } from './events.js';
+import { newEvent, type EdgeOption, type EventContext, type NewEvent, type PayloadMap, type RiskTier } from './events.js';
 import { BlueprintIndex } from './graph.js';
 import { rootRunId } from './ids.js';
 import type { Frame, GateAnswer, Phase, Position } from './position.js';
-import { afterGatePrompt, edgePrompt, gateDecisionPrompt, replayContext, retryPrompt, stagePrompt } from './prompts.js';
+import { afterGatePrompt, edgePrompt, gateDecisionPrompt, replayContext, retryPrompt, stageProtocol, stagePrompt } from './prompts.js';
+import { ReviewPolicy } from '../review/policy.js';
 import { parseEdgeReply, parseGateReply, parseStageReply } from './protocol.js';
 import { TERMINAL_STATUSES, type GateRecord, type NewTurn, type Store, type TaskRecord, type TaskStatus } from './store.js';
 import { DirectoryWorkspaces, headCommit, type PreparedWorkspace, type WorkspaceProvider } from './workspace.js';
@@ -61,6 +62,8 @@ export interface ExecutorOptions {
    * edges are followed). Used by benchmarks that target one stage. The result holds that stage's outputs.
    */
   stopAfterStage?: string;
+  /** The review policy of review stages (`x-ofs.review`): the machine's role mappings. Default: no mappings. */
+  review?: ReviewPolicy;
 }
 
 export interface RunOutcome {
@@ -129,6 +132,7 @@ export class Executor {
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly stopAfterStage: string | undefined;
+  private readonly reviews: ReviewPolicy;
   private readonly runnerId = randomUUID();
   private readonly validators = new Map<string, ValidateFunction>();
   private readonly ajv = new Ajv({ allErrors: true, strict: false });
@@ -145,14 +149,18 @@ export class Executor {
     this.onStep = options.onStep;
     this.env = options.env;
     this.stopAfterStage = options.stopAfterStage;
+    this.reviews = options.review ?? new ReviewPolicy();
   }
 
   // -------------------------------------------------------------------------
   // Public API
   // -------------------------------------------------------------------------
 
-  /** Creates a queued task. `entryStage` starts it at any stage, also one inside a nested scope. */
-  createTask(request: string, options: { entryStage?: string } = {}): TaskRecord {
+  /**
+   * Creates a queued task. `entryStage` starts it at any stage, also one inside a nested scope.
+   * `risk` declares a risk tier for review stages (docs/review.md).
+   */
+  createTask(request: string, options: { entryStage?: string; risk?: RiskTier } = {}): TaskRecord {
     const root = this.graph.root;
     let phase: Phase = { kind: 'edges', attempt: 1 };
     if (options.entryStage !== undefined) {
@@ -169,6 +177,7 @@ export class Executor {
       const position: Position = { stack: [frame], phase };
       const created: PayloadMap['task.created'] = { request, position };
       if (options.entryStage !== undefined) created.entryStage = options.entryStage;
+      if (options.risk !== undefined) created.risk = options.risk;
       this.store.append(
         taskId,
         [newEvent('task.created', created), newEvent('scope.entered', { scope: root.name })],
@@ -518,6 +527,26 @@ export class Executor {
       return { step: 'scope.entered', position: next, events };
     }
     next.phase = { kind: 'turn', stage: stage.name, visit: count, attempt: 1, requested: [] };
+    if (settings.review) {
+      // A review stage: the risk tier decides between no reviewer turn and a reviewer chosen here.
+      const plan = await this.reviews.plan({
+        factory: this.factory,
+        store: this.store,
+        taskId,
+        request: rs.task.request,
+        stage,
+        settings: settings.review,
+        visit: count,
+        workspace: rs.workspace,
+        protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
+        context: ctx,
+      });
+      events.push(...plan.events);
+      next.phase =
+        plan.kind === 'skip'
+          ? { kind: 'checks', stage: stage.name, visit: count, attempt: 1, requested: [], index: 0, outputs: plan.outputs }
+          : { ...next.phase, followUp: this.store.putText(plan.prompt) };
+    }
     return { step: 'stage.started', position: next, events };
   }
 
@@ -525,8 +554,11 @@ export class Executor {
     const stage = this.leaf(phase.stage);
     const settings = this.settings(stage);
     const frame = top(pos);
-    const worker = this.worker(stage.worker);
-    const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    // A review stage's turns run on the reviewer recorded when the visit started.
+    const assigned = settings.review ? this.reviews.assigned(this.store, rs.task.id, stage.name, phase.visit) : undefined;
+    const worker = assigned ? this.reviews.reviewer(this.worker(stage.worker), assigned) : this.worker(stage.worker);
+    const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const ctx = assigned ? { ...stageCtx, adapter: assigned.adapter, model: assigned.model } : stageCtx;
     const requestable = stage.gates.filter((g) => !phase.requested.includes(g.name));
     const prompt =
       (phase.followUp && this.store.readText(phase.followUp)) ??

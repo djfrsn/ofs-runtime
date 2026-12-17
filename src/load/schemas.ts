@@ -9,7 +9,7 @@ import { ajvErrorsToDiagnostics, type MessageOverrides } from './ajv-errors.js';
 import { isObject } from './json.js';
 
 export type DocumentKind = 'factory' | 'worker' | 'automation' | 'runner' | 'webhook' | 'scorer' | 'benchmark-suite' | 'benchmark-task';
-export type XOfsKind = 'factory' | 'stage' | 'gate' | 'mcpServer' | 'scorer' | 'benchmarkTask';
+export type XOfsKind = 'factory' | 'stage' | 'gate' | 'mcpServer' | 'scorer' | 'benchmarkTask' | 'worker';
 
 const OFS_SCHEMA_FILES = ['common', 'factory', 'worker', 'automation', 'runner', 'webhook', 'scorer', 'benchmark-suite', 'benchmark-task'] as const;
 

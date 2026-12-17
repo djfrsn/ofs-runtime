@@ -53,9 +53,13 @@ export interface BenchCheckPayload {
   output: TextRef;
 }
 
+export type RiskTier = 'low' | 'medium' | 'high';
+export type ReviewIndependence = 'different-family' | 'different-model' | 'same-model-new-session';
+
 export interface PayloadMap {
   // --- task lifecycle ------------------------------------------------------
-  'task.created': { request: string; entryStage?: string; position: Position };
+  /** `risk`: the tier declared when the task was created (`ofs run --risk`), see docs/review.md. */
+  'task.created': { request: string; entryStage?: string; risk?: RiskTier; position: Position };
   'task.completed': { result: Json };
   'task.failed': { reason: string; step: string };
   /** `interactive`: whether the command ran in an interactive terminal (absent when not known). */
@@ -204,6 +208,33 @@ export interface PayloadMap {
     outcome: string;
     reason?: string;
   };
+  // --- review policy (docs/review.md) ------------------------------------------------
+  /** The risk tier of a review stage's visit: the maximum of the mechanical, declared and model tiers. */
+  'risk.computed': {
+    visit: number;
+    tier: RiskTier;
+    mechanicalTier: RiskTier;
+    declaredTier: string | null;
+    modelTier: string | null;
+    reasons: string[];
+  };
+  /** The reviewer chosen for a review stage's visit, and how independent it is of the author. */
+  'review.assigned': {
+    visit: number;
+    role: string;
+    adapter: string;
+    model: string;
+    reasoningLevel?: string;
+    /** The worker whose stage produced the change under review. */
+    author: string;
+    authorAdapter: string;
+    authorModel: string;
+    independence: ReviewIndependence;
+    escalated: boolean;
+    escalationMissing: boolean;
+  };
+  /** Low risk: no reviewer turn; the stage completes with a synthetic result. */
+  'review.skipped': { visit: number; tier: RiskTier; reason: string };
   // --- checkpoint ----------------------------------------------------------------
   /** Closes every executor step: the task's status and position after the step. */
   'step.committed': { step: string; status: TaskStatusValue; position: Position };

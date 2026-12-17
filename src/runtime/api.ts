@@ -7,7 +7,7 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import type { OfsEvent } from '../exec/events.js';
+import type { OfsEvent, RiskTier } from '../exec/events.js';
 import { taskWorkspacePath } from '../exec/home.js';
 import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
 import type { EffectiveFactory, Scope } from '../model/types.js';
@@ -135,6 +135,8 @@ export interface StartOptions extends RunHooks {
   entryStage?: string;
   /** Only queue the task (a runtime process picks it up). */
   detach?: boolean;
+  /** A declared risk tier for review stages (docs/review.md). It can raise the tier, never lower it. */
+  risk?: RiskTier;
 }
 
 export interface StartResult {
@@ -154,7 +156,10 @@ export async function startTask(runtime: Runtime, options: StartOptions): Promis
   if (options.entryStage !== undefined && !stageNames(prepared.effective).includes(options.entryStage)) {
     throw new LookupError(`${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(', ')}`);
   }
-  const task = prepared.executor.createTask(options.request, options.entryStage !== undefined ? { entryStage: options.entryStage } : {});
+  const task = prepared.executor.createTask(options.request, {
+    ...(options.entryStage !== undefined ? { entryStage: options.entryStage } : {}),
+    ...(options.risk !== undefined ? { risk: options.risk } : {}),
+  });
   const summary = taskSummary(entry, task);
   if (options.detach) return { task: summary };
   const out = await runTask(runtime, prepared, task.id, options);

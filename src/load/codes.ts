@@ -61,6 +61,9 @@ export const CODES = {
   'x-ofs/duplicate-check-name': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'Two `x-ofs.checks` entries of one stage or benchmark task share a name.' },
   'x-ofs/invalid-output-schema': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document.' },
   'gate/openif-with-when': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A gate declares both `when` and `x-ofs.openIf`.', postExpansion: true },
+  'x-ofs/invalid-role': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A worker\'s `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles.', postExpansion: true },
+  'x-ofs/review-without-role': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`).', postExpansion: true },
+  'x-ofs/invalid-review': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker.', postExpansion: true },
 
   // --- §4 hooks --------------------------------------------------------------
   'hooks/invalid-repository-path': { section: '§4', by: 'code', severity: 'error', summary: 'With `repository`, `path` must be relative, use `/` separators and contain no `..` segment.' },

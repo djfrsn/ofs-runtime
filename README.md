@@ -271,6 +271,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
 | [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
+| [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development

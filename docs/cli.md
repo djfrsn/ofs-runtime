@@ -87,13 +87,16 @@ adapter that no factory uses is a warning), that each registered factory is stil
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 It sends no prompt to any model. Exit 1 when a check fails.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
 the exact `ofs answer` commands. `--stage` starts at another stage of the blueprint. `--detach`
-only queues the task for `ofs start` (or `ofs resume`). Refuses (exit 2), before any agent turn,
-a factory that is invalid or asks for something this machine cannot enforce (for example hooks).
+only queues the task for `ofs start` (or `ofs resume`). `--risk` declares the task's risk tier for
+review stages; it can raise the tier the factory's rules compute, never lower it
+([`review.md`](review.md)). Refuses (exit 2), before any agent turn, a factory that is invalid,
+asks for something this machine cannot enforce (for example hooks), or has a worker role this
+machine does not map.
 
 ```console
 $ ofs run "Fix the failing date test"
@@ -248,6 +251,29 @@ judge's verdict is reported separately. Prints a comparison of the configuration
 Benchmark trials never appear in `ofs tasks` or `ofs inbox`.
 
 `ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
+
+### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
+
+Measures reviewer models: each configuration reviews each case (a change with one planted bug,
+or a clean control) in a new session, with the prompt a review stage builds. Catches and false
+alarms are decided in code. Prints, per configuration, catches / planted, false alarms / clean,
+errors, time, tokens and cost, and the outcome of every case. Needs no factory; uses this
+machine's adapters and permission policy. `--suite` is a directory with `cases.yaml` and
+`configs.yaml` (default: the suite shipped in `examples/bench/reviewers`); `--repo` reuses a
+fixture repository built earlier (default: build one in a temp directory). Every pinned SHA is
+checked before the first turn. Exit 1 on an unknown configuration, case or adapter, or a
+fixture that does not hold the pinned commits. See [`review.md`](review.md).
+
+The summary of a real run (three planted cases and one clean case; see [`status.md`](status.md)):
+
+```console
+$ ofs bench reviewers --case paginate-offset --case escape-order --case retry-swallow --case clean-clamp
+...
+| config | adapter / model | caught / planted | false alarms / clean | errors | time (s) | input tokens | output tokens | cost (USD) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| haiku | claude-code / haiku | 3 / 3 | 0 / 1 | 0 | 73.3 | 185209 | 8139 | 0.1368 |
+| sonnet | claude-code / sonnet | 3 / 3 | 0 / 1 | 0 | 56.8 | 311869 | 4764 | 0.4269 |
+```
 
 
 ## Who can answer a gate

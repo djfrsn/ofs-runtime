@@ -1,0 +1,257 @@
+# Review policy
+
+A factory can have a change reviewed by a model other than the one that wrote it. The factory
+says *that* a stage is a review and which workers play which part; the machine says *which*
+models those parts use. The runtime then picks the most independent reviewer this machine
+offers, decides from the change how hard to look (the risk tier), and records every choice in
+the task's log.
+
+This page is for someone setting it up for the first time. The example factory is
+[`examples/review-factory`](../examples/review-factory).
+
+## In one minute
+
+1. In the factory, give workers a **role** and mark a stage as a **review**:
+
+   ```markdown
+   ---
+   description: Implements changes.
+   x-role: worker
+   ---
+   ```
+
+   ```yaml
+   stages:
+     review:
+       worker: reviewer          # its worker.md says `x-role: reviewer`
+       x-ofs:
+         review: true
+       to:
+         - { stage: implement, when: The review requested changes. }
+         - { stage: end, when: The review approved the change. }
+   ```
+
+2. On each machine, map the roles to models in `$OFS_HOME/config.yaml`:
+
+   ```yaml
+   roles:
+     worker:   { adapter: claude-code, model: opus }
+     reviewer: { adapter: claude-code, model: sonnet }
+   ```
+
+3. `ofs run "..."` as usual. The log shows the tier and the reviewer it chose:
+
+   ```console
+       stage review started (visit 1, child run, worker reviewer, fresh session)
+       review: risk medium (mechanical medium, declared none, model none)
+       review: reviewer claude-code/sonnet (different-model from implementer on claude-code/opus)
+   ```
+
+## Roles
+
+A worker declares a role with `x-role: <name>` in its `worker.md` front matter (or
+`x-ofs: { role: <name> }`; both mean the same, and naming two different roles is an error).
+A role name is letters, digits, `-` and `_`.
+
+The machine config's `roles` section maps each role to an adapter and a model
+([`config.md`](config.md)). The mapping **replaces** the worker's harness (its `model`,
+`harness`, or `workerDefaults`) on this machine. The worker's reasoning level is kept when the
+mapped adapter supports one; a `reasoningLevel` in the mapping wins. Workers without a role run
+exactly as before.
+
+A role the machine does not map, or a mapping that names an adapter the machine does not have,
+is an error. It names the role, the worker and the config key to add:
+
+```console
+error roles/unmapped workers/reviewer/worker.md /x-role: Worker `reviewer` declares role `reviewer`, which this machine does not map. Add `roles.reviewer: { adapter: <adapter>, model: <model> }` to the machine config ($OFS_HOME/config.yaml); see docs/review.md.
+```
+
+`ofs register`, `ofs doctor` and the check before every run report it. `ofs validate` reports
+it only when the machine has a config file, so a factory can be validated on a machine (or in
+CI) that runs nothing.
+
+## The review stage
+
+`x-ofs.review: true` (or an object, below) on a leaf stage makes it a review. The stage's
+worker must have a role. The runtime then:
+
+- **Finds the author**: the worker of the latest stage that committed changes in this task
+  (`workspace.committed`), not counting review stages. Without a commit, the worker of the
+  latest stage that ended. `x-ofs.review.author: <worker>` names it instead.
+- **Computes the risk tier** (below). At `low` there is no reviewer turn.
+- **Picks the reviewer** (below) and starts it in a **new session** on every visit, whatever
+  `x-ofs.session` says.
+- **Builds the prompt itself.** The reviewer sees only:
+  - an adversarial brief (assume the change is wrong; check, do not trust claims);
+  - the stage's own `prompt`, as additional instructions after the brief;
+  - the acceptance criteria: the task's approved proof plan when there is one, else the task
+    request;
+  - the diff of the task's committed changes (`base..HEAD` of each repository), cut at
+    `maxDiffBytes` (default 60000) on a whole line, with a note and the full list of changed
+    files when cut;
+  - the evidence the runtime collected: proof evidence per criterion and the latest result of
+    each check command.
+
+  It never sees the author's conversation, outputs or summary.
+- **Requires a structured result**, checked like an `outputSchema` (an invalid result is
+  rejected and asked again in the same session):
+
+  ```json
+  { "verdict": "approved" | "changes_requested",
+    "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low", "description": "..." } ] }
+  ```
+
+  `changes_requested` needs at least one finding. `line` is a line of the new version of the
+  file. The stage's edges decide what happens next, as for any stage.
+
+Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
+`outputSchema` (the result shape is fixed) and cannot be a scope.
+
+## The most independent reviewer
+
+The reviewer comes from the role's mapping and its `candidates`, in the order listed. Each is
+compared with the author's adapter and model, and the most independent one wins:
+
+| Independence | Means |
+| --- | --- |
+| `different-family` | Another model family than the author's. The strongest: different training, different blind spots. |
+| `different-model` | The same family, another model. |
+| `same-model-new-session` | The author's own model, in a new session that has not seen the work. The weakest; still better than self-review in the same conversation. |
+
+Ties go to the first listed. The family is `anthropic` for `claude-code`, `openai` for `codex`,
+the provider prefix of an `opencode` model (`openai/gpt-5.6-luna` is `openai`), and the adapter
+name otherwise. A mapping can set `family:` when that guess is wrong (for example a proxy that
+routes to another provider). Models are compared by id (for `opencode` without the provider
+prefix).
+
+The level is recorded in `review.assigned` as `independence`.
+
+## Risk tiers
+
+| Tier | What happens |
+| --- | --- |
+| `low` | No reviewer turn. `review.skipped` is logged and the stage's result is `{ verdict: approved, findings: [], skipped: true, reason }`; only the machine checks of earlier stages stand. |
+| `medium` | A reviewer on the role's standard model. |
+| `high` | A reviewer on the role's `escalation` model. Without one, the standard model, and `escalationMissing: true` in the log. |
+
+The tier is the highest of three sources:
+
+1. **Mechanical**, from the factory's `x-ofs.risk` and the task's diff:
+
+   ```yaml
+   x-ofs:
+     risk:
+       default: low              # when no rule matches; unset means medium
+       rules:
+         - tier: high
+           paths: ["migrations/**", "src/api/**"]   # any changed file matches one
+         - tier: medium
+           minDiffLines: 20      # lines added + removed, at least
+         - tier: medium
+           testFilesChanged: false   # no test file changed
+       testFiles: ["*.test.*", "test/**"]   # what counts as a test file
+   ```
+
+   A rule matches when all its conditions hold; it needs at least one. Globs: `*` and `?`
+   within a path segment, `**` across segments, `{a,b}`; a pattern without `/` matches the file
+   name at any depth. The default `testFiles` are `*.test.*`, `*.spec.*`, `test/**`, `tests/**`
+   and `**/__tests__/**`.
+2. **Declared**: `ofs run --risk high "..."`.
+3. **Model**: an earlier stage's outputs hold `"x-risk": "high"`. A model can raise the tier
+   but never lower it: a lower value is ignored, and `risk.computed` says so in its `reasons`.
+
+## Example mappings
+
+Model ids here are examples. They differ per account and change over time; use the ids your
+agents offer.
+
+**Anthropic only.** Worker Opus, reviewer Sonnet, escalation Fable:
+
+```yaml
+roles:
+  worker:   { adapter: claude-code, model: opus }
+  reviewer:
+    adapter: claude-code
+    model: sonnet
+    escalation: { model: claude-fable-5 }
+```
+
+Independence: `different-model` at medium (Sonnet reviews Opus) and at high (Fable reviews
+Opus). One family, so no `different-family`.
+
+**OpenAI only.** Worker gpt-6.1-sol, reviewer gpt-5.6-luna:
+
+```yaml
+roles:
+  worker:   { adapter: codex, model: gpt-6.1-sol }
+  reviewer: { adapter: codex, model: gpt-5.6-luna }
+```
+
+Independence: `different-model`. With no escalation model, a high-risk change is reviewed by
+gpt-5.6-luna with `escalationMissing: true`. (Escalating to gpt-6.1-sol would give
+`same-model-new-session`, because it is the author's model.)
+
+**Several providers.** Worker on Claude, reviewer preferably on another family:
+
+```yaml
+roles:
+  worker:   { adapter: claude-code, model: opus }
+  reviewer:
+    adapter: claude-code
+    model: sonnet
+    escalation: { model: claude-fable-5 }
+    candidates:
+      - adapter: codex
+        model: gpt-6.1-sol
+      - adapter: opencode
+        model: google/example-model
+```
+
+Independence: `different-family`. The `codex` candidate wins over the first-listed Sonnet
+because it is another family, and over `opencode` because it is listed first. It has no
+escalation model, so at high it still reviews, on gpt-6.1-sol, with `escalationMissing: true`.
+Add `escalation:` to the candidate to escalate there too.
+
+## Events
+
+Logged in the review stage's run (see [`events.md`](events.md)):
+
+- `risk.computed {visit, tier, mechanicalTier, declaredTier, modelTier, reasons}`
+- `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing}`
+- `review.skipped {visit, tier, reason}`
+
+The reviewer's `turn.completed` events carry the reviewer's adapter and model. After a crash,
+the reviewer is read back from `review.assigned`, so a repeated turn goes to the same model.
+
+## Measuring reviewers: `ofs bench reviewers`
+
+Which model catches bugs on your code? `ofs bench reviewers` has each reviewer configuration
+review a set of changes with one planted bug each, plus clean controls, using the same prompt a
+review stage builds (the request as the criterion, the diff, no evidence). Scoring is code:
+
+- **caught**: verdict `changes_requested` and a finding with the planted file and a line in the
+  planted range, widened by `tolerance` lines (3) on each side;
+- **missed**: approved; **wrong-location**: changes requested, but not at the bug;
+- **false alarm**: anything but `approved` on a clean change;
+- **error**: no valid result after one re-ask.
+
+```console
+$ ofs bench reviewers --config haiku --config sonnet --out reviewers.md
+```
+
+It reports catches / planted, false alarms / clean, time, tokens and cost per configuration.
+The shipped suite is [`examples/bench/reviewers`](../examples/bench/reviewers): `cases.yaml`
+(pinned SHAs, request, planted file and lines) and `configs.yaml` (adapter and model per
+configuration). The fixture repository is built by
+[`make-review-repo.mjs`](../examples/bench/make-review-repo.mjs) with fixed authors and dates,
+so the SHAs are the same on every machine. Use `--suite <dir>` for your own cases. See
+[`cli.md`](cli.md).
+
+## Limits
+
+- The diff is committed changes only. With `x-ofs.defaults.commit: off` and nothing committed,
+  the reviewer sees an empty diff and the mechanical tier is the default.
+- The reviewer can read the workspace but is told not to edit it; the permission policy is the
+  factory's, as for any worker.
+- The independence levels compare model ids and families. They do not know that two ids are
+  the same model under different names.

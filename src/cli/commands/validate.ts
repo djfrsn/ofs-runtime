@@ -1,5 +1,6 @@
 import { validateFactory } from '../../load/index.js';
-import { countBySeverity } from '../../load/diagnostics.js';
+import { countBySeverity, sortDiagnostics } from '../../load/diagnostics.js';
+import { validateRolesOnMachine } from '../../review/machine.js';
 import type { SourceOptions } from '../../resolve/sources/index.js';
 import type { CliCommand } from '../context.js';
 import { formatDiagnostic, formatSummary } from '../format.js';
@@ -23,7 +24,11 @@ export const validateCommand: CliCommand = {
         setExitCode(2);
         return;
       }
-      const { diagnostics } = await validateFactory(dir, options);
+      const result = await validateFactory(dir, options);
+      // Roles (`x-role`) must be mapped in this machine's config, when it has one (docs/review.md).
+      const diagnostics = result.effective
+        ? sortDiagnostics([...result.diagnostics, ...validateRolesOnMachine(result.effective, cli.env ?? process.env)])
+        : result.diagnostics;
       const { errors, warnings } = countBySeverity(diagnostics);
       if (opts.json) {
         // Diagnostics only: never machine paths.

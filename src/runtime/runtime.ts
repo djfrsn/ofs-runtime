@@ -17,6 +17,8 @@ import { componentSourceOptions, readConfig, type MachineConfig, type Registered
 import { findCheckout, findFactory } from '../registry/registry.js';
 import { GitWorktreeWorkspaces } from '../registry/worktrees.js';
 import { MachineState, type MachineTiming } from './machine.js';
+import { ReviewPolicy } from '../review/policy.js';
+import { applyRoles } from '../review/roles.js';
 
 /** What a driver factory gets to build the agent driver of one factory. */
 export interface DriverContext {
@@ -80,7 +82,7 @@ export class FactoryRuntime {
     /** Warnings from validation and the capability check. */
     readonly warnings: Diagnostic[],
     workspaces: GitWorktreeWorkspaces,
-    options: { leaseTtlMs?: number; env?: NodeJS.ProcessEnv },
+    options: { leaseTtlMs?: number; env?: NodeJS.ProcessEnv; review?: ReviewPolicy },
   ) {
     this.executor = new Executor({
       factory: effective,
@@ -92,6 +94,7 @@ export class FactoryRuntime {
       },
       ...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
       ...(options.env !== undefined ? { env: options.env } : {}),
+      ...(options.review !== undefined ? { review: options.review } : {}),
     });
   }
 
@@ -186,21 +189,25 @@ export class Runtime {
 
   private async build(entry: RegisteredFactory): Promise<FactoryRuntime> {
     const config = this.config();
-    const { effective, diagnostics } = await validateFactory(entry.path, {
+    const { effective: validated, diagnostics } = await validateFactory(entry.path, {
       defaultHarnessType: config.defaultHarness,
       ...componentSourceOptions(config, this.env),
     });
-    if (!effective) throw new FactoryNotRunnableError(entry, diagnostics, `factory ${entry.name} (${entry.id}) is not valid`);
-    if (effective.name !== entry.name) {
+    if (!validated) throw new FactoryNotRunnableError(entry, diagnostics, `factory ${entry.name} (${entry.id}) is not valid`);
+    if (validated.name !== entry.name) {
       throw new FactoryNotRunnableError(
         entry,
         [],
-        `factory.yaml now names the factory ${effective.name}, but it is registered as ${entry.name}; run: ofs register ${entry.path}`,
+        `factory.yaml now names the factory ${validated.name}, but it is registered as ${entry.name}; run: ofs register ${entry.path}`,
       );
     }
     const problems: Diagnostic[] = [];
     const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(config.adapters);
     problems.push(...adapterDiagnostics);
+    // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
+    const roles = applyRoles(validated, config.roles ?? {}, adapters);
+    const effective = roles.effective;
+    problems.push(...roles.diagnostics);
     problems.push(...checkCapabilities(effective, adapters, { acknowledgeLocalRunner: config.acknowledgeLocalRunners }));
     const machinePolicy = applyPolicyOverride(defaultPermissionPolicy(), config.permissions, 'config.yaml permissions');
     const xofs = effective.ext['x-ofs'];
@@ -237,6 +244,7 @@ export class Runtime {
     const workspaces = new GitWorktreeWorkspaces({ checkoutFor: (repo) => findCheckout(this.config(), repo) });
     const prepared = new FactoryRuntime(entry, effective, store, driver, warnings, workspaces, {
       ...(this.options.leaseTtlMs !== undefined ? { leaseTtlMs: this.options.leaseTtlMs } : {}),
+      review: new ReviewPolicy({ roles: config.roles ?? {} }),
     });
     prepared.createDriver = createDriver;
     return prepared;

@@ -38,7 +38,7 @@ export function contextSection(stack: Frame[]): string[] {
   return lines.length > 0 ? ['## Context', ...lines] : [];
 }
 
-export function stageProtocol(stage: LeafStage, outputSchema: JsonObject | undefined, requestable: Gate[]): string {
+export function stageProtocol(stage: Pick<LeafStage, 'name'>, outputSchema: JsonObject | undefined, requestable: Gate[]): string {
   const lines = [
     '## Result protocol',
     'When you are done, end your reply with exactly one fenced block in this form (the runtime reads only the last one):',

@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { ofsHome } from '../exec/home.js';
 import { resolveAdapters } from '../harness/adapters.js';
 import { applyPolicyOverride, defaultPermissionPolicy } from '../harness/permissions.js';
+import { ROLE_NAME } from '../review/roles.js';
 
 export const DEFAULT_PARALLEL_RUNS = 2;
 export const DEFAULT_HARNESS = 'claude-code';
@@ -50,6 +51,35 @@ const mcpSchema = z
   })
   .strict();
 
+/** One reviewer or worker target of a role: an adapter and a model (docs/review.md). */
+const roleTargetSchema = z
+  .object({
+    adapter: z.string().min(1),
+    model: z.string().min(1),
+    reasoningLevel: z.string().min(1).optional(),
+    /** Model family (provider); derived from the adapter when omitted. */
+    family: z.string().min(1).optional(),
+  })
+  .strict();
+
+/** The model used for high-risk reviews; `adapter` defaults to the target's own. */
+const escalationSchema = z
+  .object({
+    adapter: z.string().min(1).optional(),
+    model: z.string().min(1),
+    reasoningLevel: z.string().min(1).optional(),
+    family: z.string().min(1).optional(),
+  })
+  .strict();
+
+const roleSchema = roleTargetSchema
+  .extend({
+    escalation: escalationSchema.optional(),
+    /** More reviewers; a review stage uses the most independent one. */
+    candidates: z.array(roleTargetSchema.extend({ escalation: escalationSchema.optional() }).strict()).optional(),
+  })
+  .strict();
+
 const configSchema = z
   .object({
     factories: z.array(factoryEntrySchema).default([]),
@@ -69,10 +99,13 @@ const configSchema = z
     acknowledgeLocalRunners: z.boolean().default(false),
     /** The MCP server (`ofs mcp`). */
     mcp: mcpSchema.prefault({}),
+    /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
+    roles: z.record(z.string().regex(ROLE_NAME, 'must be a role name (letters, digits, - and _)'), roleSchema).optional(),
   })
   .strict();
 
 export type MachineConfig = z.output<typeof configSchema>;
+export type RoleMapping = z.output<typeof roleSchema>;
 export type RegisteredFactory = z.output<typeof factoryEntrySchema>;
 
 export function configPath(env: NodeJS.ProcessEnv = process.env): string {
@@ -134,6 +167,7 @@ function serializable(config: MachineConfig): Record<string, unknown> {
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
+  if (config.roles !== undefined && Object.keys(config.roles).length > 0) out.roles = config.roles;
   return out;
 }
 
