@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ofs-runtime extension key (x-ofs)",
+  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage) or #/$defs/gate (a stage gate). Other tools ignore x- keys.",
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "positiveInteger": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "check": {
+      "type": "object",
+      "required": ["name", "run"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Name of the check, unique within the stage."
+        },
+        "run": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Shell command run in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage."
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Kill the command after this many seconds."
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs on a blueprint stage.",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/check" },
+          "description": "Commands run after the stage's turn, in order."
+        },
+        "maxAttempts": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "How many times the stage is asked again in one visit after a failed check or invalid output (default 3)."
+        },
+        "maxVisits": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "How many times a task may enter the stage (default 5)."
+        },
+        "outputSchema": {
+          "type": ["object", "boolean"],
+          "description": "JSON Schema 2020-12 for the stage's structured outputs."
+        },
+        "session": {
+          "type": "string",
+          "enum": ["worker", "fresh"],
+          "description": "worker (default): one conversation per task and worker. fresh: a new conversation for each visit."
+        }
+      }
+    },
+    "openIf": {
+      "type": "object",
+      "required": ["run"],
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Shell command; the gate opens if it exits 0."
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs on a stage gate.",
+      "properties": {
+        "answers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/nonEmptyString" },
+          "description": "Allowed answers. `ofs answer` rejects anything else."
+        },
+        "openIf": {
+          "$ref": "#/$defs/openIf",
+          "description": "A mechanical condition used instead of `when`."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "A component source: a git repository (owner/repo or URL, optional ref and subdirectory) or a path relative to the factory root.",
+      "properties": {
+        "git": {
+          "type": "string",
+          "pattern": "^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+|[A-Za-z][A-Za-z0-9+.-]*://\\S+|[^\\s@/]+@[^\\s:/]+:\\S+)$",
+          "description": "a repository as <owner>/<repo>, a URL, or an scp-style address (user@host:path)."
+        },
+        "ref": { "$ref": "#/$defs/nonEmptyString" },
+        "path": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)\\S.*$",
+          "description": "a relative path with `/` separators (relative to the factory root, or to the repository root for a git source)."
+        }
+      },
+      "oneOf": [
+        { "required": ["git"] },
+        { "required": ["path"], "not": { "required": ["git"] } }
+      ]
+    },
+    "factory": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in factory.yaml.",
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/source" },
+          "description": "Component sources for `extends`."
+        },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Permission policy for agent tool calls (defined by a later milestone)."
+        },
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "maxAttempts": { "$ref": "#/$defs/positiveInteger" },
+            "maxVisits": { "$ref": "#/$defs/positiveInteger" }
+          },
+          "description": "Defaults for the stage settings maxAttempts and maxVisits."
+        }
+      }
+    }
+  }
+}

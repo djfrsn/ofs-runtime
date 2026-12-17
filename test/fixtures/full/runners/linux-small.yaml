@@ -1,0 +1,13 @@
+description: Small Linux sandbox.
+setupCommands:
+  - npm ci
+instanceShape:
+  vcpus: 2
+  memoryGb: 4
+capabilities:
+  computerUse: false
+platform:
+  os: linux
+  arch: x86_64
+  linux:
+    dockerImage: node:24

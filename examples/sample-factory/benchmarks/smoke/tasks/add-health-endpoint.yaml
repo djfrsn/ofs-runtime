@@ -1,0 +1,11 @@
+title: Add a health endpoint
+prompt: >-
+  Add a GET /health endpoint to the demo application that returns status 200 and the
+  JSON body {"status": "ok"}. Add a test for it.
+successCriteria: >-
+  The endpoint exists, returns the expected status and body, and a new automated test
+  covers it and passes.
+tags:
+  - small
+startingRepoRefs:
+  - github.com:example/demo-app@0123456789abcdef0123456789abcdef01234567

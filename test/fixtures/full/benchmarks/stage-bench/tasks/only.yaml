@@ -1,0 +1,3 @@
+title: Only task
+prompt: Rename the config option and keep the old name working.
+successCriteria: Both names work and a test covers each.

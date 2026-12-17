@@ -1,0 +1,8 @@
+title: First task
+prompt: Add input validation to the signup form.
+successCriteria: Invalid input is rejected with a message and a test covers it.
+startingRepoRefs:
+  - codeForge: github
+    owner: fixture-org
+    repo: web
+    ref: 89abcdef0123456789abcdef0123456789abcdef

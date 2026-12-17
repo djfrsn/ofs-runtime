@@ -1,0 +1,20 @@
+name: Core
+description: Compares implementer models.
+worker: implementer
+correctnessScorer:
+  runner: linux-small
+  model: judge-model
+configurations:
+  - name: small-model
+    workers:
+      - worker: implementer
+        model: small-model
+  - name: other-harness
+    workers:
+      - worker: reviewer
+        harness:
+          type: codex
+          model: other-model
+tasks:
+  - first
+  - second

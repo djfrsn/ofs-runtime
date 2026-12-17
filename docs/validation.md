@@ -1,0 +1,212 @@
+# Validation
+
+`ofs validate <dir>` runs these steps and reports every problem as a diagnostic
+(`<file>:<pointer> <severity> <code> <message>`). It exits 0 only when no diagnostic
+has severity `error`.
+
+1. **Load** (`src/load/loader.ts`): reads the tree without following symlinks, decodes
+   UTF-8, normalises line endings and parses YAML and frontmatter.
+2. **Schema** (`src/load/schema-check.ts`): validates each document against the
+   vendored OFS v0.2.0 schemas, and each `x-ofs` value against
+   [`schemas/x-ofs.schema.json`](../schemas/x-ofs.schema.json).
+3. **Cross-file invariants** (`src/load/rules/`): the rules of SPEC §4–5 that JSON
+   Schema cannot express and that need no expanded graph. A rule skips documents that
+   failed schema validation, so one mistake does not cascade.
+4. **Effective factory** (`src/resolve/effective.ts`): applies the §4 cascade and
+   normalises the blueprint. It runs only when `factory.yaml` and every worker file are
+   schema-valid. Any `extends` (or a `warp/...` worker reference) stops here with
+   `extends/unresolved`, because this milestone resolves no shared components.
+5. **Post-expansion checks** (`src/resolve/check.ts`): staffing, routing and stage
+   reference rules on the expanded graph. The resolver runs the same checks on
+   imported graphs.
+
+Paths in diagnostics are relative to the factory root and use `/`. A diagnostic
+without a file concerns the factory as a whole (printed as `.`). Pointers are JSON
+pointers into the document (for Markdown files, into the frontmatter).
+
+The test suite in [`test/load/rules.test.ts`](../test/load/rules.test.ts) holds an
+invalid case for every code below, with the exact set of codes and files it must
+produce, plus valid cases that show the rules do not fire wrongly. A test checks that
+every registered code is listed in this file.
+
+## Spec rules
+
+Every MUST / MUST NOT of SPEC §1–5 that can be checked from the files, and where it is
+enforced. "Schema" means the vendored JSON Schema already enforces it, so there is no
+separate code check. "Run time" rules are about executing a factory, not about its
+files; later milestones implement them.
+
+| Spec | Rule | Enforced by | Code(s) |
+| --- | --- | --- | --- |
+| §1 | `factory.yaml` declares `schemaVersion: "0.2.0"`; tools select the schema for the declared version (only 0.2.0 is supported) | schema | `schema/required`, `schema/const` |
+| §1 | Core objects reject unknown keys except `x-` extension keys | schema | `schema/unknown-property` |
+| §2 | `factory.yaml` is required, exactly one, at the root | parser | `layout/missing-factory`, `file/not-a-file` |
+| §2 | Symlinks are not followed when reading the tree | parser | `file/symlink` |
+| §2 | Resources live at the documented paths; identity is path-derived | parser | `layout/missing-resource-file`, `layout/unexpected-entry` (warnings) |
+| §3 | YAML files are UTF-8 | parser | `file/encoding` |
+| §3 | A YAML file is a single mapping | parser | `yaml/not-mapping`, `yaml/multiple-documents`, `yaml/syntax`, `yaml/unsupported-value` |
+| §3 | Duplicate mapping keys MUST be rejected | parser | `yaml/duplicate-key` |
+| §3 | A Markdown resource MUST begin with a `---` fence and contain a closing one | parser | `frontmatter/missing-open`, `frontmatter/missing-close` |
+| §3 | Empty frontmatter is `{}`; the body is raw text; CRLF/CR become LF | parser | none (tested in `test/load/parse.test.ts`) |
+| §4 | Omitted inherits; `null` inherits on `model`, `runner`, `networkPolicy`, `harness.type`; `null` clears `harness.reasoningLevel` and `harness.auth`; `secrets` and `mcpServers` replace | code (`buildEffective`) | none (tested in `test/resolve/effective.test.ts`) |
+| §4 | `model` and `harness` are mutually exclusive wherever both appear | schema | `schema/not` |
+| §4 | `workerDefaults` MUST declare exactly one of `model` or `harness` | schema | `schema/one-of` |
+| §4 | An automation's `requiredRepos` are added to the worker's | run time | none |
+| §4 | Hooks: a worker list replaces `workerDefaults.hooks`, `[]` clears it, the factory list is appended | code (`buildEffective`) | none (tested) |
+| §4 | With `repository`, a hook `path` MUST be relative, use `/`, and contain no `..` | code | `hooks/invalid-repository-path` |
+| §4 | A hook `repository` MUST identify an attached repository; declare `codeForge` if ambiguous | code | `hooks/unknown-repository`, `hooks/ambiguous-repository` |
+| §4 | Without `repository`, a hook `path` MUST be absolute for the runner's OS | code | `hooks/path-not-absolute` |
+| §4 | `allowDeferred: true` requires `repository` | schema | `schema/required` |
+| §4 | Deferred loading, unsupported formats, load errors, unanswered requests | run time | none |
+| §4.1 | A runtime MUST report an error if it cannot resolve an authored reference | code | `extends/unresolved` |
+| §4.1 | Shared references match `warp/<name>@<selector>` / `warp/<roster>/<name>@<selector>` | schema | `schema/pattern` |
+| §4.1 | Unknown parameters and unsupported values MUST fail resolution; cyclic `extends` MUST be rejected | resolver (M2) | none yet |
+| §5.1 | `schemaVersion`, `name`, `repositories`, `workerDefaults` are required | schema | `schema/required` |
+| §5.1 | With several `codeForges`, every repository MUST declare `codeForge` | code | `factory/repository-missing-forge` |
+| §5.1 | A repository may name only a listed forge (runtime choice; warning) | code | `factory/unknown-forge` |
+| §5.1 | Repositories are unique (identical entries: schema; same owner, name and effective forge: code) | schema, code | `schema/unique-items`, `factory/duplicate-repository` |
+| §5.1 | Every `requiredRepos` entry MUST match a declared repository, with `codeForge` when the owner/name exists on several forges | code | `repos/unknown-required-repo`, `repos/ambiguous-required-repo` |
+| §5.1 | Secret values MUST never appear in factory files | not checkable | none (a secret name cannot be told apart from a value) |
+| §5.2 | At least one effective worker and exactly one foreman | code (post-expansion) | `workers/none`, `workers/no-foreman`, `workers/multiple-foremen` |
+| §5.2 | Omitted or `null` `workerRole` defaults to `custom` | code (`buildEffective`) | none (tested) |
+| §5.2 | Every `spawnableBy` name MUST exist in `workers/` | code | `workers/unknown-spawner` |
+| §5.2 | `spawnableBy` MUST NOT be declared when there is a blueprint | code | `workers/spawnable-by-with-blueprint` |
+| §5.2 | A `runner` MUST have `runners/<runner>.yaml` (also applied to `workerDefaults`, `scorerDefaults`, automations, scorers and `correctnessScorer`) | code | `runner/not-found` |
+| §5.2 | `params` requires `extends` | schema | `schema/dependent-required` |
+| §5.3 | The root scope worker MUST resolve to the foreman | code (post-expansion) | `blueprint/root-not-foreman`, `blueprint/unknown-worker` |
+| §5.3 | A stage is a leaf (`prompt`), an inline scope (`start` + `stages`) or an imported scope (`extends` + `to`) | schema | `schema/one-of`, `schema/forbidden-property`, `schema/required` |
+| §5.3 | `prompt: { file }` points to an existing file inside the factory root | code | `blueprint/prompt-file-missing`, `blueprint/prompt-file-outside-root`, `file/symlink` |
+| §5.3 | Stage names are globally unique across scopes | code (post-expansion) | `blueprint/duplicate-stage-name` (same-scope repeats: `yaml/duplicate-key`) |
+| §5.3 | Stage names are non-empty, without `/`, not `start`/`end`/`foreman` | schema (inline); code (expanded graphs) | `schema/property-name`, `blueprint/invalid-stage-name` |
+| §5.3 | Every stage worker exists | code (post-expansion) | `blueprint/unknown-worker` |
+| §5.3 | Worker containment across nested scopes MUST be acyclic | code (post-expansion) | `blueprint/containment-cycle` |
+| §5.3 | The root foreman MUST NOT be staffed inside a nested scope | code (post-expansion) | `blueprint/foreman-in-nested-scope` |
+| §5.3 | `start.to` targets MUST be sibling stages, never `end` | code (post-expansion) | `blueprint/start-to-end`, `blueprint/unknown-target`, `blueprint/target-not-sibling` |
+| §5.3 | Stage `to` edges target sibling stages or `end` | code (post-expansion) | `blueprint/unknown-target`, `blueprint/target-not-sibling` |
+| §5.3 | `end` MUST be reachable from `start` in every scope (disconnected stages allowed) | code (post-expansion) | `blueprint/end-unreachable` |
+| §5.3 | `blueprint.extends` excludes `worker`, `start`, `stages`; an imported scope excludes `worker`, `prompt`, `start`, `stages` | schema | `schema/forbidden-property` |
+| §5.3 | The expanded graph satisfies the stage-name, routing and staffing rules | code (post-expansion, run by the resolver) | the `blueprint/*` codes above |
+| §5.4 | At least one trigger | schema | `schema/min-items`, `schema/required` |
+| §5.4 | Target a `worker` or a `stage`, not both | schema | `schema/not` |
+| §5.4 | A target `worker` exists | code | `automations/unknown-worker` |
+| §5.4 | Targeting a stage requires a blueprint | code | `automations/stage-without-blueprint` |
+| §5.4 | A target stage MUST exist | code (post-expansion) | `automations/unknown-stage` |
+| §5.4 | A stage target MUST NOT declare per-run overrides | schema | `schema/not` |
+| §5.4 | Scheduled triggers MUST declare `schedule.cron`; non-schedule triggers MUST NOT declare `schedule` | schema | `schema/required`, `schema/not`, `schema/pattern` |
+| §5.4 | At most one inline schedule may omit `name` (schedule names are unique: runtime choice) | code | `automations/multiple-unnamed-schedules`, `automations/duplicate-schedule-name` |
+| §5.5 | Linux runners declare `platform.linux.dockerImage` and no `platform.mac`; macOS runners no `platform.linux`; Windows runners neither | schema | `schema/required`, `schema/not` |
+| §5.6 | `secretName` is required; `signatureScheme` is required with `authMode: signature` and forbidden otherwise | schema | `schema/required`, `schema/not` |
+| §5.6 | `deliveryIdHeader` MUST be a valid HTTP header name | code | `webhooks/invalid-header-name` |
+| §5.6 | `deliveryIdHeader` MUST NOT name a credential-bearing header (a name that only looks like one is a warning) | code | `webhooks/credential-header` |
+| §5.7 | The rubric (body) MUST be non-empty | code | `scorers/empty-rubric` |
+| §5.7 | Exactly one of `workers`, `stages`, `scopeMode: task` | schema | `schema/one-of` |
+| §5.7 | `workers` entries exist | code | `scorers/unknown-worker` |
+| §5.7 | `stages` requires a blueprint; entries exist | code | `scorers/stage-without-blueprint`, `scorers/unknown-stage` (post-expansion) |
+| §5.7 | `name` MUST be unique across scorers | code | `scorers/duplicate-name` |
+| §5.7 | At least 2 labels | schema | `schema/min-items` |
+| §5.7 | Label values unique; one label `>= passingScore` and one `< passingScore` | code | `scorers/duplicate-label`, `scorers/no-passing-label`, `scorers/no-failing-label` |
+| §5.7 | `samplingRate` in `[0, 100]`; scores in `[0, 1]` | schema | `schema/minimum`, `schema/maximum` |
+| §5.8 | A suite declares a unique `name` | schema, code | `schema/required`, `benchmarks/duplicate-suite-name` |
+| §5.8 | Exactly one of `worker`, `stage`, `scopeMode: task` | schema | `schema/one-of` |
+| §5.8 | A target `worker` exists; a `stage` requires a blueprint and exists | code | `benchmarks/unknown-worker`, `benchmarks/stage-without-blueprint`, `benchmarks/unknown-stage` (post-expansion) |
+| §5.8 | Every listed task slug has a file; every task file is listed exactly once | code, schema | `benchmarks/missing-task-file`, `benchmarks/unlisted-task-file`, `schema/unique-items` |
+| §5.8 | Configuration workers exist; configuration names are unique | code | `benchmarks/unknown-configuration-worker`, `benchmarks/duplicate-configuration-name` |
+| §5.8 | `startingRepoRefs` pin 40-character hexadecimal SHAs | schema | `schema/pattern` |
+| x-ofs | Shape of `x-ofs` on the factory, stages and gates | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
+| x-ofs | Check names unique per stage; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when` |
+
+## Diagnostic codes
+
+The registry is [`src/load/codes.ts`](../src/load/codes.ts); `test/docs.test.ts` keeps this
+table in sync with it. "Post-expansion" codes are produced by `checkEffective` on the
+expanded graph.
+
+| Code | Severity | Spec | Enforced by | Meaning |
+| --- | --- | --- | --- | --- |
+| `layout/missing-factory` | error | §2 | parser | No regular `factory.yaml` at the factory root. |
+| `layout/missing-resource-file` | warning | §2 | parser | A resource directory (`workers/<name>/`, `automations/<name>/`, `scorers/<slug>/`, `benchmarks/<slug>/`) lacks its definition file; it is ignored. |
+| `layout/unexpected-entry` | warning | §2 | parser | An entry in a resource folder does not match the layout (for example `runners/x.yml`); it is ignored. |
+| `file/symlink` | error | §2 | parser | A symlink where a factory file or directory is expected. Symlinks are never followed (a warning inside `skills/` trees). |
+| `file/not-a-file` | error | §2 | parser | A factory file path exists but is not a regular file. |
+| `file/read-error` | error | §2 | parser | A factory file or directory could not be read. |
+| `file/encoding` | error | §3 | parser | A factory file is not valid UTF-8. |
+| `yaml/syntax` | error | §3 | parser | YAML syntax error. |
+| `yaml/warning` | warning | §3 | parser | The YAML parser reported a warning (for example an unknown tag). |
+| `yaml/duplicate-key` | error | §3 | parser | Duplicate mapping key. |
+| `yaml/multiple-documents` | error | §3 | parser | A YAML file or frontmatter holds more than one document. |
+| `yaml/not-mapping` | error | §3 | parser | The document is not a single mapping (empty YAML files included). |
+| `yaml/unsupported-value` | error | §3 | parser | A value that has no JSON equivalent (binary, non-finite number, ...). |
+| `frontmatter/missing-open` | error | §3 | parser | A Markdown resource file does not begin with a `---` fence. |
+| `frontmatter/missing-close` | error | §3 | parser | A Markdown resource file has no closing `---` fence. |
+| `schema/required` | error | §1, §5 | schema | A required property is missing. |
+| `schema/unknown-property` | error | §1 | schema | A property that the schema does not define (and that is not `x-` prefixed). |
+| `schema/forbidden-property` | error | §4, §5 | schema | A property that is not allowed in this combination (for example `worker` next to `extends`). |
+| `schema/type` | error | §1, §5 | schema | Wrong JSON type. |
+| `schema/const` | error | §1 | schema | Value must equal a constant (for example `schemaVersion: "0.2.0"`). |
+| `schema/enum` | error | §5 | schema | Value is not one of the allowed values. |
+| `schema/pattern` | error | §4.1, §5 | schema | String does not match the required pattern (blank strings, shared references, cron, commit SHAs, ...). |
+| `schema/min-length` | error | §5 | schema | String is empty. |
+| `schema/min-items` | error | §5 | schema | List is too short (for example an automation without triggers). |
+| `schema/unique-items` | error | §5 | schema | List holds duplicate items. |
+| `schema/min-properties` | error | §5.3 | schema | Map is empty (for example `stages: {}`). |
+| `schema/minimum` | error | §5 | schema | Number below the allowed minimum. |
+| `schema/maximum` | error | §5 | schema | Number above the allowed maximum. |
+| `schema/one-of` | error | §4, §5 | schema | Value matches none, or more than one, of the allowed forms (for example a scorer with two targets). |
+| `schema/any-of` | error | §4 | schema | Value matches none of the allowed forms (for example an empty `harness` override). |
+| `schema/not` | error | §4, §5 | schema | A forbidden combination (for example `model` and `harness` together). |
+| `schema/dependent-required` | error | §5.2 | schema | A property requires another one (`params` requires `extends`). |
+| `schema/property-name` | error | §5.3 | schema | Invalid map key (for example a stage named `end` or containing `/`). |
+| `x-ofs/duplicate-check-name` | error | x-ofs | code | Two `x-ofs.checks` entries of one stage share a name. |
+| `x-ofs/invalid-output-schema` | error | x-ofs | code | `x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document. |
+| `gate/openif-with-when` | error | x-ofs | code (post-expansion) | A gate declares both `when` and `x-ofs.openIf`. |
+| `hooks/invalid-repository-path` | error | §4 | code | With `repository`, `path` must be relative, use `/` separators and contain no `..` segment. |
+| `hooks/path-not-absolute` | error | §4 | code | Without `repository`, `path` must be absolute. |
+| `hooks/unknown-repository` | error | §4 | code | A hook `repository` does not match a repository attached to the factory. |
+| `hooks/ambiguous-repository` | error | §4 | code | A hook `repository` matches several repositories; declare `codeForge`. |
+| `extends/unresolved` | error | §4.1 | code | A shared-component reference (`extends`, or a `warp/...` worker reference) that this runtime cannot resolve yet. |
+| `factory/repository-missing-forge` | error | §5.1 | code | Several `codeForges` are listed but a repository omits `codeForge`. |
+| `factory/unknown-forge` | warning | §5.1 | code | A repository names a `codeForge` that `codeForges` does not list. |
+| `factory/duplicate-repository` | error | §5.1 | code | Two repository entries name the same owner, name and forge. |
+| `repos/unknown-required-repo` | error | §5.1 | code | A `requiredRepos` entry matches no repository in `factory.yaml`. |
+| `repos/ambiguous-required-repo` | error | §5.1 | code | A `requiredRepos` entry matches repositories on several forges; declare `codeForge`. |
+| `workers/none` | error | §5.2 | code (post-expansion) | The factory has no effective worker. |
+| `workers/no-foreman` | error | §5.2 | code (post-expansion) | No effective worker has `workerRole: foreman`. |
+| `workers/multiple-foremen` | error | §5.2 | code (post-expansion) | More than one effective worker has `workerRole: foreman`. |
+| `workers/unknown-spawner` | error | §5.2 | code | A `spawnableBy` name is not a directory under `workers/`. |
+| `workers/spawnable-by-with-blueprint` | error | §5.2 | code | `spawnableBy` is declared while `factory.yaml` has a `blueprint`. |
+| `runner/not-found` | error | §5.2 | code | A `runner` reference has no `runners/<name>.yaml`. |
+| `blueprint/prompt-file-missing` | error | §5.3 | code | `prompt.file` does not exist or is not a regular file. |
+| `blueprint/prompt-file-outside-root` | error | §5.3 | code | `prompt.file` is absolute or points outside the factory root. |
+| `blueprint/root-not-foreman` | error | §5.3 | code (post-expansion) | The root scope worker is not the factory foreman. |
+| `blueprint/unknown-worker` | error | §5.3 | code (post-expansion) | A scope or stage `worker` is not an effective worker. |
+| `blueprint/duplicate-stage-name` | error | §5.3 | code (post-expansion) | A stage name is used more than once across the blueprint. |
+| `blueprint/invalid-stage-name` | error | §5.3 | code (post-expansion) | A stage name is empty, contains `/`, or is `start`, `end` or `foreman` (expanded graphs; inline graphs fail the schema first). |
+| `blueprint/start-to-end` | error | §5.3 | code (post-expansion) | `start.to` targets `end`. |
+| `blueprint/unknown-target` | error | §5.3 | code (post-expansion) | An edge targets a stage that does not exist anywhere in the blueprint. |
+| `blueprint/target-not-sibling` | error | §5.3 | code (post-expansion) | An edge targets a stage of another scope. |
+| `blueprint/end-unreachable` | error | §5.3 | code (post-expansion) | `end` cannot be reached from `start` in a scope. |
+| `blueprint/containment-cycle` | error | §5.3 | code (post-expansion) | Worker containment across nested scopes is cyclic. |
+| `blueprint/foreman-in-nested-scope` | error | §5.3 | code (post-expansion) | The root foreman staffs a stage inside a nested scope. |
+| `automations/unknown-worker` | error | §5.4 | code | The target `worker` is not a directory under `workers/`. |
+| `automations/stage-without-blueprint` | error | §5.4 | code | The automation targets a `stage` but the factory has no blueprint. |
+| `automations/unknown-stage` | error | §5.4 | code (post-expansion) | The target `stage` is not a stage of the expanded blueprint. |
+| `automations/multiple-unnamed-schedules` | error | §5.4 | code | More than one inline schedule omits `name`. |
+| `automations/duplicate-schedule-name` | error | §5.4 | code | Two inline schedules of one automation share a `name`. |
+| `webhooks/invalid-header-name` | error | §5.6 | code | `deliveryIdHeader` is not a valid HTTP header name. |
+| `webhooks/credential-header` | error | §5.6 | code | `deliveryIdHeader` names a credential-bearing header (`Authorization`, `Cookie`, `X-Api-Key`, ...). A warning when the name only looks like one (contains `token`, `secret`, `auth`, ...). |
+| `scorers/empty-rubric` | error | §5.7 | code | The scorer body (rubric) is empty. |
+| `scorers/duplicate-name` | error | §5.7 | code | Two scorers share a `name`. |
+| `scorers/duplicate-label` | error | §5.7 | code | Two labels share a `value`. |
+| `scorers/no-passing-label` | error | §5.7 | code | No label has `score >= passingScore`. |
+| `scorers/no-failing-label` | error | §5.7 | code | No label has `score < passingScore`. |
+| `scorers/unknown-worker` | error | §5.7 | code | A `workers` entry is not a directory under `workers/`. |
+| `scorers/stage-without-blueprint` | error | §5.7 | code | The scorer targets `stages` but the factory has no blueprint. |
+| `scorers/unknown-stage` | error | §5.7 | code (post-expansion) | A `stages` entry is not a stage of the expanded blueprint. |
+| `benchmarks/duplicate-suite-name` | error | §5.8 | code | Two suites share a `name`. |
+| `benchmarks/unknown-worker` | error | §5.8 | code | The suite `worker` is not a directory under `workers/`. |
+| `benchmarks/stage-without-blueprint` | error | §5.8 | code | The suite targets a `stage` but the factory has no blueprint. |
+| `benchmarks/unknown-stage` | error | §5.8 | code (post-expansion) | The suite `stage` is not a stage of the expanded blueprint. |
+| `benchmarks/missing-task-file` | error | §5.8 | code | A slug in `tasks` has no `tasks/<slug>.yaml`. |
+| `benchmarks/unlisted-task-file` | error | §5.8 | code | A `tasks/<slug>.yaml` file is not listed in `tasks`. |
+| `benchmarks/unknown-configuration-worker` | error | §5.8 | code | A configuration overrides a worker that is not a directory under `workers/`. |
+| `benchmarks/duplicate-configuration-name` | error | §5.8 | code | Two configurations of one suite share a `name`. |

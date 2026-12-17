@@ -1,0 +1,100 @@
+schemaVersion: "0.2.0"
+name: sample-factory
+description: Plans, implements and reviews small changes to one repository.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: claude-sonnet-4-5
+
+x-ofs:
+  defaults:
+    maxAttempts: 3
+    maxVisits: 5
+
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: plan
+        when: The request asks for a change to the code.
+      - stage: answer
+        when: The request is a question that needs no code change.
+  stages:
+    plan:
+      worker: foreman
+      outputs: A short plan listing the files to change and how to test the change.
+      prompt:
+        file: stages/plan.md
+      gates:
+        plan_approval:
+          prompt: Read the plan. Approve it, or ask for a revision and say what to change.
+          outputs: "'approve', or 'revise' with notes."
+          x-ofs:
+            answers: [approve, revise]
+      to:
+        - stage: plan
+          when: The plan_approval answer is 'revise'.
+        - stage: build
+          when: The plan_approval answer is 'approve'.
+
+    build:
+      worker: implementer
+      inputs: The approved plan.
+      outputs: A summary of the change and the test results.
+      start:
+        to: implement
+      stages:
+        implement:
+          worker: implementer
+          prompt: Make the change described in the plan. Keep the diff small and add or update tests.
+          outputs: The list of changed files and a one-paragraph summary.
+          x-ofs:
+            checks:
+              - name: tests
+                run: npm test
+                timeoutSeconds: 600
+            outputSchema:
+              type: object
+              required: [summary, files]
+              properties:
+                summary:
+                  type: string
+                files:
+                  type: array
+                  items:
+                    type: string
+          to: review
+        review:
+          worker: reviewer
+          prompt:
+            file: stages/review.md
+          outputs: "'approved', or 'changes requested' with a list of findings."
+          gates:
+            risky_change:
+              when: The change edits a database migration or a public API.
+              prompt: This change looks risky. Confirm that it may go ahead.
+              outputs: "'proceed' or 'stop'."
+          x-ofs:
+            session: fresh
+          to:
+            - stage: implement
+              when: The review requested changes.
+            - stage: end
+              when: The review approved the change.
+      to: report
+
+    report:
+      worker: foreman
+      prompt: Summarise what changed, how it was tested, and anything left to do.
+      to: end
+
+    answer:
+      worker: foreman
+      prompt: Answer the question directly. Point to the relevant files when it helps.
+      to: end

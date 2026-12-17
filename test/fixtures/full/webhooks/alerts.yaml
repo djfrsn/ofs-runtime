@@ -1,0 +1,4 @@
+authMode: signature
+signatureScheme: standard-webhooks
+secretName: ALERTS_SIGNING_SECRET
+deliveryIdHeader: X-Delivery-Id

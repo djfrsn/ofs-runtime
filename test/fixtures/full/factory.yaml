@@ -1,0 +1,153 @@
+schemaVersion: "0.2.0"
+name: full-fixture
+description: Uses every resource type of the spec.
+
+codeForges:
+  - github
+  - gitlab
+
+repositories:
+  - owner: fixture-org
+    name: web
+    codeForge: github
+  - owner: fixture-org
+    name: web
+    codeForge: gitlab
+    deferred: true
+  - owner: fixture-org
+    name: tools
+    codeForge: github
+
+secrets:
+  - DEPLOY_TOKEN
+  - NPM_TOKEN
+
+mcpServers:
+  docs:
+    url: https://docs.example.com/mcp
+
+hooks:
+  - format: cursor
+    repository:
+      owner: fixture-org
+      name: tools
+      codeForge: github
+    path: hooks/cursor
+    strict: true
+
+networkPolicy:
+  allowedHosts:
+    - registry.npmjs.org
+
+integrations:
+  - type: slack
+
+workerDefaults:
+  harness:
+    type: claude-code
+    model: base-model
+    reasoningLevel: medium
+    auth:
+      source: environment
+  runner: linux-small
+  secrets:
+    - NPM_TOKEN
+  mcpServers:
+    local:
+      command: docs-server
+      args: [--stdio]
+  hooks:
+    - format: cursor
+      path: /opt/hooks/default
+
+scorerDefaults:
+  model: judge-model
+  runner: linux-small
+
+x-ofs:
+  sources:
+    - git: fixture-org/components
+      ref: main
+    - path: ../shared-components
+  permissions:
+    allow: [read]
+  defaults:
+    maxAttempts: 2
+    maxVisits: 4
+
+x-custom: kept
+
+blueprint:
+  worker: foreman
+  start:
+    to:
+      - stage: triage
+        when: A request arrives.
+  stages:
+    triage:
+      worker: foreman
+      outputs: Whether work is needed.
+      prompt:
+        file: stages/triage.md
+      x-note: kept
+      to:
+        - stage: deliver
+          when: Work is needed.
+          x-weight: 1
+        - stage: end
+          when: Nothing to do.
+    deliver:
+      worker: implementer
+      inputs: The triage result.
+      outputs: The delivered change.
+      start:
+        to: code
+      stages:
+        code:
+          worker: implementer
+          prompt: Write the code.
+          x-ofs:
+            checks:
+              - name: unit
+                run: npm test
+            maxAttempts: 2
+            maxVisits: 3
+            outputSchema:
+              type: object
+            session: worker
+          to: check
+        check:
+          worker: reviewer
+          prompt: Check the code.
+          gates:
+            signoff:
+              prompt: Sign off on the change?
+              outputs: "'yes' or 'no'."
+              x-ofs:
+                answers: ["yes", "no"]
+            auto:
+              prompt: Automatic check.
+              outputs: pass or fail
+              x-ofs:
+                openIf:
+                  run: test -f ready
+            conditional:
+              when: The change is large.
+              prompt: Approve the large change?
+              outputs: approve or reject
+          to:
+            - stage: code
+              when: Changes are needed.
+            - stage: end
+              when: The change is good.
+      to: wrapup
+    wrapup:
+      displayName: Wrap up
+      description: Final report.
+      worker: foreman
+      prompt: Report the result.
+      to: end
+    hotfix:
+      worker: implementer
+      prompt: Apply an urgent fix.
+      to: end

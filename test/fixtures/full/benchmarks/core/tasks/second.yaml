@@ -1,0 +1,6 @@
+title: Second task
+prompt: Fix the off-by-one error in pagination.
+successCriteria: The last page shows the last item and a test covers it.
+tags: [bug]
+startingRepoRefs:
+  - github.com:fixture-org/web@0123456789abcdef0123456789abcdef01234567

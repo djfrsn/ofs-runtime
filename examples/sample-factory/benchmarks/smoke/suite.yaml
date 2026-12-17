@@ -1,0 +1,11 @@
+name: Smoke
+description: A single small task to check that the build loop works end to end.
+stage: build
+configurations:
+  - name: default
+  - name: stronger-reviewer
+    workers:
+      - worker: reviewer
+        model: claude-opus-4-5
+tasks:
+  - add-health-endpoint
