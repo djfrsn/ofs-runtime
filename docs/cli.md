@@ -188,3 +188,22 @@ The MCP server over stdio, for the user's own coding agent (see [`mcp.md`](mcp.m
 start tasks and read factories, tasks, gates and logs; none answers a gate, cancels or retries a
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
+
+### `ofs score <task> [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
+
+Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
+log. Every score is marked `unvalidated` until the scorer has an agreement record. See
+[`measure.md`](measure.md).
+
+`ofs score agreement <scorer> --labels <file>` compares the judge's labels with labels a person
+wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.
+
+### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
+
+Runs a benchmark suite of the factory: every configuration on every task, each trial in a clean
+worktree at the task's pinned commits. The outcome comes from the task's check commands; the
+judge's verdict is reported separately. Prints a comparison of the configurations and stores it.
+Benchmark trials never appear in `ofs tasks` or `ofs inbox`.
+
+`ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
+

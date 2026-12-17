@@ -189,6 +189,15 @@ The result of a nested scope (and of the task) is
   `run` exit as a killed process would: nothing is written and the lease is
   kept.
 
+## Options for measurement
+
+- `ExecutorOptions.stopAfterStage`: the task completes as soon as that stage is done (after
+  its checks and gates, before its edges), with `{ stages: { <stage>: <outputs> }, endedAt: <stage> }`
+  as its result. Benchmarks that target one stage use it with `createTask(request, { entryStage })`.
+- `Store.open(factory, { area: 'bench' })`: a separate database, blobs and workspaces under
+  `factories/<id>/bench/`, so benchmark trials never show in the factory's task list or gate
+  inbox. See [`measure.md`](measure.md).
+
 ## Interventions
 
 - `cancelTask(store, task, { by, channel, reason })`: any unfinished task. A

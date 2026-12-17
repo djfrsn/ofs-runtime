@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ofs-runtime extension key (x-ofs)",
-  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate) or #/$defs/mcpServer (an mcpServers entry). Other tools ignore x- keys.",
+  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate), #/$defs/mcpServer (an mcpServers entry), #/$defs/scorer (a scorer's frontmatter) or #/$defs/benchmarkTask (a benchmark task file). Other tools ignore x- keys.",
   "$defs": {
     "nonEmptyString": {
       "type": "string",
@@ -166,6 +166,59 @@
             "maxVisits": { "$ref": "#/$defs/positiveInteger" }
           },
           "description": "Defaults for the stage settings maxAttempts and maxVisits."
+        }
+      }
+    },
+    "gateAnswer": {
+      "description": "A scripted answer: a string (the choice for a gate with x-ofs.answers, else the text), or { choice?, text? }.",
+      "oneOf": [
+        { "$ref": "#/$defs/nonEmptyString" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "choice": { "$ref": "#/$defs/nonEmptyString" },
+            "text": { "$ref": "#/$defs/nonEmptyString" }
+          }
+        }
+      ]
+    },
+    "benchmarkTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in a benchmark task file (benchmarks/<suite>/tasks/<task>.yaml).",
+      "properties": {
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/check" },
+          "description": "Commands the runtime runs in the trial workspace after the run. Their exit codes decide the outcome (pass when all exit 0). Without checks the outcome is judge-only."
+        },
+        "gateAnswers": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/gateAnswer" },
+          "description": "Scripted answers by gate name (or <stage>/<gate>). A gate that opens without one ends the trial as needs_human."
+        }
+      }
+    },
+    "scorer": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in a scorer's frontmatter.",
+      "properties": {
+        "validation": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "When the scorer counts as validated: its agreement with human labels (`ofs score agreement`) reaches both thresholds.",
+          "properties": {
+            "minSamples": { "$ref": "#/$defs/positiveInteger", "description": "Minimum number of labelled tasks (default 20)." },
+            "minAgreement": { "type": "number", "minimum": 0, "maximum": 1, "description": "Minimum share of tasks where the judge chose the human's label (default 0.8)." }
+          }
+        },
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many times the judge is asked again after an answer that is not one of the labels (default: the factory's maxAttempts)."
         }
       }
     }

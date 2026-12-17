@@ -144,7 +144,21 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `gate ${e.payload.gate} resumed`;
     case 'step.committed':
       return `step ${e.payload.step} committed (${e.payload.status})`;
+    case 'score.rejected':
+      return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: judge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
+    case 'score.recorded':
+      return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: ${e.payload.label} (${e.payload.score}, ${e.payload.passed ? 'pass' : 'fail'}${e.payload.validated ? '' : ', unvalidated'})`;
+    case 'score.failed':
+      return `score ${e.payload.scorer} on ${targetText(e.payload.target)} failed: ${e.payload.reason}`;
+    case 'bench.check.ran':
+      return `benchmark check ${e.payload.name}: ${e.payload.passed ? 'passed' : e.payload.timedOut ? 'timed out' : `failed (exit ${e.payload.exitCode ?? 'none'})`}`;
+    case 'bench.trial.ended':
+      return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
   }
+}
+
+function targetText(target: { kind: string; name?: string }): string {
+  return target.name !== undefined ? `${target.kind} ${target.name}` : target.kind;
 }
 
 function lastLine(text: string): string {

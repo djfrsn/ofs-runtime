@@ -1,0 +1,21 @@
+name: Fixture
+description: >-
+  Three small exercises on the fixture repository, comparing two implementer models.
+  Outcomes come from the code checks of each task; the correctness judge is a second,
+  unvalidated opinion.
+worker: implementer
+correctnessScorer:
+  model: claude-haiku-4-5
+configurations:
+  - name: haiku
+    workers:
+      - worker: implementer
+        model: claude-haiku-4-5
+  - name: sonnet
+    workers:
+      - worker: implementer
+        model: sonnet
+tasks:
+  - fix-median
+  - add-word-count
+  - extract-discount

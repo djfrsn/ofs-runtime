@@ -120,6 +120,23 @@ back.
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused a human answer (an unknown gate id has no task to log it on) |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
 
+### Measure (scorers and benchmarks)
+
+Written after a task's run, into that task's log. They never change the task's state:
+`rebuildTaskState` ignores them. See [`measure.md`](measure.md).
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `turn.completed` with `kind: judge` | as above (`sessionKey` is unique per judgement) | a judge turn returned. Envelope: `worker` is `scorer:<slug>` (or `scorer:correctness`), `runId` is `<task>/score` (or `<task>/judge` in a benchmark trial) |
+| `score.rejected` | `scorer` (name), `slug`, `target` (`{ kind: worker / stage / task, name? }`), `attempt`, `reason` | the judge gave no `ofs-result` block or a label the scorer does not define; it is asked again |
+| `score.recorded` | `scorer`, `slug`, `target`, `label`, `score`, `passingScore`, `passed`, `reason`, `validated`, `rubricDigest`, `attempts` | a verdict. `validated` is false until the scorer has an agreement record for this `rubricDigest` that meets its thresholds. The built-in benchmark judge uses slug `correctness` and digest `built-in` |
+| `score.failed` | `scorer`, `slug`, `target`, `attempts`, `reason` | no valid label within the bound |
+| `bench.check.ran` | `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, a blob) | a benchmark task's outcome check ran in the trial workspace (benchmark store only) |
+| `bench.trial.ended` | `runId`, `suite`, `configuration`, `task`, `trial`, `outcome`, `reason?` | a benchmark trial ended (benchmark store only) |
+
+Scripted gate answers of benchmark trials are ordinary `gate.answered` events with
+`by: benchmark-script` and `channel: benchmark`.
+
 ### Checkpoint
 
 | Type | Payload | When |

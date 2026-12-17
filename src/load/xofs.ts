@@ -42,6 +42,36 @@ export function checkGateXOfs(gate: JsonObject, file: string, gatePointer: strin
   return validateXOfsShape('gate', value, file, pointer(gatePointer, KEY));
 }
 
+/** Check names unique within one `x-ofs.checks` list (`at` points at the `x-ofs` value). */
+function duplicateCheckNames(value: JsonObject, file: string, at: string, where: string): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const seen = new Set<string>();
+  for (const [check, i] of indexedObjects(value.checks)) {
+    const name = check.name;
+    if (typeof name !== 'string') continue;
+    if (seen.has(name)) out.push(diag('x-ofs/duplicate-check-name', `check name ${JSON.stringify(name)} is used twice in this ${where}`, { file, pointer: pointer(at, 'checks', i, 'name') }));
+    seen.add(name);
+  }
+  return out;
+}
+
+/** `x-ofs` in a scorer's frontmatter (validation thresholds, judge re-asks). */
+export function checkScorerXOfs(data: JsonObject, file: string): Diagnostic[] {
+  const value = data[KEY];
+  if (value === undefined) return [];
+  return validateXOfsShape('scorer', value, file, pointer('', KEY));
+}
+
+/** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
+export function checkBenchmarkTaskXOfs(data: JsonObject, file: string): Diagnostic[] {
+  const value = data[KEY];
+  if (value === undefined) return [];
+  const at = pointer('', KEY);
+  const shape = validateXOfsShape('benchmarkTask', value, file, at);
+  if (shape.length > 0 || !isObject(value)) return shape;
+  return duplicateCheckNames(value, file, at, 'task');
+}
+
 export function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const value: Json | undefined = factory[KEY];
   if (value === undefined) return [];

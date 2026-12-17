@@ -58,7 +58,7 @@ export const CODES = {
   'schema/property-name': { section: '§5.3', by: 'schema', severity: 'error', summary: 'Invalid map key (for example a stage named `end` or containing `/`).' },
 
   // --- x-ofs semantics -------------------------------------------------------
-  'x-ofs/duplicate-check-name': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'Two `x-ofs.checks` entries of one stage share a name.' },
+  'x-ofs/duplicate-check-name': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'Two `x-ofs.checks` entries of one stage or benchmark task share a name.' },
   'x-ofs/invalid-output-schema': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document.' },
   'gate/openif-with-when': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A gate declares both `when` and `x-ofs.openIf`.', postExpansion: true },
 

@@ -1,7 +1,7 @@
 import type { Diagnostic } from '../model/types.js';
 import type { FactoryTree } from './loader.js';
 import { type DocumentKind, validateDocument } from './schemas.js';
-import { checkAllXOfs, checkMcpServersXOfs } from './xofs.js';
+import { checkAllXOfs, checkBenchmarkTaskXOfs, checkMcpServersXOfs, checkScorerXOfs } from './xofs.js';
 
 export interface SchemaCheckResult {
   diagnostics: Diagnostic[];
@@ -9,7 +9,7 @@ export interface SchemaCheckResult {
   invalidFiles: Set<string>;
 }
 
-/** Validates every parsed document of the tree, and every `x-ofs` value in factory.yaml. */
+/** Validates every parsed document of the tree, and every `x-ofs` value in factory.yaml, scorers and benchmark tasks. */
 export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   const diagnostics: Diagnostic[] = [];
   const invalidFiles = new Set<string>();
@@ -32,10 +32,16 @@ export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   for (const doc of Object.values(tree.automations)) run('automation', doc);
   for (const doc of Object.values(tree.runners)) run('runner', doc);
   for (const doc of Object.values(tree.webhooks)) run('webhook', doc);
-  for (const doc of Object.values(tree.scorers)) run('scorer', doc);
+  for (const doc of Object.values(tree.scorers)) {
+    run('scorer', doc);
+    diagnostics.push(...checkScorerXOfs(doc.data, doc.file));
+  }
   for (const suite of Object.values(tree.benchmarks)) {
     run('benchmark-suite', suite.suite);
-    for (const task of Object.values(suite.tasks)) run('benchmark-task', task);
+    for (const task of Object.values(suite.tasks)) {
+      run('benchmark-task', task);
+      diagnostics.push(...checkBenchmarkTaskXOfs(task.data, task.file));
+    }
   }
   return { diagnostics, invalidFiles };
 }

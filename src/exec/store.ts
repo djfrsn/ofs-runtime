@@ -84,6 +84,12 @@ export interface StoreOptions {
   busyTimeoutMs?: number;
   /** Environment that decides `$OFS_HOME`. Default `process.env`. */
   env?: NodeJS.ProcessEnv;
+  /**
+   * A separate area of the factory's state: its own database, blobs and workspaces under
+   * `factories/<id>/<area>/`. Benchmarks use `bench`, so trials never appear in the factory's
+   * task list or gate inbox. Lowercase letters, digits and `-`.
+   */
+  area?: string;
 }
 
 /** Texts up to this many bytes stay inline in events; longer ones go to a blob file. */
@@ -229,7 +235,8 @@ export class Store {
 
   /** Opens (and creates or migrates) the store of `factory` under `$OFS_HOME`. */
   static open(factory: FactoryIdentity, options: StoreOptions = {}): Store {
-    const paths = factoryPaths(factory, options.env);
+    const base = factoryPaths(factory, options.env);
+    const paths = options.area === undefined ? base : areaPaths(base, options.area);
     mkdirSync(paths.dir, { recursive: true });
     const db = new DatabaseSync(paths.stateDb, { timeout: options.busyTimeoutMs ?? 5000 });
     const store = new Store(paths, db, options.now ?? Date.now);
@@ -726,6 +733,15 @@ export class Store {
     }
     throw new Error(`could not allocate a unique ${prefix}- id`);
   }
+}
+
+/** The paths of a separate area of a factory's state (see `StoreOptions.area`). */
+export function areaPaths(paths: FactoryPaths, area: string): FactoryPaths {
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(area) || area === 'blobs' || area === 'workspaces') {
+    throw new Error(`invalid store area: ${JSON.stringify(area)}`);
+  }
+  const dir = join(paths.dir, area);
+  return { ...paths, dir, stateDb: join(dir, 'state.db'), workspaces: join(dir, 'workspaces') };
 }
 
 function taskFromRow(r: Row): TaskRecord {

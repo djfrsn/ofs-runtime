@@ -65,6 +65,12 @@ export class FactoryNotRunnableError extends Error {
 export class FactoryRuntime {
   private readonly listeners = new Set<(info: StepInfo) => void>();
   readonly executor: Executor;
+  /**
+   * Builds another agent driver with this factory's adapters and permission policy, on the given
+   * session table (scorers and benchmarks use their own, so they never touch the factory's
+   * sessions). The caller closes it. Set by the runtime.
+   */
+  createDriver?: (sessions: SessionTable) => AgentDriver;
 
   constructor(
     readonly entry: RegisteredFactory,
@@ -217,19 +223,23 @@ export class Runtime {
       env: this.env,
       ...(this.options.onHarnessEvent ? { onEvent: this.options.onHarnessEvent } : {}),
     };
-    const driver = this.options.driverFactory
-      ? this.options.driverFactory(context)
-      : new AcpAgentDriver({
-          adapters,
-          sessions: store.sessions,
-          policy: context.policy,
-          env: this.env,
-          ...(context.onEvent ? { onEvent: context.onEvent } : {}),
-        });
+    const createDriver = (sessions: SessionTable): AgentDriver =>
+      this.options.driverFactory
+        ? this.options.driverFactory({ ...context, sessions })
+        : new AcpAgentDriver({
+            adapters,
+            sessions,
+            policy: context.policy,
+            env: this.env,
+            ...(context.onEvent ? { onEvent: context.onEvent } : {}),
+          });
+    const driver = createDriver(store.sessions);
     const workspaces = new GitWorktreeWorkspaces({ checkoutFor: (repo) => findCheckout(this.config(), repo) });
-    return new FactoryRuntime(entry, effective, store, driver, warnings, workspaces, {
+    const prepared = new FactoryRuntime(entry, effective, store, driver, warnings, workspaces, {
       ...(this.options.leaseTtlMs !== undefined ? { leaseTtlMs: this.options.leaseTtlMs } : {}),
     });
+    prepared.createDriver = createDriver;
+    return prepared;
   }
 }
 

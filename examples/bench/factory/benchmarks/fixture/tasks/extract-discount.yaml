@@ -1,0 +1,21 @@
+title: Extract the shared discount logic
+prompt: >-
+  In tasks/extract-discount/cart.mjs, `bookTotal` and `toolTotal` repeat the same
+  discount arithmetic. Extract it into an exported function
+  `applyDiscount(amountInCents, percentOff)` and use it in both totals. The behaviour
+  must not change; the tests in tasks/extract-discount/cart.test.mjs must keep passing.
+successCriteria: >-
+  `applyDiscount` is exported and used by both totals, the rounding and the floor at
+  zero are unchanged, and the existing tests pass unchanged.
+tags: [refactor]
+startingRepoRefs:
+  - github.com:example/ofs-bench-fixture@34f9cbc0f4a323378882c3088a6914ff9acc0fe2
+x-ofs:
+  checks:
+    - name: tests
+      run: node --test tasks/extract-discount/cart.test.mjs
+      timeoutSeconds: 120
+    - name: applyDiscount-exported
+      run: |-
+        node --input-type=module -e "import * as m from './tasks/extract-discount/cart.mjs'; if (typeof m.applyDiscount !== 'function' || m.applyDiscount(1000, 10) !== 900 || m.applyDiscount(100, 150) !== 0) process.exit(1)"
+      timeoutSeconds: 60

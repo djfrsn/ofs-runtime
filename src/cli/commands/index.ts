@@ -1,5 +1,7 @@
 import type { CliCommand } from '../context.js';
+import { benchCommand } from './bench.js';
 import { resolveCommand } from './resolve.js';
+import { scoreCommand } from './score.js';
 import { validateCommand } from './validate.js';
 import { registerCommand } from './register.js';
 import { unregisterCommand } from './unregister.js';
@@ -38,4 +40,6 @@ export const commands: readonly CliCommand[] = [
   retryCommand,
   resumeCommand,
   mcpCommand,
+  scoreCommand,
+  benchCommand,
 ];

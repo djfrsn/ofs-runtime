@@ -1,0 +1,31 @@
+schemaVersion: "0.2.0"
+name: bench-fixture-factory
+description: >-
+  A small factory for comparing agent configurations on the benchmark fixture
+  repository (see examples/bench/make-repo.mjs).
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: ofs-bench-fixture
+
+workerDefaults:
+  model: claude-haiku-4-5
+
+scorerDefaults:
+  model: claude-haiku-4-5
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      outputs: A one-paragraph summary of the change and the test command that was run.
+      prompt: >-
+        Make the change the request asks for. Keep the change inside the folder the
+        request names, run that folder's tests, and report what you changed.
+      to: end

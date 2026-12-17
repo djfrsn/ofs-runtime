@@ -1,0 +1,235 @@
+# Measure
+
+`src/measure` scores finished tasks with the factory's scorers and runs benchmark suites
+that compare configurations. The contract is SPEC §4 (the scorer chain), §5.7 and §5.8;
+this page describes what the runtime does with it. Every choice the spec leaves open is
+marked **Choice**.
+
+| File | What it does |
+| --- | --- |
+| `scorers.ts` | The effective scorer (`scorerDefaults` -> scorer), the rubric digest, sampling, the judge worker |
+| `judge.ts` | The judge turn loop (label validation, bounded re-asks) and its events |
+| `evidence.ts` | What a judge reads: the turns, outputs, checks and gate answers of the target |
+| `score.ts` | `scoreTask` |
+| `agreement.ts` | Human-label agreement, Cohen's kappa, the validation status |
+| `suite.ts` | Suites, tasks, configurations, the worker-target blueprint |
+| `trial-workspace.ts` | A detached git worktree per trial at the pinned commit |
+| `trial.ts`, `benchmarks.ts` | One trial; `runBenchmark` |
+| `report.ts` | The report (JSON and Markdown) |
+| `paths.ts` | Where measurements live |
+| `deps.ts` | `MeasureDeps`, the seam between the CLI commands and the runtime assembly |
+
+## Scorers
+
+### The effective scorer
+
+The chain is `factory.yaml` `scorerDefaults` -> `scorers/<slug>/scorer.md`. An omitted field
+inherits; `null` on `model` or `runner` inherits; `secrets` and `mcpServers` replace the
+inherited value. A scorer never inherits `model` from `workerDefaults`: with no `model` on the
+scorer and none in `scorerDefaults`, scoring reports `no-model` and judges nothing.
+
+The judge runs on a synthetic worker `scorer:<slug>` whose harness is the scorer's `model` on
+the default harness type (`claude-code` unless the runtime assembly says otherwise), with the
+scorer's `secrets` and `mcpServers`. Its system prompt is fixed: it classifies evidence with
+one label and must not change anything.
+
+`x-ofs` on a scorer (validated by the loader):
+
+```yaml
+x-ofs:
+  validation:
+    minSamples: 20       # default 20
+    minAgreement: 0.8    # default 0.8
+  maxAttempts: 2         # re-asks after an invalid label (default: the factory's maxAttempts, 3)
+```
+
+### Scoring a task
+
+`scoreTask({ factory, store, taskId, driver, scorer?, ignoreSampling?, force? })`, or
+`ofs score <task> [--scorer <name>]`.
+
+- Only a task that has **completed or failed** is scored (**Choice:** a failed task can be
+  judged too; a queued, running or waiting task cannot).
+- Targets: one score per target the task touched. `workers: [a, b]` gives a score for each
+  listed worker that had a turn in the task; `stages: [s]` for each listed stage the task
+  entered (a nested scope stage includes the stages inside it); `scopeMode: task` one score
+  for the whole task. A scorer whose targets the task never touched gives no result.
+- Evidence comes from the task's event log and transcript: the target's turns (the runtime's
+  prompt and the agent's reply, long texts cut in the middle), accepted and rejected outputs,
+  check results with output, gate questions and human answers, and the task's status. Never
+  environment values (the runtime does not log them), never earlier scores or judge turns.
+- The judge gets the rubric (the scorer's Markdown body), the labels with their scores and
+  descriptions, the evidence, and must end with
+  ````text
+  ```ofs-result
+  { "label": "<one of the labels>", "reason": "..." }
+  ```
+  ````
+  A missing block or a label the scorer does not define is rejected (`score.rejected`) and the
+  judge is asked again in the same conversation, at most `maxAttempts` more times; then
+  `score.failed` and no score.
+- The judge works in an empty scratch directory (it is a tool-using agent; it never gets a
+  workspace it could change) and in a new conversation key per judgement, so a re-score never
+  sees an earlier verdict.
+- The label's score decides pass (`score >= passingScore`). The result is `score.recorded` in
+  the task's log, with the rubric digest and `validated`.
+- A target already scored under the current rubric is not judged again (`already-scored`)
+  unless `force`.
+
+**Sampling.** A task is sampled when a hash of the scorer slug and the task id falls below
+`samplingRate` percent, so a re-run samples the same tasks, and `0` samples none.
+**Choice:** sampling applies to automatic scoring (no scorer named). Naming a scorer
+(`--scorer`) is an explicit request and scores regardless; `--ignore-sampling` scores every
+scorer regardless.
+
+### Unvalidated until validated
+
+An LLM judge is a measurement only after it agrees with human labels. Until then every score
+carries `validated: false`, and every report prints "unvalidated" next to it.
+
+To validate a scorer:
+
+1. Score at least `minSamples` tasks with it.
+2. Label the same tasks yourself, in a YAML or JSON file mapping task ids to labels. When a
+   task has several scores of the scorer (several workers or stages), use `<task>/<target>`:
+
+   ```yaml
+   t-k3m9qa: solid
+   t-p7wd2c: wrong
+   t-x4hn8s/implementer: unverified
+   ```
+
+3. Run `ofs score agreement <scorer> --labels <file>`.
+
+The command compares your labels with the judge's latest labels **made under the current
+rubric**, and stores `n`, the agreement rate, Cohen's kappa (null when undefined: no pairs,
+or chance agreement of 1), the thresholds, the pairs and the unmatched keys in
+`$OFS_HOME/factories/<id>/scorers/<slug>/agreement.json`. The scorer is validated when
+`n >= minSamples` and `agreement >= minAgreement`. A label the scorer does not define is an
+error. Kappa is reported, not used as a threshold.
+
+The rubric digest is the sha256 of the Markdown body and the labels (value, score,
+description). Editing either invalidates the record (the status says so) and old judge
+labels no longer count: score again and label again.
+
+## Benchmarks
+
+`runBenchmark({ factory, suite, store, driverFor, judgeDriver?, checkouts, configurations?, tasks?, trials? })`,
+or `ofs bench <suite> [--configuration <name>...] [--task <slug>...] [--trials N] [--json] [--out <file.md>]`.
+
+For each configuration (one implicit `default` configuration when the suite declares none) x
+each task x N trials (default 1), in order:
+
+1. **Workspace.** From `startingRepoRefs`: a detached git worktree at the pinned 40-hex
+   commit, made from the local checkout the machine config maps for `owner/name`. Several refs
+   give one worktree per repository in a folder named after it; no refs give an empty
+   directory. An unmapped repository, a checkout that is not a git repository, or a commit
+   that is not in the checkout makes that trial an `error` that did not run; the run goes on.
+   The worktree is removed (`git worktree remove --force`) after the trial unless
+   `--keep-workspaces`.
+2. **Configuration.** A copy of the effective factory with the configuration's per-worker
+   overrides, by the rules of the worker cascade: `model: <id>` selects `<id>` on the default
+   harness type and replaces the harness; `harness` overrides the inherited harness field by
+   field.
+3. **Run.** The target decides what runs:
+   - `worker`: the task prompt is the request of a one-stage blueprint (stage `benchmark`)
+     staffed by that worker: one stage turn with the usual result protocol and re-ask bound.
+   - `stage`: a task created at that stage (`entryStage`) with the task prompt as the request.
+     Its checks, output schema and gates apply; the task completes when the stage is done
+     (after its checks and gates, before its edges; executor option `stopAfterStage`). A scope
+     stage runs its whole nested scope.
+   - `scopeMode: task`: the whole blueprint.
+
+   A benchmark cannot wait for a human. A gate that opens is answered from the task's
+   `x-ofs.gateAnswers` (by gate name, or `<stage>/<gate>`), through `answerGate` as
+   `benchmark-script` on channel `benchmark` (a `gate.answered` event like any other). A
+   string answer is the choice when the gate declares `x-ofs.answers`, else the text. A gate
+   with no scripted answer ends the trial as `needs_human` and the trial's task is cancelled.
+4. **Outcome, in code.** The task's `x-ofs.checks` run in the trial workspace after the run
+   (also after a run that failed, since the workspace is what counts). All exit 0: `pass`;
+   any other: `fail`. Without checks the outcome is `judge-only`. What the agent claims
+   counts for nothing.
+5. **Judge, separately.** The built-in correctness judge (labels `pass` / `fail`) reads the
+   task, its `successCriteria`, the check results, the diff against the starting commit, the
+   returned result and the agent's last reply. Its model is the suite's
+   `correctnessScorer.model`, else `scorerDefaults.model`; without one, or without a judge
+   driver, the verdict is "not run". It never changes the outcome and is always unvalidated.
+
+Each trial records: outcome and reason, check results, judge verdict, duration of the agent
+run, agent turns, tokens and cost where the adapter reports them (judge usage is kept apart),
+starting and final commits and whether the tree changed, scripted gate answers, errors.
+
+`x-ofs` on a benchmark task (validated by the loader):
+
+```yaml
+x-ofs:
+  checks:
+    - name: tests
+      run: node --test tasks/fix-median/median.test.mjs
+      timeoutSeconds: 120
+  gateAnswers:
+    plan_approval: approve          # a choice (the gate has x-ofs.answers)
+    review/risky_change:            # <stage>/<gate>
+      text: Proceed; the migration is reversible.
+```
+
+### Isolation
+
+**Choice:** trials are tasks in a separate store area, `$OFS_HOME/factories/<id>/bench/`
+(its own `state.db`, blobs and workspaces; `Store.open(factory, { area: 'bench' })`). They
+never appear in the factory's task list or gate inbox. Their logs hold the usual events plus
+`bench.check.ran`, the judge's `score.*` events and `bench.trial.ended`.
+
+### The report
+
+Written to `$OFS_HOME/factories/<id>/bench/runs/<run-id>/report.json` and `report.md`, and
+printed. `ofs bench report <run-id>` prints it again.
+
+- Per configuration: the code pass rate (`pass / (pass + fail)`, with the denominator; trials
+  without code checks are left out), the judge pass rate (marked unvalidated), the mean
+  duration of the runs, tokens in / out and cost (summed over the trials that reported them;
+  "not reported" otherwise; "(k of n trials)" when only some did), and the other outcomes.
+- Per task: one row per configuration and trial with outcome, checks, judge verdict,
+  duration, tokens and cost.
+- Anything that did not run says so with the reason: `not run (filtered: ...)` for filtered
+  configurations or tasks, `error, not run (...)` for setup errors.
+- The judge's own usage is one line under the tables, never in the configuration figures.
+
+## The fixture
+
+`examples/bench/make-repo.mjs <dir>` (Node 24 and git, no dependencies) creates a small git
+repository with a fixed author, committer, dates and time zone, and without the machine's git
+configuration, so its commits have the same SHAs everywhere. One commit per exercise:
+
+| Task | Starts with | Outcome checks |
+| --- | --- | --- |
+| `fix-median` | a bug: `median` of an even-length list; a failing `node --test` test | the test file, plus hidden cases run inline |
+| `add-word-count` | a test for a `countWords` function that does not exist | the test file, plus hidden cases |
+| `extract-discount` | duplicated discount arithmetic; passing tests | the test file, plus a check that `applyDiscount` is exported and correct |
+
+The hidden cases mean an agent cannot pass by editing the test file. `examples/bench/factory/`
+is a factory (foreman and `implementer`) with the suite `fixture`: target worker
+`implementer`, configurations `haiku` (`claude-haiku-4-5`) and `sonnet` (the Claude adapter's
+`sonnet` alias), tasks pinned to the fixture's SHAs under `example/ofs-bench-fixture`,
+and a scorer `change-quality`. To run it, create the repository, map `example/ofs-bench-fixture`
+to it in the machine config's repository -> checkout map, and run the suite:
+
+```sh
+node examples/bench/make-repo.mjs ~/bench/ofs-bench-fixture
+ofs bench fixture --factory examples/bench/factory
+```
+
+Model ids differ between accounts and change over time. If a configuration's model is not
+available, the trial is reported as an error with the adapter's message, and the other
+configurations still run; edit the suite's `configurations` to models your agent offers.
+
+`test/measure/fixture.test.ts` checks that the script reproduces the pinned SHAs.
+
+## CLI wiring
+
+`src/cli/commands/score.ts` and `bench.ts` depend only on the `MeasureDeps` interface
+(`src/measure/deps.ts`). `src/runtime/measure.ts` implements it from the machine config and the
+registry: the factory is chosen as every other command chooses it, the repository -> checkout
+map comes from `config.yaml`, and judges and trials get their own agent drivers with the
+factory's adapters and permission policy. Tests pass their own `MeasureDeps` to
+`createScoreCommand(deps)` and `createBenchCommand(deps)`.

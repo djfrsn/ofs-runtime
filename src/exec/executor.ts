@@ -56,6 +56,11 @@ export interface ExecutorOptions {
   onStep?: (info: StepInfo) => void;
   /** Extra environment for check and `openIf` commands (never logged). */
   env?: NodeJS.ProcessEnv;
+  /**
+   * Complete the task as soon as this stage is done (after its checks and gates, before its
+   * edges are followed). Used by benchmarks that target one stage. The result holds that stage's outputs.
+   */
+  stopAfterStage?: string;
 }
 
 export interface RunOutcome {
@@ -123,6 +128,7 @@ export class Executor {
   private readonly leaseTtlMs: number;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
+  private readonly stopAfterStage: string | undefined;
   private readonly runnerId = randomUUID();
   private readonly validators = new Map<string, ValidateFunction>();
   private readonly ajv = new Ajv({ allErrors: true, strict: false });
@@ -138,6 +144,7 @@ export class Executor {
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.onStep = options.onStep;
     this.env = options.env;
+    this.stopAfterStage = options.stopAfterStage;
   }
 
   // -------------------------------------------------------------------------
@@ -362,6 +369,7 @@ export class Executor {
   }
 
   private async stepEdges(rs: RunState, pos: Position, phase: EdgesPhase): Promise<Commit> {
+    if (this.stopAfterStage !== undefined && phase.from === this.stopAfterStage) return this.stopAfter(pos, phase.from);
     const frame = top(pos);
     const scope = this.graph.scope(frame.scope);
     const from = phase.from !== undefined ? this.graph.stage(phase.from) : undefined;
@@ -455,6 +463,17 @@ export class Executor {
     );
     next.phase = this.normalizeGates(wrapper, { kind: 'gates', stage: wrapper.name, visit, index: 0, skip: [], attempt: 1 });
     return withTurn({ step: 'scope.left', position: next, events });
+  }
+
+  /** `stopAfterStage`: the stage is done; the task completes with its outputs. */
+  private stopAfter(pos: Position, stage: string): Commit {
+    const result: Json = { stages: { [stage]: top(pos).results[stage]?.outputs ?? null }, endedAt: stage };
+    return {
+      step: 'task.completed',
+      position: { stack: pos.stack, phase: { kind: 'done' } },
+      status: 'completed',
+      events: [newEvent('task.completed', { result }, this.scopeContext(pos))],
+    };
   }
 
   private scopeResult(frame: Frame, endedAt: string | undefined): Json {

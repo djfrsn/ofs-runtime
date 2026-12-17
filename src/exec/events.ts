@@ -35,6 +35,24 @@ export interface Usage {
   costUsd?: number;
 }
 
+/** What a score is about: one worker's turns, one stage, or the whole task. */
+export interface ScoreTarget {
+  kind: 'worker' | 'stage' | 'task';
+  /** The worker id or stage name; absent for `task`. */
+  name?: string;
+}
+
+/** One code check of a benchmark task (`x-ofs.checks` on the task), run after the trial. */
+export interface BenchCheckPayload {
+  name: string;
+  command: string;
+  passed: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  output: TextRef;
+}
+
 export interface PayloadMap {
   // --- task lifecycle ------------------------------------------------------
   'task.created': { request: string; entryStage?: string; position: Position };
@@ -140,6 +158,39 @@ export interface PayloadMap {
     reason: string;
   };
   'gate.resumed': { gateId: string; gate: string; mode: 'requested' | 'completion' };
+  // --- measure: scorers and benchmarks (written after a task's run; never change task state) ---
+  /** The judge answered with a label the scorer does not define, or no valid result; it is asked again. */
+  'score.rejected': { scorer: string; slug: string; target: ScoreTarget; attempt: number; reason: string };
+  /** A scorer's verdict. `validated` is false until the scorer has a passing agreement record for this rubric. */
+  'score.recorded': {
+    scorer: string;
+    slug: string;
+    target: ScoreTarget;
+    label: string;
+    score: number;
+    passingScore: number;
+    passed: boolean;
+    reason: string;
+    validated: boolean;
+    /** sha256 of the rubric (Markdown body) and the labels. */
+    rubricDigest: string;
+    /** Judge turns it took (1 + re-asks). */
+    attempts: number;
+  };
+  /** The judge gave no valid label within the bound; no score. */
+  'score.failed': { scorer: string; slug: string; target: ScoreTarget; attempts: number; reason: string };
+  /** A benchmark task's code check (outcome), run in the trial workspace after the run. */
+  'bench.check.ran': BenchCheckPayload;
+  /** The end of a benchmark trial (only in the benchmark store). */
+  'bench.trial.ended': {
+    runId: string;
+    suite: string;
+    configuration: string;
+    task: string;
+    trial: number;
+    outcome: string;
+    reason?: string;
+  };
   // --- checkpoint ----------------------------------------------------------------
   /** Closes every executor step: the task's status and position after the step. */
   'step.committed': { step: string; status: TaskStatusValue; position: Position };

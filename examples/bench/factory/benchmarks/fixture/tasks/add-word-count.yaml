@@ -1,0 +1,20 @@
+title: Add a word counter
+prompt: >-
+  The tests in tasks/add-word-count/text.test.mjs expect a `countWords` function that
+  tasks/add-word-count/text.mjs does not have yet. Add it so the tests pass. Keep
+  `capitalize` as it is.
+successCriteria: >-
+  `countWords` is exported from text.mjs, counts words separated by any run of
+  whitespace, returns 0 for blank text, and the existing tests pass unchanged.
+tags: [feature]
+startingRepoRefs:
+  - github.com:example/ofs-bench-fixture@1fcb6ba12e6ab91d3709388d6c2c7792a6117e57
+x-ofs:
+  checks:
+    - name: tests
+      run: node --test tasks/add-word-count/text.test.mjs
+      timeoutSeconds: 120
+    - name: hidden-cases
+      run: |-
+        node --input-type=module -e "import { countWords } from './tasks/add-word-count/text.mjs'; if (countWords('a b\tc') !== 3 || countWords('') !== 0) process.exit(1)"
+      timeoutSeconds: 60
