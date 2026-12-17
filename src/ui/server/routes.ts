@@ -9,6 +9,7 @@ import { routes as overviewRoutes } from './api/overview.js';
 import { routes as tasksRoutes } from './api/tasks.js';
 import { routes as taskRoutes } from './api/task.js';
 import { routes as blobRoutes } from './api/blobs.js';
+import { routes as inboxRoutes } from './api/inbox.js';
 
 export interface RouteRequest {
   ctx: UiContext;
@@ -26,7 +27,7 @@ export interface Route {
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes];
+export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes];
 
 export function matchRoute(path: string): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {

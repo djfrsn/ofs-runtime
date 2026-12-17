@@ -22,7 +22,8 @@ const EVENT_ID = /^e-[a-z0-9]{4,32}$/;
 const TEXT_PATH = /^payload(\.[A-Za-z0-9_-]{1,64}){1,6}$/;
 export const MAX_EVENTS_PAGE = 1000;
 
-function locate(ctx: UiContext, taskId: string) {
+/** The factory, store and record of a task id from a URL: 400 when it is not an id, 404 when unknown. */
+export function findTask(ctx: UiContext, taskId: string) {
   if (!TASK_ID.test(taskId)) throw new HttpError(400, 'not a task id');
   try {
     return locateTask(ctx.home, taskId);
@@ -33,7 +34,7 @@ function locate(ctx: UiContext, taskId: string) {
 }
 
 export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
-  const { entry, store, task } = locate(ctx, taskId);
+  const { entry, store, task } = findTask(ctx, taskId);
   const detail = getTask(ctx.home, taskId, { transcriptCost: false });
   const facts = ctx.index(entry).task(taskId);
   const now = ctx.now();
@@ -62,7 +63,7 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
 }
 
 export function eventsPage(ctx: UiContext, taskId: string, url: URL): EventsPageResponse {
-  locate(ctx, taskId);
+  findTask(ctx, taskId);
   const after = intParam(url, 'after', 0);
   const limit = Math.max(1, intParam(url, 'limit', 500, MAX_EVENTS_PAGE));
   const { rows, total } = readTaskEventsPage(ctx.home, taskId, { afterSeq: after, limit });
@@ -72,7 +73,7 @@ export function eventsPage(ctx: UiContext, taskId: string, url: URL): EventsPage
 }
 
 function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
-  const { entry, store } = locate(ctx, taskId);
+  const { entry, store } = findTask(ctx, taskId);
   if (!EVENT_ID.test(eventId)) throw new HttpError(400, 'not an event id');
   const row = store.rawEvent(eventId);
   if (!row || row.taskId !== taskId) throw new HttpError(404, 'no such event in this task');

@@ -50,7 +50,7 @@ describe('response times', () => {
     expect(bulk?.counts.queued).toBe(501);
 
     const list = await timed(() => json<TasksResponse>(port, '/api/tasks'));
-    expect(list.value.tasks.length).toBe(512);
+    expect(list.value.tasks.length).toBe(513);
     const listBytes = JSON.stringify(list.value).length;
 
     const header = await timed(() => json<TaskResponse>(port, `/api/task/${big}`));

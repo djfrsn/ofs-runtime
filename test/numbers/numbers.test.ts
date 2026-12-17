@@ -124,7 +124,7 @@ describe('numbers: exact values on the fixture home', () => {
         .listTasks()
         .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status as string);
     expect(countByStatus(statuses('storefront'))).toEqual({ queued: 1, running: 1, waiting_gate: 1, completed: 3, failed: 1, cancelled: 1 });
-    expect(countByStatus(statuses('docs-site'))).toEqual({ queued: 0, running: 0, waiting_gate: 1, completed: 2, failed: 0, cancelled: 0 });
+    expect(countByStatus(statuses('docs-site'))).toEqual({ queued: 0, running: 0, waiting_gate: 2, completed: 2, failed: 0, cancelled: 0 });
   });
 
   it('cost per task, with the turns that reported none', () => {
@@ -145,8 +145,8 @@ describe('numbers: exact values on the fixture home', () => {
     const docs = turnCosts(eventsOf('docs-site'));
     expect(costOf(shop, today)).toEqual({ usd: 0.096, reported: 3, notReported: 0, inputTokens: 10000, outputTokens: 1110 });
     expect(costOf(shop, week)).toEqual({ usd: 0.7917, reported: 20, notReported: 7, inputTokens: 78600, outputTokens: 8080 });
-    expect(costOf(docs, today)).toEqual({ usd: 0.0395, reported: 3, notReported: 0, inputTokens: 4200, outputTokens: 500 });
-    expect(costOf(docs, week)).toEqual({ usd: 0.2713, reported: 11, notReported: 2, inputTokens: 27400, outputTokens: 2840 });
+    expect(costOf(docs, today)).toEqual({ usd: 0.1293, reported: 5, notReported: 0, inputTokens: 11800, outputTokens: 1490 });
+    expect(costOf(docs, week)).toEqual({ usd: 0.3611, reported: 13, notReported: 2, inputTokens: 35000, outputTokens: 3830 });
   });
 
   it('rework per task and time in the current state', () => {

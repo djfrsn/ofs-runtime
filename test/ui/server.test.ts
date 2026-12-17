@@ -39,12 +39,12 @@ describe('routes', () => {
   it('overview: the gates that need a person (oldest first), failed tasks, factory cards, slots', async () => {
     const o = await json<OverviewResponse>(port, '/api/overview');
     expect(o.now).toBe('2026-03-08T15:00:00.000Z');
-    expect(o.gates.map((g) => g.id)).toEqual([gates().waitingShip, gates().docsWaitingPlan]);
+    expect(o.gates.map((g) => g.id)).toEqual([gates().waitingShip, gates().proofWaitingPublish, gates().docsWaitingPlan]);
     expect(o.gates[0]?.answerCommands).toEqual([`ofs answer ${gates().waitingShip} approve`, `ofs answer ${gates().waitingShip} reject`]);
     expect(o.failed.map((f) => f.id)).toEqual([tasks().failed]);
     expect(o.factories.map((f) => [f.name, f.counts, f.openGates, f.repositories])).toEqual([
       ['storefront', { queued: 1, running: 1, waiting_gate: 1, completed: 3, failed: 1, cancelled: 1 }, 1, ['example-org/storefront']],
-      ['docs-site', { queued: 0, running: 0, waiting_gate: 1, completed: 2, failed: 0, cancelled: 0 }, 1, ['example-org/docs']],
+      ['docs-site', { queued: 0, running: 0, waiting_gate: 2, completed: 2, failed: 0, cancelled: 0 }, 2, ['example-org/docs']],
     ]);
     expect(o.factories[0]?.cost.today).toEqual({ usd: 0.096, reported: 3, notReported: 0, inputTokens: 10000, outputTokens: 1110 });
     expect(o.machine).toEqual({ slotsUsed: 0, limit: 2, runtimeAlive: false });
@@ -54,7 +54,7 @@ describe('routes', () => {
 
   it('tasks: every task with its row numbers; filters by factory and status; bad filters are refused', async () => {
     const all = await json<TasksResponse>(port, '/api/tasks');
-    expect(all.tasks).toHaveLength(11);
+    expect(all.tasks).toHaveLength(12);
     const kickback = all.tasks.find((t) => t.id === tasks().kickback);
     expect(kickback).toMatchObject({ status: 'completed', rework: 2, title: 'Show the delivery estimate on the cart page' });
     const queued = all.tasks.find((t) => t.id === tasks().queued);
@@ -64,7 +64,7 @@ describe('routes', () => {
     const failed = await json<TasksResponse>(port, '/api/tasks?status=failed');
     expect(failed.tasks.map((t) => t.id)).toEqual([tasks().failed]);
     const docs = await json<TasksResponse>(port, `/api/tasks?factory=${fixture.manifest.factories.docs.id}`);
-    expect(docs.tasks).toHaveLength(3);
+    expect(docs.tasks).toHaveLength(4);
     expect((await http(port, '/api/tasks?status=nonsense')).status).toBe(400);
     expect((await http(port, '/api/tasks?factory=nope-00000000')).status).toBe(404);
   });

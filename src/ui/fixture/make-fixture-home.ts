@@ -14,8 +14,9 @@
  * completed, failed, cancelled); open gates; a kickback; a failed check; a denied permission; a
  * retry; a cancel; a turn with no reported cost; scores of a validated and an unvalidated scorer;
  * a benchmark run; an event of an unknown type and one with a newer `schemaVersion`; a reply
- * holding markup; a proof plan with evidence and a review assignment. `--large` adds a third
- * factory with 500 tasks and one task with 5,000 events.
+ * holding markup; a proof plan with evidence and a review assignment; a task waiting at a gate
+ * with an approved proof plan, so it has an evidence sheet. `--large` adds a third factory with
+ * 500 tasks and one task with 5,000 events.
  *
  * Human actions go through `runtime/human.ts`, as a non-interactive operator does
  * (`interactive: false`), so the log carries what such an operator leaves. This module is not
@@ -163,7 +164,15 @@ function docsFactory(dir: string): string {
             gates: { 'approve-plan': { prompt: 'Approve the proof plan?', outputs: 'approve or revise', 'x-ofs': { answers: ['approve', 'revise'] } } },
             to: 'implement',
           },
-          implement: { worker: 'implementer', prompt: 'Make the change.', outputs: 'A summary.', 'x-ofs': { evidence: 'collect', maxAttempts: 1 }, to: 'review' },
+          implement: {
+            worker: 'implementer',
+            prompt: 'Make the change.',
+            outputs: 'A summary.',
+            'x-ofs': { evidence: 'collect', maxAttempts: 1 },
+            // A gate after the evidence is collected: its task has an evidence sheet to read.
+            gates: { publish: { prompt: 'Publish this documentation change?', outputs: 'publish or revise', 'x-ofs': { answers: ['publish', 'revise'] } } },
+            to: 'review',
+          },
           review: {
             worker: 'reviewer',
             prompt: 'Check that the page reads well.',
@@ -439,9 +448,11 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
     clock.at(-1, 9);
     tasks.proof = await start('docs-site', 'Document the API rate limits');
     gates.proofPlan = await answer(tasks.proof, 'approve');
+    gates.proofPublish = await answer(tasks.proof, 'publish');
     clock.at(-1, 13);
     tasks.proofSecond = await start('docs-site', 'Explain how rate limits reset');
     gates.proofSecondPlan = await answer(tasks.proofSecond, 'approve');
+    gates.proofSecondPublish = await answer(tasks.proofSecond, 'publish');
 
     // Today: a gate left open whose reply holds markup, and a second open gate in docs-site.
     clock.at(0, 8, 15);
@@ -456,6 +467,14 @@ export async function makeFixtureHome(dir: string, options: FixtureOptions = {})
     );
     await continueTask(runtime, tasks.waiting);
     gates.waitingShip = openGateOf(tasks.waiting);
+
+    // Today: a docs task whose proof plan a person approved, left at the publish gate. Its
+    // evidence sheet is what the inbox shows in a frame.
+    clock.at(0, 9);
+    tasks.proofWaiting = await start('docs-site', 'Document the webhook retry limits');
+    gates.proofWaitingPlan = await answer(tasks.proofWaiting, 'approve');
+    gates.proofWaitingPublish = openGateOf(tasks.proofWaiting);
+
     clock.at(0, 10);
     tasks.docsWaiting = await start('docs-site', 'Fix the broken links in the API guide');
     gates.docsWaitingPlan = openGateOf(tasks.docsWaiting);

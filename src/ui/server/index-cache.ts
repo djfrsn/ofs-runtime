@@ -3,12 +3,17 @@
  * the events appended since the last read (the log is append-only, so nothing read changes).
  */
 import type { Store } from '../../exec/store.js';
-import { emptyFacts, FACT_EVENT_TYPES, foldTaskFacts, type NumbersEvent, type TaskFacts, type TurnCost } from '../../numbers/index.js';
+import { emptyFacts, FACT_EVENT_TYPES, foldGateAnswer, foldTaskFacts, GATE_ANSWER_EVENT_TYPES, type GateAnswerFact, type NumbersEvent, type TaskFacts, type TurnCost } from '../../numbers/index.js';
+
+/** Every event type the index folds (the numbers of each task, and who answered each gate). */
+const INDEX_EVENT_TYPES: readonly string[] = [...FACT_EVENT_TYPES, ...GATE_ANSWER_EVENT_TYPES];
 
 export class FactoryIndex {
   private lastSeq = 0;
   readonly facts = new Map<string, TaskFacts>();
   readonly turns: TurnCost[] = [];
+  /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
+  readonly gateAnswers = new Map<string, GateAnswerFact>();
 
   constructor(private readonly store: Store) {}
 
@@ -16,7 +21,7 @@ export class FactoryIndex {
   refresh(): number {
     const max = this.store.maxSeq();
     if (max <= this.lastSeq) return this.lastSeq;
-    for (const row of this.store.rawEvents({ afterSeq: this.lastSeq, types: FACT_EVENT_TYPES })) {
+    for (const row of this.store.rawEvents({ afterSeq: this.lastSeq, types: INDEX_EVENT_TYPES })) {
       if (row.seq > max) break;
       let event: NumbersEvent;
       try {
@@ -25,6 +30,10 @@ export class FactoryIndex {
         continue;
       }
       if (typeof event !== 'object' || event === null || typeof event.time !== 'string') continue;
+      if (row.type === 'gate.answered') {
+        foldGateAnswer(this.gateAnswers, { ...event, taskId: event.taskId ?? row.taskId });
+        continue;
+      }
       let facts = this.facts.get(row.taskId);
       if (!facts) {
         facts = emptyFacts(row.taskId);

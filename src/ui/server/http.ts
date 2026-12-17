@@ -6,11 +6,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 /**
  * Sent on every response. The page loads only its own scripts and styles (no inline script or
- * style), connects only to its own origin, and cannot be framed.
+ * style), connects only to its own origin, frames only its own documents (the evidence sheet),
+ * and cannot be framed itself.
  */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Content-Security-Policy':
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
@@ -18,6 +19,15 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Frame-Options': 'DENY',
   'Cache-Control': 'no-store',
 };
+
+/**
+ * The policy of the evidence sheet (`src/proof/sheet.ts`), which is HTML of its own served into a
+ * frame of the page. It allows the sheet's inline style and the images and videos it inlines as
+ * `data:` URIs, and nothing else: no script, nothing loaded over the network, and framing only by
+ * this server's own page.
+ */
+export const SHEET_CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
 export function allowedHosts(port: number): Set<string> {
@@ -55,6 +65,21 @@ export function sendText(res: ServerResponse, status: number, text: string | Buf
 
 export function sendBytes(res: ServerResponse, type: string, body: Buffer): void {
   base(res, 200, type, { 'Content-Length': String(body.length) });
+  res.end(body);
+}
+
+/**
+ * The evidence sheet, as its own document under `SHEET_CSP`. `X-Frame-Options` is relaxed to
+ * `SAMEORIGIN` (the sheet is framed by the page itself); `frame-ancestors 'self'` of the policy
+ * is what browsers enforce.
+ */
+export function sendSheet(res: ServerResponse, html: string): void {
+  const body = Buffer.from(html, 'utf8');
+  base(res, 200, 'text/html; charset=utf-8', {
+    'Content-Length': String(body.length),
+    'Content-Security-Policy': SHEET_CSP,
+    'X-Frame-Options': 'SAMEORIGIN',
+  });
   res.end(body);
 }
 

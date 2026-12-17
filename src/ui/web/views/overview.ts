@@ -147,7 +147,15 @@ function render(ctx: ViewContext, data: OverviewResponse): void {
   const strip = h(
     'section',
     { class: `needs-you${needs === 0 ? ' is-clear' : ''}`, 'aria-labelledby': 'needs-title' },
-    h('h2', { id: 'needs-title', class: 'section-title' }, needs > 0 ? h('span', { class: 'needs-mark', 'aria-hidden': 'true' }) : null, 'Needs you', h('span', { class: 'count-badge' }, String(needs))),
+    h(
+      'h2',
+      { id: 'needs-title', class: 'section-title' },
+      needs > 0 ? h('span', { class: 'needs-mark', 'aria-hidden': 'true' }) : null,
+      'Needs you',
+      h('span', { class: 'count-badge' }, String(needs)),
+      // The inbox holds the same gates with the task's request, outputs, commits and evidence.
+      h('a', { href: '#/inbox', class: 'section-link' }, data.gates.length > 0 ? `Open ${plural(data.gates.length, 'gate')} in the inbox` : 'Inbox', icon('chevron', 12)),
+    ),
   );
   if (needs === 0) strip.appendChild(h('p', { class: 'muted' }, 'Nothing waits for you: no open gate, no failed task.'));
   if (data.gates.length > 0) strip.appendChild(h('div', { class: 'gate-list' }, data.gates.map((g) => gateCard(g, data.now))));

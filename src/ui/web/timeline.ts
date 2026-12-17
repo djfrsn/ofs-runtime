@@ -6,9 +6,9 @@
 import { enc, getJson, getText } from './api.js';
 import type { EventView, TextRefView } from './api-types.js';
 import { h, type Child } from './dom.js';
-import { clock, duration, money, plural, shortSha, stamp, tokens } from './format.js';
+import { actor, clock, duration, money, plural, shortSha, stamp, tokens } from './format.js';
 import { icon, type IconName } from './icons.js';
-import { command } from './widgets.js';
+import { command, whoBadge } from './widgets.js';
 
 /** The event schema version this page reads. */
 export const KNOWN_SCHEMA = 1;
@@ -227,23 +227,9 @@ function gateQuestion(text: string): HTMLElement[] {
   return [h('p', { class: 'gate-question' }, trimmed.slice(0, cut).trim()), h('pre', { class: 'text-block gate-detail' }, trimmed.slice(cut + 1).trim())];
 }
 
-function actor(p: P): { person: boolean; text: string } {
-  const by = str(p.by) ?? 'unknown';
-  const channel = str(p.channel) ?? 'unknown';
-  const interactive = p.interactive;
-  const scripted = interactive === false || /^(script|test|benchmark|ci|bot)$/i.test(channel) || /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i.test(by);
-  if (scripted) return { person: false, text: `by ${by} via ${channel} — non-interactive: a script or test operator, not a person at a terminal` };
-  if (interactive === true) return { person: true, text: `by ${by} via ${channel}, in an interactive terminal` };
-  return { person: false, text: `by ${by} via ${channel} — whether a person typed it is not recorded` };
-}
-
 function personCard(title: string, p: P, words: Child): Child[] {
   const who = actor(p);
-  return [
-    h('div', { class: 'ev-title' }, title, h('span', { class: `who-badge ${who.person ? 'is-person' : 'is-script'}` }, icon(who.person ? 'person' : 'code', 12), who.person ? 'person' : 'not a person')),
-    words,
-    h('p', { class: 'who small' }, who.text),
-  ];
+  return [h('div', { class: 'ev-title' }, title, whoBadge(who.person)), words, h('p', { class: 'who small' }, who.text)];
 }
 
 function usageText(p: P): Child {

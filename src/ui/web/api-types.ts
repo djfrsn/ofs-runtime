@@ -88,6 +88,77 @@ export interface OverviewResponse {
   queued: number;
 }
 
+/** One commit the runtime made for a task, with the paths it changed. */
+export interface CommitView {
+  repository: string;
+  commit: string;
+  stage?: string;
+  visit?: number;
+  at?: string;
+  /** Changed paths the log recorded (at most 50). */
+  paths: string[];
+  /** All changed paths of the commit; larger than `paths.length` when the log cut the list. */
+  pathCount: number;
+}
+
+/**
+ * An open gate with everything a person needs to answer it: the question, the permitted answers,
+ * the task's request, the accepted outputs of the gate's stage, the task's commits, and whether
+ * the task has an evidence sheet (shown in a frame, served by `/api/task/<id>/sheet`).
+ */
+export interface InboxGateView extends GateView {
+  /** The task's request, in full. */
+  request: string;
+  /** Latest accepted outputs of the gate's stage, as stored; null while the stage has none. */
+  outputs: { visit: number; outputs: unknown } | null;
+  /** Every commit of the task, oldest first. */
+  commits: CommitView[];
+  /** `sheet: true` when the task has an approved proof plan; otherwise why it has no sheet. */
+  evidence: { sheet: true } | { sheet: false; reason: string };
+}
+
+/** A gate that was answered: what the answer was and who gave it. */
+export interface AnsweredGateView {
+  factory: FactoryRefView;
+  id: string;
+  taskId: string;
+  /** First line of the task's request. */
+  taskTitle: string;
+  stage: string;
+  gate: string;
+  question: string;
+  answers?: string[];
+  expectedOutputs: string;
+  openedAt: string;
+  answeredAt?: string;
+  /** The answer chosen, when the gate restricted the answers. */
+  choice?: string;
+  /** The exact words of the answer. */
+  text?: string;
+  by?: string;
+  channel?: string;
+  /** Whether the answer was typed in an interactive terminal; absent when the log does not say. */
+  interactive?: boolean;
+}
+
+export interface InboxResponse {
+  now: string;
+  /** Open gates of every factory, oldest first. */
+  open: InboxGateView[];
+  /** One page of answered gates, most recently answered first. */
+  answered: AnsweredGateView[];
+  /** Answered gates in all factories. */
+  answeredTotal: number;
+  /** Offset of the next page of answered gates; absent at the end. */
+  answeredNext?: number;
+}
+
+/** Just the number of open gates, for the navigation. */
+export interface InboxCountResponse {
+  now: string;
+  open: number;
+}
+
 export interface TaskRowView {
   factory: FactoryRefView;
   id: string;

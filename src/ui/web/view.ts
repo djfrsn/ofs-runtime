@@ -16,8 +16,12 @@ export interface ViewContext {
 
 export interface View {
   id: string;
-  /** Shown in the navigation when set. Views without it are reached by links (a task's page). */
-  nav?: { label: string; href: string; icon: IconName };
+  /**
+   * Shown in the navigation when set. Views without it are reached by links (a task's page).
+   * `count` is asked for when the page loads and after every new event; what it returns is shown
+   * beside the label, and nothing is shown when it is 0 or the request fails.
+   */
+  nav?: { label: string; href: string; icon: IconName; count?: () => Promise<number> };
   /** The nav entry highlighted while this view is shown (default: its own). */
   navGroup?: string;
   /** Matches the route (the hash without `#`, e.g. `/task/t-abc123`); returns its parameters. */

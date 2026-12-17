@@ -11,6 +11,14 @@ export function statusBadge(status: TaskStatus | string, options: { meaning?: bo
   return h('span', { class: 'status-with-meaning' }, badge, h('span', { class: 'status-meaning' }, statusMeaning(status)));
 }
 
+/**
+ * Whether a recorded human action was a person's: an action by a script, a test or CI is always
+ * labelled "not a person", never as one (decision 86; the rule itself is `actor` in format.ts).
+ */
+export function whoBadge(person: boolean): HTMLElement {
+  return h('span', { class: `who-badge ${person ? 'is-person' : 'is-script'}` }, icon(person ? 'person' : 'code', 12), person ? 'person' : 'not a person');
+}
+
 /** A shell command in monospace with a copy button. The button is a real button: Tab reaches it, Enter or Space copies. */
 export function command(text: string, options: { label?: string } = {}): HTMLElement {
   const code = h('code', { class: 'cmd-text' }, text);

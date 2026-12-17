@@ -44,6 +44,21 @@ function liveIndicator(): HTMLElement {
   return box;
 }
 
+/** Nav entries with a count, and the element that shows it. */
+const navCounts = new Map<HTMLElement, () => Promise<number>>();
+
+/** Asks each nav entry with a count for its number. A count that fails is left as it was. */
+function refreshNavCounts(): void {
+  for (const [badge, count] of navCounts) {
+    void count()
+      .then((n) => {
+        badge.textContent = n > 0 ? String(n) : '';
+        badge.hidden = n === 0;
+      })
+      .catch(() => undefined);
+  }
+}
+
 function buildShell(): void {
   const header = document.getElementById('shell-header');
   if (!header) return;
@@ -51,6 +66,11 @@ function buildShell(): void {
   for (const view of VIEWS) {
     if (!view.nav) continue;
     const link = h('a', { href: view.nav.href, class: 'nav-link' }, icon(view.nav.icon), h('span', {}, view.nav.label));
+    if (view.nav.count) {
+      const badge = h('span', { class: 'nav-count', hidden: true, title: `Open gates in ${view.nav.label}` });
+      link.appendChild(badge);
+      navCounts.set(badge, view.nav.count);
+    }
     navLinks.set(view.id, link);
     nav.appendChild(link);
   }
@@ -131,5 +151,7 @@ window.addEventListener('hashchange', () => {
 });
 
 buildShell();
+refreshNavCounts();
+live.onAppend(() => refreshNavCounts());
 live.start();
 void render();

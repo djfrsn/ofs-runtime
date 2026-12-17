@@ -25,13 +25,15 @@ If the stream stops (the server stopped, the laptop slept), the header says
 
 ## Views
 
-The header holds the product name, the views (Overview, Tasks), a "read-only" note and the live
-indicator. Every view has its own address, so links and the back button work:
+The header holds the product name, the views (Overview, Tasks, Inbox, with the number of open
+gates beside it), a "read-only" note and the live indicator. Every view has its own address, so
+links and the back button work:
 
 | Address | View |
 | --- | --- |
 | `#/` | Overview |
 | `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `view=board`) |
+| `#/inbox` | Inbox |
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
 
@@ -50,6 +52,39 @@ says how to begin (`ofs register`, `ofs run`).
 (id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
 the request, the stage, the status in words, its age, the time in its current status, the cost,
 and the rework count. Long lists load in pages as you scroll.
+
+**Inbox.** Everything a person has to decide, in one place. The "needs you" strip of the overview
+links here, and the navigation carries the number of open gates.
+
+![Inbox](images/ui/inbox-light.png)
+
+First the **open gates** of every factory, oldest first. Each one shows, for one gate:
+
+- the question as the gate presented it, and what the stage presented (or what the worker asked,
+  for a gate asked for mid-work);
+- the permitted answers, or the expected free text;
+- the exact `ofs answer <gate-id> <answer>` command for each permitted answer, each with a copy
+  button, and the note that **only a person answers, in their own terminal**: this page cannot;
+- the task's request, in full;
+- the accepted outputs of the gate's stage, as they are stored;
+- every commit of the task with its changed paths (the log keeps at most 50 per commit, and says
+  how many more there were);
+- a slot for the task's **evidence sheet**.
+
+The evidence sheet is the same HTML `ofs evidence <task>` writes, made from the task's events. It
+is shown when the task has an **approved proof plan**, in a frame with an empty `sandbox`
+attribute, served from its own address (`/api/task/<id>/sheet`) under its own policy: inline style
+and the images and videos it inlines as `data:` URIs, no script, nothing over the network, and
+framing only by this page. When the task has no proof plan the slot says *no evidence sheet: this
+task has no proof plan*; when it has one nobody has approved yet, it says so.
+
+Below them, the **answered gates** of every factory, most recently answered first, twenty at a
+time ("show more" loads the next page). Each shows the gate, the task, the answer, the person's
+exact words, and `by`, `channel` and whether the answer was interactive. An answer recorded as
+non-interactive, or from a script, test, CI or bot channel or operator, is labelled **not a
+person**, never as one — the same rule as the timeline (decision 86).
+
+Every text on this view comes from the event log and is shown as text.
 
 **Task.** The header holds the full request, the status and what it means, the position in the
 blueprint, the workspace and branch, the base and head commit of each repository, duration,
@@ -109,13 +144,21 @@ The control room is a read-only window for the person at this computer. What it 
   database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
   database file and every other file stay byte-for-byte the same (a test checks this).
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
-  script-src 'self'; style-src 'self'; ... frame-ancestors 'none'` (no inline script or style),
-  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
-  `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: no-store`.
+  script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
+  script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
+  nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
+  `Cache-Control: no-store`.
 - **Treats all log text as untrusted.** The page writes text only with `textContent` and
   `createElement`; no HTML sink is used (a lint rule and a test check this). A URL in a log is
   plain text: nothing is clickable or loaded. Blobs are served by SHA-256 only (64 lowercase hex
   characters, inside the factory's blob folder) as `text/plain`, in pages.
+- **Keeps the evidence sheet apart.** The sheet is HTML the runtime generates (`src/proof/sheet.ts`,
+  docs/proof.md), never built from log text by the page. It is served from `/api/task/<id>/sheet`
+  as its own document, under its own policy — `default-src 'none'; style-src 'unsafe-inline';
+  img-src data:; media-src data:; script-src 'none'; frame-ancestors 'self'` — and the page frames
+  it with an empty `sandbox` attribute, so it gets an opaque origin, runs no script, submits no
+  form and reaches nothing of the page. The route answers only for a task with an approved proof
+  plan; anything else is a 404.
 - **Writes nothing to disk** and has no export.
 
 What it does **not** protect against:
@@ -141,10 +184,11 @@ node dist/ui/fixture/make-fixture-home.js /tmp/ofs-large --large   # plus 500 ta
 ```
 
 The folder must not exist or be empty. It holds two factories with a task in each status (queued,
-running, at a gate, completed, failed, cancelled), two open gates, a kickback, a failed check, a
-denied permission, a retry, a cancel, a turn with no reported cost, scores of a validated and an
-unvalidated scorer, a benchmark run, a proof plan with evidence and a reviewer assignment, an
-event of an unknown type, one with a newer `schemaVersion`, and a reply holding
+running, at a gate, completed, failed, cancelled), three open gates (one of them on a task whose
+proof plan was approved, so it has an evidence sheet) and nine answered ones, a kickback, a failed
+check, a denied permission, a retry, a cancel, a turn with no reported cost, scores of a validated
+and an unvalidated scorer, a benchmark run, a proof plan with evidence and a reviewer assignment,
+an event of an unknown type, one with a newer `schemaVersion`, and a reply holding
 `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`. Human actions go through
 `runtime/human.ts` as a non-interactive operator, so the log carries what such an operator leaves.
 `fixture.json` maps each role to its task and gate ids. Counts, costs and texts are the same on
@@ -166,8 +210,10 @@ does this and sets `OFS_UI_BROWSER=chromium`).
 They check each view's content on the fixture home, that markup in a reply shows as text with no
 dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
 test), that there is no CSP violation or console error, that an appended event shows within 2 s
-without a reload, that a gate's answer command can be reached and copied with the keyboard only,
-that "not live since" shows when the stream stops, and that a narrow window does not scroll
+without a reload, that a gate's answer command can be reached and copied with the keyboard only
+(on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
+into it does not execute) and makes no request outside the origin, that "not live since" shows
+when the stream stops, and that a narrow window does not scroll
 sideways. axe-core runs on each view in light and dark and must find no serious or critical
 violation; it is injected in a separate browser context that bypasses the CSP, so the other tests
 keep the strict policy.
@@ -191,7 +237,8 @@ The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web
 2. **View.** Add `src/ui/web/views/<name>.ts` exporting a `View` (`id`, `nav` with label, href and icon,
    `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
    place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
-   views, so nothing links to a view that does not exist. The planned ones are Map, Inbox,
+   views, so nothing links to a view that does not exist. A `nav.count` (a function returning a
+   number) puts a badge beside the label, refreshed on every new event. The planned ones are Map,
    Numbers and Measure.
 3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
    inline handler: lint fails). Every status shows its shape and label (`statusBadge`). Every

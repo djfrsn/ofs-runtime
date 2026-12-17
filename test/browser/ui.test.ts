@@ -48,6 +48,7 @@ const VIEWS: { name: string; route: () => string; ready: string }[] = [
   { name: 'overview', route: () => '#/', ready: 'Needs you' },
   { name: 'tasks', route: () => '#/tasks', ready: 'Translate the footer into German' },
   { name: 'board', route: () => '#/tasks?view=board', ready: 'Translate the footer into German' },
+  { name: 'inbox', route: () => '#/inbox', ready: 'Open gates' },
   { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
   { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
   { name: 'task-proof', route: () => `#/task/${t('proofSecond')}`, ready: 'Score Clarity' },
@@ -81,7 +82,7 @@ describe('views show the fixture', () => {
     const w = await watchedPage(s);
     try {
       await open(w, '#/tasks', 'Translate the footer into German');
-      expect(await w.page.locator('tbody tr').count()).toBe(11);
+      expect(await w.page.locator('tbody tr').count()).toBe(12);
       await w.page.keyboard.press('/');
       expect(await w.page.evaluate("document.activeElement && document.activeElement.hasAttribute('data-filter')")).toBe(true);
       await w.page.keyboard.type('gift');
@@ -172,7 +173,157 @@ describe('views show the fixture', () => {
   });
 });
 
+describe('inbox', () => {
+  it('shows every open gate with the question, the answers, the request, the outputs, the commits and the command', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/inbox', 'Open gates');
+      const text = await mainText(w);
+      expect(text).toContain('Ship this change to the storefront?');
+      expect(text).toContain('Publish this documentation change?');
+      expect(text).toContain('Approve the proof plan?');
+      // The task's request, and the outputs the stage had accepted.
+      expect(text).toContain('Add a gift message field to checkout');
+      expect(text).toContain('Document the webhook retry limits');
+      expect(text).toContain('Accepted outputs of stage implement');
+      expect(text).toContain('Added the field');
+      // Commits with their changed paths.
+      expect(text).toContain('change.txt');
+      expect(text).toContain('docs/limits.md');
+      expect(text).toContain('example-org/storefront');
+      // The exact commands, and who may answer.
+      expect(text).toContain(`ofs answer ${g('waitingShip')} approve`);
+      expect(text).toContain(`ofs answer ${g('waitingShip')} reject`);
+      expect(text).toContain(`ofs answer ${g('proofWaitingPublish')} publish`);
+      expect(text).toContain(`ofs answer ${g('docsWaitingPlan')} revise`);
+      expect(text).toMatch(/Only a person answers a gate, in their own terminal/);
+      // Oldest first.
+      expect(text.indexOf('Ship this change')).toBeLessThan(text.indexOf('Publish this documentation change?'));
+      expect(text.indexOf('Publish this documentation change?')).toBeLessThan(text.indexOf('Approve the proof plan?'));
+      // Markup in the log is text, never markup: the gate card of the gift-message task.
+      expect(text).toContain(MARKUP_SCRIPT);
+      expect(await w.page.locator('main script').count()).toBe(0);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('shows the answered gates, newest first, with the words and never as a person; more load on demand', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/inbox', 'Answered gates');
+      expect(await w.page.locator('.answered-row').count()).toBe(9);
+      const text = await mainText(w);
+      expect(text).toContain('The estimate must use the warehouse zone, not the browser locale.');
+      expect(text).toContain('Showing 9 of 9 answered gates.');
+      // Every answer of the fixture is a non-interactive operator's: never labelled a person.
+      expect(await w.page.locator('.answered-row .who-badge.is-person').count()).toBe(0);
+      expect(await w.page.locator('.answered-row .who-badge.is-script').count()).toBe(9);
+      expect(text).toContain('not a person');
+      expect(text).toMatch(/via cli — non-interactive/);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('pages the answered gates: "Show more" loads the rest', async () => {
+    const w = await watchedPage(s);
+    try {
+      // A smaller first page than the fixture holds, so the button has work to do.
+      await w.page.route(
+        (url) => url.pathname === '/api/inbox' && url.searchParams.get('answered') === '20' && url.searchParams.get('offset') === null,
+        (r) => r.continue({ url: `${s.base}/api/inbox?answered=4` }),
+      );
+      await open(w, '#/inbox', 'Answered gates');
+      await expect.poll(() => w.page.locator('.answered-row').count()).toBe(4);
+      expect(await mainText(w)).toContain('Showing 4 of 9 answered gates.');
+      await w.page.getByRole('button', { name: 'Show more answered gates' }).click();
+      await expect.poll(() => w.page.locator('.answered-row').count()).toBe(9);
+      expect(await mainText(w)).toContain('Showing 9 of 9 answered gates.');
+      await expect.poll(() => w.page.getByRole('button', { name: 'Show more answered gates' }).isHidden()).toBe(true);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the evidence sheet is a sandboxed frame that runs no script and loads nothing from outside', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/inbox', 'Open gates');
+      const frames = w.page.locator('iframe.sheet-frame');
+      expect(await frames.count()).toBe(1);
+      const frame = frames.first();
+      expect(await frame.getAttribute('sandbox')).toBe('');
+      expect(await frame.getAttribute('src')).toBe(`/api/task/${t('proofWaiting')}/sheet`);
+      // The other two open gates say why they have no sheet.
+      const text = await mainText(w);
+      expect(text).toContain('no evidence sheet: this task has no proof plan');
+      expect(text).toMatch(/no evidence sheet yet: this task has a proof plan, but nobody has approved it/);
+      await w.page.waitForTimeout(500);
+      // An empty sandbox gives the sheet an opaque origin: the page cannot reach into it, and
+      // no script of its own can run.
+      expect(await w.page.evaluate("document.querySelector('iframe.sheet-frame').contentDocument === null")).toBe(true);
+      const sheetFrame = w.page.frames().find((f) => f.url().endsWith('/sheet'));
+      expect(sheetFrame, 'the sheet frame loaded').toBeTruthy();
+      // The sheet is the whole evidence sheet, and it holds no script of its own.
+      expect(await sheetFrame?.locator('h1').innerText()).toContain(`Evidence for task ${t('proofWaiting')}`);
+      expect(await sheetFrame?.evaluate('document.scripts.length')).toBe(0);
+      // Nothing it holds reached another origin (every request of every frame is intercepted).
+      await expectClean(w);
+      // A script put into the sheet does not run: the frame is sandboxed without allow-scripts
+      // and its policy says script-src 'none'. (The browser logs that refusal as a console
+      // error, so this comes after the clean check.)
+      const ran = await sheetFrame?.evaluate(
+        "(() => { const s = document.createElement('script'); s.textContent = 'window.__ran = 1'; document.body.appendChild(s); return window.__ran; })()",
+      );
+      expect(ran, 'a script added to the sheet frame').toBeUndefined();
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the navigation shows the number of open gates, and the overview links to the inbox', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      await expect.poll(() => w.page.locator('.nav-count').textContent()).toBe('3');
+      await w.page.getByRole('link', { name: /Open 3 gates in the inbox/ }).click();
+      await w.page.getByRole('heading', { name: /^Open gates/ }).waitFor();
+      expect(w.page.url()).toContain('#/inbox');
+      expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Inbox');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
 describe('keyboard', () => {
+  it('reaches and copies an answer command of the inbox with the keyboard only', async () => {
+    const w = await watchedPage(s, { clipboard: true });
+    try {
+      await open(w, '#/inbox', 'Open gates');
+      let found = false;
+      for (let i = 0; i < 80 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate(
+          "(() => { const a = document.activeElement; return !!a && a.tagName === 'BUTTON' && /Copy/.test(a.textContent || '') && !!a.closest('.inbox-card'); })()",
+        )) as boolean;
+      }
+      expect(found, 'a Copy button of an open gate is reachable with Tab').toBe(true);
+      expect(await w.page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none');
+      await w.page.keyboard.press('Enter');
+      const copied = (await w.page.evaluate('navigator.clipboard.readText()')) as string;
+      expect(copied).toBe(`ofs answer ${g('waitingShip')} approve`);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
   it('reaches and copies a gate answer command with the keyboard only', async () => {
     const w = await watchedPage(s, { clipboard: true });
     try {
@@ -327,6 +478,8 @@ describe('an empty home', () => {
       expect(text).toContain('ofs run');
       await page.goto(`http://127.0.0.1:${server.port}/#/tasks`);
       await page.getByText('ofs run').first().waitFor();
+      await page.goto(`http://127.0.0.1:${server.port}/#/inbox`);
+      await page.getByText('No gate has ever opened on this machine').waitFor();
     } finally {
       await context.close();
       await server.close();
