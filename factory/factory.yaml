@@ -91,7 +91,7 @@ blueprint:
             openIf:
               run: >-
                 git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
-                | grep -qvE '^(src/ui/|test/ui/|docs/)'
+                | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|docs/)'
       to:
         - stage: implement
           when: The ship gate was answered 'rework'.

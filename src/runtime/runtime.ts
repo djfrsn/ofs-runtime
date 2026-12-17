@@ -50,6 +50,8 @@ export interface RuntimeOptions {
   leaseTtlMs?: number;
   /** Transcript events of the default driver (tool calls, permissions). */
   onHarnessEvent?: HarnessEventListener;
+  /** Clock of the state stores (event times), in ms. Default `Date.now`. Fixtures pass a fixed clock. */
+  now?: () => number;
 }
 
 /** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
@@ -146,7 +148,7 @@ export class Runtime {
   store(entry: RegisteredFactory): Store {
     let store = this.stores.get(entry.id);
     if (!store) {
-      store = Store.open({ name: entry.name, root: entry.path }, { env: this.env });
+      store = Store.open({ name: entry.name, root: entry.path }, { env: this.env, ...(this.options.now ? { now: this.options.now } : {}) });
       if (store.factoryId !== entry.id) {
         store.close();
         throw new FactoryNotRunnableError(entry, [], `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}`);

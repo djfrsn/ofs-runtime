@@ -1,0 +1,40 @@
+/**
+ * What every route of the control room gets: the read-only home, the clock, and the per-factory
+ * numbers index.
+ */
+import type { RegisteredFactory } from '../../registry/config.js';
+import type { ReadHome } from '../../runtime/read.js';
+import { FactoryIndex } from './index-cache.js';
+
+export class UiContext {
+  private readonly indexes = new Map<string, FactoryIndex>();
+
+  constructor(
+    readonly home: ReadHome,
+    /** Clock in ms (ages, "today"). */
+    readonly now: () => number,
+    /** Minutes east of UTC that "today" is computed in (default: this machine's zone at `now`). */
+    readonly offsetMinutes: () => number,
+  ) {}
+
+  /** The numbers index of a factory whose store is readable, refreshed to the end of its log. */
+  index(entry: RegisteredFactory): FactoryIndex {
+    let index = this.indexes.get(entry.id);
+    if (!index) {
+      index = new FactoryIndex(this.home.store(entry));
+      this.indexes.set(entry.id, index);
+    }
+    index.refresh();
+    return index;
+  }
+
+  nowIso(): string {
+    return new Date(this.now()).toISOString();
+  }
+}
+
+/** The first line of a request, at most 200 characters. */
+export function titleOf(request: string): string {
+  const line = request.trim().split('\n')[0] ?? '';
+  return line.length > 200 ? `${line.slice(0, 199)}…` : line;
+}

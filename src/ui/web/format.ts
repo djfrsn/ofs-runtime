@@ -1,0 +1,93 @@
+/** Formatting numbers, money, times and statuses for display. Missing is never shown as zero. */
+import type { CostView, TaskStatus } from './api-types.js';
+
+export function money(usd: number): string {
+  if (usd === 0) return '$0.00';
+  if (Math.abs(usd) < 0.01) return `$${usd.toFixed(4)}`;
+  if (Math.abs(usd) < 100) return `$${usd.toFixed(2)}`;
+  return `$${Math.round(usd).toLocaleString('en-US')}`;
+}
+
+/**
+ * A cost with its gaps: "$1.20", "$1.20 · 2 turns not reported", "not reported", or "no turns".
+ */
+export function costText(cost: CostView): { main: string; note?: string } {
+  const turns = cost.reported + cost.notReported;
+  if (turns === 0) return { main: '—', note: 'no agent turns' };
+  if (cost.usd === null) return { main: 'not reported', note: `${cost.notReported} turn${cost.notReported === 1 ? '' : 's'}, no cost reported` };
+  if (cost.notReported > 0) return { main: money(cost.usd), note: `+ ${cost.notReported} turn${cost.notReported === 1 ? '' : 's'} not reported` };
+  return { main: money(cost.usd) };
+}
+
+export function tokens(n: number | null): string {
+  if (n === null) return 'not reported';
+  if (n < 1000) return String(n);
+  if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/** A duration: "45s", "12m", "3h 05m", "2d 4h". */
+export function duration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m`;
+  const hrs = Math.floor(m / 60);
+  if (hrs < 24) return `${hrs}h ${String(m % 60).padStart(2, '0')}m`;
+  return `${Math.floor(hrs / 24)}d ${hrs % 24}h`;
+}
+
+/** Time since `iso`, measured on the server's clock `now`. */
+export function age(iso: string | undefined, now: string): string {
+  if (iso === undefined) return '—';
+  return duration(Date.parse(now) - Date.parse(iso));
+}
+
+/** Local date and time, to the second: "2026-03-02 09:15:04". */
+export function stamp(iso: string | undefined): string {
+  if (iso === undefined) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** Local time of day: "09:15:04". */
+export function clock(iso: string | undefined): string {
+  return stamp(iso).slice(11);
+}
+
+export const STATUS_LABEL: Record<TaskStatus, string> = {
+  queued: 'queued',
+  running: 'running',
+  waiting_gate: 'at a gate',
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+};
+
+/** What each status means, in words. */
+export const STATUS_MEANING: Record<TaskStatus, string> = {
+  queued: 'waits for a runtime process to pick it up',
+  running: 'started; its agents and checks work while a runtime process runs it',
+  waiting_gate: 'waits for a person to answer a gate',
+  completed: 'reached the end of its blueprint',
+  failed: 'stopped on an error or a limit; ofs retry continues it',
+  cancelled: 'stopped by a person; it does not continue',
+};
+
+export function statusLabel(status: string): string {
+  return STATUS_LABEL[status as TaskStatus] ?? status;
+}
+
+export function statusMeaning(status: string): string {
+  return STATUS_MEANING[status as TaskStatus] ?? 'a status this version does not know';
+}
+
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function shortSha(sha: string | null | undefined): string {
+  return sha ? sha.slice(0, 10) : '—';
+}

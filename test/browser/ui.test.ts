@@ -1,0 +1,402 @@
+/**
+ * The control room in a real browser over the fixture home: each view's content, log text shown
+ * as text, no request leaving the origin, no CSP violation or console error, live updates,
+ * keyboard-only copy of a gate's answer command, axe in light and dark, and screenshots.
+ */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { rootRunId } from '../../src/exec/ids.js';
+import { Store } from '../../src/exec/store.js';
+import { ReadHome } from '../../src/runtime/read.js';
+import { FIXTURE_NOW, makeFixtureHome, MARKUP_IMAGE, MARKUP_SCRIPT } from '../../src/ui/fixture/make-fixture-home.js';
+import { startUiServer } from '../../src/ui/server/server.js';
+import { DOC_SHOTS, SHOTS, setup, WEB_ROOT, watchedPage, type Setup, type Watched } from './helpers.js';
+
+let s: Setup;
+const t = (role: string) => s.manifest.tasks[role] as string;
+const g = (role: string) => s.manifest.gates[role] as string;
+
+beforeAll(async () => {
+  s = await setup();
+}, 120_000);
+afterAll(async () => {
+  await s?.close();
+});
+
+/** Opens a hash route on a strict page and waits until the view has rendered. */
+async function open(w: Watched, route: string, ready: string): Promise<void> {
+  await w.page.goto(`${s.base}/${route}`);
+  await w.page.getByText(ready, { exact: false }).first().waitFor({ timeout: 10_000 });
+}
+
+/** The text of the view, off-screen timeline groups included (they use content-visibility: auto, which innerText skips). */
+async function mainText(w: Watched): Promise<string> {
+  return (await w.page.locator('main').textContent()) ?? '';
+}
+
+async function expectClean(w: Watched): Promise<void> {
+  expect(w.outside, 'requests to another origin').toEqual([]);
+  expect(w.consoleErrors, 'console errors').toEqual([]);
+  expect(w.dialogs, 'dialogs').toEqual([]);
+  expect(await w.csp(), 'CSP violations').toEqual([]);
+}
+
+const VIEWS: { name: string; route: () => string; ready: string }[] = [
+  { name: 'overview', route: () => '#/', ready: 'Needs you' },
+  { name: 'tasks', route: () => '#/tasks', ready: 'Translate the footer into German' },
+  { name: 'board', route: () => '#/tasks?view=board', ready: 'Translate the footer into German' },
+  { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
+  { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
+  { name: 'task-proof', route: () => `#/task/${t('proofSecond')}`, ready: 'Score Clarity' },
+];
+
+describe('views show the fixture', () => {
+  it('overview: the gates that need a person, failed tasks, factory cards, run slots', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      const text = await w.page.locator('main').innerText();
+      expect(text).toContain('Ship this change to the storefront?');
+      expect(text).toContain('Approve the proof plan?');
+      expect(text).toContain(`ofs answer ${g('waitingShip')} approve`);
+      expect(text).toContain(`ofs answer ${g('docsWaitingPlan')} revise`);
+      expect(text).toMatch(/Only a person answers a gate, in their own terminal/);
+      expect(text).toContain(t('failed'));
+      expect(text).toContain('example-org/storefront');
+      expect(text).toContain('docs-site');
+      expect(text).toMatch(/0 of 2\s+run slots in use/);
+      expect(text).toContain('ofs start');
+      // The older gate comes first.
+      expect(text.indexOf('Ship this change')).toBeLessThan(text.indexOf('Approve the proof plan?'));
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('tasks: list, filters, free text, board; "/" focuses the filter', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/tasks', 'Translate the footer into German');
+      expect(await w.page.locator('tbody tr').count()).toBe(11);
+      await w.page.keyboard.press('/');
+      expect(await w.page.evaluate("document.activeElement && document.activeElement.hasAttribute('data-filter')")).toBe(true);
+      await w.page.keyboard.type('gift');
+      await expect.poll(() => w.page.locator('tbody tr').count()).toBe(1);
+      expect(await w.page.locator('tbody').innerText()).toContain('Add a gift message field to checkout');
+      await open(w, '#/tasks?status=failed', 'Rename the checkout button');
+      expect(await w.page.locator('tbody tr').count()).toBe(1);
+      expect(await w.page.locator('tbody').innerText()).toMatch(/failed/);
+      await open(w, '#/tasks?view=board', 'Translate the footer into German');
+      expect(await w.page.locator('.board-col').count()).toBeGreaterThanOrEqual(3);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('task at a gate: markup in a reply is shown as text, nothing runs and nothing loads', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/task/${t('waiting')}`, 'Gate ship opened');
+      const text = await mainText(w);
+      expect(text).toContain(MARKUP_SCRIPT);
+      expect(text).toContain(MARKUP_IMAGE);
+      expect(text).toContain(`ofs answer ${g('waitingShip')} reject`);
+      // Unfold the reply in place: still text.
+      await w.page.getByRole('button', { name: /Show reply/ }).last().click();
+      await w.page.getByText('is escaped before it is shown').last().waitFor();
+      expect(await w.page.locator('img').count()).toBe(0);
+      expect(await w.page.locator('main script').count()).toBe(0);
+      await w.page.waitForTimeout(300);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('kickback, a gate answer by a non-interactive operator, retry, cancel, denied permission, failed check', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/task/${t('kickback')}`, 'Kickback');
+      let text = await mainText(w);
+      expect(await w.page.locator('.ev.is-kickback').count()).toBe(1);
+      expect(text).toContain('Kickback');
+      expect(text).toContain('The estimate must use the warehouse zone, not the browser locale.');
+      expect(text).toContain('not a person');
+      // The fixture's answers come from a non-interactive operator: never labelled a person.
+      expect(await w.page.locator('.who-badge.is-person').count()).toBe(0);
+      expect(await w.page.locator('.who-badge.is-script').count()).toBeGreaterThanOrEqual(2);
+      await open(w, `#/task/${t('retried')}`, 'The rounding helper is fixed upstream');
+      text = await mainText(w);
+      expect(text).toContain('The rounding helper is fixed upstream; try again.');
+      await open(w, `#/task/${t('cancelled')}`, 'Superseded by');
+      expect(await mainText(w)).toContain('Superseded by the image pipeline work.');
+      await open(w, `#/task/${t('failed')}`, 'gave up after');
+      text = await mainText(w);
+      expect(text).toMatch(/denied/i);
+      expect(text).toContain('rm -rf build && npm run build');
+      expect(text).toMatch(/Check change-file failed/);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('scores say validated or unvalidated; proof and review events; an unknown type and a newer schema show as stored', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/task/${t('proofSecond')}`, 'Score Clarity');
+      let text = await mainText(w);
+      const tagOf = (title: string) => w.page.locator('.ev', { hasText: title }).locator('.tag').first().textContent();
+      expect(await tagOf('Score Docs quality: solid')).toBe('validated');
+      expect(await tagOf('Score Clarity: clear')).toBe('unvalidated');
+      expect(text).toMatch(/proof plan/i);
+      expect(text).toMatch(/codex/);
+      await open(w, `#/task/${t('completed')}`, 'Unknown event type');
+      // Runtime steps are hidden by default; "Other" is shown.
+      text = await mainText(w);
+      expect(text).toContain('Unknown event type deploy.announced');
+      expect(text).toContain('Event stage.ended of schema version 2');
+      expect(text).toContain('staging');
+      // A deep link to one event marks and scrolls to it.
+      await w.page.goto(`${s.base}/#/task/${t('completed')}/e-${s.manifest.injected.newerSchema}`);
+      await w.page.locator(`#e-${s.manifest.injected.newerSchema}.is-target`).waitFor();
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
+describe('keyboard', () => {
+  it('reaches and copies a gate answer command with the keyboard only', async () => {
+    const w = await watchedPage(s, { clipboard: true });
+    try {
+      await open(w, '#/', 'Needs you');
+      let found = false;
+      for (let i = 0; i < 60 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate(
+          "(() => { const a = document.activeElement; return !!a && a.tagName === 'BUTTON' && /Copy/.test(a.textContent || '') && !!a.closest('.gate-card'); })()",
+        )) as boolean;
+      }
+      expect(found, 'a Copy button of a gate is reachable with Tab').toBe(true);
+      // Its focus is visible.
+      expect(await w.page.evaluate("getComputedStyle(document.activeElement).outlineStyle")).not.toBe('none');
+      await w.page.keyboard.press('Enter');
+      const copied = (await w.page.evaluate('navigator.clipboard.readText()')) as string;
+      expect(copied).toBe(`ofs answer ${g('waitingShip')} approve`);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the first Tab reaches the skip link, which moves focus to the main content', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/tasks', 'Translate the footer');
+      await w.page.keyboard.press('Tab');
+      expect(await w.page.evaluate("document.activeElement && document.activeElement.textContent")).toMatch(/Skip/i);
+      await w.page.keyboard.press('Enter');
+      expect(await w.page.evaluate("document.activeElement && document.activeElement.id")).toBe('main');
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
+describe('accessibility and screenshots', () => {
+  const axeSource = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+
+  for (const scheme of ['light', 'dark'] as const) {
+    it(`axe finds no serious or critical violation on any view (${scheme}); screenshots`, async () => {
+      // axe is injected, so this context bypasses the page's CSP; the other tests keep it strict.
+      const context = await s.browser.newContext({ viewport: { width: 1360, height: 900 }, colorScheme: scheme, timezoneId: 'UTC', locale: 'en-US', bypassCSP: true });
+      const page = await context.newPage();
+      mkdirSync(SHOTS, { recursive: true });
+      const docs = process.env.OFS_UI_DOCS_SCREENSHOTS === '1';
+      if (docs) mkdirSync(DOC_SHOTS, { recursive: true });
+      try {
+        const problems: string[] = [];
+        for (const view of VIEWS) {
+          await page.goto(`${s.base}/${view.route()}`);
+          await page.getByText(view.ready).first().waitFor();
+          await page.waitForTimeout(250);
+          await page.addScriptTag({ content: axeSource });
+          const result = (await page.evaluate(
+            "axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' ' + (n.failureSummary || '').split('\\n').slice(0, 2).join(' ')) })))",
+          )) as { id: string; impact: string; nodes: string[] }[];
+          for (const v of result) if (v.impact === 'serious' || v.impact === 'critical') problems.push(`${view.name}: ${v.id} (${v.impact}) ${v.nodes.join(' | ')}`);
+          // Off-screen timeline groups skip rendering (content-visibility: auto); a full-page capture would show them blank.
+          await page.addStyleTag({ content: '.group { content-visibility: visible; }' });
+          await page.screenshot({ path: join(SHOTS, `${view.name}-${scheme}.png`), fullPage: true });
+          if (docs) await page.screenshot({ path: join(DOC_SHOTS, `${view.name}-${scheme}.png`) });
+        }
+        expect(problems).toEqual([]);
+      } finally {
+        await context.close();
+      }
+    });
+  }
+
+  it('a narrow window (1024 px and 760 px) keeps every view usable: no horizontal page scroll', async () => {
+    const w = await watchedPage(s);
+    try {
+      for (const width of [1024, 760]) {
+        await w.page.setViewportSize({ width, height: 800 });
+        for (const view of VIEWS) {
+          await open(w, view.route(), view.ready);
+          const overflow = (await w.page.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth')) as number;
+          expect(overflow, `${view.name} at ${width}px`).toBeLessThanOrEqual(1);
+        }
+      }
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
+describe('live', () => {
+  it('an event appended while the page is open appears within 2 s, without a reload', async () => {
+    const w = await watchedPage(s);
+    try {
+      const taskId = t('queued');
+      await open(w, `#/task/${taskId}`, 'Task created');
+      await w.page.getByText('live', { exact: true }).waitFor();
+      await w.page.evaluate('window.__marker = 1');
+      const entry = s.home.factories().find((f) => f.name === 'storefront');
+      if (!entry) throw new Error('storefront');
+      const writer = Store.open({ name: entry.name, root: entry.path }, { env: s.env });
+      const start = Date.now();
+      try {
+        writer.append(taskId, [{ type: 'deploy.announced', payload: { note: 'appended while the page was open' } } as never], { runId: rootRunId(taskId) });
+      } finally {
+        writer.close();
+      }
+      await w.page.getByText('appended while the page was open').first().waitFor({ timeout: 5000 });
+      const ms = Date.now() - start;
+      console.log(`live append shown after ${ms} ms`);
+      expect(ms).toBeLessThan(2000);
+      expect(await w.page.evaluate('window.__marker')).toBe(1);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('says "not live since" when the stream stops, and retries', async () => {
+    const home = new ReadHome({ env: s.env, now: () => FIXTURE_NOW });
+    const server = await startUiServer({ home, port: 0, webRoot: WEB_ROOT, now: () => FIXTURE_NOW, offsetMinutes: () => 0 });
+    let again: Awaited<ReturnType<typeof startUiServer>> | undefined;
+    const context = await s.browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`http://127.0.0.1:${server.port}/#/`);
+      await page.getByText('live', { exact: true }).waitFor();
+      await server.close();
+      await page.getByText(/not live since \d\d:\d\d:\d\d · retrying/).waitFor({ timeout: 10_000 });
+      // A server back on the same port: the page reconnects by itself.
+      again = await startUiServer({ home, port: server.port, webRoot: WEB_ROOT, now: () => FIXTURE_NOW, offsetMinutes: () => 0 });
+      await page.getByText('live', { exact: true }).waitFor({ timeout: 10_000 });
+    } finally {
+      await context.close();
+      await again?.close();
+      home.close();
+    }
+  });
+});
+
+describe('an empty home', () => {
+  it('says how to begin, with the commands', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ofs-ui-browser-empty-'));
+    const home = new ReadHome({ env: { ...process.env, OFS_HOME: join(dir, 'home') } });
+    const server = await startUiServer({ home, port: 0, webRoot: WEB_ROOT });
+    const context = await s.browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`http://127.0.0.1:${server.port}/#/`);
+      await page.getByText('ofs register').first().waitFor();
+      const text = (await page.locator('main').textContent()) ?? '';
+      expect(text).toContain('ofs register');
+      expect(text).toContain('ofs run');
+      await page.goto(`http://127.0.0.1:${server.port}/#/tasks`);
+      await page.getByText('ofs run').first().waitFor();
+    } finally {
+      await context.close();
+      await server.close();
+      home.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('load times and the large case in the browser', () => {
+  it('first view of the fixture home', async () => {
+    const context = await s.browser.newContext({ viewport: { width: 1360, height: 900 } });
+    try {
+      const page = await context.newPage();
+      const start = Date.now();
+      await page.goto(`${s.base}/#/`);
+      await page.getByText('Ship this change to the storefront?').waitFor();
+      const ms = Date.now() - start;
+      console.log(`browser: fixture overview shown in ${ms} ms`);
+      expect(ms).toBeLessThan(1000);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('a factory with 500 tasks and a task with 5,000 events stay responsive', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ofs-ui-browser-large-'));
+    const manifest = await makeFixtureHome(join(dir, 'fx'), { large: true });
+    const home = new ReadHome({ env: { ...process.env, OFS_HOME: manifest.home }, now: () => FIXTURE_NOW });
+    const server = await startUiServer({ home, port: 0, webRoot: WEB_ROOT, now: () => FIXTURE_NOW, offsetMinutes: () => 0 });
+    const context = await s.browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const base = `http://127.0.0.1:${server.port}`;
+    try {
+      const page = await context.newPage();
+      // Task list: the first rows show at once, more load as the list scrolls.
+      let start = Date.now();
+      await page.goto(`${base}/#/tasks`);
+      await page.locator('tbody tr').first().waitFor();
+      const listMs = Date.now() - start;
+      const firstRows = await page.locator('tbody tr').count();
+      await page.locator('tbody tr').last().scrollIntoViewIfNeeded();
+      await expect.poll(() => page.locator('tbody tr').count()).toBeGreaterThan(firstRows);
+      // The long task: the first events show at once, the rest render in chunks.
+      const big = manifest.large?.bigTask as string;
+      start = Date.now();
+      await page.goto(`${base}/#/task/${big}`);
+      await page.locator('.ev').first().waitFor();
+      const firstEventMs = Date.now() - start;
+      await expect.poll(() => page.locator('.ev').count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(5000);
+      const allMs = Date.now() - start;
+      const nodes = (await page.evaluate('document.getElementsByTagName("*").length')) as number;
+      // A filter chip still answers quickly with 5,000 events on the page.
+      const chip = page.locator('button[data-kind="permission"]');
+      start = Date.now();
+      await chip.click();
+      await expect.poll(() => chip.getAttribute('aria-pressed')).toBe('false');
+      const chipMs = Date.now() - start;
+      console.log(
+        `browser large: task list first rows ${listMs} ms (${firstRows} rows, more on scroll); ` +
+          `5,000-event task first event ${firstEventMs} ms, all rendered ${allMs} ms, ${nodes} DOM elements; filter chip ${chipMs} ms`,
+      );
+      expect(listMs).toBeLessThan(2000);
+      expect(firstRows).toBeLessThan(512);
+      expect(firstEventMs).toBeLessThan(2000);
+      expect(chipMs).toBeLessThan(1000);
+    } finally {
+      await context.close();
+      await server.close();
+      home.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

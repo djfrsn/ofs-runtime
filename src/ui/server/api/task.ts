@@ -1,0 +1,121 @@
+/**
+ * One task: `GET /api/task/<id>` (header), `/api/task/<id>/events?after=&limit=` (a page of its
+ * log, texts reduced to references), `/api/task/<id>/event/<event-id>` (one event exactly as
+ * stored, for the raw view), `/api/task/<id>/text/<event-id>?path=&offset=&limit=` (the full text
+ * of one `TextRef` of an event, paged).
+ */
+import { reworkCount } from '../../../numbers/index.js';
+import { TERMINAL_STATUSES, type TaskStatus as StoreStatus } from '../../../exec/store.js';
+import { getTask, readTaskEventsPage } from '../../../runtime/read.js';
+import { locateTask, LookupError } from '../../../runtime/records.js';
+import type { EventsPageResponse, TaskDetailView, TaskResponse } from '../../web/api-types.js';
+import type { UiContext } from '../context.js';
+import { HttpError, intParam } from '../http.js';
+import type { Route } from '../routes.js';
+import { gateView } from './overview.js';
+import { sendBlob, sendPage, SHA256 } from './blobs.js';
+import { slimEvent, valueAt } from '../slim.js';
+import { taskRow } from './tasks.js';
+
+const TASK_ID = /^t-[a-z0-9]{4,16}$/;
+const EVENT_ID = /^e-[a-z0-9]{4,32}$/;
+const TEXT_PATH = /^payload(\.[A-Za-z0-9_-]{1,64}){1,6}$/;
+export const MAX_EVENTS_PAGE = 1000;
+
+function locate(ctx: UiContext, taskId: string) {
+  if (!TASK_ID.test(taskId)) throw new HttpError(400, 'not a task id');
+  try {
+    return locateTask(ctx.home, taskId);
+  } catch (error) {
+    if (error instanceof LookupError) throw new HttpError(404, error.message);
+    throw error;
+  }
+}
+
+export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
+  const { entry, store, task } = locate(ctx, taskId);
+  const detail = getTask(ctx.home, taskId, { transcriptCost: false });
+  const facts = ctx.index(entry).task(taskId);
+  const now = ctx.now();
+  const end = TERMINAL_STATUSES.includes(task.status as StoreStatus) && facts.statusSince !== undefined ? Date.parse(facts.statusSince) : now;
+  const view: TaskDetailView = {
+    ...taskRow(ctx, entry, task),
+    request: task.request,
+    position: detail.position,
+    workspace: detail.workspace,
+    repositories: detail.repositories.map((r) => ({
+      repository: r.repository,
+      branch: r.branch,
+      path: r.path,
+      present: r.present,
+      baseCommit: r.baseCommit,
+      ...(r.headCommit !== undefined ? { headCommit: r.headCommit } : {}),
+    })),
+    durationMs: Math.max(0, end - task.createdAt),
+    visits: facts.visits,
+    openGates: detail.openGates.map((g) => gateView(g, task.request)),
+    eventCount: store.countTaskEvents(taskId),
+    rework: reworkCount(facts),
+  };
+  if (task.failureReason !== undefined) view.failureReason = task.failureReason;
+  return { now: ctx.nowIso(), task: view };
+}
+
+export function eventsPage(ctx: UiContext, taskId: string, url: URL): EventsPageResponse {
+  locate(ctx, taskId);
+  const after = intParam(url, 'after', 0);
+  const limit = Math.max(1, intParam(url, 'limit', 500, MAX_EVENTS_PAGE));
+  const { rows, total } = readTaskEventsPage(ctx.home, taskId, { afterSeq: after, limit });
+  const events = rows.map((r) => slimEvent(r.seq, r.type, r.body));
+  const last = rows[rows.length - 1];
+  return { events, next: last ? last.seq : after, done: rows.length < limit, total };
+}
+
+function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
+  const { entry, store } = locate(ctx, taskId);
+  if (!EVENT_ID.test(eventId)) throw new HttpError(400, 'not an event id');
+  const row = store.rawEvent(eventId);
+  if (!row || row.taskId !== taskId) throw new HttpError(404, 'no such event in this task');
+  return { entry, row };
+}
+
+export const routes: Route[] = [
+  { pattern: /^\/api\/task\/(?<task>[^/]+)$/, handle: ({ ctx, params }) => taskDetailView(ctx, params.task ?? '') },
+  { pattern: /^\/api\/task\/(?<task>[^/]+)\/events$/, handle: ({ ctx, params, url }) => eventsPage(ctx, params.task ?? '', url) },
+  {
+    pattern: /^\/api\/task\/(?<task>[^/]+)\/event\/(?<event>[^/]+)$/,
+    handle: ({ ctx, params }) => {
+      const { row } = rawEvent(ctx, params.task ?? '', params.event ?? '');
+      // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
+      try {
+        return { seq: row.seq, event: JSON.parse(row.body) as unknown };
+      } catch {
+        return { seq: row.seq, event: row.body };
+      }
+    },
+  },
+  {
+    pattern: /^\/api\/task\/(?<task>[^/]+)\/text\/(?<event>[^/]+)$/,
+    handle: ({ ctx, params, url, res }) => {
+      const { entry, row } = rawEvent(ctx, params.task ?? '', params.event ?? '');
+      const path = url.searchParams.get('path') ?? '';
+      if (!TEXT_PATH.test(path)) throw new HttpError(400, 'path must name a text of the payload, such as payload.reply');
+      let ref: unknown;
+      try {
+        ref = valueAt(JSON.parse(row.body), path);
+      } catch {
+        ref = undefined;
+      }
+      const r = typeof ref === 'object' && ref !== null ? (ref as Record<string, unknown>) : undefined;
+      if (r && typeof r.text === 'string') {
+        const bytes = Buffer.from(r.text, 'utf8');
+        sendPage(res, (start, length) => bytes.subarray(start, start + length), bytes.length, url);
+        return undefined;
+      }
+      const sha = r && typeof r.blob === 'string' ? /^blobs\/([0-9a-f]{64})$/.exec(r.blob)?.[1] : undefined;
+      if (sha === undefined || !SHA256.test(sha)) throw new HttpError(404, 'no text at that path');
+      sendBlob(ctx, res, entry.id, sha, url);
+      return undefined;
+    },
+  },
+];

@@ -80,7 +80,8 @@ export function createBenchCommand(deps: MeasureDeps = notWiredMeasureDeps): Cli
             return;
           }
           await withFactory(io, setExitCode, deps, opts.factory, async (f) => {
-            const store = openBenchStore(f.factory);
+            // The runtime's environment decides $OFS_HOME (an in-process caller may inject one).
+            const store = openBenchStore(f.factory, f.env ? { env: f.env } : {});
             const judge: AgentDriver = f.createDriver({ kind: 'judge' });
             try {
               const { report, files } = await runBenchmark({
@@ -124,7 +125,7 @@ export function createBenchCommand(deps: MeasureDeps = notWiredMeasureDeps): Cli
             return;
           }
           await withFactory(io, setExitCode, deps, opts.factory, async (f) => {
-            const report = readReport(benchPaths(f.factory), runId);
+            const report = readReport(benchPaths(f.factory, f.env), runId);
             if (!report) throw new Error(`no benchmark run ${runId} for factory ${f.factory.name}`);
             print(io, report, opts);
             setExitCode(0);

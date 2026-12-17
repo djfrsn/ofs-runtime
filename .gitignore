@@ -13,3 +13,5 @@ coverage/
 .ofs-home/
 # plugin eval results (claude plugin eval writes <eval dir>/results/<timestamp>/)
 plugin/evals/results/
+# browser-test screenshots (npm run test:browser)
+test-output/

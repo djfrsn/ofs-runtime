@@ -1,0 +1,37 @@
+/**
+ * The route registry of the control room's server. Every route is a GET. A view's data routes
+ * live in `api/<view>.ts`, which exports `routes`; add the module's list to `ROUTES` below.
+ * (The page, its assets and the live stream are served by `server.ts` itself.)
+ */
+import type { ServerResponse } from 'node:http';
+import type { UiContext } from './context.js';
+import { routes as overviewRoutes } from './api/overview.js';
+import { routes as tasksRoutes } from './api/tasks.js';
+import { routes as taskRoutes } from './api/task.js';
+import { routes as blobRoutes } from './api/blobs.js';
+
+export interface RouteRequest {
+  ctx: UiContext;
+  url: URL;
+  /** Named groups of the route's pattern. */
+  params: Record<string, string>;
+  res: ServerResponse;
+}
+
+export interface Route {
+  /** Matched against the URL path (anchored). Named groups become `params`. */
+  pattern: RegExp;
+  /** Returns a value to send as JSON, or `undefined` when it wrote the response itself. */
+  handle(request: RouteRequest): unknown;
+}
+
+/** Every data route. To add a view's routes: one import above and one entry here. */
+export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes];
+
+export function matchRoute(path: string): { route: Route; params: Record<string, string> } | undefined {
+  for (const route of ROUTES) {
+    const m = route.pattern.exec(path);
+    if (m) return { route, params: { ...(m.groups ?? {}) } };
+  }
+  return undefined;
+}

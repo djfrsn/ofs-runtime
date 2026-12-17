@@ -1,0 +1,51 @@
+/**
+ * `GET /api/tasks`: every task of every factory (or of `?factory=<id>`), newest first, with the
+ * numbers of each row. The page filters and renders the list incrementally.
+ */
+import { reworkCount, TASK_STATUSES } from '../../../numbers/index.js';
+import type { TaskRecord } from '../../../exec/store.js';
+import type { RegisteredFactory } from '../../../registry/config.js';
+import type { TaskRowView, TasksResponse, TaskStatus } from '../../web/api-types.js';
+import { titleOf, type UiContext } from '../context.js';
+import { HttpError } from '../http.js';
+import type { Route } from '../routes.js';
+
+export function taskRow(ctx: UiContext, entry: RegisteredFactory, task: TaskRecord): TaskRowView {
+  const facts = ctx.index(entry).task(task.id);
+  const row: TaskRowView = {
+    factory: { id: entry.id, name: entry.name },
+    id: task.id,
+    title: titleOf(task.request),
+    status: task.status as TaskStatus,
+    createdAt: new Date(task.createdAt).toISOString(),
+    cost: { ...facts.cost },
+    rework: reworkCount(facts),
+  };
+  if (facts.stage !== undefined) row.stage = facts.stage;
+  if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
+  return row;
+}
+
+export function tasks(ctx: UiContext, url: URL): TasksResponse {
+  const factoryId = url.searchParams.get('factory');
+  const status = url.searchParams.get('status');
+  if (status !== null && !(TASK_STATUSES as readonly string[]).includes(status)) throw new HttpError(400, `unknown status ${JSON.stringify(status)}`);
+  const entries = ctx.home.factories();
+  // A factory registered but never run has no store yet: its list is empty, not an error.
+  if (factoryId !== null && !ctx.home.registered().some((e) => e.id === factoryId)) throw new HttpError(404, 'no such factory');
+  const rows: TaskRowView[] = [];
+  const stages = new Set<string>();
+  for (const entry of entries) {
+    if (factoryId !== null && entry.id !== factoryId) continue;
+    const store = ctx.home.store(entry);
+    for (const task of status !== null ? store.listTasks({ status: status as TaskStatus }) : store.listTasks()) {
+      const row = taskRow(ctx, entry, task);
+      if (row.stage !== undefined) stages.add(row.stage);
+      rows.push(row);
+    }
+  }
+  rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  return { now: ctx.nowIso(), tasks: rows, factories: entries.map((e) => ({ id: e.id, name: e.name })), stages: [...stages].sort() };
+}
+
+export const routes: Route[] = [{ pattern: /^\/api\/tasks$/, handle: ({ ctx, url }) => tasks(ctx, url) }];

@@ -206,6 +206,25 @@ const MIGRATIONS: readonly string[] = [
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
+/** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
+export class StoreSchemaError extends Error {
+  constructor(
+    message: string,
+    /** The version found in the file (0 when it has no schema table). */
+    readonly found: number,
+  ) {
+    super(message);
+  }
+}
+
+/** One event row as stored: `body` is the event's JSON text, never parsed here. */
+export interface RawEventRow {
+  seq: number;
+  taskId: string;
+  type: string;
+  body: string;
+}
+
 /**
  * The state store of one factory: `$OFS_HOME/factories/<id>/state.db` plus content-addressed
  * blobs in `$OFS_HOME/factories/<id>/blobs/`.
@@ -217,17 +236,21 @@ export class Store {
   readonly paths: FactoryPaths;
   readonly sessions: SessionTable;
   readonly now: () => number;
+  /** True when opened with `openReadOnly`: every write method throws. */
+  readonly readOnly: boolean;
   private readonly db: DatabaseSync;
   private depth = 0;
 
-  private constructor(paths: FactoryPaths, db: DatabaseSync, now: () => number) {
+  private constructor(paths: FactoryPaths, db: DatabaseSync, now: () => number, readOnly = false) {
     this.paths = paths;
     this.db = db;
     this.now = now;
+    this.readOnly = readOnly;
     this.sessions = {
       get: (key) => this.getSession(key),
       put: (record) => this.putSession(record),
       delete: (key) => {
+        this.assertWritable();
         this.db.prepare('DELETE FROM sessions WHERE session_key = ?').run(key);
       },
     };
@@ -249,6 +272,35 @@ export class Store {
       throw error;
     }
     return store;
+  }
+
+  /**
+   * Opens an existing store read-only (`node:sqlite` `readOnly`): creates no folder, runs no
+   * migration, sets no pragma and writes nothing. Throws `StoreSchemaError` when the file's
+   * schema version is not this runtime's (an older store is not migrated, a newer one is
+   * reported), and an ordinary error when the file does not exist.
+   *
+   * SQLite itself may create the `-shm` and `-wal` files next to a WAL database when the first
+   * connection to it is a reader; it never changes the database file.
+   */
+  static openReadOnly(paths: FactoryPaths, options: Pick<StoreOptions, 'now' | 'busyTimeoutMs'> = {}): Store {
+    if (!existsSync(paths.stateDb)) throw new Error(`no state store at ${paths.stateDb}`);
+    const db = new DatabaseSync(paths.stateDb, { readOnly: true, timeout: options.busyTimeoutMs ?? 5000 });
+    try {
+      const table = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_version'").get();
+      const row = table ? (db.prepare('SELECT version FROM schema_version').get() as Row | undefined) : undefined;
+      const version = row ? num(row.version) : 0;
+      if (version > SCHEMA_VERSION) {
+        throw new StoreSchemaError(`state store schema version ${version} is newer than this runtime (${SCHEMA_VERSION}); upgrade ofs-runtime to read it`, version);
+      }
+      if (version < SCHEMA_VERSION) {
+        throw new StoreSchemaError(`state store schema version ${version} is older than this runtime (${SCHEMA_VERSION}); the runtime migrates it on its next run`, version);
+      }
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+    return new Store(paths, db, options.now ?? Date.now, true);
   }
 
   get factoryId(): string {
@@ -311,6 +363,7 @@ export class Store {
    * `fn` must be synchronous: never await inside a transaction.
    */
   transaction<T>(fn: () => T): T {
+    this.assertWritable();
     if (this.depth > 0) return fn();
     this.db.exec('BEGIN IMMEDIATE');
     this.depth += 1;
@@ -344,6 +397,7 @@ export class Store {
    * `blob: true`) are written once to `blobs/<sha256>` and referenced with an excerpt.
    */
   putText(text: string, options: { blob?: boolean } = {}): TextRef {
+    this.assertWritable();
     const bytes = Buffer.from(text, 'utf8');
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const ref: TextRef = { sha256, size: bytes.length };
@@ -425,6 +479,53 @@ export class Store {
   allEvents(): OfsEvent[] {
     const rows = this.db.prepare('SELECT body FROM events ORDER BY seq').all() as Row[];
     return rows.map((r) => parse<OfsEvent>(r.body));
+  }
+
+  /** The highest sequence number of this factory's log (0 when empty). */
+  maxSeq(): number {
+    return num((this.db.prepare('SELECT COALESCE(MAX(seq), 0) AS seq FROM events').get() as Row).seq);
+  }
+
+  /**
+   * Events of one task after `afterSeq`, in log order, at most `limit`, as stored (the JSON text
+   * is not parsed, so a reader can cope with event types and versions it does not know).
+   */
+  rawTaskEvents(taskId: string, options: { afterSeq?: number; limit?: number } = {}): RawEventRow[] {
+    const rows = this.db
+      .prepare('SELECT seq, task_id, type, body FROM events WHERE task_id = ? AND seq > ? ORDER BY seq LIMIT ?')
+      .all(taskId, options.afterSeq ?? 0, options.limit ?? -1) as Row[];
+    return rows.map(rawRow);
+  }
+
+  /** Events of the whole factory after `afterSeq`, optionally only of `types`, as stored. */
+  rawEvents(options: { afterSeq?: number; limit?: number; types?: readonly string[] } = {}): RawEventRow[] {
+    const types = options.types ?? [];
+    const where = types.length > 0 ? ` AND type IN (${types.map(() => '?').join(', ')})` : '';
+    const rows = this.db
+      .prepare(`SELECT seq, task_id, type, body FROM events WHERE seq > ?${where} ORDER BY seq LIMIT ?`)
+      .all(options.afterSeq ?? 0, ...types, options.limit ?? -1) as Row[];
+    return rows.map(rawRow);
+  }
+
+  /** One event by id, as stored. */
+  rawEvent(id: string): RawEventRow | undefined {
+    const row = this.db.prepare('SELECT seq, task_id, type, body FROM events WHERE id = ?').get(id) as Row | undefined;
+    return row ? rawRow(row) : undefined;
+  }
+
+  /** Number of events of one task. */
+  countTaskEvents(taskId: string): number {
+    return num((this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE task_id = ?').get(taskId) as Row).n);
+  }
+
+  /** Tasks per status. */
+  countTasksByStatus(): Record<string, number> {
+    const rows = this.db.prepare('SELECT status, COUNT(*) AS n FROM tasks GROUP BY status').all() as Row[];
+    return Object.fromEntries(rows.map((r) => [str(r.status), num(r.n)]));
+  }
+
+  private assertWritable(): void {
+    if (this.readOnly) throw new Error('this state store is open read-only');
   }
 
   /** Updates the cache tables from one event (called inside `append`'s transaction). */
@@ -613,6 +714,7 @@ export class Store {
   // -------------------------------------------------------------------------
 
   insertTurn(turn: NewTurn): number {
+    this.assertWritable();
     const info = this.db
       .prepare(
         `INSERT INTO turns (task_id, session_key, session_id, kind, stage, visit, attempt, gate, prompt, text, tool_calls,
@@ -666,6 +768,7 @@ export class Store {
   }
 
   private putSession(record: SessionRecord): void {
+    this.assertWritable();
     this.db
       .prepare(
         `INSERT INTO sessions (session_key, adapter, session_id, cwd, turns) VALUES (?, ?, ?, ?, ?)
@@ -708,6 +811,7 @@ export class Store {
 
   /** Extends the lease. Returns false (and changes nothing) when `owner` no longer holds it. */
   renewLease(taskId: string, owner: string, ttlMs: number): boolean {
+    this.assertWritable();
     const info = this.db
       .prepare('UPDATE leases SET expires_at = ? WHERE task_id = ? AND owner = ?')
       .run(this.now() + ttlMs, taskId, owner);
@@ -715,6 +819,7 @@ export class Store {
   }
 
   releaseLease(taskId: string, owner: string): void {
+    this.assertWritable();
     this.db.prepare('DELETE FROM leases WHERE task_id = ? AND owner = ?').run(taskId, owner);
   }
 
@@ -742,6 +847,10 @@ export function areaPaths(paths: FactoryPaths, area: string): FactoryPaths {
   }
   const dir = join(paths.dir, area);
   return { ...paths, dir, stateDb: join(dir, 'state.db'), workspaces: join(dir, 'workspaces') };
+}
+
+function rawRow(r: Row): RawEventRow {
+  return { seq: num(r.seq), taskId: str(r.task_id), type: str(r.type), body: str(r.body) };
 }
 
 function taskFromRow(r: Row): TaskRecord {

@@ -1,0 +1,264 @@
+/**
+ * One task (`#/task/<id>`, `#/task/<id>/e-<event-id>`): the header (request, status and what it
+ * means, position, workspace, commits, duration, tokens, cost) and the timeline of its log,
+ * grouped by stage visit, filterable by kind, loaded page by page and rendered incrementally.
+ */
+import { enc, getJson } from '../api.js';
+import type { EventsPageResponse, EventView, TaskDetailView, TaskResponse } from '../api-types.js';
+import { h, keepFocus, later, replace } from '../dom.js';
+import { age, clock, costText, duration, plural, shortSha, stamp, tokens } from '../format.js';
+import { icon } from '../icons.js';
+import { eventItem, Grouper, KINDS, kindOf, type Group, type Kind, type TimelineContext } from '../timeline.js';
+import { route, type View, type ViewContext } from '../view.js';
+import { errorBox, kv, statusBadge } from '../widgets.js';
+import { gateCard } from './overview.js';
+
+const PAGE = 1000;
+const CHUNK = 250;
+
+function header(task: TaskDetailView, now: string): HTMLElement {
+  const cost = costText(task.cost);
+  const request = h('p', { class: 'request' }, task.request);
+  const long = task.request.length > 400 || task.request.split('\n').length > 6;
+  const toggle = long ? h('button', { type: 'button', class: 'btn-quiet', 'aria-expanded': 'false' }, 'Show the whole request') : null;
+  if (long) request.classList.add('clamped');
+  toggle?.addEventListener('click', () => {
+    const open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+    request.classList.toggle('clamped', open);
+    toggle.textContent = open ? 'Show the whole request' : 'Show less';
+  });
+  const position = [task.position.scopes.join(' › '), task.position.phase, task.position.stage].filter(Boolean).join(' · ');
+  const repos =
+    task.repositories.length > 0
+      ? task.repositories.map((r) =>
+          h('div', { class: 'repo' }, h('span', { class: 'mono strong' }, r.repository), ' ', h('span', { class: 'mono' }, r.branch), h('span', { class: 'mono muted' }, ` base ${shortSha(r.baseCommit)} → head ${shortSha(r.headCommit)}`), r.present ? null : h('span', { class: 'muted' }, ' (worktree removed; the branch is kept)')),
+        )
+      : h('span', { class: 'muted' }, 'no git worktree (a plain folder, or not started)');
+  return h(
+    'section',
+    { class: 'task-head', 'aria-labelledby': 'task-title' },
+    h('p', { class: 'crumbs small' }, h('a', { href: '#/tasks' }, 'Tasks'), ' / ', h('a', { href: `#/tasks?factory=${encodeURIComponent(task.factory.id)}` }, task.factory.name)),
+    h('div', { class: 'task-title-row' }, h('h1', { id: 'task-title', class: 'mono' }, task.id), statusBadge(task.status, { meaning: true })),
+    request,
+    toggle,
+    task.failureReason ? h('p', { class: 'failure' }, icon('error'), h('strong', {}, 'Failed: '), task.failureReason) : null,
+    kv([
+      ['Position', h('span', { class: 'mono' }, position || '—')],
+      ['Workspace', h('span', { class: 'mono path' }, task.workspace)],
+      ['Repositories', repos],
+      ['Created', `${stamp(task.createdAt)} (${age(task.createdAt, now)} ago)`],
+      ['In status', `${age(task.statusSince, now)}${task.statusSince ? ` since ${stamp(task.statusSince)}` : ''}`],
+      ['Duration', duration(task.durationMs)],
+      ['Tokens', task.cost.inputTokens === null && task.cost.outputTokens === null ? h('span', { class: 'cost-missing' }, 'not reported') : `${tokens(task.cost.inputTokens)} in / ${tokens(task.cost.outputTokens)} out`],
+      ['Cost', h('span', {}, h('span', { class: task.cost.usd === null ? 'cost-missing' : 'strong' }, cost.main), cost.note ? h('span', { class: 'muted' }, ` · ${cost.note}`) : null)],
+      ['Rework', task.rework > 0 ? `${task.rework} (${Object.entries(task.visits).filter(([, v]) => v > 1).map(([s, v]) => `${s} ×${v}`).join(', ')})` : 'none'],
+      ['Events', String(task.eventCount)],
+    ]),
+  );
+}
+
+function groupHead(group: Group): HTMLElement {
+  if (group.kind === 'task') return h('div', { class: 'group-head' }, h('span', { class: 'group-name' }, 'Task'), h('span', { class: 'muted small' }, 'created, before the first stage'));
+  if (group.kind === 'scoring') return h('div', { class: 'group-head' }, h('span', { class: 'group-name' }, 'Scoring'), h('span', { class: 'muted small' }, 'judges after the run; they do not change the task'));
+  const rework = (group.visit ?? 1) > 1;
+  return h(
+    'div',
+    { class: 'group-head' },
+    h('span', { class: 'group-name mono' }, group.stage ?? '?'),
+    h('span', { class: `visit${rework ? ' is-rework' : ''}` }, `visit ${group.visit ?? '?'}`, rework ? [' · ', icon('kickback', 11), ' rework'] : null),
+    h('span', { class: 'muted small' }, [group.worker, group.mode === 'child' ? 'child run' : null].filter(Boolean).join(' · ')),
+  );
+}
+
+class Timeline {
+  readonly root: HTMLElement;
+  private readonly list: HTMLElement;
+  private readonly grouper = new Grouper();
+  private readonly groupEls = new Map<string, { section: HTMLElement; items: HTMLElement; span: HTMLElement; count: number }>();
+  private readonly counts = new Map<Kind, number>();
+  private readonly chipEls = new Map<Kind, HTMLButtonElement>();
+  private queue: EventView[] = [];
+  private draining = false;
+  readonly ids = new Set<string>();
+  lastSeq = 0;
+  onDrained: (() => void) | undefined;
+
+  constructor(
+    private readonly ctx: TimelineContext,
+    private readonly signal: AbortSignal,
+  ) {
+    this.list = h('div', { class: 'groups' });
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Show events of these kinds' });
+    for (const k of KINDS) {
+      const chip = h('button', { type: 'button', class: `chip-toggle${k.hidden ? '' : ' on'}`, 'aria-pressed': k.hidden ? 'false' : 'true', 'data-kind': k.kind }, icon(k.icon, 12), h('span', {}, k.label), h('span', { class: 'chip-count' }, '0'));
+      chip.addEventListener('click', () => this.toggle(k.kind));
+      this.chipEls.set(k.kind, chip);
+      chips.appendChild(chip);
+      if (k.hidden) this.list.classList.add(`hide-${k.kind}`);
+    }
+    this.root = h('section', { class: 'timeline', 'aria-labelledby': 'timeline-title' }, h('div', { class: 'timeline-head' }, h('h2', { id: 'timeline-title', class: 'section-title' }, 'Timeline'), chips), this.list);
+  }
+
+  toggle(kind: Kind, on?: boolean): void {
+    const chip = this.chipEls.get(kind);
+    const show = on ?? !(chip?.classList.contains('on') ?? true);
+    chip?.classList.toggle('on', show);
+    chip?.setAttribute('aria-pressed', show ? 'true' : 'false');
+    this.list.classList.toggle(`hide-${kind}`, !show);
+  }
+
+  add(events: EventView[]): void {
+    for (const e of events) {
+      if (this.ids.has(e.id)) continue;
+      this.ids.add(e.id);
+      this.lastSeq = Math.max(this.lastSeq, e.seq);
+      this.queue.push(e);
+    }
+    if (!this.draining) this.drain();
+  }
+
+  /** Renders queued events in chunks, so a long log never blocks the page. */
+  private drain(): void {
+    if (this.signal.aborted) return;
+    this.draining = true;
+    const batch = this.queue.splice(0, CHUNK);
+    const touched = new Set<string>();
+    for (const e of batch) {
+      const { group } = this.grouper.add(e);
+      let el = this.groupEls.get(group.key);
+      if (!el) {
+        const items = h('ol', { class: 'events' });
+        const span = h('span', { class: 'group-span muted small mono' });
+        const section = h('section', { class: `group group-${group.kind}` }, h('div', { class: 'group-bar' }, groupHead(group), span), items);
+        el = { section, items, span, count: 0 };
+        this.groupEls.set(group.key, el);
+        this.list.appendChild(section);
+      }
+      el.items.appendChild(eventItem(this.ctx, e));
+      el.count += 1;
+      touched.add(group.key);
+      const kind = kindOf(e);
+      this.counts.set(kind, (this.counts.get(kind) ?? 0) + 1);
+    }
+    for (const key of touched) {
+      const group = this.grouper.groups.find((g) => g.key === key);
+      const el = this.groupEls.get(key);
+      if (!group || !el) continue;
+      const first = group.events[0]?.time;
+      const last = group.events[group.events.length - 1]?.time;
+      el.span.textContent = `${clock(first)}–${clock(last)} · ${plural(el.count, 'event')}`;
+    }
+    for (const [kind, chip] of this.chipEls) {
+      const n = this.counts.get(kind) ?? 0;
+      const c = chip.querySelector('.chip-count');
+      if (c) c.textContent = String(n);
+      chip.classList.toggle('is-empty', n === 0);
+    }
+    if (this.queue.length > 0) later(() => this.drain());
+    else {
+      this.draining = false;
+      this.onDrained?.();
+    }
+  }
+
+  get pending(): boolean {
+    return this.draining || this.queue.length > 0;
+  }
+}
+
+/** Scrolls to an event, shows its kind if hidden, and focuses it. Returns false when it is not rendered yet. */
+function reveal(timeline: Timeline, eventId: string): boolean {
+  const el = document.getElementById(`e-${eventId}`);
+  if (!el) return false;
+  const kind = el.dataset.kind as Kind | undefined;
+  if (kind) timeline.toggle(kind, true);
+  document.querySelectorAll('.ev.is-target').forEach((x) => x.classList.remove('is-target'));
+  el.classList.add('is-target');
+  el.scrollIntoView({ block: 'center' });
+  el.focus({ preventScroll: true });
+  return true;
+}
+
+let current: { taskId: string; timeline: Timeline } | undefined;
+
+export const taskView: View = {
+  id: 'task',
+  navGroup: 'tasks',
+  match: route(/^\/task\/(?<id>t-[a-z0-9]{4,16})(?:\/(?<event>e-e-[a-z0-9]{4,32}))?$/),
+  update: (params) => revealInCurrent(params.id ?? '', params.event?.slice(2)),
+  async render(ctx: ViewContext, params) {
+    const taskId = params.id ?? '';
+    const target = params.event?.slice(2);
+    ctx.setTitle(taskId);
+    let data: TaskResponse;
+    try {
+      data = await getJson<TaskResponse>(`/api/task/${enc(taskId)}`);
+    } catch (error) {
+      replace(ctx.main, h('p', { class: 'crumbs small' }, h('a', { href: '#/tasks' }, 'Tasks')), errorBox(error instanceof Error ? error.message : String(error)));
+      return;
+    }
+    if (ctx.signal.aborted) return;
+    const openGates = new Map(data.task.openGates.map((g) => [g.id, g.answerCommands]));
+    const tctx: TimelineContext = { taskId, openGates };
+    const timeline = new Timeline(tctx, ctx.signal);
+    current = { taskId, timeline };
+    const head = h('div', {}, header(data.task, data.now));
+    const gates = h('div', { class: 'task-gates' }, data.task.openGates.map((g) => gateCard(g, data.now)));
+    const progress = h('p', { class: 'muted small', role: 'status' }, `Loading ${plural(data.task.eventCount, 'event')}…`);
+    replace(ctx.main, head, gates, timeline.root, progress);
+
+    let found = target === undefined;
+    timeline.onDrained = () => {
+      if (!found && target !== undefined) found = reveal(timeline, target);
+    };
+    // Load the log page by page; each page is rendered in chunks while the next one loads.
+    let after = 0;
+    for (;;) {
+      let page: EventsPageResponse;
+      try {
+        page = await getJson<EventsPageResponse>(`/api/task/${enc(taskId)}/events?after=${after}&limit=${PAGE}`);
+      } catch (error) {
+        progress.textContent = `Could not load the log: ${error instanceof Error ? error.message : String(error)}`;
+        return;
+      }
+      if (ctx.signal.aborted) return;
+      timeline.add(page.events);
+      after = page.next;
+      progress.textContent = page.done ? '' : `Loaded ${timeline.ids.size} of ${plural(page.total, 'event')}…`;
+      if (page.done) break;
+    }
+
+    let pending = false;
+    ctx.onAppend((messages) => {
+      if (messages.length > 0 && !messages.some((m) => m.taskId === taskId)) return;
+      if (pending) return;
+      pending = true;
+      void (async () => {
+        try {
+          const page = await getJson<EventsPageResponse>(`/api/task/${enc(taskId)}/events?after=${timeline.lastSeq}&limit=${PAGE}`);
+          const next = await getJson<TaskResponse>(`/api/task/${enc(taskId)}`);
+          if (ctx.signal.aborted) return;
+          openGates.clear();
+          for (const g of next.task.openGates) openGates.set(g.id, g.answerCommands);
+          keepFocus(() => {
+            replace(head, header(next.task, next.now));
+            replace(gates, next.task.openGates.map((g) => gateCard(g, next.now)));
+          });
+          timeline.add(page.events);
+        } catch {
+          // the next append tries again
+        } finally {
+          pending = false;
+        }
+      })();
+    });
+  },
+};
+
+/** Same task, another event: scroll to it without reloading the page. */
+export function revealInCurrent(taskId: string, eventId: string | undefined): boolean {
+  if (!current || current.taskId !== taskId) return false;
+  if (eventId === undefined) return true;
+  return reveal(current.timeline, eventId);
+}

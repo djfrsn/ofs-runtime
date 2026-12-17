@@ -116,6 +116,7 @@ ofs show t-uesnkw          # state, outputs, branch and commits
 ofs log t-uesnkw           # every event of the run
 git diff HEAD ofs/t-uesnkw # the change, on its own branch
 ofs clean --finished       # remove finished worktrees (branches and logs stay)
+ofs ui                     # the control room: the same in your browser, read-only and live
 ```
 
 `ofs answer` must run in your own terminal. It refuses inside a coding agent's shell: that is
@@ -221,6 +222,17 @@ stages:
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
 repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
+
+## Control room
+
+`ofs ui` opens a local, read-only page over every registered factory: the gates and failed
+tasks that need you (with the exact `ofs answer` command to copy), each factory's counts and
+cost, the task list and board, and each task's timeline grouped by stage visit, with turns,
+checks, edges, kickbacks and every human intervention. New events appear while it is open. It
+listens on `127.0.0.1` only, answers GET only, opens the state stores read-only, and loads
+nothing from another site; it cannot answer, cancel or retry. See [`docs/ui.md`](docs/ui.md).
+
+![The control room overview](docs/images/ui/overview-light.png)
 
 ## Proof and the evidence sheet
 
@@ -338,6 +350,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
+| [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development
@@ -345,6 +358,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 ```sh
 npm run check      # typecheck, lint, and the deterministic tests (no model, no network)
 npm run test:real  # drives real agents; spends model credit; never runs in CI
+npm run test:browser # the control room in your installed Chrome (see docs/ui.md)
 ```
 
 The deterministic tests use a scripted fake agent and a mock ACP agent. See

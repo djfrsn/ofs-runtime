@@ -21,5 +21,6 @@
     "outDir": "dist-all",
     "noEmit": true
   },
-  "include": ["src", "test", "*.ts"]
+  "include": ["src", "test", "*.ts"],
+  "exclude": ["src/ui/web"]
 }

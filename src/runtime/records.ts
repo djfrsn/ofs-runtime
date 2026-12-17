@@ -9,7 +9,15 @@ import { TERMINAL_STATUSES, type GateRecord, type Store, type TaskRecord, type T
 import type { Json } from '../model/types.js';
 import type { RegisteredFactory } from '../registry/config.js';
 import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
-import type { Runtime } from './runtime.js';
+
+/**
+ * Where the lookups find factories and their stores: the `Runtime` (read-write) or the read-only
+ * home of `read.ts`. A structural type, so this module imports neither.
+ */
+export interface StoreSource {
+  factories(): RegisteredFactory[];
+  store(entry: RegisteredFactory): Store;
+}
 
 /** An unknown or ambiguous task or gate id (a usage error). */
 export class LookupError extends Error {}
@@ -136,7 +144,11 @@ function phaseStage(phase: Phase): string | undefined {
   return 'stage' in phase && typeof phase.stage === 'string' ? phase.stage : 'from' in phase && typeof phase.from === 'string' ? phase.from : undefined;
 }
 
-export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRecord): TaskDetail {
+/**
+ * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
+ * transcript (the control room computes cost from the events instead).
+ */
+export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRecord, options: { transcriptCost?: boolean } = {}): TaskDetail {
   const position = store.getPosition(task.id);
   const gates = store.listGates({ taskId: task.id }).map((g) => gateSummary(entry, g, store.now()));
   const stage = phaseStage(position.phase);
@@ -152,6 +164,7 @@ export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRec
     repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
   };
   if (task.result !== undefined) detail.result = task.result;
+  if (options.transcriptCost === false) return detail;
   let cost = 0;
   let reported = false;
   for (const turn of store.turns(task.id)) {
@@ -169,7 +182,7 @@ export interface Located {
   store: Store;
 }
 
-function stores(runtime: Runtime): Located[] {
+function stores(runtime: StoreSource): Located[] {
   return runtime.factories().map((entry) => ({ entry, store: runtime.store(entry) }));
 }
 
@@ -178,7 +191,7 @@ function ambiguous(kind: string, id: string, found: Located[]): LookupError {
 }
 
 /** The factory holding task `taskId`, looked up across every registered factory. */
-export function locateTask(runtime: Runtime, taskId: string): Located & { task: TaskRecord } {
+export function locateTask(runtime: StoreSource, taskId: string): Located & { task: TaskRecord } {
   if (!TASK_ID_PATTERN.test(taskId)) throw new LookupError(`${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`);
   const found = stores(runtime).filter((l) => l.store.getTask(taskId) !== undefined);
   if (found.length === 0) throw new LookupError(`no task ${taskId} in any registered factory`);
@@ -188,7 +201,7 @@ export function locateTask(runtime: Runtime, taskId: string): Located & { task: 
 }
 
 /** The factory holding gate `gateId`, looked up across every registered factory. */
-export function locateGate(runtime: Runtime, gateId: string): Located & { gate: GateRecord } {
+export function locateGate(runtime: StoreSource, gateId: string): Located & { gate: GateRecord } {
   if (!GATE_ID_PATTERN.test(gateId)) throw new LookupError(`${JSON.stringify(gateId)} is not a gate id (gate ids look like g-x7cw2p)`);
   const found = stores(runtime).filter((l) => l.store.getGate(gateId) !== undefined);
   if (found.length === 0) throw new LookupError(`no gate ${gateId} in any registered factory`);
@@ -197,7 +210,7 @@ export function locateGate(runtime: Runtime, gateId: string): Located & { gate: 
   return { ...hit, gate: hit.store.getGate(gateId) as GateRecord };
 }
 
-export function allStores(runtime: Runtime): Located[] {
+export function allStores(runtime: StoreSource): Located[] {
   return stores(runtime);
 }
 

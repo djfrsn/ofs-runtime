@@ -1,0 +1,88 @@
+/**
+ * HTTP helpers of the control room: security headers on every response, the `Host` check, the
+ * method check, and small response writers. No CORS header is ever sent.
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+
+/**
+ * Sent on every response. The page loads only its own scripts and styles (no inline script or
+ * style), connects only to its own origin, and cannot be framed.
+ */
+export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'X-Frame-Options': 'DENY',
+  'Cache-Control': 'no-store',
+};
+
+/** The `Host` values the server answers to: its own loopback address and port, nothing else. */
+export function allowedHosts(port: number): Set<string> {
+  return new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
+}
+
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly headers: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+function base(res: ServerResponse, status: number, type: string, extra: Record<string, string> = {}): void {
+  res.statusCode = status;
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) res.setHeader(k, v);
+  res.setHeader('Content-Type', type);
+  for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
+}
+
+export function sendJson(res: ServerResponse, status: number, value: unknown): void {
+  const body = JSON.stringify(value);
+  base(res, status, 'application/json; charset=utf-8', { 'Content-Length': String(Buffer.byteLength(body)) });
+  res.end(body);
+}
+
+export function sendText(res: ServerResponse, status: number, text: string | Buffer, extra: Record<string, string> = {}): void {
+  const body = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
+  base(res, status, 'text/plain; charset=utf-8', { 'Content-Length': String(body.length), ...extra });
+  res.end(body);
+}
+
+export function sendBytes(res: ServerResponse, type: string, body: Buffer): void {
+  base(res, 200, type, { 'Content-Length': String(body.length) });
+  res.end(body);
+}
+
+export function sendError(res: ServerResponse, error: HttpError): void {
+  const body = JSON.stringify({ error: error.message });
+  base(res, error.status, 'application/json; charset=utf-8', { 'Content-Length': String(Buffer.byteLength(body)), ...error.headers });
+  res.end(body);
+}
+
+/** Starts a server-sent event stream. */
+export function startStream(res: ServerResponse): void {
+  base(res, 200, 'text/event-stream; charset=utf-8', { Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.flushHeaders();
+}
+
+/** Rejects a request that is not for this server's own loopback host, or not a GET. */
+export function guard(req: IncomingMessage, port: number): void {
+  const host = req.headers.host;
+  if (host === undefined || !allowedHosts(port).has(host)) throw new HttpError(403, 'forbidden: this server answers only to its own loopback address');
+  if (req.method !== 'GET') {
+    throw new HttpError(405, 'method not allowed: the control room is read-only', { Allow: 'GET' });
+  }
+}
+
+/** A positive integer query parameter, or `fallback`. */
+export function intParam(url: URL, name: string, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
+  const raw = url.searchParams.get(name);
+  if (raw === null || raw === '') return fallback;
+  if (!/^\d{1,15}$/.test(raw)) throw new HttpError(400, `${name} must be a non-negative integer`);
+  return Math.min(Number(raw), max);
+}

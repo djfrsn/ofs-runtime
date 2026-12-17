@@ -29,8 +29,8 @@ export function agreementFile(paths: FactoryPaths, slug: string): string {
 }
 
 /** The paths of the benchmark area of a factory (`factories/<id>/bench`). */
-export function benchPaths(factory: Pick<EffectiveFactory, 'name' | 'root'>): FactoryPaths {
-  return areaPaths(factoryPaths(factory), BENCH_AREA);
+export function benchPaths(factory: Pick<EffectiveFactory, 'name' | 'root'>, env: NodeJS.ProcessEnv = process.env): FactoryPaths {
+  return areaPaths(factoryPaths(factory, env), BENCH_AREA);
 }
 
 /** `factories/<id>/bench/runs/<run-id>`. */

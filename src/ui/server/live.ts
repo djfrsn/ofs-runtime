@@ -1,0 +1,88 @@
+/**
+ * The live stream (`GET /api/live`, server-sent events). While at least one page is connected,
+ * the server checks every factory's log for new events (a read of `MAX(seq)`) every `pollMs`
+ * and sends one `append` message per new event: `{ factoryId, seq, taskId, type }`. The page
+ * then fetches what it shows. A comment line every 15 s keeps the connection open.
+ */
+import type { ServerResponse } from 'node:http';
+import type { LiveAppend } from '../web/api-types.js';
+import type { UiContext } from './context.js';
+import { startStream } from './http.js';
+
+export class LiveHub {
+  private readonly clients = new Set<ServerResponse>();
+  private readonly seqs = new Map<string, number>();
+  private timer: NodeJS.Timeout | undefined;
+  private ping: NodeJS.Timeout | undefined;
+
+  constructor(
+    private readonly ctx: UiContext,
+    private readonly pollMs: number,
+  ) {}
+
+  connect(res: ServerResponse): void {
+    startStream(res);
+    // Reconnect after 2 s when the connection drops.
+    res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ now: this.ctx.nowIso() })}\n\n`);
+    if (this.clients.size === 0) this.prime();
+    this.clients.add(res);
+    res.on('close', () => {
+      this.clients.delete(res);
+      if (this.clients.size === 0) this.stop();
+    });
+    this.start();
+  }
+
+  /** Ends every stream (on shutdown). */
+  closeAll(): void {
+    this.stop();
+    for (const res of this.clients) res.end();
+    this.clients.clear();
+  }
+
+  private prime(): void {
+    for (const entry of this.ctx.home.factories()) this.seqs.set(entry.id, this.ctx.home.store(entry).maxSeq());
+  }
+
+  private start(): void {
+    if (this.timer) return;
+    this.timer = setInterval(() => this.poll(), this.pollMs);
+    this.ping = setInterval(() => this.send(': ping\n\n'), 15_000);
+  }
+
+  private stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    if (this.ping) clearInterval(this.ping);
+    this.timer = undefined;
+    this.ping = undefined;
+  }
+
+  private send(text: string): void {
+    for (const res of this.clients) res.write(text);
+  }
+
+  /** One check of every factory's log. Exposed for tests. */
+  poll(): void {
+    try {
+      for (const entry of this.ctx.home.factories()) {
+        const store = this.ctx.home.store(entry);
+        const max = store.maxSeq();
+        const last = this.seqs.get(entry.id);
+        this.seqs.set(entry.id, max);
+        if (last === undefined) {
+          // A factory that became readable while pages are open: tell them to reload their data.
+          this.send(`event: factories\ndata: {}\n\n`);
+          continue;
+        }
+        if (max <= last) continue;
+        for (const row of store.rawEvents({ afterSeq: last, limit: 500 })) {
+          if (row.seq > max) break;
+          const message: LiveAppend = { factoryId: entry.id, seq: row.seq, taskId: row.taskId, type: row.type };
+          this.send(`event: append\ndata: ${JSON.stringify(message)}\n\n`);
+        }
+      }
+    } catch {
+      // A store busy or briefly unreadable: the next poll tries again.
+    }
+  }
+}

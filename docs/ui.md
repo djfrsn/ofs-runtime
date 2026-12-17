@@ -1,0 +1,201 @@
+# The control room (`ofs ui`)
+
+A local, read-only web page over the event log of every factory registered in `$OFS_HOME`. It
+shows what needs a person, how each factory is doing, and what happened in each task, step by
+step. It never answers a gate, cancels, retries or starts anything. For those it shows the
+exact command to run in your own terminal.
+
+![Overview](images/ui/overview-light.png)
+
+## Start it
+
+```sh
+ofs ui                 # http://127.0.0.1:7419/, opened in your browser
+ofs ui --no-open       # print the address only (or set OFS_NO_OPEN=1)
+ofs ui --port 0        # any free port
+```
+
+It serves the page from the installed package (`dist/ui/web`, built by `npm run build`; a git
+clone builds it on `npm install`). It needs no network and loads nothing from another site. If
+port 7419 is taken, it stops and says to choose another with `--port`. Ctrl-C stops it.
+
+The page stays live: a new event in any factory shows within about a second, with no reload.
+If the stream stops (the server stopped, the laptop slept), the header says
+**not live since HH:MM:SS · retrying**, and the page reconnects on its own.
+
+## Views
+
+The header holds the product name, the views (Overview, Tasks), a "read-only" note and the live
+indicator. Every view has its own address, so links and the back button work:
+
+| Address | View |
+| --- | --- |
+| `#/` | Overview |
+| `#/tasks` | Tasks (filters in the address: `?factory=`, `status=`, `stage=`, `q=`, `view=board`) |
+| `#/task/<task-id>` | One task |
+| `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
+
+**Overview.** First, **Needs you**: every open gate in every factory, oldest first, with its
+question, the task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command
+with a copy button, followed by the failed tasks. Then one card per factory: its repositories,
+how many tasks are running, queued, at a gate, failed, completed and cancelled (each number links
+to the filtered task list), open gates, and the cost today and over 7 days. Above them: run slots
+in use out of the machine limit, and whether a runtime process is alive. When none is and tasks
+are queued or running, it says they will not move until you run `ofs start`. A factory registered
+but never run shows as a card with no tasks and the `ofs run` command; a factory whose store
+cannot be read (a newer schema, say) is named below the cards with the reason. An empty home
+says how to begin (`ofs register`, `ofs run`).
+
+**Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
+(id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
+the request, the stage, the status in words, its age, the time in its current status, the cost,
+and the rework count. Long lists load in pages as you scroll.
+
+**Task.** The header holds the full request, the status and what it means, the position in the
+blueprint, the workspace and branch, the base and head commit of each repository, duration,
+tokens, cost and rework. An open gate shows its answer commands right there.
+
+Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
+second is marked *rework*). A rail on the left marks each event by kind:
+
+- Agent turns: worker, adapter, model, tokens and cost, and the first line of the reply. The full
+  prompt and reply unfold in place, loaded only when you open them, in pages for large ones.
+- Checks: the command, exit code and duration; the output on demand.
+- Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
+  the reason), commits (with paths), sessions, errors.
+- Edges: every option with its condition, the one chosen and the reason. A *kickback* (back to
+  a stage already visited) is marked.
+- Gates opened and answered. Human interventions (a gate answer, a cancel, a retry) stand apart,
+  with the person's exact words and the recorded `by` and `channel`. An answer given by a
+  non-interactive operator (a script, a test, CI) is labelled **not a person**, never as a
+  person.
+- Proof plans, criteria and their evidence, the computed risk tier, the reviewer chosen, scores
+  (always marked *unvalidated* unless the scorer's agreement with a person's labels validated it).
+
+Chips above the timeline show or hide each kind of event. Runtime bookkeeping (steps, runners,
+leases) is hidden at first. Each event has a link to itself and a **JSON** button that shows the
+stored event as it is.
+
+An event of a type this page does not know, or with a newer `schemaVersion`, is shown as a plain
+row with its raw JSON. It is never dropped.
+
+## The numbers
+
+All numbers come from pure functions over events in `src/numbers/` (tested on their own), so a
+later Numbers view can reuse them.
+
+| Number | Definition |
+| --- | --- |
+| Tasks by status | The status in the task's latest `step.committed` (or `queued` after `task.created` and `task.retried`, `cancelled` after `task.cancelled`). |
+| Time in current state | Now minus the time of the event that set the current status. An event that repeats the same status does not reset it. |
+| Rework | For each stage, its visits above one, summed over the stages: a stage entered three times adds 2. |
+| Cost | The sum of `usage.costUsd` over the task's agent turns (`turn.completed`), judge turns included. A turn that reported no cost is **not reported**, never zero; a sum says how many turns did not report. A task with no turn shows "—". |
+| Cost today / 7 days (per factory) | The same sum over the turns whose event time falls since local midnight (today), or since local midnight six days ago (7 days), up to now. |
+| Run slots | Slots held in `runtime.db` by live processes, out of `limits.parallelRuns` of the machine config. |
+
+## Security model
+
+The control room is a read-only window for the person at this computer. What it does:
+
+- **Listens on loopback only**: `127.0.0.1`, and `[::1]` when the machine has it. There is no
+  option to listen on another address.
+- **Refuses any other Host** with 403: only `127.0.0.1:<port>`, `localhost:<port>` and
+  `[::1]:<port>` are served. This blocks DNS-rebinding pages from reading it.
+- **Answers only GET.** Any other method gets 405 with `Allow: GET`. No route changes state; the
+  server has no code path that can: its import graph reaches no human-only module
+  (`runtime/human.ts`) and nothing that runs a task (a test checks this).
+- **Opens every store read-only** (SQLite's read-only flag): no folder, no migration, no write. A
+  store with a newer schema is named on the overview, not migrated. When no other process has a
+  database open, SQLite itself creates its `-shm` and `-wal` files beside it on the first read; the
+  database file and every other file stay byte-for-byte the same (a test checks this).
+- **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
+  script-src 'self'; style-src 'self'; ... frame-ancestors 'none'` (no inline script or style),
+  `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Cache-Control: no-store`.
+- **Treats all log text as untrusted.** The page writes text only with `textContent` and
+  `createElement`; no HTML sink is used (a lint rule and a test check this). A URL in a log is
+  plain text: nothing is clickable or loaded. Blobs are served by SHA-256 only (64 lowercase hex
+  characters, inside the factory's blob folder) as `text/plain`, in pages.
+- **Writes nothing to disk** and has no export.
+
+What it does **not** protect against:
+
+- **Another user or process on this computer.** Any local process can connect to a loopback port;
+  there is no login. On a shared machine, anyone with a shell can read what the page shows (they
+  can usually read `$OFS_HOME` directly too, unless its permissions say otherwise).
+- **Malware on this computer**, or a **malicious browser extension**: these can read any page you
+  open, this one included.
+- **Secrets in the log.** The page shows what the log holds. If an agent printed a secret, it is
+  on the page.
+
+## The fixture home
+
+A reproducible `$OFS_HOME` for tests, screenshots and demos, made with the fake agent (no model,
+no network) and a fixed clock:
+
+```sh
+npm run build
+node dist/ui/fixture/make-fixture-home.js /tmp/ofs-fixture          # or: npm run ui:fixture -- /tmp/ofs-fixture
+OFS_HOME=/tmp/ofs-fixture/home node dist/cli/main.js ui
+node dist/ui/fixture/make-fixture-home.js /tmp/ofs-large --large   # plus 500 tasks and a task with 5,000 events
+```
+
+The folder must not exist or be empty. It holds two factories with a task in each status (queued,
+running, at a gate, completed, failed, cancelled), two open gates, a kickback, a failed check, a
+denied permission, a retry, a cancel, a turn with no reported cost, scores of a validated and an
+unvalidated scorer, a benchmark run, a proof plan with evidence and a reviewer assignment, an
+event of an unknown type, one with a newer `schemaVersion`, and a reply holding
+`<script>alert(1)</script>` and `<img src="http://example.invalid/x">`. Human actions go through
+`runtime/human.ts` as a non-interactive operator, so the log carries what such an operator leaves.
+`fixture.json` maps each role to its task and gate ids. Counts, costs and texts are the same on
+every run; ids and commit SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page
+are measured against the real clock unless a test passes the fixture's.
+
+## Browser tests
+
+```sh
+npm run test:browser
+```
+
+Builds, then drives the page in a real browser with Playwright (a pinned dev dependency), from
+vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
+`OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
+`msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
+does this and sets `OFS_UI_BROWSER=chromium`).
+
+They check each view's content on the fixture home, that markup in a reply shows as text with no
+dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
+test), that there is no CSP violation or console error, that an appended event shows within 2 s
+without a reload, that a gate's answer command can be reached and copied with the keyboard only,
+that "not live since" shows when the stream stops, and that a narrow window does not scroll
+sideways. axe-core runs on each view in light and dark and must find no serious or critical
+violation; it is injected in a separate browser context that bypasses the CSP, so the other tests
+keep the strict policy.
+
+Each run writes one screenshot per view and colour scheme to `test-output/ui-screenshots/`
+(git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run test:browser` also rewrites the committed set in
+`docs/images/ui/`. The fixture for screenshots is made at `/tmp/ofs-control-room-demo`, so no
+personal path appears in them.
+
+## Adding a view
+
+The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web.json` into
+`dist/ui/web/` as native ES modules. Static files (`src/ui/web/static/`) are copied by
+`scripts/copy-ui-assets.mjs`.
+
+1. **Data.** Add a read-only route in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
+   a `handle` that returns JSON) and list it in `ROUTES` in `src/ui/server/routes.ts`. Read
+   through `UiContext` (the `ReadHome` and the per-factory numbers index); never import
+   `runtime/api.ts`, `runtime/runtime.ts` or `runtime/human.ts`. Put any new number in
+   `src/numbers/` with unit tests. Add the response type to `src/ui/web/api-types.ts`.
+2. **View.** Add `src/ui/web/views/<name>.ts` exporting a `View` (`id`, `nav` with label, href and icon,
+   `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
+   place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
+   views, so nothing links to a view that does not exist. The planned ones are Map, Inbox,
+   Numbers and Measure.
+3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
+   inline handler: lint fails). Every status shows its shape and label (`statusBadge`). Every
+   empty state says what to do, with the command (`empty`). Use the accent colour only for what
+   needs a person.
+4. **Tests.** An HTTP test in `test/ui/` and a browser test in `test/browser/` (content, no
+   outside request, axe in light and dark).

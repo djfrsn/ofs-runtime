@@ -10,7 +10,7 @@
  *   Other commands read its heartbeat to know whether one is alive.
  */
 import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { ofsHome } from '../exec/home.js';
@@ -210,5 +210,52 @@ export class MachineState {
         },
       },
     };
+  }
+}
+
+/** What `readMachineStatus` reports: live run slots and whether an `ofs start` process is alive. */
+export interface MachineStatus {
+  /** False when `runtime.db` does not exist yet (nothing has run on this home). */
+  present: boolean;
+  /** Live slot holders (stale ones left out). */
+  slots: SlotHolder[];
+  runtimeProcess?: RuntimeProcessInfo;
+}
+
+/**
+ * Reads `runtime.db` read-only (no folder, no table, no pragma, no write): the live run slots and
+ * the `ofs start` process. A missing file or table reads as empty.
+ */
+export function readMachineStatus(env: NodeJS.ProcessEnv = process.env, timing: MachineTiming = {}): MachineStatus {
+  const file = join(ofsHome(env), 'runtime.db');
+  if (!existsSync(file)) return { present: false, slots: [] };
+  const staleMs = timing.staleMs ?? 60_000;
+  const now = (timing.now ?? Date.now)();
+  const stale = (pid: number, heartbeatAt: number) => !pidAlive(pid) || heartbeatAt < now - staleMs;
+  const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
+  try {
+    const has = (name: string) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
+    const slots: SlotHolder[] = has('slots')
+      ? (db.prepare('SELECT * FROM slots ORDER BY acquired_at').all() as Array<Record<string, unknown>>)
+          .map((r) => ({
+            owner: String(r.owner),
+            pid: Number(r.pid),
+            factoryId: String(r.factory_id),
+            taskId: String(r.task_id),
+            acquiredAt: Number(r.acquired_at),
+            heartbeatAt: Number(r.heartbeat_at),
+          }))
+          .filter((s) => !stale(s.pid, s.heartbeatAt))
+      : [];
+    const out: MachineStatus = { present: true, slots };
+    const r = has('processes') ? (db.prepare("SELECT * FROM processes WHERE name = 'start'").get() as Record<string, unknown> | undefined) : undefined;
+    if (r) {
+      const pid = Number(r.pid);
+      const heartbeatAt = Number(r.heartbeat_at);
+      out.runtimeProcess = { pid, startedAt: Number(r.started_at), heartbeatAt, alive: !stale(pid, heartbeatAt) };
+    }
+    return out;
+  } finally {
+    db.close();
   }
 }

@@ -18,3 +18,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # The control room in a real browser: Playwright's own Chromium on CI (a developer's
+      # machine uses its installed Chrome; see docs/ui.md).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+        env:
+          OFS_UI_BROWSER: chromium

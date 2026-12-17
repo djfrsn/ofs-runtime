@@ -1,46 +1,26 @@
 /**
  * The runtime API for reading state and starting work: list factories, tasks and open gates,
- * read a task's log, start (or queue) a task, and continue one. Every function returns plain
- * records.
+ * read a task's log (all re-exported from `read.ts`), start (or queue) a task, and continue one.
+ * Every function returns plain records.
  *
  * This module never answers a gate, cancels or retries a task: those act for the human and live
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import type { OfsEvent, RiskTier } from '../exec/events.js';
+import type { RiskTier } from '../exec/events.js';
 import { taskWorkspacePath } from '../exec/home.js';
 import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
 import type { EffectiveFactory, Scope } from '../model/types.js';
 import { selectFactory } from '../registry/registry.js';
 import type { RegisteredFactory } from '../registry/config.js';
-import {
-  allStores,
-  answerableGates,
-  LookupError,
-  factoryRef,
-  gateSummary,
-  locateTask,
-  taskDetail,
-  taskSummary,
-  type FactoryRef,
-  type GateSummary,
-  type TaskDetail,
-  type TaskSummary,
-} from './records.js';
+import { LookupError, factoryRef, gateSummary, locateTask, taskSummary, type FactoryRef, type GateSummary, type TaskSummary } from './records.js';
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from './run.js';
 import type { Runtime } from './runtime.js';
 
-export type { FactoryRef, GateSummary, TaskDetail, TaskSummary } from './records.js';
 export type { RunHooks } from './run.js';
-
-export interface FactorySummary {
-  id: string;
-  name: string;
-  path: string;
-  /** Tasks per status. */
-  tasks: Record<'queued' | 'running' | 'waiting_gate' | 'completed' | 'failed' | 'cancelled', number>;
-  openGates: number;
-}
+// The read functions (list factories, tasks and gates, read a task and its log) live in a module
+// with no write path, so a read-only interface can import them without this module's run paths.
+export * from './read.js';
 
 export interface RunSummary {
   factory: FactoryRef;
@@ -68,50 +48,9 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   return summary;
 }
 
-/** Registered factories with task counts and open gates. */
-export function listFactories(runtime: Runtime): FactorySummary[] {
-  return allStores(runtime).map(({ entry, store }) => {
-    const tasks: FactorySummary['tasks'] = { queued: 0, running: 0, waiting_gate: 0, completed: 0, failed: 0, cancelled: 0 };
-    for (const t of store.listTasks()) tasks[t.status] += 1;
-    return { id: entry.id, name: entry.name, path: entry.path, tasks, openGates: answerableGates(store).length };
-  });
-}
-
 /** The factory a command acts on (`factory`: name, id or path; else the runtime's current directory decides). */
 export function chooseFactory(runtime: Runtime, factory?: string): Promise<RegisteredFactory> {
   return selectFactory({ ...(factory !== undefined ? { factory } : {}), cwd: runtime.cwd, env: runtime.env });
-}
-
-/** Tasks of one factory (when `factory` is given) or of every factory, oldest first. */
-export function listTasks(runtime: Runtime, filter: { factory?: RegisteredFactory; status?: TaskSummary['status'] } = {}): TaskSummary[] {
-  const out: TaskSummary[] = [];
-  for (const { entry, store } of allStores(runtime)) {
-    if (filter.factory && filter.factory.id !== entry.id) continue;
-    const tasks = filter.status !== undefined ? store.listTasks({ status: filter.status }) : store.listTasks();
-    out.push(...tasks.map((t) => taskSummary(entry, t)));
-  }
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-}
-
-/** One task, looked up across every registered factory. */
-export function getTask(runtime: Runtime, taskId: string): TaskDetail {
-  const { entry, store, task } = locateTask(runtime, taskId);
-  return taskDetail(entry, store, task);
-}
-
-/** Open gates of every registered factory, oldest first. */
-export function listOpenGates(runtime: Runtime): GateSummary[] {
-  const out: GateSummary[] = [];
-  for (const { entry, store } of allStores(runtime)) {
-    for (const gate of answerableGates(store)) out.push(gateSummary(entry, gate, store.now()));
-  }
-  return out.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
-}
-
-/** The task's event log, in order. */
-export function readTaskLog(runtime: Runtime, taskId: string): { factory: FactoryRef; events: OfsEvent[] } {
-  const { entry, store } = locateTask(runtime, taskId);
-  return { factory: factoryRef(entry), events: store.events(taskId) };
 }
 
 /** Every stage name of the blueprint, nested scopes included, in declaration order. */

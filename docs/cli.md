@@ -294,6 +294,23 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
+### `ofs ui [--port <n>] [--no-open]`
+
+The control room: a local, read-only web page over every registered factory of `$OFS_HOME`
+(see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
+at port 7419, prints the address, and opens it with the platform's opener unless `--no-open`
+(or `OFS_NO_OPEN=1`). `--port 0` picks a free port; a port in use is an error that names
+`--port` (exit 2). The page shows the gates and failed tasks that need a person, each factory's
+counts and cost, the task list and board, and each task's timeline; new events appear while it
+is open. It answers, cancels and retries nothing: a gate shows the exact `ofs answer` command to
+run in a terminal. Ctrl-C stops it.
+
+```console
+$ ofs ui --no-open
+ofs control room: http://127.0.0.1:7419/
+  read-only; Ctrl-C stops it
+```
+
 ## Who can answer a gate
 
 A gate is answered by a person, through `ofs answer`; `cancel` and `retry` are the same. These
