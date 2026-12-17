@@ -12,10 +12,12 @@ has severity `error`.
 3. **Cross-file invariants** (`src/load/rules/`): the rules of SPEC §4–5 that JSON
    Schema cannot express and that need no expanded graph. A rule skips documents that
    failed schema validation, so one mistake does not cascade.
-4. **Effective factory** (`src/resolve/effective.ts`): applies the §4 cascade and
-   normalises the blueprint. It runs only when `factory.yaml` and every worker file are
-   schema-valid. Any `extends` (or a `warp/...` worker reference) stops here with
-   `extends/unresolved`, because this milestone resolves no shared components.
+4. **Effective factory** (`src/resolve/effective.ts`): resolves shared components
+   through the configured sources (see [components.md](components.md)), applies the §4
+   cascade and expands the blueprint. It runs only when `factory.yaml` and every worker
+   file are schema-valid. A reference that cannot be resolved stops here with an
+   `extends/*` error and no effective factory. Component files are read leniently; the
+   expanded factory is checked strictly by the next step.
 5. **Post-expansion checks** (`src/resolve/check.ts`): staffing, routing and stage
    reference rules on the expanded graph. The resolver runs the same checks on
    imported graphs.
@@ -58,9 +60,14 @@ files; later milestones implement them.
 | §4 | Without `repository`, a hook `path` MUST be absolute for the runner's OS | code | `hooks/path-not-absolute` |
 | §4 | `allowDeferred: true` requires `repository` | schema | `schema/required` |
 | §4 | Deferred loading, unsupported formats, load errors, unanswered requests | run time | none |
-| §4.1 | A runtime MUST report an error if it cannot resolve an authored reference | code | `extends/unresolved` |
+| §4.1 | A runtime MUST report an error if it cannot resolve an authored reference | code (resolver) | `extends/unresolved`, `extends/source-unavailable`, `extends/invalid-component` |
 | §4.1 | Shared references match `warp/<name>@<selector>` / `warp/<roster>/<name>@<selector>` | schema | `schema/pattern` |
-| §4.1 | Unknown parameters and unsupported values MUST fail resolution; cyclic `extends` MUST be rejected | resolver (M2) | none yet |
+| §4.1 | The selector is an exact version, a semver range or `latest`; the highest admitted version is selected | code (resolver) | `extends/invalid-selector`, `extends/no-matching-version` |
+| §4.1 | A new configuration MUST fail if it cannot be resolved or the resolved factory is invalid | code (resolver, then post-expansion) | the `extends/*` codes, then every post-expansion code |
+| §4.1, §5.2, §5.3 | Unknown parameters and unsupported values MUST fail resolution | code (resolver) | `extends/unknown-parameter`, `extends/unsupported-value` |
+| §5.3 | Cyclic `extends` chains MUST be rejected | code (resolver) | `extends/cycle` |
+| §5.3 | A name collision between imported or local stages is an error | code (resolver) | `extends/name-collision` |
+| §5.3 | Customisations address stages, gates and workers of that import; a `workers` replacement extends the same component and accepts the selected version | code (resolver) | `extends/unknown-stage`, `extends/unknown-gate`, `extends/invalid-gate-override`, `extends/unknown-worker`, `extends/replacement-mismatch`, `extends/replacement-version` |
 | §5.1 | `schemaVersion`, `name`, `repositories`, `workerDefaults` are required | schema | `schema/required` |
 | §5.1 | With several `codeForges`, every repository MUST declare `codeForge` | code | `factory/repository-missing-forge` |
 | §5.1 | A repository may name only a listed forge (runtime choice; warning) | code | `factory/unknown-forge` |
@@ -163,7 +170,23 @@ expanded graph.
 | `hooks/path-not-absolute` | error | §4 | code | Without `repository`, `path` must be absolute. |
 | `hooks/unknown-repository` | error | §4 | code | A hook `repository` does not match a repository attached to the factory. |
 | `hooks/ambiguous-repository` | error | §4 | code | A hook `repository` matches several repositories; declare `codeForge`. |
-| `extends/unresolved` | error | §4.1 | code | A shared-component reference (`extends`, or a `warp/...` worker reference) that this runtime cannot resolve yet. |
+| `extends/unresolved` | error | §4.1 | code | No configured component source holds the referenced shared component (or no source is configured). |
+| `extends/source-unavailable` | error | §4.1 | code | A component source needed for a reference cannot be read or fetched (and has no cached copy). |
+| `extends/source-refresh-failed` | warning | §4.1 | code | Refreshing a git source failed; the cached copy was used. |
+| `extends/invalid-selector` | error | §4.1 | code | The `@<selector>` of a reference is not an exact version, a semver range or `latest`. |
+| `extends/no-matching-version` | error | §4.1 | code | No available version of the component satisfies the selector. |
+| `extends/invalid-component` | error | §4.1 | code | A component file cannot be used (unparsable, no valid `version`, malformed parameter tags, a maintenance line with the wrong major, a duplicate version, a malformed graph). |
+| `extends/version-conflict` | error | §4.1 | code | One shared worker resolves to two different versions in the same factory; effective worker ids are versionless. |
+| `extends/cycle` | error | §5.3 | code | A chain of `extends` references leads back to a blueprint already being expanded. |
+| `extends/name-collision` | error | §5.3 | code | A stage supplied by an import has the same name as a local stage or a stage of another import. |
+| `extends/unknown-parameter` | error | §4.1, §5.2, §5.3 | code | A `params` entry names a parameter the prompt does not declare. |
+| `extends/unsupported-value` | error | §4.1, §5.2, §5.3 | code | A parameter value is not supported (a value that is not a choice arm, or text for a choice). |
+| `extends/unknown-stage` | error | §5.3 | code | A customisation (`params`, `staffing`, `gateOverrides`) names a stage the import does not supply, or `params` names a stage without a prompt. |
+| `extends/unknown-gate` | error | §5.3 | code | A gate override patches or removes a gate the stage does not have. |
+| `extends/invalid-gate-override` | error | §5.3 | code | A gate override adds a gate without both `prompt` and `outputs`. |
+| `extends/unknown-worker` | error | §5.3 | code | A `workers` replacement names a shared worker the import does not use, or a local worker that does not exist. |
+| `extends/replacement-mismatch` | error | §5.3 | code | A `workers` replacement names a local worker that does not extend that shared worker. |
+| `extends/replacement-version` | error | §5.3 | code | A `workers` replacement names a local worker whose selector does not accept the version the import selected. |
 | `factory/repository-missing-forge` | error | §5.1 | code | Several `codeForges` are listed but a repository omits `codeForge`. |
 | `factory/unknown-forge` | warning | §5.1 | code | A repository names a `codeForge` that `codeForges` does not list. |
 | `factory/duplicate-repository` | error | §5.1 | code | Two repository entries name the same owner, name and forge. |

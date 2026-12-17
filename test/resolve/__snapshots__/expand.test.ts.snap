@@ -1,0 +1,2565 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`shared blueprints (§5.3) > a nested import: a shared blueprint that imports another one 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "job",
+        "scope": {
+          "name": "job",
+          "stages": [
+            {
+              "importedFrom": "warp/outer@1.0.0",
+              "kind": "leaf",
+              "name": "prep",
+              "prompt": "Prepare the workspace.
+",
+              "to": [
+                {
+                  "to": "inner",
+                },
+              ],
+              "worker": "warp/crew/helper",
+            },
+            {
+              "importedFrom": "warp/outer@1.0.0",
+              "kind": "scope",
+              "name": "inner",
+              "scope": {
+                "name": "inner",
+                "stages": [
+                  {
+                    "importedFrom": "warp/loop@2.0.0",
+                    "kind": "leaf",
+                    "name": "plan",
+                    "outputs": "plan: the plan",
+                    "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+                    "to": [
+                      {
+                        "to": "build",
+                      },
+                    ],
+                    "worker": "warp/crew/maker",
+                  },
+                  {
+                    "gates": [
+                      {
+                        "name": "approve",
+                        "outputs": "yes or no",
+                        "prompt": "Approve the big change?",
+                        "when": "The change is big.",
+                      },
+                    ],
+                    "importedFrom": "warp/loop@2.0.0",
+                    "kind": "leaf",
+                    "name": "build",
+                    "prompt": "Build what the plan says.
+Build from the prepared workspace.
+",
+                    "to": [
+                      {
+                        "to": "check",
+                      },
+                    ],
+                    "worker": "warp/crew/maker",
+                  },
+                  {
+                    "gates": [
+                      {
+                        "name": "qa",
+                        "outputs": "pass or fail",
+                        "prompt": "Did QA pass?",
+                      },
+                    ],
+                    "importedFrom": "warp/loop@2.0.0",
+                    "kind": "leaf",
+                    "name": "check",
+                    "prompt": "Check the build.
+",
+                    "to": [
+                      {
+                        "to": "build",
+                        "when": "Checks failed.",
+                      },
+                      {
+                        "to": "end",
+                        "when": "Checks passed.",
+                      },
+                    ],
+                    "worker": "warp/crew/maker",
+                  },
+                ],
+                "start": [
+                  {
+                    "to": "plan",
+                  },
+                ],
+                "worker": "warp/crew/helper",
+              },
+              "to": [
+                {
+                  "to": "end",
+                },
+              ],
+              "worker": "warp/crew/helper",
+            },
+          ],
+          "start": [
+            {
+              "to": "prep",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "job",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "blueprint",
+      "ref": "warp/outer@1.0.0",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/helper@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Helps.",
+      "harness": {
+        "model": "helper-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/helper",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You help.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/helper@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > an imported scope stage: the import supplies the scope worker, entry and stages; the wrapper keeps its to 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "description": "Imported work.",
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > customisations > all customisations combined 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- Every step with its risks.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                  "when": "Always on Fridays.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "lead",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "lead",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Leads.",
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "lead",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You lead.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "maker",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > customisations > gateOverrides: patch, unconditional, remove and add 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "gates": [
+                {
+                  "name": "scope",
+                  "outputs": "yes or no",
+                  "prompt": "Is the scope right?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "signoff",
+                  "outputs": "yes or no",
+                  "prompt": "Sign off?",
+                  "when": "The change touches billing.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > customisations > params: a choice value, explicit text, cleared text, defaults elsewhere 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Focus on tests.
+
+- Every step with its risks.
+
+Keep it short.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > customisations > staffing: one stage, and staffing.foreman for the scope worker 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "checker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "lead",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "lead",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "description": "Checks.",
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "checker",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You check.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+    },
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Leads the import.",
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "lead",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You lead.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > customisations > workers: replaces a shared worker throughout the import with a local extension 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "prompt": "Build what the plan says.
+",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "prompt": "Check the build.
+",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "maker",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+  ],
+}
+`;
+
+exports[`shared blueprints (§5.3) > root extends: the shared blueprint supplies the whole root graph 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "importedFrom": "warp/loop@2.0.0",
+        "kind": "leaf",
+        "name": "plan",
+        "outputs": "plan: the plan",
+        "prompt": "Write a plan for the request.
+
+Concentrate on the files that change.
+
+- One line per step.
+",
+        "to": [
+          {
+            "to": "build",
+          },
+        ],
+        "worker": "warp/crew/maker",
+      },
+      {
+        "gates": [
+          {
+            "name": "approve",
+            "outputs": "yes or no",
+            "prompt": "Approve the big change?",
+            "when": "The change is big.",
+          },
+        ],
+        "importedFrom": "warp/loop@2.0.0",
+        "kind": "leaf",
+        "name": "build",
+        "prompt": "Build what the plan says.
+",
+        "to": [
+          {
+            "to": "check",
+          },
+        ],
+        "worker": "warp/crew/maker",
+      },
+      {
+        "gates": [
+          {
+            "name": "qa",
+            "outputs": "pass or fail",
+            "prompt": "Did QA pass?",
+          },
+        ],
+        "importedFrom": "warp/loop@2.0.0",
+        "kind": "leaf",
+        "name": "check",
+        "prompt": "Check the build.
+",
+        "to": [
+          {
+            "to": "build",
+            "when": "Checks failed.",
+          },
+          {
+            "to": "end",
+            "when": "Checks passed.",
+          },
+        ],
+        "worker": "warp/crew/maker",
+      },
+    ],
+    "start": [
+      {
+        "to": "plan",
+      },
+    ],
+    "worker": "warp/crew/boss",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "warp/crew/boss",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You drive the loop.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared workers (§5.2) > a blueprint may staff a shared worker directly (versionless id, local: false) 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "leaf",
+        "name": "make",
+        "prompt": "Make it.",
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/maker",
+      },
+    ],
+    "start": [
+      {
+        "to": "make",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report plainly.
+
+- Run the tests.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`shared workers (§5.2) > extension: params, body into additional_instructions (body wins), harness merges by field, no access inherited 1`] = `
+{
+  "components": [
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "Route each request and answer it.
+",
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "The local maker.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "high",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "maker",
+      "local": true,
+      "mcpServers": {},
+      "prompt": "You build things.
+
+Report with flourish.
+
+Lint first.
+
+Use the project's conventions.
+",
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [
+        "LOCAL_TOKEN",
+      ],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > the maintenance line of a worker 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "leaf",
+        "name": "make",
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/maker",
+      },
+    ],
+    "start": [
+      {
+        "to": "make",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^0.9",
+      "source": "path:../registry",
+      "version": "0.9.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Builds things (old line).",
+      "harness": {
+        "model": "old-maker-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@0.9.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@>=1 <3 selects 2.0.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@>=1 <3",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@^1 selects 1.3.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@1.3.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "importedFrom": "warp/loop@1.3.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "end",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "build",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^1",
+      "source": "path:../registry",
+      "version": "1.3.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@^2 selects 2.0.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@^2",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@~1.3 selects 1.3.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@1.3.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "importedFrom": "warp/loop@1.3.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "end",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "build",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@~1.3",
+      "source": "path:../registry",
+      "version": "1.3.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@2.0.0 selects 2.0.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@2.0.0",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;
+
+exports[`version selection (§4.1) > warp/loop@latest selects 2.0.0 1`] = `
+{
+  "blueprint": {
+    "name": "root",
+    "stages": [
+      {
+        "kind": "scope",
+        "name": "work",
+        "scope": {
+          "name": "work",
+          "stages": [
+            {
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "plan",
+              "outputs": "plan: the plan",
+              "to": [
+                {
+                  "to": "build",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "approve",
+                  "outputs": "yes or no",
+                  "prompt": "Approve the big change?",
+                  "when": "The change is big.",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "build",
+              "to": [
+                {
+                  "to": "check",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+            {
+              "gates": [
+                {
+                  "name": "qa",
+                  "outputs": "pass or fail",
+                  "prompt": "Did QA pass?",
+                },
+              ],
+              "importedFrom": "warp/loop@2.0.0",
+              "kind": "leaf",
+              "name": "check",
+              "to": [
+                {
+                  "to": "build",
+                  "when": "Checks failed.",
+                },
+                {
+                  "to": "end",
+                  "when": "Checks passed.",
+                },
+              ],
+              "worker": "warp/crew/maker",
+            },
+          ],
+          "start": [
+            {
+              "to": "plan",
+            },
+          ],
+          "worker": "warp/crew/boss",
+        },
+        "to": [
+          {
+            "to": "end",
+          },
+        ],
+        "worker": "warp/crew/boss",
+      },
+    ],
+    "start": [
+      {
+        "to": "work",
+      },
+    ],
+    "worker": "foreman",
+  },
+  "components": [
+    {
+      "kind": "blueprint",
+      "ref": "warp/loop@latest",
+      "source": "path:../registry",
+      "version": "2.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/boss@^1",
+      "source": "path:../registry",
+      "version": "1.0.0",
+    },
+    {
+      "kind": "worker",
+      "ref": "warp/crew/maker@^1",
+      "source": "path:../registry",
+      "version": "1.1.0",
+    },
+  ],
+  "foreman": "foreman",
+  "name": "minimal-fixture",
+  "workers": [
+    {
+      "harness": {
+        "model": "base-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "foreman",
+      "local": true,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "foreman",
+      "secrets": [],
+    },
+    {
+      "description": "Drives the loop.",
+      "harness": {
+        "model": "boss-model",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/boss",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/boss@1.0.0",
+    },
+    {
+      "description": "Builds things.",
+      "harness": {
+        "model": "maker-model",
+        "reasoningLevel": "medium",
+        "type": "claude-code",
+      },
+      "hooks": [],
+      "id": "warp/crew/maker",
+      "local": false,
+      "mcpServers": {},
+      "requiredRepos": [],
+      "role": "custom",
+      "secrets": [],
+      "sharedBase": "warp/crew/maker@1.1.0",
+    },
+  ],
+}
+`;

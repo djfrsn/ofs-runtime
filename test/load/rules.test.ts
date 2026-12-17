@@ -3,12 +3,45 @@
  * (code and file, nothing else), plus valid cases proving rules do not fire wrongly.
  */
 import { chmodSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CODES, type Code } from '../../src/load/codes.js';
-import { validateFactory } from '../../src/load/index.js';
+import { type ValidateOptions, validateFactory } from '../../src/load/index.js';
+import { GitSource } from '../../src/resolve/sources/index.js';
 import { checkEffective } from '../../src/resolve/check.js';
 import type { EffectiveFactory, Stage } from '../../src/model/types.js';
 import { type Base, Fixture } from '../helpers/fixture.js';
+import { commitAll, writeTestRegistry } from '../helpers/registry.js';
+
+const WORKER_X = 'workers/x/worker.md';
+
+/** The minimal factory with the test registry at `../registry` as its only source. */
+function shared(f: Fixture, blueprint?: unknown, workers: Record<string, string> = {}): Fixture {
+  writeTestRegistry(f.path('../registry'));
+  f.set(F, ['x-ofs'], { sources: [{ path: '../registry' }] });
+  if (blueprint !== undefined) f.set(F, ['blueprint'], blueprint);
+  for (const [name, text] of Object.entries(workers)) f.write(`workers/${name}/worker.md`, text);
+  return f;
+}
+
+/** foreman -> work (an import of `ref` with `wrapper` customisations) -> end. */
+function importing(ref: string, wrapper: Record<string, unknown> = {}): unknown {
+  return { worker: 'foreman', start: { to: 'work' }, stages: { work: { extends: ref, ...wrapper, to: 'end' } } };
+}
+
+const extendsWorker = (ref: string, rest = ''): string => `---\nextends: ${ref}\n${rest}---\n`;
+
+/** A git repository holding the test registry, fetched once into `../cache` and then removed. */
+function cachedThenGone(f: Fixture): void {
+  const repo = f.path('../git-registry');
+  writeTestRegistry(repo);
+  commitAll(repo, 'registry', true);
+  const url = `file://${repo}`;
+  new GitSource({ git: url, ref: 'main' }, { cacheDir: f.path('../cache') }).listVersions('worker', 'crew/maker');
+  f.remove('../git-registry');
+  f.set(F, ['x-ofs'], { sources: [{ git: url, ref: 'main' }] });
+  f.write(WORKER_X, extendsWorker('warp/crew/maker@^1'));
+}
 
 const F = 'factory.yaml';
 const FOREMAN = 'workers/foreman/worker.md';
@@ -39,6 +72,8 @@ interface Case {
   /** The factory is still valid: every expected diagnostic is a warning. */
   warningsOnly?: boolean;
   skip?: boolean;
+  /** Options for `validateFactory` (component sources, cache, refresh, offline). */
+  options?: (f: Fixture) => ValidateOptions;
 }
 
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
@@ -214,10 +249,65 @@ const cases: Case[] = [
   { name: 'hooks: ambiguous repository', base: 'full', mutate: (f) => f.del(F, ['hooks', 0, 'repository', 'codeForge']).set(F, ['hooks', 0, 'repository', 'name'], 'web'), expect: [['hooks/ambiguous-repository', F]] },
 
   // ----- §4.1 shared components ----------------------------------------------
-  { name: 'extends on a worker is unresolved', base: 'full', mutate: (f) => f.set(REVIEWER, ['extends'], 'warp/core/reviewer@^1'), expect: [['extends/unresolved', REVIEWER]] },
-  { name: 'extends on the blueprint root is unresolved', base: 'full', mutate: (f) => f.set(F, ['blueprint'], { extends: 'warp/core@^1' }), expect: [['extends/unresolved', F]] },
-  { name: 'extends on a stage is unresolved', base: 'full', mutate: (f) => f.set(F, [...STAGES, 'hotfix'], { extends: 'warp/core@1.0.0', to: 'end' }), expect: [['extends/unresolved', F]] },
-  { name: 'shared worker staffed directly is unresolved', base: 'full', mutate: (f) => f.set(F, [...STAGES, 'hotfix', 'worker'], 'warp/core/task-worker@^1'), expect: [['extends/unresolved', F]] },
+  // No source configured (the fixture's sources are removed so nothing is fetched).
+  { name: 'extends on a worker is unresolved', base: 'full', mutate: (f) => f.del(F, ['x-ofs', 'sources']).set(REVIEWER, ['extends'], 'warp/core/reviewer@^1'), expect: [['extends/unresolved', REVIEWER]] },
+  { name: 'extends on the blueprint root is unresolved', base: 'full', mutate: (f) => f.del(F, ['x-ofs', 'sources']).set(F, ['blueprint'], { extends: 'warp/core@^1' }), expect: [['extends/unresolved', F]] },
+  { name: 'extends on a stage is unresolved', base: 'full', mutate: (f) => f.del(F, ['x-ofs', 'sources']).set(F, [...STAGES, 'hotfix'], { extends: 'warp/core@1.0.0', to: 'end' }), expect: [['extends/unresolved', F]] },
+  { name: 'shared worker staffed directly is unresolved', base: 'full', mutate: (f) => f.del(F, ['x-ofs', 'sources']).set(F, [...STAGES, 'hotfix', 'worker'], 'warp/core/task-worker@^1'), expect: [['extends/unresolved', F]] },
+
+  // Resolution through sources (M2). Each case uses the test registry in test/helpers/registry.ts.
+  { name: 'shared components resolve from a path source', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2'), { x: extendsWorker('warp/crew/maker@^1') }), expect: [] },
+  { name: 'a path source that does not exist', base: 'minimal', mutate: (f) => f.set(F, ['x-ofs'], { sources: [{ path: '../nowhere' }] }).write(WORKER_X, extendsWorker('warp/crew/maker@^1')), expect: [['extends/source-unavailable', WORKER_X]] },
+  {
+    name: 'a git source that cannot be fetched and has no cache',
+    base: 'minimal',
+    mutate: (f) => f.set(F, ['x-ofs'], { sources: [{ git: `file://${f.path('../no-repo')}` }] }).write(WORKER_X, extendsWorker('warp/crew/maker@^1')),
+    options: (f) => ({ cacheDir: f.path('../cache') }),
+    expect: [['extends/source-unavailable', WORKER_X]],
+  },
+  { name: 'a git source offline without a cache', base: 'minimal', mutate: (f) => f.set(F, ['x-ofs'], { sources: [{ git: 'example/components' }] }).write(WORKER_X, extendsWorker('warp/crew/maker@^1')), options: (f) => ({ cacheDir: f.path('../cache'), offline: true }), expect: [['extends/source-unavailable', WORKER_X]] },
+  { name: 'a failed refresh falls back to the cache (warning)', base: 'minimal', mutate: cachedThenGone, options: (f) => ({ cacheDir: f.path('../cache'), refresh: true }), expect: [['extends/source-refresh-failed', ROOT]], warningsOnly: true },
+  { name: 'a configured source that lacks the component', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/painter@^1') }), expect: [['extends/unresolved', WORKER_X]] },
+  { name: 'a symlinked component directory is not followed', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^1') }).symlink('maker', '../registry/workers/crew/maker@3', 'dir'), expect: [['extends/invalid-component', WORKER_X]] },
+  { name: 'an invalid version selector', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@not-a-version')), expect: [['extends/invalid-selector', F]] },
+  { name: 'no version matches the selector', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^7') }), expect: [['extends/no-matching-version', WORKER_X]] },
+  { name: 'a component with a malformed prompt', base: 'minimal', mutate: (f) => shared(f, importing('warp/broken@^1')), expect: [['extends/invalid-component', F]] },
+  { name: 'a component without a version', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^1') }).write('../registry/workers/crew/maker/agent.md', '---\ndescription: no version\n---\nBody.\n'), expect: [['extends/invalid-component', WORKER_X]] },
+  { name: 'a maintenance line with the wrong major', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^1') }).write('../registry/workers/crew/maker@2/agent.md', '---\nversion: 1.5.0\n---\nBody.\n'), expect: [['extends/invalid-component', WORKER_X]] },
+  {
+    name: 'one shared worker in two versions',
+    base: 'minimal',
+    mutate: (f) => shared(f, { worker: 'foreman', start: { to: 'a' }, stages: { a: { worker: 'warp/crew/maker@^1', prompt: 'A.', to: 'b' }, b: { worker: 'warp/crew/maker@0.9.0', prompt: 'B.', to: 'end' } } }),
+    expect: [['extends/version-conflict', F]],
+  },
+  { name: 'a cyclic extends chain', base: 'minimal', mutate: (f) => shared(f, importing('warp/cyc-a@^1')), expect: [['extends/cycle', F]] },
+  {
+    name: 'an imported stage collides with a local stage',
+    base: 'minimal',
+    mutate: (f) => shared(f, { worker: 'foreman', start: { to: 'work' }, stages: { work: { extends: 'warp/loop@^2', to: 'plan' }, plan: { worker: 'foreman', prompt: 'Local plan.', to: 'end' } } }),
+    expect: [['extends/name-collision', F]],
+  },
+  {
+    name: 'two imports supply the same stage names',
+    base: 'minimal',
+    mutate: (f) => shared(f, { worker: 'foreman', start: { to: 'one' }, stages: { one: { extends: 'warp/loop@^2', to: 'two' }, two: { extends: 'warp/loop@^2', to: 'end' } } }),
+    expect: [['extends/name-collision', F]],
+  },
+  { name: 'params: unknown parameter of an imported stage', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { params: { plan: { colour: 'blue' } } })), expect: [['extends/unknown-parameter', F]] },
+  { name: 'params: unknown parameter of a shared worker', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^1', 'params:\n  colour: blue\n') }), expect: [['extends/unknown-parameter', WORKER_X]] },
+  { name: 'a body for a shared worker without additional_instructions', base: 'minimal', mutate: (f) => shared(f, undefined, { x: `${extendsWorker('warp/crew/helper@^1')}Extra text.\n` }), expect: [['extends/unknown-parameter', WORKER_X]] },
+  { name: 'params: unsupported choice value', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { params: { plan: { depth: 'bottomless' } } })), expect: [['extends/unsupported-value', F]] },
+  { name: 'params: text for a choice', base: 'minimal', mutate: (f) => shared(f, undefined, { x: extendsWorker('warp/crew/maker@^1', 'params:\n  style:\n    text: anything\n') }), expect: [['extends/unsupported-value', WORKER_X]] },
+  { name: 'params: unknown stage', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { params: { deploy: { focus: 'x' } } })), expect: [['extends/unknown-stage', F]] },
+  { name: 'staffing: unknown stage', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { staffing: { deploy: 'foreman' } })), expect: [['extends/unknown-stage', F]] },
+  { name: 'gateOverrides: unknown stage', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { gateOverrides: { deploy: { g: null } } })), expect: [['extends/unknown-stage', F]] },
+  { name: 'gateOverrides: removing a gate the stage does not have', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { gateOverrides: { plan: { approve: null } } })), expect: [['extends/unknown-gate', F]] },
+  { name: 'gateOverrides: adding a gate without outputs', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { gateOverrides: { plan: { scope: { prompt: 'Right scope?' } } } })), expect: [['extends/invalid-gate-override', F]] },
+  { name: 'workers: the import does not use that shared worker', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { workers: { 'warp/crew/helper': 'x' } }), { x: extendsWorker('warp/crew/helper@^1') }), expect: [['extends/unknown-worker', F]] },
+  { name: 'workers: the local worker does not exist', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { workers: { 'warp/crew/maker': 'ghost' } })), expect: [['extends/unknown-worker', F]] },
+  { name: 'workers: the local worker does not extend that component', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { workers: { 'warp/crew/maker': 'x' } }), { x: extendsWorker('warp/crew/helper@^1') }), expect: [['extends/replacement-mismatch', F]] },
+  { name: 'workers: the local worker does not accept the selected version', base: 'minimal', mutate: (f) => shared(f, importing('warp/loop@^2', { workers: { 'warp/crew/maker': 'x' } }), { x: extendsWorker('warp/crew/maker@^0.9') }), expect: [['extends/replacement-version', F]] },
+  { name: 'the expanded graph is checked: a shared foreman at the root next to a local foreman', base: 'minimal', mutate: (f) => shared(f, { extends: 'warp/loop@^2' }), expect: [['workers/multiple-foremen', ROOT]] },
 
   // ----- §5.1 factory ----------------------------------------------------------
   { name: 'several forges and a repository without codeForge', base: 'full', mutate: (f) => f.set(F, ['repositories', 3], { owner: 'fixture-org', name: 'docs' }), expect: [['factory/repository-missing-forge', F]] },
@@ -329,13 +419,14 @@ describe('validateFactory fixture cases', () => {
       const fixture = Fixture.copy(c.base);
       created.push(fixture);
       c.mutate?.(fixture);
-      const { diagnostics } = await validateFactory(fixture.root);
+      const { diagnostics } = await validateFactory(fixture.root, c.options?.(fixture) ?? {});
       const actual = [...new Set(diagnostics.map((d) => key([d.code as Code, d.file ?? ROOT])))].sort();
       expect(actual, JSON.stringify(diagnostics, null, 2)).toEqual([...new Set(c.expect.map(key))].sort());
       if (c.warningsOnly) expect(diagnostics.every((d) => d.severity === 'warning')).toBe(true);
       for (const d of diagnostics) {
         expect(d.file ?? '').not.toMatch(/^\/|^[A-Za-z]:|\\/);
         expect(d.message).not.toContain(fixture.root);
+        expect(d.message).not.toContain(dirname(fixture.root));
       }
     });
   }

@@ -1,0 +1,27 @@
+# Sample shared blueprint, maintenance line 1.x: make and check one small change.
+version: "1.4.0"
+blueprint:
+  worker: "warp/writers/lead@^1"
+  start:
+    to: draft
+  stages:
+    draft:
+      description: Make the requested change.
+      worker: "warp/writers/author@^1"
+      outputs: |-
+        change: A summary of the change.
+      prompt:
+        file: stages/draft.md
+      to: critique
+    critique:
+      description: Check the change.
+      worker: "warp/writers/author@^1"
+      outputs: |-
+        verdict: one of accept or revise.
+      prompt: |-
+        Check the change for mistakes and answer accept or revise.
+      to:
+        - stage: draft
+          when: verdict is revise.
+        - stage: end
+          when: verdict is accept.

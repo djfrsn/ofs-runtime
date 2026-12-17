@@ -1,0 +1,43 @@
+# Sample shared blueprint for ofs-runtime: plan, make and check one small change.
+# Current line. The maintenance line 1.x lives in ../draft-review@1/.
+version: "2.1.0"
+blueprint:
+  worker: "warp/writers/lead@^1"
+  start:
+    to: outline
+  stages:
+    outline:
+      description: Plan the change before making it.
+      worker: "warp/writers/author@^1"
+      outputs: |-
+        plan: The planned change and the files it touches.
+      prompt:
+        file: stages/outline.md
+      to: draft
+    draft:
+      description: Make the planned change.
+      worker: "warp/writers/author@^1"
+      inputs: The plan from outline.
+      outputs: |-
+        change: A summary of the change and the commands that verified it.
+      prompt:
+        file: stages/draft.md
+      to: critique
+    critique:
+      description: Check the change against the plan.
+      worker: "warp/writers/author@^1"
+      outputs: |-
+        verdict: one of accept or revise.
+        notes: Findings, each with a file and line.
+      prompt:
+        file: stages/critique.md
+      gates:
+        signoff:
+          when: The change alters a public interface.
+          prompt: Show the change and the findings, and ask whether to accept it.
+          outputs: "'accept', or 'revise' with the reasons."
+      to:
+        - stage: draft
+          when: verdict is revise, or the sign-off asked for a revision.
+        - stage: end
+          when: verdict is accept.

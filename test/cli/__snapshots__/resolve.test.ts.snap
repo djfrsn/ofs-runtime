@@ -1,0 +1,24 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`ofs resolve > prints the expanded example factory 1`] = `
+"factory extends-sample
+foreman: foreman
+components:
+  blueprint warp/draft-review@^2 -> 2.1.0 (path:../components)
+  worker warp/writers/author@^1 -> 1.2.0 (path:../components)
+  worker warp/writers/lead@^1 -> 1.0.0 (path:../components)
+workers:
+  author [local, custom, base warp/writers/author@1.2.0] claude-code/sample-medium (high)
+  foreman [local, foreman] claude-code/sample-default
+  warp/writers/lead [shared, custom, base warp/writers/lead@1.0.0] claude-code/sample-large
+blueprint (root worker foreman):
+  start -> intake
+  intake [leaf, worker foreman] -> change
+  change [scope, worker warp/writers/lead] -> report
+    start -> outline
+    outline [leaf, worker author, from warp/draft-review@2.1.0] -> draft
+    draft [leaf, worker author, from warp/draft-review@2.1.0] -> critique
+    critique [leaf, worker author, from warp/draft-review@2.1.0, gates: signoff] -> draft?, end?
+  report [leaf, worker foreman] -> end
+"
+`;

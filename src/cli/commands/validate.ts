@@ -1,27 +1,38 @@
 import { validateFactory } from '../../load/index.js';
 import { countBySeverity } from '../../load/diagnostics.js';
+import type { SourceOptions } from '../../resolve/sources/index.js';
 import type { CliCommand } from '../context.js';
 import { formatDiagnostic, formatSummary } from '../format.js';
+import { type SourceFlags, sourceOptions, withSourceFlags } from './resolve.js';
 
-/** `ofs validate <dir> [--json]`: exit 0 only for a valid factory. */
+/** `ofs validate <dir> [--json] [--source ...] [--refresh] [--offline]`: exit 0 only for a valid factory. */
 export const validateCommand: CliCommand = {
   register(program, { io, setExitCode }) {
-    program
-      .command('validate')
-      .description('Validate a factory directory against OFS v0.2.0 and the x-ofs extension')
-      .argument('<dir>', 'factory root (the directory holding factory.yaml)')
-      .option('--json', 'print diagnostics as JSON')
-      .action(async (dir: string, opts: { json?: boolean }) => {
-        const { diagnostics } = await validateFactory(dir);
-        const { errors, warnings } = countBySeverity(diagnostics);
-        if (opts.json) {
-          // Diagnostics only: never machine paths.
-          io.stdout(JSON.stringify({ valid: errors === 0, errors, warnings, diagnostics }, null, 2) + '\n');
-        } else {
-          for (const d of diagnostics) io.stdout(formatDiagnostic(d) + '\n');
-          io.stdout(formatSummary(diagnostics) + '\n');
-        }
-        setExitCode(errors === 0 ? 0 : 1);
-      });
+    withSourceFlags(
+      program
+        .command('validate')
+        .description('Validate a factory directory against OFS v0.2.0 and the x-ofs extension')
+        .argument('<dir>', 'factory root (the directory holding factory.yaml)')
+        .option('--json', 'print diagnostics as JSON'),
+    ).action(async (dir: string, opts: SourceFlags & { json?: boolean }) => {
+      let options: SourceOptions;
+      try {
+        options = sourceOptions(opts);
+      } catch (err) {
+        io.stderr(`${(err as Error).message}\n`);
+        setExitCode(2);
+        return;
+      }
+      const { diagnostics } = await validateFactory(dir, options);
+      const { errors, warnings } = countBySeverity(diagnostics);
+      if (opts.json) {
+        // Diagnostics only: never machine paths.
+        io.stdout(JSON.stringify({ valid: errors === 0, errors, warnings, diagnostics }, null, 2) + '\n');
+      } else {
+        for (const d of diagnostics) io.stdout(formatDiagnostic(d) + '\n');
+        io.stdout(formatSummary(diagnostics) + '\n');
+      }
+      setExitCode(errors === 0 ? 0 : 1);
+    });
   },
 };

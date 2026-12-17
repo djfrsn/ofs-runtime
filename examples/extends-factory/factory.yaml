@@ -1,0 +1,49 @@
+schemaVersion: "0.2.0"
+name: extends-sample
+description: Imports the sample draft-review blueprint as a scope stage and extends one of its workers.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sample-default
+
+x-ofs:
+  # Shared components (warp/...) are read from the sample registry beside this factory.
+  sources:
+    - path: ../components
+
+blueprint:
+  worker: foreman
+  start:
+    to: intake
+  stages:
+    intake:
+      worker: foreman
+      outputs: The change to make, in one paragraph.
+      prompt: Restate the request as one concrete change and list what is still unclear.
+      to: change
+    change:
+      extends: warp/draft-review@^2
+      # The import's author worker is replaced by the local one, which extends it.
+      workers:
+        warp/writers/author: author
+      params:
+        outline:
+          planning_notes:
+            text: Keep the plan to five bullet points or fewer.
+        draft:
+          test_policy: add_tests
+      gateOverrides:
+        critique:
+          signoff:
+            when: ""
+      to: report
+    report:
+      worker: foreman
+      prompt: Tell the requester what changed and how it was checked.
+      to: end

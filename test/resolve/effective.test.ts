@@ -144,6 +144,7 @@ describe('blueprint normalisation (§5.3)', () => {
   it('extends anywhere stops the build with extends/unresolved and no effective factory', async () => {
     const fixture = Fixture.copy('full');
     created.push(fixture);
+    fixture.del('factory.yaml', ['x-ofs', 'sources']);
     fixture.set('workers/reviewer/worker.md', ['extends'], 'warp/core/reviewer@^1');
     fixture.set('factory.yaml', ['blueprint', 'stages', 'hotfix'], { extends: 'warp/core@^1', to: 'end' });
     const { loaded } = await loadFactory(fixture.root);

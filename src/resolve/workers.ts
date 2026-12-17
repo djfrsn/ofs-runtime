@@ -46,7 +46,7 @@ export function workerHarness(inherited: EffectiveHarness, worker: JsonObject, o
   return { ...inherited };
 }
 
-function resolveRequiredRepos(worker: JsonObject, repos: RepoIndex): RepoRef[] {
+export function resolveRequiredRepos(worker: JsonObject, repos: RepoIndex): RepoRef[] {
   return objectList(worker.requiredRepos).map((entry) => {
     const match = matchRepo(repos, entry);
     if (match.kind === 'ok') return { ...match.repo };

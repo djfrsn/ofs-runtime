@@ -69,7 +69,23 @@ export const CODES = {
   'hooks/ambiguous-repository': { section: '§4', by: 'code', severity: 'error', summary: 'A hook `repository` matches several repositories; declare `codeForge`.' },
 
   // --- §4.1 shared components ------------------------------------------------
-  'extends/unresolved': { section: '§4.1', by: 'code', severity: 'error', summary: 'A shared-component reference (`extends`, or a `warp/...` worker reference) that this runtime cannot resolve yet.' },
+  'extends/unresolved': { section: '§4.1', by: 'code', severity: 'error', summary: 'No configured component source holds the referenced shared component (or no source is configured).' },
+  'extends/source-unavailable': { section: '§4.1', by: 'code', severity: 'error', summary: 'A component source needed for a reference cannot be read or fetched (and has no cached copy).' },
+  'extends/source-refresh-failed': { section: '§4.1', by: 'code', severity: 'warning', summary: 'Refreshing a git source failed; the cached copy was used.' },
+  'extends/invalid-selector': { section: '§4.1', by: 'code', severity: 'error', summary: 'The `@<selector>` of a reference is not an exact version, a semver range or `latest`.' },
+  'extends/no-matching-version': { section: '§4.1', by: 'code', severity: 'error', summary: 'No available version of the component satisfies the selector.' },
+  'extends/invalid-component': { section: '§4.1', by: 'code', severity: 'error', summary: 'A component file cannot be used (unparsable, no valid `version`, malformed parameter tags, a maintenance line with the wrong major, a duplicate version, a malformed graph).' },
+  'extends/version-conflict': { section: '§4.1', by: 'code', severity: 'error', summary: 'One shared worker resolves to two different versions in the same factory; effective worker ids are versionless.' },
+  'extends/cycle': { section: '§5.3', by: 'code', severity: 'error', summary: 'A chain of `extends` references leads back to a blueprint already being expanded.' },
+  'extends/name-collision': { section: '§5.3', by: 'code', severity: 'error', summary: 'A stage supplied by an import has the same name as a local stage or a stage of another import.' },
+  'extends/unknown-parameter': { section: '§4.1, §5.2, §5.3', by: 'code', severity: 'error', summary: 'A `params` entry names a parameter the prompt does not declare.' },
+  'extends/unsupported-value': { section: '§4.1, §5.2, §5.3', by: 'code', severity: 'error', summary: 'A parameter value is not supported (a value that is not a choice arm, or text for a choice).' },
+  'extends/unknown-stage': { section: '§5.3', by: 'code', severity: 'error', summary: 'A customisation (`params`, `staffing`, `gateOverrides`) names a stage the import does not supply, or `params` names a stage without a prompt.' },
+  'extends/unknown-gate': { section: '§5.3', by: 'code', severity: 'error', summary: 'A gate override patches or removes a gate the stage does not have.' },
+  'extends/invalid-gate-override': { section: '§5.3', by: 'code', severity: 'error', summary: 'A gate override adds a gate without both `prompt` and `outputs`.' },
+  'extends/unknown-worker': { section: '§5.3', by: 'code', severity: 'error', summary: 'A `workers` replacement names a shared worker the import does not use, or a local worker that does not exist.' },
+  'extends/replacement-mismatch': { section: '§5.3', by: 'code', severity: 'error', summary: 'A `workers` replacement names a local worker that does not extend that shared worker.' },
+  'extends/replacement-version': { section: '§5.3', by: 'code', severity: 'error', summary: 'A `workers` replacement names a local worker whose selector does not accept the version the import selected.' },
 
   // --- §5.1 factory ----------------------------------------------------------
   'factory/repository-missing-forge': { section: '§5.1', by: 'code', severity: 'error', summary: 'Several `codeForges` are listed but a repository omits `codeForge`.' },
