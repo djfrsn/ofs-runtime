@@ -26,8 +26,8 @@ If the stream stops (the server stopped, the laptop slept), the header says
 ## Views
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of open
-gates beside it, Map, Numbers), a "read-only" note and the live indicator. Every view has its own
-address, so links and the back button work:
+gates beside it, Map, Numbers, Improve), a "read-only" note and the live indicator. Every view has
+its own address, so links and the back button work:
 
 | Address | View |
 | --- | --- |
@@ -37,6 +37,7 @@ address, so links and the back button work:
 | `#/factory` | Map of the first registered factory (where the navigation's **Map** goes, from wherever it is clicked) |
 | `#/factory/<factory-id>` | Map of one factory (`?stage=<name>` opens one stage) |
 | `#/numbers` | Numbers (`?range=`, `factory=`, `split=`) |
+| `#/improve` | Improve, for the first registered factory (`?factory=<id>`, `proposal=<id>`) |
 | `#/task/<task-id>` | One task |
 | `#/task/<task-id>/e-<event-id>` | One task, scrolled to one event (event ids start with `e-`, so this reads `e-e-…`) |
 
@@ -56,7 +57,8 @@ that factory's **Map**. An empty home says how to begin (`ofs register`, `ofs ru
 the request, the stage, the status in words, its age, the time in its current status, the cost,
 and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list to
 exactly those tasks and says so above it, with a button that drops the filter again: that is how
-each number of the **Numbers** view links to the tasks behind it.
+each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
+behind them.
 
 **Inbox.** Everything a person has to decide, in one place. The "needs you" strip of the overview
 links here, and the navigation carries the number of open gates.
@@ -219,6 +221,45 @@ Every number but the permission denials follows the split; the denials are alway
 range. A fifth control is not needed for the stages, the checks and the commands: each of those
 is a short list, with one row per name and its count.
 
+**Improve.** What repeats in one factory's log, and the changes a person has proposed from it
+([improve.md](improve.md)). Read-only like every view: it starts no proposal and dismisses none.
+
+![Improve](images/ui/improve-light.png)
+
+A **factory** control sits above it, as the map has one, and is in the address
+(`#/improve?factory=<id>`); the navigation's **Improve** goes to the first registered factory.
+Under it stands the rule the report works by: *a pattern is a candidate with at least `minSignals`
+signals from `minTasks` different tasks* — the thresholds in force for that factory
+(`x-ofs.improve`) — and what was left out (the signals of a merged or dismissed proposal are not
+counted again).
+
+Then the **patterns**, candidates first and then the rest, in the order `ofs improve --report`
+prints them. Each one shows its id, its label, how many signals it holds and from how many tasks,
+when its last signal was, whether it is a **roll-up** (with its largest members and their counts)
+and whether a proposal is open on it. Its tasks are a link to the task list filtered to exactly
+them (`#/tasks?ids=…`). A candidate with no open proposal carries the exact command —
+`ofs improve --pattern <id> --factory <name>` — with a copy button, and the note that **only a
+person starts a proposal, in their own terminal**, and that it runs one agent session.
+
+Below them the **proposals** of the factory, newest first: the state (open, merged, dismissed,
+refused), the pattern, the branch or the patch file, the cost the record states or *not reported*,
+and when it was started. Opening one (`?proposal=<id>`, so it can be linked to) shows:
+
+- the agent's summary, who started it and from where, and the worker, adapter and model its
+  session ran on;
+- each **change**: the file, what changed, what it is expected to prevent, and the pattern and the
+  event ids behind it — each event id a link to that task's timeline at that event;
+- the **diff**: the text when the record holds one, otherwise the command that reads it
+  (`git diff <base>...<branch>`, or `cat <patch file>`) with a copy button. The server never runs
+  git for a diff;
+- the exact **`ofs bench`** commands that compare the current factory with the proposed one, each
+  with a copy button — or the record's note that the factory has no suite;
+- for an open proposal, `ofs improve dismiss <id> --factory <name>`, with the note that **only a
+  person runs it**;
+- for a refused one, every reason the runtime gave, turn by turn, and that nothing was kept.
+
+Everything on this view comes from the event log or from a proposal record, and is shown as text.
+
 **Task.** The header holds the full request, the status and what it means, the position in the
 blueprint, the workspace and branch, the base and head commit of each repository, duration,
 tokens, cost and rework. An open gate shows its answer commands right there.
@@ -297,6 +338,14 @@ The control room is a read-only window for the person at this computer. What it 
 - **Reads a factory's files only to draw its map**, with the loader and resolver a run uses, and
   **offline**: a git component source is read from its cache or reported, never fetched, and
   nothing is written. No absolute path of this machine is ever in a response.
+- **Reads the improve loop through its own read functions** (`improveReport`, `listProposals` in
+  `src/improve/read.ts`): the event log, the factory's `x-ofs.improve` (parsed, not resolved) and
+  the proposal records under `$OFS_HOME`. It reaches no module that starts a proposal session or
+  writes a record (the import test checks this). The one git command it runs is the read-only
+  `git merge-base` that says whether a proposal's commit is in the repository's current branch;
+  diffs are never run, only shown as a command to copy. A proposal record holds paths of this
+  machine (the repository, the worktree, the patch file) and the view shows them, as the task view
+  shows a workspace path.
 - **No CORS header**, and these on every response: `Content-Security-Policy: default-src 'self';
   script-src 'self'; style-src 'self'; ... frame-src 'self'; frame-ancestors 'none'` (no inline
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
@@ -345,7 +394,13 @@ output schema, a denied permission, a retry, a cancel, a turn with no reported c
 scores of a validated and an unvalidated scorer, a benchmark run, a proof plan with evidence and a
 reviewer assignment, an event of an unknown type, one with a newer `schemaVersion`, and a reply
 holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`, as well as a
-refused command holding the same markup. The third,
+refused command holding the same markup. The second factory, `docs-site`, also carries the
+**improve loop**: refused edge answers, reached visit limits and recorded errors that repeat
+(appended to its log the way the two events above are, because the fake agent never fails), which
+make one candidate, one roll-up of two patterns and one pattern under the thresholds; its folder
+is a git repository; and three proposal records written the way the runtime writes them, with no
+model asked — one open (a branch with one commit and its worktree under `$OFS_HOME`), one
+dismissed (a patch file), one refused (every turn refused, nothing kept). The third,
 `release-train`, is registered but never run: it is the blueprint the map view needs — a nested
 build scope, three loops back to an earlier stage, a gate a command opens (`x-ofs.openIf`),
 per-stage `maxVisits`, a permission rule of its own (`x-ofs.permissions`), and a worker that
@@ -385,7 +440,14 @@ stays, and that a factory that does not load shows its diagnostics and no graph.
 that the fixture's values appear, that each range, scope and split control can be reached and
 worked with the keyboard only and changes the numbers, that a number links to exactly the tasks
 behind it, that a range in which nothing finished says so instead of showing zeros, and that a
-command the log holds which carries `<script>` is shown as text. axe-core runs on each view in light and dark and must
+command the log holds which carries `<script>` is shown as text. For improve: that the fixture's
+patterns show with their counts, candidates first, with the thresholds and the roll-up's members;
+that a candidate's `ofs improve --pattern` command and an open proposal's
+`ofs improve dismiss` command can each be reached and copied with the keyboard only; that one
+proposal opens with its changes, the event links into the task timelines, the diff command and the
+bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
+as text; and that a factory with no signal says so and what to do next.
+axe-core runs on each view in light and dark and must
 find no serious or critical violation; it is injected in a separate browser context that bypasses
 the CSP, so the other tests keep the strict policy.
 

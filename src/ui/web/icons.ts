@@ -80,6 +80,7 @@ export type IconName =
   | 'inbox'
   | 'map'
   | 'numbers'
+  | 'improve'
   | 'zoom-in'
   | 'zoom-out'
   | 'fit';
@@ -114,6 +115,11 @@ const ICONS: Record<IconName, Shape[]> = {
   numbers: [
     ['path', { d: 'M2 14h12', ...STROKE }],
     ['path', { d: 'M4.6 14V9.4M8 14V4.2M11.4 14v-6.6', ...STROKE, 'stroke-width': 2 }],
+  ],
+  // A line that rises to an arrow head: what repeats, and the change made from it.
+  improve: [
+    ['path', { d: 'M2.2 11.8 6 8l2.4 2.4L13.6 5', ...STROKE }],
+    ['path', { d: 'M9.8 5h3.9v3.9', ...STROKE }],
   ],
   // Two boxes joined by a line: the blueprint as a graph.
   map: [['rect', { x: 2, y: 1.8, width: 6, height: 4.4, rx: 1, ...STROKE }], ['rect', { x: 8, y: 9.8, width: 6, height: 4.4, rx: 1, ...STROKE }], ['path', { d: 'M5 6.2v2.3a1.5 1.5 0 0 0 1.5 1.5H8', ...STROKE }]],

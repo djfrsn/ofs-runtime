@@ -579,6 +579,134 @@ export interface NumbersResponse {
   definitions: Record<string, string>;
 }
 
+// ---------------------------------------------------------------------------
+// Improve (`#/improve`)
+// ---------------------------------------------------------------------------
+
+/** The largest member patterns of a roll-up, with their counts. */
+export interface ImproveRollupMemberView {
+  id: string;
+  label: string;
+  count: number;
+}
+
+/**
+ * One pattern of the improve report: the signals that group together by kind, stage, worker and
+ * detail, and whether it is a candidate for a proposal. `label` holds text from the log (a check
+ * name, a reason class) and is shown as text.
+ */
+export interface ImprovePatternView {
+  id: string;
+  label: string;
+  kind: string;
+  stage?: string;
+  worker?: string;
+  /** Signals in the pattern. */
+  signals: number;
+  /** Different tasks among them. */
+  tasks: number;
+  taskIds: string[];
+  candidate: boolean;
+  /** Why it is a candidate: `threshold`, `task`, or `rollup`. */
+  why?: string;
+  /** Set on a roll-up: how many patterns it holds, and the largest of them. */
+  rollup?: { members: number; top: ImproveRollupMemberView[] };
+  /** Open proposals made on it, or on a pattern that shares its signals (a roll-up and its members). */
+  openProposals: string[];
+  /** The exact `ofs improve --pattern` command; set only on a candidate with no open proposal. */
+  proposeCommand?: string;
+  firstAt: string;
+  lastAt: string;
+}
+
+/** Where a proposal's change is: a branch in the factory's repository, or a patch file. */
+export type ImproveWhereView =
+  | { kind: 'branch'; repository: string; branch: string; base: string; commit?: string }
+  | { kind: 'patch'; file: string }
+  | { kind: 'none' };
+
+/** One proposal as the list shows it. */
+export interface ImproveProposalRowView {
+  id: string;
+  state: 'open' | 'merged' | 'dismissed' | 'refused';
+  pattern: { id: string; label: string };
+  createdAt: string;
+  where: ImproveWhereView;
+  /** The cost the record states, or "not reported". */
+  cost: string;
+  /** The first line of the agent's summary (empty for a refused proposal). */
+  summary: string;
+}
+
+export interface ImproveResponse {
+  now: string;
+  /** Every registered factory, readable or not, for the factory control. */
+  factories: FactoryRefView[];
+  /** The factory the report is of; its id is empty when no factory is registered. */
+  factory: FactoryRefView;
+  /** `x-ofs.improve`, in force for this factory. */
+  settings: { minSignals: number; minTasks: number };
+  /** The sentence that says when a pattern is a candidate. */
+  candidateRule: string;
+  /** Signals counted. */
+  signals: number;
+  /** Signals left out: used by a merged or dismissed proposal, before `since`, of another task. */
+  excluded: { used: number; beforeSince: number; otherTasks: number };
+  /** Candidates first, then the other patterns, as `ofs improve --report` orders them. */
+  patterns: ImprovePatternView[];
+  /** The factory's proposals, newest first. */
+  proposals: ImproveProposalRowView[];
+  /** Why the factory's own files could not be read (the default thresholds then apply). */
+  problem?: string;
+  /** Set when the factory's state cannot be read: there are no signals, and this says why. */
+  unreadable?: { kind: FactoryProblemView['kind']; message: string };
+}
+
+/** One change a proposal makes, in the agent's words. */
+export interface ImproveChangeView {
+  /** Factory-relative path. */
+  file: string;
+  why: string;
+  prevents: string;
+}
+
+/** One signal behind a proposal: the event, and the task it is in. */
+export interface ImproveEventRefView {
+  eventId: string;
+  taskId: string;
+}
+
+export interface ImproveProposalResponse {
+  now: string;
+  factory: FactoryRefView;
+  proposal: ImproveProposalRowView;
+  /** The agent's summary, in full. */
+  summary: string;
+  by: string;
+  channel: string;
+  interactive: boolean;
+  /** The worker whose harness ran the session, and the bound on its turns. */
+  session: { worker: string; adapter: string; model: string; maxTurns: number };
+  changes: ImproveChangeView[];
+  /** Changed files, factory-relative. */
+  files: string[];
+  /** The events behind the proposal's pattern, each with its task. */
+  events: ImproveEventRefView[];
+  /** The diff as text, when the record holds it. */
+  diff?: string;
+  /** How to read the diff when the record does not hold it (the server never runs git for it). */
+  diffCommand?: string;
+  /** Where to run `diffCommand`. */
+  diffIn?: string;
+  /** The exact `ofs bench` commands, or the note that the factory has no suite. */
+  bench: { commands: string[]; note?: string };
+  /** `ofs improve dismiss <id>`, for an open proposal. */
+  dismissCommand?: string;
+  /** Why the runtime refused each turn (a refused proposal). */
+  refusals: Array<{ turn: number; rule: string; message: string }>;
+  dismissed?: { at: string; by: string; reason?: string };
+}
+
 /** A new event in some factory's log, as the live stream announces it. */
 export interface LiveAppend {
   factoryId: string;

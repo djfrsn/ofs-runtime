@@ -189,7 +189,7 @@ export const tasksView: View = {
     const shown = { n: PAGE };
     const results = h('div', { class: 'results' });
     const summary = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
-    // `?ids=` comes from a number of the Numbers view: say so, and offer to drop it.
+    // `?ids=` comes from a number of the Numbers view or a pattern of the Improve view: say so, and offer to drop it.
     const idsNote = h('p', { class: 'muted small ids-note', hidden: true });
     const clearIds = h('button', { type: 'button', class: 'btn-quiet', 'data-key': 'clear-ids' }, 'Show every task again');
     clearIds.addEventListener('click', () => {
@@ -203,7 +203,7 @@ export const tasksView: View = {
       const rows = data.tasks.filter((t) => matches(t, filters));
       summary.textContent = `${rows.length} of ${plural(data.tasks.length, 'task')}`;
       idsNote.hidden = filters.ids.length === 0;
-      if (filters.ids.length > 0) replace(idsNote, `These are the ${plural(filters.ids.length, 'task')} behind one number of the Numbers view. `, clearIds);
+      if (filters.ids.length > 0) replace(idsNote, `These are the ${plural(filters.ids.length, 'task')} behind one number or one pattern. `, clearIds);
       else replace(idsNote);
       if (data.tasks.length === 0) {
         replace(results, empty('No task yet', 'Hand a factory some work; its tasks appear here as they run.', ['ofs run "<what you want done>"', 'ofs run --detach "<request>"   # queue it for a runtime process']));

@@ -12,6 +12,7 @@ import { tasksView } from './tasks.js';
 import { inboxView } from './inbox.js';
 import { factoryView } from './factory.js';
 import { numbersView } from './numbers.js';
+import { improveView } from './improve.js';
 import { taskView } from './task.js';
 
-export const VIEWS: readonly View[] = [overviewView, tasksView, inboxView, factoryView, numbersView, taskView];
+export const VIEWS: readonly View[] = [overviewView, tasksView, inboxView, factoryView, numbersView, improveView, taskView];

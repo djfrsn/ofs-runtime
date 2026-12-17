@@ -55,6 +55,7 @@ const VIEWS: { name: string; route: () => string; ready: string }[] = [
   { name: 'map', route: () => `#/factory/${f('storefront')}`, ready: 'This machine can run this factory' },
   { name: 'map-scopes', route: () => `#/factory/${f('release')}?stage=verify`, ready: 'A criterion failed and nobody waived it' },
   { name: 'numbers', route: () => '#/numbers', ready: 'Tasks that finished' },
+  { name: 'improve', route: () => `#/improve?factory=${f('docs')}`, ready: 'Candidates' },
   { name: 'task-gate', route: () => `#/task/${t('waiting')}`, ready: 'Gate ship opened' },
   { name: 'task-kickback', route: () => `#/task/${t('kickback')}`, ready: 'Kickback' },
   { name: 'task-proof', route: () => `#/task/${t('proofSecond')}`, ready: 'Score Clarity' },
@@ -638,7 +639,7 @@ describe('numbers', () => {
       const href = await w.page.locator('[data-number="completed"] .stat-value').first().getAttribute('href');
       expect(href).toMatch(/^#\/tasks\?ids=/);
       await w.page.locator('[data-number="completed"] .stat-value').first().click();
-      await w.page.getByText('These are the 5 tasks behind one number of the Numbers view').waitFor();
+      await w.page.getByText('These are the 5 tasks behind one number or one pattern').waitFor();
       await expect.poll(() => w.page.locator('tbody tr').count()).toBe(5);
       // The filter can be dropped again, and the whole list comes back.
       await w.page.getByRole('button', { name: 'Show every task again' }).click();
@@ -740,6 +741,189 @@ describe('numbers', () => {
       await w.page.getByRole('heading', { name: 'Numbers' }).first().waitFor();
       expect(w.page.url()).toContain('#/numbers');
       expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Numbers');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+});
+
+describe('improve', () => {
+  const im = () => s.manifest.improve;
+
+  it('shows the patterns of one factory, candidates first, with the thresholds and the command that proposes a change', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/improve?factory=${f('docs')}`, 'Candidates');
+      const text = await mainText(w);
+      // The thresholds in force, and the sentence that says what a candidate is.
+      expect(text).toContain('A pattern is a candidate with at least 3 signals from 2 different tasks (x-ofs.improve).');
+      expect(text).toContain('8 signals counted');
+      expect(text).toContain('3 signals used by a merged or dismissed proposal');
+      // Every candidate stands before the patterns under the thresholds.
+      const order = (id: string) => text.indexOf(id);
+      expect(order(im().patterns.rollup)).toBeGreaterThanOrEqual(0);
+      expect(order(im().patterns.rollup)).toBeLessThan(order(im().patterns.underThreshold));
+      expect(await w.page.locator('.improve-pattern.is-candidate').count()).toBe(3);
+      expect(await w.page.locator('.improve-pattern').count()).toBe(4);
+      // What each pattern is: its label, its counts, the roll-up with its largest members.
+      expect(text).toContain('there is no stage rewrite');
+      expect(text).toContain('visit limit reached');
+      expect(text).toContain('roll-up of 2 patterns');
+      expect(text).toContain('5 signals');
+      expect(text).toContain('4 tasks');
+      // A candidate with no open proposal carries the exact command and says who may run it.
+      expect(text).toContain(`ofs improve --pattern ${im().patterns.candidate} --factory docs-site`);
+      expect(text).toContain('Only a person starts a proposal, in their own terminal, and it runs one agent session.');
+      // The pattern a proposal is open on says so instead.
+      expect(text).toContain(`open proposal ${im().proposals.open}`);
+      expect(text).not.toContain(`ofs improve --pattern ${im().patterns.proposed} --factory`);
+      // Each pattern links to exactly the tasks behind it.
+      const href = await w.page.locator(`.improve-pattern[data-pattern="${im().patterns.candidate}"] a`).first().getAttribute('href');
+      expect(href).toMatch(/^#\/tasks\?ids=t-/);
+      await w.page.locator(`.improve-pattern[data-pattern="${im().patterns.candidate}"] a`).first().click();
+      await w.page.getByText('These are the 3 tasks behind one number or one pattern').waitFor();
+      await expect.poll(() => w.page.locator('tbody tr').count()).toBe(3);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('lists the proposals newest first and opens one: its changes, the events behind them, the diff, the bench and the dismiss command', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/improve?factory=${f('docs')}`, 'Proposals');
+      let text = await mainText(w);
+      expect(await w.page.locator('.improve-proposal').count()).toBe(3);
+      expect(text.indexOf(im().proposals.open)).toBeLessThan(text.indexOf(im().proposals.dismissed));
+      expect(text).toContain('$0.0463');
+      expect(text).toContain('not reported');
+      expect(text).toContain(`branch ofs/improve-${im().proposals.open}`);
+      expect(text).toContain('proposal.patch');
+      for (const state of ['open', 'refused', 'dismissed']) expect(await w.page.locator(`.improve-proposal.is-${state}`).count(), state).toBe(1);
+      // Open it: its changes, with the pattern and the events behind each.
+      await w.page.locator(`[data-key="proposal:${im().proposals.open}"]`).click();
+      await w.page.locator('#improve-proposal').waitFor();
+      const panel = (await w.page.locator('#improve-proposal').textContent()) ?? '';
+      expect(panel).toContain('factory.yaml');
+      expect(panel).toContain('workers/reviewer/worker.md');
+      expect(panel).toContain('expected to prevent:');
+      expect(panel).toContain(im().patterns.proposed);
+      // Each change names the pattern and the events behind it, and each event id links to the
+      // task's timeline at that event.
+      expect(await w.page.locator('#improve-proposal .improve-change').count()).toBe(2);
+      const events = w.page.locator('#improve-proposal .improve-change').first().locator('.improve-events a');
+      expect(await events.count()).toBe(3);
+      expect(await events.first().getAttribute('href')).toMatch(/^#\/task\/t-[a-z0-9]+\/e-e-[a-z0-9]+$/);
+      // The record holds no diff, so the command to read it is there instead — and never run here.
+      expect(panel).toMatch(/git diff [0-9a-f]{40}\.\.\.ofs\/improve-/);
+      // The exact bench commands, and the command that dismisses it, each with a copy button.
+      expect(panel).toContain('ofs bench smoke --factory ');
+      expect(panel).toContain(`ofs improve dismiss ${im().proposals.open} --factory docs-site`);
+      expect(panel).toContain('Only a person dismisses a proposal, in their own terminal.');
+      expect(w.page.url()).toContain(`proposal=${im().proposals.open}`);
+      // A refused proposal shows the reasons the runtime gave and nothing it kept.
+      await w.page.locator(`[data-key="proposal:${im().proposals.refused}"]`).click();
+      await w.page.getByText('Why the runtime refused it').waitFor();
+      text = (await w.page.locator('#improve-proposal').textContent()) ?? '';
+      expect(text).toContain('a proposal may only lower it');
+      expect(text).toContain('may not change a scorer');
+      expect(text).toContain('Nothing was kept');
+      expect(text).toContain('There is no diff to read');
+      expect(text).not.toContain('ofs improve dismiss');
+      expect(text).not.toContain('git diff');
+      // The open proposal is in the address, so it can be linked to: it opens on a fresh load.
+      await open(w, `#/improve?factory=${f('docs')}&proposal=${im().proposals.open}`, `Proposal ${im().proposals.open}`);
+      await w.page.locator('#improve-proposal').waitFor();
+      expect((await w.page.locator('#improve-proposal').textContent()) ?? '').toContain('workers/reviewer/worker.md');
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a record text that holds markup is shown as text, and nothing runs or loads', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/improve?factory=${f('docs')}`, 'Proposals');
+      expect(await mainText(w)).toContain(MARKUP_SCRIPT);
+      await w.page.locator(`[data-key="proposal:${im().proposals.open}"]`).click();
+      await w.page.locator('#improve-proposal').waitFor();
+      expect((await w.page.locator('#improve-proposal').textContent()) ?? '').toContain(MARKUP_SCRIPT);
+      expect(await w.page.locator('main script').count()).toBe(0);
+      expect(await w.page.locator('main img').count()).toBe(0);
+      await w.page.waitForTimeout(300);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('reaches and copies the propose and the dismiss command with the keyboard only', async () => {
+    const w = await watchedPage(s, { clipboard: true });
+    try {
+      await open(w, `#/improve?factory=${f('docs')}`, 'Candidates');
+      let found = false;
+      for (let i = 0; i < 80 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate(
+          "(() => { const a = document.activeElement; return !!a && a.tagName === 'BUTTON' && /Copy/.test(a.textContent || '') && !!a.closest('.improve-pattern'); })()",
+        )) as boolean;
+      }
+      expect(found, 'a Copy button of a candidate is reachable with Tab').toBe(true);
+      expect(await w.page.evaluate('getComputedStyle(document.activeElement).outlineStyle')).not.toBe('none');
+      await w.page.keyboard.press('Enter');
+      expect(await w.page.evaluate('navigator.clipboard.readText()')).toBe(`ofs improve --pattern ${im().patterns.rollup} --factory docs-site`);
+      // And the dismiss command of the open proposal, reached the same way.
+      await w.page.locator(`[data-key="proposal:${im().proposals.open}"]`).click();
+      await w.page.locator('#improve-proposal').waitFor();
+      found = false;
+      for (let i = 0; i < 120 && !found; i += 1) {
+        await w.page.keyboard.press('Tab');
+        found = (await w.page.evaluate(
+          "(() => { const a = document.activeElement; return !!a && a.tagName === 'BUTTON' && /^Copy: ofs improve dismiss/.test(a.getAttribute('aria-label') || ''); })()",
+        )) as boolean;
+      }
+      expect(found, 'the Copy button of the dismiss command is reachable with Tab').toBe(true);
+      await w.page.keyboard.press('Enter');
+      expect(await w.page.evaluate('navigator.clipboard.readText()')).toBe(`ofs improve dismiss ${im().proposals.open} --factory docs-site`);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('a factory with no signal says so and what to do next; the factory control moves between them', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, `#/improve?factory=${f('release')}`, 'No signal in this factory yet');
+      const text = await mainText(w);
+      expect(text).toContain('ofs improve --report --factory release-train');
+      expect(text).toContain('at least 3 signals from 2 different tasks');
+      expect(await w.page.locator('.improve-pattern').count()).toBe(0);
+      expect(text).toContain('Nobody has started a proposal in this factory yet');
+      // The factory control is still there, and moves to one that has signals.
+      await w.page.selectOption('#improve-factory', f('docs'));
+      await w.page.getByText('Candidates').first().waitFor();
+      await expect.poll(() => w.page.url()).toContain(`factory=${f('docs')}`);
+      await expect.poll(() => w.page.locator('.improve-pattern').count()).toBe(4);
+      await expectClean(w);
+    } finally {
+      await w.context.close();
+    }
+  });
+
+  it('the navigation reaches it and marks it as the page shown', async () => {
+    const w = await watchedPage(s);
+    try {
+      await open(w, '#/', 'Needs you');
+      await w.page.getByRole('link', { name: 'Improve' }).click();
+      await w.page.getByRole('heading', { name: 'Improve' }).first().waitFor();
+      expect(w.page.url()).toContain('#/improve');
+      expect(await w.page.locator('.nav-link[aria-current="page"]').innerText()).toContain('Improve');
+      // The navigation goes to the first registered factory, as the Map link does.
+      await expect.poll(() => w.page.locator('#improve-factory').inputValue()).toBe(f('storefront'));
       await expectClean(w);
     } finally {
       await w.context.close();

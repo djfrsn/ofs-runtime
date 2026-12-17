@@ -360,6 +360,17 @@ way its signals are not counted again.
 `ofs improve dismiss <id>` is human-only. It marks the record and leaves the branch and the
 worktree; it prints the git commands that remove them.
 
+## In the control room
+
+`ofs ui` shows all of this on one page: the **Improve** view (`#/improve`,
+[ui.md](ui.md#views)). It reads one factory at a time through the functions below — the patterns
+with their counts, which of them are candidates and under which thresholds, the roll-ups with
+their members, and every proposal with its state, its changes, the events behind them and its
+bench commands. It is read-only like every view: it starts no session and dismisses nothing. A
+candidate with no open proposal carries the exact `ofs improve --pattern <id> --factory <name>`
+command with a copy button, an open proposal carries `ofs improve dismiss <id>`, and both say
+that only a person runs them, in their own terminal.
+
 ## Read functions for a view
 
 `src/improve/read.ts` has what a control-room view needs, on a `StoreSource` (the read-only

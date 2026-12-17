@@ -2538,3 +2538,217 @@ main:focus-visible {
 .num-table tbody tr:last-child td {
   border-bottom: none;
 }
+
+/* ---------------------------------------------------------------------------
+ * Improve (#/improve): the patterns of one factory's log, which of them are
+ * candidates, and the proposals a person started. Read-only: a candidate and an
+ * open proposal carry the exact command, never a button that acts.
+ * ------------------------------------------------------------------------- */
+
+.improve-toolbar {
+  margin-bottom: 6px;
+}
+
+.improve-rule {
+  margin: 0 0 10px;
+  max-width: 90ch;
+}
+
+.improve-section {
+  margin: 0 0 18px;
+}
+
+.improve-patterns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+.improve-pattern {
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+
+.improve-pattern.is-candidate {
+  border-color: var(--border-strong);
+}
+
+.improve-pattern-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.improve-pattern-label {
+  margin: 6px 0 2px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.improve-pattern-counts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 0;
+  color: var(--text-2);
+}
+
+.improve-pattern-when {
+  margin: 2px 0 0;
+}
+
+.improve-members {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+.improve-members li {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.improve-pattern-open {
+  margin: 8px 0 0;
+}
+
+.improve-propose-head {
+  margin: 10px 0 4px;
+}
+
+.improve-pattern .cmd {
+  margin: 0;
+}
+
+.improve-proposal-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.improve-proposal {
+  padding: 8px 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.improve-proposal:last-child {
+  border-bottom: none;
+}
+
+.improve-proposal-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-2);
+}
+
+.improve-proposal-pattern {
+  max-width: 40ch;
+}
+
+.improve-proposal-summary {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.improve-open {
+  padding: 1px 6px;
+}
+
+.tag.is-state-open {
+  border-color: var(--accent-border);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.tag.is-state-refused,
+.tag.is-state-dismissed {
+  border-style: dashed;
+  color: var(--muted);
+  border-color: var(--border-strong);
+}
+
+.improve-detail {
+  margin: 4px 0 20px;
+  padding: 12px 14px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.improve-detail:focus,
+.improve-detail:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.improve-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.improve-detail-head .sub-title {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.improve-summary {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.improve-block {
+  margin: 14px 0 0;
+}
+
+.improve-sub {
+  margin: 0 0 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.improve-changes,
+.improve-refusals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.improve-change,
+.improve-refusals li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.improve-change p,
+.improve-refusals li {
+  margin: 2px 0;
+}
+
+.improve-change-file {
+  margin: 0 0 2px;
+}
+
+.improve-detail .cmd {
+  margin: 4px 0;
+}
+
+.improve-dismissed {
+  margin: 12px 0 0;
+  color: var(--muted);
+}

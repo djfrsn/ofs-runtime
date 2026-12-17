@@ -40,6 +40,8 @@ function files(dir: string, ext: RegExp): string[] {
 
 const HUMAN_ONLY = ['runtime/human.ts', 'exec/gates.ts', 'exec/interventions.ts', 'exec/index.ts', 'cli/exit.ts', 'cli/shared.ts'];
 const RUNS_TASKS = ['runtime/runtime.ts', 'runtime/run.ts', 'exec/executor.ts', 'exec/fake-agent.ts', 'ui/fixture/make-fixture-home.ts'];
+/** Starts a proposal session, or writes a proposal record: the Improve view reads, and nothing else. */
+const WRITES_PROPOSALS = ['improve/propose.ts', 'improve/prompt.ts', 'improve/record-write.ts', 'runtime/improve.ts'];
 
 describe('import graph of the control room', () => {
   it('reaches no human-only module and nothing that runs a task', () => {
@@ -49,11 +51,13 @@ describe('import graph of the control room', () => {
     // The walk follows imports for real: it reaches the read layer and the store.
     expect(reached).toContain('runtime/read.ts');
     expect(reached).toContain('exec/store.ts');
-    for (const file of [...HUMAN_ONLY, ...RUNS_TASKS]) expect(reached, file).not.toContain(file);
+    // The Improve view's read functions are reached; nothing that proposes or records is.
+    expect(reached).toContain('improve/read.ts');
+    for (const file of [...HUMAN_ONLY, ...RUNS_TASKS, ...WRITES_PROPOSALS]) expect(reached, file).not.toContain(file);
     expect(reached).not.toContain('runtime/api.ts');
-    // Not even a type-only import leads to a human-only module.
+    // Not even a type-only import leads to a human-only module or to a module that writes a record.
     const withTypes = reach(entries, { types: true });
-    for (const file of HUMAN_ONLY) expect(withTypes, file).not.toContain(file);
+    for (const file of [...HUMAN_ONLY, 'improve/record-write.ts', 'runtime/improve.ts']) expect(withTypes, file).not.toContain(file);
   });
 
   it('the only way to runtime.ts is a type-only import', () => {

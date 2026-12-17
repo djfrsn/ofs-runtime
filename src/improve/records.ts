@@ -120,6 +120,18 @@ export function readProposal(factoryStateDir: string, id: string): ProposalRecor
   return JSON.parse(readFileSync(file, 'utf8')) as ProposalRecord;
 }
 
+/**
+ * Whether a file holds a proposal record: it has every field a reader of one must be able to
+ * read without checking — its id, when it was made, and a pattern with an id and the event ids
+ * of its signals (which is what counting used signals walks). A file that does not is not a
+ * proposal — half-written, or another tool's — and no reader has to cope with it.
+ */
+function looksLikeRecord(record: ProposalRecord): boolean {
+  if (typeof record.id !== 'string' || !PROPOSAL_ID.test(record.id) || typeof record.createdAt !== 'string') return false;
+  const pattern = record.pattern as ProposalRecord['pattern'] | undefined;
+  return typeof pattern === 'object' && pattern !== null && typeof pattern.id === 'string' && Array.isArray(pattern.eventIds);
+}
+
 /** Every proposal of a factory, oldest first. Unreadable files are skipped. */
 export function readProposals(factoryStateDir: string): ProposalRecord[] {
   const dir = improveDir(factoryStateDir);
@@ -129,7 +141,7 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
     if (!PROPOSAL_ID.test(name)) continue;
     try {
       const record = readProposal(factoryStateDir, name);
-      if (record) out.push(record);
+      if (record && looksLikeRecord(record)) out.push(record);
     } catch {
       // a half-written or foreign file: not a proposal
     }
