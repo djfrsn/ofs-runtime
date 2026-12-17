@@ -118,6 +118,19 @@ stage, the count and the last reason.
 When the checks pass, the outputs are accepted (`output.accepted`), the stage
 ends, and its gates are evaluated.
 
+Before `stage.ended`, unless the factory sets `x-ofs.defaults.commit: off`, the
+executor asks the workspace provider to commit the stage's work
+(`WorkspaceProvider.commit`, optional; the plain-folder provider has none). The
+git worktree provider runs `git add -A` and commits in each worktree of the task
+that has changes, with the message `ofs: <stage> (task <id>)`, hooks off and no
+signing, as the checkout's git identity or, when it has none, as
+`ofs-runtime <ofs-runtime@localhost>` for that commit only. Each commit is a
+`workspace.committed` event; `stage.ended.headCommit` is then the new commit. A
+worktree without changes gets no commit (an agent that committed its own work
+leaves nothing to commit). **Choice:** the commit is made before the step is
+stored; after a crash in between, the stage's checks run again and find nothing
+left to commit, so the commit exists without its event.
+
 ### Gates
 
 In declaration order, after the stage's work passed its checks:
@@ -215,7 +228,9 @@ The result of a nested scope (and of the task) is
 `{ cwd, git, baseCommit }` and must be idempotent (it is called on every `run`).
 The plain-folder provider uses `$OFS_HOME/factories/<id>/workspaces/<task>`,
 `git: false`, `baseCommit: null`. When `git` is true the executor records
-`git rev-parse HEAD` at each stage start and end; otherwise `null`.
+`git rev-parse HEAD` at each stage start and end; otherwise `null`. The optional
+`commit({ ...request, message })` commits the task's uncommitted work and returns
+`[{ repository, dir, commit, paths, pathCount }]` (see above).
 
 ## Fake agent
 

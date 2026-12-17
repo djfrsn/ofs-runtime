@@ -68,8 +68,8 @@ and a head and tail excerpt.
 | `task.created` | `request`, `entryStage?`, `position` (initial) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
-| `task.cancelled` | `reason`, `by`, `channel` | `cancelTask` (human) |
-| `task.retried` | `by`, `channel`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
+| `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
+| `task.retried` | `by`, `channel`, `interactive?`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
 
 ### Runners
@@ -89,7 +89,8 @@ and a head and tail excerpt.
 | `visit.counted` | `visit`, `maxVisits` | a stage was entered (the counter's new value) |
 | `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
 | `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` | a stage was entered |
-| `stage.ended` | `visit`, `headCommit` | a leaf's checks passed, or a nested scope reached `end` |
+| `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended` |
+| `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
 | `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model`), `choice?` (1-based), `reason?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
@@ -116,7 +117,7 @@ back.
 | `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model`), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
 | `gate.rejected` | `gate`, `attempt`, `reason` | the worker's gate decision was not `{ "open": boolean }` |
 | `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion`), `prompt`, `expectedOutputs`, `answers?`, `presented`, `question?` | a gate opened; the task waits |
-| `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the human's exact words), `by`, `channel` (e.g. `cli`) | `answerGate` (human) |
+| `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the human's exact words), `by`, `channel` (e.g. `cli`), `interactive?` (whether the command ran in an interactive terminal) | `answerGate` (human) |
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused a human answer (an unknown gate id has no task to log it on) |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
 

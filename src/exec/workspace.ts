@@ -22,6 +22,20 @@ export interface PreparedWorkspace {
   baseCommit: string | null;
 }
 
+/** What a provider gets to commit a stage's work. */
+export interface CommitRequest extends WorkspaceRequest {
+  message: string;
+}
+
+/** One commit the provider made. */
+export interface WorkspaceCommit {
+  repository: string;
+  dir: string;
+  commit: string;
+  paths: string[];
+  pathCount: number;
+}
+
 /**
  * Prepares the working directory of a task. `prepare` is called every time a task is run
  * (also after a crash), so it must be idempotent: the same directory for the same task, and the
@@ -29,6 +43,11 @@ export interface PreparedWorkspace {
  */
 export interface WorkspaceProvider {
   prepare(request: WorkspaceRequest): Promise<PreparedWorkspace>;
+  /**
+   * Optional: commits uncommitted changes in the task's git work trees (one commit per work tree
+   * that has changes) and returns the commits made. Plain-directory providers leave it out.
+   */
+  commit?(request: CommitRequest): Promise<WorkspaceCommit[]>;
 }
 
 /** A plain folder per task: `$OFS_HOME/factories/<id>/workspaces/<task>`. Not a git work tree. */

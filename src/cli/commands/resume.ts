@@ -1,7 +1,7 @@
 import { getTask } from '../../runtime/api.js';
 import type { CliCommand } from '../context.js';
 import { EXIT } from '../exit.js';
-import { continueHere, formatGate, withRuntime } from '../shared.js';
+import { continueHere, formatGate, formatRepositories, withRuntime } from '../shared.js';
 
 /** `ofs resume <task> [--json]`: continue a queued, answered or interrupted task here. */
 export const resumeCommand: CliCommand = {
@@ -17,6 +17,7 @@ export const resumeCommand: CliCommand = {
           const task = getTask(runtime, taskId);
           if (!opts.json && ['completed', 'failed', 'cancelled'].includes(task.status)) {
             io.stdout(`task ${task.id} is ${task.status}${task.status === 'failed' ? `; retry it with: ofs retry ${task.id}` : ''}\n`);
+            if (task.status === 'completed') io.stdout(formatRepositories(task.id, task.repositories));
             return task.status === 'completed' ? EXIT.ok : EXIT.failed;
           }
           if (!opts.json && task.openGates.length > 0) {

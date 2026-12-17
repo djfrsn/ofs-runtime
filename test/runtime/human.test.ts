@@ -9,17 +9,16 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { registerFactory } from '../../src/registry/registry.js';
 import { listOpenGates, startTask } from '../../src/runtime/api.js';
-import { answerGate, cancelTask, HumanOnlyError, retryTask } from '../../src/runtime/human.js';
+import { agentMarker, answerGate, cancelTask, CODING_AGENT_MARKERS, HumanOnlyError, retryTask } from '../../src/runtime/human.js';
 import { FactoryNotRunnableError, openRuntime } from '../../src/runtime/runtime.js';
-import { cli, fakeDrivers, sampleRules, useTemp, writeFactory } from './helpers.js';
+import { cli, fakeDrivers, personEnv, sampleRules, taskIdFrom, gateIdFrom, useTemp, writeFactory } from './helpers.js';
 import { reply } from '../../src/exec/fake-agent.js';
 
 const temp = useTemp();
 
 async function factoryWithGate(prefix: string) {
   const home = temp('home');
-  const env: NodeJS.ProcessEnv = { ...process.env, OFS_HOME: home };
-  delete env.OFS_AGENT_SESSION;
+  const env = personEnv({ OFS_HOME: home });
   await registerFactory(writeFactory(temp(prefix), { name: `${prefix}-factory`, repositories: [] }), { env });
   return { home, env };
 }
@@ -69,6 +68,51 @@ describe('eval (d): human-only functions', () => {
       delete process.env.OFS_AGENT_SESSION;
       await plain.close();
     }
+  });
+
+  it('refuse inside a coding agent, and from a terminal that is not interactive unless allowed', async () => {
+    const { home } = await factoryWithGate('marker');
+    const drivers = fakeDrivers(sampleRules([{ kind: 'stage', stage: 'implement', reply: reply.done({ summary: 'nothing' }) }]));
+    const opts = { home, driverFactory: drivers.factory };
+    // A failed task (for retry) and a task at its gate (for answer and cancel).
+    const failed = taskIdFrom((await cli(['run', 'fails', '--factory', 'marker-factory'], opts)).out);
+    const gated = await cli(['run', 'gate', '--factory', 'marker-factory'], { home, driverFactory: fakeDrivers().factory });
+    const gateId = gateIdFrom(gated.out);
+    const gatedTask = taskIdFrom(gated.out);
+
+    for (const marker of CODING_AGENT_MARKERS) {
+      const name = marker.endsWith('*') ? `${marker.slice(0, -1)}MODEL` : marker;
+      const env = { [name]: '1' };
+      for (const args of [['answer', gateId, 'approve'], ['cancel', gatedTask], ['retry', failed]]) {
+        const refused = await cli(args, { ...opts, env });
+        expect(refused.code, `${name} ${args[0]}`).toBe(2);
+        expect(refused.err).toContain(`this command runs inside a coding agent (${name} is set)`);
+        expect(refused.err).toContain('run the command in your own terminal');
+      }
+    }
+    expect(CODING_AGENT_MARKERS).toEqual(expect.arrayContaining(['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CODEX_SANDBOX', 'CODEX_THREAD_ID', 'OPENCODE', 'CURSOR_AGENT', 'GEMINI_CLI', 'AIDER_*']));
+    expect(agentMarker({ AIDER_X: '' })).toBeUndefined();
+    expect(agentMarker({ PATH: '/bin' })).toBeUndefined();
+
+    // Not an interactive terminal: refused, unless OFS_HUMAN_NON_INTERACTIVE=1.
+    for (const args of [['answer', gateId, 'approve', '--no-run'], ['cancel', gatedTask], ['retry', failed, '--no-run']]) {
+      const refused = await cli(args, { ...opts, interactive: false });
+      expect(refused.code).toBe(2);
+      expect(refused.err).toContain('standard input is not an interactive terminal (in a script of your own, set OFS_HUMAN_NON_INTERACTIVE=1)');
+    }
+    const scripted = await cli(['answer', gateId, 'approve', '--no-run'], { ...opts, interactive: false, env: { OFS_HUMAN_NON_INTERACTIVE: '1' } });
+    expect(scripted.code).toBe(0);
+    const retried = await cli(['retry', failed, '--no-run'], opts);
+    expect(retried.code).toBe(0);
+    const cancelled = await cli(['cancel', failed], { ...opts, interactive: false, env: { OFS_HUMAN_NON_INTERACTIVE: '1' } });
+    expect(cancelled.code).toBe(0);
+
+    // The log records how each arrived.
+    const payloads = async (id: string, type: string) =>
+      (await cli(['log', id, '--json'], { home })).out.trim().split('\n').map((l) => JSON.parse(l) as { type: string; payload: Record<string, unknown> }).filter((e) => e.type === type).map((e) => e.payload);
+    expect(await payloads(gatedTask, 'gate.answered')).toMatchObject([{ channel: 'cli', by: 'human', interactive: false }]);
+    expect(await payloads(failed, 'task.retried')).toMatchObject([{ channel: 'cli', interactive: true }]);
+    expect(await payloads(failed, 'task.cancelled')).toMatchObject([{ channel: 'cli', interactive: false }]);
   });
 
   it('api.ts does not import human.ts, exec/gates.ts or exec/interventions.ts (directly or not)', () => {

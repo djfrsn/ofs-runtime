@@ -1,7 +1,7 @@
 import { retryTask } from '../../runtime/human.js';
 import type { CliCommand } from '../context.js';
 import { continueAfter } from './answer.js';
-import { withRuntime } from '../shared.js';
+import { humanTerminal, withRuntime } from '../shared.js';
 
 /** `ofs retry <task> [--note "..."] [--no-run] [--json]` */
 export const retryCommand: CliCommand = {
@@ -15,7 +15,8 @@ export const retryCommand: CliCommand = {
       .option('--json', 'print the result as JSON')
       .action((taskId: string, opts: { note?: string; run: boolean; json?: boolean }) =>
         withRuntime(context, async (runtime) => {
-          const task = retryTask(runtime, taskId, opts.note !== undefined ? { note: opts.note } : {});
+          const terminal = humanTerminal(context, runtime, 'retry a task');
+          const task = retryTask(runtime, taskId, { ...terminal, ...(opts.note !== undefined ? { note: opts.note } : {}) });
           if (!opts.json) context.io.stdout(`task ${task.id} in ${task.factory.name} will be retried\n`);
           return continueAfter(runtime, context.io, task.id, opts.run, opts.json === true);
         }),

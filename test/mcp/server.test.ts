@@ -14,6 +14,7 @@ import { openRuntime } from '../../src/runtime/runtime.js';
 import { runStartLoop } from '../../src/runtime/start.js';
 import { fakeDrivers, makeRepo, useTemp, writeFactory } from '../runtime/helpers.js';
 import { connect, homeEnv } from './helpers.js';
+import { personEnv } from '../runtime/helpers.js';
 
 const temp = useTemp();
 
@@ -312,7 +313,8 @@ describe('ofs MCP server: a task started through MCP reaches a gate only the hum
       expect(still.answeredGates).toEqual([]);
 
       // The human answers through human.ts (what `ofs answer` calls); the task continues.
-      const human = openRuntime({ env: f.env, driverFactory: drivers.factory, pollMs: 20 });
+      // A person's terminal: no coding-agent markers (the tests themselves may run inside an agent).
+      const human = openRuntime({ env: personEnv({ OFS_HOME: f.home }), driverFactory: drivers.factory, pollMs: 20 });
       try {
         answerGate(human, gate.gateId, { choice: 'approve' });
         expect((await continueTask(human, taskId)).status).toBe('completed');

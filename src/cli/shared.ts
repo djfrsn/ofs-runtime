@@ -2,7 +2,9 @@
 import type { OfsEvent } from '../exec/events.js';
 import { renderLogText } from '../exec/log.js';
 import { continueTask, type GateSummary, type RunSummary } from '../runtime/api.js';
+import { assertHuman, HumanOnlyError } from '../runtime/human.js';
 import { openRuntime, type Runtime } from '../runtime/runtime.js';
+import type { TaskWorktree } from '../registry/worktrees.js';
 import type { CliContext, CliIO } from './context.js';
 import { EXIT, reportError } from './exit.js';
 
@@ -29,6 +31,24 @@ export async function withRuntime(
     process.off('SIGINT', onSignal);
     await runtime?.close();
   }
+}
+
+/** Set to `1` to let `answer`, `cancel` and `retry` run without an interactive terminal (a person's own scripts). */
+export const HUMAN_NON_INTERACTIVE = 'OFS_HUMAN_NON_INTERACTIVE';
+
+/**
+ * The human-only commands (`answer`, `cancel`, `retry`) refuse inside an agent (see `assertHuman`)
+ * and when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1`.
+ * Returns whether the terminal is interactive, for the event log.
+ */
+export function humanTerminal(context: CliContext, runtime: Runtime, action: string): { interactive: boolean } {
+  assertHuman(runtime, action);
+  const interactive = context.options.interactive ?? process.stdin.isTTY === true;
+  const env = context.options.env ?? process.env;
+  if (!interactive && env[HUMAN_NON_INTERACTIVE] !== '1') {
+    throw new HumanOnlyError(action, `standard input is not an interactive terminal (in a script of your own, set ${HUMAN_NON_INTERACTIVE}=1)`);
+  }
+  return { interactive };
 }
 
 /**
@@ -88,11 +108,29 @@ export function formatGate(gate: GateSummary, options: { presented?: boolean } =
   return out.join('\n') + '\n';
 }
 
+/** Where a task's result is: per repository, the branch, worktree, commits and a git command to look at it. */
+export function formatRepositories(taskId: string, repositories: readonly TaskWorktree[], indent = '  '): string {
+  const out: string[] = [];
+  for (const r of repositories) {
+    out.push(`${indent}${r.repository}: branch ${r.branch}`);
+    out.push(`${indent}  worktree: ${r.path}${r.present ? '' : ' (removed; the branch is kept)'}`);
+    out.push(`${indent}  base ${r.baseCommit.slice(0, 12)}, head ${r.headCommit?.slice(0, 12) ?? 'unknown'}`);
+    out.push(`${indent}  ${resultCommand(taskId, r)}`);
+  }
+  return out.length > 0 ? out.join('\n') + '\n' : '';
+}
+
+function resultCommand(taskId: string, r: TaskWorktree): string {
+  const where = r.checkout ?? r.path;
+  return `see the result: git -C ${where} log --oneline ${r.baseCommit.slice(0, 12)}..${r.branch}`;
+}
+
 /** Prints how a run ended and returns the exit code. */
 export function reportOutcome(io: CliIO, outcome: RunSummary): number {
   switch (outcome.status) {
     case 'completed':
       io.stdout(`task ${outcome.taskId} completed\n`);
+      io.stdout(formatRepositories(outcome.taskId, outcome.repositories));
       return EXIT.ok;
     case 'waiting_gate':
       io.stdout(`task ${outcome.taskId} waits at a gate\n`);

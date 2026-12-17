@@ -34,6 +34,8 @@ export interface GateSettings {
 export interface Defaults {
   maxAttempts: number;
   maxVisits: number;
+  /** `auto`: the runtime commits a leaf stage's uncommitted work when the stage ends. `off`: it never commits. */
+  commit: 'auto' | 'off';
 }
 
 function isObject(v: Json | undefined): v is JsonObject {
@@ -63,7 +65,14 @@ export function factoryDefaults(factory: EffectiveFactory): Defaults {
   return {
     maxAttempts: positiveInt(defaults.maxAttempts, 'factory: x-ofs.defaults.maxAttempts', DEFAULT_MAX_ATTEMPTS, 0),
     maxVisits: positiveInt(defaults.maxVisits, 'factory: x-ofs.defaults.maxVisits', DEFAULT_MAX_VISITS),
+    commit: commitMode(defaults.commit),
   };
+}
+
+function commitMode(v: Json | undefined): 'auto' | 'off' {
+  if (v === undefined || v === null || v === 'auto') return 'auto';
+  if (v === 'off') return 'off';
+  throw new ConfigError('factory: x-ofs.defaults.commit must be auto or off');
 }
 
 export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {

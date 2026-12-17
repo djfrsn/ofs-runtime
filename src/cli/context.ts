@@ -14,6 +14,8 @@ export interface CliOptions {
   cwd?: string;
   /** Runtime options (tests inject the fake agent's driver factory and short timings here). */
   runtime?: Omit<RuntimeOptions, 'env' | 'cwd'>;
+  /** Whether standard input is an interactive terminal. Default: `process.stdin.isTTY`. */
+  interactive?: boolean;
 }
 
 export interface CliContext {

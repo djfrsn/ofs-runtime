@@ -17,6 +17,8 @@ export interface GateAnswerInput {
   text?: string;
   /** Where the answer came from, e.g. `cli`, `mcp`. Default `api`. */
   channel?: string;
+  /** Whether it was given in an interactive terminal; recorded when known. */
+  interactive?: boolean;
 }
 
 /**
@@ -71,12 +73,13 @@ function writeAnswer(store: Store, gateId: string, input: GateAnswerInput, answe
     } else if (choice === undefined && text === undefined) {
       throw new GateAnswerError('empty-answer', `gate ${gateId} needs an answer`);
     }
-    const payload: { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string } = {
+    const payload: { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string; interactive?: boolean } = {
       gateId,
       gate: gate.gate,
       by: answeredBy,
       channel: input.channel ?? 'api',
     };
+    if (input.interactive !== undefined) payload.interactive = input.interactive;
     if (choice !== undefined) payload.choice = choice;
     if (text !== undefined) payload.text = text;
     store.append(gate.taskId, [newEvent('gate.answered', payload)], openedContext(store, gate));

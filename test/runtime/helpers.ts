@@ -10,6 +10,7 @@ import { afterEach } from 'vitest';
 import { runCli } from '../../src/cli/program.js';
 import { FakeAgent, reply, scriptTable, type FakeRule } from '../../src/exec/fake-agent.js';
 import type { AgentDriver, TurnRequest, TurnResult } from '../../src/model/types.js';
+import { agentMarker } from '../../src/runtime/human.js';
 import type { DriverFactory, RuntimeOptions } from '../../src/runtime/runtime.js';
 
 const GIT_IDENTITY = ['-c', 'user.name=ofs-test', '-c', 'user.email=ofs-test@example.invalid', '-c', 'commit.gpgsign=false'];
@@ -47,6 +48,8 @@ export interface FactoryFiles {
   repositories: Array<{ owner: string; name: string; codeForge?: string }>;
   /** Extra frontmatter lines for the implementer worker (e.g. hooks). */
   implementerExtra?: string;
+  /** Extra top-level lines of factory.yaml (e.g. an `x-ofs` block). */
+  factoryExtra?: string;
 }
 
 /**
@@ -68,7 +71,7 @@ name: ${spec.name}
 repositories:${spec.repositories.length ? '\n' : ' '}${spec.repositories.length ? repos : '[]'}
 workerDefaults:
   model: test-model
-blueprint:
+${spec.factoryExtra ?? ''}blueprint:
   worker: foreman
   start:
     to: implement
@@ -157,12 +160,23 @@ export interface CliRun {
 }
 
 /** Runs the CLI in process with an injected home, current directory and driver factory. */
-export async function cli(args: string[], options: { home: string; cwd?: string; driverFactory?: DriverFactory; env?: NodeJS.ProcessEnv; runtime?: Omit<RuntimeOptions, 'env' | 'cwd'> }): Promise<CliRun> {
+/**
+ * `process.env` without the markers of an agent session or of a coding agent (the tests may run
+ * inside one), plus `extra`.
+ */
+export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (let marker = agentMarker(env); marker !== undefined; marker = agentMarker(env)) delete env[marker];
+  return { ...env, ...extra };
+}
+
+export async function cli(
+  args: string[],
+  options: { home: string; cwd?: string; driverFactory?: DriverFactory; env?: NodeJS.ProcessEnv; runtime?: Omit<RuntimeOptions, 'env' | 'cwd'>; interactive?: boolean },
+): Promise<CliRun> {
   let out = '';
   let err = '';
-  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env, OFS_HOME: options.home };
-  delete env.OFS_AGENT_SESSION;
-  if (options.env?.OFS_AGENT_SESSION !== undefined) env.OFS_AGENT_SESSION = options.env.OFS_AGENT_SESSION;
+  const env = personEnv({ ...options.env, OFS_HOME: options.home });
   const code = await runCli(
     args,
     { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
@@ -170,6 +184,8 @@ export async function cli(args: string[], options: { home: string; cwd?: string;
       env,
       ...(options.cwd ? { cwd: options.cwd } : {}),
       runtime: { pollMs: 20, ...options.runtime, ...(options.driverFactory ? { driverFactory: options.driverFactory } : {}) },
+      // A person at a terminal, unless the test says otherwise.
+      interactive: options.interactive ?? true,
     },
   );
   return { code, out, err };

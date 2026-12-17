@@ -3,7 +3,7 @@
  * `GIT_DIR`-style variables, and with `core.hooksPath` pointed at nothing for commands that
  * would run the user's hooks.
  */
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseRemoteUrl, type RemoteRepo } from './remote.js';
@@ -36,6 +36,16 @@ export function git(cwd: string, args: readonly string[], timeoutMs = 60_000): P
       done({ code: error ? (error.code as number) : 0, stdout, stderr });
     });
   });
+}
+
+/** Runs git synchronously; the trimmed output, or undefined on any failure. For quick reads only. */
+export function gitSync(cwd: string, args: readonly string[]): string | undefined {
+  try {
+    const out = execFileSync('git', ['-C', cwd, ...args], { env: gitEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 }).trim();
+    return out === '' ? undefined : out;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Like `git`, but throws with git's own message on a non-zero exit. */

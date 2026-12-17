@@ -163,9 +163,14 @@
           "additionalProperties": false,
           "properties": {
             "maxAttempts": { "$ref": "#/$defs/positiveInteger" },
-            "maxVisits": { "$ref": "#/$defs/positiveInteger" }
+            "maxVisits": { "$ref": "#/$defs/positiveInteger" },
+            "commit": {
+              "type": "string",
+              "enum": ["auto", "off"],
+              "description": "auto (default): when a leaf stage ends, the runtime commits uncommitted changes in the task's git worktrees. off: it never commits."
+            }
           },
-          "description": "Defaults for the stage settings maxAttempts and maxVisits."
+          "description": "Defaults for the stage settings maxAttempts and maxVisits, and whether the runtime commits a stage's work."
         }
       }
     },

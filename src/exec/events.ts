@@ -58,8 +58,9 @@ export interface PayloadMap {
   'task.created': { request: string; entryStage?: string; position: Position };
   'task.completed': { result: Json };
   'task.failed': { reason: string; step: string };
-  'task.cancelled': { reason: string; by: string; channel: string };
-  'task.retried': { by: string; channel: string; previousFailure: string; note?: string; position: Position };
+  /** `interactive`: whether the command ran in an interactive terminal (absent when not known). */
+  'task.cancelled': { reason: string; by: string; channel: string; interactive?: boolean };
+  'task.retried': { by: string; channel: string; interactive?: boolean; previousFailure: string; note?: string; position: Position };
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
   'task.override': { by: string; channel: string; text: string; change: Json };
   // --- runners (one `run` call that did work) -------------------------------
@@ -80,6 +81,18 @@ export interface PayloadMap {
     baseCommit: string | null;
   };
   'stage.ended': { visit: number; headCommit: string | null };
+  /** The runtime committed the stage's uncommitted changes in one git worktree of the task. */
+  'workspace.committed': {
+    visit: number;
+    /** `owner/name` (with the forge when declared) of the repository. */
+    repository: string;
+    /** Folder of the worktree, relative to the task's workspace. */
+    dir: string;
+    commit: string;
+    /** Changed paths, at most 50; `pathCount` is the full number. */
+    paths: string[];
+    pathCount: number;
+  };
   'edge.chosen': {
     scope: string;
     from: string;
@@ -145,7 +158,7 @@ export interface PayloadMap {
     presented: string;
     question?: string;
   };
-  'gate.answered': { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string };
+  'gate.answered': { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string; interactive?: boolean };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
   'gate.answer_rejected': {
     gateId: string;

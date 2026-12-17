@@ -13,6 +13,8 @@ export interface Who {
   by: string;
   /** Where it came from, e.g. `cli`, `mcp`. Default `api`. */
   channel?: string;
+  /** Whether it came from an interactive terminal; recorded when known. */
+  interactive?: boolean;
 }
 
 export { rootRunId };
@@ -30,7 +32,14 @@ export function cancelTask(store: Store, taskId: string, who: Who & { reason?: s
     }
     store.append(
       taskId,
-      [newEvent('task.cancelled', { reason: who.reason ?? 'cancelled', by: who.by, channel: who.channel ?? 'api' })],
+      [
+        newEvent('task.cancelled', {
+          reason: who.reason ?? 'cancelled',
+          by: who.by,
+          channel: who.channel ?? 'api',
+          ...(who.interactive !== undefined ? { interactive: who.interactive } : {}),
+        }),
+      ],
       { runId: rootRunId(taskId) },
     );
   });
@@ -47,12 +56,13 @@ export function retryTask(store: Store, taskId: string, who: Who & { note?: stri
     if (!task) throw new UnknownTaskError(taskId);
     if (task.status !== 'failed') throw new InterventionError(`only a failed task can be retried (task ${taskId} is ${task.status})`);
     const position = retryPosition(store.getPosition(taskId));
-    const payload: { by: string; channel: string; previousFailure: string; note?: string; position: Position } = {
+    const payload: { by: string; channel: string; interactive?: boolean; previousFailure: string; note?: string; position: Position } = {
       by: who.by,
       channel: who.channel ?? 'api',
       previousFailure: task.failureReason ?? '',
       position,
     };
+    if (who.interactive !== undefined) payload.interactive = who.interactive;
     if (who.note !== undefined) payload.note = who.note;
     store.append(taskId, [newEvent('task.retried', payload)], { runId: rootRunId(taskId) });
   });

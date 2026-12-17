@@ -701,6 +701,7 @@ export class Executor {
     events: NewEvent[],
   ): Promise<Commit> {
     const ctx = this.stageContext(rs.task.id, pos, stage, visit);
+    const committed = await this.commitWork(rs, stage, visit, ctx);
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
     next.phase = this.normalizeGates(stage, { kind: 'gates', stage: stage.name, visit, index: 0, skip: requested, attempt: 1 });
@@ -710,6 +711,7 @@ export class Executor {
       events: [
         ...events,
         newEvent('output.accepted', { visit, attempt, outputs }, ctx),
+        ...committed,
         newEvent('stage.ended', { visit, headCommit: await this.head(rs) }, ctx),
       ],
     };
@@ -962,6 +964,23 @@ export class Executor {
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------
+
+  /**
+   * Commits the stage's uncommitted work through the workspace provider (`x-ofs.defaults.commit:
+   * auto`), before `stage.ended` records the head commit. After a crash between the commit and the
+   * step, the stage's checks run again and find nothing left to commit.
+   */
+  private async commitWork(rs: RunState, stage: Stage, visit: number, ctx: EventContext): Promise<NewEvent[]> {
+    if (!this.workspaces.commit || this.defaults().commit === 'off') return [];
+    const commits = await this.workspaces.commit({
+      paths: this.store.paths,
+      repositories: this.factory.repositories,
+      taskId: rs.task.id,
+      request: rs.task.request,
+      message: `ofs: ${stage.name} (task ${rs.task.id})`,
+    });
+    return commits.map((c) => newEvent('workspace.committed', { visit, ...c }, ctx));
+  }
 
   private async head(rs: RunState): Promise<string | null> {
     return rs.workspace.git ? headCommit(rs.workspace.cwd) : null;

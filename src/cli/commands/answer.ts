@@ -3,7 +3,7 @@ import { answerGate } from '../../runtime/human.js';
 import type { Runtime } from '../../runtime/runtime.js';
 import type { CliCommand, CliIO } from '../context.js';
 import { EXIT } from '../exit.js';
-import { continueHere, json, withRuntime } from '../shared.js';
+import { continueHere, humanTerminal, json, withRuntime } from '../shared.js';
 
 /**
  * After a human action (answer, retry): continue the task here unless `--no-run`, or unless a
@@ -35,7 +35,8 @@ export const answerCommand: CliCommand = {
       .option('--json', 'print the result as JSON')
       .action((gateId: string, choice: string | undefined, opts: { text?: string; run: boolean; json?: boolean }) =>
         withRuntime(context, async (runtime) => {
-          const gate = answerGate(runtime, gateId, { ...(choice !== undefined ? { choice } : {}), ...(opts.text !== undefined ? { text: opts.text } : {}) });
+          const terminal = humanTerminal(context, runtime, 'answer a gate');
+          const gate = answerGate(runtime, gateId, { ...(choice !== undefined ? { choice } : {}), ...(opts.text !== undefined ? { text: opts.text } : {}) }, terminal);
           if (opts.json && !opts.run) {
             json(io, { gate });
             return EXIT.ok;

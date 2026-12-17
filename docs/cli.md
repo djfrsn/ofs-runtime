@@ -115,6 +115,30 @@ gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 
 When the machine's parallel limit is reached, the command says that it waits for a free slot.
 When another process already runs the task, it follows that task's log instead.
 
+**Results are commits.** When a stage ends with uncommitted changes in a worktree of the task,
+the runtime commits them on the task branch `ofs/<task>` (`ofs: <stage> (task <id>)`; turn it
+off with `x-ofs.defaults.commit: off`). A completed task ends with where to find them:
+
+```console
+task t-k3m9qa completed
+  example-org/web: branch ofs/t-k3m9qa
+    worktree: /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/web
+    base 4e1f0c9a2b7d, head 9c3d5e7f1a2b
+    see the result: git -C /path/to/src/web log --oneline 4e1f0c9a2b7d..ofs/t-k3m9qa
+```
+
+**When the agent fails.** If the run stops with an error before the task settles (the agent is
+not signed in, the model does not exist, the adapter cannot start), the command prints the
+error, the task's state, and what to do; exit 1. The task and its worktree are kept:
+
+```console
+error: Agent `claude-code` failed during session/prompt: ... model not found ...
+task t-k3m9qa in web-factory stopped with this error and is queued; its state and workspace are kept.
+  the model comes from the worker's `model` or `harness.model` in the factory (or from `workerDefaults`); check that this agent offers it.
+  after fixing the cause, continue it with: ofs resume t-k3m9qa
+  or drop it with: ofs cancel t-k3m9qa
+```
+
 ### `ofs start [--drain]`
 
 The long-running runtime process for every registered factory. It picks up queued tasks, tasks
@@ -141,9 +165,8 @@ question, allowed answers and age.
 
 Records the human's answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
-an `ofs start` process is alive, it continues the task here. It refuses to run inside an agent
-session (`OFS_AGENT_SESSION` set), and the default permission policy denies `ofs answer` to
-agents.
+an `ofs start` process is alive, it continues the task here. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate).
 
 ```console
 $ ofs answer g-x7cw2p approve
@@ -160,8 +183,10 @@ directory chooses one.
 
 ### `ofs show <task> [--json]`
 
-Status, position (scope and phase), open gates, accepted outputs, workspace and the cost the
-agents reported.
+Status, position (scope and phase), workspace, and for each repository the task branch, the
+worktree path, the base and head commits and a `git -C <checkout> log --oneline <base>..ofs/<task>`
+command to look at the result from your checkout; then open gates, accepted outputs and the
+cost the agents reported.
 
 ### `ofs log <task> [--json]`
 
@@ -170,7 +195,8 @@ JSON event per line as stored. See [`events.md`](events.md).
 
 ### `ofs cancel <task> [--reason "..."]`
 
-Cancels a task that has not finished. Human only (refused inside an agent session).
+Cancels a task that has not finished. Its worktree and branch are kept until `ofs clean`.
+Human only.
 
 ### `ofs retry <task> [--note "..."] [--no-run] [--json]`
 
@@ -180,7 +206,23 @@ Makes a failed task runnable again from the step that failed, then continues it 
 ### `ofs resume <task> [--json]`
 
 Continues a task here: a queued one, one whose gate was answered, or one left running by a
-process that stopped. A task at an open gate stays there (the command shows the gate).
+process that stopped (or by an agent error you have since fixed). A task at an open gate stays
+there (the command shows the gate).
+
+### `ofs clean [<task> | --finished] [--force] [--json]`
+
+Removes the git worktrees of a completed, failed or cancelled task (`--finished`: of every such
+task of every factory), with `git worktree remove`. The task branches stay in your checkouts,
+and the task's state and log stay (`ofs show`, `ofs log`). A queued, running or waiting task is
+never touched (naming one is exit 2). A worktree with uncommitted changes is kept unless
+`--force`.
+
+```console
+$ ofs clean --finished
+task t-k3m9qa in web-factory (completed)
+  example-org/web: removed worktree /path/to/.ofs/factories/web-factory-3f9a1c2e/workspaces/t-k3m9qa/web; branch ofs/t-k3m9qa kept
+the state and the log of each task are kept (ofs show, ofs log)
+```
 
 ### `ofs mcp`
 
@@ -207,3 +249,27 @@ Benchmark trials never appear in `ofs tasks` or `ofs inbox`.
 
 `ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
 
+
+## Who can answer a gate
+
+A gate is answered by a person, through `ofs answer`; `cancel` and `retry` are the same. These
+commands refuse (exit 2):
+
+- inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
+- inside a coding agent's shell: when one of the variables those agents set for the commands
+  they run is present (`CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `AI_AGENT`, `CODEX_SANDBOX`,
+  `CODEX_THREAD_ID`, `OPENCODE`, `CURSOR_AGENT`, `GEMINI_CLI`, `AIDER_*`; the list is
+  `CODING_AGENT_MARKERS` in `src/runtime/human.ts`; aider's `AIDER_*` are also its configuration
+  variables, so if you export one in your own shell profile, unset it for these commands);
+- when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1` is set
+  (for your own scripts).
+
+The message says to run the command in your own terminal. Every answer, cancel and retry is in
+the event log with `by`, `channel` (`cli`) and `interactive` (whether it came from an interactive
+terminal).
+
+These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
+process that runs as your OS user can remove the variables, fake a terminal, or write the state
+store. What else holds: the runtime's MCP interface offers no tool to answer, cancel or retry (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
+default permission policy denies agents the runtime starts from running `ofs ... answer`; and
+the log shows how each answer arrived.

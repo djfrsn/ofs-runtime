@@ -8,6 +8,8 @@
  * reach them.
  */
 import type { OfsEvent } from '../exec/events.js';
+import { taskWorkspacePath } from '../exec/home.js';
+import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
 import type { EffectiveFactory, Scope } from '../model/types.js';
 import { selectFactory } from '../registry/registry.js';
 import type { RegisteredFactory } from '../registry/config.js';
@@ -48,6 +50,8 @@ export interface RunSummary {
   openGates: GateSummary[];
   /** True when another process ran the task and this call only followed its log. */
   followed: boolean;
+  /** The task's git worktrees (branch, base and head commits), to find the result. */
+  repositories: TaskWorktree[];
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
@@ -58,6 +62,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
     status: out.status,
     openGates: out.openGates.map((g) => gateSummary(out.factory, g, now)),
     followed: out.followed,
+    repositories: taskWorktrees(taskWorkspacePath(runtime.store(out.factory).paths, out.taskId)),
   };
   if (out.failureReason !== undefined) summary.failureReason = out.failureReason;
   return summary;

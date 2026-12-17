@@ -19,7 +19,8 @@ import { HarnessError } from '../../src/harness/errors.js';
 import { defaultPermissionPolicy } from '../../src/harness/permissions.js';
 import { registerFactory } from '../../src/registry/registry.js';
 import { continueTask, getTask, readTaskLog, startTask } from '../../src/runtime/api.js';
-import { answerGate } from '../../src/runtime/human.js';
+import { agentMarker, answerGate } from '../../src/runtime/human.js';
+import { TaskRunError } from '../../src/runtime/run.js';
 import { openRuntime, type Runtime } from '../../src/runtime/runtime.js';
 import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from './support.js';
 
@@ -106,7 +107,8 @@ beforeAll(async () => {
   repo = buggyRepo();
   execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/ofs-test/calc.git'], { cwd: repo.dir });
   const env: NodeJS.ProcessEnv = { ...cleanHostEnv(), OFS_HOME: home };
-  delete env.OFS_AGENT_SESSION;
+  // The test may run inside a coding agent; the human answer below must not look like one.
+  for (let marker = agentMarker(env); marker !== undefined; marker = agentMarker(env)) delete env[marker];
   await registerFactory(factoryDir, { env, checkouts: { 'ofs-test/calc': repo.dir } });
   runtime = openRuntime({ env, cwd: repo.dir, onHarnessEvent: logEvent });
 });
@@ -129,7 +131,9 @@ describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
     try {
       started = await startTask(runtime, { request: 'Make `node --test` pass.', onEvent: print });
     } catch (error) {
-      if (error instanceof HarnessError && error.code === 'auth-required') {
+      // A run that stops on an agent error is a TaskRunError; the agent's own error is its cause.
+      const cause = error instanceof TaskRunError ? error.cause : error;
+      if (cause instanceof HarnessError && cause.code === 'auth-required') {
         throw new Error(`the ${ADAPTER} agent is not signed in on this machine; sign in to it yourself, then run again`, { cause: error });
       }
       throw error;

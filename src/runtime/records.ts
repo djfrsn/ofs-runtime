@@ -8,6 +8,7 @@ import type { Frame, Phase } from '../exec/position.js';
 import { TERMINAL_STATUSES, type GateRecord, type Store, type TaskRecord, type TaskStatus } from '../exec/store.js';
 import type { Json } from '../model/types.js';
 import type { RegisteredFactory } from '../registry/config.js';
+import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
 import type { Runtime } from './runtime.js';
 
 /** An unknown or ambiguous task or gate id (a usage error). */
@@ -74,6 +75,8 @@ export interface TaskDetail extends TaskSummary {
   result?: Json;
   /** The task's workspace folder. */
   workspace: string;
+  /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
+  repositories: TaskWorktree[];
   /** Sum of the cost the agents reported, in USD, when any did. */
   costUsd?: number;
 }
@@ -146,6 +149,7 @@ export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRec
     outputs: store.outputs(task.id),
     visits: store.visits(task.id),
     workspace: taskWorkspacePath(store.paths, task.id),
+    repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
   };
   if (task.result !== undefined) detail.result = task.result;
   let cost = 0;

@@ -1,7 +1,7 @@
 import { getTask } from '../../runtime/api.js';
 import type { CliCommand } from '../context.js';
 import { EXIT } from '../exit.js';
-import { formatGate, json, withRuntime } from '../shared.js';
+import { formatGate, formatRepositories, json, withRuntime } from '../shared.js';
 
 /** `ofs show <task> [--json]`: status, position, open gate, outputs. */
 export const showCommand: CliCommand = {
@@ -9,7 +9,7 @@ export const showCommand: CliCommand = {
     const { io } = context;
     program
       .command('show')
-      .description('Show a task: status, position, open gates and outputs')
+      .description('Show a task: status, position, branches and commits, open gates and outputs')
       .argument('<task>', 'task id')
       .option('--json', 'print as JSON')
       .action((taskId: string, opts: { json?: boolean }) =>
@@ -24,6 +24,7 @@ export const showCommand: CliCommand = {
           io.stdout(`  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ''}\n`);
           io.stdout(`  position: ${t.position.scopes.join(' > ')}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ''}\n`);
           io.stdout(`  workspace: ${t.workspace}\n`);
+          if (t.repositories.length > 0) io.stdout(`  repositories:\n${formatRepositories(t.id, t.repositories, '    ')}`);
           if (t.costUsd !== undefined) io.stdout(`  reported cost: ${t.costUsd} USD\n`);
           for (const gate of t.openGates) io.stdout(formatGate(gate).replace(/^/gm, '  '));
           const stages = Object.entries(t.outputs);

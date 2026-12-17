@@ -223,7 +223,7 @@ export class AcpAgentProcess {
   private async fail(error: unknown, what: string): Promise<HarnessError> {
     if (error instanceof HarnessError) return error;
     if (!this.exited && !this.closing && this.connection.signal.aborted) {
-      await Promise.race([this.exitPromise, new Promise((r) => setTimeout(r, 1000).unref())]);
+      await raceTimer(this.exitPromise, 1000, undefined);
     }
     if (this.exited && !this.closing) return this.exitError();
     if (isAuthError(error)) return authError(this.name, error);
@@ -325,13 +325,14 @@ export class AcpAgentProcess {
       const first = await Promise.race([request, interrupted]);
       if (first !== 'interrupted') return first;
       await this.cancel(sessionId);
-      const settled = await Promise.race([
+      const settled = await raceTimer(
         request.then(
           () => 'stopped' as const,
           () => 'stopped' as const,
         ),
-        new Promise<'grace-expired'>((resolve) => setTimeout(() => resolve('grace-expired'), this.cancelGraceMs).unref()),
-      ]);
+        this.cancelGraceMs,
+        'grace-expired' as const,
+      );
       if (settled === 'grace-expired') await this.close();
       throw new HarnessError(stop?.code ?? 'cancelled', this.name, stop?.message ?? 'Turn interrupted.');
     } catch (error) {
@@ -382,8 +383,7 @@ export class AcpAgentProcess {
   }
 
   private async shutdown(): Promise<void> {
-    const waitExit = (ms: number) =>
-      Promise.race([this.exitPromise.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), ms).unref())]);
+    const waitExit = (ms: number) => raceTimer(this.exitPromise.then(() => true), ms, false);
     if (!this.exited) {
       this.connection.close();
       this.child.stdin.end();
@@ -411,7 +411,21 @@ export class AcpAgentProcess {
       }
     };
     if (!send('SIGTERM')) return;
-    await new Promise((r) => setTimeout(r, 500).unref());
+    await new Promise((r) => setTimeout(r, 500));
     send('SIGKILL');
   }
+}
+
+/**
+ * The first of `promise` and a timer of `ms` (then `fallback`). The timer keeps the event loop
+ * alive while it is awaited: an unref'd timer that is the only pending thing lets Node exit in
+ * the middle of the await (a CLI's top-level await then never settles, exit code 13). It is
+ * cleared as soon as `promise` wins.
+ */
+function raceTimer<T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<F>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

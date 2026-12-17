@@ -96,6 +96,10 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
     }
     case 'stage.ended':
       return `stage ${stage} ended (visit ${e.payload.visit})`;
+    case 'workspace.committed': {
+      const n = e.payload.pathCount;
+      return `committed ${n} file${n === 1 ? '' : 's'} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
+    }
     case 'edge.chosen': {
       const by =
         e.payload.how === 'code' ? 'by code' : `by ${worker}: ${e.payload.choice} of ${e.payload.options.length}`;

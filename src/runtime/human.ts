@@ -3,9 +3,12 @@
  * this module; the read/start API (`api.ts`) does not, so an agent-facing interface built on
  * that API cannot reach these functions.
  *
- * Each function refuses to run inside an agent session (`OFS_AGENT_SESSION` is set in every
- * agent process the harness starts), so an agent cannot answer its own gate through the CLI
- * either. None of them runs the task: continue it with `continueTask` or a runtime process.
+ * Each function refuses to run inside an agent session: `OFS_AGENT_SESSION` is set in every
+ * agent process the harness starts, and the coding agents a person uses themselves mark the
+ * commands they run (`CODING_AGENT_MARKERS`). These guards stop a well-behaved agent and
+ * accidents; they are not a security boundary against a process of the same OS user that lies
+ * about its environment. None of the functions runs the task: continue it with `continueTask`
+ * or a runtime process.
  */
 import { answerGate as writeAnswer } from '../exec/gates.js';
 import { cancelTask as writeCancel, retryTask as writeRetry } from '../exec/interventions.js';
@@ -13,22 +16,62 @@ import { AGENT_SESSION_MARKER } from '../harness/env.js';
 import { gateSummary, locateGate, locateTask, taskSummary, type GateSummary, type TaskSummary } from './records.js';
 import type { Runtime } from './runtime.js';
 
+/**
+ * Environment variables that mark a command as run by a coding agent. A name ending in `*`
+ * matches every variable with that prefix.
+ *
+ * Seen in a Claude Code shell: `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `AI_AGENT`. Found in the
+ * Codex binary as variables it sets for the commands it runs: `CODEX_THREAD_ID`, and
+ * `CODEX_SANDBOX` inside its sandbox. Not verified: `OPENCODE`, `CURSOR_AGENT`, `GEMINI_CLI`.
+ * `AIDER_*` are aider's configuration variables: a person who exports one in their own shell
+ * profile is refused too, and the message names the variable to unset.
+ */
+export const CODING_AGENT_MARKERS: readonly string[] = [
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'AI_AGENT',
+  'CODEX_SANDBOX',
+  'CODEX_THREAD_ID',
+  'OPENCODE',
+  'CURSOR_AGENT',
+  'GEMINI_CLI',
+  'AIDER_*',
+];
+
+/** The first agent marker set (non-empty) in `env`: `OFS_AGENT_SESSION`, then the coding agents' markers. */
+export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
+  const isSet = (name: string) => {
+    const value = env[name];
+    return value !== undefined && value !== '';
+  };
+  if (isSet(AGENT_SESSION_MARKER)) return AGENT_SESSION_MARKER;
+  for (const marker of CODING_AGENT_MARKERS) {
+    if (marker.endsWith('*')) {
+      const prefix = marker.slice(0, -1);
+      const found = Object.keys(env).find((name) => name.startsWith(prefix) && isSet(name));
+      if (found !== undefined) return found;
+    } else if (isSet(marker)) {
+      return marker;
+    }
+  }
+  return undefined;
+}
+
 export class HumanOnlyError extends Error {
-  constructor(action: string) {
-    super(
-      `refusing to ${action}: this command runs inside an agent session (${AGENT_SESSION_MARKER} is set). ` +
-        'Only a person answers gates and cancels or retries tasks, from their own terminal.',
-    );
+  constructor(action: string, why: string) {
+    super(`refusing to ${action}: ${why}. Only a person answers gates and cancels or retries tasks; run the command in your own terminal.`);
   }
 }
 
-/** Throws when an agent session runs this process (the variable in this process or the runtime's environment). */
+/**
+ * Throws when the runtime's environment (for the CLI: the process environment) carries an agent
+ * marker, or when this process runs inside an agent session the runtime started.
+ */
 export function assertHuman(runtime: Runtime, action: string): void {
-  const set = (env: NodeJS.ProcessEnv) => {
-    const value = env[AGENT_SESSION_MARKER];
-    return value !== undefined && value !== '';
-  };
-  if (set(process.env) || set(runtime.env)) throw new HumanOnlyError(action);
+  const own = process.env[AGENT_SESSION_MARKER];
+  const marker = own !== undefined && own !== '' ? AGENT_SESSION_MARKER : agentMarker(runtime.env);
+  if (marker === AGENT_SESSION_MARKER) throw new HumanOnlyError(action, `this command runs inside an agent session (${AGENT_SESSION_MARKER} is set)`);
+  if (marker !== undefined) throw new HumanOnlyError(action, `this command runs inside a coding agent (${marker} is set)`);
 }
 
 export interface HumanActor {
@@ -36,13 +79,16 @@ export interface HumanActor {
   by?: string;
   /** Where from. Default `cli`. */
   channel?: string;
+  /** Whether the command ran in an interactive terminal; recorded in the event. */
+  interactive?: boolean;
 }
 
 /** Records the human's answer to an open gate. The task continues on its next run. */
 export function answerGate(runtime: Runtime, gateId: string, answer: { choice?: string; text?: string }, who: HumanActor = {}): GateSummary {
   assertHuman(runtime, 'answer a gate');
   const { entry, store } = locateGate(runtime, gateId);
-  const input: { choice?: string; text?: string; channel: string } = { channel: who.channel ?? 'cli' };
+  const input: { choice?: string; text?: string; channel: string; interactive?: boolean } = { channel: who.channel ?? 'cli' };
+  if (who.interactive !== undefined) input.interactive = who.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const gate = writeAnswer(store, gateId, input, who.by ?? 'human');
@@ -53,7 +99,12 @@ export function answerGate(runtime: Runtime, gateId: string, answer: { choice?: 
 export function cancelTask(runtime: Runtime, taskId: string, options: HumanActor & { reason?: string } = {}): TaskSummary {
   assertHuman(runtime, 'cancel a task');
   const { entry, store } = locateTask(runtime, taskId);
-  writeCancel(store, taskId, { by: options.by ?? 'human', channel: options.channel ?? 'cli', ...(options.reason !== undefined ? { reason: options.reason } : {}) });
+  writeCancel(store, taskId, {
+    by: options.by ?? 'human',
+    channel: options.channel ?? 'cli',
+    ...(options.interactive !== undefined ? { interactive: options.interactive } : {}),
+    ...(options.reason !== undefined ? { reason: options.reason } : {}),
+  });
   return taskSummary(entry, store.getTask(taskId) ?? locateTask(runtime, taskId).task);
 }
 
@@ -61,6 +112,11 @@ export function cancelTask(runtime: Runtime, taskId: string, options: HumanActor
 export function retryTask(runtime: Runtime, taskId: string, options: HumanActor & { note?: string } = {}): TaskSummary {
   assertHuman(runtime, 'retry a task');
   const { entry, store } = locateTask(runtime, taskId);
-  writeRetry(store, taskId, { by: options.by ?? 'human', channel: options.channel ?? 'cli', ...(options.note !== undefined ? { note: options.note } : {}) });
+  writeRetry(store, taskId, {
+    by: options.by ?? 'human',
+    channel: options.channel ?? 'cli',
+    ...(options.interactive !== undefined ? { interactive: options.interactive } : {}),
+    ...(options.note !== undefined ? { note: options.note } : {}),
+  });
   return taskSummary(entry, store.getTask(taskId) ?? locateTask(runtime, taskId).task);
 }

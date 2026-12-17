@@ -11,6 +11,28 @@ import type { Held } from './machine.js';
 import type { FactoryRuntime, Runtime } from './runtime.js';
 import { sleep } from './sleep.js';
 
+/**
+ * A run of the task stopped with an error before the task reached a stable state (for example
+ * the agent could not start, was not signed in, or rejected the model). The task keeps its
+ * state and workspace; `status` is what it is now.
+ */
+export class TaskRunError extends Error {
+  constructor(
+    readonly factory: RegisteredFactory,
+    readonly taskId: string,
+    readonly status: TaskStatus,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'TaskRunError';
+  }
+
+  /** True when the agent's error says the model does not exist or is not available. */
+  get aboutModel(): boolean {
+    return /\bmodel\b/i.test(this.message) && /(not[ _-]?found|not available|unavailable|not exist|doesn't exist|unknown|invalid|no access|not have access|not supported|unsupported)/i.test(this.message);
+  }
+}
+
 export interface RunHooks {
   /** Every new event of the task, in log order. */
   onEvent?: (event: OfsEvent) => void;
@@ -116,7 +138,7 @@ export async function runTask(runtime: Runtime, prepared: FactoryRuntime, taskId
     } catch (error) {
       if (!(error instanceof TaskBusyError)) {
         seq = emitNew(store, taskId, seq, hooks.onEvent);
-        throw error;
+        throw new TaskRunError(entry, taskId, store.getTask(taskId)?.status ?? 'queued', error);
       }
       // Another process took the task between our check and the run: follow it.
     } finally {

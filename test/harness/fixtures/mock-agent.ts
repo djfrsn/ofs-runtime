@@ -7,8 +7,13 @@
  *   MOCK_LOAD       `0` to not advertise `loadSession`
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
+ *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
+ *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
  *
- * Prompt directives (the last line starting with `@` decides):
+ * Prompt directives (every `@write` line runs first; then the last other line starting with `@` decides):
+ *   @write <path> <text>   write <text> (`\n` for a line break) to <path> in the session's cwd
+ *   @result <json>         reply with an `ofs-result` block holding <json>
+ *   @model-error           fail the turn like an agent whose model does not exist
  *   @echo            reply with the full prompt text received
  *   @env             reply with the sorted names (never values) of environment variables
  *   @pid             reply with the agent's process id
@@ -25,6 +30,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import {
   agent,
   ndJsonStream,
@@ -46,6 +52,9 @@ interface MockSession {
 
 const stateDir = process.env.MOCK_STATE_DIR ?? '';
 const sessions = new Map<string, MockSession>();
+if (process.env.MOCK_CHILD === '1') {
+  spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1000)'], { stdio: 'ignore' }).unref();
+}
 const cancels = new Map<string, () => void>();
 
 function statePath(id: string): string {
@@ -147,7 +156,14 @@ const app = agent({ name: 'mock-agent' })
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     const text = params.prompt.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const directive = text.split('\n').filter((l) => l.startsWith('@')).pop() ?? '@echo';
+    const lines = text.split('\n');
+    for (const line of lines.filter((l) => l.startsWith('@write '))) {
+      const [, file = 'out.txt', ...words] = line.split(' ');
+      const target = path.join(session.cwd, file);
+      mkdirSync(path.dirname(target), { recursive: true });
+      writeFileSync(target, words.join(' ').replaceAll('\\n', '\n'));
+    }
+    const directive = lines.filter((l) => l.startsWith('@') && !l.startsWith('@write ')).pop() ?? '@echo';
     const [command = '@echo', ...rest] = directive.split(' ');
     const earlier = [...session.prompts];
     session.prompts.push(text);
@@ -206,6 +222,11 @@ const app = agent({ name: 'mock-agent' })
       case '@crash':
         process.exit(3);
         break;
+      case '@result':
+        await say(client, session.id, `Done.\n\n\`\`\`ofs-result\n${rest.join(' ')}\n\`\`\`\n`);
+        break;
+      case '@model-error':
+        throw RequestError.invalidParams({ model: session.config.model ?? '' }, 'model not found: there is no such model, or you do not have access to it');
       case '@auth':
         await say(client, session.id, 'Not logged in · Please run /login');
         break;

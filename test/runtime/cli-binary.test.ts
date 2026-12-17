@@ -7,7 +7,7 @@ import { mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cli, fakeDrivers, makeRepo, useTemp, writeFactory } from './helpers.js';
+import { cli, fakeDrivers, makeRepo, personEnv, useTemp, writeFactory } from './helpers.js';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 /**
@@ -20,8 +20,7 @@ const OUT = join(PKG, 'dist');
 const temp = useTemp();
 
 function bin(args: string[], home: string, cwd = REPO): { status: number | null; stdout: string; stderr: string } {
-  const env: NodeJS.ProcessEnv = { ...process.env, OFS_HOME: home };
-  delete env.OFS_AGENT_SESSION;
+  const env = personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: '1' });
   const r = spawnSync(process.execPath, [join(OUT, 'cli/main.js'), ...args], { cwd, encoding: 'utf8', env });
   return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }

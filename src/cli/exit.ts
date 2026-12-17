@@ -6,6 +6,7 @@ import { RegistryError } from '../registry/registry.js';
 import { WorkspaceError } from '../registry/worktrees.js';
 import { HumanOnlyError } from '../runtime/human.js';
 import { LookupError } from '../runtime/records.js';
+import { TaskRunError } from '../runtime/run.js';
 import { FactoryNotRunnableError } from '../runtime/runtime.js';
 import { RuntimeBusyError } from '../runtime/start.js';
 import type { CliIO } from './context.js';
@@ -40,5 +41,15 @@ export function reportError(io: CliIO, error: unknown): number {
   io.stderr(`error: ${message}\n`);
   const diagnostics = error instanceof RegistryError || error instanceof FactoryNotRunnableError ? error.diagnostics : [];
   for (const d of diagnostics) io.stderr(`  ${formatDiagnostic(d)}\n`);
-  return USAGE_ERRORS.some((type) => error instanceof type) ? EXIT.usage : EXIT.failed;
+  if (error instanceof TaskRunError) {
+    const id = error.taskId;
+    io.stderr(`task ${id} in ${error.factory.name} stopped with this error and is ${error.status === 'running' ? 'left running (status running; nothing runs it now)' : error.status}; its state and workspace are kept.\n`);
+    if (error.aboutModel) {
+      io.stderr(`  the model comes from the worker's \`model\` or \`harness.model\` in the factory (or from \`workerDefaults\`); check that this agent offers it.\n`);
+    }
+    io.stderr(`  after fixing the cause, continue it with: ofs resume ${id}\n  or drop it with: ofs cancel ${id}\n`);
+  }
+  // A run that stopped on a configuration problem (a repository without a checkout) is still a usage error.
+  const cause = error instanceof TaskRunError ? error.cause : error;
+  return USAGE_ERRORS.some((type) => cause instanceof type) ? EXIT.usage : EXIT.failed;
 }
