@@ -1,5 +1,287 @@
 # ofs-runtime
 
-A generic runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) v0.2.0.
+[![ci](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/djfrsn/ofs-runtime/actions/workflows/ci.yml)
 
-Work in progress. See [`docs/status.md`](docs/status.md).
+A runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) (OFS) v0.2.0.
+
+An OFS *software factory* is a folder of plain files: `factory.yaml`, a few workers (prompts
+with a model), and a *blueprint* of stages, transitions and human gates. `ofs-runtime` reads
+that folder and runs the blueprint, stage by stage, through coding agents such as Claude Code,
+Codex or OpenCode. The process is enforced in code, not by asking a model to follow it:
+
+- **Stages and transitions.** The runtime decides which stage runs next. An agent only does the
+  work of its stage, or picks one of the edges the blueprint offers.
+- **Checks.** A stage can name commands (for example `npm test`). The runtime runs them itself;
+  a stage is not done until they pass.
+- **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
+  no agent tool that answers a gate.
+- **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
+  applies to every agent; `git push`, `gh pr merge` and `sudo` are denied by default.
+- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. Your checkout
+  is never touched.
+- **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
+  append-only log (`ofs log <task>`). A run that crashes resumes from its last committed step.
+
+The runtime is generic: it holds no workflow of its own. The factory files decide everything.
+
+**Status:** v0.1.0. It runs real factories on a real model, on one machine. It is young: read
+[Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
+
+## Requirements
+
+- Node.js 24 or later, npm, git.
+- A coding agent you are already signed in to. Claude Code works out of the box: its ACP adapter
+  is a dependency of this package. See [Agents](#agents) for Codex and OpenCode.
+- macOS or Linux. Windows is not tested.
+
+## Install
+
+```sh
+git clone https://github.com/djfrsn/ofs-runtime.git
+cd ofs-runtime
+npm install        # also builds dist/
+npm link           # puts `ofs` on your PATH
+ofs doctor         # checks Node, git, the adapters and your registered factories
+```
+
+To try it without `npm link`, run `node dist/cli/main.js` in place of `ofs`, or
+`npx github:djfrsn/ofs-runtime <command>` from any folder. The package is not on npm.
+
+## Quickstart (5 minutes)
+
+This runs the sample factory in `examples/sample-factory` (plan, approve, implement, review,
+report) on a tiny demo project. It spends a few short Sonnet turns on your Claude sign-in.
+
+**1. Make the demo project a git repository of its own.** From the `ofs-runtime` folder:
+
+```sh
+cp -R examples/demo-app ~/ofs-demo-app
+git -C ~/ofs-demo-app init -q
+git -C ~/ofs-demo-app add -A
+git -C ~/ofs-demo-app commit -qm "demo app"
+```
+
+**2. Register the factory and say where its repository is checked out.** The factory names its
+repository `example/demo-app`; the machine config maps that name to your folder.
+
+```sh
+ofs register examples/sample-factory --checkout example/demo-app=$HOME/ofs-demo-app
+```
+
+**3. Start a task.** Run it from inside the checkout, so the runtime knows which factory you mean:
+
+```sh
+cd ~/ofs-demo-app
+ofs run "Add a function farewell(name) to greet.js that returns 'Goodbye, <name>!', with a test."
+```
+
+The foreman writes a plan and the task stops at the first gate:
+
+```console
+task t-uesnkw waits at a gate
+gate g-639h9s  sample-factory / task t-uesnkw / stage plan / gate plan_approval  (open 0s)
+  question: Read the plan. Approve it, or ask for a revision and say what to change.
+  ...
+  answer with: ofs answer g-639h9s approve   or   ofs answer g-639h9s revise
+```
+
+**4. Answer the gate yourself.** Use the gate id your run printed:
+
+```sh
+ofs answer g-639h9s approve
+```
+
+The implementer makes the change, the runtime runs `npm test`, a reviewer with a fresh session
+reads the diff, and the foreman reports:
+
+```console
+    check tests: passed
+    committed 2 files in github:example/demo-app as 3ed903b88b1e
+    ...
+task t-uesnkw completed
+  github:example/demo-app: branch ofs/t-uesnkw
+    see the result: git -C ~/ofs-demo-app log --oneline 06ccd24fd577..ofs/t-uesnkw
+```
+
+**5. Look at what happened.**
+
+```sh
+ofs show t-uesnkw          # state, outputs, branch and commits
+ofs log t-uesnkw           # every event of the run
+git diff HEAD ofs/t-uesnkw # the change, on its own branch
+ofs clean --finished       # remove finished worktrees (branches and logs stay)
+```
+
+`ofs answer` must run in your own terminal. It refuses inside a coding agent's shell: that is
+the point of a human gate. If a model name in the sample is not offered to your account, the run
+stops with the agent's message and tells you how to continue; change `workerDefaults.model` in
+`examples/sample-factory/factory.yaml` and run `ofs resume <task>`.
+
+## Sign-in and billing
+
+The runtime never signs you in and never stores or reads a credential. It starts the agent's own
+program, which uses the sign-in that agent already has on this machine.
+
+- **Claude with a subscription:** sign in to Claude Code as usual, or run `claude setup-token`
+  and export the result as `CLAUDE_CODE_OAUTH_TOKEN`.
+- **`ANTHROPIC_API_KEY` is removed from the agent's environment by default**, together with
+  `ANTHROPIC_AUTH_TOKEN` (and `OPENAI_API_KEY` for Codex). A key in your shell would otherwise
+  bill API credit instead of your subscription without telling you.
+- **If you do want to bill an API key**, say so in `~/.ofs/config.yaml`:
+
+  ```yaml
+  adapters:
+    claude-code:
+      stripEnv: false
+  ```
+
+- Provider routing (`ANTHROPIC_BASE_URL`, Bedrock and Vertex variables, `AWS_*`) is kept.
+
+Details: [`docs/harness.md`](docs/harness.md), [`docs/config.md`](docs/config.md).
+
+## Agents
+
+Every agent is driven over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
+A worker's `harness.type` (or the machine's default) selects the adapter.
+
+| `harness.type` | Program | Tested with | Result |
+| --- | --- | --- | --- |
+| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate with a human answer, a benchmark. Permission requests go through the runtime's policy. |
+| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, human answer, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised. Session resume and reasoning levels: not tested. |
+| `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
+| anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
+
+All of these runs were on macOS. The table says what was run, not what should work.
+
+## The CLI
+
+| Command | What it does |
+| --- | --- |
+| `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
+| `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. |
+| `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
+| `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
+| `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
+| `ofs inbox` | The open gates of every factory. |
+| `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
+| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
+| `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
+| `ofs mcp` | The MCP server for your own coding agent. |
+
+One factory per project, at any path; one runtime for all of them. Inside a checkout, commands
+find the factory that drives that repository. Full reference: [`docs/cli.md`](docs/cli.md).
+
+## Use it from Claude Code (MCP plugin)
+
+The plugin lets the Claude Code session you are working in hand work to your factory and check
+on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel or
+retry: those stay with you.
+
+```sh
+claude plugin marketplace add djfrsn/ofs-runtime
+claude plugin install ofs@ofs-runtime
+```
+
+`ofs` must be on your `PATH` (see [Install](#install)). Other MCP clients can run `ofs mcp`
+directly. Details and the plugin's evals: [`docs/mcp.md`](docs/mcp.md).
+
+## Write your own factory
+
+Start from [`examples/sample-factory`](examples/sample-factory) and the
+[spec](https://github.com/warpdotdev/open-factory-spec). The runtime's own settings sit under the
+`x-ofs` key, which other OFS tools ignore:
+
+```yaml
+stages:
+  implement:
+    worker: implementer
+    prompt: Make the change described in the plan.
+    x-ofs:
+      checks:
+        - name: tests
+          run: npm test
+      maxAttempts: 3          # re-asks when a check or the output shape fails
+    gates:
+      ship:
+        prompt: The tests pass. Ship the change?
+        x-ofs:
+          answers: [approve, reject]
+    to: end
+```
+
+`ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
+components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
+repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
+
+## Measure
+
+- **Scorers** (`ofs score`) run an LLM judge on a finished task. Every score is marked
+  `unvalidated` until you have compared the judge with labels a person wrote
+  (`ofs score agreement`).
+- **Benchmarks** (`ofs bench`) run each configuration (for example two models) on tasks pinned to
+  commit SHAs, each trial in a clean worktree. The outcome comes from check commands; the judge's
+  opinion is reported separately. [`examples/bench`](examples/bench) is a small reproducible
+  fixture.
+
+Details: [`docs/measure.md`](docs/measure.md).
+
+## Known limits
+
+Compared with the spec, this version does not do the following. Where the spec says a runtime
+must reject what it cannot enforce, the runtime rejects it at `ofs validate` or before a run.
+
+- **Local machine only.** Agents run as you, on this machine, in a git worktree. A worker with a
+  `runner` is rejected unless you acknowledge local execution in the machine config. There is no
+  container or remote sandbox.
+- **No network policy.** A worker with a `networkPolicy` is rejected.
+- **No hooks.** A worker with `hooks` is rejected.
+- **No secret injection.** `harness.auth.source: secret` is rejected; the runtime never handles
+  credential values. Workers use the sign-in of the agent on this machine.
+- **Automations, schedules and webhooks are validated but never fired.** Tasks start from the
+  CLI or the MCP server.
+- **Code forges.** The runtime does not open pull requests or push. Results are commits on a
+  local branch; `git push` is denied to agents by default.
+- **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
+  are not implemented. Warp's public components are not bundled (they carry no license); point a
+  source at them yourself.
+- **Permissions depend on the agent asking.** Claude asks the runtime before each tool call.
+  Codex and OpenCode asked nothing in the test runs, so only their own sandbox or settings
+  limited them.
+- **The human-only guard is not a security boundary.** It stops a well-behaved agent and
+  accidents. A process that runs as your OS user could still write the state store.
+- **Scorers are unvalidated** until you validate them; treat their numbers as a hint.
+- **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
+  (`limits.parallelRuns`, default 2).
+
+[`docs/decisions.md`](docs/decisions.md) lists every choice that the spec left open.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [`docs/architecture.md`](docs/architecture.md) | The layers, the state folder, the `x-ofs` settings |
+| [`docs/cli.md`](docs/cli.md) | Every command, exit codes, who can answer a gate |
+| [`docs/config.md`](docs/config.md) | The machine config |
+| [`docs/validation.md`](docs/validation.md) | Every rule `ofs validate` checks |
+| [`docs/components.md`](docs/components.md) | `extends`, sources, versions, parameters |
+| [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log |
+| [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
+| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
+| [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
+| [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
+
+## Development
+
+```sh
+npm run check      # typecheck, lint, and the deterministic tests (no model, no network)
+npm run test:real  # drives real agents; spends model credit; never runs in CI
+```
+
+The deterministic tests use a scripted fake agent and a mock ACP agent. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## License
+
+MIT. The vendored JSON Schemas in `schemas/ofs-0.2.0/` come from the Open Factory Spec and keep
+their own license file.
