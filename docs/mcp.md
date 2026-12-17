@@ -158,6 +158,9 @@ to `plugin/evals/results/<timestamp>/` (ignored by git). If you run it from insi
 Claude Code session and the child session misbehaves, unset the parent's `CLAUDE*` variables
 for that command.
 
-The graders were written from the documented format of `claude plugin eval` (prompt.md with
-frontmatter, `graders/*.md`, `mocks/<server>/<tool>.md`); tool names in graders are
-`mcp__plugin_ofs_ofs__<tool>`.
+Tool names in graders are `mcp__plugin_ofs_ofs__<tool>`. `plugin/evals/mocks/ofs/_tools.json`
+is the server's `tools/list` answer; with it the mock stand-ins show the model the real tool
+descriptions and input schemas (a test keeps the file equal to what the server returns). Without
+it the model has to guess argument names, and the cases that call `get_task` abort.
+
+Results at v0.1.0 are in [`status.md`](status.md).

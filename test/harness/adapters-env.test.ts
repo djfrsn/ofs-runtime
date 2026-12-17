@@ -85,6 +85,20 @@ describe('buildAgentEnv', () => {
     expect(buildAgentEnv(parent, { strip: [] })).toHaveProperty('ANTHROPIC_API_KEY');
   });
 
+  it('with the Claude preset: the subscription token stays, API billing keys go', () => {
+    const preset = builtinAdapters()['claude-code'];
+    const strip = Array.isArray(preset?.stripEnv) ? preset.stripEnv : [];
+    const env = buildAgentEnv(
+      { PATH: '/bin', CLAUDE_CODE_OAUTH_TOKEN: 'subscription', ANTHROPIC_API_KEY: 'api', ANTHROPIC_AUTH_TOKEN: 'bearer' },
+      { strip },
+    );
+    expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe('subscription');
+    expect(env).not.toHaveProperty('ANTHROPIC_API_KEY');
+    expect(env).not.toHaveProperty('ANTHROPIC_AUTH_TOKEN');
+    // The token is not one of the markers of a parent Claude Code session either.
+    expect(NESTED_SESSION_MARKERS).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+  });
+
   it('always removes the nested-session markers', () => {
     const env = buildAgentEnv(Object.fromEntries(NESTED_SESSION_MARKERS.map((n) => [n, 'x'])), { strip: [] });
     expect(Object.keys(env)).toEqual(['OFS_AGENT_SESSION']);

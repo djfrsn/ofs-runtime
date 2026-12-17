@@ -229,11 +229,16 @@ What cannot be forced:
   `session/load` depends on them.
 
 **Codex (`codex-acp` 1.1.7).** Runs in its `agent` mode with its own sandbox and asks only
-when a command needs to leave it, so the policy sees fewer requests than Claude's. Not
-verified beyond one prompt without tool calls.
+when a command needs to leave it. In the whole-runtime test run (`gpt-5.6-luna`: a bug fix with
+a check, a gate, a human answer) it sent no permission request at all, so the runtime's policy
+decided nothing: Codex's sandbox was the only limit. Session resume and reasoning levels are
+not verified.
 
-**opencode (1.18.30).** Asks according to its own permission configuration. Not verified
-beyond one prompt without tool calls.
+**opencode (1.18.30).** Asks according to its own permission configuration. In the same test
+run (a free hosted model) it sent no permission request either. Session resume is not verified.
+
+For both, treat the runtime's deny list as not enforced unless you configure the agent itself
+to ask (or to refuse) and see `permission` lines in `ofs log`.
 
 ## Capability checks
 
