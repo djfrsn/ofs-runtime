@@ -267,7 +267,9 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
   adversarial brief, always in a new session. It never sees the author's conversation or summary.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
-  reviewer. High: the reviewer's escalation model. A model can raise the tier, never lower it.
+  reviewer. High: an escalation model, chosen for independence among the entries that have one
+  (so give an independent candidate its own `escalation`); with none set, the standard model, and
+  the log and the sheet say so. A model can raise the tier, never lower it.
 
 Try it with [`examples/review-factory`](examples/review-factory). Details:
 [`docs/review.md`](docs/review.md).

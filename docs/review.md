@@ -137,7 +137,7 @@ The level is recorded in `review.assigned` as `independence`.
 | --- | --- |
 | `low` | No reviewer turn. `review.skipped` is logged and the stage's result is `{ verdict: approved, findings: [], skipped: true, reason }`; only the machine checks of earlier stages stand. |
 | `medium` | A reviewer on the role's standard model. |
-| `high` | A reviewer on the role's `escalation` model. Without one, the standard model, and `escalationMissing: true` in the log. |
+| `high` | A reviewer on an `escalation` model: the most independent one among the role's entries that have one. When no entry has one, the standard model, with `escalationMissing: true` in the log and a note on the evidence sheet. An escalation model equal to the author's model gives `same-model-new-session`, even when a more independent candidate without an escalation model is listed. |
 
 The tier is the highest of three sources:
 

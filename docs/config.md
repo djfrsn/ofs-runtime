@@ -96,7 +96,7 @@ roles:
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`). See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`). See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 
 ## How the runtime uses it

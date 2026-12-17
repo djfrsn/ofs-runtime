@@ -28,6 +28,9 @@ sign-in; they never run in CI.
   sign-in. That the token stays in the agent's environment while `ANTHROPIC_API_KEY` is removed
   is covered by a deterministic test only.
 - Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux.
+- The real-model runs of M4 to M6 on 0.2.0 code: the Codex and OpenCode runs, the plugin eval and
+  the benchmarks in those rows are from v0.1.0 and were not repeated. At v0.2.0 the plugin and
+  the marketplace manifest pass `claude plugin validate`.
 - A person answering a gate by hand in a terminal (see M5). This includes the proof plan gate.
 - Real-model runs of the 0.2.0 features beyond those listed in the M7 and M8 rows.
 
