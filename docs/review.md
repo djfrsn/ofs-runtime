@@ -255,6 +255,14 @@ configuration). The fixture repository is built by
 so the SHAs are the same on every machine. Use `--suite <dir>` for your own cases. See
 [`cli.md`](cli.md).
 
+A suite names its fixture generator in `cases.yaml` as `repository.generator`, a path relative
+to the suite directory. The benchmark runs that script with Node to build the repository, so a
+copied suite needs the script at that path too, not only the two YAML files. The shipped suite
+has `generator: ../make-review-repo.mjs`, one level above the suite directory: copy
+`examples/bench/reviewers` together with `examples/bench/make-review-repo.mjs`, keeping the
+generator one level above the copied suite, or put the script inside the copy and change
+`repository.generator` to `./make-review-repo.mjs`.
+
 ## Limits
 
 - The diff is committed changes only. With `x-ofs.defaults.commit: off` and nothing committed,
