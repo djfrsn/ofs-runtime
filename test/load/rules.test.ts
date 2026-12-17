@@ -265,6 +265,15 @@ const cases: Case[] = [
   { name: 'proof: evidence without a plan stage', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'evidence'], 'collect'), expect: [['proof/invalid-evidence-stage', F]] },
   { name: 'proof: x-ofs.evidence has an unknown value', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'evidence'], 'later'), expect: [['schema/enum', F]] },
 
+  // ----- x-ofs improve (docs/improve.md) -------------------------------------------
+  { name: 'improve: settings and an opted-in scorer are valid', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'improve'], { minSignals: 4, minTasks: 3, worker: 'implementer', maxTurns: 2 }).set(QUALITY, ['x-improve'], true), expect: [] },
+  { name: 'improve: x-improve is not a boolean', base: 'full', mutate: (f) => f.set(QUALITY, ['x-improve'], 'yes'), expect: [['x-ofs/invalid-x-improve', QUALITY]] },
+  { name: 'improve: the worker does not exist', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'improve'], { worker: 'ghost' }), expect: [['x-ofs/unknown-improve-worker', F]] },
+  { name: 'improve: an unknown settings key', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'improve'], { schedule: 'daily' }), expect: [['schema/unknown-property', F]] },
+  { name: 'improve: zero turns', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'improve'], { maxTurns: 0 }), expect: [['schema/minimum', F]] },
+  // Warp's own key stays refused: the open spec has no field for it (docs/improve.md says how the two map).
+  { name: "improve: Warp's selfImprovement key on a scorer", base: 'full', mutate: (f) => f.set(QUALITY, ['selfImprovement'], true), expect: [['schema/unknown-property', QUALITY]] },
+
   // ----- x-ofs review policy (docs/review.md) ----------------------------------
   { name: 'review: a role on every worker and a review stage are valid', base: 'full', mutate: (f) => allRoles(f).set(F, [...CHECK, 'x-ofs', 'review'], true).set(F, ['x-ofs', 'risk'], { default: 'medium', rules: [{ tier: 'high', paths: ['migrations/**'] }] }), expect: [] },
   { name: 'review: roles on some workers but not on all', base: 'full', mutate: (f) => f.set(IMPL, ['x-role'], 'worker').set(REVIEWER, ['x-role'], 'reviewer'), expect: [['roles/partial', F]], warningsOnly: true },

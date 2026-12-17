@@ -24,6 +24,7 @@ import { cleanCommand } from './clean.js';
 import { mcpCommand } from './mcp.js';
 import { evidenceCommand } from './evidence.js';
 import { uiCommand } from './ui.js';
+import { improveCommand } from './improve.js';
 
 /** Every CLI command, in help order. Later milestones append theirs here. */
 export const commands: readonly CliCommand[] = [
@@ -53,4 +54,5 @@ export const commands: readonly CliCommand[] = [
   benchReviewersCommand,
   evidenceCommand,
   uiCommand,
+  improveCommand,
 ];

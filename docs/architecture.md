@@ -32,6 +32,7 @@ $OFS_HOME/
   factories/<factory-id>/workspaces/  # one workspace (git worktree or plain folder) per task
   factories/<factory-id>/evidence/    # evidence sheets written by `ofs evidence` (docs/proof.md)
   factories/<factory-id>/proof/       # temporary clean checkouts while the runtime proves a plan
+  factories/<factory-id>/improve/     # `ofs improve` proposals: a record, a worktree or a patch, bench reports (docs/improve.md)
 ```
 
 `<factory-id>` is a slug of the factory name plus a short hash of the factory's
@@ -58,11 +59,13 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
 | worker | `x-role` (or `x-ofs.role`) | The worker's role. The machine config's `roles` maps it to an adapter and a model. See [`review.md`](review.md). |
+| factory | `x-ofs.improve` | `{ minSignals?, minTasks?, worker?, maxTurns? }`: when a pattern of signals is a candidate for `ofs improve` (defaults 3 and 2), whose harness runs the proposal session (default the foreman), and its turns (default 3). See [`improve.md`](improve.md). |
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
 | scorer | `x-ofs.validation` | `{ minSamples, minAgreement }`: when human-label agreement validates the scorer (defaults 20 and 0.8). See [`measure.md`](measure.md). |
 | scorer | `x-ofs.maxAttempts` | Re-asks after a judge answer that is not one of the labels. |
+| scorer | `x-improve` | `true`: the scorer's failing scores, once it is validated, are signals for `ofs improve`. Warp's `selfImprovement` key maps to it and stays refused. See [`improve.md`](improve.md#judges). |
 | benchmark task | `x-ofs.checks` | Commands run in the trial workspace after the run; their exit codes decide the outcome. |
 | benchmark task | `x-ofs.gateAnswers` | Scripted gate answers by gate name (or `<stage>/<gate>`); an unscripted gate ends the trial as `needs_human`. |
 

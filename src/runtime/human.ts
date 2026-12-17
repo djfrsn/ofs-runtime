@@ -1,5 +1,6 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed task. Only the CLI imports
+ * Acts for the human: answer a gate, cancel a task, retry a failed task, start or dismiss a
+ * factory proposal (`ofs improve`, which spends the allowance). Only the CLI imports
  * this module; the read/start API (`api.ts`) does not, so an agent-facing interface built on
  * that API cannot reach these functions.
  *
@@ -13,6 +14,8 @@
 import { answerGate as writeAnswer } from '../exec/gates.js';
 import { cancelTask as writeCancel, retryTask as writeRetry } from '../exec/interventions.js';
 import { AGENT_SESSION_MARKER } from '../harness/env.js';
+import type { ProposalRecord } from '../improve/records.js';
+import { dismissImprovement as writeDismiss, runImprove, type ImproveOptions, type ImproveOutcome } from './improve.js';
 import { gateSummary, locateGate, locateTask, taskSummary, type GateSummary, type TaskSummary } from './records.js';
 import type { Runtime } from './runtime.js';
 
@@ -59,7 +62,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
-    super(`refusing to ${action}: ${why}. Only a person answers gates and cancels or retries tasks; run the command in your own terminal.`);
+    super(`refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, and starts or dismisses factory proposals; run the command in your own terminal.`);
   }
 }
 
@@ -119,4 +122,19 @@ export function retryTask(runtime: Runtime, taskId: string, options: HumanActor 
     ...(options.note !== undefined ? { note: options.note } : {}),
   });
   return taskSummary(entry, store.getTask(taskId) ?? locateTask(runtime, taskId).task);
+}
+
+/**
+ * Runs one proposal session for a candidate pattern of the factory's log (`ofs improve`). It
+ * spends the allowance, so only a person starts it. Merges nothing.
+ */
+export function improveFactory(runtime: Runtime, options: Omit<ImproveOptions, 'who'>, who: HumanActor = {}): Promise<ImproveOutcome> {
+  assertHuman(runtime, 'propose a factory change');
+  return runImprove(runtime, { ...options, who: { by: who.by ?? 'human', channel: who.channel ?? 'cli', interactive: who.interactive ?? false } });
+}
+
+/** Dismisses an open proposal (`ofs improve dismiss`): its signals are not counted again. */
+export function dismissImprovement(runtime: Runtime, id: string, options: { factory?: string; reason?: string } = {}, who: HumanActor = {}): Promise<ProposalRecord> {
+  assertHuman(runtime, 'dismiss a factory proposal');
+  return writeDismiss(runtime, id, { ...options, by: who.by ?? 'human' });
 }

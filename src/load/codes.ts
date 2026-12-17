@@ -73,6 +73,8 @@ export const CODES = {
   'x-ofs/invalid-review': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker.', postExpansion: true },
   'proof/invalid-plan-gate': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.proofPlan` is on a nested scope, names a gate the stage does not declare, or a gate that is conditional (`when`, `x-ofs.openIf`) or has no `x-ofs.answers`; or `approve` lists an answer the gate does not allow.', postExpansion: true },
   'proof/invalid-evidence-stage': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.evidence: collect` is on a nested scope, on the plan stage itself, in a blueprint with no `x-ofs.proofPlan` stage, or in a factory with `x-ofs.defaults.commit: off`.', postExpansion: true },
+  'x-ofs/invalid-x-improve': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A scorer\'s `x-improve` is not `true` or `false`.' },
+  'x-ofs/unknown-improve-worker': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.improve.worker` names a worker the factory does not have.', postExpansion: true },
 
   // --- §4 hooks --------------------------------------------------------------
   'hooks/invalid-repository-path': { section: '§4', by: 'code', severity: 'error', summary: 'With `repository`, `path` must be relative, use `/` separators and contain no `..` segment.' },

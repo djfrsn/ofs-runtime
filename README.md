@@ -308,6 +308,21 @@ Try it with [`examples/review-factory`](examples/review-factory). Details:
 Details: [`docs/measure.md`](docs/measure.md). A real comparison of four agent and model
 combinations is in [`docs/benchmarks.md`](docs/benchmarks.md).
 
+## Improve
+
+`ofs improve --report` reads a factory's event log and groups what went wrong (work a person
+sent back, retries and cancels, failed checks, refused outputs, rework, denied permissions,
+failures, and failing scores of validated judges that opt in) into patterns; a pattern with 3
+signals from 2 tasks is a candidate. No model, no cost.
+
+`ofs improve` (a person, in their own terminal) runs one agent session that changes the
+factory's prompts and settings on a branch `ofs/improve-<id>` in a worktree. The runtime
+compares the resolved factory before and after and refuses a change that removes or weakens a
+gate, a check, a limit, a permission, a scorer, review or proof, tells the agent why, and lets
+it try again. The result is one commit and a record with the exact `ofs bench` commands that
+compare the current and the proposed factory. Nothing is merged, scheduled or replayed:
+[`docs/improve.md`](docs/improve.md).
+
 ## Known limits
 
 Compared with the spec, this version does not do the following. Where the spec says a runtime
@@ -360,6 +375,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
+| [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development

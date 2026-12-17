@@ -20,6 +20,10 @@ export function checkScorer(scorer: LoadedMarkdownFile, ctx: RuleContext): Diagn
   if (data.stages !== undefined && !ctx.hasBlueprint) {
     out.push(diag('scorers/stage-without-blueprint', 'targeting stages requires a blueprint in factory.yaml', { file, pointer: '/stages' }));
   }
+  // `x-improve` (docs/improve.md) is this runtime's key outside `x-ofs`, so no schema checks it.
+  if (data['x-improve'] !== undefined && typeof data['x-improve'] !== 'boolean') {
+    out.push(diag('x-ofs/invalid-x-improve', `x-improve must be true or false, got ${JSON.stringify(data['x-improve'])}`, { file, pointer: '/x-improve' }));
+  }
   const passing = typeof data.passingScore === 'number' ? data.passingScore : undefined;
   const labels = indexedObjects(data.labels);
   const values = new Map<string, number>();

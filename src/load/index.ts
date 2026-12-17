@@ -12,6 +12,7 @@ import { checkInvariants } from './rules/index.js';
 import { checkSchemas } from './schema-check.js';
 import { hasErrors } from './codes.js';
 import { checkReviewRules } from '../review/validate.js';
+import { checkImproveRules } from '../improve/validate.js';
 
 export interface LoadFactoryResult {
   /** Present when `factory.yaml` was read and parsed. Documents are not yet schema-checked. */
@@ -63,6 +64,7 @@ export async function validateFactory(root: string, options: ValidateOptions = {
       if (built.effective) {
         diagnostics.push(...checkEffective(built.effective));
         diagnostics.push(...checkReviewRules(built.effective));
+        diagnostics.push(...checkImproveRules(built.effective));
         // Hand out an effective factory only for a valid factory, so no caller runs a broken one.
         if (!hasErrors(diagnostics)) result.effective = built.effective;
       }

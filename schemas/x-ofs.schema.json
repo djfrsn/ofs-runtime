@@ -373,6 +373,34 @@
               "description": "Command run in each clean checkout before a proof command (for example `npm ci`)."
             }
           }
+        },
+        "improve": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Settings of `ofs improve` (docs/improve.md): when a pattern of signals in the event log is a candidate for a proposal, and how the proposal session runs. A proposal may not change these settings.",
+          "properties": {
+            "minSignals": {
+              "$ref": "#/$defs/positiveInteger",
+              "default": 3,
+              "description": "A pattern is a candidate with at least this many signals (default 3)."
+            },
+            "minTasks": {
+              "$ref": "#/$defs/positiveInteger",
+              "default": 2,
+              "description": "... from at least this many different tasks (default 2)."
+            },
+            "worker": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "The worker whose harness (adapter and model, after the machine's role mapping) runs the proposal session (default: the foreman)."
+            },
+            "maxTurns": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 3,
+              "description": "Turns of the proposal session: the first answer plus re-asks after a refusal (default 3, at most 10)."
+            }
+          }
         }
       }
     },

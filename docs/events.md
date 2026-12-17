@@ -219,3 +219,13 @@ Every human action is an event with who, where and the exact words:
 `gate.answer_rejected`, `task.cancelled`,
 `task.retried`, and kickbacks (`edge.chosen` with `kickback: true`).
 `task.override` is reserved for manual overrides.
+
+## Improve records (not events)
+
+`ofs improve` reads the log and writes nothing to it. Its proposals are JSON records in
+`$OFS_HOME/factories/<factory-id>/improve/<proposal-id>/proposal.json`, beside the proposal's
+worktree or patch file and its bench reports: a proposal belongs to the factory, not to one
+task, and the event log is per task. The record holds the pattern's task and event ids, the
+excerpts the session saw, each change, the cost and the `ofs bench` commands. These files stay
+on the machine; the commit the runtime makes carries ids only. Fields and states:
+[`improve.md`](improve.md#records).

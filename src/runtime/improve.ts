@@ -1,0 +1,124 @@
+/**
+ * Connects the improve loop (`src/improve`) to the runtime assembly: the factory is chosen as
+ * every other command chooses it, the session runs on the factory's adapters and permission
+ * policy with its own in-memory session table. Not guarded here: `human.ts` wraps `runImprove`
+ * and `dismissImprovement` with the human-only guard, and only the CLI imports that module.
+ */
+import { MemorySessionTable } from '../harness/session-table.js';
+import { improveReport, type FactoryImproveReport, type ReportRequest } from '../improve/read.js';
+import { propose } from '../improve/propose.js';
+import { ImproveError, dismissProposal } from '../improve/record-write.js';
+import type { ProposalRecord } from '../improve/records.js';
+import { IMPROVE_SYSTEM_PROMPT } from '../improve/prompt.js';
+import type { Pattern } from '../improve/patterns.js';
+import { improveSettings } from '../improve/settings.js';
+import { validateFactory } from '../load/index.js';
+import type { EffectiveWorker } from '../model/types.js';
+import { componentSourceOptions } from '../registry/config.js';
+import { chooseFactory } from './api.js';
+import type { Runtime } from './runtime.js';
+
+export { ImproveError } from '../improve/record-write.js';
+
+export interface ImproveOptions extends ReportRequest {
+  /** Factory name, id or path. Default: chosen from the runtime's current directory. */
+  factory?: string;
+  /** The pattern to propose for (a candidate's id). Default: the first candidate without an open proposal. */
+  pattern?: string;
+  who: { by: string; channel: string; interactive: boolean };
+  onProgress?: (line: string) => void;
+}
+
+export type ImproveOutcome =
+  | { kind: 'none'; report: FactoryImproveReport; reason: string }
+  | { kind: 'proposal'; report: FactoryImproveReport; pattern: Pattern; record: ProposalRecord };
+
+function pick(report: FactoryImproveReport, wanted: string | undefined): Pattern | string {
+  const candidates = report.patterns.filter((p) => p.candidate);
+  if (wanted !== undefined) {
+    const found = report.patterns.find((p) => p.id === wanted);
+    if (!found) throw new ImproveError(`no pattern ${wanted} in the report of ${report.factory.name} (see: ofs improve --report)`);
+    if (!found.candidate) {
+      throw new ImproveError(
+        `pattern ${wanted} is not a candidate: ${found.count} signals from ${found.taskCount} tasks, needs ${report.settings.minSignals} from ${report.settings.minTasks}; for a problem you saw in one task, use --task <id>`,
+      );
+    }
+    return found;
+  }
+  const free = candidates.find((p) => !(p.id in report.openProposals));
+  if (free) return free;
+  if (candidates.length === 0) return `no candidate: no pattern has ${report.settings.minSignals} signals from ${report.settings.minTasks} tasks`;
+  return `every candidate already has an open proposal (see: ofs improve list); name one with --pattern to propose again`;
+}
+
+/** Chooses a candidate and runs one proposal session. Spends the allowance: call it for a person only. */
+export async function runImprove(runtime: Runtime, options: ImproveOptions): Promise<ImproveOutcome> {
+  const entry = await chooseFactory(runtime, options.factory);
+  const report = await improveReport(runtime, entry, runtime.env, {
+    ...(options.since !== undefined ? { since: options.since } : {}),
+    ...(options.task !== undefined ? { task: options.task } : {}),
+    ...(options.includeUnvalidated ? { includeUnvalidated: true } : {}),
+  });
+  const chosen = pick(report, options.pattern);
+  const candidates = report.patterns.filter((p) => p.candidate);
+  if (options.onProgress && candidates.length > 0) {
+    options.onProgress(`candidates of ${entry.name}:`);
+    for (const c of candidates) {
+      const open = report.openProposals[c.id];
+      options.onProgress(`  ${c.id}  ${c.count} signals, ${c.taskCount} tasks  ${c.label}${open ? `  (open proposal ${open.join(', ')})` : ''}`);
+    }
+  }
+  if (typeof chosen === 'string') return { kind: 'none', report, reason: chosen };
+
+  const prepared = await runtime.prepare(entry);
+  const createDriver = prepared.createDriver;
+  if (!createDriver) throw new Error(`factory ${entry.name} has no driver factory`);
+  const settings = improveSettings(prepared.effective.ext);
+  const workerId = settings.worker ?? prepared.effective.foreman;
+  const base = prepared.effective.workers[workerId];
+  if (!base) throw new ImproveError(`x-ofs.improve.worker names ${workerId}, which is not a worker of ${entry.name}`);
+  // The worker's harness (after the machine's role mapping), nothing else: no tools of its own,
+  // no secrets, no hooks, the improve prompt.
+  const worker: EffectiveWorker = {
+    id: 'improve',
+    local: false,
+    role: 'custom',
+    prompt: IMPROVE_SYSTEM_PROMPT,
+    harness: base.harness,
+    secrets: [],
+    mcpServers: {},
+    requiredRepos: [],
+    hooks: [],
+    ext: {},
+  };
+  const config = runtime.config();
+  const driver = createDriver(new MemorySessionTable());
+  try {
+    const record = await propose({
+      entry,
+      stateDir: runtime.store(entry).paths.dir,
+      pattern: chosen,
+      driver,
+      worker,
+      workerId,
+      maxTurns: settings.maxTurns,
+      validate: (root) => validateFactory(root, { defaultHarnessType: config.defaultHarness, ...componentSourceOptions(config, runtime.env) }),
+      who: options.who,
+      now: () => new Date(runtime.store(entry).now()),
+      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+    });
+    return { kind: 'proposal', report, pattern: chosen, record };
+  } finally {
+    await driver.close();
+  }
+}
+
+/** Marks an open proposal of the chosen factory dismissed. */
+export async function dismissImprovement(runtime: Runtime, id: string, options: { factory?: string; by: string; reason?: string }): Promise<ProposalRecord> {
+  const entry = await chooseFactory(runtime, options.factory);
+  return dismissProposal(runtime.store(entry).paths.dir, id, {
+    by: options.by,
+    at: new Date(runtime.store(entry).now()).toISOString(),
+    ...(options.reason !== undefined ? { reason: options.reason } : {}),
+  });
+}

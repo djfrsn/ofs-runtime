@@ -348,10 +348,94 @@ ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
 ```
 
+### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
+
+The improve report of a factory ([`improve.md`](improve.md)): the signals in its event log
+(people sending work back, retries and cancels, failed checks, refused outputs, rework,
+denied permissions, failures, and failing scores of validated scorers that declare
+`x-improve: true`), grouped into patterns with a stable id, a count, the number of tasks and
+the task ids, and which patterns are candidates for a proposal (`x-ofs.improve.minSignals`
+signals from `minTasks` tasks, default 3 from 2). `--task` makes every pattern of one task a
+candidate; `--since` takes an ISO date or time or `90m`, `12h`, `7d`, `2w`;
+`--include-unvalidated` counts failing scores of unvalidated scorers too, labelled. When the
+patterns of one kind in one stage reach the thresholds only together, a roll-up candidate holds
+them all and lists the largest with their counts. A loop (a reviewer sending work back) is one
+pattern keyed by the edge, and no pattern id or label holds a path of the machine. Signals
+already used by a proposal a person merged or dismissed are left out. No model, no cost, and
+it changes nothing (it opens `$OFS_HOME` read-only); anyone may run it.
+
+```console
+$ ofs improve --report
+improve report: web-factory (web-factory-3f9a1c2e)
+signals: 9 counted
+a pattern is a candidate with at least 3 signals from 2 tasks (x-ofs.improve)
+judges: none (a scorer takes part with x-improve: true); only validated scores count (--include-unvalidated to include the others, labelled)
+
+candidates:
+  p-5e6f7a8b  6 signals, 4 tasks  permission denied, every kind together (stage implement) [roll-up of 3 patterns]
+      tasks: t-k3m9qa, t-p7wd2c, t-x4hn8s, t-r2v8bd
+      largest: permission denied: tool Read, outside the workspace (2); permission denied: git push (2); permission denied: cat (2)
+  p-1a2b3c4d  3 signals, 3 tasks  check failed: tests (stage implement, worker implementer)
+      tasks: t-k3m9qa, t-p7wd2c, t-x4hn8s
+
+other patterns:
+  p-9f8e7d6c  2 signals, 2 tasks  permission denied: git push (stage implement, worker implementer)
+  p-0c1d2e3f  2 signals, 2 tasks  permission denied: cat (stage implement, worker implementer)
+  p-7a7b7c7d  2 signals, 1 task  permission denied: tool Read, outside the workspace (stage implement, worker implementer)
+
+propose a change (a person, in their own terminal; one agent session): ofs improve --pattern p-5e6f7a8b
+```
+
+### `ofs improve [--factory F] [--pattern <id>] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
+
+Proposes a change to the factory's files for one candidate: the first without an open
+proposal, or `--pattern`. One agent session (at most `x-ofs.improve.maxTurns` turns, on the
+harness of `x-ofs.improve.worker`, default the foreman) changes the factory folder in a
+worktree of its git repository, on a branch `ofs/improve-<proposal-id>`, or in a copy when the
+folder is not in git (the result is then a patch file). The runtime refuses a change to a
+file that is not a factory file, a change that loosens control (a gate, check, limit,
+permission, scorer, review, proof, risk or improve setting; checked on the resolved factory,
+see [`improve.md`](improve.md#what-a-proposal-can-change-and-how-that-is-checked)), and an
+invalid factory, and tells the agent why. The result is one commit (its message holds ids
+only) and a record in `$OFS_HOME` with each change, the pattern and event ids behind it, what
+it should prevent, the cost, and the exact `ofs bench` commands that compare the current and
+the proposed factory (or a note that the factory has no suite). It merges nothing, pushes
+nothing and opens no pull request. Exit 0 when a proposal is open or there is nothing to
+propose, 1 when every turn was refused (nothing is kept), 2 on a usage error. Human only: see
+[Who can answer a gate](#who-can-answer-a-gate); it spends the allowance.
+
+```console
+$ ofs improve
+candidates of web-factory:
+  p-1a2b3c4d  3 signals, 3 tasks  check failed: tests (stage implement, worker implementer)
+candidate p-1a2b3c4d: check failed: tests (stage implement, worker implementer)
+proposal p-1a2b3c4d-1: working on branch ofs/improve-p-1a2b3c4d-1 in /path/to/.ofs/factories/web-factory-3f9a1c2e/improve/p-1a2b3c4d-1/worktree/factory
+  turn 1 of 3
+proposal p-1a2b3c4d-1 is open: Tell the implementer to run the tests before it finishes.
+  branch ofs/improve-p-1a2b3c4d-1 in /path/to/web (commit 4be1c0d2a9f1)
+  read the diff: git -C /path/to/web diff 1f0a9c3e2b7d..ofs/improve-p-1a2b3c4d-1
+  ...
+  compare it with the current factory on its benchmark (runs agents and spends allowance; your call):
+    ofs bench core --factory /path/to/web/factory --out .../bench-current-core.md
+    ...
+```
+
+### `ofs improve list [--factory F] [--json]`
+
+The factory's proposals, oldest first, with their state: `open`, `merged` (its commit is in
+the repository's current branch, read from git), `dismissed` or `refused`. Read-only; anyone
+may run it.
+
+### `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`
+
+Marks an open proposal dismissed, so its signals are not counted again. The branch and the
+worktree are kept (the command prints how to remove them). After applying a patch proposal by
+hand, dismiss it with `--reason applied`. Human only.
+
 ## Who can answer a gate
 
-A gate is answered by a person, through `ofs answer`; `cancel` and `retry` are the same. These
-commands refuse (exit 2):
+A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `improve` (without
+`--report`) and `improve dismiss` are the same. These commands refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands

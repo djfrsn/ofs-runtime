@@ -129,6 +129,7 @@ files; later milestones implement them.
 | x-ofs | Review policy ([review.md](review.md)): a worker's role is a role name and declared once; a review stage is a leaf, has no `outputSchema`, names an existing `author`, and is staffed by a worker with a role; the risk rules match the schema | code, schema | `x-ofs/invalid-role`, `x-ofs/invalid-review`, `x-ofs/review-without-role` |
 | x-ofs | Roles on some workers but not on all: the others run on the factory's own adapter and model, not on a machine's role mapping (runtime choice; warning, mixing is allowed) | code | `roles/partial` |
 | x-ofs | Proof settings ([proof.md](proof.md)): the plan gate is a gate of the leaf stage, unconditional, with `x-ofs.answers`, and `approve` lists allowed answers; `evidence: collect` is on a leaf stage that is not the plan stage, some stage sets `proofPlan`, and the factory does not turn commits off | code | `proof/invalid-plan-gate`, `proof/invalid-evidence-stage` |
+| x-ofs | Improve settings ([improve.md](improve.md)): `x-ofs.improve` matches the schema and its `worker` exists; a scorer's `x-improve` is a boolean. Warp's `selfImprovement` key stays an unknown property of a scorer | schema, code | `schema/*` under `/x-ofs/improve`, `x-ofs/unknown-improve-worker`, `x-ofs/invalid-x-improve`, `schema/unknown-property` |
 
 ## Diagnostic codes
 
@@ -180,6 +181,8 @@ expanded graph.
 | `x-ofs/invalid-review` | error | x-ofs | code (post-expansion) | `x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker. |
 | `proof/invalid-plan-gate` | error | x-ofs | code (post-expansion) | `x-ofs.proofPlan` is on a nested scope, names a gate the stage does not declare, or a gate that is conditional (`when`, `x-ofs.openIf`) or has no `x-ofs.answers`; or `approve` lists an answer the gate does not allow. |
 | `proof/invalid-evidence-stage` | error | x-ofs | code (post-expansion) | `x-ofs.evidence: collect` is on a nested scope, on the plan stage itself, in a blueprint with no `x-ofs.proofPlan` stage, or in a factory with `x-ofs.defaults.commit: off`. |
+| `x-ofs/invalid-x-improve` | error | x-ofs | code | A scorer's `x-improve` is not `true` or `false`. |
+| `x-ofs/unknown-improve-worker` | error | x-ofs | code (post-expansion) | `x-ofs.improve.worker` names a worker the factory does not have. |
 | `hooks/invalid-repository-path` | error | §4 | code | With `repository`, `path` must be relative, use `/` separators and contain no `..` segment. |
 | `hooks/path-not-absolute` | error | §4 | code | Without `repository`, `path` must be absolute. |
 | `hooks/unknown-repository` | error | §4 | code | A hook `repository` does not match a repository attached to the factory. |

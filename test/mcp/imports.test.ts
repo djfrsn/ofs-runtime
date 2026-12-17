@@ -11,7 +11,18 @@ import { spawnDetached } from '../../src/mcp/autostart.js';
 import { pidAlive } from '../../src/runtime/machine.js';
 
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), '../../src');
-const FORBIDDEN = ['runtime/human.ts', 'exec/gates.ts', 'exec/interventions.ts', 'exec/index.ts', 'cli/exit.ts', 'cli/shared.ts'];
+const FORBIDDEN = [
+  'runtime/human.ts',
+  'exec/gates.ts',
+  'exec/interventions.ts',
+  'exec/index.ts',
+  'cli/exit.ts',
+  'cli/shared.ts',
+  // Starting and dismissing a factory proposal (`ofs improve`) is human-only too.
+  'runtime/improve.ts',
+  'improve/propose.ts',
+  'improve/record-write.ts',
+];
 
 /** Every relative module reached from `entries`: static `from`, bare `import '…'` and dynamic `import('…')`. */
 function reach(entries: string[]): string[] {
