@@ -271,9 +271,36 @@ export interface TurnResult {
 /**
  * Runs agent turns. Implemented by the ACP harness layer for real agents and by the
  * scripted fake agent for deterministic tests.
+ *
+ * The executor's `prompt` holds only the turn's own instructions. The driver is
+ * responsible for giving the agent `worker.prompt` (the worker's system prompt) when it
+ * opens a session, and `replayContext` when it could not resume an earlier session.
  */
 export interface AgentDriver {
   runTurn(request: TurnRequest): Promise<TurnResult>;
   /** Release every session and child process. */
   close(): Promise<void>;
+}
+
+// ---------------------------------------------------------------------------
+// Session table (implemented by the state store, used by the harness layer)
+// ---------------------------------------------------------------------------
+
+export interface SessionRecord {
+  /** The executor's conversation key. */
+  sessionKey: string;
+  /** Adapter name (`harness.type`) that owns the session. */
+  adapter: string;
+  /** The adapter's own session id (ACP `sessionId`). */
+  sessionId: string;
+  cwd: string;
+  /** Number of completed turns in the session. */
+  turns: number;
+}
+
+/** Maps conversation keys to adapter sessions. One table per factory. */
+export interface SessionTable {
+  get(sessionKey: string): SessionRecord | undefined;
+  put(record: SessionRecord): void;
+  delete(sessionKey: string): void;
 }
