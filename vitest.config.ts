@@ -6,6 +6,8 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.ts'],
     exclude: ['test/real/**', 'node_modules/**', 'dist/**', '.claude/**'],
+    // No test may touch the machine's default $OFS_HOME: see the file.
+    setupFiles: ['test/helpers/no-default-home.ts'],
     testTimeout: 20_000,
   },
 });
