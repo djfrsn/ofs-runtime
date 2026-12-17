@@ -1,0 +1,180 @@
+{
+  "tools": [
+    {
+      "name": "list_factories",
+      "description": "List the software factories on this machine: name, id, folder, the repositories each one drives (with the local checkout), and how many of its tasks are running, queued or waiting at a gate, and how many gates are open. Read only.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "start_task",
+      "description": "Hand a piece of work to a software factory: creates a task (queued) for the request and returns its id, the factory, and what happens next. The factory is the one named by `factory`, else the one chosen by `cwd` (inside a factory folder, or the factory that drives the git repository checked out at `cwd`); always pass your working directory as `cwd`. If no runtime process is running, one is started in the background unless the machine config turns that off; the result says which.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "request": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "What the factory should do, in the user's words (with any detail they gave)."
+          },
+          "factory": {
+            "description": "Factory name or id. Omit to choose by cwd.",
+            "type": "string",
+            "minLength": 1
+          },
+          "cwd": {
+            "description": "Absolute path of your working directory (the user's checkout). The factory whose repositories include this checkout, or whose folder holds it, is chosen. Pass it whenever you omit factory.",
+            "type": "string",
+            "minLength": 1
+          },
+          "stage": {
+            "description": "Start at this stage of the blueprint instead of its start. Only when the user asks for it.",
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "request"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "get_task",
+      "description": "Read one task: status and what it means, position (scope, phase, stage), the open gate if any (question, what was presented, allowed answers, and the command the human runs), accepted outputs so far, the failure reason, and the cost the agents reported. Read only.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task id, e.g. t-k3m9qa"
+          }
+        },
+        "required": [
+          "task"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "list_tasks",
+      "description": "List tasks, newest first (at most 50): id, factory, status, request. Filter by factory and status. Read only.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "factory": {
+            "description": "Factory name or id. Omit for every factory.",
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "description": "Only tasks with this status.",
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "waiting_gate",
+              "completed",
+              "failed",
+              "cancelled"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "list_gates",
+      "description": "List the gates waiting for the human, oldest first, for every factory or one: factory, task, stage, gate name, the question, what was presented, the allowed answers, age, and the exact `ofs answer` command the human runs in their own terminal. You must not run that command yourself or answer for the human. Read only.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "factory": {
+            "description": "Factory name or id. Omit for every factory.",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "get_task_log",
+      "description": "Read the last lines of a task's event log in readable form (default 40 lines, at most 200, bounded in size). Read only.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task id, e.g. t-k3m9qa"
+          },
+          "tail": {
+            "description": "How many of the last log lines to return (default 40, at most 200).",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        },
+        "required": [
+          "task"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}

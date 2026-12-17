@@ -3,7 +3,7 @@
  * `cwd`, errors, the exact tool list, auto-start on and off, and a task started through MCP that
  * reaches a gate which only the human-only module can answer.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig, updateConfig } from '../../src/registry/config.js';
@@ -46,6 +46,11 @@ describe('ofs MCP server: tool list', () => {
     const mcp = await connect({ home: temp('home') });
     try {
       const { tools } = await mcp.client.listTools();
+      // The plugin eval's mocks carry this list (`_tools.json`), so the model sees the real schemas there.
+      const saved = JSON.parse(readFileSync(new URL('../../plugin/evals/mocks/ofs/_tools.json', import.meta.url), 'utf8')) as { tools: Array<{ name: string; description?: string; inputSchema: unknown }> };
+      expect(saved.tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }))).toEqual(
+        tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+      );
       expect(tools.map((t) => t.name).sort()).toEqual(EXPECTED_TOOLS);
       for (const tool of tools) {
         expect(tool.name).not.toMatch(/answer|approve|reject|cancel|retry|resume|register|checkout|config|delete|remove|write|set/i);
