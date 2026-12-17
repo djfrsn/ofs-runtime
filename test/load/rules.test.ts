@@ -61,6 +61,11 @@ const DELIVER = [...STAGES, 'deliver'];
 const CODE = [...DELIVER, 'stages', 'code'];
 const CHECK = [...DELIVER, 'stages', 'check'];
 
+/** A role on every worker of the `full` fixture, so `roles/partial` does not fire (docs/review.md). */
+function allRoles(f: Fixture): Fixture {
+  return f.set(FOREMAN, ['x-role'], 'foreman').set(IMPL, ['x-role'], 'worker').set(REVIEWER, ['x-role'], 'reviewer');
+}
+
 type Expected = [Code, string];
 
 interface Case {
@@ -261,13 +266,14 @@ const cases: Case[] = [
   { name: 'proof: x-ofs.evidence has an unknown value', base: 'full', mutate: (f) => f.set(F, [...CODE, 'x-ofs', 'evidence'], 'later'), expect: [['schema/enum', F]] },
 
   // ----- x-ofs review policy (docs/review.md) ----------------------------------
-  { name: 'review: a role and a review stage are valid', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'reviewer').set(F, [...CHECK, 'x-ofs', 'review'], true).set(F, ['x-ofs', 'risk'], { default: 'medium', rules: [{ tier: 'high', paths: ['migrations/**'] }] }), expect: [] },
-  { name: 'review: x-role is not a role name', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'code reviewer'), expect: [['x-ofs/invalid-role', REVIEWER]] },
-  { name: 'review: x-role and x-ofs.role disagree', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'reviewer').set(REVIEWER, ['x-ofs'], { role: 'worker' }), expect: [['x-ofs/invalid-role', REVIEWER]] },
+  { name: 'review: a role on every worker and a review stage are valid', base: 'full', mutate: (f) => allRoles(f).set(F, [...CHECK, 'x-ofs', 'review'], true).set(F, ['x-ofs', 'risk'], { default: 'medium', rules: [{ tier: 'high', paths: ['migrations/**'] }] }), expect: [] },
+  { name: 'review: roles on some workers but not on all', base: 'full', mutate: (f) => f.set(IMPL, ['x-role'], 'worker').set(REVIEWER, ['x-role'], 'reviewer'), expect: [['roles/partial', F]], warningsOnly: true },
+  { name: 'review: x-role is not a role name', base: 'full', mutate: (f) => allRoles(f).set(REVIEWER, ['x-role'], 'code reviewer'), expect: [['x-ofs/invalid-role', REVIEWER]] },
+  { name: 'review: x-role and x-ofs.role disagree', base: 'full', mutate: (f) => allRoles(f).set(REVIEWER, ['x-ofs'], { role: 'worker' }), expect: [['x-ofs/invalid-role', REVIEWER]] },
   { name: 'review: unknown key in a worker x-ofs', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-ofs'], { rol: 'reviewer' }), expect: [['schema/unknown-property', REVIEWER]] },
   { name: 'review: review stage staffed by a worker without a role', base: 'full', mutate: (f) => f.set(F, [...CHECK, 'x-ofs', 'review'], true), expect: [['x-ofs/review-without-role', F]] },
-  { name: 'review: review stage with an outputSchema', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'reviewer').set(F, [...CODE, 'x-ofs', 'review'], true).set(IMPL, ['x-role'], 'worker'), expect: [['x-ofs/invalid-review', F]] },
-  { name: 'review: review author is not a worker', base: 'full', mutate: (f) => f.set(REVIEWER, ['x-role'], 'reviewer').set(F, [...CHECK, 'x-ofs', 'review'], { author: 'ghost' }), expect: [['x-ofs/invalid-review', F]] },
+  { name: 'review: review stage with an outputSchema', base: 'full', mutate: (f) => allRoles(f).set(F, [...CODE, 'x-ofs', 'review'], true), expect: [['x-ofs/invalid-review', F]] },
+  { name: 'review: review author is not a worker', base: 'full', mutate: (f) => allRoles(f).set(F, [...CHECK, 'x-ofs', 'review'], { author: 'ghost' }), expect: [['x-ofs/invalid-review', F]] },
   { name: 'review: risk rule without a condition', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'risk'], { rules: [{ tier: 'high' }] }), expect: [['schema/any-of', F]] },
   { name: 'review: risk rule with an unknown tier', base: 'full', mutate: (f) => f.set(F, ['x-ofs', 'risk'], { default: 'critical' }), expect: [['schema/enum', F]] },
 

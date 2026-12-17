@@ -58,6 +58,7 @@ export interface RuntimeOptions {
 export class FactoryNotRunnableError extends Error {
   constructor(
     readonly factory: RegisteredFactory,
+    /** What was found: the errors that stop the factory, and the warnings found along the way. */
     readonly diagnostics: Diagnostic[],
     message?: string,
   ) {
@@ -217,10 +218,12 @@ export class Runtime {
     const factoryPolicy = applyPolicyOverride(machinePolicy.policy, factoryOverride, 'x-ofs.permissions');
     problems.push(...machinePolicy.diagnostics, ...factoryPolicy.diagnostics);
     const errors = problems.filter((d) => d.severity === 'error');
-    if (errors.length > 0) {
-      throw new FactoryNotRunnableError(entry, errors, `factory ${entry.name} (${entry.id}) cannot run on this machine`);
-    }
     const warnings = [...diagnostics, ...problems].filter((d) => d.severity === 'warning');
+    if (errors.length > 0) {
+      // The warnings go with the errors: a factory that cannot run here may also be leaving
+      // workers on its own adapter and model (`roles/partial`), and that has to be said too.
+      throw new FactoryNotRunnableError(entry, [...errors, ...warnings], `factory ${entry.name} (${entry.id}) cannot run on this machine`);
+    }
 
     const store = this.store(entry);
     const context: DriverContext = {

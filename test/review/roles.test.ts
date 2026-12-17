@@ -10,6 +10,7 @@ import type { EffectiveFactory, EffectiveWorker } from '../../src/model/types.js
 import { parseConfig } from '../../src/registry/config.js';
 import { applyRoles, deriveFamily, mappedHarness, workerRole } from '../../src/review/roles.js';
 import { chooseReviewer, independence, reviewerCandidates } from '../../src/review/select.js';
+import { checkReviewRules } from '../../src/review/validate.js';
 import { ANTHROPIC_ONLY, MACHINES, MIXED, OPENAI_ONLY, type Roles } from './machines.js';
 
 const { adapters } = resolveAdapters(undefined);
@@ -95,6 +96,21 @@ describe('roles in the factory, models per machine', () => {
       ['roles/unknown-adapter', 'roles.reviewer.escalation.adapter'],
       ['roles/unknown-adapter', 'roles.reviewer.candidates[0].adapter'],
     ]);
+  });
+
+  it('warns when roles are declared on some workers but not on all, naming them and what they run on', () => {
+    const foreman = worker('foreman', {}, { type: 'claude-code', model: 'sonnet' });
+    const mixed = checkReviewRules(factory([foreman, worker('implementer', { 'x-role': 'worker' }), worker('reviewer', { 'x-ofs': { role: 'reviewer' } })]));
+    expect(mixed).toEqual([expect.objectContaining({ code: 'roles/partial', severity: 'warning', file: 'factory.yaml', pointer: '/workerDefaults' })]);
+    expect(mixed[0]?.message).toContain('1 of 3 workers declare no role');
+    expect(mixed[0]?.message).toContain('foreman on claude-code/sonnet');
+    expect(mixed[0]?.message).toContain('With a role: implementer (worker), reviewer (reviewer)');
+  });
+
+  it('no warning when every worker has a role, and none when no worker has one', () => {
+    const all = [worker('foreman', { 'x-role': 'foreman' }), worker('implementer', { 'x-role': 'worker' }), worker('reviewer', { 'x-role': 'reviewer' })];
+    expect(checkReviewRules(factory(all))).toEqual([]);
+    expect(checkReviewRules(factory([worker('foreman'), worker('implementer'), worker('reviewer')]))).toEqual([]);
   });
 
   it('accepts the roles section in the machine config and refuses a bad one', () => {

@@ -85,6 +85,11 @@ Registered factories with their path, running and queued tasks, and open gates.
 Checks the Node version, that `git` runs, that each adapter's command is installed (a missing
 adapter that no factory uses is a warning), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
+A factory's own diagnostics are printed under it, one line each: the warnings of a factory that
+is fine, and the errors **and** warnings of one that cannot run here. Among them `roles/partial`,
+which names the workers that run on the factory's own adapter and model instead of a role
+mapping of this machine ([`review.md`](review.md)) — a factory that cannot run for another
+reason reports that mix too.
 It sends no prompt to any model. Exit 1 when a check fails.
 
 ### `ofs models <adapter> [--json]`

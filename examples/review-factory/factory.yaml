@@ -2,9 +2,10 @@ schemaVersion: "0.2.0"
 name: review-factory
 description: >-
   Implements a small change, then has it reviewed by the most independent reviewer this machine
-  offers. The workers declare roles; the machine config says which adapter and model each role
-  uses (see docs/review.md). This factory does not run on a machine that maps no `worker` and
-  `reviewer` roles.
+  offers. Every worker declares a role, the foreman included; the machine config says which
+  adapter and model each role uses (see docs/review.md), so no turn runs on an adapter this
+  machine was not asked for. This factory does not run on a machine that maps no `foreman`,
+  `worker` and `reviewer` roles.
 
 codeForges:
   - github
@@ -14,6 +15,8 @@ repositories:
     name: demo-app
 
 workerDefaults:
+  # Required by the spec. Every worker here declares a role, so the machine's role mappings
+  # replace this on every machine; nothing falls back to it.
   model: sonnet
 
 x-ofs:

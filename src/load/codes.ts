@@ -63,6 +63,13 @@ export const CODES = {
   'gate/openif-with-when': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A gate declares both `when` and `x-ofs.openIf`.', postExpansion: true },
   'x-ofs/invalid-role': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A worker\'s `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles.', postExpansion: true },
   'x-ofs/review-without-role': { section: 'x-ofs', by: 'code', severity: 'error', summary: 'A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`).', postExpansion: true },
+  'roles/partial': {
+    section: 'x-ofs',
+    by: 'code',
+    severity: 'warning',
+    summary: 'Some workers declare a role (`x-role`) and others do not; the others run on the adapter and model the factory files give them, not on a machine\'s role mapping. Mixing is allowed, so this is a warning.',
+    postExpansion: true,
+  },
   'x-ofs/invalid-review': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.review` on a nested scope stage, next to `x-ofs.outputSchema` (a review stage has a fixed result schema), or with an `author` that is not a worker.', postExpansion: true },
   'proof/invalid-plan-gate': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.proofPlan` is on a nested scope, names a gate the stage does not declare, or a gate that is conditional (`when`, `x-ofs.openIf`) or has no `x-ofs.answers`; or `approve` lists an answer the gate does not allow.', postExpansion: true },
   'proof/invalid-evidence-stage': { section: 'x-ofs', by: 'code', severity: 'error', summary: '`x-ofs.evidence: collect` is on a nested scope, on the plan stage itself, in a blueprint with no `x-ofs.proofPlan` stage, or in a factory with `x-ofs.defaults.commit: off`.', postExpansion: true },

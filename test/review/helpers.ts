@@ -24,6 +24,8 @@ export interface ReviewFactorySpec {
   /** Role of the implementer and the reviewer; null for none. */
   implementerRole?: string | null;
   reviewerRole?: string | null;
+  /** Role of the foreman. Default null: none, so the factory mixes roles and `roles/partial` fires. */
+  foremanRole?: string | null;
 }
 
 export function writeReviewFactory(dir: string, spec: ReviewFactorySpec = {}): string {
@@ -60,11 +62,11 @@ export function writeReviewFactory(dir: string, spec: ReviewFactorySpec = {}): s
     },
   };
   write('factory.yaml', stringify(factory));
-  write('workers/foreman/worker.md', '---\nworkerRole: foreman\n---\nYou run the factory.\n');
-  const role = (r: string | null | undefined, fallback: string) => {
+  const role = (r: string | null | undefined, fallback: string | null) => {
     const value = r === undefined ? fallback : r;
     return value === null ? '' : `x-role: ${value}\n`;
   };
+  write('workers/foreman/worker.md', `---\nworkerRole: foreman\n${role(spec.foremanRole, null)}---\nYou run the factory.\n`);
   write('workers/implementer/worker.md', `---\ndescription: Implements.\n${role(spec.implementerRole, 'worker')}---\nYou implement changes.\n`);
   write('workers/reviewer/worker.md', `---\ndescription: Reviews.\n${role(spec.reviewerRole, 'reviewer')}---\nYou review changes.\n`);
   return dir;

@@ -36,9 +36,14 @@ This page is for someone setting it up for the first time. The example factory i
 
    ```yaml
    roles:
+     foreman:  { adapter: claude-code, model: sonnet }
      worker:   { adapter: claude-code, model: opus }
      reviewer: { adapter: claude-code, model: sonnet }
    ```
+
+   Give the foreman a role too (`x-role: foreman`). A worker without one runs on what the
+   factory files say, so a factory that leaves its foreman out still calls that provider on
+   every routing decision ([Workers without a role](#workers-without-a-role)).
 
 3. `ofs run "..."` as usual. The log shows the tier and the reviewer it chose:
 
@@ -70,6 +75,26 @@ error roles/unmapped workers/reviewer/worker.md /x-role: Worker `reviewer` decla
 `ofs register`, `ofs doctor` and the check before every run report it. `ofs validate` reports
 it only when the machine has a config file, so a factory can be validated on a machine (or in
 CI) that runs nothing.
+
+### Workers without a role
+
+Roles are per worker, and a factory may use them on some workers only. The ones without a role
+run on the adapter and model the factory files give them (`workerDefaults`, or their own
+`model`/`harness`) on every machine. A foreman left out that way is the usual surprise: its
+routing turns keep calling the factory's own provider on a machine that maps every role
+elsewhere, and a machine signed in to nothing else cannot run the factory at all.
+
+Mixing is allowed, so it is a warning, not an error. `ofs validate` and `ofs doctor` (and
+`ofs register`, and the check before a run) name the workers and what each runs on — a factory
+that cannot run here for another reason, an unmapped role for example, reports the mix next to
+that error:
+
+```console
+factory.yaml:/workerDefaults warning roles/partial 1 of 3 workers declare no role (x-role) and run on the adapter and model the factory files give them, not on a role mapping of this machine: foreman on claude-code/sonnet. With a role: implementer (worker), reviewer (reviewer). Give the others a role too to choose their model per machine, or keep the mix on purpose (docs/review.md).
+```
+
+It comes from the factory files, so it does not need a machine config: a factory with roles on
+every worker, and a factory with no roles at all, are both silent.
 
 ## The review stage
 
@@ -168,12 +193,14 @@ The tier is the highest of three sources:
 ## Example mappings
 
 Model ids here are examples. They differ per account and change over time; use the ids your
-agents offer.
+agents offer. Each maps every role [`examples/review-factory`](../examples/review-factory)
+declares — `foreman` too, so the whole factory runs on the providers the machine lists.
 
 **Anthropic only.** Worker Opus, reviewer Sonnet, escalation Fable:
 
 ```yaml
 roles:
+  foreman:  { adapter: claude-code, model: sonnet }
   worker:   { adapter: claude-code, model: opus }
   reviewer:
     adapter: claude-code
@@ -188,18 +215,21 @@ Opus). One family, so no `different-family`.
 
 ```yaml
 roles:
+  foreman:  { adapter: codex, model: gpt-5.6-luna }
   worker:   { adapter: codex, model: gpt-6.1-sol }
   reviewer: { adapter: codex, model: gpt-5.6-luna }
 ```
 
 Independence: `different-model`. With no escalation model, a high-risk change is reviewed by
 gpt-5.6-luna with `escalationMissing: true`. (Escalating to gpt-6.1-sol would give
-`same-model-new-session`, because it is the author's model.)
+`same-model-new-session`, because it is the author's model.) This machine needs no Claude
+sign-in: with the `foreman` role mapped too, no turn of the factory goes to `claude-code`.
 
 **Several providers.** Worker on Claude, reviewer preferably on another family:
 
 ```yaml
 roles:
+  foreman:  { adapter: claude-code, model: sonnet }
   worker:   { adapter: claude-code, model: opus }
   reviewer:
     adapter: claude-code

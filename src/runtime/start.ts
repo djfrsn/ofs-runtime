@@ -77,7 +77,8 @@ export async function runStartLoop(runtime: Runtime, options: StartLoopOptions =
           log(`${describeTask(entry, task)} is run by another process`);
         } else if (error instanceof FactoryNotRunnableError) {
           brokenFactories.add(entry.id);
-          log(`skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.code} ${d.message}`).join('')}`);
+          // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
+          log(`skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join('')}`);
         } else {
           result.errors += 1;
           blockedUntil.set(key, options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs);

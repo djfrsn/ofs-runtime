@@ -71,8 +71,11 @@ mcp:
   autoStart: true
 
 # Roles (docs/review.md): the adapter and model of each worker role on this machine. A worker
-# with `x-role: reviewer` runs on this mapping instead of its own model.
+# with `x-role: reviewer` runs on this mapping instead of its own model. Map every role the
+# factory declares, the foreman's included; a worker without a role keeps the factory's own
+# model (`ofs validate` warns with `roles/partial`).
 roles:
+  foreman: { adapter: claude-code, model: sonnet }
   worker: { adapter: claude-code, model: opus }
   reviewer:
     adapter: claude-code
@@ -96,7 +99,7 @@ roles:
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
-| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`). See [`review.md`](review.md). |
+| `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 
 ## How the runtime uses it

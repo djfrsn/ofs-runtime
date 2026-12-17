@@ -52,7 +52,10 @@ export const doctorCommand: CliCommand = {
             try {
               const prepared = await runtime.prepare(entry);
               for (const w of Object.values(prepared.effective.workers)) used.add(w.harness.type);
-              add('ok', name, `valid${prepared.warnings.length ? ` (${prepared.warnings.length} warnings)` : ''}`);
+              // Warnings are printed in full: one of them says which workers run on the factory's
+              // own adapter and model instead of a role mapping (`roles/partial`, docs/review.md).
+              const count = prepared.warnings.length;
+              add('ok', name, [`valid${count ? ` (${count} warning${count === 1 ? '' : 's'})` : ''}`, ...prepared.warnings.map((d) => `  ${formatDiagnostic(d)}`)].join('\n'));
               for (const repo of prepared.effective.repositories.filter((r) => !r.deferred)) {
                 const checkout = findCheckout(config, repo);
                 const label = `${name} repository ${repoLabel(repo)}`;
@@ -63,8 +66,10 @@ export const doctorCommand: CliCommand = {
               await runtime.release(entry);
             } catch (error) {
               const detail = error instanceof Error ? error.message : String(error);
+              // Every diagnostic, warnings included: a factory that cannot run here still has to
+              // say which workers run on its own adapter and model (`roles/partial`).
               const diagnostics = error instanceof FactoryNotRunnableError ? error.diagnostics : [];
-              add('fail', name, [detail, ...diagnostics.filter((d) => d.severity === 'error').map((d) => `  ${formatDiagnostic(d)}`)].join('\n'));
+              add('fail', name, [detail, ...diagnostics.map((d) => `  ${formatDiagnostic(d)}`)].join('\n'));
             }
           }
 

@@ -62,10 +62,33 @@ function checkStages(factory: EffectiveFactory, scope: Scope, at: string, out: D
   }
 }
 
+/**
+ * Roles on some workers but not on all: the workers without one keep the adapter and model the
+ * factory files give them (`workerDefaults`, or their own `model`/`harness`), whatever a machine
+ * maps the roles to. That is allowed, so it is a warning; it names those workers and what they
+ * run on, because a factory meant to run on any provider must give every worker a role.
+ */
+function checkPartialRoles(factory: EffectiveFactory): Diagnostic[] {
+  const workers = Object.values(factory.workers).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const withRole = workers.filter((w) => workerRole(w) !== undefined);
+  const without = workers.filter((w) => workerRole(w) === undefined);
+  if (withRole.length === 0 || without.length === 0) return [];
+  const runs = without.map((w) => `${w.id} on ${w.harness.type}/${w.harness.model}`).join(', ');
+  const roles = withRole.map((w) => `${w.id} (${workerRole(w)})`).join(', ');
+  return [
+    diag(
+      'roles/partial',
+      `${without.length} of ${workers.length} workers declare no role (x-role) and run on the adapter and model the factory files give them, not on a role mapping of this machine: ${runs}. With a role: ${roles}. Give the others a role too to choose their model per machine, or keep the mix on purpose (docs/review.md).`,
+      { file: F, pointer: '/workerDefaults' },
+    ),
+  ];
+}
+
 /** The review rules of an expanded factory. */
 export function checkReviewRules(factory: EffectiveFactory): Diagnostic[] {
   const out: Diagnostic[] = [];
   for (const worker of Object.values(factory.workers)) out.push(...checkWorker(worker));
+  out.push(...checkPartialRoles(factory));
   if (factory.blueprint) checkStages(factory, factory.blueprint.root, '/blueprint', out);
   return out;
 }

@@ -268,7 +268,11 @@ describe('a role with no mapping on this machine', () => {
     expect(mapped.code).toBe(1);
     const out = JSON.parse(mapped.out) as { valid: boolean; diagnostics: Array<{ code: string; file?: string }> };
     expect(out.valid).toBe(false);
-    expect(out.diagnostics).toEqual([expect.objectContaining({ code: 'roles/unmapped', file: 'workers/reviewer/worker.md' })]);
+    // The test factory's foreman has no role, so the mix is reported next to the unmapped role.
+    expect(out.diagnostics).toEqual([
+      expect.objectContaining({ code: 'roles/partial', severity: 'warning', file: 'factory.yaml' }),
+      expect.objectContaining({ code: 'roles/unmapped', file: 'workers/reviewer/worker.md' }),
+    ]);
     writeRoles(home, { ...ANTHROPIC_ONLY, reviewer: { adapter: 'gemini-x', model: 'm' } });
     const unknown = await cli(['validate', factory], { home });
     expect(unknown.code).toBe(1);
@@ -281,7 +285,7 @@ describe('a role with no mapping on this machine', () => {
     const file = join(home, 'config.yaml');
     const config = parse(readFileSync(file, 'utf8')) as { roles: Record<string, unknown>; factories: unknown[] };
     // `ofs register` kept the roles it found.
-    expect(Object.keys(config.roles)).toEqual(['worker', 'reviewer']);
+    expect(Object.keys(config.roles)).toEqual(['foreman', 'worker', 'reviewer']);
     expect(config.factories).toHaveLength(1);
     delete config.roles.reviewer;
     writeFileSync(file, stringify(config));
@@ -290,12 +294,32 @@ describe('a role with no mapping on this machine', () => {
     expect(doctor.code).toBe(1);
     expect(doctor.out).toMatch(/fail +factory review-test .*cannot run on this machine/);
     expect(doctor.out).toContain('roles/unmapped');
+    // A factory that cannot run here still says which workers run on its own adapter and model.
+    expect(doctor.out).toContain('warning roles/partial');
+    expect(doctor.out).toContain('foreman on claude-code/test-model');
 
     const drivers = fakeDrivers(reviewRules());
     const run = await cli(['run', 'x'], { home, cwd: repo, driverFactory: drivers.factory });
     expect(run.code).toBe(2);
     expect(run.err).toContain('roles/unmapped');
+    expect(run.err).toContain('warning roles/partial');
     expect(drivers.calls()).toEqual([]);
+  });
+});
+
+describe('roles on some workers but not on all', () => {
+  it('ofs doctor names the workers left on the factory harness, and is silent when every worker has a role', async () => {
+    // The default test factory gives the implementer and the reviewer a role, the foreman none.
+    const { home } = await registered(temp, ANTHROPIC_ONLY);
+    const doctor = await cli(['doctor'], { home });
+    expect(doctor.out).toMatch(/ok {4}factory review-test \(review-test-[0-9a-f]{8}\): valid \(1 warning\)/);
+    expect(doctor.out).toContain('factory.yaml:/workerDefaults warning roles/partial');
+    expect(doctor.out).toContain('foreman on claude-code/test-model');
+
+    const all = await registered(temp, ANTHROPIC_ONLY, { foremanRole: 'foreman' });
+    const clean = await cli(['doctor'], { home: all.home });
+    expect(clean.out).not.toContain('roles/partial');
+    expect(clean.out).toMatch(/ok {4}factory review-test \(review-test-[0-9a-f]{8}\): valid\n/);
   });
 });
 

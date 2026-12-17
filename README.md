@@ -263,6 +263,7 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 
   ```yaml
   roles:
+    foreman:  { adapter: claude-code, model: sonnet }   # the foreman too: see below
     worker:   { adapter: claude-code, model: opus }
     reviewer:
       adapter: claude-code
@@ -271,6 +272,12 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
       candidates:                                   # other providers, if you have them
         - { adapter: codex, model: gpt-5.6-luna, escalation: { model: gpt-6.1-sol } }
   ```
+
+- **Give every worker a role, the foreman included.** A worker without one runs on what the
+  factory files say, on every machine, so one worker left out keeps calling that provider. `ofs
+  validate` and `ofs doctor` warn when a factory uses roles on some workers only
+  (`roles/partial`) and name the workers and the adapter they run on. Mixing is allowed; the
+  warning only makes it visible.
 
 - **The most independent reviewer available** is chosen against the author of the change: a
   different model family first, then a different model, then the same model in a new session.
