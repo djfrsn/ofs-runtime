@@ -465,7 +465,8 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
   request's review state, a fix plan approved at a gate, edges on `validation` and on the review
   state, an update push to the same pull request. Little new runtime code if 0.2.2 to 0.2.4 hold.
-- **The factory's own review, on the pull request (the owner's direction).** The reviewer of a
+- **The factory's own review, on the pull request (a draft: the owner is still deciding how
+  reviews should work and wants it flexible; nothing is built from this entry until then).** The reviewer of a
   factory posts its result as a GitHub review on the task's pull request: "request changes" with
   one comment per finding on its file and line, or an approval. Today a review is an event in
   the log and a prompt for the implementer, and nobody outside the machine sees it.
