@@ -215,6 +215,36 @@ export function proofRepository(
   );
 }
 
+/** What is wrong with one criterion's proof: where it runs, and commands the policy refuses. */
+function proofProblems(
+  id: string,
+  proof: Proof,
+  context: PlanContext,
+): string[] {
+  const problems: string[] = [];
+  if (proof.type !== "human") {
+    if (context.repositories.length === 0)
+      problems.push(
+        `criterion ${id}: the factory has no repository to run the proof in`,
+      );
+    else if (proofRepository(proof, context.repositories) === undefined) {
+      problems.push(
+        proof.repository === undefined
+          ? `criterion ${id}: name the repository of the proof ("repository": one of ${context.repositories.join(", ")})`
+          : `criterion ${id}: repository ${proof.repository} is not a repository of the factory (${context.repositories.join(", ")})`,
+      );
+    }
+  }
+  for (const command of proofCommands(proof)) {
+    const denied = deniedReason(command);
+    if (denied !== undefined)
+      problems.push(
+        `criterion ${id}: the command ${JSON.stringify(command)} is not allowed (${denied})`,
+      );
+  }
+  return problems;
+}
+
 /**
  * Checks the stage outputs of a plan stage. Result keys the agent added are removed first (they
  * are logged separately as ignored evidence). Errors read as feedback for the agent.
@@ -253,26 +283,7 @@ export function checkPlan(outputs: Json, context: PlanContext): PlanCheck {
   }
   for (const c of criteria) {
     if (c.proof === null) continue;
-    if (c.proof.type !== "human") {
-      if (context.repositories.length === 0)
-        problems.push(
-          `criterion ${c.id}: the factory has no repository to run the proof in`,
-        );
-      else if (proofRepository(c.proof, context.repositories) === undefined) {
-        problems.push(
-          c.proof.repository === undefined
-            ? `criterion ${c.id}: name the repository of the proof ("repository": one of ${context.repositories.join(", ")})`
-            : `criterion ${c.id}: repository ${c.proof.repository} is not a repository of the factory (${context.repositories.join(", ")})`,
-        );
-      }
-    }
-    for (const command of proofCommands(c.proof)) {
-      const denied = deniedReason(command);
-      if (denied !== undefined)
-        problems.push(
-          `criterion ${c.id}: the command ${JSON.stringify(command)} is not allowed (${denied})`,
-        );
-    }
+    problems.push(...proofProblems(c.id, c.proof, context));
   }
   if (problems.length > 0)
     return {
@@ -326,6 +337,20 @@ export function planCommands(plan: ProofPlan, setup?: string): string[] {
   return out;
 }
 
+/** What a metric must print: its bound and its change from the base commit. */
+function metricBounds(p: Extract<Proof, { type: "metric" }>): string {
+  const parts: string[] = [];
+  if (p.bound !== undefined)
+    parts.push(
+      `${p.direction === "lower" ? "at most" : "at least"} ${p.bound}`,
+    );
+  if (p.minChange !== undefined)
+    parts.push(
+      `${p.direction === "lower" ? "lower" : "higher"} than on the base commit by at least ${p.minChange}`,
+    );
+  return parts.join(" and ");
+}
+
 function proofText(p: Proof | null): string {
   if (p === null) return "no proof method: carried as UNPROVEN";
   const where = p.repository !== undefined ? ` in ${p.repository}` : "";
@@ -338,18 +363,8 @@ function proofText(p: Proof | null): string {
       return `screenshot${where}: \`${p.run}\` at ${p.viewports.map((v) => `${v.width}x${v.height}`).join(", ")} writes ${p.files.join(", ")} and exits 0`;
     case "video":
       return `video${where}: \`${p.run}\` writes ${p.files.join(", ")} and exits 0`;
-    case "metric": {
-      const parts: string[] = [];
-      if (p.bound !== undefined)
-        parts.push(
-          `${p.direction === "lower" ? "at most" : "at least"} ${p.bound}`,
-        );
-      if (p.minChange !== undefined)
-        parts.push(
-          `${p.direction === "lower" ? "lower" : "higher"} than on the base commit by at least ${p.minChange}`,
-        );
-      return `metric${where}: \`${p.run}\` prints a number ${parts.join(" and ")}`;
-    }
+    case "metric":
+      return `metric${where}: \`${p.run}\` prints a number ${metricBounds(p)}`;
     case "artifact":
       return `artifact${where}: ${p.path} ${p.digest !== undefined ? `has sha256 ${p.digest}` : `passes \`${p.run ?? ""}\``}`;
     case "human":

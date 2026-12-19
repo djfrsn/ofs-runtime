@@ -637,8 +637,7 @@
     "src/proof/plan.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
       "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/proof/settings.ts": {
       "anti-slop(no-runtime-typeof)": 4,
@@ -648,8 +647,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 5
     },
     "src/proof/validate.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
@@ -759,8 +757,7 @@
       "unicorn(no-thenable)": 1
     },
     "src/review/risk.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/roles.ts": {
       "anti-slop(no-runtime-typeof)": 4
