@@ -102,3 +102,17 @@ test("a text with no size header is as long as what came", async () => {
   await screen.findByText("whole");
   expect(screen.queryByRole("button", { name: /Load more/ })).toBeNull();
 });
+
+test("a cut text whose size the server does not say counts what came as its size", async () => {
+  const page = "b".repeat(2048);
+  const cutText: Fetcher = () =>
+    Promise.resolve(
+      new Response(page, { headers: { "X-Next-Offset": String(page.length) } }),
+    );
+  renderReply(cutText);
+  fireEvent.click(screen.getByRole("button", { name: /Show reply/ }));
+  await screen.findByText("cut: 2 of 2 KB shown");
+  expect(
+    screen.getByRole("button", { name: "Load more (2 of 2 KB shown)" }),
+  ).toBeTruthy();
+});
