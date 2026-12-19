@@ -84,7 +84,7 @@ export function withSourceFlags(command: Command): Command {
       "--source <path-or-git>",
       "extra component source, after the factory's x-ofs.sources (repeatable): a directory, owner/repo[#ref] or a git URL",
       (v: string, all: string[]) => [...all, v],
-      [] as string[],
+      [],
     )
     .option("--refresh", "fetch git component sources again even when cached")
     .option("--offline", "never fetch; use only cached git component sources");
@@ -115,7 +115,7 @@ export const resolveCommand: CliCommand = {
       try {
         options = sourceOptions(opts, cli.env ?? process.env);
       } catch (err) {
-        io.stderr(`${(err as Error).message}\n`);
+        io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
         setExitCode(2);
         return;
       }

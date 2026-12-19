@@ -1,23 +1,5 @@
 {
   "assertions": {
-    "src/cli/commands/bench-reviewers.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/doctor.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "type assertion": 2
-    },
-    "src/cli/commands/score.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "type assertion": 1
-    },
     "src/exec/config.ts": {
       "type assertion": 2
     },
@@ -215,56 +197,13 @@
     }
   },
   "lint": {
-    "src/cli/commands/answer.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/bench-reviewers.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/cancel.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/clean.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
-    },
     "src/cli/commands/doctor.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
     "src/cli/commands/improve.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 12,
       "eslint(complexity)": 2,
       "eslint(max-lines-per-function)": 1
-    },
-    "src/cli/commands/mcp.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/register.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/cli/commands/retry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5
-    },
-    "src/cli/commands/score.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/shared.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1
     },
     "src/exec/config.ts": {
       "anti-slop(no-runtime-typeof)": 6,

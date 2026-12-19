@@ -50,7 +50,11 @@ export const doctorCommand: CliCommand = {
               version.stdout.trim() || "git did not answer",
             );
           } catch (error) {
-            add("fail", "git", (error as Error).message);
+            add(
+              "fail",
+              "git",
+              error instanceof Error ? error.message : String(error),
+            );
           }
 
           const config = runtime.config();

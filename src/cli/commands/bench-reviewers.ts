@@ -100,14 +100,9 @@ export function createBenchReviewersCommand(
           "--config <name>",
           "only this reviewer configuration (repeatable)",
           collect,
-          [] as string[],
+          [],
         )
-        .option(
-          "--case <id>",
-          "only this case (repeatable)",
-          collect,
-          [] as string[],
-        )
+        .option("--case <id>", "only this case (repeatable)", collect, [])
         .option(
           "--suite <dir>",
           "directory with cases.yaml and configs.yaml (default: the suite shipped with ofs)",
@@ -165,7 +160,9 @@ export function createBenchReviewersCommand(
             );
             setExitCode(0);
           } catch (error) {
-            io.stderr(`${(error as Error).message}\n`);
+            io.stderr(
+              `${error instanceof Error ? error.message : String(error)}\n`,
+            );
             setExitCode(1);
           } finally {
             if (tempRepo) rmSync(tempRepo, { recursive: true, force: true });

@@ -4,6 +4,9 @@ import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal, withRuntime } from "../shared.js";
 
+/** Who cancels and why, as `cancelTask` takes it. */
+type Cancellation = NonNullable<Parameters<typeof cancelTask>[2]>;
+
 /** `ofs cancel <task> [--reason "..."]` */
 export const cancelCommand: CliCommand = {
   register(program, context) {
@@ -15,10 +18,9 @@ export const cancelCommand: CliCommand = {
       .action((taskId: string, opts: { reason?: string }) =>
         withRuntime(context, (runtime) => {
           const terminal = humanTerminal(context, runtime, "cancel a task");
-          const task = cancelTask(runtime, taskId, {
-            ...terminal,
-            ...(opts.reason !== undefined ? { reason: opts.reason } : {}),
-          });
+          const cancellation: Cancellation = { ...terminal };
+          if (opts.reason !== undefined) cancellation.reason = opts.reason;
+          const task = cancelTask(runtime, taskId, cancellation);
           context.io.stdout(
             `task ${task.id} in ${task.factory.name} is ${task.status}\n`,
           );

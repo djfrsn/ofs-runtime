@@ -9,7 +9,11 @@ import {
 import { assertHuman, HumanOnlyError } from "../runtime/human.js";
 import { openRuntime, type Runtime } from "../runtime/runtime.js";
 import type { TaskWorktree } from "../registry/worktrees.js";
-import type { CliContext, CliIO } from "./context.js";
+import {
+  invocationRuntimeOptions,
+  type CliContext,
+  type CliIO,
+} from "./context.js";
 import { EXIT, reportError } from "./exit.js";
 
 /**
@@ -26,11 +30,7 @@ export async function withRuntime(
     void runtime?.close().finally(() => process.exit(130));
   };
   try {
-    runtime = openRuntime({
-      ...context.options.runtime,
-      ...(context.options.env ? { env: context.options.env } : {}),
-      ...(context.options.cwd ? { cwd: context.options.cwd } : {}),
-    });
+    runtime = openRuntime(invocationRuntimeOptions(context.options));
     if (options.handleSignals !== false) process.once("SIGINT", onSignal);
     context.setExitCode(await fn(runtime));
   } catch (error) {
@@ -44,6 +44,11 @@ export async function withRuntime(
 /** Set to `1` to let `answer`, `cancel` and `retry` run without an interactive terminal (a person's own scripts). */
 export const HUMAN_NON_INTERACTIVE = "OFS_HUMAN_NON_INTERACTIVE";
 
+/** Whether the person runs the command at an interactive terminal (recorded in the event log). */
+interface HumanTerminal {
+  interactive: boolean;
+}
+
 /**
  * The human-only commands (`answer`, `cancel`, `retry`) refuse inside an agent (see `assertHuman`)
  * and when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1`.
@@ -53,7 +58,7 @@ export function humanTerminal(
   context: CliContext,
   runtime: Runtime,
   action: string,
-): { interactive: boolean } {
+): HumanTerminal {
   assertHuman(runtime, action);
   const interactive =
     context.options.interactive ?? process.stdin.isTTY === true;

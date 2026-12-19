@@ -3,6 +3,9 @@ import type { CliCommand } from "../context.js";
 import { continueAfter } from "./answer.js";
 import { humanTerminal, withRuntime } from "../shared.js";
 
+/** Who retries and the note for the log, as `retryTask` takes it. */
+type Retry = NonNullable<Parameters<typeof retryTask>[2]>;
+
 /** `ofs retry <task> [--note "..."] [--no-run] [--json]` */
 export const retryCommand: CliCommand = {
   register(program, context) {
@@ -22,10 +25,9 @@ export const retryCommand: CliCommand = {
         ) =>
           withRuntime(context, async (runtime) => {
             const terminal = humanTerminal(context, runtime, "retry a task");
-            const task = retryTask(runtime, taskId, {
-              ...terminal,
-              ...(opts.note !== undefined ? { note: opts.note } : {}),
-            });
+            const retry: Retry = { ...terminal };
+            if (opts.note !== undefined) retry.note = opts.note;
+            const task = retryTask(runtime, taskId, retry);
             if (!opts.json)
               context.io.stdout(
                 `task ${task.id} in ${task.factory.name} will be retried\n`,
