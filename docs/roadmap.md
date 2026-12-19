@@ -165,9 +165,10 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   (and others: stores closed before a temp home is removed, one path separator in
   comparisons, `file:` sources read with `node:url`, the quality scripts starting their tools
   through node), the last run passes the type check, the format check, the build, the gate's
-  floor, the `ui` package's check and build, and 1218 of 1229 tests (4 skipped) in 115 of 121
-  files (1 skipped), the same with the runner's 8.3 short TEMP and with TEMP on a long path.
-  What fails:
+  floor, the lint pins, the `ui` package's check and build, and 1238 of 1249 tests (4 skipped)
+  in 118 of 124 files (1 skipped), the same with the runner's 8.3 short TEMP and with TEMP on a
+  long path. `test/runtime/cli-binary.test.ts` timed out once at 20 s on Windows (one run of
+  four). What fails:
   - 5 tests in 4 files (`test/exec/store.test.ts`, `test/proof/artifact.test.ts`,
     `test/proof/collect-branches.test.ts`, `test/proof/types.test.ts`): a check or proof command
     written for `sh` (`$VAR`, `$(...)`, `{ ...; }`) is run by `cmd.exe`
@@ -189,10 +190,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
     paste are quoted for a POSIX shell (`shellQuote` in `src/improve/propose.ts`): a path with a
     backslash gets single quotes, which `cmd.exe` does not strip and PowerShell reads without
     the `'\''` escape. Needs a design: whose shell the printed commands are for.
-  - The lint pins (`npm run pins`) on Windows: the strict type check prints CRLF line ends, which
-    the collector's pattern did not match, so a pinned finding counted as gone; fixed in
-    `quality/collect.ts` and not yet confirmed by a run. The coverage floor was not run on
-    Windows.
+  - The coverage floor (`npm run test:coverage`) was not run on Windows.
   - Skipped on Windows: the theme test that takes read access away with `chmod`
     (`test/ui/page.test.ts`), which Windows ignores.
 
