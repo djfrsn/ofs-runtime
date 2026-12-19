@@ -9,7 +9,11 @@ import {
 import { assertHuman, HumanOnlyError } from "../runtime/human.js";
 import { openRuntime, type Runtime } from "../runtime/runtime.js";
 import type { TaskWorktree } from "../registry/worktrees.js";
-import type { CliContext, CliIO } from "./context.js";
+import {
+  invocationRuntimeOptions,
+  type CliContext,
+  type CliIO,
+} from "./context.js";
 import { EXIT, reportError } from "./exit.js";
 
 /**
@@ -26,11 +30,7 @@ export async function withRuntime(
     void runtime?.close().finally(() => process.exit(130));
   };
   try {
-    runtime = openRuntime({
-      ...context.options.runtime,
-      ...(context.options.env ? { env: context.options.env } : {}),
-      ...(context.options.cwd ? { cwd: context.options.cwd } : {}),
-    });
+    runtime = openRuntime(invocationRuntimeOptions(context.options));
     if (options.handleSignals !== false) process.once("SIGINT", onSignal);
     context.setExitCode(await fn(runtime));
   } catch (error) {
@@ -44,6 +44,11 @@ export async function withRuntime(
 /** Set to `1` to let `answer`, `cancel` and `retry` run without an interactive terminal (a person's own scripts). */
 export const HUMAN_NON_INTERACTIVE = "OFS_HUMAN_NON_INTERACTIVE";
 
+/** Whether the person runs the command at an interactive terminal (recorded in the event log). */
+interface HumanTerminal {
+  interactive: boolean;
+}
+
 /**
  * The human-only commands (`answer`, `cancel`, `retry`) refuse inside an agent (see `assertHuman`)
  * and when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1`.
@@ -53,7 +58,7 @@ export function humanTerminal(
   context: CliContext,
   runtime: Runtime,
   action: string,
-): { interactive: boolean } {
+): HumanTerminal {
   assertHuman(runtime, action);
   const interactive =
     context.options.interactive ?? process.stdin.isTTY === true;
@@ -74,11 +79,13 @@ export function humanTerminal(
 export class EventPrinter {
   private readonly events: OfsEvent[] = [];
   private printed = 0;
+  private readonly io: CliIO;
+  private readonly indent: string;
 
-  constructor(
-    private readonly io: CliIO,
-    private readonly indent = "  ",
-  ) {}
+  constructor(io: CliIO, indent = "  ") {
+    this.io = io;
+    this.indent = indent;
+  }
 
   /** Events already in the log before this command: kept for indentation, not printed. */
   seed(events: readonly OfsEvent[]): void {
@@ -136,7 +143,6 @@ export function formatGate(
 
 /** Where a task's result is: per repository, the branch, worktree, commits and a git command to look at it. */
 export function formatRepositories(
-  taskId: string,
   repositories: readonly TaskWorktree[],
   indent = "  ",
 ): string {
@@ -149,12 +155,12 @@ export function formatRepositories(
     out.push(
       `${indent}  base ${r.baseCommit.slice(0, 12)}, head ${r.headCommit?.slice(0, 12) ?? "unknown"}`,
     );
-    out.push(`${indent}  ${resultCommand(taskId, r)}`);
+    out.push(`${indent}  ${resultCommand(r)}`);
   }
   return out.length > 0 ? out.join("\n") + "\n" : "";
 }
 
-function resultCommand(taskId: string, r: TaskWorktree): string {
+function resultCommand(r: TaskWorktree): string {
   const where = r.checkout ?? r.path;
   return `see the result: git -C ${where} log --oneline ${r.baseCommit.slice(0, 12)}..${r.branch}`;
 }
@@ -164,7 +170,7 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
   switch (outcome.status) {
     case "completed":
       io.stdout(`task ${outcome.taskId} completed\n`);
-      io.stdout(formatRepositories(outcome.taskId, outcome.repositories));
+      io.stdout(formatRepositories(outcome.repositories));
       return EXIT.ok;
     case "waiting_gate":
       io.stdout(`task ${outcome.taskId} waits at a gate\n`);

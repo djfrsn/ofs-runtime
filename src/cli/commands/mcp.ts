@@ -9,7 +9,7 @@
  */
 import { serveStdio } from "../../mcp/server.js";
 import { openRuntime, type Runtime } from "../../runtime/runtime.js";
-import type { CliCommand } from "../context.js";
+import { invocationRuntimeOptions, type CliCommand } from "../context.js";
 
 export const mcpCommand: CliCommand = {
   register(program, context) {
@@ -21,12 +21,7 @@ export const mcpCommand: CliCommand = {
       .action(async () => {
         let runtime: Runtime | undefined;
         try {
-          const { options } = context;
-          runtime = openRuntime({
-            ...options.runtime,
-            ...(options.env ? { env: options.env } : {}),
-            ...(options.cwd ? { cwd: options.cwd } : {}),
-          });
+          runtime = openRuntime(invocationRuntimeOptions(context.options));
           await serveStdio({
             runtime,
             log: (line) => context.io.stderr(`ofs mcp: ${line}\n`),

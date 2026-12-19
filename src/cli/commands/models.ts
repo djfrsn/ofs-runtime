@@ -54,7 +54,7 @@ export const modelsCommand: CliCommand = {
           const adapter = adapters[name];
           if (!adapter) {
             context.io.stderr(
-              `error: no adapter \`${name}\`. Known adapters: ${Object.keys(adapters).sort().join(", ")}. Add one under \`adapters\` in the machine config ($OFS_HOME/config.yaml).\n`,
+              `error: no adapter \`${name}\`. Known adapters: ${Object.keys(adapters).toSorted().join(", ")}. Add one under \`adapters\` in the machine config ($OFS_HOME/config.yaml).\n`,
             );
             return EXIT.usage;
           }

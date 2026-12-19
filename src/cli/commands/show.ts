@@ -37,7 +37,7 @@ export const showCommand: CliCommand = {
           io.stdout(`  workspace: ${t.workspace}\n`);
           if (t.repositories.length > 0)
             io.stdout(
-              `  repositories:\n${formatRepositories(t.id, t.repositories, "    ")}`,
+              `  repositories:\n${formatRepositories(t.repositories, "    ")}`,
             );
           if (t.costUsd !== undefined)
             io.stdout(`  reported cost: ${t.costUsd} USD\n`);

@@ -5,6 +5,9 @@ import type { CliCommand, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueHere, humanTerminal, json, withRuntime } from "../shared.js";
 
+/** The choice and the text of an answer, as `answerGate` takes them. */
+type GateAnswer = Parameters<typeof answerGate>[2];
+
 /**
  * After a human action (answer, retry): continue the task here unless `--no-run`, or unless a
  * runtime process is alive (it picks the task up). Returns the exit code.
@@ -55,15 +58,10 @@ export const answerCommand: CliCommand = {
         ) =>
           withRuntime(context, async (runtime) => {
             const terminal = humanTerminal(context, runtime, "answer a gate");
-            const gate = answerGate(
-              runtime,
-              gateId,
-              {
-                ...(choice !== undefined ? { choice } : {}),
-                ...(opts.text !== undefined ? { text: opts.text } : {}),
-              },
-              terminal,
-            );
+            const answer: GateAnswer = {};
+            if (choice !== undefined) answer.choice = choice;
+            if (opts.text !== undefined) answer.text = opts.text;
+            const gate = answerGate(runtime, gateId, answer, terminal);
             if (opts.json && !opts.run) {
               json(io, { gate });
               return EXIT.ok;

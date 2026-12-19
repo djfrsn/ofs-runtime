@@ -10,6 +10,7 @@ import {
   findCheckout,
   selectFactory,
   declaredRepositories,
+  type SelectOptions,
 } from "../registry/registry.js";
 import {
   getTask,
@@ -18,6 +19,7 @@ import {
   listTasks,
   readTaskLog,
   startTask,
+  type StartOptions,
 } from "../runtime/api.js";
 import { pidAlive } from "../runtime/machine.js";
 import type { Runtime } from "../runtime/runtime.js";
@@ -33,9 +35,12 @@ import {
   cut,
   HUMAN_ONLY_NOTE,
   statusMeaning,
+  type AgentGate,
+  type AgentTask,
+  type AgentTaskDetail,
 } from "./records.js";
 
-export const TASK_STATUSES = [
+const TASK_STATUSES = [
   "queued",
   "running",
   "waiting_gate",
@@ -135,35 +140,105 @@ type Args<K extends keyof typeof schemas> = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// Results: what each tool returns, serialized as JSON.
+// ---------------------------------------------------------------------------
+
+/** A repository a factory drives, with the local checkout mapped to it. */
+interface FactoryRepository {
+  repository: string;
+  checkout: string | null;
+}
+
+/** The name, id and folder of a factory, and what could or could not be read of its repositories. */
+interface FactoryHead {
+  name: string;
+  id: string;
+  path: string;
+  repositories?: FactoryRepository[];
+  problem?: string;
+}
+
+interface FactoryEntry extends FactoryHead {
+  tasks: { running: number; queued: number; waitingGate: number };
+  openGates: number;
+}
+
+interface FactoryListResult {
+  factories: FactoryEntry[];
+  hint?: string;
+}
+
+/** The task started, where, and the runtime process that will run it. */
+interface StartedTask {
+  task: AgentTask;
+  factory: { name: string; id: string };
+  runtimeProcess: RuntimeProcessState;
+  runtimePid?: number;
+}
+
+interface StartTaskResult extends StartedTask {
+  next: string;
+}
+
+interface ListedTask extends AgentTask {
+  meaning: string;
+}
+
+interface TaskListResult {
+  tasks: ListedTask[];
+  more?: number;
+  hint?: string;
+}
+
+interface GateListResult {
+  openGates: AgentGate[];
+  note: string;
+  hint?: string;
+}
+
+interface TaskLogResult {
+  taskId: string;
+  factory: string;
+  totalLines: number;
+  shownLines: number;
+  log: string;
+}
+
+/** What any tool returns. */
+export type ToolResult =
+  | FactoryListResult
+  | StartTaskResult
+  | AgentTaskDetail
+  | TaskListResult
+  | GateListResult
+  | TaskLogResult;
+
+// ---------------------------------------------------------------------------
 // Handlers: each returns a JSON-serializable value or throws.
 // ---------------------------------------------------------------------------
 
-export async function listFactoriesTool(ctx: ToolContext): Promise<unknown> {
+export async function listFactoriesTool(
+  ctx: ToolContext,
+): Promise<FactoryListResult> {
   const { runtime } = ctx;
   const config = runtime.config();
   const summaries = listFactories(runtime);
   const factories = await Promise.all(
-    summaries.map(async (f) => {
+    summaries.map(async (f): Promise<FactoryEntry> => {
       const entry = config.factories.find((e) => e.id === f.id);
-      let repositories:
-        | Array<{ repository: string; checkout: string | null }>
-        | undefined;
-      let problem: string | undefined;
+      const head: FactoryHead = { name: f.name, id: f.id, path: f.path };
       try {
         const repos = entry ? await declaredRepositories(entry.path) : [];
-        repositories = repos.map((r) => ({
+        head.repositories = repos.map((r) => ({
           repository: repoText(r),
           checkout: findCheckout(config, r) ?? null,
         }));
       } catch (error) {
-        problem = `cannot read factory.yaml: ${(error as Error).message}`;
+        const message = error instanceof Error ? error.message : String(error);
+        head.problem = `cannot read factory.yaml: ${message}`;
       }
       return {
-        name: f.name,
-        id: f.id,
-        path: f.path,
-        ...(repositories ? { repositories } : {}),
-        ...(problem ? { problem } : {}),
+        ...head,
         tasks: {
           running: f.tasks.running,
           queued: f.tasks.queued,
@@ -173,10 +248,9 @@ export async function listFactoriesTool(ctx: ToolContext): Promise<unknown> {
       };
     }),
   );
-  return {
-    factories,
-    ...(factories.length === 0 ? { hint: NO_FACTORY_HINT } : {}),
-  };
+  const result: FactoryListResult = { factories };
+  if (factories.length === 0) result.hint = NO_FACTORY_HINT;
+  return result;
 }
 
 function nextStep(state: RuntimeProcessState): string {
@@ -193,22 +267,24 @@ function nextStep(state: RuntimeProcessState): string {
 export async function startTaskTool(
   ctx: ToolContext,
   args: Args<"start_task">,
-): Promise<unknown> {
+): Promise<StartTaskResult> {
   const { runtime } = ctx;
   if (runtime.factories().length === 0) throw new NoFactoryError();
-  const entry = await selectFactory({
-    ...(args.factory !== undefined ? { factory: args.factory } : {}),
+  const select: SelectOptions = {
     cwd: args.cwd ?? runtime.cwd,
     env: runtime.env,
-  });
+  };
+  if (args.factory !== undefined) select.factory = args.factory;
+  const entry = await selectFactory(select);
+  const start: StartOptions = {
+    request: args.request,
+    factory: entry.id,
+    detach: true,
+  };
+  if (args.stage !== undefined) start.entryStage = args.stage;
   let created;
   try {
-    created = await startTask(runtime, {
-      request: args.request,
-      factory: entry.id,
-      detach: true,
-      ...(args.stage !== undefined ? { entryStage: args.stage } : {}),
-    });
+    created = await startTask(runtime, start);
   } finally {
     // Drop the validated factory from this long-lived process, so an edited factory is read again.
     await runtime.release(entry);
@@ -226,66 +302,74 @@ export async function startTaskTool(
     if (started.pid !== undefined)
       ctx.lastSpawn = { pid: started.pid, at: Date.now() };
   }
-  return {
+  const started: StartedTask = {
     task: agentTask(created.task),
     factory: { name: entry.name, id: entry.id },
     runtimeProcess: state,
-    ...(pid !== undefined ? { runtimePid: pid } : {}),
-    next: nextStep(state),
   };
+  if (pid !== undefined) started.runtimePid = pid;
+  return { ...started, next: nextStep(state) };
 }
 
-export function getTaskTool(ctx: ToolContext, args: Args<"get_task">): unknown {
+export function getTaskTool(
+  ctx: ToolContext,
+  args: Args<"get_task">,
+): AgentTaskDetail {
   return agentTaskDetail(getTask(ctx.runtime, args.task));
 }
+
+type TaskFilter = NonNullable<Parameters<typeof listTasks>[1]>;
 
 export function listTasksTool(
   ctx: ToolContext,
   args: Args<"list_tasks">,
-): unknown {
+): TaskListResult {
   const { runtime } = ctx;
   const factory =
     args.factory !== undefined ? runtime.factory(args.factory) : undefined;
-  const tasks = listTasks(runtime, {
-    ...(factory ? { factory } : {}),
-    ...(args.status !== undefined ? { status: args.status } : {}),
-  });
+  const filter: TaskFilter = {};
+  if (factory) filter.factory = factory;
+  if (args.status !== undefined) filter.status = args.status;
+  const tasks = listTasks(runtime, filter);
   // Newest first, at most 50.
-  const newest = tasks.reverse();
-  return {
-    tasks: newest
-      .slice(0, 50)
-      .map((t) => ({ ...agentTask(t, 160), meaning: statusMeaning(t.status) })),
-    ...(newest.length > 50 ? { more: newest.length - 50 } : {}),
-    ...(runtime.factories().length === 0 ? { hint: NO_FACTORY_HINT } : {}),
+  const newest = tasks.toReversed();
+  const result: TaskListResult = {
+    tasks: newest.slice(0, 50).map((t) => ({
+      ...agentTask(t, 160),
+      meaning: statusMeaning(t.status),
+    })),
   };
+  if (newest.length > 50) result.more = newest.length - 50;
+  if (runtime.factories().length === 0) result.hint = NO_FACTORY_HINT;
+  return result;
 }
 
 export function listGatesTool(
   ctx: ToolContext,
   args: Args<"list_gates">,
-): unknown {
+): GateListResult {
   const { runtime } = ctx;
   const factory =
     args.factory !== undefined ? runtime.factory(args.factory) : undefined;
   const gates = listOpenGates(runtime).filter(
     (g) => !factory || g.factory.id === factory.id,
   );
-  return {
+  const result: GateListResult = {
     openGates: gates.map(agentGate),
     note:
       gates.length > 0 ? HUMAN_ONLY_NOTE : "No gate is waiting for the human.",
-    ...(runtime.factories().length === 0 ? { hint: NO_FACTORY_HINT } : {}),
   };
+  if (runtime.factories().length === 0) result.hint = NO_FACTORY_HINT;
+  return result;
 }
 
 /** At most this many characters of log text in one result. */
-export const LOG_MAX_CHARS = 12_000;
+const LOG_MAX_CHARS = 12_000;
 
 export function getTaskLogTool(
   ctx: ToolContext,
   args: Args<"get_task_log">,
-): unknown {
+): TaskLogResult {
   const { factory, events } = readTaskLog(ctx.runtime, args.task);
   const tail = args.tail ?? 40;
   const lines = renderLogText(events)

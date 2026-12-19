@@ -40,7 +40,7 @@ export const spawnDetached: SpawnDetached = (request) => {
 };
 
 /** This package's CLI entry (`dist/cli/main.js` in the built package). */
-export function defaultCliEntry(): string {
+function defaultCliEntry(): string {
   return fileURLToPath(new URL("../cli/main.js", import.meta.url));
 }
 
@@ -59,11 +59,17 @@ export interface AutoStartOptions {
   nodePath?: string;
 }
 
+/** Whether a runtime process will pick up queued tasks, and the pid of one this call started. */
+interface RuntimeProcessCheck {
+  state: RuntimeProcessState;
+  pid?: number;
+}
+
 /** Makes sure a runtime process will pick up queued tasks, as far as the machine config allows. */
 export function ensureRuntimeProcess(
   runtime: Runtime,
   options: AutoStartOptions = {},
-): { state: RuntimeProcessState; pid?: number } {
+): RuntimeProcessCheck {
   if (runtimeProcessAlive(runtime)) return { state: "already_running" };
   if (!runtime.config().mcp.autoStart) return { state: "not_running" };
   mkdirSync(runtime.home, { recursive: true });

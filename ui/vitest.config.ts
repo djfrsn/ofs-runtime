@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: ["src/test-setup.ts"],
     testTimeout: 15_000,
     // The floor of this package (docs/quality.md). Nothing here is pinned: new code meets it.
     coverage: {

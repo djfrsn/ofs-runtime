@@ -1,5 +1,9 @@
 import type { Command } from "commander";
-import type { CliCommand, CliIO } from "../context.js";
+import {
+  invocationRuntimeOptions,
+  type CliCommand,
+  type CliIO,
+} from "../context.js";
 import {
   computeAgreement,
   findScorer,
@@ -12,6 +16,7 @@ import {
   type MeasureDeps,
   type MeasureFactory,
   type ScoreResult,
+  type ScoreTaskOptions,
 } from "../../measure/index.js";
 import { runtimeMeasureDeps } from "../../runtime/measure.js";
 
@@ -64,7 +69,7 @@ async function withFactory(
     opened = await deps.openFactory(selector);
     await fn(opened);
   } catch (error) {
-    io.stderr(`${(error as Error).message}\n`);
+    io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
     setExitCode(1);
   } finally {
     await opened?.close();
@@ -122,20 +127,18 @@ export function createScoreCommand(
               async (f) => {
                 const driver = f.createDriver({ kind: "judge" });
                 try {
-                  const results = await scoreTask({
+                  const scoring: ScoreTaskOptions = {
                     factory: f.factory,
                     store: f.store,
                     taskId: task,
                     driver,
-                    ...(opts.scorer !== undefined
-                      ? { scorer: opts.scorer }
-                      : {}),
-                    ...(opts.ignoreSampling ? { ignoreSampling: true } : {}),
-                    ...(opts.force ? { force: true } : {}),
-                    ...(f.defaultHarnessType !== undefined
-                      ? { defaultHarnessType: f.defaultHarnessType }
-                      : {}),
-                  });
+                  };
+                  if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
+                  if (opts.ignoreSampling) scoring.ignoreSampling = true;
+                  if (opts.force) scoring.force = true;
+                  if (f.defaultHarnessType !== undefined)
+                    scoring.defaultHarnessType = f.defaultHarnessType;
+                  const results = await scoreTask(scoring);
                   if (opts.json)
                     io.stdout(`${JSON.stringify(results, null, 2)}\n`);
                   else if (results.length === 0)
@@ -201,13 +204,8 @@ export function createScoreCommand(
 /** The command as the CLI registers it: connected to the runtime assembly of this invocation. */
 export const scoreCommand: CliCommand = {
   register(program, context) {
-    const { env, cwd, runtime } = context.options;
     createScoreCommand(
-      runtimeMeasureDeps({
-        ...runtime,
-        ...(env ? { env } : {}),
-        ...(cwd ? { cwd } : {}),
-      }),
+      runtimeMeasureDeps(invocationRuntimeOptions(context.options)),
     ).register(program, context);
   },
 };

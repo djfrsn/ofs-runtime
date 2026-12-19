@@ -22,7 +22,7 @@ export const validateCommand: CliCommand = {
       try {
         options = sourceOptions(opts, cli.env ?? process.env);
       } catch (err) {
-        io.stderr(`${(err as Error).message}\n`);
+        io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
         setExitCode(2);
         return;
       }
