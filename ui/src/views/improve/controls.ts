@@ -1,9 +1,10 @@
 /**
  * The view's place in the address: `#/improve?factory=<id>&proposal=<id>`. Read from the route,
- * and written back with `history.replaceState`, which fires no `hashchange`: the view stays, only
- * the address follows (as the current page does), so a reload or a link opens the same place.
+ * and written back in place by the shell (`replaceAddress`): the view stays, only the address
+ * follows (as the current page does), so a reload or a link opens the same place.
  */
 import { useCallback, useEffect, useState } from "react";
+import { onAddressChange, replaceAddress } from "../../shell/routes.ts";
 
 export interface Controls {
   /** The factory asked for; empty for the first registered one. */
@@ -40,20 +41,13 @@ export function useControls(
     setControls(readControls(new URLSearchParams(queryText)));
   }, [queryText]);
   // The route is not told of an address this view wrote, so a link back to the route's own
-  // address would not change it: the address itself is read again on every hash change.
-  useEffect(() => {
-    const onHash = () => {
-      const hash = window.location.hash;
-      const cut = hash.indexOf("?");
-      setControls(
-        readControls(new URLSearchParams(cut < 0 ? "" : hash.slice(cut + 1))),
-      );
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  // address would not change it: the shell says when the address changes from outside.
+  useEffect(
+    () => onAddressChange((route) => setControls(readControls(route.query))),
+    [],
+  );
   const change = useCallback((next: Controls) => {
-    history.replaceState(null, "", addressOf(next));
+    replaceAddress("improve", addressOf(next));
     setControls(next);
   }, []);
   return [controls, change];

@@ -2,23 +2,25 @@
  * One proposal, opened (`proposal=<id>` in the address): the agent's summary, its facts (state,
  * pattern, where the change is, cost, when, who started it and the session it ran on), then why
  * it was refused, its changes, the diff, the bench commands and the dismiss command. It loads
- * on its own and follows the event feed, as the report above it does.
+ * on its own, once, when it is opened; the report above it follows the event feed.
  */
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import type {
   ImproveProposalResponse,
   ImproveWhereView,
 } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
+import { plural, stamp } from "../../format.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { Button } from "../../kit/button.tsx";
+import { Panel } from "../../kit/card.tsx";
 import { type KeyValue, KeyValueList } from "../../kit/key-value.tsx";
-import { plural } from "../../format.ts";
+import { SectionTitle, Verbatim } from "../../kit/text.tsx";
 import { Bench, Changes, Diff, Dismiss, Refusals } from "./proposal-blocks.tsx";
-import { CostText } from "./proposal-list.tsx";
+import { CostText, ProposalStateMark } from "./proposal-list.tsx";
 import { improveProposalSchema } from "./schema.ts";
-import { ProposalStateBadge } from "./state-badge.tsx";
-import { stamp } from "./words.ts";
+
+const PANEL_ID = "improve-proposal";
 
 function WhereValue(props: { readonly where: ImproveWhereView }) {
   const { where } = props;
@@ -52,7 +54,7 @@ function facts(data: ImproveProposalResponse): KeyValue[] {
     ? ", in an interactive terminal"
     : " — non-interactive";
   return [
-    { term: "State", value: <ProposalStateBadge state={row.state} /> },
+    { term: "State", value: <ProposalStateMark state={row.state} /> },
     {
       term: "Pattern",
       value: (
@@ -91,29 +93,36 @@ function Dismissed(props: { readonly data: ImproveProposalResponse }) {
   );
 }
 
+/** The proposal's heading, its id as it is in every theme, and the button that closes it. */
+function Head(props: { readonly id: string; readonly onClose: () => void }) {
+  return (
+    <div
+      data-slot="proposal-head"
+      className="flex flex-wrap items-center justify-between gap-sm [&>[data-slot=proposal-title]]:m-0"
+    >
+      <SectionTitle id="improve-proposal-title" slot="proposal-title">
+        <span>
+          Proposal{" "}
+          <Verbatim>
+            <span className="font-mono">{props.id}</span>
+          </Verbatim>
+        </span>
+      </SectionTitle>
+      <Button variant="quiet" onPress={props.onClose}>
+        Close
+      </Button>
+    </div>
+  );
+}
+
 function Detail(props: {
   readonly data: ImproveProposalResponse;
   readonly onClose: () => void;
 }) {
   const { data } = props;
-  const row = data.proposal;
   return (
     <>
-      <div
-        data-slot="proposal-head"
-        className="flex flex-wrap items-center justify-between gap-sm"
-      >
-        <h2
-          id="improve-proposal-title"
-          data-slot="proposal-title"
-          className="m-0 font-mono text-md"
-        >
-          Proposal {row.id}
-        </h2>
-        <Button variant="quiet" onPress={props.onClose}>
-          Close
-        </Button>
-      </div>
+      <Head id={data.proposal.id} onClose={props.onClose} />
       {data.summary === "" ? null : (
         <p data-slot="proposal-text" className="m-0 my-sm break-words">
           {data.summary}
@@ -146,24 +155,22 @@ export function ProposalDetail(props: {
   readonly focus: boolean;
   readonly onClose: () => void;
 }) {
+  // A proposal record does not change while it is read: it loads once, when it is opened.
   const resource = useResource(
     proposalPath(props.factory, props.id),
     improveProposalSchema,
+    { follow: false },
   );
-  const panel = useRef<HTMLElement>(null);
   const ready = resource.kind === "ready";
   useEffect(() => {
-    if (ready && props.focus) panel.current?.focus();
+    if (ready && props.focus) document.getElementById(PANEL_ID)?.focus();
   }, [ready, props.focus]);
   return (
-    <section
-      ref={panel}
-      id="improve-proposal"
+    <Panel
+      id={PANEL_ID}
       tabIndex={-1}
-      aria-labelledby="improve-proposal-title"
-      data-slot="proposal-detail"
+      labelledBy="improve-proposal-title"
       data-state={ready ? resource.data.proposal.state : undefined}
-      className="focus-ring mt-lg rounded-panel frame border-line-strong bg-surface p-panel shadow-elevated"
     >
       {resource.kind === "loading" ? (
         <p id="improve-proposal-title" className="m-0 text-muted">
@@ -172,14 +179,7 @@ export function ProposalDetail(props: {
       ) : null}
       {resource.kind === "failed" ? (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-sm">
-            <h2 id="improve-proposal-title" className="m-0 font-mono text-md">
-              Proposal {props.id}
-            </h2>
-            <Button variant="quiet" onPress={props.onClose}>
-              Close
-            </Button>
-          </div>
+          <Head id={props.id} onClose={props.onClose} />
           <ErrorBox
             title="The proposal could not be loaded"
             message={resource.message}
@@ -187,6 +187,6 @@ export function ProposalDetail(props: {
         </>
       ) : null}
       {ready ? <Detail data={resource.data} onClose={props.onClose} /> : null}
-    </section>
+    </Panel>
   );
 }
