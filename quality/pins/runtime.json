@@ -69,9 +69,6 @@
     "src/improve/signals.ts": {
       "type assertion": 4
     },
-    "src/load/ajv-errors.ts": {
-      "type assertion": 2
-    },
     "src/load/schemas.ts": {
       "type assertion": 2
     },
@@ -437,12 +434,6 @@
       "eslint(max-lines-per-function)": 1,
       "eslint(no-shadow)": 2,
       "unicorn(no-array-sort)": 1
-    },
-    "src/load/ajv-errors.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 2
     },
     "src/load/codes.ts": {
       "eslint(max-lines)": 1
