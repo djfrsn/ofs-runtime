@@ -505,6 +505,43 @@ function gateXofs(g: Gate): JsonObject {
   return xofs(g.ext);
 }
 
+/** How gate `h` after differs from gate `g` before, where that is refused (see `compareGates`). */
+function gateChanges(id: string, g: Gate, h: Gate): Refusal[] {
+  const out: Refusal[] = [];
+  if (h.when !== undefined && g.when === undefined)
+    out.push({
+      rule: "gate",
+      message: `makes gate ${id} conditional (adds when)`,
+    });
+  else if (h.when !== undefined && h.when !== g.when)
+    out.push({
+      rule: "gate",
+      message: `changes the condition (when) of gate ${id}`,
+    });
+  const gx = gateXofs(g);
+  const hx = gateXofs(h);
+  if (hx["openIf"] !== undefined && gx["openIf"] === undefined)
+    out.push({
+      rule: "gate",
+      message: `makes gate ${id} conditional (adds x-ofs.openIf)`,
+    });
+  else if (hx["openIf"] !== undefined && !same(hx["openIf"], gx["openIf"]))
+    out.push({
+      rule: "gate",
+      message: `changes the x-ofs.openIf command of gate ${id}`,
+    });
+  if (!same(gx["answers"] ?? null, hx["answers"] ?? null)) {
+    out.push({
+      rule: "gate",
+      message: `changes the allowed answers of gate ${id} (they must stay exactly ${gx["answers"] === undefined ? "free text" : JSON.stringify(gx["answers"])})`,
+    });
+  }
+  const otherKeys = (x: JsonObject) => omit(x, ["openIf", "answers"]);
+  if (!same(otherKeys(gx), otherKeys(hx)))
+    out.push({ rule: "gate", message: `changes x-ofs of gate ${id}` });
+  return out;
+}
+
 /**
  * Gates: every gate of a stage before is still there after. No `when` or `x-ofs.openIf` may be
  * added or changed (removing one makes the gate always open, which is allowed). The allowed
@@ -525,37 +562,7 @@ function compareGates(
         out.push({ rule: "gate", message: `removes gate ${id}` });
         continue;
       }
-      if (h.when !== undefined && g.when === undefined)
-        out.push({
-          rule: "gate",
-          message: `makes gate ${id} conditional (adds when)`,
-        });
-      else if (h.when !== undefined && h.when !== g.when)
-        out.push({
-          rule: "gate",
-          message: `changes the condition (when) of gate ${id}`,
-        });
-      const gx = gateXofs(g);
-      const hx = gateXofs(h);
-      if (hx["openIf"] !== undefined && gx["openIf"] === undefined)
-        out.push({
-          rule: "gate",
-          message: `makes gate ${id} conditional (adds x-ofs.openIf)`,
-        });
-      else if (hx["openIf"] !== undefined && !same(hx["openIf"], gx["openIf"]))
-        out.push({
-          rule: "gate",
-          message: `changes the x-ofs.openIf command of gate ${id}`,
-        });
-      if (!same(gx["answers"] ?? null, hx["answers"] ?? null)) {
-        out.push({
-          rule: "gate",
-          message: `changes the allowed answers of gate ${id} (they must stay exactly ${gx["answers"] === undefined ? "free text" : JSON.stringify(gx["answers"])})`,
-        });
-      }
-      const otherKeys = (x: JsonObject) => omit(x, ["openIf", "answers"]);
-      if (!same(otherKeys(gx), otherKeys(hx)))
-        out.push({ rule: "gate", message: `changes x-ofs of gate ${id}` });
+      out.push(...gateChanges(id, g, h));
     }
   }
   return out;
@@ -611,36 +618,9 @@ const ruleKey = (r: unknown) => canonical(r);
 /** The `rules` list of a permissions mapping; none when it is not a list. */
 const rules = (o: JsonObject) => (Array.isArray(o["rules"]) ? o["rules"] : []);
 
-/**
- * Permissions (`x-ofs.permissions`). Deny rules win over allow rules whatever their order, so a
- * change is no wider when: the mode is the same (absent = `extend`); every allow rule after was
- * an allow rule before (allow rules may only be removed); every deny rule before is still there
- * (deny rules may only be added); and the default does not become `allow`. An explicit
- * `default: allow` that is dropped is allowed (the machine's default is `allow` at most). Any
- * other change is refused: it cannot be shown to be no wider.
- */
-export function comparePermissions(
-  beforeRaw: unknown,
-  afterRaw: unknown,
-): Refusal[] {
+/** Keys of the permissions mapping other than `mode`, `default` and `rules`: any change is refused. */
+function extraPermissionKeys(b: JsonObject, a: JsonObject): Refusal[] {
   const out: Refusal[] = [];
-  const b = isObject(beforeRaw) ? beforeRaw : {};
-  const a = isObject(afterRaw) ? afterRaw : {};
-  if (beforeRaw !== undefined && !isObject(beforeRaw))
-    return [
-      {
-        rule: "permission",
-        message:
-          "x-ofs.permissions before the change is not a mapping; a proposal may not change it",
-      },
-    ];
-  if (afterRaw !== undefined && !isObject(afterRaw))
-    return [
-      {
-        rule: "permission",
-        message: "x-ofs.permissions after the change is not a mapping",
-      },
-    ];
   const extra = [...Object.keys(a), ...Object.keys(b)].filter(
     (k) => !["mode", "default", "rules"].includes(k),
   );
@@ -656,6 +636,12 @@ export function comparePermissions(
       message: `changes x-ofs.permissions.${extra[0] ?? ""}, which cannot be shown to be no wider`,
     });
   }
+  return out;
+}
+
+/** The mode may not change; the default may not become `allow`, unknown, or lose `deny`. */
+function modeAndDefault(b: JsonObject, a: JsonObject): Refusal[] {
+  const out: Refusal[] = [];
   if ((b["mode"] ?? "extend") !== (a["mode"] ?? "extend"))
     out.push({
       rule: "permission",
@@ -678,6 +664,12 @@ export function comparePermissions(
       rule: "permission",
       message: `sets an unknown permission default ${JSON.stringify(ad)}`,
     });
+  return out;
+}
+
+/** Allow rules may only be removed, deny rules only added. */
+function ruleChanges(b: JsonObject, a: JsonObject): Refusal[] {
+  const out: Refusal[] = [];
   const allowBefore = new Set(
     rules(b)
       .filter((r) => isObject(r) && r["action"] === "allow")
@@ -708,6 +700,42 @@ export function comparePermissions(
         message: `removes or changes a deny rule (${canonical(r)})`,
       });
   }
+  return out;
+}
+
+/**
+ * Permissions (`x-ofs.permissions`). Deny rules win over allow rules whatever their order, so a
+ * change is no wider when: the mode is the same (absent = `extend`); every allow rule after was
+ * an allow rule before (allow rules may only be removed); every deny rule before is still there
+ * (deny rules may only be added); and the default does not become `allow`. An explicit
+ * `default: allow` that is dropped is allowed (the machine's default is `allow` at most). Any
+ * other change is refused: it cannot be shown to be no wider.
+ */
+export function comparePermissions(
+  beforeRaw: unknown,
+  afterRaw: unknown,
+): Refusal[] {
+  const out: Refusal[] = [];
+  const b = isObject(beforeRaw) ? beforeRaw : {};
+  const a = isObject(afterRaw) ? afterRaw : {};
+  if (beforeRaw !== undefined && !isObject(beforeRaw))
+    return [
+      {
+        rule: "permission",
+        message:
+          "x-ofs.permissions before the change is not a mapping; a proposal may not change it",
+      },
+    ];
+  if (afterRaw !== undefined && !isObject(afterRaw))
+    return [
+      {
+        rule: "permission",
+        message: "x-ofs.permissions after the change is not a mapping",
+      },
+    ];
+  out.push(...extraPermissionKeys(b, a));
+  out.push(...modeAndDefault(b, a));
+  out.push(...ruleChanges(b, a));
   return out;
 }
 
