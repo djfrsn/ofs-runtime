@@ -180,7 +180,11 @@ function BarFigure(
   const { chart, labels, series, titleOf, title, tableNote, ...data } = props;
   const hatch = fragmentId(useId());
   return (
-    <figure {...data} data-slot="chart-figure" className="m-0 mb-sm">
+    <figure
+      {...data}
+      data-slot="chart-figure"
+      className="m-0 mb-sm w-full min-w-0"
+    >
       {series.length > 1 ? <Legend series={series} hatch={hatch} /> : null}
       <Svg
         width={chart.width}
@@ -265,7 +269,11 @@ export function PointChart(
   const labels = labelsOf(data);
   const kinds = series ?? [];
   return (
-    <figure {...rest} data-slot="chart-figure" className="m-0 mb-sm">
+    <figure
+      {...rest}
+      data-slot="chart-figure"
+      className="m-0 mb-sm w-full min-w-0"
+    >
       {kinds.length > 1 ? <Legend series={kinds} hatch="" points /> : null}
       <Svg
         width={chart.width}

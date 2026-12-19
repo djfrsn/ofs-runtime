@@ -48,11 +48,12 @@ test("a header may be a node and say how the column sorts; a column may hold the
       data-list="tasks"
       className="table-fixed"
       footer={<p>2 tasks</p>}
+      slot="bench-grid"
     />,
   );
   const table = screen.getByRole("table", { name: "Tasks by cost" });
   expect(table.getAttribute("data-list")).toBe("tasks");
-  expect(table.getAttribute("data-slot")).toBe("table");
+  expect(table.getAttribute("data-slot")).toBe("bench-grid");
   expect(table.className).toContain("table-fixed");
   expect(table.querySelector("caption")?.className).toBe("sr-only");
 

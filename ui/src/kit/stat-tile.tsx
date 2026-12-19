@@ -26,13 +26,15 @@ const GRID = {
 export function StatGrid(props: {
   readonly label?: string;
   readonly columns?: StatColumns;
+  /** The grid's slot (`stat-grid` by default). */
+  readonly slot?: string;
   readonly children: ReactNode;
 }) {
   const columns = props.columns ?? 3;
   return (
     <ul
       aria-label={props.label}
-      data-slot="stat-grid"
+      data-slot={props.slot ?? "stat-grid"}
       data-columns={columns}
       className={cx("m-0 grid list-none p-0", GRID[columns])}
     >

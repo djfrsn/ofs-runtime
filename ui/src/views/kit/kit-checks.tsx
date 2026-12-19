@@ -33,8 +33,10 @@ export function ThemeChecks() {
     <Group id="kit-checks" title="Cases a theme must get right">
       <Specimen name="Data in a title keeps its case: Verbatim, verbatim titles, mono badges">
         <SectionTitle id="kit-check-id" level={3}>
-          Task <Verbatim>t-2s5u97</Verbatim> and proposal{" "}
-          <Verbatim>p-8760b27c-1</Verbatim>
+          <span>
+            Task <Verbatim>t-2s5u97</Verbatim> and proposal{" "}
+            <Verbatim>p-8760b27c-1</Verbatim>
+          </span>
         </SectionTitle>
         <Badge tone="outline" mono>
           ofs answer g-1 yes

@@ -102,6 +102,8 @@ export function Table<Row>(
     readonly className?: string;
     /** Inside the frame, under the table. */
     readonly footer?: ReactNode;
+    /** The table element's slot (`table` by default), for a table of a kind of its own. */
+    readonly slot?: string;
   },
 ) {
   const {
@@ -114,6 +116,7 @@ export function Table<Row>(
     empty,
     className,
     footer,
+    slot,
     ...data
   } = props;
   return (
@@ -123,7 +126,7 @@ export function Table<Row>(
     >
       <table
         {...data}
-        data-slot="table"
+        data-slot={slot ?? "table"}
         className={cx("w-full border-collapse text-left", className ?? false)}
       >
         <caption

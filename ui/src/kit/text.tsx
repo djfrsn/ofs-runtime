@@ -20,7 +20,8 @@ export function VisuallyHidden(props: { readonly children: ReactNode }) {
  * Text from the data that no theme may transform: an id, a command, a path, a name. A theme that
  * sets headings or badges in capitals would turn `t-2s5u97` into `T-2S5U97`, which names nothing;
  * inside `Verbatim` the text keeps its case (`data-verbatim`, and a rule that outranks a theme's).
- * Use it for the data inside a title of words: `Task <Verbatim>{id}</Verbatim>`.
+ * Use it for the data inside a title of words: `Task <Verbatim>{id}</Verbatim>`. A section title
+ * lays its children out side by side, so keep the words and their verbatim parts in one span.
  */
 export function Verbatim(props: { readonly children: ReactNode }) {
   return (

@@ -4,7 +4,7 @@ import { StatGrid, StatTile } from "./stat-tile.tsx";
 
 test("a tile can carry a note, a sample, a definition and a link on its value with its own label", () => {
   render(
-    <StatGrid label="Rework" columns="fit">
+    <StatGrid label="Rework" columns="fit" slot="number-grid">
       <StatTile
         slot="number"
         data-number="rework"
@@ -22,6 +22,7 @@ test("a tile can carry a note, a sample, a definition and a link on its value wi
   );
   const grid = screen.getByRole("list", { name: "Rework" });
   expect(grid.getAttribute("data-columns")).toBe("fit");
+  expect(grid.getAttribute("data-slot")).toBe("number-grid");
   const tile = grid.querySelector('[data-number="rework"]');
   expect(tile?.getAttribute("data-slot")).toBe("number");
   const parts = [...(tile?.querySelectorAll("[data-slot]") ?? [])].map((el) =>
