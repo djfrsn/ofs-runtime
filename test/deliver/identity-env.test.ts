@@ -70,8 +70,16 @@ describe("the environment the git of a delivery runs with", () => {
     expect(forGit["GH_TOKEN"]).toBeUndefined();
     expect(forGit["GH_HOST"]).toBeUndefined();
     // Everything else of the cleaned environment is there, so the push keeps git's own
-    // credentials: `HOME` holds them, and `PATH` finds the credential helper.
-    expect(forGit["HOME"]).toBe("/home/person");
+    // credentials: `HOME` holds them, and `PATH` finds the credential helper. Compared with what
+    // the cleaned environment held, because which names it keeps depends on the platform (`HOME`
+    // is not one of them on Windows).
+    expect(forGit["HOME"]).toBe(env["HOME"]);
+    const dropped = new Set(["GH_TOKEN", "GH_HOST"]);
+    expect(Object.keys(forGit).toSorted()).toEqual(
+      Object.keys(env)
+        .filter((name) => !dropped.has(name.toUpperCase()))
+        .toSorted(),
+    );
     expect(forGit["PATH"]).toBe("/usr/bin");
     expect(forGit["GIT_TERMINAL_PROMPT"]).toBe("0");
   });
