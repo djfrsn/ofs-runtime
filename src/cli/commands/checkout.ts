@@ -2,8 +2,9 @@ import { resolve } from "node:path";
 import { mapCheckout } from "../../registry/registry.js";
 import type { CliCommand } from "../context.js";
 import { EXIT, reportError } from "../exit.js";
+import { json } from "../shared.js";
 
-/** `ofs checkout <owner/name> <dir>` */
+/** `ofs checkout <owner/name> <dir> [--json]` */
 export const checkoutCommand: CliCommand = {
   register(program, { io, setExitCode, options }) {
     program
@@ -16,15 +17,20 @@ export const checkoutCommand: CliCommand = {
         "owner/name, or forge:owner/name when the name exists on several forges",
       )
       .argument("<dir>", "a git work tree of that repository")
-      .action(async (key: string, dir: string) => {
+      .option("--json", "print the result as JSON")
+      .action(async (key: string, dir: string, opts: { json?: boolean }) => {
         try {
           const result = await mapCheckout(
             key,
             resolve(options.cwd ?? process.cwd(), dir),
-            options.env ?? process.env,
+            { env: options.env ?? process.env },
           );
-          io.stdout(`${result.key} -> ${result.path}\n`);
-          for (const w of result.warnings) io.stdout(`  warning: ${w}\n`);
+          if (opts.json) {
+            json(io, result);
+          } else {
+            io.stdout(`${result.key} -> ${result.path}\n`);
+            for (const w of result.warnings) io.stdout(`  warning: ${w}\n`);
+          }
           setExitCode(EXIT.ok);
         } catch (error) {
           setExitCode(reportError(io, error));

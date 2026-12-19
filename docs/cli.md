@@ -67,7 +67,7 @@ registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
 Removes a factory from the registry. Its tasks and state stay under
 `$OFS_HOME/factories/<id>`.
 
-### `ofs checkout <owner/name> <dir>`
+### `ofs checkout <owner/name> <dir> [--json]`
 
 Maps a repository to a local checkout. The directory must be a git work tree (its top level is
 recorded). Warns when no remote of the checkout is that repository. Use `forge:owner/name` when
@@ -78,13 +78,28 @@ $ ofs checkout example-org/web ~/src/web
 example-org/web -> /path/to/src/web
 ```
 
+A mapping that already points somewhere else is replaced, and when a registered factory declares
+that repository the command says so first, naming the factory, the old folder and the new one.
+The same folder given again says nothing. `ofs register --checkout owner/name=<dir>` does the
+same, except that it does not name the factory it is registering. `--json` prints
+`{ key, path, warnings }`, the warning among them (under `checkouts` for `ofs register --json`).
+
+```console
+$ ofs checkout example-org/web ~/src/web2
+example-org/web -> /path/to/src/web2
+  warning: example-org/web was mapped to /path/to/src/web, which the registered factory
+  web-factory (web-factory-3f9a1c2e) declares; it now points at /path/to/src/web2
+```
+
 ### `ofs list [--json]`
 
 Registered factories with their path, running and queued tasks, and open gates.
 
-### `ofs doctor [--json]`
+### `ofs doctor [--no-sessions] [--json]`
 
-Checks the Node version, that `git` runs, that each adapter's command is installed (a missing
+Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
+variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
+version, that `git` runs, that each adapter's command is installed (a missing
 adapter that no factory uses is a warning), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
 A factory's own diagnostics are printed under it, one line each: the warnings of a factory that
@@ -93,12 +108,36 @@ which names the workers that run on the factory's own adapter and model instead 
 mapping of this machine ([`review.md`](review.md)) — a factory that cannot run for another
 reason reports that mix too.
 
+Last comes the sign-in check, one `sign-in <adapter>` line per adapter that a registered
+factory's workers or this machine's role mapping would use. Each opens one session the way
+`ofs models` does — the agent's own program, no prompt, nothing spent — and reports either
+`signed in and usable (<n> models offered)` or the agent's own error, shortened to one line.
+Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
+does not stop the others; an adapter whose program was not found is left out, because the check
+above it already says so. `--no-sessions` skips the whole check, for a machine with no network.
+
 Under a heading of its own it then prints, by name and never by value, the variables a command
 the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
 tool that cannot find a variable it needs is one list away from the reason; pass more with
 `commands.env.pass` ([`config.md`](config.md)). `--json` carries the same names in `commandEnv`.
 
-It sends no prompt to any model. Exit 1 when a check fails.
+It sends no prompt to any model. Exit 1 when a check fails, which includes an adapter a
+registered factory needs that cannot open a session; an adapter no registered factory uses (one
+the machine's role mapping names) is a warning and leaves the exit code alone.
+
+```console
+$ ofs doctor
+ok    home: /path/to/.ofs (the default; set OFS_HOME to put it elsewhere)
+ok    node: v24.8.0
+ok    git: git version 2.51.0
+...
+ok    sign-in claude-code: signed in and usable (6 models offered)
+all checks passed
+```
+
+With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
+checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
+`--no-sessions`.
 
 ### `ofs models <adapter> [--json]`
 

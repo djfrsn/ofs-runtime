@@ -174,3 +174,88 @@ describe("buildAgentEnv", () => {
     expect(Object.keys(env)).toEqual(["OFS_AGENT_SESSION"]);
   });
 });
+
+/** A gateway's route and the token that authenticates against it: one credential (decision 228). */
+describe("buildAgentEnv: a route and its credential", () => {
+  const gateway = {
+    PATH: "/bin",
+    ANTHROPIC_BASE_URL: "https://gateway.invalid",
+    ANTHROPIC_AUTH_TOKEN: "bearer",
+  };
+
+  it("keeps or removes a gateway's base URL and its token together", () => {
+    // The default strip list removes the token, so the route it authenticates against goes too:
+    // the agent would otherwise reach the gateway with nothing to authenticate with.
+    const stripped = buildAgentEnv(gateway, {
+      strip: [...DEFAULT_BILLING_KEYS],
+    });
+    expect(stripped).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+    expect(stripped).not.toHaveProperty("ANTHROPIC_BASE_URL");
+    // `stripEnv: false` keeps both, so the gateway is used deliberately.
+    const kept = buildAgentEnv(gateway, { strip: [] });
+    expect(kept["ANTHROPIC_AUTH_TOKEN"]).toBe("bearer");
+    expect(kept["ANTHROPIC_BASE_URL"]).toBe("https://gateway.invalid");
+    // A base URL without a token is provider routing and stays.
+    const routing = buildAgentEnv(
+      { PATH: "/bin", ANTHROPIC_BASE_URL: "https://gateway.invalid" },
+      { strip: [...DEFAULT_BILLING_KEYS] },
+    );
+    expect(routing["ANTHROPIC_BASE_URL"]).toBe("https://gateway.invalid");
+  });
+
+  it("removes both halves whichever one the strip list names", () => {
+    // A strip list that names the route: the token it authenticates with goes too, so the
+    // agent does not keep a gateway credential for an endpoint it no longer talks to.
+    const byRoute = buildAgentEnv(gateway, { strip: ["ANTHROPIC_BASE_URL"] });
+    expect(byRoute).not.toHaveProperty("ANTHROPIC_BASE_URL");
+    expect(byRoute).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+    // Naming the route when the parent has none takes nothing apart: the token is untouched.
+    const noRoute = buildAgentEnv(
+      { PATH: "/bin", ANTHROPIC_AUTH_TOKEN: "bearer" },
+      { strip: ["ANTHROPIC_BASE_URL"] },
+    );
+    expect(noRoute["ANTHROPIC_AUTH_TOKEN"]).toBe("bearer");
+  });
+
+  it("lets the adapter's own env bring the gateway route back only with a token", () => {
+    // The adapter's `env` is applied after stripping, so a route it adds back would otherwise
+    // leave the child pointed at the gateway with the token gone.
+    const halfPair = buildAgentEnv(gateway, {
+      strip: [...DEFAULT_BILLING_KEYS],
+      extra: { ANTHROPIC_BASE_URL: "https://other-gateway.invalid" },
+    });
+    expect(halfPair).not.toHaveProperty("ANTHROPIC_BASE_URL");
+    expect(halfPair).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+    // Both halves in the adapter's `env`: that is a gateway configured on purpose.
+    const wholePair = buildAgentEnv(gateway, {
+      strip: [...DEFAULT_BILLING_KEYS],
+      extra: {
+        ANTHROPIC_BASE_URL: "https://other-gateway.invalid",
+        ANTHROPIC_AUTH_TOKEN: "other-bearer",
+      },
+    });
+    expect(wholePair["ANTHROPIC_BASE_URL"]).toBe(
+      "https://other-gateway.invalid",
+    );
+    expect(wholePair["ANTHROPIC_AUTH_TOKEN"]).toBe("other-bearer");
+    // A route in the adapter's `env` and no token anywhere is routing, and stays.
+    const routingOnly = buildAgentEnv(
+      { PATH: "/bin" },
+      {
+        strip: [...DEFAULT_BILLING_KEYS],
+        extra: { ANTHROPIC_BASE_URL: "https://other-gateway.invalid" },
+      },
+    );
+    expect(routingOnly["ANTHROPIC_BASE_URL"]).toBe(
+      "https://other-gateway.invalid",
+    );
+    // A token the adapter pins without a route is kept: it reaches the default endpoint, which
+    // is how an adapter bills a token of its own.
+    const credentialOnly = buildAgentEnv(gateway, {
+      strip: [...DEFAULT_BILLING_KEYS],
+      extra: { ANTHROPIC_AUTH_TOKEN: "other-bearer" },
+    });
+    expect(credentialOnly["ANTHROPIC_AUTH_TOKEN"]).toBe("other-bearer");
+    expect(credentialOnly).not.toHaveProperty("ANTHROPIC_BASE_URL");
+  });
+});

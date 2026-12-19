@@ -142,16 +142,64 @@ function checkoutRemoteWarning(
   return undefined;
 }
 
+/** The mapping a key has now, found as `mapCheckout` finds it (keys compare without case). */
+function currentCheckout(
+  config: MachineConfig,
+  keyText: string,
+): string | undefined {
+  const found = Object.entries(config.checkouts).find(
+    ([existing]) => existing.toLowerCase() === keyText.toLowerCase(),
+  );
+  return found?.[1];
+}
+
+/**
+ * The warning for a mapping that is being replaced: it names the registered factories that
+ * declare the repository, the folder it pointed at and the folder it points at now. Undefined
+ * when there was no mapping, when the folder is the same one again, or when no other registered
+ * factory declares that repository (`exceptFactoryPath` is the factory the command itself acts
+ * on, so `ofs register --checkout` does not warn about the factory being registered).
+ */
+async function replacedMappingWarning(
+  key: CheckoutKey,
+  next: string,
+  config: MachineConfig,
+  exceptFactoryPath: string | undefined,
+): Promise<string | undefined> {
+  const old = currentCheckout(config, formatCheckoutKey(key));
+  if (old === undefined || old === next) return undefined;
+  const users: string[] = [];
+  for (const f of config.factories) {
+    if (f.path === exceptFactoryPath) continue;
+    const repos = await declaredRepositories(f.path);
+    if (repos.some((r) => keyMatches(key, r)))
+      users.push(`${f.name} (${f.id})`);
+  }
+  if (users.length === 0) return undefined;
+  return `${formatCheckoutKey(key)} was mapped to ${old}, which the registered ${
+    users.length === 1 ? "factory" : "factories"
+  } ${users.toSorted().join(", ")} ${users.length === 1 ? "declares" : "declare"}; it now points at ${next}`;
+}
+
+/** What `mapCheckout` needs besides the key and the directory. */
+export interface MapCheckoutOptions {
+  env?: NodeJS.ProcessEnv;
+  /** The factory the command acts on: it is left out of the replaced-mapping warning. */
+  exceptFactoryPath?: string;
+}
+
 /**
  * Maps a repository to a local checkout. The directory must be a git work tree (its top level is
- * recorded). Warns when no remote of the checkout is that repository, and refuses a key without
- * forge that registered factories declare on several forges.
+ * recorded). Warns when no remote of the checkout is that repository, warns when it replaces the
+ * mapping of a repository another registered factory declares (and replaces it anyway), and
+ * refuses a key without forge that registered factories declare on several forges.
  */
 export async function mapCheckout(
   rawKey: string,
   dir: string,
-  env: NodeJS.ProcessEnv = process.env,
+  options: MapCheckoutOptions = {},
 ): Promise<CheckoutResult> {
+  const env = options.env ?? process.env;
   const key = parseCheckoutKey(rawKey);
   if (!key)
     throw new RegistryError(
@@ -171,6 +219,14 @@ export async function mapCheckout(
 
   const remoteWarning = checkoutRemoteWarning(key, await remotes(top));
   if (remoteWarning !== undefined) warnings.push(remoteWarning);
+
+  const replaced = await replacedMappingWarning(
+    key,
+    top,
+    config,
+    options.exceptFactoryPath,
+  );
+  if (replaced !== undefined) warnings.push(replaced);
 
   const keyText = formatCheckoutKey(key);
   updateConfig(env, (c) => {
@@ -266,8 +322,11 @@ export async function registerFactory(
   });
 
   const checkouts: CheckoutResult[] = [];
-  for (const [key, dir] of Object.entries(options.checkouts ?? {}))
-    checkouts.push(await mapCheckout(key, dir, env));
+  for (const [key, dir] of Object.entries(options.checkouts ?? {})) {
+    checkouts.push(
+      await mapCheckout(key, dir, { env, exceptFactoryPath: root }),
+    );
+  }
 
   const after = readConfig(env);
   const repositories = effective.repositories

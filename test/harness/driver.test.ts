@@ -263,18 +263,21 @@ describe("AcpAgentDriver environment", () => {
     expect(names).not.toContain("CLAUDECODE");
     expect(names).not.toContain("CLAUDE_CODE_ENTRYPOINT");
     expect(names).not.toContain("CLAUDE_CODE_SESSION_ID");
-    expect(names).toContain("ANTHROPIC_BASE_URL");
+    // The parent holds a gateway token, so the base URL it authenticates against goes with it.
+    expect(names).not.toContain("ANTHROPIC_BASE_URL");
     expect(names).toContain("CLAUDE_CODE_USE_BEDROCK");
     expect(names).toContain("OFS_AGENT_SESSION");
   });
 
-  it("keeps billing keys when the adapter opts out of stripping", async () => {
+  it("keeps billing keys and the gateway route when the adapter opts out of stripping", async () => {
     const driver = makeDriver(mockAdapter(state.dir, { stripEnv: [] }));
     const names = envNamesSchema.parse(
       JSON.parse((await driver.runTurn(turn(work.dir, "@env"))).text),
     );
     expect(names).toContain("ANTHROPIC_API_KEY");
     expect(names).toContain("OPENAI_API_KEY");
+    expect(names).toContain("ANTHROPIC_AUTH_TOKEN");
+    expect(names).toContain("ANTHROPIC_BASE_URL");
     expect(names).not.toContain("CLAUDECODE");
     expect(names).toContain("OFS_AGENT_SESSION");
   });

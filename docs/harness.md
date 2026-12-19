@@ -140,8 +140,17 @@ The agent's environment is the parent's environment minus:
   `CLAUDE_CODE_MESSAGING_SOCKET`, `CLAUDE_CODE_MESSAGING_TOKEN`, `CLAUDE_PID`.
 
 Provider routing is kept (`ANTHROPIC_BASE_URL`, `CLAUDE_CODE_USE_BEDROCK`,
-`CLAUDE_CODE_USE_VERTEX`, `AWS_*`, `CLAUDE_CONFIG_DIR`, ...). `OFS_AGENT_SESSION=1` is set in
-every agent process so runtime commands can tell an agent runs them.
+`CLAUDE_CODE_USE_VERTEX`, `AWS_*`, `CLAUDE_CONFIG_DIR`, ...), with one exception: a gateway's
+`ANTHROPIC_BASE_URL` and the `ANTHROPIC_AUTH_TOKEN` that authenticates against it are one
+credential, so `stripEnv` governs the two as one (decision 228). When it names **either** half
+and the parent holds that half, both halves go — a list of `[ANTHROPIC_AUTH_TOKEN]` and one of
+`[ANTHROPIC_BASE_URL]` have the same result. A pair the parent does not hold is untouched, so a
+base URL without a token is routing and stays. After the adapter's `env` has been applied, a
+pair that was taken apart is checked once more on the environment the child really gets: a
+route that `env` brought back without its credential is dropped, while a credential without a
+route is kept, because it reaches the provider's default endpoint.
+`OFS_AGENT_SESSION=1` is set in every agent process so runtime commands can tell an agent runs
+them.
 
 How the marker list was found: on a machine where the runtime itself ran inside a Claude
 Code session, the Claude adapter answered `session/new` and a prompt both with the full
@@ -153,6 +162,31 @@ ids and messaging socket, the entrypoint and SDK identity, which the Agent SDK o
 when they are absent). Other host settings variables (for example `CLAUDE_CODE_SIMPLE`,
 `CLAUDE_EFFORT`) pass through unchanged; their effect on the child was not tested. The runtime never signs in, never stores a credential and never prints
 environment values.
+
+## Signing in
+
+The runtime signs nobody in: it starts the agent's own program, which uses whatever sign-in that
+agent has here. `ofs doctor` opens one session per adapter, with no prompt, and says per adapter
+whether the agent is signed in (see [`cli.md`](cli.md)). One entry per case, with the exact
+config and whether it was ever run with a real credential:
+
+| Case | Config | Run with a real credential |
+| --- | --- | --- |
+| **The agent's own sign-in on this machine.** Sign in to the agent as you normally do (`claude`, `codex`, `opencode`). | Nothing. The default `stripEnv` removes only billing keys, and the agent's own stored login is a file, not an environment variable. | **Yes**, Claude Code on macOS: every real run of this repository. Codex and OpenCode: their own logins, see the README's adapter table. |
+| **A subscription token in the environment**: `claude setup-token`, exported as `CLAUDE_CODE_OAUTH_TOKEN`. | Nothing. `CLAUDE_CODE_OAUTH_TOKEN` is in no `stripEnv` list and reaches the agent unchanged. | **Not run.** A deterministic test checks that the variable reaches the agent while `ANTHROPIC_API_KEY` does not. |
+| **An API key in the environment** (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`), for example an employer credential. | `adapters.<type>.stripEnv: false` in `$OFS_HOME/config.yaml`. This changes one thing: nothing is removed from the agent's environment any more, so **every** turn of that adapter bills the key instead of a subscription, and a key left in your shell is used without a further word. Name the variables instead of `false` to keep one and drop the rest (`stripEnv: [OPENAI_API_KEY]`). | **Not run.** |
+| **A gateway**: `ANTHROPIC_BASE_URL` with `ANTHROPIC_AUTH_TOKEN`. | `adapters.claude-code.stripEnv: false`. The two are one credential and travel together (above): with the default list both are removed and the agent falls back to the machine's own sign-in; with `false` both are kept and the gateway is used; a list naming either half removes both. Setting only the base URL under `adapters.<type>.env` does not route the agent there while its token is being stripped: half a pair is dropped again. | **Not run.** |
+
+```yaml
+# $OFS_HOME/config.yaml: bill an API key, or use a gateway, with the Claude adapter
+adapters:
+  claude-code:
+    stripEnv: false
+```
+
+A machine with none of these: the agent's program is installed but nobody is signed in. Then
+`ofs doctor` reports that adapter's own error before any turn is paid for, and a run fails with
+`auth-required` (below).
 
 ## Sessions
 
