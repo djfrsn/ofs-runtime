@@ -81,15 +81,6 @@
     "src/load/yaml.ts": {
       "type assertion": 1
     },
-    "src/mcp/records.ts": {
-      "type assertion": 1
-    },
-    "src/mcp/server.ts": {
-      "type assertion": 2
-    },
-    "src/mcp/tools.ts": {
-      "type assertion": 1
-    },
     "src/measure/agreement.ts": {
       "type assertion": 3
     },
@@ -270,9 +261,6 @@
     },
     "src/cli/commands/validate.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/program.ts": {
-      "anti-slop(no-runtime-typeof)": 2
     },
     "src/cli/shared.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
@@ -494,27 +482,11 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
-    "src/mcp/autostart.ts": {
-      "anti-slop(no-known-value-widening)": 2
-    },
     "src/mcp/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/mcp/server.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "unicorn(prefer-add-event-listener)": 1
-    },
-    "src/mcp/tools.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 11,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-unknown-returns)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/agreement.ts": {
       "anti-slop(no-known-value-widening)": 1,

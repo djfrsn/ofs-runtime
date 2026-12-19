@@ -7,9 +7,11 @@
  * Over stdio, stdout carries protocol messages only; logs go to stderr.
  */
 import { readFileSync } from "node:fs";
+import type { Readable, Writable } from "node:stream";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import type { Runtime } from "../runtime/runtime.js";
 import type { AutoStartOptions } from "./autostart.js";
 import { errorText, isExpectedError } from "./errors.js";
@@ -23,6 +25,7 @@ import {
   schemas,
   startTaskTool,
   type ToolContext,
+  type ToolResult,
 } from "./tools.js";
 
 export const SERVER_NAME = "ofs";
@@ -66,7 +69,7 @@ export interface McpServerOptions {
   log?: (line: string) => void;
 }
 
-function ok(value: unknown): CallToolResult {
+function ok(value: ToolResult): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(value) }] };
 }
 
@@ -86,7 +89,7 @@ export function createMcpServer(options: McpServerOptions): McpServer {
 
   const call = async (
     name: ToolName,
-    fn: () => unknown,
+    fn: () => ToolResult | Promise<ToolResult>,
   ): Promise<CallToolResult> => {
     try {
       return ok(await fn());
@@ -169,38 +172,38 @@ export function createMcpServer(options: McpServerOptions): McpServer {
   return server;
 }
 
+/** The part of `package.json` the server reads. */
+const PackageVersion = z.object({ version: z.string() });
+
 /** This package's version (`package.json` two folders up, in the source tree and in the built package). */
 function packageVersion(): string {
   try {
-    const pkg: unknown = JSON.parse(
-      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    const pkg = PackageVersion.safeParse(
+      JSON.parse(
+        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+      ),
     );
-    if (
-      typeof pkg === "object" &&
-      pkg !== null &&
-      "version" in pkg &&
-      typeof pkg.version === "string"
-    )
-      return pkg.version;
+    if (pkg.success) return pkg.data.version;
   } catch {
     // fall through
   }
   return "0.0.0";
 }
 
+/** The server's options, and the streams to serve on (the process's own by default). */
+interface StdioServerOptions extends McpServerOptions {
+  stdin?: Readable;
+  stdout?: Writable;
+}
+
 /**
  * Serves over stdio until the client closes stdin (or the transport closes). Resolves when the
  * server has closed.
  */
-export async function serveStdio(
-  options: McpServerOptions & {
-    stdin?: NodeJS.ReadableStream;
-    stdout?: NodeJS.WritableStream;
-  },
-): Promise<void> {
+export async function serveStdio(options: StdioServerOptions): Promise<void> {
   const server = createMcpServer(options);
-  const stdin = (options.stdin ?? process.stdin) as NodeJS.ReadStream;
-  const stdout = (options.stdout ?? process.stdout) as NodeJS.WriteStream;
+  const stdin = options.stdin ?? process.stdin;
+  const stdout = options.stdout ?? process.stdout;
   const transport = new StdioServerTransport(stdin, stdout);
   const closed = new Promise<void>((resolve) => {
     server.server.onclose = () => resolve();

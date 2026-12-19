@@ -119,35 +119,66 @@ export function statusMeaning(status: TaskSummary["status"]): string {
   }
 }
 
-export function agentTaskDetail(task: TaskDetail): Record<string, unknown> {
-  const outputs: Record<string, { visit: number; outputs: Json }> = {};
+/** An answered gate of a task: which one, the answer chosen and who answered. */
+interface AnsweredGate {
+  gateId: string;
+  stage: string;
+  gate: string;
+  choice?: string;
+  answeredBy?: string;
+}
+
+/** A task, what its status means, where it is and the gate it waits at. */
+interface AgentTaskState extends AgentTask {
+  meaning: string;
+  position: TaskDetail["position"];
+  openGate: AgentGate | null;
+  moreOpenGates?: AgentGate[];
+}
+
+/** A task's state with its answered gates, accepted outputs, visits, result and cost. */
+interface AgentTaskProgress extends AgentTaskState {
+  answeredGates: AnsweredGate[];
+  outputs: TaskDetail["outputs"];
+  visits: TaskDetail["visits"];
+  result?: Json;
+  costUsd?: number;
+}
+
+/** What `get_task` returns. */
+export interface AgentTaskDetail extends AgentTaskProgress {
+  workspace: string;
+}
+
+function answeredGate(g: GateSummary): AnsweredGate {
+  const out: AnsweredGate = { gateId: g.id, stage: g.stage, gate: g.gate };
+  if (g.choice !== undefined) out.choice = g.choice;
+  if (g.answeredBy !== undefined) out.answeredBy = g.answeredBy;
+  return out;
+}
+
+export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
+  const outputs: TaskDetail["outputs"] = {};
   for (const [stage, o] of Object.entries(task.outputs))
     outputs[stage] = { visit: o.visit, outputs: bounded(o.outputs) };
   const answered = task.gates
     .filter((g) => g.status === "answered")
-    .map((g) => ({
-      gateId: g.id,
-      stage: g.stage,
-      gate: g.gate,
-      ...(g.choice !== undefined ? { choice: g.choice } : {}),
-      ...(g.answeredBy !== undefined ? { answeredBy: g.answeredBy } : {}),
-    }));
-  return {
+    .map(answeredGate);
+  const [firstOpen, ...moreOpen] = task.openGates;
+  const state: AgentTaskState = {
     ...agentTask(task, 2000),
     meaning: statusMeaning(task.status),
     position: task.position,
-    openGate:
-      task.openGates.length > 0
-        ? agentGate(task.openGates[0] as GateSummary)
-        : null,
-    ...(task.openGates.length > 1
-      ? { moreOpenGates: task.openGates.slice(1).map(agentGate) }
-      : {}),
+    openGate: firstOpen ? agentGate(firstOpen) : null,
+  };
+  if (moreOpen.length > 0) state.moreOpenGates = moreOpen.map(agentGate);
+  const progress: AgentTaskProgress = {
+    ...state,
     answeredGates: answered,
     outputs,
     visits: task.visits,
-    ...(task.result !== undefined ? { result: bounded(task.result) } : {}),
-    ...(task.costUsd !== undefined ? { costUsd: task.costUsd } : {}),
-    workspace: task.workspace,
   };
+  if (task.result !== undefined) progress.result = bounded(task.result);
+  if (task.costUsd !== undefined) progress.costUsd = task.costUsd;
+  return { ...progress, workspace: task.workspace };
 }
