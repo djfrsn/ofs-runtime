@@ -112,7 +112,10 @@ function Drawing(props: { readonly run: BenchRunView }) {
               x={point.x + POINT_R + 4}
               y={point.y + 4}
               textAnchor="start"
-              className="fill-ink-2 font-sans text-xs"
+              paintOrder="stroke"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              className="fill-ink-2 stroke-surface font-sans text-xs"
             >
               {point.configuration}
             </text>
