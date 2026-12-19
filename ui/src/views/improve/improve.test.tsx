@@ -300,6 +300,10 @@ test("only an event of the factory the report is of reloads it", async () => {
     [DOCS, json(report())],
   ]);
   await screen.findByText("Candidates");
+  // The report is in; let the view take its factory's id as the filter before an event comes.
+  await act(async () => {
+    await Promise.resolve();
+  });
   answers.set(DOCS, json(report({ signals: 9 })));
   await act(async () => {
     source.connection().onAppend(event("f-1"));
