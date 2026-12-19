@@ -1,20 +1,16 @@
 /**
  * The inbox's response (`GET /api/inbox?answered=&offset=`), parsed where it enters the page.
- * Declared as the server's own type, so the compiler fails here when the two drift apart.
+ * Composed of the page's shared schemas and declared as the server's own type, so the compiler
+ * fails here when the two drift apart.
  */
 import { z } from "zod";
 import type {
   AnsweredGateView,
   CommitView,
-  FactoryRefView,
   InboxGateView,
   InboxResponse,
 } from "../../../../src/ui/web/api-types.ts";
-
-const factoryRef: z.ZodType<FactoryRefView> = z.object({
-  id: z.string(),
-  name: z.string(),
-});
+import { gateSchema } from "../../data/schemas.ts";
 
 const commit: z.ZodType<CommitView> = z.object({
   repository: z.string(),
@@ -26,20 +22,8 @@ const commit: z.ZodType<CommitView> = z.object({
   pathCount: z.number(),
 });
 
-const openGate: z.ZodType<InboxGateView> = z.object({
-  factory: factoryRef,
-  id: z.string(),
-  taskId: z.string(),
-  taskTitle: z.string(),
-  stage: z.string(),
-  gate: z.string(),
-  question: z.string(),
-  presented: z.string(),
-  expectedOutputs: z.string(),
-  answers: z.array(z.string()).exactOptional(),
-  mode: z.enum(["requested", "completion"]),
-  openedAt: z.string(),
-  answerCommands: z.array(z.string()),
+/** An open gate with what a person reads before answering it. */
+const openGate: z.ZodType<InboxGateView> = gateSchema.extend({
   request: z.string(),
   outputs: z.object({ visit: z.number(), outputs: z.unknown() }).nullable(),
   commits: z.array(commit),
@@ -49,24 +33,17 @@ const openGate: z.ZodType<InboxGateView> = z.object({
   ]),
 });
 
-const answeredGate: z.ZodType<AnsweredGateView> = z.object({
-  factory: factoryRef,
-  id: z.string(),
-  taskId: z.string(),
-  taskTitle: z.string(),
-  stage: z.string(),
-  gate: z.string(),
-  question: z.string(),
-  answers: z.array(z.string()).exactOptional(),
-  expectedOutputs: z.string(),
-  openedAt: z.string(),
-  answeredAt: z.string().exactOptional(),
-  choice: z.string().exactOptional(),
-  text: z.string().exactOptional(),
-  by: z.string().exactOptional(),
-  channel: z.string().exactOptional(),
-  interactive: z.boolean().exactOptional(),
-});
+/** An answered gate: a gate without its commands and what it presented, with its answer. */
+const answeredGate: z.ZodType<AnsweredGateView> = gateSchema
+  .omit({ presented: true, mode: true, answerCommands: true })
+  .extend({
+    answeredAt: z.string().exactOptional(),
+    choice: z.string().exactOptional(),
+    text: z.string().exactOptional(),
+    by: z.string().exactOptional(),
+    channel: z.string().exactOptional(),
+    interactive: z.boolean().exactOptional(),
+  });
 
 export const inboxSchema: z.ZodType<InboxResponse> = z.object({
   now: z.string(),
