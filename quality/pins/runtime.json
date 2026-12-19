@@ -234,10 +234,5 @@
     "src/runtime/runtime.ts": {
       "eslint(max-params)": 1
     }
-  },
-  "unused": {
-    "src/improve/signals.ts": {
-      "export": 2
-    }
   }
 }

@@ -9,15 +9,9 @@
  * by the same rule from the same code (decision 190). They are re-exported here because
  * `src/improve` is where the report reads them.
  */
-import {
-  commandClass,
-  firstCommandWords,
-  scrubPaths,
-  toolLocation,
-  toolName,
-} from "../model/commands.js";
+import { commandClass, scrubPaths, toolLocation } from "../model/commands.js";
 
-export { commandClass, firstCommandWords, scrubPaths, toolLocation, toolName };
+export { commandClass, scrubPaths, toolLocation };
 export { cut, reasonClass } from "./excerpts.js";
 export { extractSignals } from "./extract.js";
 

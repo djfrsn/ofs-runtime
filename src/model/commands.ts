@@ -98,7 +98,7 @@ function doubleQuoted(line: string, open: number): QuotedText {
 }
 
 /** The words of the first simple command of a shell line (quotes removed; up to `|`, `&`, `;`, a newline or `(`). */
-export function firstCommandWords(line: string): string[] {
+function firstCommandWords(line: string): string[] {
   const words: string[] = [];
   let word = "";
   let has = false;
@@ -196,10 +196,7 @@ export function commandClass(command: string): string {
 }
 
 /** The tool a call used: the first word of its title when that is a name, else the ACP kind. */
-export function toolName(
-  title: string | undefined,
-  kind: string | undefined,
-): string {
+function toolName(title: string | undefined, kind: string | undefined): string {
   const first = title?.trim().split(/\s+/)[0];
   if (first !== undefined && /^[A-Za-z][A-Za-z0-9_]*$/.test(first))
     return first;
