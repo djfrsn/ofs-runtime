@@ -9,7 +9,7 @@ import { setup, type Setup, type Watched } from "../helpers.js";
 export async function setupApp(
   options: { themeFile?: string } = {},
 ): Promise<Setup> {
-  return setup({ page: "app", ...options });
+  return setup(options);
 }
 
 /** Opens a hash route on a strict page and waits until text of the view is on the page. */
