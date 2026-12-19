@@ -306,13 +306,18 @@ export function parsePrompt(text: string): ParsedPrompt {
 export type ParamValue = string | { text: string };
 
 export class ParamError extends Error {
+  readonly code: "extends/unknown-parameter" | "extends/unsupported-value";
+  /** The parameter name the error is about. */
+  readonly param: string;
+
   constructor(
-    readonly code: "extends/unknown-parameter" | "extends/unsupported-value",
+    code: "extends/unknown-parameter" | "extends/unsupported-value",
     message: string,
-    /** The parameter name the error is about. */
-    readonly param: string,
+    param: string,
   ) {
     super(message);
+    this.code = code;
+    this.param = param;
   }
 }
 

@@ -115,14 +115,15 @@ function runGit(
 }
 
 export class GitSource implements ComponentSource {
+  private readonly spec: GitSourceSpec;
+  private readonly options: GitOptions;
   readonly warnings: string[] = [];
   readonly description: string;
   private registry: RegistrySource | undefined;
 
-  constructor(
-    private readonly spec: GitSourceSpec,
-    private readonly options: GitOptions,
-  ) {
+  constructor(spec: GitSourceSpec, options: GitOptions) {
+    this.spec = spec;
+    this.options = options;
     this.description = describeGit(spec);
     for (const value of [spec.git, spec.ref ?? ""]) {
       if (value.startsWith("-"))

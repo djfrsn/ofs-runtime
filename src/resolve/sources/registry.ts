@@ -76,6 +76,10 @@ function insideComponent(rel: string): string | undefined {
 }
 
 export class RegistrySource implements ComponentSource {
+  /** Absolute path of the registry directory. */
+  private readonly root: string;
+  /** How the source is shown (never a machine-local absolute path). */
+  readonly description: string;
   readonly warnings: string[] = [];
   private readonly cache = new Map<string, ComponentVersion[]>();
 
@@ -83,10 +87,10 @@ export class RegistrySource implements ComponentSource {
    * @param root absolute path of the registry directory
    * @param description how the source is shown (never a machine-local absolute path)
    */
-  constructor(
-    private readonly root: string,
-    readonly description: string,
-  ) {}
+  constructor(root: string, description: string) {
+    this.root = root;
+    this.description = description;
+  }
 
   private read(rel: string): string {
     const diagnostics: Diagnostic[] = [];

@@ -207,7 +207,11 @@ function withoutImportKeys(stage: JsonObject): JsonObject {
 }
 
 export class BlueprintExpander {
-  constructor(private readonly ctx: ExpandContext) {}
+  private readonly ctx: ExpandContext;
+
+  constructor(ctx: ExpandContext) {
+    this.ctx = ctx;
+  }
 
   /**
    * Expands an inline or extending factory blueprint into a fully inline raw root scope.

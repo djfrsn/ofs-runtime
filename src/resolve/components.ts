@@ -62,12 +62,15 @@ export function parseComponentPrompt(
 }
 
 export class ComponentResolver {
+  readonly sources: readonly ComponentSource[];
   private readonly byRef = new Map<string, Resolved>();
   private readonly workers = new Map<string, SharedWorkerDef>();
   private readonly blueprints = new Map<string, SharedBlueprintDef>();
   private readonly recorded = new Map<string, ResolvedComponent>();
 
-  constructor(readonly sources: readonly ComponentSource[]) {}
+  constructor(sources: readonly ComponentSource[]) {
+    this.sources = sources;
+  }
 
   resolve(raw: string, kind: ComponentKind): Resolved {
     const key = `${kind}:${raw}`;

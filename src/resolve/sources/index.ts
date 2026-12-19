@@ -43,11 +43,14 @@ export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
 
 /** A source that could not be configured; it fails when consulted (never a silent skip). */
 class FailedSource implements ComponentSource {
+  readonly description: string;
+  private readonly error: ResolveError;
   readonly warnings: string[] = [];
-  constructor(
-    readonly description: string,
-    private readonly error: ResolveError,
-  ) {}
+
+  constructor(description: string, error: ResolveError) {
+    this.description = description;
+    this.error = error;
+  }
   listVersions(): ComponentVersion[] {
     throw this.error;
   }

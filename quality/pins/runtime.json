@@ -1027,27 +1027,6 @@
     "src/registry/worktrees.ts": {
       "TS1294": 1
     },
-    "src/resolve/components.ts": {
-      "TS1294": 1
-    },
-    "src/resolve/errors.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/expand.ts": {
-      "TS1294": 1
-    },
-    "src/resolve/params.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/sources/git.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/sources/registry.ts": {
-      "TS1294": 2
-    },
     "src/review/evidence.ts": {
       "TS4111": 8
     },
