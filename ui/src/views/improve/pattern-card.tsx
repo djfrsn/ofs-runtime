@@ -76,7 +76,7 @@ function Members(props: {
   return (
     <ul
       data-slot="pattern-members"
-      className="m-0 mt-xs pl-lg text-sm text-ink-2"
+      className="m-0 mt-xs list-disc pl-lg text-sm text-ink-2"
     >
       {props.top.map((member) => (
         <li key={member.id} className="my-3xs break-words">

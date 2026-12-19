@@ -5,7 +5,7 @@
  */
 import { cx } from "../../kit/cx.ts";
 
-export type DiffLineKind = "add" | "remove" | "file" | "hunk" | "context";
+type DiffLineKind = "add" | "remove" | "file" | "hunk" | "context";
 
 export interface DiffLine {
   /** The line's place in the diff, as its key: two lines may hold the same text. */
