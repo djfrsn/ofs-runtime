@@ -171,7 +171,9 @@ describe("ofs doctor", () => {
     const opts = { home, driverFactory: drivers.factory };
     expect((await cli(["register", factory], opts)).code).toBe(0);
 
-    const unmapped = await cli(["doctor"], opts);
+    // `--no-sessions`: the sign-in check would start the real Claude adapter, which these
+    // tests never do. It has its own tests, on the mock agent (doctor.test.ts).
+    const unmapped = await cli(["doctor", "--no-sessions"], opts);
     expect(unmapped.code).toBe(1);
     expect(unmapped.out).toMatch(/^ok {4}node: v\d+/m);
     expect(unmapped.out).toMatch(/^ok {4}git: git version/m);
@@ -198,7 +200,7 @@ describe("ofs doctor", () => {
       "git@github.com:acme-test/doc.git",
     );
     expect((await cli(["checkout", "acme-test/doc", repo], opts)).code).toBe(0);
-    const mapped = await cli(["doctor", "--json"], opts);
+    const mapped = await cli(["doctor", "--no-sessions", "--json"], opts);
     const report = parseJson(
       z.looseObject({
         ok: z.boolean(),

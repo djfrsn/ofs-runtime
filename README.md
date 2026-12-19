@@ -48,11 +48,16 @@ git clone https://github.com/djfrsn/ofs-runtime.git
 cd ofs-runtime
 npm install        # also builds dist/
 npm link           # puts `ofs` on your PATH
-ofs doctor         # checks Node, git, the adapters and your registered factories
+ofs doctor         # checks Node, git, the adapters, their sign-in and your registered factories
 ```
 
 To try it without `npm link`, run `node dist/cli/main.js` in place of `ofs`, or
 `npx github:djfrsn/ofs-runtime <command>` from any folder. The package is not on npm.
+
+Everything the runtime writes — the machine config, each factory's state and event log, and the
+task worktrees — is under `$OFS_HOME`, which defaults to `~/.ofs`; set `OFS_HOME` to put it
+somewhere else, and `ofs doctor` prints the folder in use as its first line. See
+[Everything under `$OFS_HOME`](docs/config.md#everything-under-ofs_home).
 
 ## Quickstart (5 minutes)
 
@@ -135,7 +140,7 @@ program, which uses the sign-in that agent already has on this machine.
 - **`ANTHROPIC_API_KEY` is removed from the agent's environment by default**, together with
   `ANTHROPIC_AUTH_TOKEN` (and `OPENAI_API_KEY` for Codex). A key in your shell would otherwise
   bill API credit instead of your subscription without telling you.
-- **If you do want to bill an API key**, say so in `~/.ofs/config.yaml`:
+- **If you do want to bill an API key** (or to use a gateway), say so in `~/.ofs/config.yaml`:
 
   ```yaml
   adapters:
@@ -143,9 +148,15 @@ program, which uses the sign-in that agent already has on this machine.
       stripEnv: false
   ```
 
-- Provider routing (`ANTHROPIC_BASE_URL`, Bedrock and Vertex variables, `AWS_*`) is kept.
+- Provider routing (`ANTHROPIC_BASE_URL`, Bedrock and Vertex variables, `AWS_*`) is kept, except
+  that a gateway's `ANTHROPIC_BASE_URL` and the `ANTHROPIC_AUTH_TOKEN` that authenticates against
+  it are kept or removed together: `stripEnv: false` keeps both, the default removes both.
+- **`ofs doctor` checks the sign-in before any turn is paid for**: it opens one session per
+  adapter, sends no prompt, and reports the agent's own error when nobody is signed in.
 
-Details: [`docs/harness.md`](docs/harness.md), [`docs/config.md`](docs/config.md).
+One entry per sign-in case, with the exact config and whether it was ever run with a real
+credential: [Signing in](docs/harness.md#signing-in). Also
+[`docs/config.md`](docs/config.md).
 
 ## Agents
 

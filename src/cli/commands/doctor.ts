@@ -1,6 +1,13 @@
 import { existsSync } from "node:fs";
 import { commandEnvNames } from "../../exec/command-env.js";
-import { locateAdapter, resolveAdapters } from "../../harness/adapters.js";
+import {
+  locateAdapter,
+  resolveAdapters,
+  type AdapterConfig,
+} from "../../harness/adapters.js";
+import { describeError } from "../../harness/errors.js";
+import { listAdapterModels } from "../../harness/models.js";
+import { roleAdapters } from "../../review/roles.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
@@ -19,6 +26,25 @@ interface DoctorCheck {
   detail: string;
 }
 
+/** Where this machine's state lives and how that was chosen. */
+interface HomeFacts {
+  path: string;
+  from: "OFS_HOME" | "default";
+}
+
+/** One adapter's sign-in check: a session opened with no prompt, or the agent's own error. */
+interface SessionCheck {
+  adapter: string;
+  /** The agent opened a session here. */
+  ok: boolean;
+  /** Models it offers for a new session. Absent when no session opened. */
+  models?: number;
+  /** The agent's own error, shortened. Absent when a session opened. */
+  error?: string;
+  /** A registered factory's workers would use this adapter; otherwise a failure is a warning. */
+  used: boolean;
+}
+
 /** Records the result of one check. */
 type AddCheck = (
   status: DoctorCheck["status"],
@@ -31,6 +57,20 @@ type FactoryEntry = MachineConfig["factories"][number];
 type PreparedFactory = Awaited<ReturnType<Runtime["prepare"]>>;
 
 const MIN_NODE_MAJOR = 24;
+
+/** Characters of an agent's own error text a check line keeps. */
+const MAX_AGENT_ERROR = 240;
+
+/** The folder this machine's state is in, and whether `OFS_HOME` chose it. The first line printed. */
+function checkHome(runtime: Runtime, add: AddCheck): HomeFacts {
+  const set = (runtime.env["OFS_HOME"] ?? "").trim() !== "";
+  add(
+    "ok",
+    "home",
+    `${runtime.home} (${set ? "from OFS_HOME" : "the default; set OFS_HOME to put it elsewhere"})`,
+  );
+  return { path: runtime.home, from: set ? "OFS_HOME" : "default" };
+}
 
 function checkNode(add: AddCheck): void {
   const major = Number(process.versions.node.split(".")[0]);
@@ -146,6 +186,71 @@ function checkAdapters(
   }
 }
 
+/** The agent's own error text on one line, cut to what a person can act on. */
+function shortenAgentError(error: unknown): string {
+  const line = describeError(error).replace(/\s+/g, " ").trim();
+  if (line.length <= MAX_AGENT_ERROR) return line;
+  const cut = line.slice(0, MAX_AGENT_ERROR);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+/**
+ * One adapter's sign-in: `listAdapterModels` starts the agent as a run does and opens a session
+ * with no prompt, so nothing is spent. The agent's own error is reported as it comes.
+ */
+async function checkOneSession(
+  runtime: Runtime,
+  type: string,
+  adapter: AdapterConfig,
+  used: boolean,
+  add: AddCheck,
+): Promise<SessionCheck> {
+  const label = `sign-in ${type}`;
+  try {
+    const found = await listAdapterModels(type, adapter, { env: runtime.env });
+    const count = found.models.length;
+    add(
+      "ok",
+      label,
+      `signed in and usable (${count} model${count === 1 ? "" : "s"} offered)`,
+    );
+    return { adapter: type, ok: true, models: count, used };
+  } catch (error) {
+    const text = shortenAgentError(error);
+    add(
+      used ? "fail" : "warn",
+      label,
+      `${text}${used ? "" : " (no registered factory uses it)"}`,
+    );
+    return { adapter: type, ok: false, error: text, used };
+  }
+}
+
+/**
+ * Every adapter a registered factory's workers or this machine's role mapping would use opens a
+ * session with no prompt. One adapter's failure does not stop the others; an adapter whose
+ * program was not found is left out, because the check above it already said so.
+ */
+async function checkSessions(
+  runtime: Runtime,
+  config: MachineConfig,
+  used: ReadonlySet<string>,
+  add: AddCheck,
+): Promise<SessionCheck[]> {
+  const { adapters } = resolveAdapters(config.adapters);
+  const wanted = new Set([...used, ...roleAdapters(config.roles ?? {})]);
+  const results: SessionCheck[] = [];
+  for (const type of [...wanted].toSorted((a, b) => a.localeCompare(b))) {
+    const adapter = adapters[type];
+    if (!adapter || !locateAdapter(adapter, runtime.env).found) continue;
+    results.push(
+      await checkOneSession(runtime, type, adapter, used.has(type), add),
+    );
+  }
+  return results;
+}
+
 function printChecks(
   io: CliIO,
   checks: readonly DoctorCheck[],
@@ -172,21 +277,26 @@ function printCommandEnv(io: CliIO, names: readonly string[]): void {
   );
 }
 
-/** `ofs doctor [--json]`: checks this machine without sending a prompt to any model. */
+/** `ofs doctor [--no-sessions] [--json]`: checks this machine without sending a prompt to any model. */
 export const doctorCommand: CliCommand = {
   register(program, context) {
     program
       .command("doctor")
       .description(
-        "Check Node, git, the adapters and every registered factory (sends no prompt to any model)",
+        "Check the state folder, Node, git, the adapters, their sign-in and every registered factory (sends no prompt to any model)",
+      )
+      .option(
+        "--no-sessions",
+        "skip the sign-in check, which opens one session per adapter (for a machine with no network)",
       )
       .option("--json", "print as JSON")
-      .action((opts: { json?: boolean }) =>
+      .action((opts: { json?: boolean; sessions: boolean }) =>
         withRuntime(context, async (runtime) => {
           const checks: DoctorCheck[] = [];
           const add: AddCheck = (status, check, detail) =>
             void checks.push({ status, check, detail });
 
+          const home = checkHome(runtime, add);
           checkNode(add);
           await checkGit(runtime, add);
           const config = runtime.config();
@@ -199,13 +309,25 @@ export const doctorCommand: CliCommand = {
           for (const entry of config.factories)
             await checkFactory(runtime, config, entry, used, add);
           checkAdapters(runtime, config, used, add);
+          const sessions = opts.sessions
+            ? await checkSessions(runtime, config, used, add)
+            : [];
+          if (!opts.sessions)
+            add("ok", "sign-in", "not checked (--no-sessions)");
           const commandEnv = commandEnvNames({
             parent: runtime.env,
             pass: config.commands.env.pass,
           });
 
           const failed = checks.some((c) => c.status === "fail");
-          if (opts.json) json(context.io, { ok: !failed, checks, commandEnv });
+          if (opts.json)
+            json(context.io, {
+              ok: !failed,
+              home,
+              sessions,
+              checks,
+              commandEnv,
+            });
           else {
             printChecks(context.io, checks, failed);
             printCommandEnv(context.io, commandEnv);

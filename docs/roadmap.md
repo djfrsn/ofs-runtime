@@ -107,20 +107,26 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
 
 ### First use on another machine
 
-- **F1. Sign-in is first tested by a paid turn.** Every real run used the machine's existing Claude
-  Code sign-in, never a setup token or an API key, and `ofs doctor` checks Node, git, the config,
-  the factories and the adapters, not a sign-in (`src/cli/commands/doctor.ts`). On a machine with only
-  an employer credential the path is `stripEnv: false`, which the README words only as "if you do
-  want to bill an API key"; a gateway token (`ANTHROPIC_AUTH_TOKEN`) is removed while
-  `ANTHROPIC_BASE_URL` is kept. `ofs models <adapter>` now opens a session with no prompt
-  (decision 92), which is the mechanism a sign-in check needs, but `doctor` does not use it.
-  Sources: status "Not run"; code.
-- **F2. A checkout mapping is replaced without a word.** `--checkout owner/name=<dir>` on
-  `ofs register` (and `ofs checkout`) overwrites the machine's mapping for that repository, also
-  when another registered factory uses it (`src/registry/registry.ts`, `mapCheckout`). Source:
-  code.
-- **F3. Where the state lives is hard to find.** `OFS_HOME` is not in the README, and neither
-  `ofs doctor` nor any other command prints the folder in use. Source: code; README.
+- **F1. Sign-in is checked, but only against a mock agent.** `ofs doctor` now opens one session
+  per adapter a registered factory or a role mapping would use, with no prompt, and reports
+  "signed in and usable" with the number of models, or the agent's own error (`--no-sessions`
+  skips it; decisions 222, 223). The gateway defect is fixed: `ANTHROPIC_BASE_URL` and
+  `ANTHROPIC_AUTH_TOKEN` are kept or removed together (decision 228), and
+  [`harness.md`](harness.md) "Signing in" lists each case with its exact config. What is still
+  open: the real runs were still not made. Every real run used the machine's existing Claude Code
+  sign-in; a setup token, an API key (`stripEnv: false`) and a gateway are each marked "not run",
+  and the sign-in check itself is tested on the mock agent only — what a real agent answers when
+  nobody is signed in to it has not been seen. Sources: status "Not run"; code.
+- **F2. A checkout mapping is replaced with a word.** `ofs checkout` and
+  `ofs register --checkout` now warn when they replace a mapping that points elsewhere and a
+  registered factory declares that repository, naming the factory and both folders, and replace
+  it anyway (decision 231). What is still open: nothing refuses the replacement, and a run that
+  is in flight on the old folder is not noticed. Source: code.
+- **F3. Where the state lives is printed.** `ofs doctor` says which `$OFS_HOME` it read and
+  whether the variable or the default chose it, as its first line, and the README names
+  `OFS_HOME` where it first mentions what the runtime writes (decision 232). What is still open:
+  no command moves an existing home, and a factory registered under one `OFS_HOME` is invisible
+  under another. Source: code; README.
 - **F4. Moving an example onto one's own repository has no guide.** And a benchmark task whose
   `startingRepoRefs` names a repository the factory does not declare passes validation
   (`src/measure/suite.ts` checks the form only); the trial then fails at setup if that repository
@@ -244,7 +250,7 @@ findings are pinned per file and may only fall, and the tests have a coverage fl
 
 The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
 is to be rebuilt, and announced a cleanup of the runtime. The rebuilt page has landed: `ofs ui`
-serves it, and the page of `v0.2.1` is deleted (decision 228).
+serves it, and the page of `v0.2.1` is deleted (decision 233).
 
 What it means for the order of work:
 

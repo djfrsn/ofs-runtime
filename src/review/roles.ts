@@ -95,6 +95,16 @@ function mappingAdapters(
   return out;
 }
 
+/** Every adapter the machine's role mappings would use (role, escalation and candidates), sorted. */
+export function roleAdapters(
+  roles: Readonly<Record<string, RoleMapping>>,
+): string[] {
+  const out = new Set<string>();
+  for (const [role, mapping] of Object.entries(roles))
+    for (const named of mappingAdapters(role, mapping)) out.add(named.adapter);
+  return [...out].toSorted((a, b) => a.localeCompare(b));
+}
+
 /** The harness a role mapping gives a worker. The worker's reasoning level is kept when the mapped adapter can select one. */
 export function mappedHarness(
   worker: EffectiveWorker,

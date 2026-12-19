@@ -164,7 +164,8 @@ describe("a role with no mapping on this machine", () => {
     delete config.roles["reviewer"];
     writeFileSync(file, stringify(config));
 
-    const doctor = await cli(["doctor"], { home });
+    // `--no-sessions`: the sign-in check would start the real Claude adapter of the mapping.
+    const doctor = await cli(["doctor", "--no-sessions"], { home });
     expect(doctor.code).toBe(1);
     expect(doctor.out).toMatch(
       /fail +factory review-test .*cannot run on this machine/,
@@ -191,7 +192,7 @@ describe("roles on some workers but not on all", () => {
   it("ofs doctor names the workers left on the factory harness, and is silent when every worker has a role", async () => {
     // The default test factory gives the implementer and the reviewer a role, the foreman none.
     const { home } = await registered(temp, ANTHROPIC_ONLY);
-    const doctor = await cli(["doctor"], { home });
+    const doctor = await cli(["doctor", "--no-sessions"], { home });
     expect(doctor.out).toMatch(
       /ok {4}factory review-test \(review-test-[0-9a-f]{8}\): valid \(1 warning\)/,
     );
@@ -203,7 +204,9 @@ describe("roles on some workers but not on all", () => {
     const all = await registered(temp, ANTHROPIC_ONLY, {
       foremanRole: "foreman",
     });
-    const clean = await cli(["doctor"], { home: all.home });
+    const clean = await cli(["doctor", "--no-sessions"], {
+      home: all.home,
+    });
     expect(clean.out).not.toContain("roles/partial");
     expect(clean.out).toMatch(
       /ok {4}factory review-test \(review-test-[0-9a-f]{8}\): valid\n/,
