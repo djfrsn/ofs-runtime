@@ -8,8 +8,14 @@ export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].toSorted((a, b) => a - b);
   const half = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[half] as number;
-  return ((sorted[half - 1] as number) + (sorted[half] as number)) / 2;
+  const upper = sorted[half];
+  // Never: the list is not empty, so its middle exists.
+  if (upper === undefined) return null;
+  if (sorted.length % 2 === 1) return upper;
+  const lower = sorted[half - 1];
+  // Never: an even, non-empty list has a value below its middle.
+  if (lower === undefined) return null;
+  return (lower + upper) / 2;
 }
 
 /**
@@ -26,5 +32,6 @@ export function percentile(
     sorted.length,
     Math.max(1, Math.ceil(p * sorted.length)),
   );
-  return sorted[rank - 1] as number;
+  // `rank` is between 1 and the length, so the value exists: `null` is never returned here.
+  return sorted[rank - 1] ?? null;
 }

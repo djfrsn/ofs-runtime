@@ -120,33 +120,6 @@
     "src/model/commands.ts": {
       "type assertion": 5
     },
-    "src/numbers/cost.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/facts.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/gates.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/measure.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/range.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/report.ts": {
-      "type assertion": 6
-    },
-    "src/numbers/stages.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/stats.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/visits.ts": {
-      "type assertion": 1
-    },
     "src/proof/checkout.ts": {
       "type assertion": 2
     },
@@ -577,58 +550,14 @@
       "eslint(complexity)": 2,
       "unicorn(consistent-function-scoping)": 1
     },
-    "src/numbers/cost.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "src/numbers/facts.ts": {
-      "anti-slop(no-runtime-typeof)": 7,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "eslint(complexity)": 1
     },
-    "src/numbers/gates.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/measure.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/numbers/range.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/numbers/report.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1
     },
-    "src/numbers/stages.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/stats.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
-    },
     "src/numbers/visits.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
     "src/proof/blobs.ts": {

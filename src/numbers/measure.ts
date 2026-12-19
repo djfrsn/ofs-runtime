@@ -10,6 +10,7 @@
  * Definitions: docs/measure.md (scorers, validation, benchmarks) and docs/ui.md ("Measure").
  */
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, finiteOf, mappingOf, textOf } from "./payload.js";
 
 // ---------------------------------------------------------------------------
 // Scorers: the verdicts in the log
@@ -48,20 +49,11 @@ export interface ScorerTally {
   rubricDigest?: string;
 }
 
-const str = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-const num = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? value : undefined;
-const obj = (value: unknown): Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-
 /** `worker implementer`, `stage review`, or `task` for a whole-task score. */
 export function targetLabel(target: unknown): string {
-  const t = obj(target);
-  const kind = str(t["kind"]) ?? "task";
-  const name = str(t["name"]);
+  const t = fieldsOf(target);
+  const kind = textOf(t["kind"]) ?? "task";
+  const name = textOf(t["name"]);
   return name !== undefined && name !== "" ? `${kind} ${name}` : kind;
 }
 
@@ -75,25 +67,25 @@ export function foldScore(
   event: NumbersEvent,
 ): void {
   if (event.type !== "score.recorded") return;
-  const p = obj(event.payload);
-  const slug = str(p["slug"]);
+  const p = fieldsOf(event.payload);
+  const slug = textOf(p["slug"]);
   if (slug === undefined || slug === "") return;
   const tally = tallies.get(slug) ?? emptyScorerTally(slug);
-  tally.name = str(p["scorer"]) ?? tally.name;
+  tally.name = textOf(p["scorer"]) ?? tally.name;
   tally.verdicts += 1;
   if (p["passed"] === true) tally.passed += 1;
   tally.passRate = tally.passed / tally.verdicts;
   // The digest of the **latest** verdict, whatever it is: a verdict that records no rubric clears
   // it, rather than leaving an earlier verdict's rubric standing in for one nothing says.
-  const digest = str(p["rubricDigest"]);
+  const digest = textOf(p["rubricDigest"]);
   if (digest !== undefined) tally.rubricDigest = digest;
   else delete tally.rubricDigest;
   tally.last.unshift({
     taskId: event.taskId ?? "",
     target: targetLabel(p["target"]),
-    label: str(p["label"]) ?? "",
+    label: textOf(p["label"]) ?? "",
     passed: p["passed"] === true,
-    reason: str(p["reason"]) ?? "",
+    reason: textOf(p["reason"]) ?? "",
     at: event.time,
   });
   if (tally.last.length > LAST_VERDICTS) tally.last.length = LAST_VERDICTS;
@@ -137,21 +129,20 @@ export interface AgreementNumbers {
 export function readAgreementNumbers(
   record: unknown,
 ): AgreementNumbers | undefined {
-  if (typeof record !== "object" || record === null || Array.isArray(record))
-    return undefined;
-  const r = record as Record<string, unknown>;
-  const thresholds = obj(r["thresholds"]);
+  const r = mappingOf(record);
+  if (r === undefined) return undefined;
+  const thresholds = fieldsOf(r["thresholds"]);
   const out: AgreementNumbers = {
-    n: num(r["n"]) ?? 0,
-    agreement: num(r["agreement"]) ?? null,
-    kappa: num(r["kappa"]) ?? null,
-    minSamples: num(thresholds["minSamples"]) ?? null,
-    minAgreement: num(thresholds["minAgreement"]) ?? null,
+    n: finiteOf(r["n"]) ?? 0,
+    agreement: finiteOf(r["agreement"]) ?? null,
+    kappa: finiteOf(r["kappa"]) ?? null,
+    minSamples: finiteOf(thresholds["minSamples"]) ?? null,
+    minAgreement: finiteOf(thresholds["minAgreement"]) ?? null,
     validated: r["validated"] === true,
   };
-  const at = str(r["computedAt"]);
+  const at = textOf(r["computedAt"]);
   if (at !== undefined) out.computedAt = at;
-  const digest = str(r["rubricDigest"]);
+  const digest = textOf(r["rubricDigest"]);
   if (digest !== undefined) out.rubricDigest = digest;
   return out;
 }

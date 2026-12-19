@@ -3,6 +3,7 @@
  * in `notReported`, never added as 0, and a sum with no reported turn has `usd: null`.
  */
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, finiteOf, numberOf } from "./payload.js";
 import { inRange, type TimeRange } from "./range.js";
 
 export interface CostSum {
@@ -31,20 +32,20 @@ const round = (n: number) => Math.round(n * 1e6) / 1e6;
 
 /** Adds one turn's `usage` (the payload field; anything else counts as not reported). Mutates `sum`. */
 export function addTurnCost(sum: CostSum, usage: unknown): CostSum {
-  const u =
-    typeof usage === "object" && usage !== null
-      ? (usage as Record<string, unknown>)
-      : {};
-  if (typeof u["costUsd"] === "number" && Number.isFinite(u["costUsd"])) {
-    sum.usd = round((sum.usd ?? 0) + u["costUsd"]);
+  const u = fieldsOf(usage);
+  const costUsd = finiteOf(u["costUsd"]);
+  if (costUsd !== undefined) {
+    sum.usd = round((sum.usd ?? 0) + costUsd);
     sum.reported += 1;
   } else {
     sum.notReported += 1;
   }
-  if (typeof u["inputTokens"] === "number")
-    sum.inputTokens = (sum.inputTokens ?? 0) + u["inputTokens"];
-  if (typeof u["outputTokens"] === "number")
-    sum.outputTokens = (sum.outputTokens ?? 0) + u["outputTokens"];
+  const inputTokens = numberOf(u["inputTokens"]);
+  if (inputTokens !== undefined)
+    sum.inputTokens = (sum.inputTokens ?? 0) + inputTokens;
+  const outputTokens = numberOf(u["outputTokens"]);
+  if (outputTokens !== undefined)
+    sum.outputTokens = (sum.outputTokens ?? 0) + outputTokens;
   return sum;
 }
 
@@ -72,11 +73,7 @@ export function turnCosts(events: readonly NumbersEvent[]): TurnCost[] {
   const out: TurnCost[] = [];
   for (const e of events) {
     if (e.type !== "turn.completed") continue;
-    const payload =
-      typeof e.payload === "object" && e.payload !== null
-        ? (e.payload as Record<string, unknown>)
-        : {};
-    out.push({ at: Date.parse(e.time), usage: payload["usage"] });
+    out.push({ at: Date.parse(e.time), usage: fieldsOf(e.payload)["usage"] });
   }
   return out;
 }

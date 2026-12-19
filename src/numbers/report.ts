@@ -21,11 +21,13 @@ import { deniedRequestClass } from "../model/commands.js";
 import { addTurnCost, emptyCost, mergeCost, type CostSum } from "./cost.js";
 import {
   isTerminalStatus,
+  TASK_STATUSES,
   type NumbersEvent,
   type TaskStatusName,
   type TerminalStatus,
 } from "./facts.js";
 import { isPersonAction } from "./gates.js";
+import { fieldsOf, numberOf, textOf } from "./payload.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
 
@@ -119,16 +121,14 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
   };
 }
 
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
+/** A string that is not empty. */
+function text(value: unknown): string | undefined {
+  const t = textOf(value);
+  return t === "" ? undefined : t;
 }
 
-function text(payload: unknown, key: string): string | undefined {
-  const value = field(payload, key);
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
+/** What `deniedRequestClass` reads of a refused request. */
+type DeniedRequest = Parameters<typeof deniedRequestClass>[0];
 
 function bump(counts: Record<string, number>, key: string): void {
   counts[key] = (counts[key] ?? 0) + 1;
@@ -171,28 +171,15 @@ export function foldTaskNumbers(
   event: NumbersEvent,
   options: NumbersOptions = {},
 ): TaskNumbers {
+  const payload = fieldsOf(event.payload);
   switch (event.type) {
     case "task.created":
       t.createdAt = event.time;
       setStatus(t, "queued", event.time);
       break;
     case "step.committed": {
-      const status = field(event.payload, "status");
-      if (
-        typeof status === "string" &&
-        (
-          [
-            "queued",
-            "running",
-            "waiting_gate",
-            "completed",
-            "failed",
-            "cancelled",
-          ] as string[]
-        ).includes(status)
-      ) {
-        setStatus(t, status as TaskStatusName, event.time);
-      }
+      const status = TASK_STATUSES.find((s) => s === payload["status"]);
+      if (status !== undefined) setStatus(t, status, event.time);
       break;
     }
     case "task.cancelled":
@@ -204,64 +191,58 @@ export function foldTaskNumbers(
       setStatus(t, "queued", event.time);
       break;
     case "visit.counted": {
-      const visit = field(event.payload, "visit");
-      if (event.stage !== undefined && typeof visit === "number")
+      const visit = numberOf(payload["visit"]);
+      if (event.stage !== undefined && visit !== undefined)
         t.visits[event.stage] = Math.max(t.visits[event.stage] ?? 0, visit);
       break;
     }
     case "turn.completed":
-      addTurnCost(t.cost, field(event.payload, "usage"));
+      addTurnCost(t.cost, payload["usage"]);
       // The split follows the stage turns only: a judge's turn is written after the task
       // finished and says nothing about who did the work. All three fields come from that one
       // turn: a field it does not record is not recorded, not whatever an earlier turn said.
-      if (field(event.payload, "kind") === "stage") setStageWho(t, event);
+      if (payload["kind"] === "stage") setStageWho(t, event);
       break;
     case "gate.opened": {
-      const gateId = text(event.payload, "gateId");
-      const mode = text(event.payload, "mode");
+      const gateId = text(payload["gateId"]);
+      const mode = text(payload["mode"]);
       if (gateId !== undefined && mode !== undefined)
         t.gateModes[gateId] = mode;
       break;
     }
     case "gate.answered": {
       t.gateAnswers.total += 1;
-      const payload =
-        typeof event.payload === "object" && event.payload !== null
-          ? (event.payload as Record<string, unknown>)
-          : {};
       if (isPersonAction(payload)) t.gateAnswers.person += 1;
       else t.gateAnswers.nonInteractive += 1;
-      const gateId = text(payload, "gateId");
+      const gateId = text(payload["gateId"]);
       if (gateId !== undefined && t.gateModes[gateId] === "requested")
         t.gateAnswers.requested += 1;
       break;
     }
     case "edge.chosen":
-      if (field(event.payload, "kickback") === true) t.kickbacks += 1;
+      if (payload["kickback"] === true) t.kickbacks += 1;
       break;
     case "check.ran":
-      if (field(event.payload, "passed") === false)
-        bump(t.failedChecks, text(event.payload, "name") ?? "unnamed check");
+      if (payload["passed"] === false)
+        bump(t.failedChecks, text(payload["name"]) ?? "unnamed check");
       break;
     case "output.rejected":
       t.rejectedOutputs += 1;
       break;
     case "permission.decided": {
-      if (field(event.payload, "decision") !== "denied") break;
-      const command = text(event.payload, "command");
-      const tool = text(event.payload, "tool");
-      const toolKind = text(event.payload, "toolKind");
+      if (payload["decision"] !== "denied") break;
+      const command = text(payload["command"]);
+      const tool = text(payload["tool"]);
+      const toolKind = text(payload["toolKind"]);
       // One rule for the whole runtime: the class of the command, or the tool and where it aimed.
       // The workspace roots are the reader's to supply; the events do not carry them.
-      const key = deniedRequestClass({
-        ...(command !== undefined ? { command } : {}),
-        ...(tool !== undefined ? { tool } : {}),
-        ...(toolKind !== undefined ? { toolKind } : {}),
-        taskId: t.taskId,
-        ...(options.workspaceOf !== undefined
-          ? { workspaceRoots: options.workspaceOf(t.taskId) }
-          : {}),
-      });
+      const request: DeniedRequest = { taskId: t.taskId };
+      if (command !== undefined) request.command = command;
+      if (tool !== undefined) request.tool = tool;
+      if (toolKind !== undefined) request.toolKind = toolKind;
+      if (options.workspaceOf !== undefined)
+        request.workspaceRoots = options.workspaceOf(t.taskId);
+      const key = deniedRequestClass(request);
       const group = (t.denials[key] ??= { count: 0, examples: [] });
       group.count += 1;
       const asked = command ?? tool;
@@ -316,7 +297,7 @@ export type SplitKind = (typeof SPLIT_KINDS)[number];
 export const NOT_RECORDED = "not recorded";
 
 export function isSplitKind(value: string): value is SplitKind {
-  return (SPLIT_KINDS as readonly string[]).includes(value);
+  return SPLIT_KINDS.some((kind) => kind === value);
 }
 
 /** One number and the tasks behind it. `value` is null when the log reported none (never 0). */
@@ -421,11 +402,17 @@ export function splitKeyOf(t: TaskNumbers, split: SplitKind): string {
   return value ?? NOT_RECORDED;
 }
 
+/** A count and the tasks behind it. */
+interface Total {
+  count: number;
+  tasks: string[];
+}
+
 /** Tasks with a count above zero in `pick`, and the total of those counts. */
 function totalOf(
   tasks: readonly TaskNumbers[],
   pick: (t: TaskNumbers) => number,
-): { count: number; tasks: string[] } {
+): Total {
   let count = 0;
   const ids: string[] = [];
   for (const t of tasks) {
@@ -587,7 +574,9 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
         ),
       ),
       median: measure(
-        median(perTaskCost.map((t) => t.cost.usd as number)),
+        median(
+          perTaskCost.flatMap((t) => (t.cost.usd === null ? [] : [t.cost.usd])),
+        ),
         perTaskCost.map((t) => t.taskId),
       ),
       tasksNotReported: measure(

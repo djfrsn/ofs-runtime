@@ -12,6 +12,7 @@
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, finiteOf, textOf } from "./payload.js";
 
 /** The fields of an event these rows read; `OfsEvent` fits it. */
 export interface VisitEvent extends NumbersEvent {
@@ -75,16 +76,11 @@ export interface StageVisit {
   turns: number;
 }
 
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
-
-const str = (v: unknown): string | undefined =>
-  typeof v === "string" && v !== "" ? v : undefined;
-const num = (v: unknown): number | undefined =>
-  typeof v === "number" && Number.isFinite(v) ? v : undefined;
+/** A string that is not empty. */
+const str = (v: unknown): string | undefined => {
+  const text = textOf(v);
+  return text === "" ? undefined : text;
+};
 
 function emptyVisit(stage: string, visit: number, at: string): StageVisit {
   return {
@@ -106,12 +102,13 @@ export function foldStageVisit(
   event: VisitEvent,
 ): StageVisit[] {
   const current = visits[visits.length - 1];
+  const payload = fieldsOf(event.payload);
   switch (event.type) {
     case "stage.started": {
       if (event.stage === undefined) break;
       const row = emptyVisit(
         event.stage,
-        num(field(event.payload, "visit")) ?? 1,
+        finiteOf(payload["visit"]) ?? 1,
         event.time,
       );
       if (event.id !== undefined) row.eventId = event.id;
@@ -124,9 +121,8 @@ export function foldStageVisit(
         current.endedAt = event.time;
       break;
     case "turn.completed": {
-      if (current === undefined || field(event.payload, "kind") !== "stage")
-        break;
-      addTurnCost(current.cost, field(event.payload, "usage"));
+      if (current === undefined || payload["kind"] !== "stage") break;
+      addTurnCost(current.cost, payload["usage"]);
       current.turns += 1;
       // The adapter and model of the turn that ran: for a review stage, the reviewer's.
       if (event.adapter !== undefined) current.adapter = event.adapter;
@@ -136,8 +132,8 @@ export function foldStageVisit(
     }
     case "check.ran": {
       if (current === undefined) break;
-      const name = str(field(event.payload, "name")) ?? "(unnamed check)";
-      const passed = field(event.payload, "passed") === true;
+      const name = str(payload["name"]) ?? "(unnamed check)";
+      const passed = payload["passed"] === true;
       const seen = current.checks.find((c) => c.name === name);
       if (seen === undefined) {
         current.checks.push({ name, passed, runs: 1, failedBefore: false });
@@ -152,23 +148,22 @@ export function foldStageVisit(
     }
     case "review.assigned": {
       if (current === undefined) break;
-      const adapter = str(field(event.payload, "adapter"));
-      const model = str(field(event.payload, "model"));
+      const adapter = str(payload["adapter"]);
+      const model = str(payload["model"]);
       if (adapter === undefined || model === undefined) break;
       const reviewer: VisitReviewer = { adapter, model };
-      const role = str(field(event.payload, "role"));
-      const independence = str(field(event.payload, "independence"));
+      const role = str(payload["role"]);
+      const independence = str(payload["independence"]);
       if (role !== undefined) reviewer.role = role;
       if (independence !== undefined) reviewer.independence = independence;
-      if (field(event.payload, "escalated") === true) reviewer.escalated = true;
+      if (payload["escalated"] === true) reviewer.escalated = true;
       current.reviewer = reviewer;
       break;
     }
     case "review.skipped":
       if (current !== undefined)
         current.reviewSkipped =
-          str(field(event.payload, "reason")) ??
-          "the review policy skipped the review";
+          str(payload["reason"]) ?? "the review policy skipped the review";
       break;
     default:
       break;

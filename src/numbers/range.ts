@@ -25,11 +25,14 @@ export function startOfDay(now: number, offsetMinutes = 0): number {
   return Math.floor((now + shift) / DAY) * DAY - shift;
 }
 
+/** The two ranges of the overview. */
+interface StandardRanges {
+  today: TimeRange;
+  week: TimeRange;
+}
+
 /** `today` (since local midnight) and `week` (the last 7 calendar days, today included), both ending at `now` (inclusive). */
-export function standardRanges(
-  now: number,
-  offsetMinutes = 0,
-): { today: TimeRange; week: TimeRange } {
+export function standardRanges(now: number, offsetMinutes = 0): StandardRanges {
   const midnight = startOfDay(now, offsetMinutes);
   return {
     today: { from: midnight, to: now + 1 },
@@ -42,23 +45,23 @@ export const RANGE_KINDS = ["today", "7d", "30d", "all"] as const;
 export type RangeKind = (typeof RANGE_KINDS)[number];
 
 /** What each range is called. */
-export const RANGE_LABEL: Record<RangeKind, string> = {
+export const RANGE_LABEL = {
   today: "Today",
   "7d": "7 days",
   "30d": "30 days",
   all: "All",
-};
+} satisfies Record<RangeKind, string>;
 
 /** How many calendar days each range covers, today included (`all` covers everything). */
-const RANGE_DAYS: Record<RangeKind, number | undefined> = {
+const RANGE_DAYS = {
   today: 1,
   "7d": 7,
   "30d": 30,
   all: undefined,
-};
+} satisfies Record<RangeKind, number | undefined>;
 
 export function isRangeKind(value: string): value is RangeKind {
-  return (RANGE_KINDS as readonly string[]).includes(value);
+  return RANGE_KINDS.some((kind) => kind === value);
 }
 
 /**

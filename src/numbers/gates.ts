@@ -7,6 +7,7 @@
  * folds these events instead of reading the table alone.
  */
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, flagOf, textOf } from "./payload.js";
 
 /** Event types `foldGateAnswer` reads. Readers may fetch only these. */
 export const GATE_ANSWER_EVENT_TYPES: readonly string[] = ["gate.answered"];
@@ -26,17 +27,6 @@ export interface GateAnswerFact {
   interactive?: boolean;
 }
 
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
-
-function text(payload: unknown, key: string): string | undefined {
-  const value = field(payload, key);
-  return typeof value === "string" ? value : undefined;
-}
-
 /**
  * Folds one event into `answers`, keyed by gate id. Anything but `gate.answered` is skipped, as
  * is an event without a gate id. Events must come in log order: a later answer to the same gate
@@ -47,7 +37,8 @@ export function foldGateAnswer(
   event: NumbersEvent,
 ): Map<string, GateAnswerFact> {
   if (event.type !== "gate.answered") return answers;
-  const gateId = text(event.payload, "gateId");
+  const payload = fieldsOf(event.payload);
+  const gateId = textOf(payload["gateId"]);
   if (gateId === undefined) return answers;
   const fact: GateAnswerFact = {
     gateId,
@@ -55,11 +46,11 @@ export function foldGateAnswer(
     at: event.time,
   };
   for (const key of ["choice", "text", "by", "channel"] as const) {
-    const value = text(event.payload, key);
+    const value = textOf(payload[key]);
     if (value !== undefined) fact[key] = value;
   }
-  const interactive = field(event.payload, "interactive");
-  if (typeof interactive === "boolean") fact.interactive = interactive;
+  const interactive = flagOf(payload["interactive"]);
+  if (interactive !== undefined) fact.interactive = interactive;
   answers.set(gateId, fact);
   return answers;
 }
@@ -93,7 +84,7 @@ export function isPersonAction(who: {
   interactive?: unknown;
 }): boolean {
   if (who.interactive !== true) return false;
-  const by = typeof who.by === "string" ? who.by : "unknown";
-  const channel = typeof who.channel === "string" ? who.channel : "unknown";
+  const by = textOf(who.by) ?? "unknown";
+  const channel = textOf(who.channel) ?? "unknown";
   return !SCRIPTED_CHANNEL.test(channel) && !SCRIPTED_BY.test(by);
 }
