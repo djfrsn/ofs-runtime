@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
-import type { ScoreTarget } from "../exec/events.js";
+import type { OfsEvent, PayloadMap, ScoreTarget } from "../exec/events.js";
 import { shortId } from "../exec/ids.js";
 import type { Store } from "../exec/store.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
@@ -20,6 +20,7 @@ import {
   labelScore,
   MeasureError,
   type EffectiveScorer,
+  type JudgeWorkerInput,
 } from "./scorers.js";
 
 /** Scoring a finished task with the factory's scorers (SPEC §5.7). */
@@ -121,16 +122,8 @@ export async function scoreTask(
         });
         continue;
       }
-      const earlier = events.findLast(
-        (e) =>
-          e.type === "score.recorded" &&
-          e.payload.slug === scorer.slug &&
-          e.payload.rubricDigest === scorer.rubricDigest &&
-          e.payload.target.kind === target.kind &&
-          e.payload.target.name === target.name,
-      );
-      if (earlier && earlier.type === "score.recorded" && !options.force) {
-        const p = earlier.payload;
+      const p = earlierScore(events, scorer, target);
+      if (p !== undefined && !options.force) {
         results.push({
           ...base,
           target,
@@ -154,16 +147,42 @@ export async function scoreTask(
         continue;
       }
       results.push(
-        await judgeTarget({ options, scorer, target, harnessType, base }),
+        await judgeTarget({
+          options,
+          scorer,
+          model: scorer.model,
+          target,
+          harnessType,
+          base,
+        }),
       );
     }
   }
   return results;
 }
 
+/** The latest score of this scorer and target under the scorer's current rubric. */
+function earlierScore(
+  events: readonly OfsEvent[],
+  scorer: EffectiveScorer,
+  target: ScoreTarget,
+): PayloadMap["score.recorded"] | undefined {
+  const earlier = events.findLast(
+    (e) =>
+      e.type === "score.recorded" &&
+      e.payload.slug === scorer.slug &&
+      e.payload.rubricDigest === scorer.rubricDigest &&
+      e.payload.target.kind === target.kind &&
+      e.payload.target.name === target.name,
+  );
+  return earlier?.type === "score.recorded" ? earlier.payload : undefined;
+}
+
 async function judgeTarget(input: {
   options: ScoreTaskOptions;
   scorer: EffectiveScorer;
+  /** The scorer's judge model. */
+  model: string;
   target: ScoreTarget;
   harnessType: string;
   base: Omit<ScoreResult, "target" | "status">;
@@ -172,14 +191,15 @@ async function judgeTarget(input: {
   const { store, taskId } = options;
   const task = store.getTask(taskId);
   if (!task) throw new MeasureError(`no task ${taskId}`);
-  const worker = judgeWorker({
+  const workerInput: JudgeWorkerInput = {
     id: `scorer:${scorer.slug}`,
-    model: scorer.model as string,
+    model: input.model,
     harnessType: input.harnessType,
     secrets: scorer.secrets,
     mcpServers: scorer.mcpServers,
-    ...(scorer.runner !== undefined ? { runner: scorer.runner } : {}),
-  });
+  };
+  if (scorer.runner !== undefined) workerInput.runner = scorer.runner;
+  const worker = judgeWorker(workerInput);
   const sessionKey = `${taskId}:score:${scorer.slug}:${target.name ?? "task"}:${shortId("j")}`;
   const evidence = buildEvidence({
     factory: options.factory,
@@ -221,7 +241,12 @@ async function judgeTarget(input: {
     });
     return { ...base, target, status: "failed", reason: outcome.reason };
   }
-  const score = labelScore(scorer, outcome.verdict.label) as number;
+  const score = labelScore(scorer, outcome.verdict.label);
+  // The judge accepts only the scorer's own labels.
+  if (score === undefined)
+    throw new MeasureError(
+      `the judge returned ${outcome.verdict.label}, which scorer ${scorer.name} does not define`,
+    );
   const passed = score >= scorer.passingScore;
   recordJudgement(store, {
     taskId,

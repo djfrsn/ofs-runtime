@@ -228,15 +228,18 @@ const JUDGE_SYSTEM_PROMPT = [
   "do not edit files, run commands or browse. Be strict and specific, and give a one or two sentence reason.",
 ].join("\n");
 
-/** The synthetic worker a judge turn runs on. Its harness is `model` on the default harness type. */
-export function judgeWorker(input: {
+/** What a judge's synthetic worker is made from. */
+export interface JudgeWorkerInput {
   id: string;
   model: string;
   harnessType: string;
   secrets?: string[];
   mcpServers?: JsonObject;
   runner?: string;
-}): EffectiveWorker {
+}
+
+/** The synthetic worker a judge turn runs on. Its harness is `model` on the default harness type. */
+export function judgeWorker(input: JudgeWorkerInput): EffectiveWorker {
   const worker: EffectiveWorker = {
     id: input.id,
     local: false,

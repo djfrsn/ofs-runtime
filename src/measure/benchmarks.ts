@@ -1,11 +1,13 @@
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import { shortId } from "../exec/ids.js";
+import { describeError } from "../harness/errors.js";
 import type { Store } from "../exec/store.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
 import {
   summarize,
   writeReport,
   type BenchReport,
+  type ReportFiles,
   type TrialRecord,
 } from "./report.js";
 import { markNotRun } from "./no-work.js";
@@ -16,8 +18,9 @@ import {
   loadSuite,
   workerTargetFactory,
   type BenchConfiguration,
+  type BenchSuite,
 } from "./suite.js";
-import { runTrial } from "./trial.js";
+import { runTrial, type TrialContext } from "./trial.js";
 
 /** Running a benchmark suite (SPEC §5.8): every configuration x task x trial, then a comparison report. */
 
@@ -58,7 +61,7 @@ export interface RunBenchmarkOptions {
 
 export interface BenchRunResult {
   report: BenchReport;
-  files?: { json: string; markdown: string };
+  files?: ReportFiles;
 }
 
 function selectNames(
@@ -75,13 +78,26 @@ function selectNames(
   return new Set(wanted);
 }
 
-export async function runBenchmark(
+/** The state of one benchmark run, shared by its configurations. */
+interface BenchRun {
+  options: RunBenchmarkOptions;
+  suite: BenchSuite;
+  harnessType: string;
+  now: () => number;
+  runId: string;
+  trials: number;
+  taskNames: Set<string>;
+  records: TrialRecord[];
+  /** Trials started so far (names each trial's workspace). */
+  index: number;
+}
+
+/** Checks that the suite can run on the factory with this many trials. */
+function checkRunnable(
   options: RunBenchmarkOptions,
-): Promise<BenchRunResult> {
-  const now = options.now ?? Date.now;
-  const harnessType = options.defaultHarnessType ?? DEFAULT_HARNESS_TYPE;
-  const suite = loadSuite(options.factory, options.suite);
-  const trials = options.trials ?? 1;
+  suite: BenchSuite,
+  trials: number,
+): void {
   if (!Number.isInteger(trials) || trials < 1)
     throw new MeasureError("trials must be a whole number >= 1");
   if (suite.target.kind === "stage")
@@ -90,25 +106,43 @@ export async function runBenchmark(
     throw new MeasureError(
       "the suite targets the whole task, but the factory has no blueprint",
     );
+}
+
+export async function runBenchmark(
+  options: RunBenchmarkOptions,
+): Promise<BenchRunResult> {
+  const now = options.now ?? Date.now;
+  const suite = loadSuite(options.factory, options.suite);
+  const trials = options.trials ?? 1;
+  checkRunnable(options, suite, trials);
   const configs = selectNames(
     "configuration",
     suite.configurations.map((c) => c.name),
     options.configurations,
   );
-  const taskNames = selectNames(
-    "task",
-    suite.tasks.map((t) => t.slug),
-    options.tasks,
-  );
-  const runId = options.runId ?? shortId("b");
+  const run: BenchRun = {
+    options,
+    suite,
+    harnessType: options.defaultHarnessType ?? DEFAULT_HARNESS_TYPE,
+    now,
+    runId: options.runId ?? shortId("b"),
+    trials,
+    taskNames: selectNames(
+      "task",
+      suite.tasks.map((t) => t.slug),
+      options.tasks,
+    ),
+    records: [],
+    index: 0,
+  };
   const startedAt = new Date(now()).toISOString();
-  const records: TrialRecord[] = [];
-  let index = 0;
 
   for (const configuration of suite.configurations) {
-    if (!configs.has(configuration.name)) {
+    if (configs.has(configuration.name)) {
+      await runConfiguration(run, configuration);
+    } else {
       for (const task of suite.tasks) {
-        records.push(
+        run.records.push(
           notRun(
             configuration.name,
             task.slug,
@@ -116,78 +150,105 @@ export async function runBenchmark(
           ),
         );
       }
-      continue;
-    }
-    let factory: EffectiveFactory;
-    let driver: AgentDriver;
-    try {
-      factory = applyConfiguration(options.factory, configuration, harnessType);
-      if (suite.target.kind === "worker")
-        factory = workerTargetFactory(factory, suite.target.worker);
-      driver = options.driverFor(configuration);
-    } catch (error) {
-      // A configuration that cannot be set up is an error for each of its trials, not for the run.
-      const reason = `configuration ${configuration.name}: ${(error as Error).message}`;
-      for (const task of suite.tasks) {
-        const record = taskNames.has(task.slug)
-          ? setupError(configuration.name, task.slug, reason)
-          : notRun(
-              configuration.name,
-              task.slug,
-              "filtered: task not selected",
-            );
-        records.push(record);
-        if (record.outcome === "error") options.onTrial?.(record);
-      }
-      continue;
-    }
-    try {
-      for (const task of suite.tasks) {
-        if (!taskNames.has(task.slug)) {
-          records.push(
-            notRun(
-              configuration.name,
-              task.slug,
-              "filtered: task not selected",
-            ),
-          );
-          continue;
-        }
-        for (let trial = 1; trial <= trials; trial += 1) {
-          index += 1;
-          const record = await runTrial({
-            suite,
-            factory,
-            store: options.store,
-            driver,
-            ...(options.judgeDriver
-              ? { judgeDriver: options.judgeDriver }
-              : {}),
-            harnessType,
-            checkouts: options.checkouts,
-            ...(options.env ? { env: options.env } : {}),
-            now,
-            runId,
-            index,
-            keepWorkspaces: options.keepWorkspaces ?? false,
-            configuration: configuration.name,
-            task,
-            trial,
-            ...(suite.target.kind === "stage"
-              ? { stage: suite.target.stage }
-              : {}),
-          });
-          records.push(record);
-          options.onTrial?.(record);
-        }
-      }
-    } finally {
-      await driver.close();
     }
   }
 
   // A configuration whose every trial measured nothing did not run: an error of the configuration.
-  markNotRun(records);
+  markNotRun(run.records);
+  const report = benchReport(run, configs, startedAt);
+  const result: BenchRunResult = { report };
+  if (options.write !== false)
+    result.files = writeReport(options.store.paths, report);
+  return result;
+}
+
+/** The trials of one selected configuration; a configuration that cannot be set up is an error for each of its trials. */
+async function runConfiguration(
+  run: BenchRun,
+  configuration: BenchConfiguration,
+): Promise<void> {
+  const { options, suite } = run;
+  let factory: EffectiveFactory;
+  let driver: AgentDriver;
+  try {
+    factory = applyConfiguration(
+      options.factory,
+      configuration,
+      run.harnessType,
+    );
+    if (suite.target.kind === "worker")
+      factory = workerTargetFactory(factory, suite.target.worker);
+    driver = options.driverFor(configuration);
+  } catch (error) {
+    // A configuration that cannot be set up is an error for each of its trials, not for the run.
+    const reason = `configuration ${configuration.name}: ${describeError(error)}`;
+    for (const task of suite.tasks) {
+      const record = run.taskNames.has(task.slug)
+        ? setupError(configuration.name, task.slug, reason)
+        : notRun(configuration.name, task.slug, "filtered: task not selected");
+      run.records.push(record);
+      if (record.outcome === "error") options.onTrial?.(record);
+    }
+    return;
+  }
+  try {
+    const context = trialContext(run, configuration.name, factory, driver);
+    for (const task of suite.tasks) {
+      if (!run.taskNames.has(task.slug)) {
+        run.records.push(
+          notRun(configuration.name, task.slug, "filtered: task not selected"),
+        );
+        continue;
+      }
+      for (let trial = 1; trial <= run.trials; trial += 1) {
+        run.index += 1;
+        const record = await runTrial({
+          ...context,
+          index: run.index,
+          task,
+          trial,
+        });
+        run.records.push(record);
+        options.onTrial?.(record);
+      }
+    }
+  } finally {
+    await driver.close();
+  }
+}
+
+/** What every trial of one configuration shares. */
+function trialContext(
+  run: BenchRun,
+  configuration: string,
+  factory: EffectiveFactory,
+  driver: AgentDriver,
+): Omit<TrialContext, "index" | "task" | "trial"> {
+  const { options, suite } = run;
+  const context: Omit<TrialContext, "index" | "task" | "trial"> = {
+    suite,
+    factory,
+    store: options.store,
+    driver,
+    harnessType: run.harnessType,
+    checkouts: options.checkouts,
+    now: run.now,
+    runId: run.runId,
+    keepWorkspaces: options.keepWorkspaces ?? false,
+    configuration,
+  };
+  if (options.judgeDriver) context.judgeDriver = options.judgeDriver;
+  if (options.env) context.env = options.env;
+  if (suite.target.kind === "stage") context.stage = suite.target.stage;
+  return context;
+}
+
+function benchReport(
+  run: BenchRun,
+  configs: Set<string>,
+  startedAt: string,
+): BenchReport {
+  const { options, suite, records } = run;
   const configurations = suite.configurations.map((c) => ({
     name: c.name,
     overrides: c.overrides,
@@ -195,28 +256,25 @@ export async function runBenchmark(
   }));
   const report: BenchReport = {
     schemaVersion: 1,
-    runId,
+    runId: run.runId,
     factory: options.factory.name,
     suite: { slug: suite.slug, name: suite.name, target: suite.target },
-    trialsPerTask: trials,
+    trialsPerTask: run.trials,
     startedAt,
-    endedAt: new Date(now()).toISOString(),
+    endedAt: new Date(run.now()).toISOString(),
     store: "bench",
     configurations,
     tasks: suite.tasks.map((t) => ({
       slug: t.slug,
       title: t.title,
-      selected: taskNames.has(t.slug),
+      selected: run.taskNames.has(t.slug),
       checks: t.checks.length,
     })),
     trials: records,
     summary: summarize(configurations, records),
   };
   if (suite.judgeModel !== undefined) report.judgeModel = suite.judgeModel;
-  const result: BenchRunResult = { report };
-  if (options.write !== false)
-    result.files = writeReport(options.store.paths, report);
-  return result;
+  return report;
 }
 
 function setupError(

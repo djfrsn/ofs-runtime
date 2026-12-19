@@ -188,7 +188,7 @@ export function summarize(
       ran.length === 0 && errors.length > 0
         ? (errors[0]?.reason ?? "the trials ended with an error")
         : undefined;
-    return {
+    const counts = {
       configuration: c.name,
       overrides: c.overrides,
       trials: mine.length,
@@ -199,7 +199,8 @@ export function summarize(
       needsHuman: count("needs_human"),
       error: count("error"),
       notRun: count("not-run"),
-      ...(notRunReason !== undefined ? { notRunReason } : {}),
+    };
+    const figures = {
       codePassRate: pass + fail === 0 ? null : pass / (pass + fail),
       judge: {
         passed: judgePassed,
@@ -223,7 +224,11 @@ export function summarize(
         usd: costTrials.reduce((a, t) => a + (t.usage.costUsd ?? 0), 0),
         reported: costTrials.length,
       },
-    };
+    } satisfies Partial<ConfigurationSummary>;
+    // `notRunReason` sits between the counts and the figures in the written record.
+    return notRunReason === undefined
+      ? { ...counts, ...figures }
+      : { ...counts, notRunReason, ...figures };
   });
 }
 
@@ -345,12 +350,16 @@ export function renderMarkdown(report: BenchReport): string {
       `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${s.notRunReason !== undefined ? "not run" : ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? " unvalidated" : ""} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`,
     );
   }
-  const notRun = report.summary.filter((s) => s.notRunReason !== undefined);
+  const notRun = report.summary.flatMap((s) =>
+    s.notRunReason === undefined
+      ? []
+      : [{ configuration: s.configuration, reason: s.notRunReason }],
+  );
   if (notRun.length > 0) {
     lines.push("");
     for (const s of notRun)
       lines.push(
-        `Not run: \`${cell(s.configuration)}\` — ${cell(s.notRunReason as string)}. Its rows below are not failures of the tasks.`,
+        `Not run: \`${cell(s.configuration)}\` — ${cell(s.reason)}. Its rows below are not failures of the tasks.`,
       );
   }
   lines.push("", "## Tasks", "");
@@ -409,10 +418,16 @@ function writeAtomic(file: string, text: string): void {
 }
 
 /** Writes `report.json` and `report.md` to `factories/<id>/bench/runs/<run-id>/`. */
+/** The files of a written report. */
+export interface ReportFiles {
+  json: string;
+  markdown: string;
+}
+
 export function writeReport(
   bench: FactoryPaths,
   report: BenchReport,
-): { json: string; markdown: string } {
+): ReportFiles {
   const dir = benchRunDir(bench, report.runId);
   mkdirSync(dir, { recursive: true });
   const json = join(dir, "report.json");

@@ -1,11 +1,17 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory, Json } from "../model/types.js";
 import { runCommand } from "../exec/commands.js";
-import { newEvent, type NewEvent } from "../exec/events.js";
-import { Executor, type RunOutcome } from "../exec/executor.js";
+import { newEvent, type NewEvent, type PayloadMap } from "../exec/events.js";
+import {
+  Executor,
+  type ExecutorOptions,
+  type RunOutcome,
+} from "../exec/executor.js";
 import { answerGate, type GateAnswerInput } from "../exec/gates.js";
 import { cancelTask, rootRunId } from "../exec/interventions.js";
 import { shortId } from "../exec/ids.js";
+import { describeError } from "../harness/errors.js";
+import { isString } from "../load/json.js";
 import type { GateRecord, Store, TaskRecord } from "../exec/store.js";
 import { clip } from "./evidence.js";
 import {
@@ -90,7 +96,7 @@ function answerInput(
   gate: GateRecord,
   script: GateScript | string,
 ): GateAnswerInput {
-  if (typeof script !== "string") return { ...script, channel: BENCH_CHANNEL };
+  if (!isString(script)) return { ...script, channel: BENCH_CHANNEL };
   return gate.answers
     ? { choice: script, channel: BENCH_CHANNEL }
     : { text: script, channel: BENCH_CHANNEL };
@@ -124,7 +130,7 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
       ctx.checkouts,
     );
   } catch (error) {
-    const message = (error as Error).message;
+    const message = describeError(error);
     record.reason = message;
     record.errors.push(
       error instanceof TrialSetupError ? message : `setup: ${message}`,
@@ -138,7 +144,7 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
   } catch (error) {
     // Anything that breaks outside the run itself (creating the task, writing the log, ...) is
     // an error of this trial; the benchmark goes on.
-    const message = (error as Error).message;
+    const message = describeError(error);
     record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
@@ -156,14 +162,15 @@ async function runAndCheck(
   record: TrialRecord,
 ): Promise<void> {
   const { store, task } = ctx;
-  const executor = new Executor({
+  const options: ExecutorOptions = {
     factory: ctx.factory,
     store,
     driver: ctx.driver,
     workspaces: workspace,
-    ...(ctx.env ? { env: ctx.env } : {}),
-    ...(ctx.stage !== undefined ? { stopAfterStage: ctx.stage } : {}),
-  });
+  };
+  if (ctx.env) options.env = ctx.env;
+  if (ctx.stage !== undefined) options.stopAfterStage = ctx.stage;
+  const executor = new Executor(options);
   const created = executor.createTask(
     task.prompt,
     ctx.stage !== undefined ? { entryStage: ctx.stage } : {},
@@ -177,7 +184,9 @@ async function runAndCheck(
     for (let guard = 0; guard < 200; guard += 1) {
       outcome = await executor.run(created.id);
       if (outcome.status !== "waiting_gate") break;
-      const gate = outcome.openGates[0] as GateRecord;
+      const [gate] = outcome.openGates;
+      if (gate === undefined)
+        throw new Error(`task ${created.id} waits on a gate, but none is open`);
       const script = scriptFor(task, gate);
       if (script === undefined) {
         record.outcome = "needs_human";
@@ -199,7 +208,7 @@ async function runAndCheck(
       });
     }
   } catch (error) {
-    const message = (error as Error).message;
+    const message = describeError(error);
     record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
@@ -242,15 +251,16 @@ async function runAndCheck(
     record.judge.notRun = `the run ended as ${record.outcome}`;
   }
 
-  const ended: NewEvent = newEvent("bench.trial.ended", {
+  const payload: PayloadMap["bench.trial.ended"] = {
     runId: ctx.runId,
     suite: ctx.suite.slug,
     configuration: ctx.configuration,
     task: task.slug,
     trial: ctx.trial,
     outcome: record.outcome,
-    ...(record.reason !== undefined ? { reason: record.reason } : {}),
-  });
+  };
+  if (record.reason !== undefined) payload.reason = record.reason;
+  const ended: NewEvent = newEvent("bench.trial.ended", payload);
   store.append(created.id, [ended], { runId: rootRunId(created.id) });
 }
 
@@ -438,7 +448,7 @@ async function judge(
       }),
     });
   } catch (error) {
-    out.notRun = `judge error: ${(error as Error).message}`;
+    out.notRun = `judge error: ${describeError(error)}`;
     record.errors.push(out.notRun);
     return out;
   }
@@ -456,7 +466,8 @@ async function judge(
     out.notRun = outcome.reason;
     return out;
   }
-  const label = outcome.verdict.label as "pass" | "fail";
+  // The judge accepts only the values of CORRECTNESS_LABELS.
+  const label = outcome.verdict.label === "pass" ? "pass" : "fail";
   out.label = label;
   out.passed = label === "pass";
   out.reason = outcome.verdict.reason;
