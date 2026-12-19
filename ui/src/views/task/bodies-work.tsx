@@ -75,6 +75,16 @@ const committed = lenient(
   }),
 );
 
+const prepared = lenient(
+  z.object({
+    baseCommit: text,
+    from: text,
+    repos: z
+      .array(lenient(z.object({ repository: named, baseCommit: text })))
+      .catch([]),
+  }),
+);
+
 /** What a turn is about: the gate it decides, the edge it picks, the judgement, or its stage. */
 function turnAbout(kind: string, gate: string, stage: string | undefined) {
   if (kind === "gate") return `decides gate ${gate}`;
@@ -280,6 +290,41 @@ function WorkspaceCommitted(props: BodyProps) {
   );
 }
 
+/** The worktrees of the task and the base commit of each, as the runtime logged them. */
+function WorkspacePrepared(props: BodyProps) {
+  const p = prepared.parse(props.event.payload);
+  const single = p.repos.length === 0 && p.baseCommit ? p.baseCommit : null;
+  return (
+    <>
+      <Title>
+        Workspace prepared
+        {single ? (
+          <>
+            <Aside> from base </Aside>
+            <span className="font-mono">{shortSha(single)}</span>
+          </>
+        ) : null}
+        {p.repos.length === 0 && !single ? (
+          <Aside> as a plain folder</Aside>
+        ) : null}
+        {p.from === "stage.started" ? (
+          <Aside> (base taken from the first stage start)</Aside>
+        ) : null}
+      </Title>
+      {p.repos.length > 0 ? (
+        <PathList>
+          {p.repos.map((r) => (
+            <li key={r.repository}>
+              {r.repository} from base{" "}
+              <span className="font-mono">{shortSha(r.baseCommit)}</span>
+            </li>
+          ))}
+        </PathList>
+      ) : null}
+    </>
+  );
+}
+
 export const WORK_BODIES = [
   ["turn.started", TurnStarted],
   ["turn.completed", TurnCompleted],
@@ -289,4 +334,5 @@ export const WORK_BODIES = [
   ["output.accepted", OutputAccepted],
   ["output.rejected", OutputRejected],
   ["workspace.committed", WorkspaceCommitted],
+  ["workspace.prepared", WorkspacePrepared],
 ] as const;

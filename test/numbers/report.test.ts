@@ -524,8 +524,8 @@ describe("numbers of the report: exact values on the fixture home", () => {
   it("time to completion: the median and the 90th percentile of the completed tasks", () => {
     const ttc = report("7d").total.timeToCompletion;
     // The fixture clock ticks one second for each event written (a `turn.started` included): the
-    // middle task of the five takes 50 s, the retried one 4 h 30 m 30 s.
-    expect(ttc.median.value).toBe(50_000);
+    // middle task of the five takes 51 s, the retried one 4 h 30 m 30 s.
+    expect(ttc.median.value).toBe(51_000);
     expect(ttc.p90.value).toBe(16_230_000);
     expect(roles(ttc.median.tasks)).toEqual([
       "completed",

@@ -3,7 +3,7 @@ import { GateAnswerError } from "../exec/gates.js";
 import { InterventionError } from "../exec/interventions.js";
 import { MachineConfigError } from "../registry/config.js";
 import { RegistryError } from "../registry/registry.js";
-import { WorkspaceError } from "../registry/worktrees.js";
+import { WorkspaceError } from "../registry/manifest.js";
 import { ImproveError } from "../improve/record-write.js";
 import { HumanOnlyError } from "../runtime/human.js";
 import { LookupError } from "../runtime/records.js";

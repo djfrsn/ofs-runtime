@@ -35,6 +35,21 @@ const entry = (repo: string, dir: string, baseCommit: string) => ({
   baseCommit,
 });
 
+/** The task's `workspace.prepared` payload for the same worktrees. */
+const record = (
+  entries: Array<ReturnType<typeof entry>>,
+  baseCommit: string | null = null,
+) => ({
+  baseCommit,
+  from: "prepare" as const,
+  repos: entries.map((e) => ({
+    repository: e.repo,
+    dir: e.dir,
+    branch: e.branch,
+    baseCommit: e.baseCommit,
+  })),
+});
+
 describe("the task's diff", () => {
   it("a git workspace without a commit has no diff, and says why", async () => {
     const cwd = temp("ws");
@@ -47,6 +62,7 @@ describe("the task's diff", () => {
       { cwd, git: true, baseCommit: "a".repeat(40) },
       paths,
       "t-diff01",
+      record([], "a".repeat(40)),
     );
     expect(diff).toEqual({
       available: false,
@@ -58,33 +74,28 @@ describe("the task's diff", () => {
     );
   });
 
-  it("a task with several worktrees diffs each one with a commit, and skips one without", async () => {
+  it("a task with several worktrees diffs each one; a logged worktree that is gone or has no commit is an error", async () => {
     const paths = factoryPaths(
       { name: "f", root: temp("f") },
       { OFS_HOME: temp("home") },
     );
     const taskDir = taskWorkspacePath(paths, "t-diff02");
     const app = repoWithChange(join(taskDir, "app"));
+    const lib = repoWithChange(join(taskDir, "lib"));
     mkdirSync(join(taskDir, "empty"));
     gitIn(join(taskDir, "empty"), "init", "-q", "-b", "main");
-    writeFileSync(
-      join(taskDir, ".ofs-workspace.json"),
-      JSON.stringify({
-        repos: [
-          entry("example-org/app", "app", app.base),
-          entry("example-org/empty", "empty", "c".repeat(40)),
-          entry("example-org/gone", "gone", "d".repeat(40)),
-        ],
-      }),
-    );
-    const diff = await taskDiff(
-      { cwd: taskDir, git: false, baseCommit: null },
-      paths,
-      "t-diff02",
-    );
+    const both = [
+      entry("example-org/app", "app", app.base),
+      entry("example-org/lib", "lib", lib.base),
+    ];
+    const manifest = join(taskDir, ".ofs-workspace.json");
+    const ws = { cwd: taskDir, git: false, baseCommit: null };
+    writeFileSync(manifest, JSON.stringify({ repos: both }));
+    const diff = await taskDiff(ws, paths, "t-diff02", record(both));
     expect(diff.available).toBe(true);
     expect(diff.repos.map((r) => [r.repository, r.base, r.head])).toEqual([
       ["example-org/app", app.base, app.head],
+      ["example-org/lib", lib.base, lib.head],
     ]);
     expect(diff.repos[0]?.files).toEqual([
       { path: "greet.js", added: 1, removed: 0 },
@@ -92,6 +103,20 @@ describe("the task's diff", () => {
     expect(renderDiff(diff, 10_000).text).toContain(
       `Repository example-org/app: git diff ${app.base.slice(0, 12)}..${app.head.slice(0, 12)}`,
     );
+
+    const gone = [...both, entry("example-org/gone", "gone", "d".repeat(40))];
+    writeFileSync(manifest, JSON.stringify({ repos: gone }));
+    await expect(taskDiff(ws, paths, "t-diff02", record(gone))).rejects.toThrow(
+      `the worktree of example-org/gone at ${join(taskDir, "gone")} is gone`,
+    );
+    const empty = [
+      ...both,
+      entry("example-org/empty", "empty", "c".repeat(40)),
+    ];
+    writeFileSync(manifest, JSON.stringify({ repos: empty }));
+    await expect(
+      taskDiff(ws, paths, "t-diff02", record(empty)),
+    ).rejects.toThrow("the worktree of example-org/empty");
   });
 
   it("a diff git cannot compute is an error that names the commits", async () => {

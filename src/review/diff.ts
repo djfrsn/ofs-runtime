@@ -5,9 +5,10 @@
  * `x-ofs.defaults.commit: off`).
  */
 import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import type { WorkspacePreparedPayload } from "../exec/events.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { git } from "../registry/git.js";
-import { taskWorktrees } from "../registry/worktrees.js";
+import { loggedWorktrees } from "../registry/manifest.js";
 import type { ChangedFile, DiffStats } from "./risk.js";
 
 interface RepoDiff {
@@ -75,13 +76,21 @@ async function headOf(cwd: string): Promise<string | undefined> {
   return r.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
 }
 
-/** The task's diff, from its workspace (one git worktree) or its manifest (several). */
+/**
+ * The task's diff. The bases come from the task's `workspace.prepared` event (`record`), never
+ * from the manifest (decision 235): per worktree the log lists, or for a workspace that is
+ * one git work tree without a manifest. Throws when the manifest is missing or disagrees with the
+ * log (decision 236), so the risk tier is never computed on a diff the agent chose.
+ */
 export async function taskDiff(
   workspace: PreparedWorkspace,
   paths: FactoryPaths,
   taskId: string,
+  record: WorkspacePreparedPayload | undefined,
 ): Promise<TaskDiff> {
-  if (workspace.git && workspace.baseCommit) {
+  const logged = loggedWorktrees(taskWorkspacePath(paths, taskId), record);
+  if (logged.length === 0 && workspace.git && record?.baseCommit) {
+    const base = record.baseCommit;
     const head = await headOf(workspace.cwd);
     if (!head)
       return {
@@ -89,24 +98,26 @@ export async function taskDiff(
         reason: "the task workspace has no HEAD commit",
         repos: [],
       };
-    const manifest = taskWorktrees(taskWorkspacePath(paths, taskId));
-    const repository =
-      manifest.length === 1 ? (manifest[0]?.repository ?? null) : null;
     return {
       available: true,
       repos: [
         {
-          repository,
-          base: workspace.baseCommit,
+          repository: null,
+          base,
           head,
-          ...(await gitDiff(workspace.cwd, workspace.baseCommit, head)),
+          ...(await gitDiff(workspace.cwd, base, head)),
         },
       ],
     };
   }
-  const worktrees = taskWorktrees(taskWorkspacePath(paths, taskId)).filter(
-    (w) => w.present,
-  );
+  // A logged worktree that is gone or has no HEAD is an error: dropping it would shrink the diff
+  // the risk tier sees (decision 236).
+  const gone = logged.find((w) => !w.present);
+  if (gone !== undefined)
+    throw new Error(
+      `the worktree of ${gone.repository} at ${gone.path} is gone, so the task's diff cannot be computed`,
+    );
+  const worktrees = logged;
   if (worktrees.length === 0)
     return {
       available: false,
@@ -116,7 +127,10 @@ export async function taskDiff(
   const repos: RepoDiff[] = [];
   for (const wt of worktrees) {
     const head = await headOf(wt.path);
-    if (!head) continue;
+    if (!head)
+      throw new Error(
+        `the worktree of ${wt.repository} at ${wt.path} has no HEAD commit, so the task's diff cannot be computed`,
+      );
     repos.push({
       repository: wt.repository,
       base: wt.baseCommit,

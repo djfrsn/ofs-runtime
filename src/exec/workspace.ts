@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import type { RepoRef } from "../model/types.js";
+import type { PreparedRepo } from "./events.js";
 import { runCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 
@@ -11,6 +12,12 @@ export interface WorkspaceRequest {
   repositories: RepoRef[];
   taskId: string;
   request: string;
+  /**
+   * The worktrees and base commits the task's log holds, when it holds them (a resumed task).
+   * A provider that keeps a manifest of its own takes the bases from here, not from its file
+   * (decision 235).
+   */
+  recorded?: PreparedRepo[];
 }
 
 export interface PreparedWorkspace {
@@ -20,6 +27,8 @@ export interface PreparedWorkspace {
   git: boolean;
   /** The commit the workspace started from, when known. */
   baseCommit: string | null;
+  /** The git worktrees the provider prepared, with their bases (absent: the provider has none). */
+  repos?: PreparedRepo[];
 }
 
 /** What a provider gets to commit a stage's work. */

@@ -116,6 +116,7 @@ const KIND_OF = new Map<string, Kind>([
   ["scope.entered", "lifecycle"],
   ["scope.left", "lifecycle"],
   ["step.committed", "runtime"],
+  ["workspace.prepared", "runtime"],
   ["runner.started", "runtime"],
   ["runner.stopped", "runtime"],
   ["visit.counted", "runtime"],

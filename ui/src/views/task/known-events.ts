@@ -272,6 +272,29 @@ export const KNOWN: ReadonlyArray<
     ["Gate ship answered; the task continues"],
   ],
   [
+    "workspace.prepared",
+    {
+      baseCommit: "65e7b5e78d151eaefe428886",
+      from: "prepare",
+      repos: [
+        {
+          repository: "example-org/storefront",
+          dir: "storefront",
+          branch: "ofs/t-1",
+          baseCommit: "65e7b5e78d151eaefe428886",
+        },
+      ],
+    },
+    ["Workspace prepared", "example-org/storefront from base 65e7b5e78d"],
+  ],
+  [
+    "workspace.prepared",
+    { baseCommit: null, from: "stage.started", repos: [] },
+    [
+      "Workspace prepared as a plain folder (base taken from the first stage start)",
+    ],
+  ],
+  [
     "workspace.committed",
     {
       repository: "example-org/storefront",

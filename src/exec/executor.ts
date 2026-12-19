@@ -80,6 +80,7 @@ import {
   type PreparedWorkspace,
   type WorkspaceProvider,
 } from "./workspace.js";
+import { prepareWorkspace } from "./workspace-record.js";
 import {
   checkStageOutputs,
   evidenceStartRefusal,
@@ -404,7 +405,7 @@ export class Executor {
     let crashed = false;
     let during = "prepare workspace";
     try {
-      const workspace = await this.workspaces.prepare({
+      const workspace = await prepareWorkspace(this.store, this.workspaces, {
         paths: this.store.paths,
         repositories: this.factory.repositories,
         taskId,

@@ -22,13 +22,23 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
 
 ### Enforcement: where the code does less than the documents say
 
-- **E1. Proofs, the review diff and the risk tier trust a base commit kept in a writable file.**
-  They take it from `.ofs-workspace.json` in the task folder, one level above the agent's worktree
-  (`src/registry/worktrees.ts`, `readManifest`; used by `taskRepos` in `src/proof/hooks.ts` and by
-  `src/review/diff.ts`). A missing or unreadable file is read as "no repositories", and the base is
-  then taken again from the branch or the current tip. `stage.started` logs a `baseCommit`
-  (`src/exec/events.ts`), but it is taken from the same file, so only a value logged before the
-  agent's first turn can be trusted. Source: code.
+- **E1. Base commit: done for proofs, the review diff, the risk tier and `stage.started`; other
+  manifest fields are still open.** The runtime logs each repository's base, folder and branch in
+  a `workspace.prepared` event when it first prepares the workspace, before any agent turn
+  (`src/exec/workspace-record.ts`). Proof collection, the review diff, the risk tier and
+  `stage.started` take the base from the log; the evidence sheet already read it from the proof
+  events. `.ofs-workspace.json` must agree: a missing, unreadable or disagreeing file is an error
+  that names the task folder, not "no repositories" (decisions 235, 236). A task
+  started by an older version takes the base of its first `stage.started`; one with several
+  repositories is refused (237). The runtime's commit now uses the worktrees `prepare`
+  returned, not the manifest's folders, and a logged worktree that is gone is an error for the
+  review diff. What is still open: the agent controls its worktree's HEAD and git config (`git
+  replace`, a moved branch, a changed `.git` file), which decides the head commit and what git
+  shows as the diff; a manifest error in a review stage stops the run but does not fail the task,
+  so every later `run` stops the same way; `ofs clean` uses the manifest's `checkout` and
+  `branch`; the task listings (`ofs status`, the page's API, the "see the result" hint) still
+  show the manifest's base; and an agent that can write the state store can change the log
+  itself. Source: code.
 - **E2. Done in 0.2.2.** A check declared on a stage that holds nested stages was silently
   skipped: only a leaf stage reaches the checks step, and a wrapper stage ends with its gates.
   `ofs validate` now refuses it (`x-ofs/checks-on-scope-stage`, `src/resolve/check.ts`). The
