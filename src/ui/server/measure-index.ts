@@ -7,9 +7,9 @@ import type { Store } from "../../exec/store.js";
 import {
   foldScore,
   SCORE_EVENT_TYPES,
-  type NumbersEvent,
   type ScorerTally,
 } from "../../numbers/index.js";
+import { readEventBody } from "./event-body.js";
 
 export class ScoresIndex {
   private lastSeq = 0;
@@ -31,18 +31,8 @@ export class ScoresIndex {
       types: SCORE_EVENT_TYPES,
     })) {
       if (row.seq > max) break;
-      let event: NumbersEvent;
-      try {
-        event = JSON.parse(row.body) as NumbersEvent;
-      } catch {
-        continue;
-      }
-      if (
-        typeof event !== "object" ||
-        event === null ||
-        typeof event.time !== "string"
-      )
-        continue;
+      const event = readEventBody(row.body);
+      if (event === undefined) continue;
       foldScore(this.scorers, { ...event, taskId: event.taskId ?? row.taskId });
     }
     this.lastSeq = max;

@@ -10,17 +10,14 @@ import {
   VISIT_EVENT_TYPES,
   type OpenTurn,
   type StageVisit,
-  type VisitEvent,
 } from "../../../numbers/index.js";
-import {
-  TERMINAL_STATUSES,
-  type Store,
-  type TaskStatus as StoreStatus,
-} from "../../../exec/store.js";
+import { z } from "zod";
+import { TERMINAL_STATUSES, type Store } from "../../../exec/store.js";
 import { getTask, readTaskEventsPage } from "../../../runtime/read.js";
 import { locateTask, LookupError } from "../../../runtime/records.js";
 import type {
   EventsPageResponse,
+  RepositoryView,
   StageVisitView,
   TaskDetailView,
   TaskResponse,
@@ -31,13 +28,20 @@ import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
-import { slimEvent, valueAt } from "../slim.js";
+import { readEventBody } from "../event-body.js";
+import { slimEvent, valueAt, type JsonValue } from "../slim.js";
 import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
 const EVENT_ID = /^e-[a-z0-9]{4,32}$/;
 const TEXT_PATH = /^payload(\.[A-Za-z0-9_-]{1,64}){1,6}$/;
 const MAX_EVENTS_PAGE = 1000;
+
+/** What a text path of an event names: a `TextRef`, whose text is inline or in a blob. */
+const textAtPath = z.object({
+  text: z.string().optional().catch(undefined),
+  blob: z.string().optional().catch(undefined),
+});
 
 /** The factory, store and record of a task id from a URL: 400 when it is not an id, 404 when unknown. */
 export function findTask(ctx: UiContext, taskId: string) {
@@ -57,19 +61,8 @@ export function findTask(ctx: UiContext, taskId: string) {
 function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   const visits: StageVisit[] = [];
   for (const row of store.rawTaskEvents(taskId, { types: VISIT_EVENT_TYPES })) {
-    let event: VisitEvent;
-    try {
-      event = JSON.parse(row.body) as VisitEvent;
-    } catch {
-      continue;
-    }
-    if (
-      typeof event !== "object" ||
-      event === null ||
-      typeof event.time !== "string"
-    )
-      continue;
-    foldStageVisit(visits, event);
+    const event = readEventBody(row.body);
+    if (event !== undefined) foldStageVisit(visits, event);
   }
   return visits.map((v) => ({ ...v, cost: { ...v.cost } }));
 }
@@ -80,7 +73,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   const facts = ctx.index(entry).task(taskId);
   const now = ctx.now();
   const end =
-    TERMINAL_STATUSES.includes(task.status as StoreStatus) &&
+    TERMINAL_STATUSES.some((status) => status === task.status) &&
     facts.statusSince !== undefined
       ? Date.parse(facts.statusSince)
       : now;
@@ -89,14 +82,17 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     request: task.request,
     position: detail.position,
     workspace: detail.workspace,
-    repositories: detail.repositories.map((r) => ({
-      repository: r.repository,
-      branch: r.branch,
-      path: r.path,
-      present: r.present,
-      baseCommit: r.baseCommit,
-      ...(r.headCommit !== undefined ? { headCommit: r.headCommit } : {}),
-    })),
+    repositories: detail.repositories.map((r) => {
+      const repository: RepositoryView = {
+        repository: r.repository,
+        branch: r.branch,
+        path: r.path,
+        present: r.present,
+        baseCommit: r.baseCommit,
+      };
+      if (r.headCommit !== undefined) repository.headCommit = r.headCommit;
+      return repository;
+    }),
     durationMs: Math.max(0, end - task.createdAt),
     visits: facts.visits,
     stageVisits: stageVisitViews(store, taskId),
@@ -193,7 +189,8 @@ export const routes: Route[] = [
       );
       // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
       try {
-        return { seq: row.seq, event: JSON.parse(row.body) as unknown };
+        const event: JsonValue = JSON.parse(row.body);
+        return { seq: row.seq, event };
       } catch {
         return { seq: row.seq, event: row.body };
       }
@@ -213,18 +210,16 @@ export const routes: Route[] = [
           400,
           "path must name a text of the payload, such as payload.reply",
         );
-      let ref: unknown;
+      let ref: JsonValue | undefined;
       try {
         ref = valueAt(JSON.parse(row.body), path);
       } catch {
         ref = undefined;
       }
-      const r =
-        typeof ref === "object" && ref !== null
-          ? (ref as Record<string, unknown>)
-          : undefined;
-      if (r && typeof r["text"] === "string") {
-        const bytes = Buffer.from(r["text"], "utf8");
+      const found = textAtPath.safeParse(ref);
+      const { text, blob } = found.success ? found.data : {};
+      if (text !== undefined) {
+        const bytes = Buffer.from(text, "utf8");
         sendPage(
           res,
           (start, length) => bytes.subarray(start, start + length),
@@ -234,9 +229,9 @@ export const routes: Route[] = [
         return undefined;
       }
       const sha =
-        r && typeof r["blob"] === "string"
-          ? /^blobs\/([0-9a-f]{64})$/.exec(r["blob"])?.[1]
-          : undefined;
+        blob === undefined
+          ? undefined
+          : /^blobs\/([0-9a-f]{64})$/.exec(blob)?.[1];
       if (sha === undefined || !SHA256.test(sha))
         throw new HttpError(404, "no text at that path");
       sendBlob(ctx, res, entry.id, sha, url);

@@ -15,26 +15,11 @@
     "src/ui/server/api/overview.ts": {
       "type assertion": 2
     },
-    "src/ui/server/api/task.ts": {
-      "type assertion": 4
-    },
     "src/ui/server/api/tasks.ts": {
       "type assertion": 3
     },
-    "src/ui/server/index-cache.ts": {
-      "type assertion": 2
-    },
-    "src/ui/server/measure-index.ts": {
-      "type assertion": 1
-    },
-    "src/ui/server/numbers-index.ts": {
-      "type assertion": 1
-    },
     "src/ui/server/server.ts": {
       "type assertion": 3
-    },
-    "src/ui/server/slim.ts": {
-      "type assertion": 7
     },
     "src/ui/web/api.ts": {
       "type assertion": 2
@@ -158,12 +143,6 @@
     "src/ui/server/api/overview.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
-    "src/ui/server/api/task.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
-    },
     "src/ui/server/api/tasks.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
@@ -179,33 +158,12 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1
     },
-    "src/ui/server/index-cache.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1
-    },
-    "src/ui/server/measure-index.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/ui/server/numbers-index.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/ui/server/routes.ts": {
       "anti-slop(no-unknown-returns)": 1
     },
     "src/ui/server/server.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/ui/server/slim.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 11,
-      "anti-slop(no-unknown-returns)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 7
     },
     "src/ui/web/api-types.ts": {
       "eslint(max-lines)": 1
@@ -393,7 +351,7 @@
   },
   "unused": {
     "src/ui/web/api-types.ts": {
-      "exported type": 8
+      "exported type": 7
     },
     "src/ui/web/api.ts": {
       "export": 1
