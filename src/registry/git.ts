@@ -42,15 +42,17 @@ export function git(
       ["-C", cwd, ...args],
       { env: gitEnv(), timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {
-        if (error && typeof error.code !== "number") {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT")
-            fail(new Error("git is not installed or not on PATH"));
-          else if (error.killed)
-            done({ code: 124, stdout, stderr: `${stderr}git timed out` });
-          else fail(error);
+        if (!error) {
+          done({ code: 0, stdout, stderr });
           return;
         }
-        done({ code: error ? (error.code as number) : 0, stdout, stderr });
+        const code = error.code;
+        if (typeof code === "number") done({ code, stdout, stderr });
+        else if (code === "ENOENT")
+          fail(new Error("git is not installed or not on PATH"));
+        else if (error.killed)
+          done({ code: 124, stdout, stderr: `${stderr}git timed out` });
+        else fail(error);
       },
     );
   });
