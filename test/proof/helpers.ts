@@ -55,13 +55,21 @@ interface ProofTemp {
   dir: (prefix: string) => string;
 }
 
+/**
+ * The stores the harnesses of the running test opened. They are closed before the temp folders
+ * are removed: Windows cannot delete the state database while it is open.
+ */
+const openStores: Store[] = [];
+
 /** A temp home (`OFS_HOME`) and temp folders, removed after each test. */
 export function useProofTemp(): ProofTemp {
   const made: string[] = [];
   const state = { home: "", made };
   let previous: string | undefined;
   const dir = (prefix: string) => {
-    const d = realpathSync(mkdtempSync(join(tmpdir(), `ofs-proof-${prefix}-`)));
+    const d = realpathSync.native(
+      mkdtempSync(join(tmpdir(), `ofs-proof-${prefix}-`)),
+    );
     state.made.push(d);
     return d;
   };
@@ -73,6 +81,7 @@ export function useProofTemp(): ProofTemp {
   afterEach(() => {
     if (previous === undefined) delete process.env["OFS_HOME"];
     else process.env["OFS_HOME"] = previous;
+    for (const store of openStores.splice(0)) store.close();
     for (const d of state.made.splice(0))
       rmSync(d, { recursive: true, force: true });
   });
@@ -234,6 +243,7 @@ export function harness(
   const [first] = Object.values(repos);
   if (first === undefined) throw new Error("harness needs a repository");
   const store = Store.open(factory);
+  openStores.push(store);
   const agent = new FakeAgent(scriptTable(rules), { sessions: store.sessions });
   const workspaces = new GitWorktreeWorkspaces({
     checkoutFor: (r) => repos[`${r.owner}/${r.name}`],
