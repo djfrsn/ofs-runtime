@@ -369,11 +369,6 @@
     "src/improve/records.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "src/improve/signals.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/load/ajv-errors.ts": {
       "anti-slop(no-runtime-typeof)": 3,
       "anti-slop(no-unsafe-dictionary-type)": 2,
