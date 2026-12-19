@@ -14,7 +14,7 @@ import type {
 } from "../../../../src/ui/web/api-types.ts";
 import { VisuallyHidden } from "../../kit/text.tsx";
 import { OutcomeMark, outcomeKind } from "./marks.tsx";
-import { benchCost, msText } from "./measure-format.ts";
+import { benchCost, msText } from "../../format.ts";
 
 /** A trial under another in the same cell is set off by a rule. */
 const TRIAL = "[&+&]:frame-t [&+&]:border-line [&+&]:pt-xs";

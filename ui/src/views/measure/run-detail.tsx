@@ -8,14 +8,20 @@ import type {
   BenchConfigurationView,
   BenchRunView,
 } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import {
+  benchCost,
+  benchUsd,
+  msText,
+  pctText,
+  plural,
+  stamp,
+} from "../../format.ts";
 import { CommandBox } from "../../kit/command.tsx";
 import { type Column, Table } from "../../kit/table.tsx";
 import { Note } from "../../kit/text.tsx";
 import { CellGrid } from "./cell-grid.tsx";
 import { CostChart } from "./cost-chart.tsx";
 import { OutcomeMark } from "./marks.tsx";
-import { benchCost, msText, pctText, stamp, usd } from "./measure-format.ts";
 import { SubTitle } from "./sub-title.tsx";
 
 /**
@@ -32,7 +38,7 @@ export function judgeText(run: BenchRunView): string {
   const spent =
     costUsd === null
       ? "cost not reported"
-      : `cost ${usd(costUsd)} over ${plural(costReported, "judge turn")} that reported one`;
+      : `cost ${benchUsd(costUsd)} over ${plural(costReported, "judge turn")} that reported one`;
   if (verdicts === 0) {
     return costUsd === null
       ? `No judge verdict was recorded in this run${model}, and no judge turn reported a cost.`

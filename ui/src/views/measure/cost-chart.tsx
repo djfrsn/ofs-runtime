@@ -8,7 +8,7 @@
 import type { BenchRunView } from "../../../../src/ui/web/api-types.ts";
 import { type Column, Table } from "../../kit/table.tsx";
 import { type ChartLayout, chartLayout } from "./chart-layout.ts";
-import { benchCost, pctText, usd } from "./measure-format.ts";
+import { benchCost, benchUsd, pctText } from "../../format.ts";
 
 /** Radius of a point, in the same units as the viewBox. */
 const POINT_R = 5;
@@ -82,7 +82,10 @@ function Drawing(props: { readonly run: BenchRunView }) {
   const points = props.run.chart.points;
   const layout = chartLayout(points);
   const summary = points
-    .map((p) => `${p.configuration}: ${usd(p.costUsd)}, ${pctText(p.passRate)}`)
+    .map(
+      (p) =>
+        `${p.configuration}: ${benchUsd(p.costUsd)}, ${pctText(p.passRate)}`,
+    )
     .join("; ");
   return (
     <svg

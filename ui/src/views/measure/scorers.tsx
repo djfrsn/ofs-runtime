@@ -9,13 +9,12 @@ import type {
   ScorerRowView,
   ScoreVerdictView,
 } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { NOT_REPORTED, pctText, plural, stamp } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { Card, CardHeader, CardTitle } from "../../kit/card.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { ValidationBadge } from "./marks.tsx";
-import { NOT_REPORTED, pctText, stamp } from "./measure-format.ts";
 import { SubTitle } from "./sub-title.tsx";
 
 /** The agreement record's numbers, in the current page's words. */

@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { chartLayout, niceCeiling } from "./chart-layout.ts";
-import { benchCost, msText, pctText, stamp } from "./measure-format.ts";
 import { outcomeKind } from "./marks.tsx";
 import { judgeText } from "./run-detail.tsx";
 import { run } from "./samples.ts";
@@ -56,25 +55,6 @@ test("a larger cost has fewer decimals on the axis, and a rate past the ends is 
   expect(big.xTicks.at(-1)?.label).toBe("$50");
   expect(big.points[0]?.y).toBe(big.plot.y + big.plot.height);
   expect(chartLayout([]).costMax).toBe(1);
-});
-
-test("a missing value is not reported, never zero", () => {
-  expect(pctText(null)).toBe("not reported");
-  expect(pctText(0.666)).toBe("67%");
-  expect(benchCost(null)).toBe("not reported");
-  expect(benchCost(0)).toBe("$0.0000");
-  expect(msText(null)).toBe("not reported");
-  expect(msText(2500)).toBe("3s");
-  expect(msText(125_000)).toBe("2m");
-  expect(msText(3 * 3600_000 + 5 * 60_000)).toBe("3h 05m");
-  expect(msText(50 * 3600_000)).toBe("2d 2h");
-});
-
-test("a time is local and to the second; a text that is no time stays as it is", () => {
-  expect(stamp("not a time")).toBe("not a time");
-  expect(stamp("2026-03-08T10:00:00.000Z")).toMatch(
-    /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/,
-  );
 });
 
 test("an outcome is not run whenever nothing ran, whatever the report calls it", () => {

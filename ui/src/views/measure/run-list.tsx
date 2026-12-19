@@ -5,10 +5,9 @@
  * list with the reason. Tab reaches each link and Enter opens it: they are plain links.
  */
 import type { BenchRunRowView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
-import { stamp } from "./measure-format.ts";
 
 function RunRow(props: {
   readonly run: BenchRunRowView;
