@@ -13,11 +13,10 @@ import type {
   OverviewResponse,
 } from "../../../../src/ui/web/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
+import { stamp } from "../../format.ts";
 import { parseRoute } from "../../shell/routes.ts";
 import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
-import { stamp } from "../tasks/time.ts";
 import { InboxView } from "./inbox-view.tsx";
-import { actor, shortSha } from "./words.ts";
 
 const NOW = "2026-03-08T12:00:00.000Z";
 
@@ -192,12 +191,23 @@ test("under each gate: the request, the accepted outputs, the commits, and why t
   const detail = await screen.findByRole("region", {
     name: "What gate ship of task t-1 is about",
   });
-  expect(within(detail).getByText("stage implement")).toBeTruthy();
+  // The stage is named in the gate card's meta line, and the detail is inside that card.
+  const card = detail.closest("article");
+  if (card === null) throw new Error("the detail is not inside the gate card");
+  expect(card.querySelector('[data-slot="gate-stage"]')?.textContent).toBe(
+    "stage implement",
+  );
+  expect(
+    within(card).getByRole("heading", { level: 3, name: "Ship this change?" }),
+  ).toBeTruthy();
   expect(
     within(detail).getByRole("group", { name: "Request of task t-1" }).tabIndex,
   ).toBe(0);
   expect(
-    within(detail).getByText("Accepted outputs of stage implement"),
+    within(detail).getByRole("heading", {
+      level: 4,
+      name: "Accepted outputs of stage implement",
+    }),
   ).toBeTruthy();
   expect(within(detail).getByText("Outputs of visit 1")).toBeTruthy();
   expect(within(detail).getByText(/"summary": "Added the field"/)).toBeTruthy();
@@ -361,9 +371,33 @@ test("a reload keeps an open disclosure and every page that was opened", async (
   details.open = true;
   const asked = fetcher.asked.length;
   source.connection().onFactories();
-  await waitFor(() => expect(fetcher.asked.length).toBe(asked + 3));
+  // The first page and the failed tasks are asked again; a further page was asked for once.
+  await waitFor(() => expect(fetcher.asked.length).toBe(asked + 2));
   expect(details.open).toBe(true);
   expect(screen.getByText("third")).toBeTruthy();
+  expect(
+    fetcher.asked.filter((path) => path.endsWith("&offset=2")),
+  ).toHaveLength(1);
+});
+
+test("the failed tasks are read again on a task's events, not on a gate's", async () => {
+  const { source, fetcher } = show();
+  await screen.findByText("ofs retry t-f1");
+  const asked = () =>
+    fetcher.asked.filter((path) => path === "/api/overview").length;
+  const event = (type: string, seq: number) =>
+    source
+      .connection()
+      .onAppend(JSON.stringify({ factoryId: "f-1", seq, taskId: "t-1", type }));
+  event("gate.opened", 1);
+  await waitFor(() =>
+    expect(
+      fetcher.asked.filter((path) => path === "/api/inbox?answered=20"),
+    ).toHaveLength(2),
+  );
+  expect(asked()).toBe(1);
+  event("task.failed", 2);
+  await waitFor(() => expect(asked()).toBe(2));
 });
 
 test("nothing open says so, and a home where no gate ever opened says how to begin", async () => {
@@ -394,18 +428,4 @@ test("an inbox that cannot be loaded says why", async () => {
   show(json({ error: "gone" }, 500));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("The inbox could not be loaded");
-});
-
-test("who answered: only an interactive answer by a person is a person", () => {
-  expect(actor({ by: "human", channel: "cli", interactive: true }).person).toBe(
-    true,
-  );
-  expect(actor({ by: "human", channel: "ci-runner" }).person).toBe(false);
-  expect(actor({ by: "test-operator", channel: "cli" }).person).toBe(false);
-  expect(actor({}).text).toBe(
-    "by unknown via unknown — whether a person typed it is not recorded",
-  );
-  expect(shortSha("0123456789abcdef")).toBe("0123456789");
-  expect(stamp(undefined)).toBe("—");
-  expect(stamp("not a time")).toBe("not a time");
 });
