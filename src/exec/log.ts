@@ -6,6 +6,7 @@ import type {
   TextRef,
   WorkspacePreparedPayload,
 } from "./events.js";
+import { describeHoldEvent } from "./hold-log.js";
 import type { Store } from "./store.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
@@ -405,6 +406,7 @@ const DESCRIBERS = [
   describeOutputEvent,
   describeGateEvent,
   describeAnswerEvent,
+  describeHoldEvent,
   describeMeasureEvent,
   describeReviewEvent,
   describeProofEvent,

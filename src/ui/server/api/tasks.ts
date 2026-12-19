@@ -8,7 +8,9 @@ import {
   reworkCount,
   TASK_STATUSES,
 } from "../../../numbers/index.js";
+import { factoryState } from "../../../exec/factory-digest.js";
 import type { TaskRecord } from "../../../exec/store.js";
+import { taskHolds } from "../../../runtime/records.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
@@ -35,6 +37,11 @@ export function taskRow(
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)
     row.finishedAt = facts.statusSince;
+  const store = ctx.home.store(entry);
+  const holds = taskHolds(store, task);
+  if (holds.length > 0) row.holds = holds;
+  const { digest } = factoryState(store, task.id);
+  if (digest !== undefined) row.factoryDigest = digest;
   return row;
 }
 

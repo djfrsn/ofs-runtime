@@ -80,26 +80,36 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   script that sets it. Codex and OpenCode send no permission request, so none of this applies to
   them. The README says the guard is not a security boundary. Sources: code; README "Known
   limits"; [`dogfood.md`](dogfood.md) "Open".
-- **E5. A task leaves a gate on the strength of a table row.** A task waiting at a gate continues
-  when the `gates` row says `answered` (`src/exec/executor.ts`, `stepWait`; `src/exec/store.ts`);
-  no `gate.answered` event is required, and that is still so. What changed: tampering with the
-  gate table is now **detected**. `ofs verify <task>` rebuilds the task from its events
-  (`rebuildTaskState`, `src/exec/rebuild.ts`, through `src/exec/verify.ts`) and reports a row that
-  says `answered`, or holds an answer, with no `gate.answered` event for it — and the other
-  differences between the rows and the log ([`cli.md`](cli.md),
-  [`execution.md`](execution.md#the-state-kept-twice-and-ofs-verify)). It reports only: the
-  executor continues on the table row as before. Making the executor require the event is a later
-  change. Source: code.
+- **E5. A task leaves a gate on the strength of a table row.** Closed as far as a tool that runs
+  as the user's OS user can close it (decision 254). `ofs verify <task>` reports a gate row
+  that says `answered`, or holds an answer, with no `gate.answered` event for it, and the other
+  differences between the rows and the log. The executor now runs the same comparison for the
+  gate before a task leaves it (`stepWait` calls `reopenUnverifiedGate`,
+  `src/exec/gate-check.ts`, which uses `verifyGateAnswer` of `src/exec/verify.ts`): a row with no
+  event for this opening of the gate, a row whose answer is not the event's, or a log that does
+  not rebuild keeps the task where it is. The gate is opened
+  again (`gate.reopened`), `ofs show`, `ofs tasks` and the control room's API say why, and a
+  person recovers with `ofs answer` ([`execution.md`](execution.md#a-gates-answer-comes-from-the-log)).
+  Not stopped: a process of the same OS user that appends a `gate.answered` event to the log
+  itself, and a task row whose position or status is written past the gate (`ofs verify` reports
+  it). Source: code.
 - **E6. A task can be steered past its controls.** The repository's own `ship` gate decides with
   `origin/HEAD` read in the agent's worktree (`factory/factory.yaml`, the `openIf` of `ship`),
   which the agent can change. The MCP tool `start_task` takes a `stage` and starts the task there,
   after the checks and the review if it names a later stage (`src/mcp/tools.ts`; `entryStage` in
   `src/exec/executor.ts`). Source: code.
-- **E7. A task's rules can change while it runs.** A runtime process builds a factory from its
-  files once and keeps it until the factory has no task in flight (`src/runtime/runtime.ts`,
-  `prepare` and `release`; `src/runtime/start.ts`); every new process (a resume after a gate, a
-  crash) reads the files again. `task.created` holds no digest of the factory. An agent that edits
-  `factory.yaml` changes the rules for the rest of its own task. Source: code.
+- **E7. A task's rules can change while it runs.** Detected now (decisions 256 to
+  259). A runtime process keeps a build of a factory while the factory has a task in flight, and each
+  run reads the files again and runs on a build of them (`src/runtime/runtime.ts`, `use`; decision
+  260), so a kept build never stops a task; every new process (a resume after a gate, a
+  crash) reads the files again. `task.created` now records a
+  digest of the resolved factory (`src/exec/factory-digest.ts`), and a run that finds the factory's
+  files with another digest does not continue the task: it logs `factory.changed` once per new digest
+  and stops until a person runs `ofs accept <task>` or `ofs accept --all`
+  ([`execution.md`](execution.md#the-factory-a-task-runs-under)). A task created before has its
+  digest recorded late by its first run. Not covered: files the factory only names by path
+  (check scripts, hooks, skills), and a process of the same OS user that appends
+  `factory.accepted` to the log itself. Source: code.
 - **E8. Smaller.** The tamper flag covers `test` proofs only and does not fail the stage
   (decision 48; the README says "flagged", which is true). A reviewer runs in the author's worktree
   (`src/exec/executor.ts`, the turn's `cwd`); whether it can read the author's own agent transcript
@@ -325,8 +335,15 @@ work below; the rest is under "Not planned".
   and the refusal of a check on a stage that holds nested stages (E2); command stages and edges
   decided by output, run once for real with `examples/command-factory`. Each of the five shells
   runs in the deterministic tests on the Windows job (F9); no real-model run was made there.
-- `ofs verify` (it reports a task whose rows differ from its log; E5 is detected, not yet
-  enforced) and the first-use checks of `ofs doctor` (F1 to F3).
+- `ofs verify` (it reports a task whose rows differ from its log) and the first-use checks of
+  `ofs doctor` (F1 to F3).
+
+Since `v0.2.2`, `main` holds, untagged, two things patch 0.2.4 rests on:
+
+- E5: a task leaves a gate only when its log holds the answer; a gate row written by hand opens
+  the gate again (decision 254).
+- E7: a task records the digest of the factory it runs under, and a run that finds the factory's
+  files changed stops it until a person runs `ofs accept` (decisions 256 to 260).
 
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
@@ -454,7 +471,8 @@ items are pulled into the patch; the rest stays in 0.3.
   and does not change the result. Issue part 2 and the rest of part 3.
 - **Pulled forward.** E7: a wait can last days, and the factory files must not change under a task
   in that time; `task.created` records a digest of the resolved factory, and a later step refuses
-  or flags a change.
+  or flags a change. Done ahead of the rest of 0.2.3 (decisions 256 to 260): a run
+  that finds another digest stops the task until `ofs accept`.
 - **Eval.** With a fake clock: a wait met on the third poll; a process restarted mid-wait resumes
   at the recorded due time; a timeout fails the task with the reason; a retry stops at its limit;
   `finally` runs after completed, failed and cancelled. A test that fails today: a factory file
@@ -521,7 +539,7 @@ items are pulled into the patch; the rest stays in 0.3.
   nothing else an agent wrote. `docs/delivery.md` shows one whole description as an example.
 - **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
   commit is read from the log, and a missing or broken manifest is an error. E5: a task continues
-  past a gate only when the log holds its `gate.answered`. E6: `start_task` cannot enter at or
+  past a gate only when the log holds its `gate.answered` (done, decision 254). E6: `start_task` cannot enter at or
   after a delivery stage, and the `ship` gate of this repository's factory decides against the
   base from the log. Part of E4: deny agent commands that name `$OFS_HOME` or its state store.
 - **Eval.** Tests that fail today: a rewritten manifest does not change the base a red/green proof

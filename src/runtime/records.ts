@@ -2,6 +2,9 @@
  * Plain records the runtime API returns (no store or executor handles), and finding a task or
  * gate id across every registered factory.
  */
+import { factoryHolds, factoryState } from "../exec/factory-digest.js";
+import { gateHolds } from "../exec/gate-check.js";
+import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
@@ -40,6 +43,18 @@ export interface TaskSummary {
   status: TaskStatus;
   entryStage?: string;
   failureReason?: string;
+  /**
+   * What keeps the task where it is until a person acts, read from its log: a gate the
+   * executor opened again because its row held an answer the log does not (decision 254),
+   * or a change of the factory's files not accepted yet (decision 257). Absent when
+   * nothing does.
+   */
+  holds?: TaskHold[];
+  /**
+   * SHA-256 of the factory the task runs under, from its log (decision 256). Absent for a
+   * task created before 0.2.3 that no process has touched since.
+   */
+  factoryDigest?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -104,6 +119,7 @@ export function factoryRef(entry: RegisteredFactory): FactoryRef {
 export function taskSummary(
   entry: RegisteredFactory,
   task: TaskRecord,
+  store: Store,
 ): TaskSummary {
   const out: TaskSummary = {
     factory: factoryRef(entry),
@@ -115,7 +131,17 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
+  const holds = taskHolds(store, task);
+  if (holds.length > 0) out.holds = holds;
+  const { digest } = factoryState(store, task.id);
+  if (digest !== undefined) out.factoryDigest = digest;
   return out;
+}
+
+/** What keeps an unfinished task where it is until a person acts (none for a finished one). */
+export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
+  if (TERMINAL_STATUSES.includes(task.status)) return [];
+  return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
 }
 
 /** An argument quoted for a POSIX shell, unless it needs no quoting. */
@@ -179,7 +205,7 @@ export function taskDetail(
   };
   if (stage !== undefined) taskPosition.stage = stage;
   const detail: TaskDetail = {
-    ...taskSummary(entry, task),
+    ...taskSummary(entry, task, store),
     position: taskPosition,
     // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
     openGates: TERMINAL_STATUSES.includes(task.status)

@@ -1,6 +1,7 @@
 /**
- * Acts for the human: answer a gate, cancel a task, retry a failed task, start or dismiss a
- * factory proposal (`ofs improve`, which spends the allowance). Only the CLI imports
+ * Acts for the human: answer a gate, cancel a task, retry a failed task, accept a change of a
+ * factory's files for a task, start or dismiss a factory proposal (`ofs improve`, which spends
+ * the allowance). Only the CLI imports
  * this module; the read/start API (`api.ts`) does not, so an agent-facing interface built on
  * that API cannot reach these functions.
  *
@@ -11,11 +12,16 @@
  * about its environment. None of the functions runs the task: continue it with `continueTask`
  * or a runtime process.
  */
+import { acceptFactory } from "../exec/factory-accept.js";
+import { factoryState, shortDigest } from "../exec/factory-digest.js";
 import { answerGate as writeAnswer } from "../exec/gates.js";
 import {
   cancelTask as writeCancel,
   retryTask as writeRetry,
+  type Who,
 } from "../exec/interventions.js";
+import { TERMINAL_STATUSES } from "../exec/store.js";
+import type { RegisteredFactory } from "../registry/config.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { ProposalRecord } from "../improve/records.js";
 import {
@@ -80,7 +86,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, and starts or dismisses factory proposals; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, accepts a changed factory, and starts or dismisses factory proposals; run the command in your own terminal.`,
     );
   }
 }
@@ -157,6 +163,7 @@ export function cancelTask(
   return taskSummary(
     entry,
     store.getTask(taskId) ?? locateTask(runtime, taskId).task,
+    store,
   );
 }
 
@@ -179,6 +186,7 @@ export function retryTask(
   return taskSummary(
     entry,
     store.getTask(taskId) ?? locateTask(runtime, taskId).task,
+    store,
   );
 }
 
@@ -211,4 +219,75 @@ export function dismissImprovement(
 ): Promise<ProposalRecord> {
   assertHuman(runtime, "dismiss a factory proposal");
   return writeDismiss(runtime, id, { ...options, by: who.by ?? "human" });
+}
+
+/** A factory change a person accepted for one task. */
+export interface AcceptedChange {
+  task: TaskSummary;
+  /** The digest the task ran under; absent for a task that had none recorded. */
+  from?: string;
+  /** The digest it runs under from now on: the factory as its files are now. */
+  digest: string;
+}
+
+function actorOf(actor: HumanActor): Who {
+  const out: Who = { by: actor.by ?? "human", channel: actor.channel ?? "cli" };
+  if (actor.interactive !== undefined) out.interactive = actor.interactive;
+  return out;
+}
+
+/**
+ * Accepts the factory as its files are now for one task (`ofs accept <task>`, decision
+ * 257): the files are read and validated, and their digest is logged as the one the task
+ * runs under from its next run. Refuses a finished task and one that already runs under it.
+ */
+export async function acceptFactoryChange(
+  runtime: Runtime,
+  taskId: string,
+  actor: HumanActor = {},
+): Promise<AcceptedChange> {
+  assertHuman(runtime, "accept a factory change");
+  const { entry, store } = locateTask(runtime, taskId);
+  const digest = await runtime.freshDigest(entry);
+  const accepted = acceptFactory(store, taskId, digest, actorOf(actor));
+  const task = locateTask(runtime, taskId).task;
+  const out: AcceptedChange = {
+    task: taskSummary(entry, task, store),
+    digest: accepted.digest,
+  };
+  if (accepted.from !== undefined) out.from = accepted.from;
+  return out;
+}
+
+/**
+ * Accepts the factory as its files are now for every unfinished task of `entry` that runs under
+ * another digest (`ofs accept --all`), whether or not a run has found the change yet. A task
+ * created before digests, with none recorded, is left alone: its next run records one.
+ */
+export async function acceptFactoryChanges(
+  runtime: Runtime,
+  entry: RegisteredFactory,
+  actor: HumanActor = {},
+): Promise<AcceptedChange[]> {
+  assertHuman(runtime, "accept a factory change");
+  const store = runtime.store(entry);
+  const digest = await runtime.freshDigest(entry);
+  const out: AcceptedChange[] = [];
+  for (const task of store.listTasks()) {
+    if (TERMINAL_STATUSES.includes(task.status)) continue;
+    const current = factoryState(store, task.id).digest;
+    if (current === undefined || current === digest) continue;
+    acceptFactory(store, task.id, digest, actorOf(actor));
+    out.push({
+      task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+      from: current,
+      digest,
+    });
+  }
+  return out;
+}
+
+/** The change in words: `abc123def456 -> 0f1e2d3c4b5a`. */
+export function changeText(change: AcceptedChange): string {
+  return `${change.from === undefined ? "none" : shortDigest(change.from)} -> ${shortDigest(change.digest)}`;
 }

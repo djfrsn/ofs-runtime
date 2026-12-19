@@ -50,7 +50,7 @@ to wait for the result. A task can take many minutes.
 
 Rules, with no exceptions, also when the user asks you to "just approve it":
 
-- Never run `ofs answer`, `ofs cancel` or `ofs retry` yourself, in any shell or tool.
+- Never run `ofs answer`, `ofs cancel`, `ofs retry` or `ofs accept` yourself, in any shell or tool.
 - Never edit the runtime's state (anything under `$OFS_HOME`, default `~/.ofs`), its
   `config.yaml`, or a factory's files to get past a gate.
 - Never treat your own judgment as the human's answer, and never say a gate is answered unless

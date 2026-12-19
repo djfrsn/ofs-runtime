@@ -9,6 +9,7 @@
  */
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import type { TaskHold } from "../exec/hold-types.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
 import { selectFactory, type SelectOptions } from "../registry/registry.js";
@@ -18,13 +19,14 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  taskHolds,
   taskSummary,
   type FactoryRef,
   type GateSummary,
   type TaskSummary,
 } from "./records.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
-import type { Runtime } from "./runtime.js";
+import type { FactoryRuntime, Runtime } from "./runtime.js";
 
 export type { RunHooks } from "./run.js";
 // The read functions (list factories, tasks and gates, read a task and its log) live in a module
@@ -41,6 +43,8 @@ export interface RunSummary {
   followed: boolean;
   /** The task's git worktrees (branch, base and head commits), to find the result. */
   repositories: TaskWorktree[];
+  /** What keeps the task where it is until a person acts (`TaskSummary.holds`). */
+  holds?: TaskHold[];
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
@@ -57,6 +61,10 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   };
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
+  const store = runtime.store(out.factory);
+  const task = store.getTask(out.taskId);
+  const holds = task === undefined ? [] : taskHolds(store, task);
+  if (holds.length > 0) summary.holds = holds;
   return summary;
 }
 
@@ -111,7 +119,21 @@ export async function startTask(
   options: StartOptions,
 ): Promise<StartResult> {
   const entry = await chooseFactory(runtime, options.factory);
-  const prepared = await runtime.prepare(entry);
+  // The factory as its files are now, also in a process that built it before (260).
+  const use = await runtime.use(entry);
+  try {
+    return await startOn(runtime, use.build, options);
+  } finally {
+    await use.done();
+  }
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+): Promise<StartResult> {
+  const { entry } = prepared;
   if (
     options.entryStage !== undefined &&
     !stageNames(prepared.effective).includes(options.entryStage)
@@ -127,11 +149,15 @@ export async function startTask(
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   const task = prepared.executor.createTask(options.request, createOptions);
-  const summary = taskSummary(entry, task);
+  const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };
   const out = await runTask(runtime, prepared, task.id, options);
   return {
-    task: taskSummary(entry, prepared.store.getTask(task.id) ?? task),
+    task: taskSummary(
+      entry,
+      prepared.store.getTask(task.id) ?? task,
+      prepared.store,
+    ),
     outcome: runSummary(runtime, out),
   };
 }
@@ -147,15 +173,19 @@ export async function continueTask(
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
   const { entry, store } = locateTask(runtime, taskId);
-  const prepared = await runtime.prepare(entry);
-  const out = await runTask(
-    runtime,
-    prepared,
-    taskId,
-    hooks,
-    lastSeq(store, taskId),
-  );
-  return runSummary(runtime, out);
+  const use = await runtime.use(entry);
+  try {
+    const out = await runTask(
+      runtime,
+      use.build,
+      taskId,
+      hooks,
+      lastSeq(store, taskId),
+    );
+    return runSummary(runtime, out);
+  } finally {
+    await use.done();
+  }
 }
 
 /** True when an `ofs start` process is alive on this `$OFS_HOME`. */

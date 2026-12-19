@@ -7,7 +7,7 @@ and logs) and a skill that teaches Claude how to use it.
 
 Claude can start tasks and read state. It cannot answer a gate, cancel or retry a task, or
 register a factory: you do those in your own terminal (`ofs answer`, `ofs cancel`, `ofs retry`,
-`ofs register`).
+`ofs accept`, `ofs register`).
 
 Install in Claude Code:
 

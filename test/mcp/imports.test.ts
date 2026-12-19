@@ -15,6 +15,8 @@ const FORBIDDEN = [
   "runtime/human.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
+  // Accepting a change of a factory's files for a task (decision 257).
+  "exec/factory-accept.ts",
   "exec/index.ts",
   "cli/exit.ts",
   "cli/shared.ts",

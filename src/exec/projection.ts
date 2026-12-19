@@ -103,6 +103,9 @@ function projectStageEvent(
     case "gate.answered":
       answerGateRow(db, event, at);
       break;
+    case "gate.reopened":
+      reopenGateRow(db, event);
+      break;
     default:
       break;
   }
@@ -146,6 +149,21 @@ function answerGateRow(
     .run(p.choice ?? null, p.text ?? null, at, p.by, p.channel, p.gateId);
   if (Number(info.changes) !== 1)
     throw new Error(`gate ${p.gateId} is not open`);
+}
+
+/** Opens the gate's row again and clears the answer it held (decision 254). */
+function reopenGateRow(
+  db: DatabaseSync,
+  event: EventOf<"gate.reopened">,
+): void {
+  const info = db
+    .prepare(
+      `UPDATE gates SET status = 'open', answer_choice = NULL, answer_text = NULL, answered_at = NULL,
+               answered_by = NULL, answered_via = NULL WHERE id = ?`,
+    )
+    .run(event.payload.gateId);
+  if (Number(info.changes) !== 1)
+    throw new Error(`unknown gate ${event.payload.gateId}`);
 }
 
 function setTask(

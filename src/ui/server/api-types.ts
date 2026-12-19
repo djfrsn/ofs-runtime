@@ -170,6 +170,24 @@ export interface InboxCountResponse {
   needsYou: number;
 }
 
+/**
+ * Something that keeps a task where it is until a person acts, read from its log
+ * (`TaskSummary.holds` of the runtime's API).
+ */
+export interface TaskHoldView {
+  /**
+   * `gate-reopened`: a gate's row held an answer the log does not (decision 254).
+   * `factory-changed`: the factory's files changed since the task started (decision 257).
+   */
+  kind: string;
+  /** What happened and what a person runs. */
+  message: string;
+  gateId?: string;
+  /** For `factory-changed`: the digest the task runs under, and the one found. */
+  from?: string;
+  to?: string;
+}
+
 export interface TaskRowView {
   factory: FactoryRefView;
   id: string;
@@ -185,6 +203,10 @@ export interface TaskRowView {
   cost: CostView;
   /** Visits of each stage above one, summed. */
   rework: number;
+  /** Absent when nothing holds the task. */
+  holds?: TaskHoldView[];
+  /** SHA-256 of the factory the task runs under, from its log (decision 256). */
+  factoryDigest?: string;
 }
 
 export interface TasksResponse {

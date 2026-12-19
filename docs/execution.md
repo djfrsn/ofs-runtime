@@ -15,6 +15,9 @@ choice the spec does not make is marked **Choice**.
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
 | `interventions.ts` | `cancelTask`, `retryTask` |
+| `gate-check.ts` | A task leaves a gate only when its log holds the answer (decision 254) |
+| `factory-digest.ts`, `factory-accept.ts` | The digest of the factory a task runs under, the check before a run, and `ofs accept` (decisions 256 to 260) |
+| `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
@@ -44,9 +47,9 @@ it continues the task. `projectEvent` (`projection.ts`) writes the rows from eac
 event inside the same transaction, and `rebuildTaskState` (`rebuild.ts`) builds
 the same state from the events alone. Nothing but `Store.append` writes the rows
 — but anything that runs as the user's OS account can write the database file, and
-then a row says something no event does. The executor does not notice: a task
-leaves a gate when the `gates` row says `answered`, with no `gate.answered` event
-required ([`roadmap.md`](roadmap.md), E5).
+then a row says something no event does. Most rows are read as they are. The
+one that lets a task leave a gate is checked: see
+[A gate's answer comes from the log](#a-gates-answer-comes-from-the-log).
 
 `ofs verify <task>` ([`cli.md`](cli.md)) is what notices. It opens the store
 read-only, rebuilds the task from its events, and compares the two, field by
@@ -75,8 +78,156 @@ What that check can show is bounded, and the report says so: the numbering
 be a row of another task of the same factory; and a row deleted after the task's
 last event leaves no gap to find.
 
-`ofs verify` reports only. It repairs nothing, and it does not change how the
-executor continues a task.
+`ofs verify` reports only and repairs nothing. The executor runs the same
+comparison for one gate before it lets a task leave it (next section).
+
+### A gate's answer comes from the log
+
+A task waiting at a gate continues when the gate's row says `answered`, and only
+when the log agrees (decision 254, roadmap E5). Before it continues, the
+executor compares the task's rows with its log the way `ofs verify` does
+(`verifyGateAnswer` in `verify.ts`) and looks at two kinds of difference:
+
+- the gate's own: its row says answered, or holds an answer, and the log holds no
+  `gate.answered` event for this opening of the gate; or the row's answer (status,
+  choice, text, who, channel) is not the event's; or the row's stage, name or mode
+  is not its `gate.opened` event's;
+- the log does not rebuild at all.
+
+If there is any, the task does not continue. In the same step the executor
+appends `gate.reopened` ([`events.md`](events.md)): the gate's row is open again
+and its answer is cleared, the position stays where it was, and the status stays
+`waiting_gate`. The event keeps what differed (`found`: `ofs verify`'s sentences,
+as they were before the row was cleared; `ofs log <task>` shows them). Its
+`reason` names the gate and the two commands a person runs: `ofs verify <task>` to
+check the task's other rows against its log (the gate's own row agrees again once
+it is cleared), then `ofs answer <gate>` to answer the gate again through the
+human channel. Until that answer, `ofs show`,
+`ofs tasks`, the summary after `ofs run`/`ofs resume` and the control room's
+`/api/tasks` (field `holds`) say the task is held and why. Nothing has to be
+edited in the state store to recover.
+
+A legitimate answer is not kept when the row disagrees with it: the gate is asked
+again, and the earlier answer stays in the log, where `ofs log` shows it.
+
+If the log itself does not rebuild, every answer is followed by another reopening:
+such a task can only be cancelled (`ofs cancel`), and `ofs verify` says what is
+wrong with its log.
+
+What this does not stop:
+
+- a process that runs as the user's OS account can append a `gate.answered` event
+  to the log itself (the append-only triggers refuse an update or a delete, not an
+  insert). The rows and the log then agree, and the task continues. The log
+  records `by`, `channel` and `interactive` as the writer gave them;
+- a task row whose position or status is written past the gate: the executor reads
+  the position from the row and never comes to the gate. `ofs verify` reports it
+  (`task-position`, `task-status`); nothing stops it.
+
+See [`cli.md`](cli.md#who-can-answer-a-gate).
+
+## The factory a task runs under
+
+A runtime process builds a factory from its files and keeps the build while the
+factory has a task in flight (`prepare`, `use` and `release` in
+`src/runtime/runtime.ts`). Every new process — a resume after a gate, after a
+crash, after a wait of days — reads the files again. So that an edit made while a task waits does not change the
+rules for the rest of that task unnoticed, the task records the factory it runs
+under (decisions 256 to 260, roadmap E7):
+
+- `task.created` holds `factoryDigest`: the SHA-256 of the resolved factory, in a
+  canonical form.
+- Before each `run` (`checkFactoryDigest` in `factory-digest.ts`, the first thing
+  `Executor.run` does for an unfinished task) the digest of the factory this process
+  built is compared with the one the task runs under: the last of `task.created`,
+  `factory.digest_recorded` and `factory.accepted` in its log. When they agree the
+  run goes on and nothing is logged. When they differ, the files are read again
+  (validated, no driver) before anything is logged; see "A build older than the
+  files" below.
+- When the files as they are now differ from the task's digest, the task does not
+  continue. `factory.changed` (`from`, `to`,
+  `reason`) is logged, once per new digest, and the run stops with
+  `FactoryChangedError`: `ofs run`, `ofs resume` and `ofs answer` print its message
+  and exit 1, and `ofs start` logs it and looks at the task again after its retry
+  delay. The task keeps its status and position. `ofs show`, `ofs tasks` and the
+  control room's `/api/tasks` show the change as a hold until it is accepted, or
+  until the task has taken a step under its own digest again (the files were
+  changed back).
+- A person accepts with `ofs accept <task>` or `ofs accept --all`
+  ([`cli.md`](cli.md)), a human-only command: it reads and validates the factory's
+  files as they are now and logs `factory.accepted` with that digest, who and the channel. The
+  task's next run continues under the new files.
+- A task created before 0.2.3 has no digest. Its first run records the digest it
+  sees in `factory.digest_recorded` (`late: true`) and continues.
+
+What the digest covers: the factory as `validateFactory` resolves it from its
+files, before this machine's roles are applied — the effective graph after
+`extends` and imports (scopes, stages, edges, gates, prompts with their files
+read, `x-ofs` settings of the factory, of every stage, gate and edge, among them
+checks, `openIf`, answers, turn limits, the review and proof settings and the
+factory's `x-ofs.permissions`), every effective worker (prompt, harness, hooks,
+MCP servers, secrets' names, `x-*` fields), the repositories and code forges, the
+resolved shared components by reference and version, and the scorer files
+(frontmatter and rubric). The canonical form is JSON with the keys of every object
+sorted and arrays in order, so the same files give the same digest wherever the
+factory folder is, and a YAML file whose keys are written in another order gives
+the same digest.
+
+What it does not cover:
+
+- the machine config (`$OFS_HOME/config.yaml`): adapters, the role mappings
+  (`x-role` is digested, the adapter and model a machine maps it to are not), the
+  permission rules of the machine, `commands.env.pass`, limits. They are the
+  machine owner's. One exception: a worker that names only a `model` gets its
+  adapter type from the machine's `defaultHarness` while the factory is resolved,
+  so changing `defaultHarness` changes the digest of such a factory;
+- files a factory only names by path or runs: the scripts a check, an `openIf` or
+  a command stage runs, hook scripts, skills (`SKILL.md`), anything in the task's
+  repositories;
+- benchmarks, automations, runners and webhooks, which no step of a task reads;
+- the runtime's own code and its built-in prompts.
+
+### A build older than the files
+
+A long-running process (`ofs start`, the MCP server) can keep a build of a
+factory while the files change, and another process can create or accept a task
+under the new files. Such a build is older than the files, not the task, and it
+never stops a task (decision 260):
+
+- Each run in `ofs start`, and each `startTask` and `continueTask` of the API,
+  takes its build through `Runtime.use`: the files are read again (validated, no
+  driver), and when their digest is not the newest build's, a new build of them
+  is made and becomes the newest. The task runs on it right away. A task already
+  running on an older build finishes that run on it; the older build is closed
+  when no run uses it any more. Files that no longer validate refuse the run as
+  they would in a new process. `ofs start` then leaves the factory alone for its
+  retry delay and looks again, so a file caught half-way through an edit does not
+  stop the factory for good; the reason is logged once, and again when it changes.
+  Each `use` reads the files once, so `ofs start` validates a factory once per run
+  it starts.
+- The check before a run reads the files again whenever the build's digest is not
+  the task's. If the files are the task's, the build is stale: nothing is logged,
+  and the run stops with `StaleBuildError` (`ofs start` logs it and runs the task
+  again at its next poll, on a build of the current files; it is not counted as an
+  error). This is the case for a caller that took its build with `prepare` instead
+  of `use`, or for files edited between `use` and the run.
+- If the files differ from the task's digest, `factory.changed` is logged with
+  `to` = the digest of the files as they are now, never that of a build the
+  process kept. A task in flight on an older build is checked again at its next
+  run, against the files as they are then.
+- `ofs accept` takes the digest from the files as they are when it runs, not from
+  a build.
+
+What is still not covered: files edited during a run are not looked at until the
+task's next run (a run goes on through its steps on the build it started with),
+and a task created by `prepare(...).executor.createTask` in a process that kept
+an older build records that build's digest (`ofs run` and the MCP tool `start_task`
+create tasks through `startTask`, which uses `use`).
+
+What this does not stop: a process that runs as the user's OS account can append a
+`factory.accepted` event to the log itself, or edit the files and the log
+together. The check makes a change visible and stops the task; it is not a lock on
+the factory folder.
 
 ## The step machine
 

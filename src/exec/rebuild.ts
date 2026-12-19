@@ -112,6 +112,9 @@ function applyEvent(
     case "gate.answered":
       recordAnswer(gates, event);
       break;
+    case "gate.reopened":
+      reopen(gates, event.payload.gateId);
+      break;
     default:
       break;
   }
@@ -132,4 +135,15 @@ function recordAnswer(
   if (event.payload.text !== undefined) gate.text = event.payload.text;
   gate.answeredBy = event.payload.by;
   gate.channel = event.payload.channel;
+}
+
+/** A gate the executor opened again (decision 254): open, with no answer. */
+function reopen(gates: Map<string, GateState>, gateId: string): void {
+  const gate = gates.get(gateId);
+  if (!gate) throw new Error(`gate ${gateId} reopened before it was opened`);
+  gate.status = "open";
+  delete gate.choice;
+  delete gate.text;
+  delete gate.answeredBy;
+  delete gate.channel;
 }

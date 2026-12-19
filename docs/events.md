@@ -68,12 +68,23 @@ and a head and tail excerpt.
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `position` (initial) | `createTask` |
+| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
 | `task.retried` | `by`, `channel`, `interactive?`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
+
+### The factory a task runs under
+
+See [`execution.md`](execution.md#the-factory-a-task-runs-under). None of these changes a
+cache table; the task's digest and a change waiting are read from the log.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `factory.digest_recorded` | `digest`, `late` (always `true`) | the first run of a task created before 0.2.3, which has no `factoryDigest`; the task continues |
+| `factory.changed` | `from` (the digest the task runs under), `to` (the digest of the factory's files as they are when the run starts, read again when the process's build differs; never that of a build the process kept), `reason` (which task, and the `ofs accept` commands) | a run found the factory's files changed; the run stops and the task does not continue. Once per new digest |
+| `factory.accepted` | `from?`, `digest`, `by`, `channel`, `interactive?` | `ofs accept` (human): the task runs under `digest` from its next run |
 
 ### Runners
 
@@ -195,6 +206,7 @@ that held it would differ between a run and the same run after a crash.
 | `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion`), `prompt`, `expectedOutputs`, `answers?`, `presented`, `question?` | a gate opened; the task waits |
 | `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the human's exact words), `by`, `channel` (e.g. `cli`), `interactive?` (whether the command ran in an interactive terminal) | `answerGate` (human) |
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused a human answer (an unknown gate id has no task to log it on) |
+| `gate.reopened` | `gateId`, `gate`, `differences` (the kinds `ofs verify` reported for the gate, e.g. `gate-answered-without-event`), `found` (`ofs verify`'s sentence for each, as it was before the row was cleared; a text by length and digest only), `reason` (which gate, and the commands a person runs) | the next `run` found the gate's row saying answered while the log does not hold that answer; the row's answer is cleared, the gate is open again and the task waits (decision 254). Its own step, `step.committed` with step `gate.reopened` and status `waiting_gate` |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
 
 ### Measure (scorers and benchmarks)
@@ -270,7 +282,7 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 Every human action is an event with who, where and the exact words:
 `gate.opened` (what was asked and shown), `gate.answered`,
 `gate.answer_rejected`, `task.cancelled`,
-`task.retried`, and kickbacks (`edge.chosen` with `kickback: true`).
+`task.retried`, `factory.accepted`, and kickbacks (`edge.chosen` with `kickback: true`).
 `task.override` is reserved for manual overrides.
 
 ## Improve records (not events)

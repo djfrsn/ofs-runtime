@@ -1,4 +1,5 @@
 import type { Json, TurnKind } from "../model/types.js";
+import type { HoldPayloadMap } from "./hold-types.js";
 import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
@@ -141,14 +142,16 @@ export type ReviewIndependence =
   | "different-model"
   | "same-model-new-session";
 
-export interface PayloadMap {
+/** Every event type and its payload; the events that hold a task are in `HoldPayloadMap`. */
+export interface PayloadMap extends HoldPayloadMap {
   // --- task lifecycle ------------------------------------------------------
-  /** `risk`: the tier declared when the task was created (`ofs run --risk`), see docs/review.md. */
+  /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
   "task.created": {
     request: string;
     entryStage?: string;
     risk?: RiskTier;
     position: Position;
+    factoryDigest?: string;
   };
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };

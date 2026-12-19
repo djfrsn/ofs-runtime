@@ -11,6 +11,7 @@ import {
   type ExecutorOptions,
   type StepInfo,
 } from "../exec/executor.js";
+import { factoryDigest } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
 import { checkRunShells } from "../exec/shells.js";
 import { Store, type StoreOptions } from "../exec/store.js";
@@ -107,6 +108,23 @@ interface FactoryRuntimeOptions {
   review?: ReviewPolicy;
   /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
   commands?: CommandEnvRule;
+  /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
+  digest: string;
+  /** The digest of the factory's files as they are now, read again (decision 260). */
+  fresh: () => Promise<string>;
+}
+
+/** A build of a factory used by one run. Call `done` when the run ends. */
+export interface BuildUse {
+  build: FactoryRuntime;
+  done: () => Promise<void>;
+}
+
+/** A factory's files, read and validated, with the machine config they were read with. */
+interface LoadedFactory {
+  config: MachineConfig;
+  validated: EffectiveFactory;
+  diagnostics: Diagnostic[];
 }
 
 /** A registered factory, validated and ready to run tasks. */
@@ -125,6 +143,8 @@ export class FactoryRuntime {
   readonly driver: AgentDriver;
   /** Warnings from validation and the capability check. */
   readonly warnings: Diagnostic[];
+  /** The digest new tasks record and running tasks are checked against (decision 256). */
+  readonly digest: string;
 
   constructor(
     entry: RegisteredFactory,
@@ -140,11 +160,14 @@ export class FactoryRuntime {
     this.store = store;
     this.driver = driver;
     this.warnings = warnings;
+    this.digest = options.digest;
     const executorOptions: ExecutorOptions = {
       factory: effective,
       store,
       driver,
       workspaces,
+      factoryDigest: options.digest,
+      freshDigest: options.fresh,
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },
@@ -172,7 +195,14 @@ export class Runtime {
   readonly machine: MachineState;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
+  /** The newest build of each factory, by id. */
   private readonly prepared = new Map<string, Promise<FactoryRuntime>>();
+  /** Builds a newer one replaced that runs still use, by factory id (decision 260). */
+  private readonly retired = new Map<string, Set<FactoryRuntime>>();
+  /** How many runs use each build (`use`). */
+  private readonly users = new Map<FactoryRuntime, number>();
+  /** The last `use` of each factory: one at a time reads the files and rebuilds. */
+  private readonly using = new Map<string, Promise<FactoryRuntime>>();
 
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
@@ -224,13 +254,39 @@ export class Runtime {
 
   /** Validates the factory, checks capabilities and builds its driver and executor (cached). */
   prepare(entry: RegisteredFactory): Promise<FactoryRuntime> {
-    let pending = this.prepared.get(entry.id);
-    if (!pending) {
-      pending = this.build(entry);
-      this.prepared.set(entry.id, pending);
-      pending.catch(() => this.prepared.delete(entry.id));
-    }
-    return pending;
+    return this.prepared.get(entry.id) ?? this.newest(entry, this.build(entry));
+  }
+
+  /** The digest of the factory's files as they are now: validation only, no driver. */
+  async freshDigest(entry: RegisteredFactory): Promise<string> {
+    return factoryDigest((await this.load(entry)).validated);
+  }
+
+  /**
+   * A build of the factory's files as they are now, for one run (decision 260): the
+   * newest build when its digest is the files', else a new build, which becomes the newest. A
+   * replaced build stays open while runs use it and is closed when the last one ends.
+   */
+  async use(entry: RegisteredFactory): Promise<BuildUse> {
+    const previous = this.using.get(entry.id);
+    const next = (previous ?? Promise.resolve(undefined))
+      .catch(() => undefined)
+      .then(async () => {
+        const build = await this.current(entry);
+        this.users.set(build, (this.users.get(build) ?? 0) + 1);
+        return build;
+      });
+    this.using.set(entry.id, next);
+    const build = await next;
+    let ended = false;
+    return {
+      build,
+      done: async () => {
+        if (ended) return;
+        ended = true;
+        await this.unuse(entry, build);
+      },
+    };
   }
 
   /** Closes the driver of a prepared factory (stopping its agent processes); the next `prepare` builds a new one. */
@@ -244,16 +300,70 @@ export class Runtime {
   async close(): Promise<void> {
     const all = [...this.prepared.values()];
     this.prepared.clear();
+    const retired = [...this.retired.values()].flatMap((set) => [...set]);
+    this.retired.clear();
     for (const pending of all) {
       const ready = await pending.catch(() => undefined);
       await ready?.driver.close().catch(() => undefined);
     }
+    for (const build of retired)
+      await build.driver.close().catch(() => undefined);
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
   }
 
+  /** Makes `pending` the newest build of the factory; a failed build is forgotten. */
+  private newest(
+    entry: RegisteredFactory,
+    pending: Promise<FactoryRuntime>,
+  ): Promise<FactoryRuntime> {
+    this.prepared.set(entry.id, pending);
+    pending.catch(() => {
+      if (this.prepared.get(entry.id) === pending)
+        this.prepared.delete(entry.id);
+    });
+    return pending;
+  }
+
+  /** The newest build when the files are still the ones it was built from, else a new build. */
+  private async current(entry: RegisteredFactory): Promise<FactoryRuntime> {
+    const newest = await this.prepared.get(entry.id)?.catch(() => undefined);
+    if (newest === undefined) return this.prepare(entry);
+    const loaded = await this.load(entry);
+    if (factoryDigest(loaded.validated) === newest.digest) return newest;
+    // The files changed since the newest build: it is kept only for the runs that use it.
+    if ((this.users.get(newest) ?? 0) === 0)
+      await newest.driver.close().catch(() => undefined);
+    else {
+      const set = this.retired.get(entry.id) ?? new Set<FactoryRuntime>();
+      set.add(newest);
+      this.retired.set(entry.id, set);
+    }
+    return this.newest(entry, this.assemble(entry, loaded));
+  }
+
+  /** A run ended on `build`: a replaced build no run uses any more is closed. */
+  private async unuse(
+    entry: RegisteredFactory,
+    build: FactoryRuntime,
+  ): Promise<void> {
+    const left = (this.users.get(build) ?? 1) - 1;
+    if (left > 0) {
+      this.users.set(build, left);
+      return;
+    }
+    this.users.delete(build);
+    if (this.retired.get(entry.id)?.delete(build))
+      await build.driver.close().catch(() => undefined);
+  }
+
   private async build(entry: RegisteredFactory): Promise<FactoryRuntime> {
+    return this.assemble(entry, await this.load(entry));
+  }
+
+  /** Reads and validates the factory's files; refuses invalid files and a changed name. */
+  private async load(entry: RegisteredFactory): Promise<LoadedFactory> {
     const config = this.config();
     const { effective: validated, diagnostics } = await validateFactory(
       entry.path,
@@ -275,6 +385,14 @@ export class Runtime {
         `factory.yaml now names the factory ${validated.name}, but it is registered as ${entry.name}; run: ofs register ${entry.path}`,
       );
     }
+    return { config, validated, diagnostics };
+  }
+
+  /** Builds the driver and executor of a validated factory, after the machine's checks. */
+  private async assemble(
+    entry: RegisteredFactory,
+    { config, validated, diagnostics }: LoadedFactory,
+  ): Promise<FactoryRuntime> {
     const problems: Diagnostic[] = [];
     const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(
       config.adapters,
@@ -350,6 +468,9 @@ export class Runtime {
       checkoutFor: (repo) => findCheckout(this.config(), repo),
     });
     const runtimeOptions: FactoryRuntimeOptions = {
+      // The factory's own files, before this machine's roles: the machine config is not in it.
+      digest: factoryDigest(validated),
+      fresh: () => this.freshDigest(entry),
       review: new ReviewPolicy({ roles: config.roles ?? {} }),
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).

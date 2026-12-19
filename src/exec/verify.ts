@@ -7,8 +7,8 @@
  * transaction (`projection.ts`) and read when the runtime continues the task. Anything that can
  * write the state store can change a row without writing an event, and nothing notices. This
  * module rebuilds the task from its events (`rebuildTaskState`) and reports where the two no
- * longer agree. It reads only: nothing here writes, and nothing here changes what the executor
- * does.
+ * longer agree. It reads only: nothing here writes. The executor uses `verifyGateAnswer` before
+ * it lets a task leave a gate (decision 254).
  *
  * The content of a text or a JSON value is never reported: a difference in one is reported as
  * its two lengths and digests (`difference.ts`), so a gate answer or an agent's output is not
@@ -80,6 +80,23 @@ export function verifyTaskState(
     consistent: differences.length === 0,
     differences,
   };
+}
+
+/**
+ * The differences that stop a task from leaving gate `gateId` on its row (decision 254):
+ * those of the gate itself (its row against its `gate.opened` and `gate.answered` events), and a
+ * log that does not rebuild. The same comparison as `verifyTaskState`, narrowed to what the
+ * gate's answer rests on. A position or a status written into the task's row is not looked at
+ * here (`ofs verify` reports it). Reads only.
+ */
+export function verifyGateAnswer(
+  store: Store,
+  taskId: string,
+  gateId: string,
+): Difference[] {
+  return verifyTaskState(store, taskId).differences.filter(
+    (d) => d.gateId === gateId || d.kind === "log-unrebuildable",
+  );
 }
 
 // ---------------------------------------------------------------------------

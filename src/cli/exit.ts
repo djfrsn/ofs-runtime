@@ -1,5 +1,6 @@
 import { UnknownTaskError } from "../exec/errors.js";
 import { GateAnswerError } from "../exec/gates.js";
+import { FactoryChangedError } from "../exec/factory-digest.js";
 import { InterventionError } from "../exec/interventions.js";
 import { MachineConfigError } from "../registry/config.js";
 import { RegistryError } from "../registry/registry.js";
@@ -46,7 +47,11 @@ export function reportError(io: CliIO, error: unknown): number {
       ? error.diagnostics
       : [];
   for (const d of diagnostics) io.stderr(`  ${formatDiagnostic(d)}\n`);
-  if (error instanceof TaskRunError) {
+  // A changed factory is not an error to fix: its message already says what a person runs.
+  if (
+    error instanceof TaskRunError &&
+    !(error.cause instanceof FactoryChangedError)
+  ) {
     const id = error.taskId;
     io.stderr(
       `task ${id} in ${error.factory.name} stopped with this error and is ${error.status === "running" ? "left running (status running; nothing runs it now)" : error.status}; its state and workspace are kept.\n`,

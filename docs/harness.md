@@ -285,7 +285,8 @@ that look like paths (absolute, `~`, `..`). The default policy:
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes. A
   redirect that writes nothing (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write
   (decision 249);
-- deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`,
+- deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`, `ofs accept`
+  (decision 257),
   `ofs improve` and `ofs improve dismiss` (`dismiss` whatever follows it); `ofs improve
   --report` and `ofs improve list` only read and stay allowed. `ofs` (or `ofs-runtime`) must be
   a word of its own followed by the subcommand, so a path such as
@@ -293,7 +294,7 @@ that look like paths (absolute, `~`, `..`). The default policy:
   `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,
   `./node_modules/.bin/ofs cancel`, `node …/cli/main.js cancel`, `node src/cli/main.ts cancel`,
   quotes around either word (`"ofs" "cancel"`, `ofs 'cancel'`), and the same inside
-  `bash -c "…"` or after `&&`; also tools named like `ofs*cancel` or `ofs*retry`. It also
+  `bash -c "…"` or after `&&`; also tools named like `ofs*cancel`, `ofs*retry` or `ofs*accept`. It also
   refuses text that is not a command, such as `grep "ofs retry" docs` or a commit message that
   starts with `ofs retry`;
 - deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the

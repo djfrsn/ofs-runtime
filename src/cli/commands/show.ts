@@ -1,4 +1,5 @@
-import { getTask } from "../../runtime/api.js";
+import { shortDigest } from "../../exec/factory-digest.js";
+import { getTask, type TaskDetail } from "../../runtime/api.js";
 import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import {
@@ -7,6 +8,14 @@ import {
   json,
   withRuntime,
 } from "../shared.js";
+
+/** The short digest of the factory the task runs under, and whether a change waits. */
+function factoryLine(t: TaskDetail): string {
+  if (t.factoryDigest === undefined)
+    return "none recorded yet (a task created before 0.2.3; the next run records it)";
+  const change = t.holds?.find((h) => h.kind === "factory-changed");
+  return `${shortDigest(t.factoryDigest)}${change?.to === undefined ? "" : `; a change to ${shortDigest(change.to)} waits to be accepted (ofs accept ${t.id})`}`;
+}
 
 /** `ofs show <task> [--json]`: status, position, open gate, outputs. */
 export const showCommand: CliCommand = {
@@ -34,6 +43,9 @@ export const showCommand: CliCommand = {
           io.stdout(
             `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
           );
+          io.stdout(`  factory digest: ${factoryLine(t)}\n`);
+          for (const hold of t.holds ?? [])
+            io.stdout(`  held: ${hold.message}\n`);
           io.stdout(`  workspace: ${t.workspace}\n`);
           if (t.repositories.length > 0)
             io.stdout(

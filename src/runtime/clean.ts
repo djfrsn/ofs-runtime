@@ -43,7 +43,7 @@ export async function cleanTasks(
     }
     return [
       {
-        task: taskSummary(entry, task),
+        task: taskSummary(entry, task, store),
         worktrees: await removeTaskWorktrees(
           taskWorkspacePath(store.paths, task.id),
           force,
@@ -60,7 +60,7 @@ export async function cleanTasks(
         force,
       );
       if (worktrees.some((w) => w.result !== "absent"))
-        out.push({ task: taskSummary(entry, task), worktrees });
+        out.push({ task: taskSummary(entry, task, store), worktrees });
     }
   }
   return out;

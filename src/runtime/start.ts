@@ -5,6 +5,11 @@
  * with a heartbeat in `runtime.db`).
  */
 import { TaskBusyError } from "../exec/errors.js";
+import type { RunOutcome } from "../exec/executor.js";
+import {
+  FactoryChangedError,
+  StaleBuildError,
+} from "../exec/factory-digest.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { slotRequest } from "./machine.js";
@@ -61,6 +66,25 @@ function runnableTasks(store: Store): TaskRecord[] {
 const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
   `${entry.name} ${task.id}`;
 
+/**
+ * The factories `ofs start` cannot use now (files that do not validate, a store that does not
+ * open). Each is left alone for `delayMs` and then looked at again: a factory's files are read at
+ * every run, so a file caught half-way through an edit must not stop the factory for good. The
+ * reason is logged once, and again only when it changes.
+ */
+function brokenFactories(log: (line: string) => void, delayMs: number) {
+  const known = new Map<string, { until: number; said: string }>();
+  return {
+    skip(entry: RegisteredFactory, said: string): void {
+      if (known.get(entry.id)?.said !== said)
+        log(`skipping factory ${entry.name} (${entry.id}): ${said}`);
+      known.set(entry.id, { until: Date.now() + delayMs, said });
+    },
+    skipped: (entry: RegisteredFactory): boolean =>
+      (known.get(entry.id)?.until ?? 0) > Date.now(),
+  };
+}
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -70,12 +94,16 @@ export async function runStartLoop(
   if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
   const inFlight = new Map<string, Promise<void>>();
   const blockedUntil = new Map<string, number>();
-  const brokenFactories = new Set<string>();
   const result: StartLoopResult = { runs: 0, errors: 0 };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: (() => void) | undefined;
 
-  /** Logs why a run stopped; a broken factory is skipped from now on, a failed task waits before it is retried. */
+  const broken = brokenFactories(
+    log,
+    options.drain ? Number.POSITIVE_INFINITY : retryDelayMs,
+  );
+
+  /** Logs why a run stopped; a factory that cannot be used and a failed task both wait before they are looked at again. */
   const reportFailure = (
     entry: RegisteredFactory,
     task: TaskRecord,
@@ -84,11 +112,23 @@ export async function runStartLoop(
   ) => {
     if (error instanceof TaskBusyError) {
       log(`${describeTask(entry, task)} is run by another process`);
+    } else if (error instanceof FactoryChangedError) {
+      // Not an error of the run: the task waits for a person (decision 257). It is
+      // looked at again after the delay, when it may have been accepted.
+      blockedUntil.set(
+        key,
+        options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
+      );
+      log(error.message);
+    } else if (error instanceof StaleBuildError) {
+      // The files changed between the build and the run (decision 260): nothing was
+      // logged, and the next poll runs the task on a build of the files as they are now.
+      log(error.message);
     } else if (error instanceof FactoryNotRunnableError) {
-      brokenFactories.add(entry.id);
       // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
-      log(
-        `skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
+      broken.skip(
+        entry,
+        `${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
       );
     } else {
       result.errors += 1;
@@ -112,8 +152,14 @@ export async function runStartLoop(
     log(`running ${describeTask(entry, task)} (${task.status})`);
     const run = (async () => {
       try {
-        const prepared = await runtime.prepare(entry);
-        const outcome = await prepared.executor.run(task.id);
+        // A build of the files as they are now; a task still running on an older one keeps it.
+        const use = await runtime.use(entry);
+        let outcome: RunOutcome;
+        try {
+          outcome = await use.build.executor.run(task.id);
+        } finally {
+          await use.done();
+        }
         const gate = outcome.openGates[0];
         log(
           `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
@@ -141,9 +187,9 @@ export async function runStartLoop(
     try {
       store = runtime.store(entry);
     } catch (error) {
-      brokenFactories.add(entry.id);
-      log(
-        `skipping factory ${entry.name} (${entry.id}): ${error instanceof Error ? error.message : String(error)}`,
+      broken.skip(
+        entry,
+        error instanceof Error ? error.message : String(error),
       );
       return 0;
     }
@@ -170,7 +216,7 @@ export async function runStartLoop(
       const config = runtime.config();
       let pending = 0;
       for (const entry of config.factories) {
-        if (brokenFactories.has(entry.id)) continue;
+        if (broken.skipped(entry)) continue;
         pending += scheduleFactory(config, entry);
       }
       if (options.drain && inFlight.size === 0 && pending === 0) break;

@@ -19,6 +19,7 @@ import { showCommand } from "./show.js";
 import { logCommand } from "./log.js";
 import { cancelCommand } from "./cancel.js";
 import { retryCommand } from "./retry.js";
+import { acceptCommand } from "./accept.js";
 import { resumeCommand } from "./resume.js";
 import { cleanCommand } from "./clean.js";
 import { mcpCommand } from "./mcp.js";
@@ -47,6 +48,7 @@ export const commands: readonly CliCommand[] = [
   verifyCommand,
   cancelCommand,
   retryCommand,
+  acceptCommand,
   resumeCommand,
   cleanCommand,
   mcpCommand,

@@ -247,6 +247,7 @@ describe("eval (d): human-only functions", () => {
     expect(reached).not.toContain("runtime/human.ts");
     expect(reached).not.toContain("exec/gates.ts");
     expect(reached).not.toContain("exec/interventions.ts");
+    expect(reached).not.toContain("exec/factory-accept.ts");
     expect(reached).not.toContain("exec/index.ts");
   });
 

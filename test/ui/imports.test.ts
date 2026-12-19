@@ -59,6 +59,7 @@ const HUMAN_ONLY = [
   "runtime/human.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
+  "exec/factory-accept.ts",
   "exec/index.ts",
   "cli/exit.ts",
   "cli/shared.ts",

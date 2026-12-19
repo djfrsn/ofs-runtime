@@ -18,8 +18,11 @@ const GAP = "\\s+(?:--\\s+)?['\"]?";
 /** The end of the subcommand word, after an optional closing quote. */
 const END = "['\"]?(?![\\w-])";
 
-/** `ofs cancel`, `ofs retry`: they change a task's state, and only a person runs them. */
-const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry)${END}`;
+/**
+ * `ofs cancel`, `ofs retry`, `ofs accept`: they change a task's state, and only a person runs
+ * them. `accept` lets a task run under factory files that changed (decision 257).
+ */
+const CANCEL_RETRY = `${PROGRAM}${GAP}(?:cancel|retry|accept)${END}`;
 /**
  * `ofs improve` and `ofs improve dismiss` start or dismiss a proposal. `ofs improve --report`
  * and `ofs improve list` only read (docs/cli.md) and stay allowed; `dismiss` is denied whatever
@@ -66,9 +69,9 @@ export function runtimeStateRules(
     {
       action: "deny",
       commands: [CANCEL_RETRY, IMPROVE],
-      tools: ["ofs[\\w-]*(?:cancel|retry)"],
+      tools: ["ofs[\\w-]*(?:cancel|retry|accept)"],
       reason:
-        "only a person cancels or retries a task, or starts or dismisses a proposal",
+        "only a person cancels, retries or accepts a factory change for a task, or starts or dismisses a proposal",
     },
     {
       action: "deny",

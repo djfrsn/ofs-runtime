@@ -26,7 +26,7 @@ current directory decides:
    error that lists the candidates.
 
 Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered factory, so
-`show`, `log`, `answer`, `cancel`, `retry` and `resume` need no `--factory`.
+`show`, `log`, `answer`, `cancel`, `retry`, `accept` and `resume` need no `--factory`.
 
 ## Commands
 
@@ -229,7 +229,10 @@ whose gate has been answered, and tasks left running by a process that died (onc
 expired), within the parallel limit. One per `$OFS_HOME`: a second one exits with code 2. Its
 heartbeat tells `answer` and `retry` that a runtime process will continue the task. `--drain`
 exits when nothing is runnable. A task whose run stops with an error is not retried for a
-minute (with `--drain`, not again in this process). Ctrl-C stops after the running steps.
+minute (with `--drain`, not again in this process). Each run reads the factory's files again: when
+they changed since the build the process keeps, the task runs on a new build of them, and tasks
+still running on the older build finish on it ([`execution.md`](execution.md#a-build-older-than-the-files)).
+Ctrl-C stops after the running steps.
 
 ```console
 $ ofs start --drain
@@ -262,14 +265,23 @@ task t-k3m9qa completed
 ### `ofs tasks [--factory F] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
-directory chooses one.
+directory chooses one. A held task has a `held: ...` line under it (see `ofs show`).
 
 ### `ofs show <task> [--json]`
 
-Status, position (scope and phase), workspace, and for each repository the task branch, the
-worktree path, the base and head commits and a `git -C <checkout> log --oneline <base>..ofs/<task>`
-command to look at the result from your checkout; then open gates, accepted outputs and the
-cost the agents reported.
+Status, position (scope and phase), the digest of the factory the task runs under (short; field
+`factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
+what holds the task until a person acts (a line `held: ...` for each, field `holds` with
+`--json`), workspace, and for each repository the task
+branch, the worktree path, the base and head commits and a
+`git -C <checkout> log --oneline <base>..ofs/<task>` command to look at the result from your
+checkout; then open gates, accepted outputs and the cost the agents reported.
+
+A task is held when the executor opened one of its gates again because the gate's row said
+answered and the log did not hold that answer (decision 254); the line names the gate and
+says to run `ofs verify <task>` and then `ofs answer <gate>`. It is also held when a run found
+the factory's files changed since the task started (decision 257); the line says to run
+`ofs accept <task>`.
 
 ### `ofs log <task> [--json]`
 
@@ -300,7 +312,7 @@ carries the same as fields (`kind`, `field`, `gateId`, `table`, `log`, `event`, 
 ```console
 $ ofs verify t-k3m9qa
 task t-k3m9qa in web-factory (web-factory-3f9a1c2e): 2 differences between its rows and its log (37 events)
-  [gate-answered-without-event] gate g-x7cw2p (stage implement, gate ship) answer: the table holds answered, choice "approve", by "someone", the log leads to a gate that was opened and never answered; the event that matters: seq 24 gate.opened (e-7p2wd4c1k9); the log holds no gate.answered event for this gate, so the answer was written into the table by something other than the runtime; the executor still continues the task on the row
+  [gate-answered-without-event] gate g-x7cw2p (stage implement, gate ship) answer: the table holds answered, choice "approve", by "someone", the log leads to a gate that was opened and never answered; the event that matters: seq 24 gate.opened (e-7p2wd4c1k9); the log holds no gate.answered event for this gate, so the answer was written into the table by something other than the runtime; the executor does not continue the task on it and opens the gate again (gate.reopened)
   [task-status] status: the table holds "completed", the log leads to "waiting_gate"; the event that matters: seq 25 step.committed (e-2b7c9k4m1x); the log holds no task.completed event
 the log is the truth; the rows are the cache the runtime reads when it continues the task (docs/execution.md)
 ```
@@ -316,8 +328,10 @@ verified 2 tasks of web-factory (web-factory-3f9a1c2e)
 1 of 2 tasks differ from their log; see one with: ofs verify t-k3m9qa
 ```
 
-`ofs verify` reports; it repairs nothing and stops nothing. The executor still continues a task
-on the gate row ([`roadmap.md`](roadmap.md), E5).
+`ofs verify` reports; it repairs nothing. The executor runs the same comparison for a gate
+before a task leaves it: a gate whose row says answered without the log holding that answer is
+opened again, and the task waits there until a person answers it with `ofs answer`
+([`execution.md`](execution.md#a-gates-answer-comes-from-the-log), decision 254).
 
 ### `ofs cancel <task> [--reason "..."]`
 
@@ -328,6 +342,34 @@ Human only.
 
 Makes a failed task runnable again from the step that failed, then continues it here unless
 `--no-run` or a runtime process is alive. Human only.
+
+### `ofs accept <task> [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
+
+A task runs under the factory it was created with: `task.created` records a digest of the
+resolved factory, and a run that builds the factory with another digest does not continue the
+task ([`execution.md`](execution.md#the-factory-a-task-runs-under), decision 257). It
+stops with exit 1 and this message, logged once per new digest as `factory.changed`:
+
+```console
+$ ofs resume t-k3m9qa
+error: task t-k3m9qa: the files of factory web-factory changed since the task started (digest 3f9a1c2e7b4d, now 0c5e8a1f9d2b); it does not continue until a person accepts the change: ofs accept t-k3m9qa (or, for every task of the factory: ofs accept --all --factory web-factory)
+```
+
+`ofs accept <task>` reads and validates the factory's files as they are now, logs
+`factory.accepted` with its digest, who and the channel, and continues the task here under the
+new files unless `--no-run` or a runtime process is alive. It refuses a finished task and a task
+that already runs under these files.
+
+`--all` does the same for every unfinished task of the factory (`--factory`, or the current
+directory's) that runs under other files, whether or not a run has found the change yet: after
+editing a prompt with ten tasks waiting at gates, one command accepts it for all of them. It does
+not continue them; they continue on their next run. A task created before 0.2.3 has no digest
+and is left alone: its next run records one. Human only.
+
+If the files change back to the ones the task runs under before you accept, the next run
+continues the task with nothing to accept, and the change found is no longer shown once the task
+has taken a step. `ofs accept` accepts the files as they are when you run it, which may be newer
+than the change the message named.
 
 ### `ofs resume <task> [--json]`
 
@@ -533,7 +575,7 @@ hand, dismiss it with `--reason applied`. Human only.
 
 ## Who can answer a gate
 
-A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `improve` (without
+A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `accept`, `improve` (without
 `--report`) and `improve dismiss` are the same. These commands refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
@@ -545,7 +587,7 @@ A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `improv
 - when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1` is set
   (for your own scripts).
 
-The message says to run the command in your own terminal. Every answer, cancel and retry is in
+The message says to run the command in your own terminal. Every answer, cancel, retry and accept is in
 the event log with `by`, `channel` (`cli`) and `interactive` (whether it came from an interactive
 terminal).
 
@@ -555,6 +597,8 @@ agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, or write the state
-store — `ofs verify` is what finds a state store written that way afterwards. What else holds: the runtime's MCP interface offers no tool to answer, cancel or retry (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
+store. A gate row written that way does not let a task continue (the executor checks it against
+the log, decision 254); a `gate.answered` event appended to the log itself does, and
+`ofs verify` cannot tell it from a real one. What else holds: the runtime's MCP interface offers no tool to answer, cancel, retry or accept (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
 default permission policy denies agents the runtime starts from running `ofs ... answer`; and
 the log shows how each answer arrived.

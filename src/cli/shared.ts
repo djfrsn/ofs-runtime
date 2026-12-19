@@ -1,5 +1,6 @@
 /** Helpers shared by the runtime commands: opening the runtime, printing events, gates and outcomes. */
 import type { OfsEvent } from "../exec/events.js";
+import type { TaskHold } from "../exec/hold-types.js";
 import { renderLogText } from "../exec/log.js";
 import {
   continueTask,
@@ -167,6 +168,7 @@ function resultCommand(r: TaskWorktree): string {
 
 /** Prints how a run ended and returns the exit code. */
 export function reportOutcome(io: CliIO, outcome: RunSummary): number {
+  printHolds(io, outcome.taskId, outcome.holds);
   switch (outcome.status) {
     case "completed":
       io.stdout(`task ${outcome.taskId} completed\n`);
@@ -188,6 +190,16 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
       io.stdout(`task ${outcome.taskId} is ${outcome.status}\n`);
       return EXIT.ok;
   }
+}
+
+/** What keeps a task where it is until a person acts, one line each. */
+function printHolds(
+  io: CliIO,
+  taskId: string,
+  holds: readonly TaskHold[] | undefined,
+): void {
+  for (const hold of holds ?? [])
+    io.stdout(`task ${taskId} is held: ${hold.message}\n`);
 }
 
 export function json(io: CliIO, value: unknown): void {

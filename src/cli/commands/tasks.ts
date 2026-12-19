@@ -42,6 +42,8 @@ export const tasksCommand: CliCommand = {
             context.io.stdout(
               `${t.id}  ${t.status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
             );
+            for (const hold of t.holds ?? [])
+              context.io.stdout(`  held: ${hold.message}\n`);
           }
           return EXIT.ok;
         }),

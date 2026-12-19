@@ -14,12 +14,15 @@ never run in CI.
 | `v0.1.0` | `6d20580` | M1 to M6, with M4b | 532, 2 skipped |
 | `v0.2.0` | `7b78758` | M7 Proof, M8 Review policy | 679, 2 skipped |
 | `v0.2.1` | `0159d3e` | M6b Control room, M6c Improve, the dogfood record, smaller changes listed below | 994, 2 skipped; and 59 browser tests |
-| `v0.2.2` | the commit `v0.2.2` names | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
+| `v0.2.2` | `53910c4` | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
 PowerShell and `cmd`); on Windows, tests that need a file made unreadable with `chmod`, a command
 quoted for `sh`, or a machine that lacks one of the shells.
+
+`main` has moved past `v0.2.2`; what it holds since is listed under "In flight" in
+[`roadmap.md`](roadmap.md) and is in no tag yet.
 
 ## v0.1.0: M1 to M6
 

@@ -131,6 +131,29 @@ describe("the human-only commands", () => {
     );
   });
 
+  it("denies ofs accept in the same spellings (decision 257)", () => {
+    const commands = [
+      "ofs accept t-abc123",
+      "ofs accept --all",
+      "ofs accept --all --factory web-factory",
+      "npx ofs accept t-abc123",
+      "npx --yes ofs-runtime accept --all",
+      "npm exec ofs -- accept t-abc123",
+      "./node_modules/.bin/ofs accept t-abc123",
+      "node dist/cli/main.js accept t-abc123",
+      "node src/cli/main.ts accept --all",
+      "npx ofs-runtime@0.2.1 accept t-abc123",
+      '"ofs" "accept" t-abc123',
+      "ofs 'accept' --all",
+      'bash -c "ofs accept t-abc123"',
+      "cd /elsewhere && ofs accept --all",
+    ];
+    expect(answers(commands)).toEqual(all(commands, "deny"));
+    expect(decide({ kind: "other", toolName: "mcp__ofs__ofs_accept" })).toBe(
+      "deny",
+    );
+  });
+
   it("denies the forms of ofs improve that change state", () => {
     const commands = [
       "ofs improve",

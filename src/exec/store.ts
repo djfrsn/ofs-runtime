@@ -22,6 +22,8 @@ import type {
 import {
   EVENT_SCHEMA_VERSION,
   type EventContext,
+  type EventOf,
+  type EventType,
   type NewEvent,
   type OfsEvent,
   type TaskStatusValue,
@@ -555,6 +557,27 @@ export class Store {
       .prepare("SELECT seq, body FROM events WHERE task_id = ? ORDER BY seq")
       .all(taskId);
     return rows.map((r) => parse<OfsEvent>(r["body"]));
+  }
+
+  /** The task's events of the given types only, in log order. */
+  eventsOf<T extends EventType>(
+    taskId: string,
+    types: readonly T[],
+  ): Array<EventOf<T>> {
+    return this.rawTaskEvents(taskId, { types }).map((r) =>
+      parse<EventOf<T>>(r.body),
+    );
+  }
+
+  /** The sequence number of the task's last event of `type` (0 when it has none). */
+  lastSeqOf(taskId: string, type: EventType): number {
+    return num(
+      this.db
+        .prepare(
+          "SELECT COALESCE(MAX(seq), 0) AS seq FROM events WHERE task_id = ? AND type = ?",
+        )
+        .get(taskId, type)?.["seq"],
+    );
   }
 
   /** The whole log of this factory, in order. */

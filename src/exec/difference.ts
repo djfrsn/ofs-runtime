@@ -235,6 +235,10 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
       case "gate.answered":
         index.gateAnswered.set(event.payload.gateId, ref(event));
         break;
+      case "gate.reopened":
+        // An answer counts for the opening it was given in (decision 254).
+        index.gateAnswered.delete(event.payload.gateId);
+        break;
       default:
         break;
     }

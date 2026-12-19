@@ -194,6 +194,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
+| `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. Human only. |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
 | `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
@@ -389,8 +390,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   script file or a variable gets past them ([`docs/harness.md`](docs/harness.md#permission-policy)
   lists what they cover). A process that runs as your OS user could still write the state store. `ofs verify
   <task>` finds a state store written that way afterwards: it rebuilds the task from its events
-  and reports every row that the events do not lead to. It reports only — a task still leaves a
-  gate on the strength of its row.
+  and reports every row that the events do not lead to. A task leaves a gate only when the log
+  holds the answer; a gate row written by hand opens the gate again. An event appended to the
+  log by such a process is not detected, and a task position written past a gate is only
+  reported.
 - **Scorers are unvalidated** until you validate them; treat their numbers as a hint.
 - **Proof commands run as you.** They are written by an agent, shown to you at the plan gate and
   checked against the deny list, then run by the runtime outside the agent's permission policy.

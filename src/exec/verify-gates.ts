@@ -131,7 +131,7 @@ function compareGate(
           log,
           "answer",
           opened,
-          "the log holds no gate.answered event for this gate, so the answer was written into the table by something other than the runtime; the executor still continues the task on the row",
+          "the log holds no gate.answered event for this gate, so the answer was written into the table by something other than the runtime; the executor does not continue the task on it and opens the gate again (gate.reopened)",
         ),
         {
           table: answerText(row),

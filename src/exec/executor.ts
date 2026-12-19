@@ -43,6 +43,8 @@ import {
   type StageSettings,
 } from "./config.js";
 import { chooseByOutput } from "./edge-output.js";
+import { checkFactoryDigest, factoryDigest } from "./factory-digest.js";
+import { reopenUnverifiedGate } from "./gate-check.js";
 import { shellArgv } from "./shells.js";
 import {
   isSimulatedCrash,
@@ -149,6 +151,10 @@ export interface ExecutorOptions {
   stopAfterStage?: string;
   /** The review policy of review stages (`x-ofs.review`): the machine's role mappings. Default: no mappings. */
   review?: ReviewPolicy;
+  /** Digest of the factory's own files (decision 256). Default: `factoryDigest(factory)`. */
+  factoryDigest?: string;
+  /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
+  freshDigest?: () => Promise<string>;
 }
 
 export interface RunOutcome {
@@ -335,6 +341,8 @@ export class Executor {
   private readonly commands: CommandEnvRule;
   private readonly stopAfterStage: string | undefined;
   private readonly reviews: ReviewPolicy;
+  private readonly digest: string;
+  private readonly freshDigest: (() => Promise<string>) | undefined;
   private readonly runnerId = randomUUID();
   private readonly validators = new Map<string, ValidateFunction>();
   private readonly ajv = new Ajv({ allErrors: true, strict: false });
@@ -353,6 +361,8 @@ export class Executor {
     this.commands = options.commands ?? {};
     this.stopAfterStage = options.stopAfterStage;
     this.reviews = options.review ?? new ReviewPolicy();
+    this.digest = options.factoryDigest ?? factoryDigest(options.factory);
+    this.freshDigest = options.freshDigest;
   }
 
   // -------------------------------------------------------------------------
@@ -391,7 +401,11 @@ export class Executor {
         gateAnswers: {},
       };
       const position: Position = { stack: [frame], phase };
-      const created: PayloadMap["task.created"] = { request, position };
+      const created: PayloadMap["task.created"] = {
+        request,
+        position,
+        factoryDigest: this.digest,
+      };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
@@ -415,6 +429,12 @@ export class Executor {
   async run(taskId: string): Promise<RunOutcome> {
     const initial = this.taskRecord(taskId);
     if (TERMINAL_STATUSES.includes(initial.status)) return this.outcome(taskId);
+    // The task runs under the factory it started with or one a person accepted (257).
+    await checkFactoryDigest(this.store, taskId, {
+      name: this.factory.name,
+      digest: this.digest,
+      fresh: this.freshDigest,
+    });
 
     this.runs += 1;
     const owner = `${this.runnerId}.${this.runs}`;
@@ -1838,6 +1858,9 @@ export class Executor {
         [],
       );
     if (gate.status === "open") return undefined;
+    // The row's answer counts only when the log holds it (decision 254).
+    const reopen = reopenUnverifiedGate(this.store, rs.task.id, gate, pos);
+    if (reopen) return reopen;
     const answer: GateAnswer = {
       stage: gate.stage,
       visit: phase.visit,

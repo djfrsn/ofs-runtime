@@ -95,7 +95,7 @@ export function listTasks(
       filter.status !== undefined
         ? store.listTasks({ status: filter.status })
         : store.listTasks();
-    out.push(...tasks.map((t) => taskSummary(entry, t)));
+    out.push(...tasks.map((t) => taskSummary(entry, t, store)));
   }
   return out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 }

@@ -86,7 +86,10 @@ function comparable(events: OfsEvent[]): unknown[] {
     ),
   ).map((e) => {
     const { n: _n, ...rest } = NumberedEvent.parse(e);
-    return rest;
+    // Each scenario's factory has its own name, so `task.created` records another digest.
+    return JSON.parse(
+      JSON.stringify(rest).replace(/,?"factoryDigest":"[0-9a-f]{64}"/, ""),
+    );
   });
 }
 
