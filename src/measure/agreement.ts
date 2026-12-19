@@ -136,7 +136,7 @@ export function computeAgreement(input: {
   const judged = judgeLabels(input.store, scorer);
   const pairs: AgreementPair[] = [];
   const unmatched: string[] = [];
-  for (const key of Object.keys(human).sort()) {
+  for (const key of Object.keys(human).toSorted()) {
     const slash = key.indexOf("/");
     const task = slash >= 0 ? key.slice(0, slash) : key;
     const targets = judged.get(task);

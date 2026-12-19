@@ -121,16 +121,14 @@ export async function scoreTask(
         });
         continue;
       }
-      const earlier = [...events]
-        .reverse()
-        .find(
-          (e) =>
-            e.type === "score.recorded" &&
-            e.payload.slug === scorer.slug &&
-            e.payload.rubricDigest === scorer.rubricDigest &&
-            e.payload.target.kind === target.kind &&
-            e.payload.target.name === target.name,
-        );
+      const earlier = events.findLast(
+        (e) =>
+          e.type === "score.recorded" &&
+          e.payload.slug === scorer.slug &&
+          e.payload.rubricDigest === scorer.rubricDigest &&
+          e.payload.target.kind === target.kind &&
+          e.payload.target.name === target.name,
+      );
       if (earlier && earlier.type === "score.recorded" && !options.force) {
         const p = earlier.payload;
         results.push({

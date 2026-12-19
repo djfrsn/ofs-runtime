@@ -45,6 +45,14 @@ const agentScript: FakeScript = (turn: TurnRequest) => {
   throw new Error(`unexpected ${turn.kind} turn`);
 };
 
+/** The implementer fixes the code, every other stage says it is done, and the judge says `fail`. */
+const stageScript: FakeScript = (turn) => {
+  if (turn.kind === "judge")
+    return { result: { label: "fail", reason: "scripted" } };
+  if (turn.meta.stage === "implement") return claim(turn, true);
+  return reply.done({ note: `${turn.meta.stage ?? ""} done` });
+};
+
 /** A clock that advances one step (a second by default) per reading; a trial's run is one step. */
 function ticking(stepMs = 1000): () => number {
   let t = Date.UTC(2026, 0, 1);
@@ -812,18 +820,12 @@ describe("benchmarks on the fixture repository", () => {
         },
       },
     );
-    const script: FakeScript = (turn) => {
-      if (turn.kind === "judge")
-        return { result: { label: "fail", reason: "scripted" } };
-      if (turn.meta.stage === "implement") return claim(turn, true);
-      return reply.done({ note: `${turn.meta.stage ?? ""} done` });
-    };
     const options = (suite: string): RunBenchmarkOptions => ({
       factory,
       suite,
       store: openBenchStore(factory),
-      driverFor: () => new FakeAgent(script),
-      judgeDriver: new FakeAgent(script),
+      driverFor: () => new FakeAgent(stageScript),
+      judgeDriver: new FakeAgent(stageScript),
       checkouts: { [FIXTURE_KEY]: repo.dir },
     });
 

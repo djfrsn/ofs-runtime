@@ -34,10 +34,10 @@ async function cli(deps: MeasureDeps, argv: string[]): Promise<Ran> {
   const program = new Command("ofs")
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
-  for (const c of [createScoreCommand(deps), createBenchCommand(deps)])
-    c.register(program, {
+  for (const command of [createScoreCommand(deps), createBenchCommand(deps)])
+    command.register(program, {
       io,
-      setExitCode: (c) => void (out.code = c),
+      setExitCode: (code) => void (out.code = code),
       options: {},
     });
   try {
@@ -120,8 +120,11 @@ describe("ofs score and ofs bench", () => {
       stdout: (t: string) => void out.push(t),
       stderr: (t: string) => void out.push(t),
     };
-    const home = mkdtempSync(join(tmpdir(), "ofs-measure-cli-"));
-    const options = { env: { ...process.env, OFS_HOME: home }, cwd: home };
+    const emptyHome = mkdtempSync(join(tmpdir(), "ofs-measure-cli-"));
+    const options = {
+      env: { ...process.env, OFS_HOME: emptyHome },
+      cwd: emptyHome,
+    };
     try {
       expect(await runCli(["score", "t-abcdef"], io, options)).not.toBe(0);
       expect(out.join("")).not.toContain("not wired");
@@ -135,7 +138,7 @@ describe("ofs score and ofs bench", () => {
         /validate[\s\S]*resolve[\s\S]*score[\s\S]*bench/,
       );
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      rmSync(emptyHome, { recursive: true, force: true });
     }
   });
 

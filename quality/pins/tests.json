@@ -323,14 +323,12 @@
     "test/measure/benchmarks.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 3,
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(max-lines-per-function)": 3
     },
     "test/measure/cli.test.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 2
+      "eslint(max-lines-per-function)": 1
     },
     "test/measure/fixture.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 7

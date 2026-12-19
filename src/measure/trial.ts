@@ -203,8 +203,11 @@ async function runAndCheck(
     record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
-    const task = store.getTask(created.id);
-    if (task && !["completed", "failed", "cancelled"].includes(task.status)) {
+    const current = store.getTask(created.id);
+    if (
+      current &&
+      !["completed", "failed", "cancelled"].includes(current.status)
+    ) {
       cancelTask(store, created.id, {
         by: SCRIPTED_BY,
         channel: BENCH_CHANNEL,

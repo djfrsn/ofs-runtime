@@ -177,7 +177,7 @@ function buildScorer(
 /** Every scorer of the factory, in slug order. */
 export function effectiveScorers(factory: EffectiveFactory): EffectiveScorer[] {
   return Object.keys(factory.loaded.scorers)
-    .sort()
+    .toSorted()
     .map((slug) =>
       buildScorer(
         factory,

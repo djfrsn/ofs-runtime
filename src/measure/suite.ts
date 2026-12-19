@@ -179,7 +179,7 @@ export function loadSuite(
   if (!loaded) {
     const known = suites
       .map((s) => s.slug)
-      .sort()
+      .toSorted()
       .join(", ");
     throw new MeasureError(
       `no benchmark suite ${JSON.stringify(selector)}${known ? `; suites: ${known}` : "; the factory has no benchmarks"}`,
