@@ -132,7 +132,9 @@ describe("numbers of the report: unit", () => {
       ).toBe(true);
     }
   });
+});
 
+describe("numbers of the report: unit", () => {
   it("the split follows the last stage turn; a judge turn and a task with no turn say nothing", () => {
     const turn = (kind: string, time: string, who: Partial<NumbersEvent>) =>
       ev("turn.completed", time, {
@@ -253,7 +255,9 @@ describe("numbers of the report: unit", () => {
       ).total.clean.share.value,
     ).toBeNull();
   });
+});
 
+describe("numbers of the report: unit", () => {
   it("counts the named numbers by stage, by check and by command, and never adds a missing cost as zero", () => {
     const t = taskNumbers("t-1", [
       ev("task.created", "2026-03-01T10:00:00Z"),

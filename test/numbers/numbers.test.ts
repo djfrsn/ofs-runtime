@@ -145,7 +145,9 @@ describe("numbers: unit", () => {
     expect(costOf(turns, week).usd).toBe(6);
     expect(costOf(turns).usd).toBe(7);
   });
+});
 
+describe("numbers: unit", () => {
   it("the turn in flight is the latest turn.started, unless its session key was answered after it", () => {
     const started = (
       time: string,

@@ -342,7 +342,9 @@ describe("ofs improve: a proposal", () => {
     expect(none.code).toBe(0);
     expect(none.out).toContain("every candidate already has an open proposal");
   });
+});
 
+describe("ofs improve: a proposal", () => {
   it("with no benchmark suite, the record says so", async () => {
     const s = await setup({ suite: false });
     const run = await improve(s, [GOOD]);

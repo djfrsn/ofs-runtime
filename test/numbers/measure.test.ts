@@ -136,7 +136,9 @@ describe("a scorer’s verdicts", () => {
     expect(tallies.get("docs-quality")?.rubricDigest).toBe("digest-2");
     expect(tallies.get("clarity")?.rubricDigest).toBe("digest-c");
   });
+});
 
+describe("a scorer’s verdicts", () => {
   it("a verdict that records no rubric clears the digest: an earlier one never stands in for it", () => {
     const tally = tallyScores([
       recorded("2026-03-01T09:00:00.000Z", verdict()),
@@ -223,19 +225,20 @@ describe("a scorer’s verdicts", () => {
 const latest = (rubricDigest?: string, verdicts = 2) =>
   rubricDigest === undefined ? { verdicts } : { verdicts, rubricDigest };
 
-describe("the agreement record", () => {
-  const record = {
-    schemaVersion: 1,
-    slug: "docs-quality",
-    rubricDigest: "digest-1",
-    n: 20,
-    agreement: 0.9,
-    kappa: 0.78,
-    thresholds: { minSamples: 20, minAgreement: 0.8 },
-    validated: true,
-    computedAt: "2026-03-02T09:00:00.000Z",
-  };
+/** The agreement record the tests of the record start from. */
+const record = {
+  schemaVersion: 1,
+  slug: "docs-quality",
+  rubricDigest: "digest-1",
+  n: 20,
+  agreement: 0.9,
+  kappa: 0.78,
+  thresholds: { minSamples: 20, minAgreement: 0.8 },
+  validated: true,
+  computedAt: "2026-03-02T09:00:00.000Z",
+};
 
+describe("the agreement record", () => {
   it("reads the numbers it holds", () => {
     expect(readAgreementNumbers(record)).toEqual({
       n: 20,
@@ -288,7 +291,9 @@ describe("the agreement record", () => {
         "agreement 50% on n=4 does not meet the thresholds (needs n >= 20, agreement >= 80%)",
     });
   });
+});
 
+describe("the agreement record", () => {
   it("checks the numbers against the thresholds again, whatever the record claims", () => {
     // A record that claims to be validated without the numbers behind it validates nothing: not
     // an agreement of none, not too few samples, not an agreement under the threshold.

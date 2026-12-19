@@ -231,8 +231,7 @@
       "eslint(max-lines-per-function)": 2
     },
     "test/improve/loop.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "test/improve/loosen.test.ts": {
       "eslint(max-lines-per-function)": 1
@@ -240,7 +239,7 @@
     "test/improve/propose.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 3
+      "eslint(max-lines-per-function)": 2
     },
     "test/improve/report.test.ts": {
       "eslint(max-lines)": 1,
@@ -309,15 +308,9 @@
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },
-    "test/numbers/measure.test.ts": {
-      "eslint(max-lines-per-function)": 2
-    },
-    "test/numbers/numbers.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "test/numbers/report.test.ts": {
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
+      "eslint(max-lines-per-function)": 1
     },
     "test/proof/cli.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3

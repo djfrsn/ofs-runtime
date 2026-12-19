@@ -209,7 +209,9 @@ describe("improve on a real loop log", () => {
       .map((s) => s.target ?? "");
     expect(targets.filter((t) => t.includes(PLANTED))).toHaveLength(6); // 3 in their pattern, 3 again in the roll-up
   });
+});
 
+describe("improve on a real loop log", () => {
   it("the loop's session gets the reviewer's accepted output of each visit that sent the work back", async () => {
     const { home } = await setup();
     const loop = (await report(home)).patterns.find(
