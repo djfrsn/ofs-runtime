@@ -26,11 +26,17 @@ import {
   makeFixtureHome,
   type FixtureManifest,
 } from "../../src/ui/fixture/make-fixture-home.js";
-import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
+import {
+  startUiServer,
+  type UiServer,
+  type UiServerOptions,
+} from "../../src/ui/server/server.js";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-/** The built page (`npm run test:browser` builds first). */
+/** The old page as built (`npm run test:browser` builds first). */
 export const WEB_ROOT = join(ROOT, "dist/ui/web");
+/** The new page (`ui/`) as built. */
+const APP_ROOT = join(ROOT, "dist/ui/app");
 /** Git-ignored: one screenshot per view and colour scheme. */
 export const SHOTS = join(ROOT, "test-output/ui-screenshots");
 /** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */
@@ -62,7 +68,14 @@ export interface Setup {
   close(): Promise<void>;
 }
 
-export async function setup(): Promise<Setup> {
+/** Which page the server serves, and a person's own theme file (`ofs ui --theme`). */
+export interface SetupOptions {
+  /** `web` is the old page (the default here until it is deleted), `app` the new one. */
+  page?: "web" | "app";
+  themeFile?: string;
+}
+
+export async function setup(options: SetupOptions = {}): Promise<Setup> {
   // A folder of this run's own: two runs at the same time never share one, and nothing outside it
   // is ever removed.
   const root = mkdtempSync(join(TEMP_BASE, "ofs-control-room-"));
@@ -71,14 +84,17 @@ export async function setup(): Promise<Setup> {
   const env = { ...process.env, OFS_HOME: manifest.home };
   const now = () => FIXTURE_NOW;
   const home = new ReadHome({ env, now });
-  const server = await startUiServer({
+  const serverOptions: UiServerOptions = {
     home,
     port: 0,
-    webRoot: WEB_ROOT,
+    webRoot: options.page === "app" ? APP_ROOT : WEB_ROOT,
     now,
     offsetMinutes: () => 0,
     pollMs: 100,
-  });
+  };
+  if (options.themeFile !== undefined)
+    serverOptions.themeFile = options.themeFile;
+  const server = await startUiServer(serverOptions);
   const channel = process.env.OFS_UI_BROWSER ?? "chrome";
   const browser = await chromium.launch(
     channel === "chromium" ? {} : { channel },

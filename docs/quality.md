@@ -80,8 +80,10 @@ every text the page shows comes from an event log and is untrusted). Its coverag
 same. `ui/quality/source-rules.ts` states three rules over the source text: no comment that
 switches a check off, no HTML sink, and an exact count of `SAFETY:` comments.
 
-The page that `ofs ui` serves today is still the one under `src/ui/web`; it is covered by the
-`ui` pins until the new page replaces it.
+`ofs ui` serves this page. The page it replaces, under `src/ui/web`, is still built and served
+with `ofs ui --legacy-page`; it is covered by the `ui` pins until it is deleted. The browser
+tests of the new page are in `test/browser/app/`, those of the old one in
+`test/browser/ui.test.ts`.
 
 ## Changing the gate
 
