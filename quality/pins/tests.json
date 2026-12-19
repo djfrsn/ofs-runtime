@@ -305,13 +305,6 @@
       "eslint(no-unsafe-optional-chaining)": 1,
       "unicorn(no-array-sort)": 6
     },
-    "test/measure/cli.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "test/measure/scorers.test.ts": {
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
     "test/numbers/gates.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
     },

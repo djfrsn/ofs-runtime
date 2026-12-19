@@ -57,66 +57,71 @@ interface CliDeps {
   purposes: string[];
 }
 
-describe("ofs score and ofs bench", () => {
+/** Deps over the fixture repository in `repoDir`. `refused`: configurations whose agent answers with the provider's error instead of working. */
+function cliDeps(
+  repoDir: string,
+  factory: EffectiveFactory,
+  judgeLabel: string,
+  refused: string[],
+): CliDeps {
+  const selectors: Array<string | undefined> = [];
+  const purposes: string[] = [];
+  return {
+    selectors,
+    purposes,
+    deps: {
+      async openFactory(selector) {
+        selectors.push(selector);
+        const store = Store.open(factory);
+        return {
+          factory,
+          store,
+          checkouts: { [FIXTURE_KEY]: repoDir },
+          createDriver(purpose) {
+            purposes.push(
+              purpose.kind === "judge"
+                ? "judge"
+                : `trial:${purpose.configuration}`,
+            );
+            return new FakeAgent((turn) => {
+              if (turn.kind === "judge")
+                return {
+                  result: {
+                    label:
+                      turn.worker.id === "scorer:correctness"
+                        ? "pass"
+                        : judgeLabel,
+                    reason: "scripted",
+                  },
+                };
+              if (
+                purpose.kind === "trial" &&
+                refused.includes(purpose.configuration)
+              )
+                return { raw: '{"error": {"code": "model_not_found"}}' };
+              return claim(
+                turn,
+                purpose.kind === "trial" && purpose.configuration === "sonnet",
+              );
+            });
+          },
+          async close() {
+            store.close();
+          },
+        };
+      },
+    },
+  };
+}
+
+describe("ofs score", () => {
   const home = useTempHome();
   const repo = useFixtureRepo();
-
-  /** `refused`: configurations whose agent answers with the provider's error instead of working. */
-  function deps(
+  const deps = (
     factory: EffectiveFactory,
     judgeLabel = "solid",
     refused: string[] = [],
-  ): CliDeps {
-    const selectors: Array<string | undefined> = [];
-    const purposes: string[] = [];
-    return {
-      selectors,
-      purposes,
-      deps: {
-        async openFactory(selector) {
-          selectors.push(selector);
-          const store = Store.open(factory);
-          return {
-            factory,
-            store,
-            checkouts: { [FIXTURE_KEY]: repo.dir },
-            createDriver(purpose) {
-              purposes.push(
-                purpose.kind === "judge"
-                  ? "judge"
-                  : `trial:${purpose.configuration}`,
-              );
-              return new FakeAgent((turn) => {
-                if (turn.kind === "judge")
-                  return {
-                    result: {
-                      label:
-                        turn.worker.id === "scorer:correctness"
-                          ? "pass"
-                          : judgeLabel,
-                      reason: "scripted",
-                    },
-                  };
-                if (
-                  purpose.kind === "trial" &&
-                  refused.includes(purpose.configuration)
-                )
-                  return { raw: '{"error": {"code": "model_not_found"}}' };
-                return claim(
-                  turn,
-                  purpose.kind === "trial" &&
-                    purpose.configuration === "sonnet",
-                );
-              });
-            },
-            async close() {
-              store.close();
-            },
-          };
-        },
-      },
-    };
-  }
+  ): CliDeps => cliDeps(repo.dir, factory, judgeLabel, refused);
 
   it("is connected to the runtime assembly: with nothing registered it says so, and the other commands still work", async () => {
     const out: string[] = [];
@@ -222,6 +227,16 @@ describe("ofs score and ofs bench", () => {
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain('no scorer "nope"');
   });
+});
+
+describe("ofs bench", () => {
+  const home = useTempHome();
+  const repo = useFixtureRepo();
+  const deps = (
+    factory: EffectiveFactory,
+    judgeLabel = "solid",
+    refused: string[] = [],
+  ): CliDeps => cliDeps(repo.dir, factory, judgeLabel, refused);
 
   it("runs a suite, writes the report, and prints it again by run id", async () => {
     const factory = await loadBenchFactory();
