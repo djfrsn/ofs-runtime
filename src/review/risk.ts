@@ -88,23 +88,23 @@ function strings(v: Json | undefined): string[] | undefined {
 /** The factory's `x-ofs.risk`, with defaults. The shape is validated by the loader. */
 export function riskConfig(factory: Pick<EffectiveFactory, "ext">): RiskConfig {
   const x = factory.ext["x-ofs"];
-  const risk = isObject(x) && isObject(x.risk) ? x.risk : {};
+  const risk = isObject(x) && isObject(x["risk"]) ? x["risk"] : {};
   const rules: RiskRule[] = [];
-  for (const raw of Array.isArray(risk.rules) ? risk.rules : []) {
-    if (!isObject(raw) || !isTier(raw.tier)) continue;
-    const rule: RiskRule = { tier: raw.tier };
-    const paths = strings(raw.paths);
+  for (const raw of Array.isArray(risk["rules"]) ? risk["rules"] : []) {
+    if (!isObject(raw) || !isTier(raw["tier"])) continue;
+    const rule: RiskRule = { tier: raw["tier"] };
+    const paths = strings(raw["paths"]);
     if (paths) rule.paths = paths;
-    if (typeof raw.minDiffLines === "number")
-      rule.minDiffLines = raw.minDiffLines;
-    if (typeof raw.testFilesChanged === "boolean")
-      rule.testFilesChanged = raw.testFilesChanged;
+    if (typeof raw["minDiffLines"] === "number")
+      rule.minDiffLines = raw["minDiffLines"];
+    if (typeof raw["testFilesChanged"] === "boolean")
+      rule.testFilesChanged = raw["testFilesChanged"];
     rules.push(rule);
   }
   return {
-    default: isTier(risk.default) ? risk.default : "medium",
+    default: isTier(risk["default"]) ? risk["default"] : "medium",
     rules,
-    testFiles: strings(risk.testFiles) ?? DEFAULT_TEST_FILES,
+    testFiles: strings(risk["testFiles"]) ?? DEFAULT_TEST_FILES,
   };
 }
 

@@ -43,13 +43,13 @@ export function checkProofSettings(
   stages(effective.blueprint.root, "/blueprint", all);
   const out: Diagnostic[] = [];
   const planStages = all.filter(
-    (s) => xofs(s.stage.ext).proofPlan !== undefined,
+    (s) => xofs(s.stage.ext)["proofPlan"] !== undefined,
   );
 
   for (const { stage, pointer: at } of planStages) {
-    const plan = xofs(stage.ext).proofPlan;
+    const plan = xofs(stage.ext)["proofPlan"];
     const where = { file, pointer: pointer(at, "x-ofs", "proofPlan") };
-    if (!isObject(plan) || typeof plan.gate !== "string") continue; // the schema reports the shape
+    if (!isObject(plan) || typeof plan["gate"] !== "string") continue; // the schema reports the shape
     if (stage.kind !== "leaf") {
       out.push(
         diag(
@@ -60,12 +60,12 @@ export function checkProofSettings(
       );
       continue;
     }
-    const gate = stage.gates.find((g) => g.name === plan.gate);
+    const gate = stage.gates.find((g) => g.name === plan["gate"]);
     if (!gate) {
       out.push(
         diag(
           "proof/invalid-plan-gate",
-          `x-ofs.proofPlan.gate ${JSON.stringify(plan.gate)} is not a gate of stage ${JSON.stringify(stage.name)}`,
+          `x-ofs.proofPlan.gate ${JSON.stringify(plan["gate"])} is not a gate of stage ${JSON.stringify(stage.name)}`,
           where,
         ),
       );
@@ -74,7 +74,7 @@ export function checkProofSettings(
     const gx = xofs(gate.ext);
     if (
       (gate.when !== undefined && gate.when.trim() !== "") ||
-      gx.openIf !== undefined
+      gx["openIf"] !== undefined
     ) {
       out.push(
         diag(
@@ -84,8 +84,8 @@ export function checkProofSettings(
         ),
       );
     }
-    const answers = Array.isArray(gx.answers)
-      ? gx.answers.filter((a): a is string => typeof a === "string")
+    const answers = Array.isArray(gx["answers"])
+      ? gx["answers"].filter((a): a is string => typeof a === "string")
       : undefined;
     if (!answers || answers.length === 0) {
       out.push(
@@ -96,8 +96,8 @@ export function checkProofSettings(
         ),
       );
     } else if (
-      Array.isArray(plan.approve) &&
-      plan.approve.some((a) => typeof a !== "string" || !answers.includes(a))
+      Array.isArray(plan["approve"]) &&
+      plan["approve"].some((a) => typeof a !== "string" || !answers.includes(a))
     ) {
       out.push(
         diag(
@@ -110,11 +110,11 @@ export function checkProofSettings(
   }
 
   const commitOff = (() => {
-    const d = xofs(effective.ext).defaults;
-    return isObject(d) && d.commit === "off";
+    const d = xofs(effective.ext)["defaults"];
+    return isObject(d) && d["commit"] === "off";
   })();
   for (const { stage, pointer: at } of all) {
-    if (xofs(stage.ext).evidence !== "collect") continue;
+    if (xofs(stage.ext)["evidence"] !== "collect") continue;
     const where = { file, pointer: pointer(at, "x-ofs", "evidence") };
     if (stage.kind !== "leaf")
       out.push(
@@ -124,7 +124,7 @@ export function checkProofSettings(
           where,
         ),
       );
-    else if (xofs(stage.ext).proofPlan !== undefined)
+    else if (xofs(stage.ext)["proofPlan"] !== undefined)
       out.push(
         diag(
           "proof/invalid-evidence-stage",

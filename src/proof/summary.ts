@@ -115,10 +115,11 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
     const p = e.payload as Record<string, unknown>;
     switch (e.type) {
       case "task.created":
-        summary.request = typeof p.request === "string" ? p.request : null;
+        summary.request =
+          typeof p["request"] === "string" ? p["request"] : null;
         break;
       case "step.committed":
-        if (typeof p.status === "string") summary.status = p.status;
+        if (typeof p["status"] === "string") summary.status = p["status"];
         break;
       case "task.cancelled":
         summary.status = "cancelled";
@@ -129,15 +130,15 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
       case "workspace.committed":
         summary.commits.runtime.push({
           ...(e.stage !== undefined ? { stage: e.stage } : {}),
-          visit: Number(p.visit),
-          repository: String(p.repository),
-          commit: String(p.commit),
-          pathCount: Number(p.pathCount),
+          visit: Number(p["visit"]),
+          repository: String(p["repository"]),
+          commit: String(p["commit"]),
+          pathCount: Number(p["pathCount"]),
         });
         break;
       case "stage.ended":
         summary.commits.finalHead =
-          typeof p.headCommit === "string" ? p.headCommit : null;
+          typeof p["headCommit"] === "string" ? p["headCommit"] : null;
         break;
       case "proof.plan.recorded":
         recorded = {

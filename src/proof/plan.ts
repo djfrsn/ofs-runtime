@@ -97,8 +97,8 @@ export function findAgentEvidence(outputs: Json): AgentEvidence | undefined {
         values.push(record[key] as Json);
       }
     }
-    if (Array.isArray(record.criteria)) {
-      record.criteria.forEach((c, i) => {
+    if (Array.isArray(record["criteria"])) {
+      record["criteria"].forEach((c, i) => {
         if (!isObject(c)) return;
         for (const key of CRITERION_RESULT_KEYS) {
           if (key in c) {
@@ -119,8 +119,8 @@ function stripResults(record: JsonObject): JsonObject {
   const out: JsonObject = {};
   for (const [k, v] of Object.entries(record))
     if (!(PLAN_RESULT_KEYS as readonly string[]).includes(k)) out[k] = v;
-  if (Array.isArray(record.criteria)) {
-    out.criteria = record.criteria.map((c) => {
+  if (Array.isArray(record["criteria"])) {
+    out["criteria"] = record["criteria"].map((c) => {
       if (!isObject(c)) return c;
       const copy: JsonObject = {};
       for (const [k, v] of Object.entries(c))
@@ -222,11 +222,11 @@ export function checkPlan(outputs: Json, context: PlanContext): PlanCheck {
       error: `the ${PLAN_KEY} record does not match its schema: ${a.errorsText(validate.errors, { dataVar: PLAN_KEY })}`,
     };
   }
-  const criteria: PlanCriterion[] = (record.criteria as JsonObject[]).map(
+  const criteria: PlanCriterion[] = (record["criteria"] as JsonObject[]).map(
     (c) => ({
-      id: c.id as string,
-      text: c.text as string,
-      proof: (c.proof ?? null) as Proof | null,
+      id: c["id"] as string,
+      text: c["text"] as string,
+      proof: (c["proof"] ?? null) as Proof | null,
     }),
   );
   const problems: string[] = [];

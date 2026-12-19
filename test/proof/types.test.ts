@@ -54,7 +54,7 @@ describe("command proofs", () => {
   it("runs marked as an agent session, without the non-interactive human override", async () => {
     // The suite runs with it unset (test/helpers/no-agent-markers.ts); this test sets it itself,
     // so that the proof command proving it absent proves the runtime removed it.
-    process.env.OFS_HUMAN_NON_INTERACTIVE = "1";
+    process.env["OFS_HUMAN_NON_INTERACTIVE"] = "1";
     try {
       const h = setup({
         criteria: [
@@ -67,7 +67,7 @@ describe("command proofs", () => {
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");
     } finally {
-      delete process.env.OFS_HUMAN_NON_INTERACTIVE;
+      delete process.env["OFS_HUMAN_NON_INTERACTIVE"];
     }
   });
 

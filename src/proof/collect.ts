@@ -95,12 +95,15 @@ class CriterionCollector {
   readonly tamper: ProofTamperFlaggedPayload[] = [];
   private readonly runs: ProofRun[] = [];
   private readonly files: EvidenceFile[] = [];
+  private readonly input: CollectInput;
+  private readonly criterion: PlanCriterion;
+  private readonly scratch: string;
 
-  constructor(
-    private readonly input: CollectInput,
-    private readonly criterion: PlanCriterion,
-    private readonly scratch: string,
-  ) {}
+  constructor(input: CollectInput, criterion: PlanCriterion, scratch: string) {
+    this.input = input;
+    this.criterion = criterion;
+    this.scratch = scratch;
+  }
 
   async collect(): Promise<ProofEvidenceCollectedPayload> {
     const { criterion } = this;
@@ -288,8 +291,8 @@ class CriterionCollector {
           mkdirSync(evidenceDir, { recursive: true });
           const env: NodeJS.ProcessEnv = { OFS_EVIDENCE_DIR: evidenceDir };
           if (viewport) {
-            env.OFS_VIEWPORT_WIDTH = String(viewport.width);
-            env.OFS_VIEWPORT_HEIGHT = String(viewport.height);
+            env["OFS_VIEWPORT_WIDTH"] = String(viewport.width);
+            env["OFS_VIEWPORT_HEIGHT"] = String(viewport.height);
           }
           const label = viewport
             ? `viewport ${viewport.width}x${viewport.height}`
@@ -590,8 +593,8 @@ class CriterionCollector {
     const timeoutSeconds =
       proof?.timeoutSeconds ?? DEFAULT_PROOF_TIMEOUT_SECONDS;
     const evidenceDir =
-      extraEnv.OFS_EVIDENCE_DIR ?? join(this.scratch, "evidence");
-    if (extraEnv.OFS_EVIDENCE_DIR === undefined)
+      extraEnv["OFS_EVIDENCE_DIR"] ?? join(this.scratch, "evidence");
+    if (extraEnv["OFS_EVIDENCE_DIR"] === undefined)
       mkdirSync(evidenceDir, { recursive: true });
     const env: NodeJS.ProcessEnv = {
       ...this.input.env,
@@ -605,7 +608,7 @@ class CriterionCollector {
       // commands they reach (for example `ofs answer`) treat them as one.
       [AGENT_SESSION_MARKER]: "1",
     };
-    delete env.OFS_HUMAN_NON_INTERACTIVE;
+    delete env["OFS_HUMAN_NON_INTERACTIVE"];
     // Their output is stored and shown on the sheet: they never see the agents' model credentials.
     for (const key of MODEL_CREDENTIALS) delete env[key];
     const started = Date.now();

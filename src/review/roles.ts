@@ -41,7 +41,8 @@ export function workerRole(
   const direct = worker.ext["x-role"];
   if (typeof direct === "string" && direct !== "") return direct;
   const x = worker.ext["x-ofs"];
-  if (isObject(x) && typeof x.role === "string" && x.role !== "") return x.role;
+  if (isObject(x) && typeof x["role"] === "string" && x["role"] !== "")
+    return x["role"];
   return undefined;
 }
 

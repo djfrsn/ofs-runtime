@@ -62,13 +62,13 @@ export function useProofTemp(): {
     return d;
   };
   beforeEach(() => {
-    previous = process.env.OFS_HOME;
+    previous = process.env["OFS_HOME"];
     state.home = dir("home");
-    process.env.OFS_HOME = state.home;
+    process.env["OFS_HOME"] = state.home;
   });
   afterEach(() => {
-    if (previous === undefined) delete process.env.OFS_HOME;
-    else process.env.OFS_HOME = previous;
+    if (previous === undefined) delete process.env["OFS_HOME"];
+    else process.env["OFS_HOME"] = previous;
     for (const d of state.made.splice(0))
       rmSync(d, { recursive: true, force: true });
   });

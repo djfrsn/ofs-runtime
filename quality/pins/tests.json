@@ -596,12 +596,6 @@
     "test/numbers/stages.test.ts": {
       "TS4111": 9
     },
-    "test/proof/helpers.ts": {
-      "TS4111": 4
-    },
-    "test/proof/types.test.ts": {
-      "TS4111": 2
-    },
     "test/real/bench.test.ts": {
       "TS4111": 10
     },
@@ -630,18 +624,6 @@
       "TS4111": 2
     },
     "test/resolve/warp-compat.test.ts": {
-      "TS4111": 2
-    },
-    "test/review/examples.test.ts": {
-      "TS4111": 1
-    },
-    "test/review/roles.test.ts": {
-      "TS4111": 18
-    },
-    "test/review/runtime.test.ts": {
-      "TS4111": 9
-    },
-    "test/review/with-proof.test.ts": {
       "TS4111": 2
     },
     "test/runtime/cli-binary-agent.test.ts": {

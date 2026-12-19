@@ -63,16 +63,16 @@ export function readReviewContext(
   const checks = new Map<string, CheckEvidence>();
   for (const event of events) {
     const p = obj(event.payload);
-    if (!p || event.type !== "check.ran" || typeof p.name !== "string")
+    if (!p || event.type !== "check.ran" || typeof p["name"] !== "string")
       continue;
     const stage = event.stage ?? "?";
-    checks.set(`${stage}\u0000${p.name}`, {
+    checks.set(`${stage}\u0000${p["name"]}`, {
       stage,
-      name: p.name,
-      command: str(p.command) ?? "",
-      passed: p.passed === true,
-      exitCode: typeof p.exitCode === "number" ? p.exitCode : null,
-      timedOut: p.timedOut === true,
+      name: p["name"],
+      command: str(p["command"]) ?? "",
+      passed: p["passed"] === true,
+      exitCode: typeof p["exitCode"] === "number" ? p["exitCode"] : null,
+      timedOut: p["timedOut"] === true,
     });
   }
   // Only a plan a person approved gives the criteria; evidence is the latest the runtime collected under it.

@@ -170,21 +170,23 @@ function reviewHtml(events: readonly LooseEvent[]): string {
   const skipped = latest("review.skipped");
   const lines: string[] = [];
   if (risk) {
-    const reasons = Array.isArray(risk.reasons) ? risk.reasons.map(String) : [];
+    const reasons = Array.isArray(risk["reasons"])
+      ? risk["reasons"].map(String)
+      : [];
     lines.push(
-      `<p>Risk tier: <strong>${h(risk.tier)}</strong> (mechanical ${h(risk.mechanicalTier ?? "none")}, declared ${h(risk.declaredTier ?? "none")}, model ${h(risk.modelTier ?? "none")})</p>`,
+      `<p>Risk tier: <strong>${h(risk["tier"])}</strong> (mechanical ${h(risk["mechanicalTier"] ?? "none")}, declared ${h(risk["declaredTier"] ?? "none")}, model ${h(risk["modelTier"] ?? "none")})</p>`,
     );
     if (reasons.length > 0)
       lines.push(`<ul>${reasons.map((r) => `<li>${h(r)}</li>`).join("")}</ul>`);
   }
   if (assigned) {
     lines.push(
-      `<p>Reviewer: <strong>${h(assigned.role)}</strong> (${h(assigned.adapter)}, ${h(assigned.model)}); author ${h(assigned.authorAdapter)}, ${h(assigned.authorModel)}. Independence: <strong>${h(assigned.independence)}</strong>${assigned.escalated === true ? ", escalated" : ""}${assigned.escalationMissing === true ? ", high risk but no escalation model is set: the standard model reviewed" : ""}.</p>`,
+      `<p>Reviewer: <strong>${h(assigned["role"])}</strong> (${h(assigned["adapter"])}, ${h(assigned["model"])}); author ${h(assigned["authorAdapter"])}, ${h(assigned["authorModel"])}. Independence: <strong>${h(assigned["independence"])}</strong>${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", high risk but no escalation model is set: the standard model reviewed" : ""}.</p>`,
     );
   }
   if (skipped)
     lines.push(
-      `<p>Review skipped (tier ${h(skipped.tier)}): ${h(skipped.reason)}</p>`,
+      `<p>Review skipped (tier ${h(skipped["tier"])}): ${h(skipped["reason"])}</p>`,
     );
   if (!assigned && !skipped) lines.push("<p>No reviewer recorded.</p>");
   return lines.join("\n");
@@ -332,12 +334,13 @@ export function renderTextSummary(events: readonly LooseEvent[]): string {
     typeof v === "string" ? v : String(v ?? "none");
   if (risk)
     lines.push(
-      `  risk tier: ${text(risk.tier)} (mechanical ${text(risk.mechanicalTier)}, declared ${text(risk.declaredTier)}, model ${text(risk.modelTier)})`,
+      `  risk tier: ${text(risk["tier"])} (mechanical ${text(risk["mechanicalTier"])}, declared ${text(risk["declaredTier"])}, model ${text(risk["modelTier"])})`,
     );
   if (assigned) {
     lines.push(
-      `  reviewer: ${text(assigned.adapter)}/${text(assigned.model)}, ${text(assigned.independence)} from the author on ${text(assigned.authorAdapter)}/${text(assigned.authorModel)}${assigned.escalated === true ? ", escalated" : ""}${assigned.escalationMissing === true ? ", no escalation model set" : ""}`,
+      `  reviewer: ${text(assigned["adapter"])}/${text(assigned["model"])}, ${text(assigned["independence"])} from the author on ${text(assigned["authorAdapter"])}/${text(assigned["authorModel"])}${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", no escalation model set" : ""}`,
     );
-  } else if (skipped) lines.push(`  review skipped: ${text(skipped.reason)}`);
+  } else if (skipped)
+    lines.push(`  review skipped: ${text(skipped["reason"])}`);
   return lines.join("\n") + "\n";
 }

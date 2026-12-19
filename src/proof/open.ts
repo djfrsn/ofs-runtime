@@ -19,7 +19,7 @@ export function openFile(
   file: string,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
-  if (env.OFS_NO_OPEN === "1") return false;
+  if (env["OFS_NO_OPEN"] === "1") return false;
   const { command, args } = openerCommand();
   try {
     const child = spawn(command, args(file), {

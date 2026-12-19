@@ -42,7 +42,7 @@ describe("examples", () => {
     const mapped = await cli(["validate", "examples/review-factory"], { home });
     expect(mapped.code, mapped.out).toBe(0);
     expect(mapped.out).not.toContain("roles/partial");
-    writeRoles(home, { worker: ANTHROPIC_ONLY.worker! });
+    writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
     const missing = await cli(["validate", "examples/review-factory"], {
       home,
     });

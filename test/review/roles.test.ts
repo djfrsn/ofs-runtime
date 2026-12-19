@@ -67,7 +67,7 @@ function factory(workers: EffectiveWorker[]): EffectiveFactory {
 }
 
 const author = (roles: Roles) => {
-  const m = roles.worker as NonNullable<Roles["worker"]>;
+  const m = roles["worker"] as NonNullable<Roles["worker"]>;
   return {
     adapter: m.adapter,
     model: m.model,
@@ -103,20 +103,20 @@ describe("roles in the factory, models per machine", () => {
       ]);
       const { effective, diagnostics } = applyRoles(f, roles, adapters);
       expect(diagnostics).toEqual([]);
-      expect(effective.workers.foreman?.harness).toEqual({
+      expect(effective.workers["foreman"]?.harness).toEqual({
         type: "claude-code",
         model: "haiku",
       });
-      expect(effective.workers.implementer?.harness).toEqual({
-        type: roles.worker?.adapter,
-        model: roles.worker?.model,
+      expect(effective.workers["implementer"]?.harness).toEqual({
+        type: roles["worker"]?.adapter,
+        model: roles["worker"]?.model,
       });
-      expect(effective.workers.reviewer?.harness).toEqual({
-        type: roles.reviewer?.adapter,
-        model: roles.reviewer?.model,
+      expect(effective.workers["reviewer"]?.harness).toEqual({
+        type: roles["reviewer"]?.adapter,
+        model: roles["reviewer"]?.model,
       });
       // The input is not changed.
-      expect(f.workers.implementer?.harness.model).toBe("haiku");
+      expect(f.workers["implementer"]?.harness.model).toBe("haiku");
     });
   }
 
@@ -132,9 +132,9 @@ describe("roles in the factory, models per machine", () => {
     const noReasoning = {
       ...adapters,
       plain: {
-        ...(adapters.codex as NonNullable<(typeof adapters)["codex"]>),
+        ...(adapters["codex"] as NonNullable<(typeof adapters)["codex"]>),
         capabilities: {
-          ...adapters.codex!.capabilities,
+          ...adapters["codex"]!.capabilities,
           reasoningLevel: false,
         },
       },
@@ -158,7 +158,7 @@ describe("roles in the factory, models per machine", () => {
     ]);
     const { diagnostics } = applyRoles(
       f,
-      { worker: ANTHROPIC_ONLY.worker! },
+      { worker: ANTHROPIC_ONLY["worker"]! },
       adapters,
     );
     expect(diagnostics).toEqual([
@@ -265,7 +265,7 @@ describe("the most independent reviewer available", () => {
   it("anthropic-only: a different model of the same family", () => {
     const choice = chooseReviewer(
       reviewerCandidates(
-        ANTHROPIC_ONLY.reviewer,
+        ANTHROPIC_ONLY["reviewer"],
         { type: "x", model: "x" },
         "medium",
       ),
@@ -280,7 +280,7 @@ describe("the most independent reviewer available", () => {
   it("openai-only: a different model of the same family", () => {
     const choice = chooseReviewer(
       reviewerCandidates(
-        OPENAI_ONLY.reviewer,
+        OPENAI_ONLY["reviewer"],
         { type: "x", model: "x" },
         "medium",
       ),
@@ -294,7 +294,11 @@ describe("the most independent reviewer available", () => {
 
   it("mixed: a different family wins over the first listed", () => {
     const choice = chooseReviewer(
-      reviewerCandidates(MIXED.reviewer, { type: "x", model: "x" }, "medium"),
+      reviewerCandidates(
+        MIXED["reviewer"],
+        { type: "x", model: "x" },
+        "medium",
+      ),
       author(MIXED),
     );
     expect(choice).toMatchObject({
@@ -403,7 +407,7 @@ describe("the most independent reviewer available", () => {
   it("high risk uses the escalation model, and says so when there is none", () => {
     const high = chooseReviewer(
       reviewerCandidates(
-        ANTHROPIC_ONLY.reviewer,
+        ANTHROPIC_ONLY["reviewer"],
         { type: "x", model: "x" },
         "high",
       ),
@@ -431,7 +435,7 @@ describe("the most independent reviewer available", () => {
     });
     // Mixed: at high risk an escalation model reviews. The codex candidate has none, so the role's own does.
     const mixed = chooseReviewer(
-      reviewerCandidates(MIXED.reviewer, { type: "x", model: "x" }, "high"),
+      reviewerCandidates(MIXED["reviewer"], { type: "x", model: "x" }, "high"),
       author(MIXED),
     );
     expect(mixed).toMatchObject({
@@ -445,7 +449,7 @@ describe("the most independent reviewer available", () => {
     });
     // With an escalation model on the candidate too, the most independent escalation model wins.
     const both: RoleMapping = {
-      ...(MIXED.reviewer as RoleMapping),
+      ...(MIXED["reviewer"] as RoleMapping),
       candidates: [
         {
           adapter: "codex",

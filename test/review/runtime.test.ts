@@ -137,7 +137,7 @@ describe("review stages on three machine configurations", () => {
       const started = log.find(
         (e) => e.type === "stage.started" && e.stage === "review",
       );
-      expect(started?.payload.session).toBe("fresh");
+      expect(started?.payload["session"]).toBe("fresh");
       const turn = log.find(
         (e) => e.type === "turn.completed" && e.stage === "review",
       );
@@ -145,7 +145,7 @@ describe("review stages on three machine configurations", () => {
       const accepted = log.find(
         (e) => e.type === "output.accepted" && e.stage === "review",
       );
-      expect(accepted?.payload.outputs).toEqual({
+      expect(accepted?.payload["outputs"]).toEqual({
         verdict: "approved",
         findings: [],
       });
@@ -263,7 +263,7 @@ describe("review stages on three machine configurations", () => {
     const log = await logOf(home, taskIdFrom(run.out));
     expect(
       log.find((e) => e.type === "output.rejected" && e.stage === "review")
-        ?.payload.reason,
+        ?.payload["reason"],
     ).toMatch(/output schema/);
     expect(log.filter((e) => e.type === "review.assigned")).toHaveLength(1);
   });
@@ -294,7 +294,7 @@ describe("risk tiers", () => {
     expect(log.some((e) => e.type === "review.assigned")).toBe(false);
     expect(
       log.find((e) => e.type === "output.accepted" && e.stage === "review")
-        ?.payload.outputs,
+        ?.payload["outputs"],
     ).toEqual({
       verdict: "approved",
       findings: [],
@@ -352,7 +352,7 @@ describe("risk tiers", () => {
       "sonnet",
     );
     const log = await logOf(home, taskIdFrom(run.out));
-    expect(log[0]?.payload.risk).toBe("high");
+    expect(log[0]?.payload["risk"]).toBe("high");
     expect(log.find((e) => e.type === "risk.computed")?.payload).toMatchObject({
       tier: "high",
       mechanicalTier: "medium",
@@ -504,7 +504,7 @@ describe("the author", () => {
     expect(
       log
         .filter((e) => e.type === "review.assigned")
-        .map((e) => e.payload.author),
+        .map((e) => e.payload["author"]),
     ).toEqual(["implementer", "implementer"]);
   });
 });
@@ -512,7 +512,7 @@ describe("the author", () => {
 describe("a role with no mapping on this machine", () => {
   it("fails ofs register, naming the role, the worker and the config key", async () => {
     const home = temp("home");
-    writeRoles(home, { worker: ANTHROPIC_ONLY.worker! });
+    writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
     const factory = writeReviewFactory(temp("factory"));
     const reg = await cli(["register", factory], { home });
     expect(reg.code).toBe(2);
@@ -527,7 +527,7 @@ describe("a role with no mapping on this machine", () => {
     const bare = await cli(["validate", factory], { home: temp("empty-home") });
     expect(bare.code, bare.out).toBe(0);
     const home = temp("home");
-    writeRoles(home, { worker: ANTHROPIC_ONLY.worker! });
+    writeRoles(home, { worker: ANTHROPIC_ONLY["worker"]! });
     const mapped = await cli(["validate", factory, "--json"], { home });
     expect(mapped.code).toBe(1);
     const out = JSON.parse(mapped.out) as {
@@ -571,7 +571,7 @@ describe("a role with no mapping on this machine", () => {
       "reviewer",
     ]);
     expect(config.factories).toHaveLength(1);
-    delete config.roles.reviewer;
+    delete config.roles["reviewer"];
     writeFileSync(file, stringify(config));
 
     const doctor = await cli(["doctor"], { home });

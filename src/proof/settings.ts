@@ -43,50 +43,57 @@ function xofs(ext: JsonObject): JsonObject {
 
 /** The stage's `x-ofs.proofPlan`, or undefined. Throws `ConfigError` when it names no allowed gate. */
 export function proofPlanSettings(stage: Stage): ProofPlanSettings | undefined {
-  const value = xofs(stage.ext).proofPlan;
+  const value = xofs(stage.ext)["proofPlan"];
   if (value === undefined || value === null) return undefined;
   const where = `stage ${stage.name}: x-ofs.proofPlan`;
-  if (!isObject(value) || typeof value.gate !== "string" || value.gate === "")
+  if (
+    !isObject(value) ||
+    typeof value["gate"] !== "string" ||
+    value["gate"] === ""
+  )
     throw new ConfigError(`${where} needs a gate`);
-  const gate = stage.gates.find((g) => g.name === value.gate);
+  const gate = stage.gates.find((g) => g.name === value["gate"]);
   if (!gate)
     throw new ConfigError(
-      `${where}.gate ${value.gate} is not a gate of the stage`,
+      `${where}.gate ${value["gate"]} is not a gate of the stage`,
     );
   const answers = gateSettings(stage, gate).answers;
   if (!answers)
-    throw new ConfigError(`${where}.gate ${value.gate} needs x-ofs.answers`);
+    throw new ConfigError(`${where}.gate ${value["gate"]} needs x-ofs.answers`);
   let approve = [answers[0] as string];
-  if (value.approve !== undefined && value.approve !== null) {
+  if (value["approve"] !== undefined && value["approve"] !== null) {
     if (
-      !Array.isArray(value.approve) ||
-      value.approve.length === 0 ||
-      !value.approve.every((a) => typeof a === "string" && answers.includes(a))
+      !Array.isArray(value["approve"]) ||
+      value["approve"].length === 0 ||
+      !value["approve"].every(
+        (a) => typeof a === "string" && answers.includes(a),
+      )
     ) {
       throw new ConfigError(
-        `${where}.approve must be a non-empty list of answers of gate ${value.gate}`,
+        `${where}.approve must be a non-empty list of answers of gate ${value["gate"]}`,
       );
     }
-    approve = value.approve as string[];
+    approve = value["approve"] as string[];
   }
-  return { gate: value.gate, approve };
+  return { gate: value["gate"], approve };
 }
 
 /** True when the stage sets `x-ofs.evidence: collect`. */
 export function collectsEvidence(stage: Stage): boolean {
-  return xofs(stage.ext).evidence === "collect";
+  return xofs(stage.ext)["evidence"] === "collect";
 }
 
 export function factoryProofSettings(
   factory: EffectiveFactory,
 ): FactoryProofSettings {
-  const value = xofs(factory.ext).proof;
+  const value = xofs(factory.ext)["proof"];
   const p = isObject(value) ? value : {};
   const out: FactoryProofSettings = {
-    allowUnproven: p.allowUnproven === true,
-    mutation: p.mutation === true,
+    allowUnproven: p["allowUnproven"] === true,
+    mutation: p["mutation"] === true,
   };
-  if (typeof p.setup === "string" && p.setup.trim() !== "") out.setup = p.setup;
+  if (typeof p["setup"] === "string" && p["setup"].trim() !== "")
+    out.setup = p["setup"];
   return out;
 }
 
@@ -106,6 +113,6 @@ export function allStages(factory: EffectiveFactory): Stage[] {
 /** True when any stage of the factory uses proof settings. A factory without them runs exactly as before. */
 export function usesProof(factory: EffectiveFactory): boolean {
   return allStages(factory).some(
-    (s) => xofs(s.ext).proofPlan !== undefined || collectsEvidence(s),
+    (s) => xofs(s.ext)["proofPlan"] !== undefined || collectsEvidence(s),
   );
 }
