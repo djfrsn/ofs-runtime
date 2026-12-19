@@ -3,6 +3,7 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
+import { factoryDefaults } from "../exec/config.js";
 import { Executor, type StepInfo } from "../exec/executor.js";
 import { ofsHome } from "../exec/home.js";
 import { Store } from "../exec/store.js";
@@ -16,11 +17,12 @@ import {
   type PermissionPolicy,
 } from "../harness/permissions.js";
 import { validateFactory } from "../load/index.js";
-import type {
-  AgentDriver,
-  Diagnostic,
-  EffectiveFactory,
-  SessionTable,
+import {
+  turnLimits,
+  type AgentDriver,
+  type Diagnostic,
+  type EffectiveFactory,
+  type SessionTable,
 } from "../model/types.js";
 import {
   componentSourceOptions,
@@ -306,6 +308,9 @@ export class Runtime {
             sessions,
             policy: context.policy,
             env: this.env,
+            // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
+            // of their own: the factory's defaults are the driver's (docs/harness.md).
+            turnLimits: turnLimits(factoryDefaults(effective).turn),
             ...(context.onEvent ? { onEvent: context.onEvent } : {}),
           });
     const driver = createDriver(store.sessions);

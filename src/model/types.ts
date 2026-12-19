@@ -5,7 +5,9 @@
  *   resolve -> EffectiveFactory   (extends expanded, inheritance applied)
  *   exec  ->  runs an EffectiveFactory's blueprint through an AgentDriver
  *
- * Layers import these types and nothing else from each other where possible.
+ * Layers import these types and nothing else from each other where possible. Nothing here
+ * imports anything (`test/improve/imports.test.ts`), so the few values this file holds — the
+ * turn limits below — are pure.
  */
 
 // ---------------------------------------------------------------------------
@@ -215,6 +217,84 @@ export interface ResolvedComponent {
 }
 
 // ---------------------------------------------------------------------------
+// Turn limits (read from `x-ofs` by the executor, enforced by the harness)
+// ---------------------------------------------------------------------------
+
+/**
+ * The runtime does not limit how long an agent may work. What it limits is how long an agent
+ * may send **nothing**: the stall limit. A hard limit on the wall time of a turn exists as well
+ * but is off unless a factory or a stage sets it. Factory files speak in whole seconds; the
+ * code speaks in milliseconds. See docs/harness.md.
+ */
+
+/** How long an agent may send nothing before its turn is cut, when nothing says otherwise. */
+export const DEFAULT_STALL_SECONDS = 1800;
+
+/** The smallest limit a factory may set: under a minute, a working agent looks stalled. */
+export const MIN_TURN_SECONDS = 60;
+
+/** `x-ofs.turn` of a stage, or `x-ofs.defaults.turn` of a factory, in whole seconds. */
+export interface TurnSettings {
+  /** No activity from the agent for this long cuts the turn. */
+  stallSeconds: number;
+  /** Hard limit on the turn's wall time. Absent: none, however long the agent works. */
+  maxSeconds?: number;
+}
+
+/** The same limits in milliseconds, as a driver enforces them on one turn. */
+export interface TurnLimits {
+  stallMs: number;
+  maxMs?: number;
+}
+
+/** The built-in limits: cut a turn that goes quiet, never one that is working. */
+export const DEFAULT_TURN_SETTINGS: TurnSettings = {
+  stallSeconds: DEFAULT_STALL_SECONDS,
+};
+
+export function turnLimits(settings: TurnSettings): TurnLimits {
+  return settings.maxSeconds === undefined
+    ? { stallMs: settings.stallSeconds * 1000 }
+    : {
+        stallMs: settings.stallSeconds * 1000,
+        maxMs: settings.maxSeconds * 1000,
+      };
+}
+
+/**
+ * Why a driver cut a turn. A driver attaches it to the error it throws (`cut`); the executor
+ * logs its fields in the `error` event, so a later reader can say which limit cut the turn
+ * without reading the message (docs/events.md).
+ */
+export class TurnCut {
+  /** Which limit cut the turn: the stall limit, or the optional hard limit on wall time. */
+  readonly limit: "stall" | "max";
+  readonly limitSeconds: number;
+  /** ISO time of the last thing the agent sent in the turn; the turn's start when it sent nothing. */
+  readonly lastActivityAt: string;
+  /** What that was, without its content (`tool call …`, `message text`, …); absent when the agent sent nothing. */
+  readonly lastActivity: string | undefined;
+
+  constructor(
+    limit: "stall" | "max",
+    limitSeconds: number,
+    lastActivityAt: string,
+    lastActivity?: string,
+  ) {
+    this.limit = limit;
+    this.limitSeconds = limitSeconds;
+    this.lastActivityAt = lastActivityAt;
+    this.lastActivity = lastActivity;
+  }
+}
+
+/** The cut an error carries, when a driver threw it for a turn it cut. */
+export function turnCutOf(error: Error): TurnCut | undefined {
+  const cut = "cut" in error ? error.cut : undefined;
+  return cut instanceof TurnCut ? cut : undefined;
+}
+
+// ---------------------------------------------------------------------------
 // Agent driver (the seam between the executor and the harness layer)
 // ---------------------------------------------------------------------------
 
@@ -259,6 +339,11 @@ export interface TurnRequest {
     attempt?: number;
     gate?: string;
   };
+  /**
+   * Limits of this turn (`x-ofs.turn` of the stage, else the factory default). Omitted: the
+   * driver's own default. See `TurnLimits` above and docs/harness.md.
+   */
+  limits?: TurnLimits;
   signal?: AbortSignal;
 }
 

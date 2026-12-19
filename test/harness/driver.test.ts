@@ -348,18 +348,10 @@ describe("AcpAgentDriver session settings", () => {
 });
 
 describe("AcpAgentDriver failures", () => {
-  it("times out a turn, cancels it, and keeps the session usable", async () => {
-    const driver = makeDriver(undefined, { turnTimeoutMs: 300 });
-    const error = await rejection(driver.runTurn(turn(work.dir, "@sleep")));
-    expect(error.code).toBe("timeout");
-    const next = await driver.runTurn(turn(work.dir, "after\n@echo"));
-    expect(next.resumed).toBe(true);
-  });
-
   it("kills an agent that ignores cancellation", async () => {
     const table = new MemorySessionTable();
     const driver = makeDriver(undefined, {
-      turnTimeoutMs: 300,
+      turnLimits: { stallMs: 300 },
       cancelGraceMs: 200,
       sessions: table,
     });

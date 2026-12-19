@@ -11,11 +11,14 @@ import type {
   SessionConfigOption,
   SessionModeState,
 } from "@agentclientprotocol/sdk";
-import type {
-  AgentDriver,
-  SessionTable,
-  TurnRequest,
-  TurnResult,
+import {
+  DEFAULT_TURN_SETTINGS,
+  turnLimits,
+  type AgentDriver,
+  type SessionTable,
+  type TurnLimits,
+  type TurnRequest,
+  type TurnResult,
 } from "../model/types.js";
 import { AcpAgentProcess, authError, isAuthText } from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
@@ -46,8 +49,11 @@ export interface AcpAgentDriverOptions {
   policy?: PermissionPolicy;
   /** The parent environment the agent environment is derived from. Default: `process.env`. */
   env?: NodeJS.ProcessEnv;
-  /** Per-turn timeout. Default 30 minutes. */
-  turnTimeoutMs?: number;
+  /**
+   * Limits for turns whose request carries none (the factory default; see `TurnRequest.limits`).
+   * Default: the built-in stall limit and no limit on a turn's wall time.
+   */
+  turnLimits?: TurnLimits;
   /** Timeout for `initialize`, `session/new`, `session/load` and config requests. Default 120 s. */
   requestTimeoutMs?: number;
   /** Wait after `session/cancel` before the agent process is killed. Default 10 s. */
@@ -81,7 +87,7 @@ export class AcpAgentDriver implements AgentDriver {
   private readonly table: SessionTable;
   private readonly policy: PermissionPolicy;
   private readonly parentEnv: NodeJS.ProcessEnv;
-  private readonly turnTimeoutMs: number;
+  private readonly turnLimits: TurnLimits;
   private readonly requestTimeoutMs: number | undefined;
   private readonly cancelGraceMs: number | undefined;
   private readonly emit: HarnessEventListener | undefined;
@@ -95,7 +101,7 @@ export class AcpAgentDriver implements AgentDriver {
     this.table = options.sessions ?? new MemorySessionTable();
     this.policy = options.policy ?? defaultPermissionPolicy();
     this.parentEnv = options.env ?? process.env;
-    this.turnTimeoutMs = options.turnTimeoutMs ?? 30 * 60_000;
+    this.turnLimits = options.turnLimits ?? turnLimits(DEFAULT_TURN_SETTINGS);
     this.requestTimeoutMs = options.requestTimeoutMs;
     this.cancelGraceMs = options.cancelGraceMs;
     this.emit = options.onEvent;
@@ -418,7 +424,7 @@ export class AcpAgentDriver implements AgentDriver {
     let response;
     try {
       response = await proc.prompt(live.sessionId, [{ type: "text", text }], {
-        timeoutMs: this.turnTimeoutMs,
+        limits: request.limits ?? this.turnLimits,
         ...(request.signal ? { signal: request.signal } : {}),
       });
     } catch (error) {

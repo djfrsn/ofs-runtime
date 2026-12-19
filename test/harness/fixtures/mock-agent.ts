@@ -23,6 +23,9 @@
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
+ *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart, then end the turn
+ *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
+ *   @permission-hang <command> ask permission for an `execute` tool call (nothing else), then wait for ever
  *   @sleep           wait until cancelled
  *   @hang            ignore cancellation and never answer
  *   @crash           exit with code 3
@@ -131,6 +134,94 @@ async function say(
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text },
   });
+}
+
+/** One update of `@tick`, a different kind each time: every kind is activity in a turn. */
+async function tick(
+  client: AgentContext,
+  sessionId: string,
+  i: number,
+): Promise<void> {
+  switch (i % 5) {
+    case 0:
+      await say(client, sessionId, `tick ${i}`);
+      break;
+    case 1:
+      await update(client, sessionId, {
+        sessionUpdate: "agent_thought_chunk",
+        content: { type: "text", text: `thinking ${i}` },
+      });
+      break;
+    case 2:
+      await update(client, sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId: `tick-${i}`,
+        title: `tick ${i}`,
+        kind: "other",
+        status: "pending",
+      });
+      break;
+    case 3:
+      await update(client, sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId: `tick-${i - 1}`,
+        status: "completed",
+      });
+      break;
+    default:
+      await update(client, sessionId, { sessionUpdate: "plan", entries: [] });
+  }
+}
+
+/** `@tick <count> <gapMs>`: an agent that keeps working, however long the turn runs. */
+async function ticks(
+  client: AgentContext,
+  sessionId: string,
+  rest: string[],
+): Promise<void> {
+  const [count = "5", gap = "50"] = rest;
+  for (let i = 0; i < Number(count); i += 1) {
+    if (i > 0) await new Promise((resolve) => setTimeout(resolve, Number(gap)));
+    await tick(client, sessionId, i);
+  }
+}
+
+/** `@tool-hang <title>`: a tool call reported as pending whose command never returns. */
+async function toolHang(
+  client: AgentContext,
+  sessionId: string,
+  title: string,
+): Promise<void> {
+  await update(client, sessionId, {
+    sessionUpdate: "tool_call",
+    toolCallId: randomUUID(),
+    title,
+    kind: "execute",
+    status: "pending",
+  });
+  await new Promise(() => undefined);
+}
+
+/** `@permission-hang <command>`: a permission request as the turn's only activity. */
+async function permissionHang(
+  client: AgentContext,
+  sessionId: string,
+  command: string,
+): Promise<void> {
+  await client.request("session/request_permission", {
+    sessionId,
+    toolCall: {
+      toolCallId: randomUUID(),
+      title: `execute ${command}`,
+      kind: "execute",
+      rawInput: { command },
+    },
+    options: [
+      { optionId: "yes", name: "Allow", kind: "allow_once" },
+      { optionId: "no", name: "Deny", kind: "reject_once" },
+    ],
+  });
+  await new Promise(() => undefined);
 }
 
 const app = agent({ name: "mock-agent" })
@@ -291,6 +382,15 @@ const app = agent({ name: "mock-agent" })
         );
         break;
       }
+      case "@tick":
+        await ticks(client, session.id, rest);
+        break;
+      case "@tool-hang":
+        await toolHang(client, session.id, rest.join(" "));
+        break;
+      case "@permission-hang":
+        await permissionHang(client, session.id, rest.join(" "));
+        break;
       case "@sleep":
         await new Promise<void>((resolve) => cancels.set(session.id, resolve));
         stopReason = "cancelled";

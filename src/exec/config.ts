@@ -1,9 +1,12 @@
-import type {
-  EffectiveFactory,
-  Gate,
-  Json,
-  JsonObject,
-  Stage,
+import {
+  DEFAULT_TURN_SETTINGS,
+  MIN_TURN_SECONDS,
+  type EffectiveFactory,
+  type Gate,
+  type Json,
+  type JsonObject,
+  type Stage,
+  type TurnSettings,
 } from "../model/types.js";
 import { REVIEW_RESULT_SCHEMA } from "../review/prompt.js";
 import { reviewSettings, type ReviewSettings } from "../review/settings.js";
@@ -30,6 +33,8 @@ export interface StageSettings {
   /** How many times one visit may be asked again after a rejected result or a failed check. */
   maxAttempts: number;
   maxVisits: number;
+  /** Limits of each turn of the stage (`x-ofs.turn`, else the factory default). */
+  turn: TurnSettings;
   outputSchema?: JsonObject;
   session: "worker" | "fresh";
   /** `x-ofs.review`: a review stage (docs/review.md). Its session is always fresh and its outputs follow the review result schema. */
@@ -44,6 +49,8 @@ export interface GateSettings {
 export interface Defaults {
   maxAttempts: number;
   maxVisits: number;
+  /** Limits of every turn the factory's stages and workers run (`x-ofs.defaults.turn`). */
+  turn: TurnSettings;
   /** `auto`: the runtime commits a leaf stage's uncommitted work when the stage ends. `off`: it never commits. */
   commit: "auto" | "off";
 }
@@ -73,6 +80,51 @@ function positiveInt(
   return value;
 }
 
+/**
+ * One limit of `x-ofs.turn` as it is written: whole seconds, never under a minute
+ * (docs/validation.md). A key that is there holds a number; only leaving it out inherits.
+ */
+function limitSeconds(value: Json, where: string): number {
+  if (!Number.isInteger(value) || Number(value) < MIN_TURN_SECONDS) {
+    throw new ConfigError(
+      `${where} must be a whole number of seconds, at least ${MIN_TURN_SECONDS}`,
+    );
+  }
+  return Number(value);
+}
+
+/**
+ * `x-ofs.turn` of a stage or of the factory defaults. Each key falls back on its own, so a stage
+ * that sets only `maxSeconds` keeps the factory's stall limit. `ofs validate` rejects a bad value
+ * with its own diagnostic; this reader still refuses to guess if one reaches it.
+ */
+function turnSettings(
+  value: Json | undefined,
+  where: string,
+  fallback: TurnSettings,
+): TurnSettings {
+  if (value === undefined || value === null) return fallback;
+  if (!isObject(value)) throw new ConfigError(`${where} must be a mapping`);
+  const stall = value["stallSeconds"];
+  const stallSeconds =
+    stall === undefined
+      ? fallback.stallSeconds
+      : limitSeconds(stall, `${where}.stallSeconds`);
+  const max = value["maxSeconds"];
+  const maxSeconds =
+    max === undefined
+      ? fallback.maxSeconds
+      : limitSeconds(max, `${where}.maxSeconds`);
+  if (maxSeconds !== undefined && maxSeconds < stallSeconds) {
+    throw new ConfigError(
+      `${where}.maxSeconds (${maxSeconds}) must not be below the stall limit in effect (${stallSeconds} s)`,
+    );
+  }
+  return maxSeconds === undefined
+    ? { stallSeconds }
+    : { stallSeconds, maxSeconds };
+}
+
 export function factoryDefaults(factory: EffectiveFactory): Defaults {
   const x = xofs(factory.ext, "factory");
   const d = x.defaults;
@@ -90,6 +142,11 @@ export function factoryDefaults(factory: EffectiveFactory): Defaults {
       defaults.maxVisits,
       "factory: x-ofs.defaults.maxVisits",
       DEFAULT_MAX_VISITS,
+    ),
+    turn: turnSettings(
+      defaults["turn"],
+      "factory: x-ofs.defaults.turn",
+      DEFAULT_TURN_SETTINGS,
     ),
     commit: commitMode(defaults.commit),
   };
@@ -150,6 +207,7 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
       `${where}: x-ofs.maxVisits`,
       defaults.maxVisits,
     ),
+    turn: turnSettings(x["turn"], `${where}: x-ofs.turn`, defaults.turn),
     session,
   };
   if (isObject(schema)) settings.outputSchema = schema;

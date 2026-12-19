@@ -80,9 +80,13 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   "not reported" count leaves it out, because that count is of turns that returned. In the dogfood
   record six such turns, about three hours of the implementer's work, are missing from 295.92 USD.
   Every cost sum is a lower bound and does not say so. Source: [`dogfood.md`](dogfood.md) "Open".
-- **C2. The turn limit is one number for every stage**: 30 minutes, in the driver
-  (`src/harness/driver.ts`, `turnTimeoutMs`), with no factory or machine setting. Source:
-  [`dogfood.md`](dogfood.md) "Open"; code.
+- **C2. A turn's limits are a factory setting, not a machine one.** A turn is no longer cut for
+  being long: it is cut after `x-ofs.turn.stallSeconds` of silence (default 1800), and at
+  `x-ofs.turn.maxSeconds` when a factory sets one, per stage or per factory
+  (`src/harness/turn-watch.ts`). What is still open: `$OFS_HOME/config.yaml` cannot change
+  either limit, so a machine whose agents are slower (or whose owner wants a tighter one) needs
+  an edit to the factory, which is shared in git; and no number in the Numbers view yet says how
+  often turns were cut (see C1). Source: code.
 - **C3. Codex reports no cost.** All 28 review turns of the dogfood record are "not reported".
   Source: [`dogfood.md`](dogfood.md).
 - **C4. Review rounds are expensive.** An adversarial reviewer finds one to three new things each
@@ -664,12 +668,12 @@ differences:
      today for the malformed `%`; the README's limit names each spelling that still gets through.
    - Size: small to medium. Depends on: nothing.
 4. **Costs that tell the truth.**
-   - Changes: C1, a turn cut at the limit is counted as "cut, no cost reported" in every sum, in
-     the Numbers view and in the record; C2, a turn limit per stage in `x-ofs`; C3, every sum that
-     holds Codex turns says so beside it.
+   - Changes: C1, a turn cut at a limit is counted as "cut, no cost reported" in every sum, in
+     the Numbers view and in the record; what is left of C2, a machine setting for the turn
+     limits; C3, every sum that holds Codex turns says so beside it.
    - Why here: see above; and the review cost of C4 cannot be judged before the sums are honest.
-   - Eval: a test that fails today, in which a cut turn leaves a cost sum unmarked; a stage with
-     its own limit is cut at that limit.
+   - Eval: a test that fails today, in which a cut turn leaves a cost sum unmarked; a limit set
+     in the machine config is the one a turn is cut at.
    - Size: small to medium; the display is page work. Depends on: the rebuilt page for the display.
 5. **First use on a machine with an employer credential.**
    - Changes: F1 to F8. A README section for each sign-in case with the exact config; `ofs doctor`

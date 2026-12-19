@@ -63,7 +63,7 @@ describe("reviewer catch rate on real models", () => {
           sessions: new MemorySessionTable(),
           policy: defaultPermissionPolicy(),
           env: cleanHostEnv(),
-          turnTimeoutMs: 600_000,
+          turnLimits: { stallMs: 600_000 },
           onEvent: logEvent,
         }),
       onReview: (r) =>

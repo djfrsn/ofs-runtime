@@ -14,6 +14,12 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import {
+  turnCutOf,
+  turnLimits,
+  type TurnCut,
+  type TurnLimits,
+} from "../model/types.js";
 import { runCommand } from "./commands.js";
 import {
   ConfigError,
@@ -37,6 +43,7 @@ import {
   type NewEvent,
   type PayloadMap,
   type RiskTier,
+  type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
 import { rootRunId } from "./ids.js";
@@ -78,6 +85,9 @@ import {
 } from "../proof/hooks.js";
 
 export const DEFAULT_LEASE_TTL_MS = 60_000;
+
+/** Cut turns in a row allowed in one stage visit before the task fails (docs/execution.md). */
+export const MAX_TURN_CUTS = 3;
 
 export interface StepInfo {
   taskId: string;
@@ -408,13 +418,89 @@ export class Executor {
         if (!lease || lease.owner !== runner.owner) return;
         if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
         const message = error instanceof Error ? error.message : String(error);
-        this.store.append(taskId, [newEvent("error", { during, message })], {
-          runId: rootRunId(taskId),
-        });
+        const cut = error instanceof Error ? turnCutOf(error) : undefined;
+        const payload: PayloadMap["error"] = { during, message };
+        if (cut) payload.cut = this.cutPayload(taskId, cut);
+        const context = { runId: rootRunId(taskId) };
+        this.store.append(taskId, [newEvent("error", payload)], context);
+        if (payload.cut) this.failAfterCuts(taskId, payload.cut, context);
       });
     } catch {
       // Recording the error must not hide it.
     }
+  }
+
+  /** The cut, with the stage visit it belongs to (the position is unchanged by the error). */
+  private cutPayload(taskId: string, cut: TurnCut): TurnCutPayload {
+    const payload: TurnCutPayload = {
+      limit: cut.limit,
+      limitSeconds: cut.limitSeconds,
+      lastActivityAt: cut.lastActivityAt,
+    };
+    if (cut.lastActivity !== undefined) payload.lastActivity = cut.lastActivity;
+    const phase = this.store.getPosition(taskId).phase;
+    if (phase.kind === "turn") {
+      payload.stage = phase.stage;
+      payload.visit = phase.visit;
+    }
+    return payload;
+  }
+
+  /**
+   * Nothing else bounds how often a cut turn is asked again: the position is unchanged and the
+   * next `run` issues the same turn (decision 211). After `MAX_TURN_CUTS` cuts in a row of one
+   * stage visit, with no turn completed in it between them, the task fails instead.
+   */
+  private failAfterCuts(
+    taskId: string,
+    cut: TurnCutPayload,
+    context: EventContext,
+  ): void {
+    const { stage, visit } = cut;
+    if (stage === undefined || visit === undefined) return;
+    const count = this.cutsInARow(taskId, stage, visit);
+    if (count < MAX_TURN_CUTS) return;
+    const limit =
+      cut.limit === "max"
+        ? `x-ofs.turn.maxSeconds ${cut.limitSeconds} s, the hard limit on a turn's wall time`
+        : `x-ofs.turn.stallSeconds ${cut.limitSeconds} s, the agent showing no activity`;
+    const reason = `stage ${stage} had ${count} turns cut in a row in visit ${visit} with none completed between them (${MAX_TURN_CUTS} is the limit); each was cut by ${limit}`;
+    const position = this.store.getPosition(taskId);
+    this.store.append(
+      taskId,
+      [
+        newEvent("task.failed", { reason, step: position.phase.kind }, context),
+        newEvent("step.committed", {
+          step: "task.failed",
+          status: "failed",
+          position,
+        }),
+      ],
+      context,
+    );
+  }
+
+  /**
+   * Cuts of this stage visit back to the last turn that completed in it. The cut being recorded
+   * is already in the log (the same transaction appended it), so it counts itself.
+   */
+  private cutsInARow(taskId: string, stage: string, visit: number): number {
+    const events = this.store.events(taskId);
+    let count = 0;
+    for (let i = events.length - 1; i >= 0; i -= 1) {
+      const event = events[i];
+      if (event === undefined) continue;
+      if (
+        event.type === "turn.completed" &&
+        event.stage === stage &&
+        event.payload.visit === visit
+      ) {
+        break;
+      }
+      const earlier = event.type === "error" ? event.payload.cut : undefined;
+      if (earlier?.stage === stage && earlier.visit === visit) count += 1;
+    }
+    return count;
   }
 
   // -------------------------------------------------------------------------
@@ -549,6 +635,8 @@ export class Executor {
         scope: scope.name,
         attempt: phase.attempt,
       },
+      // An edge choice belongs to no stage: the factory's default limits apply.
+      turnLimits(this.defaults().turn),
     );
     const parsed = parseEdgeReply(asked.result.text, edges.length);
     if (!parsed.ok) {
@@ -879,6 +967,7 @@ export class Executor {
         attempt: phase.attempt,
         gate: phase.afterGate,
       },
+      turnLimits(settings.turn),
     );
     const reject = (reason: string): Commit =>
       this.reject(
@@ -1290,6 +1379,8 @@ export class Executor {
           attempt: phase.attempt,
           gate: gate.name,
         },
+        // A gate decision belongs to no stage either (docs/harness.md).
+        turnLimits(this.defaults().turn),
       );
       turn = asked.turn;
       events.push(...asked.events);
@@ -1508,6 +1599,7 @@ export class Executor {
       attempt?: number;
       gate?: string | undefined;
     },
+    limits: TurnLimits,
   ): Promise<{ result: TurnResult; turn: NewTurn; events: NewEvent[] }> {
     const cleanMeta = defined(meta) as TurnRequest["meta"];
     const request: TurnRequest = {
@@ -1518,6 +1610,7 @@ export class Executor {
       cwd: rs.workspace.cwd,
       prompt,
       meta: cleanMeta,
+      limits,
       signal: rs.signal,
     };
     const earlier = this.store.turns(rs.task.id, sessionKey);

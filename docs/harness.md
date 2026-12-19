@@ -11,6 +11,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `env.ts` | The environment of an agent child process. |
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
 | `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
+| `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
 | `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
 | `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
@@ -35,8 +36,54 @@ await driver.close();
 
 `AcpAgentDriverOptions`: `adapters`, `sessions` (default in memory), `policy` (default
 `defaultPermissionPolicy()`), `env` (parent environment, default `process.env`),
-`turnTimeoutMs` (default 30 min), `requestTimeoutMs` (setup requests, default 120 s),
-`cancelGraceMs` (default 10 s), `onEvent`.
+`turnLimits` (for turns whose request carries none; default: the stall limit below and no limit
+on wall time), `requestTimeoutMs` (setup requests, default 120 s), `cancelGraceMs` (default
+10 s), `onEvent`.
+
+## How long a turn may run
+
+**The runtime does not limit how long an agent works.** An implementation turn may run for
+hours; as long as the agent keeps sending, its turn keeps running until the agent ends it. What
+the runtime watches is an agent that has stopped doing anything.
+
+| Limit | Default | What it does |
+| --- | --- | --- |
+| `stallSeconds` | 1800 | The turn is cut when the agent sends **nothing** for this long. |
+| `maxSeconds` | none | A hard limit on the turn's wall time; it cuts an active turn too. Off unless set. |
+
+**Activity** is anything the agent sends during the turn: a session update of any kind (message
+or thought text, a tool call, a tool call update, a plan) and a permission request. Each one
+restarts the stall clock. A tool call that is in progress is *not* activity by itself, so a
+command that hangs is noticed like any other silence
+([`turn-watch.ts`](../src/harness/turn-watch.ts)).
+
+Both limits are set under `x-ofs`, in whole seconds, never under 60:
+
+```yaml
+x-ofs:
+  defaults:
+    turn: { stallSeconds: 1800 }        # every turn of this factory
+blueprint:
+  stages:
+    implement:
+      x-ofs:
+        turn: { stallSeconds: 3600, maxSeconds: 28800 }   # this stage only
+```
+
+A stage's value wins over the factory default, key by key; the factory default wins over the
+built-in default. Turns that belong to no stage — an edge choice, a gate decision, a judge, an
+improvement proposal — use the factory default. A review stage is a stage like any other.
+`ofs validate` rejects a value that is not a whole number of seconds, a limit under 60 s, a
+`maxSeconds` below the `stallSeconds` in effect — either of the two may be the stage's own or
+the factory's default — and an unknown key under `turn` ([validation.md](validation.md)). A key
+inherits by being left out; written with no value after it, it is a mistake, not an "unset".
+
+A cut turn fails with a `timeout` error whose message says which limit cut it, when the last
+activity was and what it was, and the setting to raise. The same facts are fields of the
+`error` event's payload (`cut`: `limit`, `limitSeconds`, `lastActivityAt`, `lastActivity`;
+[events.md](events.md)). What follows a cut is what follows any timeout — `session/cancel`, the
+grace period, the kill — and the executor asks the turn again; [execution.md](execution.md) says
+what bounds that.
 
 ## Adapters
 
@@ -152,10 +199,10 @@ Failures are `HarnessError` with a `code`: `spawn-failed`, `agent-exited` (with 
 `auth-required` (ACP `auth_required`, or a turn whose only text is a sign-in complaint; the
 message tells the user to sign in to that agent themselves), `capability-mismatch`
 (unknown harness type, or declared capabilities the agent's `initialize` does not report),
-`timeout` (setup requests and turns), `cancelled` (the request's `AbortSignal`), `config`,
-`protocol`. On timeout or abort the driver sends `session/cancel`, answers further permission
-requests of that session with `cancelled`, waits `cancelGraceMs` and kills the process if the
-agent does not stop.
+`timeout` (a setup request, or a turn cut by one of its limits — then the error also carries
+`cut`), `cancelled` (the request's `AbortSignal`), `config`, `protocol`. On a cut or an abort the
+driver sends `session/cancel`, answers further permission requests of that session with
+`cancelled`, waits `cancelGraceMs` and kills the process if the agent does not stop.
 
 ## Permission policy
 

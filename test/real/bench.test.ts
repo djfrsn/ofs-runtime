@@ -67,7 +67,7 @@ describe("benchmark on real models", () => {
         sessions: bench.sessions,
         policy: defaultPermissionPolicy(),
         env: cleanHostEnv(),
-        turnTimeoutMs: 600_000,
+        turnLimits: { stallMs: 600_000 },
         onEvent: logEvent,
       });
     const judge = driver();
