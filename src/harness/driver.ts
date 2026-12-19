@@ -138,7 +138,7 @@ export class AcpAgentDriver implements AgentDriver {
       throw new HarnessError(
         "capability-mismatch",
         name,
-        `No adapter for harness type \`${name}\`. Known adapters: ${Object.keys(this.adapters).sort().join(", ")}.`,
+        `No adapter for harness type \`${name}\`. Known adapters: ${Object.keys(this.adapters).toSorted().join(", ")}.`,
       );
     }
     return [name, adapter];

@@ -113,7 +113,7 @@ describe("git worktree workspaces", () => {
     expect(run.code).toBe(0);
     const taskId = taskIdFrom(run.out);
     const cwd = drivers.calls()[0]?.cwd as string;
-    expect(readdirSync(cwd).sort()).toEqual([
+    expect(readdirSync(cwd).toSorted()).toEqual([
       ".ofs-workspace.json",
       "api",
       "change.txt",

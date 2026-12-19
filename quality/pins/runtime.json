@@ -352,13 +352,11 @@
     },
     "src/harness/capabilities.ts": {
       "anti-slop(no-runtime-typeof)": 6,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(complexity)": 1
     },
     "src/harness/driver.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 12,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "eslint(complexity)": 2
     },
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1
@@ -711,8 +709,7 @@
       "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(no-runtime-typeof)": 5,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 3
+      "eslint(complexity)": 1
     },
     "src/registry/remote.ts": {
       "anti-slop(no-known-value-widening)": 1,
@@ -720,8 +717,7 @@
     },
     "src/registry/worktrees.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 2
+      "eslint(max-params)": 1
     },
     "src/resolve/blueprint.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4
@@ -862,14 +858,12 @@
     "src/runtime/read.ts": {
       "anti-slop(no-known-value-widening)": 2,
       "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/runtime/records.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/runtime/run.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
@@ -881,16 +875,13 @@
       "eslint(max-params)": 1
     },
     "src/runtime/sleep.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(no-known-value-widening)": 1
     },
     "src/runtime/start.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1,
-      "eslint(max-depth)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-useless-spread)": 1
+      "eslint(max-depth)": 2
     }
   },
   "types": {

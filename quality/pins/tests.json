@@ -216,17 +216,13 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
-    "test/harness/adapters-env.test.ts": {
-      "unicorn(no-array-sort)": 3
-    },
     "test/harness/driver.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/harness/fixtures/mock-agent.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(complexity)": 1,
-      "eslint(no-underscore-dangle)": 2,
-      "unicorn(no-array-sort)": 1
+      "eslint(no-underscore-dangle)": 2
     },
     "test/harness/helpers.ts": {
       "anti-slop(no-known-value-widening)": 1
@@ -393,8 +389,7 @@
     },
     "test/real/blueprint.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(complexity)": 1
     },
     "test/real/presets.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
@@ -489,8 +484,7 @@
     "test/runtime/end-to-end.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 7,
-      "eslint(max-lines-per-function)": 2,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-lines-per-function)": 2
     },
     "test/runtime/helpers.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
@@ -500,15 +494,13 @@
     "test/runtime/human.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(max-lines-per-function)": 1
     },
     "test/runtime/limits.test.ts": {
       "eslint(max-lines-per-function)": 1
     },
     "test/runtime/models.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/runtime/registry.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -519,13 +511,11 @@
     },
     "test/runtime/two-factories.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 8,
-      "eslint(max-lines-per-function)": 2,
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(max-lines-per-function)": 2
     },
     "test/runtime/workspaces.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(max-lines-per-function)": 1
     }
   },
   "lint-types": {

@@ -94,7 +94,7 @@ export function listTasks(
         : store.listTasks();
     out.push(...tasks.map((t) => taskSummary(entry, t)));
   }
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** One task, looked up across every registered factory. `transcriptCost: false` leaves out the transcript-based cost. */
@@ -114,7 +114,7 @@ export function listOpenGates(runtime: StoreSource): GateSummary[] {
     for (const gate of answerableGates(store))
       out.push(gateSummary(entry, gate, store.now()));
   }
-  return out.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+  return out.toSorted((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
 
 /** The task's event log, in order. */

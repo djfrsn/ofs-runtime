@@ -21,6 +21,11 @@ import {
 
 const temp = useTemp();
 
+/** The part of a factory's factory.yaml after `blueprint:`. */
+function blueprintOf(dir: string): string | undefined {
+  return readFileSync(join(dir, "factory.yaml"), "utf8").split("blueprint:")[1];
+}
+
 describe("eval (b): two factories, one blueprint, two repositories", () => {
   it("keeps tasks, gates, sessions, workspaces and stores apart", async () => {
     const home = temp("home");
@@ -33,9 +38,7 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
       repositories: [{ owner: "acme-test", name: "beta" }],
     });
     // The two factories share the blueprint: identical factory files apart from the name and repository.
-    const strip = (dir: string) =>
-      readFileSync(join(dir, "factory.yaml"), "utf8").split("blueprint:")[1];
-    expect(strip(alphaFactory)).toBe(strip(betaFactory));
+    expect(blueprintOf(alphaFactory)).toBe(blueprintOf(betaFactory));
     const alphaRepo = makeRepo(
       join(temp("alpha-repo"), "alpha"),
       "https://github.com/acme-test/alpha.git",

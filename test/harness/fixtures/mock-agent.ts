@@ -230,7 +230,7 @@ const app = agent({ name: "mock-agent" })
         await say(client, session.id, `PROMPT:${text}`);
         break;
       case "@env": {
-        const names = Object.keys(process.env).sort();
+        const names = Object.keys(process.env).toSorted();
         await say(client, session.id, JSON.stringify(names));
         break;
       }

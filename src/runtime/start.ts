@@ -72,7 +72,7 @@ export async function runStartLoop(
   const brokenFactories = new Set<string>();
   const result: StartLoopResult = { runs: 0, errors: 0 };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
-  let wake: () => void = () => undefined;
+  let wake: (() => void) | undefined;
 
   const launch = (
     entry: RegisteredFactory,
@@ -117,7 +117,7 @@ export async function runStartLoop(
         // Close the factory's agents when none of its tasks runs any more.
         if (![...inFlight.keys()].some((k) => k.startsWith(`${entry.id}/`)))
           await runtime.release(entry).catch(() => undefined);
-        wake();
+        wake?.();
       }
     })();
     inFlight.set(key, run);
@@ -163,7 +163,7 @@ export async function runStartLoop(
       wake = pause.wake;
       await pause.done;
     }
-    await Promise.allSettled([...inFlight.values()]);
+    await Promise.allSettled(inFlight.values());
   } finally {
     lock.held.release();
   }

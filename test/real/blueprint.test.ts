@@ -237,7 +237,7 @@ describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
     }
     // Sessions were recorded, with the adapter's session ids.
     const sessions = store.listSessions();
-    expect(sessions.map((s) => s.sessionKey).sort()).toEqual([
+    expect(sessions.map((s) => s.sessionKey).toSorted()).toEqual([
       `${taskId}:foreman`,
       `${taskId}:implementer`,
     ]);

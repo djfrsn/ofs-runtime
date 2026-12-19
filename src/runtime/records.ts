@@ -118,10 +118,13 @@ export function taskSummary(
   return out;
 }
 
+/** An argument quoted for a POSIX shell, unless it needs no quoting. */
+function quote(s: string): string {
+  return /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
 /** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
 function answerCommands(gate: Pick<GateRecord, "id" | "answers">): string[] {
-  const quote = (s: string) =>
-    /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
   if (gate.answers && gate.answers.length > 0)
     return gate.answers.map((a) => `ofs answer ${gate.id} ${quote(a)}`);
   return [`ofs answer ${gate.id} --text "<your answer>"`];

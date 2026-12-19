@@ -233,7 +233,7 @@ describe("eval (d): human-only functions", () => {
       }
     };
     visit(join(root, "runtime/api.ts"));
-    const reached = [...seen].map((f) => f.slice(root.length + 1)).sort();
+    const reached = [...seen].map((f) => f.slice(root.length + 1)).toSorted();
     expect(reached).toContain("runtime/run.ts");
     expect(reached).not.toContain("runtime/human.ts");
     expect(reached).not.toContain("exec/gates.ts");

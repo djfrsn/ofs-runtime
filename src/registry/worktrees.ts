@@ -124,12 +124,19 @@ function writeManifest(dir: string, manifest: Manifest): void {
   renameSync(tmp, file);
 }
 
+/** A folder name made of letters, digits, `.`, `_` and `-` only. */
+function clean(s: string): string {
+  return s.replace(/[^A-Za-z0-9._-]+/g, "-");
+}
+
+/** True when the name at `i` occurs more than once in `list`. */
+function dup(list: string[], i: number): boolean {
+  return list.filter((n) => n === list[i]).length > 1;
+}
+
 /** Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide. */
 function folderNames(repos: readonly RepoRef[]): string[] {
-  const clean = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, "-");
   const names = repos.map((r) => clean(r.name));
-  const dup = (list: string[], i: number) =>
-    list.filter((n) => n === list[i]).length > 1;
   const second = names.map((n, i) =>
     dup(names, i) ? clean(`${repos[i]?.owner}-${repos[i]?.name}`) : n,
   );

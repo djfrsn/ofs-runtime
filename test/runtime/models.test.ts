@@ -15,14 +15,14 @@ import { cli, useTemp } from "./helpers.js";
 
 const temp = useTemp();
 
+/** An adapter that runs the mock agent with the given environment. */
+function mock(env: Record<string, string>) {
+  return { command: process.execPath, args: [MOCK_AGENT], env };
+}
+
 /** A machine config whose adapters are all the mock agent, each with its own behaviour. */
 function home(stateDir: string): string {
   const dir = temp("home");
-  const mock = (env: Record<string, string>) => ({
-    command: process.execPath,
-    args: [MOCK_AGENT],
-    env,
-  });
   const config: MachineConfig = defaultConfig();
   config.adapters = {
     mock: mock({ MOCK_STATE_DIR: stateDir }),

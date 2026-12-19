@@ -164,7 +164,10 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
       workspace: string;
     };
     expect(show.status).toBe("completed");
-    expect(Object.keys(show.outputs).sort()).toEqual(["implement", "report"]);
+    expect(Object.keys(show.outputs).toSorted()).toEqual([
+      "implement",
+      "report",
+    ]);
     expect(readdirSync(show.workspace)).toContain("widget");
 
     // Sessions were recorded in the factory's store.
@@ -179,7 +182,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
         store
           .listSessions()
           .map((s) => s.sessionKey)
-          .sort(),
+          .toSorted(),
       ).toEqual([`${taskId}:foreman`, `${taskId}:implementer`]);
     } finally {
       store.close();

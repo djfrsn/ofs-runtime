@@ -44,7 +44,7 @@ describe("adapter presets", () => {
 describe("resolveAdapters", () => {
   it("returns the presets without overrides", () => {
     const { adapters, diagnostics } = resolveAdapters(undefined);
-    expect(Object.keys(adapters).sort()).toEqual([
+    expect(Object.keys(adapters).toSorted()).toEqual([
       "claude-code",
       "codex",
       "opencode",
@@ -127,7 +127,7 @@ describe("buildAgentEnv", () => {
       strip: ["ANTHROPIC_API_KEY"],
       extra: { EXTRA: "x" },
     });
-    expect(Object.keys(env).sort()).toEqual(
+    expect(Object.keys(env).toSorted()).toEqual(
       [
         "ANTHROPIC_BASE_URL",
         "AWS_PROFILE",
@@ -136,7 +136,7 @@ describe("buildAgentEnv", () => {
         "EXTRA",
         "OFS_AGENT_SESSION",
         "PATH",
-      ].sort(),
+      ].toSorted(),
     );
     expect(env["OFS_AGENT_SESSION"]).toBe("1");
   });

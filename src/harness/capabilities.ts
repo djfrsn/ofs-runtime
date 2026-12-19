@@ -76,7 +76,7 @@ export function checkCapabilities(
     const type = worker.harness.type;
     const adapter = adapters[type];
     if (!adapter) {
-      const known = Object.keys(adapters).sort().join(", ");
+      const known = Object.keys(adapters).toSorted().join(", ");
       out.push(
         diag(
           "harness/unknown-type",

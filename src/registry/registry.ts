@@ -132,10 +132,10 @@ export async function mapCheckout(
     }
     if (forges.size > 1) {
       throw new RegistryError(
-        `${formatCheckoutKey(key)} is declared on several forges (${[...forges].sort().join(", ")}); name one: ${[
+        `${formatCheckoutKey(key)} is declared on several forges (${[...forges].toSorted().join(", ")}); name one: ${[
           ...forges,
         ]
-          .sort()
+          .toSorted()
           .map((f) => `${f}:${key.owner}/${key.name}`)
           .join(" or ")}`,
       );
@@ -339,7 +339,7 @@ export async function selectFactory(
 
   const roots = factories
     .filter((f) => inside(cwd, f.path))
-    .sort((a, b) => b.path.length - a.path.length);
+    .toSorted((a, b) => b.path.length - a.path.length);
   if (roots.length > 0) return roots[0] as RegisteredFactory;
 
   const top = await workTreeRoot(cwd);
