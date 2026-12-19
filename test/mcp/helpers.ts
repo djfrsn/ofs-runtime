@@ -6,14 +6,17 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { join } from "node:path";
 import type { SpawnRequest } from "../../src/mcp/autostart.js";
 import { createMcpServer } from "../../src/mcp/server.js";
+import { registerFactory } from "../../src/registry/registry.js";
 import {
   openRuntime,
   type DriverFactory,
   type Runtime,
   type RuntimeOptions,
 } from "../../src/runtime/runtime.js";
+import { makeRepo, writeFactory } from "../runtime/helpers.js";
 
 /** The arguments of a tool call, as the MCP client takes them. */
 export type ToolArguments = NonNullable<
@@ -200,4 +203,34 @@ export async function connect(options: {
       await runtime.close();
     },
   };
+}
+
+/** Two factories, each driving one repository with a checkout that has a matching remote. */
+export async function twoFactories(temp: (prefix: string) => string) {
+  const home = temp("home");
+  const env = homeEnv(home);
+  const webDir = writeFactory(temp("web"), {
+    name: "web-factory",
+    repositories: [{ owner: "acme-test", name: "web" }],
+  });
+  const docsDir = writeFactory(temp("docs"), {
+    name: "docs-factory",
+    repositories: [{ owner: "acme-test", name: "docs" }],
+  });
+  const webRepo = makeRepo(
+    join(temp("repo"), "web"),
+    "git@github.com:acme-test/web.git",
+  );
+  const docsRepo = makeRepo(
+    join(temp("repo"), "docs"),
+    "https://github.com/acme-test/docs.git",
+  );
+  const web = (
+    await registerFactory(webDir, {
+      env,
+      checkouts: { "acme-test/web": webRepo },
+    })
+  ).factory;
+  const docs = (await registerFactory(docsDir, { env })).factory;
+  return { home, env, web, docs, webDir, docsDir, webRepo, docsRepo };
 }
