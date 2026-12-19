@@ -281,7 +281,7 @@ function planInstructions(factory: EffectiveFactory, gate: string): string {
 }
 
 /** The task's git worktrees with their base and current head commits. */
-export async function taskRepos(
+async function taskRepos(
   factory: EffectiveFactory,
   store: Store,
   taskId: string,

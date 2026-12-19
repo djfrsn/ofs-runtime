@@ -14,7 +14,7 @@ import { extname, join } from "node:path";
 import { sha256 } from "./plan.js";
 
 /** Files over this size are hashed but not stored. */
-export const MAX_STORED_BYTES = 50 * 1024 * 1024;
+const MAX_STORED_BYTES = 50 * 1024 * 1024;
 
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",

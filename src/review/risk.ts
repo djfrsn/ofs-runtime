@@ -13,10 +13,10 @@ import type { PayloadMap, RiskTier } from "../exec/events.js";
 import type { EffectiveFactory, Json, JsonObject } from "../model/types.js";
 import { matchesAny } from "./glob.js";
 
-export const TIERS: readonly RiskTier[] = ["low", "medium", "high"];
+const TIERS: readonly RiskTier[] = ["low", "medium", "high"];
 
 /** Test files, unless the factory lists its own in `x-ofs.risk.testFiles`. */
-export const DEFAULT_TEST_FILES = [
+const DEFAULT_TEST_FILES = [
   "*.test.*",
   "*.spec.*",
   "test/**",
@@ -24,7 +24,7 @@ export const DEFAULT_TEST_FILES = [
   "**/__tests__/**",
 ];
 
-export interface RiskRule {
+interface RiskRule {
   tier: RiskTier;
   /** Matches when any changed path matches any of these globs. */
   paths?: string[];
@@ -64,11 +64,11 @@ export function isTier(value: unknown): value is RiskTier {
   );
 }
 
-export function tierRank(tier: RiskTier): number {
+function tierRank(tier: RiskTier): number {
   return TIERS.indexOf(tier);
 }
 
-export function maxTier(...tiers: RiskTier[]): RiskTier {
+function maxTier(...tiers: RiskTier[]): RiskTier {
   return tiers.reduce<RiskTier>(
     (a, b) => (tierRank(b) > tierRank(a) ? b : a),
     "low",

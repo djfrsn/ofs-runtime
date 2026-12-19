@@ -14,19 +14,19 @@ export interface LooseEvent {
   payload: unknown;
 }
 
-export interface Criterion {
+interface Criterion {
   id?: string;
   text: string;
 }
 
-export interface ProofEvidence {
+interface ProofEvidence {
   criterionId: string;
   proofType: string;
   status: string;
   summary: string;
 }
 
-export interface CheckEvidence {
+interface CheckEvidence {
   stage: string;
   name: string;
   command: string;

@@ -27,7 +27,7 @@ import { DEFAULT_MAX_DIFF_BYTES } from "../settings.js";
 import { scoreReview, type ReviewOutcome } from "./score.js";
 import type { BenchCase, ReviewerConfig, ReviewerSuite } from "./suite.js";
 
-export interface Usage {
+interface Usage {
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: number | null;
@@ -49,7 +49,7 @@ export interface ReviewRecord {
   usage: Usage;
 }
 
-export interface ConfigSummary {
+interface ConfigSummary {
   config: string;
   adapter: string;
   model: string;

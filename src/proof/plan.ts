@@ -24,7 +24,7 @@ import type {
 export const PLAN_KEY = "x-proof";
 
 /** Top-level output keys where an agent might report proof results or evidence. Ignored, never trusted. */
-export const AGENT_EVIDENCE_KEYS = [
+const AGENT_EVIDENCE_KEYS = [
   "x-proof-results",
   "proofResults",
   "proof-results",
@@ -32,8 +32,8 @@ export const AGENT_EVIDENCE_KEYS = [
   "x-evidence",
 ] as const;
 /** Keys of an `x-proof` record, and of its criteria, that would carry results. Removed before validation. */
-export const PLAN_RESULT_KEYS = ["results", "evidence", "status"] as const;
-export const CRITERION_RESULT_KEYS = [
+const PLAN_RESULT_KEYS = ["results", "evidence", "status"] as const;
+const CRITERION_RESULT_KEYS = [
   "status",
   "result",
   "results",
@@ -48,7 +48,7 @@ function isObject(v: Json | undefined): v is JsonObject {
 }
 
 /** JSON with object keys sorted, so equal values have equal digests. */
-export function canonicalJson(value: Json): string {
+function canonicalJson(value: Json): string {
   if (Array.isArray(value))
     return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
   if (isObject(value)) {
@@ -164,7 +164,7 @@ export type PlanCheck =
   | { ok: false; error: string };
 
 /** The shell commands of a proof (the runtime runs each). */
-export function proofCommands(proof: Proof): string[] {
+function proofCommands(proof: Proof): string[] {
   switch (proof.type) {
     case "human":
       return [];

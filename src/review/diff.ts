@@ -10,7 +10,7 @@ import { git } from "../registry/git.js";
 import { taskWorktrees } from "../registry/worktrees.js";
 import type { ChangedFile, DiffStats } from "./risk.js";
 
-export interface RepoDiff {
+interface RepoDiff {
   /** `owner/name` of the repository, or null for a single workspace without a manifest. */
   repository: string | null;
   base: string;

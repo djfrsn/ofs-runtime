@@ -34,7 +34,7 @@ export interface CriterionSummary {
   evidence?: ProofEvidenceCollectedPayload & { stage?: string };
 }
 
-export interface RuntimeCommit {
+interface RuntimeCommit {
   stage?: string;
   visit: number;
   repository: string;

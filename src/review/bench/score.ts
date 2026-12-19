@@ -31,7 +31,7 @@ export function sameFile(found: string, expected: string): boolean {
   return f.endsWith(`/${e}`);
 }
 
-export function isCatch(
+function isCatch(
   result: ReviewResult,
   bug: NonNullable<BenchCase["bug"]>,
   tolerance: number,

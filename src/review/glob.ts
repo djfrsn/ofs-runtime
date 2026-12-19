@@ -12,7 +12,7 @@ function escape(ch: string): string {
   return /[.+^$()|[\]\\]/.test(ch) ? `\\${ch}` : ch;
 }
 
-export function globToRegExp(pattern: string): RegExp {
+function globToRegExp(pattern: string): RegExp {
   const p = pattern.includes("/")
     ? pattern.replace(/^\/+/, "")
     : `**/${pattern}`;

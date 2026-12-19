@@ -15,7 +15,7 @@ import {
 import type { EvidenceFile, ProofRun } from "./types.js";
 
 /** Images up to this size are inlined. */
-export const INLINE_IMAGE_BYTES = 10 * 1024 * 1024;
+const INLINE_IMAGE_BYTES = 10 * 1024 * 1024;
 /** Videos up to this size are inlined; larger ones are listed by digest. */
 export const INLINE_VIDEO_BYTES = 5 * 1024 * 1024;
 const OUTPUT_TAIL = 2000;
@@ -25,7 +25,7 @@ export interface SheetOptions {
   readBlob?: (ref: string) => Buffer | undefined;
 }
 
-export function escapeHtml(value: unknown): string {
+function escapeHtml(value: unknown): string {
   return String(value).replace(
     /[&<>"']/g,
     (c) =>

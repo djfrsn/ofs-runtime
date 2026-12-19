@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 
 /** The platform's command that opens a file with its default application. */
-export function openerCommand(platform: NodeJS.Platform = process.platform): {
+function openerCommand(platform: NodeJS.Platform = process.platform): {
   command: string;
   args: (file: string) => string[];
 } {

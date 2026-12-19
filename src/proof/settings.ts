@@ -98,7 +98,7 @@ export function factoryProofSettings(
 }
 
 /** Every stage of the blueprint, nested scopes included. */
-export function allStages(factory: EffectiveFactory): Stage[] {
+function allStages(factory: EffectiveFactory): Stage[] {
   const out: Stage[] = [];
   const walk = (scope: Scope) => {
     for (const stage of Object.values(scope.stages)) {

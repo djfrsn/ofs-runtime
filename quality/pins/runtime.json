@@ -1255,37 +1255,6 @@
     "src/numbers/visits.ts": {
       "exported type": 2
     },
-    "src/proof/blobs.ts": {
-      "export": 1
-    },
-    "src/proof/checkout.ts": {
-      "export": 1
-    },
-    "src/proof/collect.ts": {
-      "export": 3
-    },
-    "src/proof/hooks.ts": {
-      "export": 1
-    },
-    "src/proof/open.ts": {
-      "export": 1
-    },
-    "src/proof/plan.ts": {
-      "export": 5
-    },
-    "src/proof/settings.ts": {
-      "export": 1
-    },
-    "src/proof/sheet.ts": {
-      "export": 2
-    },
-    "src/proof/summary.ts": {
-      "exported type": 1
-    },
-    "src/proof/types.ts": {
-      "export": 1,
-      "exported type": 7
-    },
     "src/registry/config.ts": {
       "export": 2
     },
@@ -1326,34 +1295,6 @@
     },
     "src/resolve/versions.ts": {
       "export": 1
-    },
-    "src/review/bench/run.ts": {
-      "exported type": 2
-    },
-    "src/review/bench/score.ts": {
-      "export": 1
-    },
-    "src/review/diff.ts": {
-      "exported type": 1
-    },
-    "src/review/evidence.ts": {
-      "exported type": 3
-    },
-    "src/review/glob.ts": {
-      "export": 1
-    },
-    "src/review/policy.ts": {
-      "export": 4
-    },
-    "src/review/prompt.ts": {
-      "exported type": 1
-    },
-    "src/review/risk.ts": {
-      "export": 4,
-      "exported type": 1
-    },
-    "src/review/roles.ts": {
-      "export": 2
     },
     "src/runtime/records.ts": {
       "export": 1,

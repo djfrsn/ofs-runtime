@@ -34,9 +34,9 @@ import type {
   Viewport,
 } from "./types.js";
 
-export const DEFAULT_PROOF_TIMEOUT_SECONDS = 600;
+const DEFAULT_PROOF_TIMEOUT_SECONDS = 600;
 /** At most this many changed source files are reverted by the mutation check. */
-export const MUTATION_LIMIT = 20;
+const MUTATION_LIMIT = 20;
 
 const SETUP_FAILED = Symbol("setup failed");
 const SETUP_REASON = (where: string): string =>
@@ -657,7 +657,7 @@ function round(n: number): number {
 }
 
 /** The metric: the last non-empty line of the output, trimmed, must be a decimal number. */
-export function readMetric(text: string): number | undefined {
+function readMetric(text: string): number | undefined {
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())
