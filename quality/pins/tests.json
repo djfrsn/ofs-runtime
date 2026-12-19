@@ -269,9 +269,6 @@
       "unicorn(consistent-function-scoping)": 1,
       "unicorn(no-array-sort)": 2
     },
-    "test/load/rules.test.ts": {
-      "eslint(max-lines)": 1
-    },
     "test/mcp/binary.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "unicorn(no-array-sort)": 1
