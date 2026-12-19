@@ -1,7 +1,7 @@
 # Self-improvement, local: a design proposal
 
 **Status: proposal.** Nothing in it is built and no runtime code changes with it. The owner
-decides; every point that needs a decision is a numbered question (Q1 to Q14) with a
+decides; every point that needs a decision is a numbered question (Q1 to Q15) with a
 recommendation, listed again at the end.
 
 **Revised 2026-12-19 after the owner's first reading** (relayed by the foreman session). The
@@ -601,11 +601,40 @@ scorers; it cannot forbid writing to please them.
 - **Scheduled runs count validated scorers only; a person may run on the rest, marked.** That
   is decision 151 kept, with `includeUnvalidated` as today's `--include-unvalidated`. An
   unvalidated proposal says so in its first line and in the inbox.
-- **Make validation cheap enough to happen.** The agreement record needs labels per task; the
-  Measure view already lists verdicts. Labelling there (agree or disagree per verdict) is a
-  write the page gets with 0.2.9. Until then, `ofs score label <scorer>` walks the verdicts in
-  the terminal. `minSamples` is already a setting; the view shows `n` beside the state so a
-  scorer validated on 8 samples is seen as that.
+- **Make validation cheap enough to happen, and strict enough to mean something.** What exists
+  (read: [`measure.md`](../measure.md)): a person writes labels for at least `minSamples` (20)
+  scored tasks into a YAML file and runs `ofs score agreement`; the scorer is validated at 0.8
+  agreement, and the record is bound to the rubric's digest. Nobody has done it for any scorer.
+  Six changes, the owner's question "how would we validate the judge?" answered in full:
+  - *A labelling walk.* `ofs score label <scorer>` in the terminal, and the same in the Measure
+    view once the page can write (0.2.9). It shows what the judge was shown
+    (`src/measure/evidence.ts`) and **hides the judge's verdict until the person has answered**;
+    a person who sees the verdict first agrees with it more often than they would alone. Each
+    label is stored with who gave it and how (`by`, `channel`, `interactive`), as an answer is.
+  - *Agreement where the loop reads it.* The loop consumes failures only. In a factory where
+    nine tasks in ten pass, a judge that always says "pass" agrees with a person 0.9 of the
+    time and is useless. So the walk draws its sample about half from tasks the judge failed
+    and half from tasks it passed, and the record states agreement on each half. A scorer feeds
+    the schedule only when its agreement on the failed half meets the threshold. Cohen's kappa
+    is computed today and used for nothing; it is shown beside both.
+  - *Labels a person already gives.* A review that requests changes, a `rework` at a gate and a
+    kickback are a person's judgement of a task, already in the log. A scorer can name one as
+    its label source (`x-ofs.validation.labelsFrom`, with a map from the answer to a label)
+    when its question is the same question. Only an answer a person typed counts
+    (`interactive: true`), the rule the autonomy policy of 0.2.12 sets for its own labels; an
+    answer an agent entered is not a label.
+  - *The judge against itself, first.* `ofs score consistency <scorer>` scores the same ten
+    tasks twice in new conversations and reports how often the two labels agree. A judge that
+    disagrees with itself cannot agree with a person; fixing the rubric is cheaper than twenty
+    labels wasted on it.
+  - *A record that goes stale when the judge changes.* The rubric digest covers the rubric's
+    text and its labels (read: `rubricDigest` in `src/measure/scorers.ts`), not the model. A
+    scorer moved to another model keeps its validation today. The record should be bound to the
+    model and adapter as well, and a role mapping that changes the judge should void it.
+  - *A judge from another model family than the worker it judges*, where the machine has one,
+    so that it does not grade its own habits (roadmap O9 asks the same for the autonomy judge).
+  `minSamples` stays a setting; the view shows `n` beside the state, so a scorer validated on 8
+  samples is seen as that.
 - **Score when idle, under a cap.** Due scores are worked off only when no task waits for a run
   slot, with `maxScoresPerDay`; the judge model is the scorer's own choice and the documents
   recommend a small one. Background spend is shown as its own number from the first patch, so
@@ -721,7 +750,8 @@ default*, with `x-ofs.selfImprovement.publishRationale: true` for a private repo
 
 ## Build order
 
-Each patch can be built, tested and tagged by itself. They are named SI-1 to SI-8; where they
+Each patch can be built, tested and tagged by itself. They are named SI-1 to SI-8, with SI-3b
+beside SI-3; where they
 sit among 0.2.5 to 0.2.13 is the owner's call. The manual path (SI-1 to SI-4) depends on nothing
 that is not already tagged.
 
@@ -730,6 +760,7 @@ that is not already tagged.
 | **SI-1** Config and validation | `x-ofs.selfImprovement` with the spec's defaults (threshold 25, age 7 days; `samplingRate` untouched), the scorer key, `self-improvement/agent.md` and its skills in the loader, every rule of the configuration tables (acceptance 9, 12), `x-improve` and `x-ofs.improve` as errors that name the new keys. No behaviour | Q9 (Q10 decided) | Small |
 | **SI-2** Scores arrive by themselves | "Due" as a pure function; `ofs score --due`; `ofs start` works due scores off when idle, under `maxScoresPerDay`; `selfImprovement` and `trigger` on `score.recorded`; background spend as numbers (judge turns apart) | Nothing. C1 recommended: unattended paid turns | Medium |
 | **SI-3** The pool | Failures and their states as pure functions in `src/numbers/`; `ofs improve status`, which also says when the count will not be reached at the current rate; windowed pass rates with `n` and "too few tasks to say"; the thin-evidence mark; `GET /api/self-improvement` and the Measure routes, read-only. Eval: acceptance 1, the counting rules, a re-score that flips | SI-2 | Medium |
+| **SI-3b** A judge that can be validated | `ofs score label` (blind, stratified by the judge's verdict), agreement per half and the failed-half threshold, `ofs score consistency`, `labelsFrom` for gate and review answers a person typed, the record bound to the judge's model. The label button in the page comes with SI-8 | SI-2. Q11, Q15 | Medium |
 | **SI-4** The run as a task, by hand | The built-in blueprint; `origin` on `task.created` and `tasks.kind`, with `listTasks` leaving runs out by default; the synthetic worker; the evidence folder; the mechanical check as the stage's check; the `adopt` gate; `ofs improve run`, `list`; factory-definition proposals on a local branch; the old session, records and pattern trigger removed; `improve.md` rewritten. Eval with the scripted agent: acceptance 4, 5, 6, 7, 10; a refused loosening; a crash after each step | SI-3; Q1, Q2, Q7. 0.2.3 (tagged) | Large |
 | **SI-5** Applying, and the forge | `ofs improve adopt`; the check again at approval; `improve.applied` and the states; skills in the digest; `pullRequest` mode with a draft pull request and a wait on its state; "merged, not applied here"; the product-code route (a task started on approval) and the machine note | SI-4; Q3, Q4, Q8, Q14. 0.2.4 (tagged). 0.2.5 recommended: it builds the wait on a pull request's state and the identity that opens it (O15) | Medium to large |
 | **SI-6** The schedule | The trigger at each poll, the caps, `schedule: true`. Eval with a fake clock: acceptance 2, 3; no second run for an agent in flight; the schedule cannot reach the apply path | SI-4; Q6. **0.2.7**: one scheduler and one way to record a start nobody typed (O2). 0.2.6 recommended: a proposal's pull request and a task now meet on `factory/` | Medium |
@@ -765,6 +796,7 @@ sum) matters more once judge turns and runs start by themselves.
 | Q12 | Keep the hard-signal report, moved to Numbers and `status --signals` | Keep | SI-4 |
 | Q13 | The alternate way for low volume: a generated, paired replay of the failed tasks, on a person's command | Yes | SI-7 |
 | Q14 | Skill files enter the factory digest | Yes | SI-5 |
+| Q15 | A scorer is validated on its agreement over the tasks it failed, not overall; a model change voids the record | Yes | SI-3b |
 
 ## Sources, and what was not verified
 
