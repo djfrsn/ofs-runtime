@@ -19,7 +19,13 @@ import {
   settle,
   type TextAnswer,
 } from "./api.ts";
-import type { FeedState, LiveFeed } from "./feed.ts";
+import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import {
+  type FeedFilter,
+  type FeedState,
+  feedMatcher,
+  type LiveFeed,
+} from "./feed.ts";
 
 export interface Services {
   readonly fetcher: Fetcher;
@@ -98,12 +104,19 @@ export interface ResourceOptions {
    * does not change, a definition).
    */
   readonly follow?: boolean;
+  /** Which new events reload it; every event when there is none. See `FeedFilter`. */
+  readonly filter?: FeedFilter;
+  /**
+   * Waits this long after the first event that reloads it, and reloads once for every event in
+   * that time (the Map's live layer waited 250 ms). The first load never waits.
+   */
+  readonly debounceMs?: number;
 }
 
 /**
- * A GET resource that follows the event feed: loaded once, then again on every new event. A
- * reload that fails keeps what is shown (a failed request is no reason to show nothing); a first
- * load that fails shows why.
+ * A GET resource that follows the event feed: loaded once, then again on new events (every new
+ * event unless `options` narrow it). A reload that fails keeps what is shown (a failed request is
+ * no reason to show nothing); a first load that fails shows why.
  */
 export function useResource<T>(
   path: string,
@@ -113,11 +126,23 @@ export function useResource<T>(
   const { fetcher, feed } = useServices();
   const [resource, setResource] = useState<Resource<T>>({ kind: "loading" });
   const follow = options.follow ?? true;
+  const debounceMs = options.debounceMs ?? 0;
+  // The filter is compared by its values, so a literal written in the view's body does not load
+  // the resource again on every render.
+  const taskId = options.filter?.taskId;
+  const factoryId = options.filter?.factoryId;
+  const typesKey = options.filter?.types?.join("\n");
 
   useEffect(() => {
     let active = true;
     let pending = false;
     let shown = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const matches = feedMatcher({
+      taskId,
+      factoryId,
+      types: typesKey?.split("\n"),
+    });
     const load = () => {
       if (pending) return;
       pending = true;
@@ -135,14 +160,37 @@ export function useResource<T>(
           pending = false;
         });
     };
+    const onEvents = (messages: readonly LiveAppend[]) => {
+      if (!matches(messages)) return;
+      if (debounceMs <= 0) {
+        load();
+        return;
+      }
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        load();
+      }, debounceMs);
+    };
     setResource({ kind: "loading" });
     load();
-    const unsubscribe = follow ? feed.onAppend(load) : () => undefined;
+    const unsubscribe = follow ? feed.onAppend(onEvents) : () => undefined;
     return () => {
       active = false;
       unsubscribe();
+      if (timer !== null) clearTimeout(timer);
     };
-  }, [fetcher, feed, path, schema, follow]);
+  }, [
+    fetcher,
+    feed,
+    path,
+    schema,
+    follow,
+    debounceMs,
+    taskId,
+    factoryId,
+    typesKey,
+  ]);
 
   return resource;
 }

@@ -157,3 +157,57 @@ agreement: a new component or token is proposed, added once, and shown on the ki
 `src/ui/web/api-types.ts` belongs to the server; this package imports its types only and never
 changes them. Formatting (`src/format.ts`) copies the words of `src/ui/web/format.ts`, which this
 package cannot import.
+
+## Data and shell
+
+What a view uses instead of a copy of its own. Each is tested where it lives.
+
+### Formatting (`src/format.ts`)
+
+`money`, `benchUsd` and `benchCost` (a benchmark's cost to four decimals), `duration`, `msText`,
+`tokens`, `pctText`, `byteSize`, `age` and `ageOrDash`, `stamp`, `timeOfDay`, `clock`,
+`shortSha` (a dash for no hash) and `shaPrefix` (an empty hash stays empty), `actor`,
+`costText`, `turnsWithNoCost`, `plural`, `NOT_REPORTED`. A value that was not reported is
+`"not reported"` or a dash, never a zero.
+
+### Schemas (`src/data/schemas.ts`)
+
+`factoryRefSchema`, `costSchema`, `gateSchema` and `taskStatusSchema` are zod objects checked
+against the API's types. A view composes them into its own `schema.ts`
+(`z.object({ factory: factoryRefSchema, cost: costSchema, ... })`) or extends one
+(`gateSchema.extend({ request: z.string(), ... })` is the inbox's gate).
+
+### Reading the server (`src/data/services.tsx`)
+
+- `useResource(path, schema, options?)`: loaded, then loaded again on new events of the feed.
+  `options.filter` narrows the events that reload it: `{ taskId }`, `{ factoryId }`,
+  `{ types: ["task.created", "gate."] }` (a type ending in `.` is every type that starts with
+  it), or several at once (all must hold). An empty batch (a factory became readable) reloads
+  every resource. `options.debounceMs` waits that long after the first event and reloads once
+  for all the events of the wait. `options.follow: false` loads once for its path and never
+  again. With no options it reloads on every event, as before.
+- `useOnDemand()` gives `json(path, schema)` and `text(path)` for requests a view makes when it
+  chooses (a press, a further page). Both go through the page's services (tests use the fakes),
+  and settle to `{ kind: "ready", data }` or `{ kind: "failed", message, status }`, never a
+  rejection. `text` gives `{ text, totalSize, nextOffset }` from `X-Total-Size` and
+  `X-Next-Offset`, each `null` when the header is absent or not digits.
+- Every request refuses a path that is not on the page's own server (it must start with one `/`)
+  before asking. `src/testing/fakes.ts` has `text(body, headers)` for plain-text answers.
+
+Which events each view should reload on, as the current page did (`src/ui/web/views/`):
+
+| View | Resource | Options |
+| --- | --- | --- |
+| Shell | `/api/inbox/count` | none (every event) |
+| Overview | `/api/overview` | none |
+| Tasks | `/api/tasks` | none |
+| Task | `/api/task/<id>`, and the next page of `/events?after=` | `{ filter: { taskId } }` |
+| Task | a raw event (`/event/<event-id>`), a long text | `useOnDemand()` on the press, as the current page did, or `{ follow: false }` |
+| Inbox | `/api/inbox?answered=20` | none |
+| Inbox | a further page of answered gates (`&offset=`) | `{ follow: false }` or `useOnDemand().json`: the current page loaded it once |
+| Map | the blueprint, `/api/factory` and `/api/factory/<id>` | `{ follow: false }`: the current page drew it once and refreshed only the live layer |
+| Map | `/api/factory/<id>/live`, and the open stage's `/live?stage=` | `{ filter: { factoryId }, debounceMs: 250 }` |
+| Numbers | `/api/numbers?…` | none |
+| Measure | `/api/measure?…` | `{ follow: false }`: the current page did not follow the feed |
+| Improve | `/api/improve?factory=` | `{ filter: { factoryId } }`, with the id of the factory the report is of (`data.factory.id` once known) |
+| Improve | `/api/improve/proposal/<id>` | `{ follow: false }`: loaded once when opened |

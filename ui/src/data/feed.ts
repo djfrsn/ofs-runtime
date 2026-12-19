@@ -32,6 +32,40 @@ export const browserFeedSource: FeedSource = (handlers) => {
   return () => source.close();
 };
 
+/**
+ * Which new events concern a view: those of one task, of one factory, of some event types. Every
+ * field given must hold (a task's events in one factory); an absent field holds for any event.
+ * A type ending in `.` names every type that starts with it (`gate.` is `gate.opened`,
+ * `gate.answered`, ...).
+ */
+export interface FeedFilter {
+  readonly taskId?: string | undefined;
+  readonly factoryId?: string | undefined;
+  readonly types?: readonly string[] | undefined;
+}
+
+function typeMatches(types: readonly string[], type: string): boolean {
+  return types.some((name) =>
+    name.endsWith(".") ? type.startsWith(name) : type === name,
+  );
+}
+
+/**
+ * Whether a batch of new events concerns the filter: one of its events does. An empty batch
+ * means "something changed that is not one event" (a factory became readable), so it always
+ * does, as on the current page.
+ */
+export function feedMatcher(
+  filter: FeedFilter,
+): (messages: readonly LiveAppend[]) => boolean {
+  const { taskId, factoryId, types } = filter;
+  const one = (m: LiveAppend) =>
+    (taskId === undefined || m.taskId === taskId) &&
+    (factoryId === undefined || m.factoryId === factoryId) &&
+    (types === undefined || typeMatches(types, m.type));
+  return (messages) => messages.length === 0 || messages.some(one);
+}
+
 type AppendListener = (messages: readonly LiveAppend[]) => void;
 type StateListener = (state: FeedState) => void;
 
