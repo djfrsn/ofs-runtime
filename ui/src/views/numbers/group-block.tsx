@@ -247,6 +247,7 @@ export function SplitOutcomes(props: { readonly data: NumbersResponse }) {
           data={data.groups.map((group) => ({
             key: group.key,
             label: group.key,
+            total: group.tasks,
             parts: [
               group.completed.value,
               group.failed.value,

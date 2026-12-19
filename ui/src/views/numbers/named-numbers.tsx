@@ -10,6 +10,7 @@ import type {
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
 import { type Column, Table } from "../../kit/table.tsx";
+import { Disclosure } from "../../kit/text.tsx";
 import { BarChart } from "./charts.tsx";
 import { tasksHref } from "./controls.ts";
 import { countText } from "./numbers-format.ts";
@@ -104,13 +105,7 @@ function DenialName(props: { readonly row: DenialMeasureView }) {
         {row.name}
       </span>
       {row.examples.length > 0 ? (
-        <details data-slot="disclosure" className="mt-3xs">
-          <summary
-            data-slot="disclosure-summary"
-            className="focus-ring w-fit cursor-pointer text-sm text-ink-2"
-          >
-            {plural(row.examples.length, "example")}
-          </summary>
+        <Disclosure summary={plural(row.examples.length, "example")}>
           <ul
             data-slot="denial-examples"
             className="m-0 mt-3xs pl-lg font-mono text-sm"
@@ -121,7 +116,7 @@ function DenialName(props: { readonly row: DenialMeasureView }) {
               </li>
             ))}
           </ul>
-        </details>
+        </Disclosure>
       ) : null}
     </>
   );

@@ -34,6 +34,11 @@ function completedCount(group: NumbersGroupView): number {
   return group.completed.tasks.length;
 }
 
+/** Why a number over the completed tasks has no value: none completed, or the log has none. */
+function completedWhy(group: NumbersGroupView): string {
+  return completedCount(group) === 0 ? NO_COMPLETED : NOT_IN_LOG;
+}
+
 function overFinished(group: NumbersGroupView): string {
   return `over ${plural(group.tasks, "task")} that finished`;
 }
@@ -170,7 +175,7 @@ export function cleanSpecs(
       measure: group.clean.share,
       definition: definitionOf(definitions, "clean"),
       sample: `of ${plural(group.clean.of, "completed task")} in this range`,
-      why: NO_COMPLETED,
+      why: group.clean.of === 0 ? NO_COMPLETED : NOT_IN_LOG,
     },
   ];
 }
@@ -188,7 +193,7 @@ export function timeSpecs(
       measure: median,
       definition: definitionOf(definitions, "ttcMedian"),
       sample: overCompleted(group),
-      why: NO_COMPLETED,
+      why: completedWhy(group),
     },
     {
       id: "ttcP90",
@@ -197,7 +202,7 @@ export function timeSpecs(
       measure: p90,
       definition: definitionOf(definitions, "ttcP90"),
       sample: overCompleted(group),
-      why: NO_COMPLETED,
+      why: completedWhy(group),
     },
   ];
 }

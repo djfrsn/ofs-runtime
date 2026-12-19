@@ -20,6 +20,8 @@ export interface StackDatum {
   readonly key: string;
   readonly label: string;
   readonly parts: readonly (number | null)[];
+  /** The row's value as the server sent it; the sum of the parts when it sent none. */
+  readonly total?: number;
 }
 
 interface AxisTick {
@@ -77,7 +79,7 @@ const TOP = 8;
 /** Room under the bars for the axis and its tick labels. */
 const AXIS_ROOM = 26;
 /** Characters of a label that fit the label column. */
-const LABEL_CHARS = 24;
+const LABEL_CHARS = 20;
 
 /** A round number at or above `value`: 1, 2 or 5 times a power of ten. */
 export function niceCeiling(value: number): number {
@@ -153,7 +155,7 @@ export function stackLayout(
       shortLabel: shortLabel(datum.label),
       y: plot.y + index * ROW_HEIGHT + (ROW_HEIGHT - BAR_HEIGHT) / 2,
       segments,
-      total: sum(parts),
+      total: datum.total ?? sum(parts),
       valueX: x + 6,
     };
   });

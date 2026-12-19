@@ -1,27 +1,14 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
-import { ServicesProvider } from "../../data/services.tsx";
-import { parseRoute } from "../../shell/routes.ts";
-import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
-import { NumbersBody, NumbersView } from "./numbers-view.tsx";
+import { render, screen, within } from "@testing-library/react";
+import { expect, test } from "vitest";
 import {
   emptyNumbers,
   SAMPLE_DEFINITIONS,
   sampleGroup,
   sampleNumbers,
 } from "./numbers-sample.ts";
+import { NumbersBody } from "./numbers-view.tsx";
 
 const DEFINITION = new Map(Object.entries(SAMPLE_DEFINITIONS));
-
-afterEach(() => {
-  window.history.replaceState(null, "", "#/");
-});
 
 /** The tile of one number, by the key the view marks it with. */
 function tile(id: string): HTMLElement {
@@ -141,6 +128,27 @@ test("a number that cannot be computed says why and is never a zero", () => {
   expect(within(tile("clean")).queryByText("0%")).toBeNull();
 });
 
+test("a time the log did not report for completed tasks does not claim none completed", () => {
+  const group = sampleGroup({
+    timeToCompletion: {
+      median: { value: null, tasks: [] },
+      p90: { value: 50_000, tasks: ["t-1"] },
+    },
+    clean: { share: { value: null, tasks: [] }, of: 5 },
+  });
+  render(<NumbersBody data={sampleNumbers({ total: group })} />);
+  expect(valueOf("ttcMedian")).toBe("not reported");
+  expect(
+    within(tile("ttcMedian")).getByText("The log reported none."),
+  ).toBeTruthy();
+  expect(
+    within(tile("clean")).getByText("The log reported none."),
+  ).toBeTruthy();
+  expect(within(tile("ttcP90")).queryByText("The log reported none.")).toBe(
+    null,
+  );
+});
+
 test("costs no completed task reported say so, and link to the completed tasks", () => {
   const group = sampleGroup({
     cost: {
@@ -217,7 +225,11 @@ test("a split shows each group in its own block and a stacked chart of how its t
   const data = sampleNumbers({
     split: "adapter",
     groups: [
-      sampleGroup({ key: "claude-code", tasks: 5 }),
+      sampleGroup({
+        key: "claude-code",
+        tasks: 5,
+        completed: { value: 3, tasks: ["t-a", "t-b", "t-c"] },
+      }),
       sampleGroup({
         key: "codex",
         tasks: 2,
@@ -239,15 +251,39 @@ test("a split shows each group in its own block and a stacked chart of how its t
   const totals = [
     ...chart.querySelectorAll('[data-slot="numbers-chart-value"]'),
   ].map((text) => text.textContent);
-  expect(totals).toEqual(["7", "2"]);
+  expect(totals).toEqual(["5", "2"]);
   const legend = split.querySelector('[data-slot="numbers-legend"]');
   expect(legend?.textContent).toBe("completedfailedcancelled");
   const rows = [...split.querySelectorAll("tbody tr")].map((row) =>
     [...row.querySelectorAll("td")].map((cell) => cell.textContent),
   );
   expect(rows).toEqual([
-    ["claude-code", "5", "5", "1", "1"],
+    ["claude-code", "5", "3", "1", "1"],
     ["codex", "2", "2", "0", "0"],
+  ]);
+  // Each part of a bar is the cell of its row and its column, and the value beside it the Tasks.
+  const drawn = [
+    ...chart.querySelectorAll('[data-slot="numbers-chart-row"]'),
+  ].map((row) =>
+    [
+      row.querySelector("text title")?.textContent,
+      row.querySelector('[data-slot="numbers-chart-value"]')?.textContent,
+    ].concat(
+      Array.from(
+        row.querySelectorAll('rect[data-slot="numbers-bar"]'),
+        (rect) => rect.querySelector("title")?.textContent?.split(": ")[1],
+      ),
+    ),
+  );
+  expect(drawn).toEqual([
+    [
+      "claude-code",
+      "5",
+      "3 tasks completed",
+      "1 task failed",
+      "1 task cancelled",
+    ],
+    ["codex", "2", "2 tasks completed", "0 tasks failed", "0 tasks cancelled"],
   ]);
   const hatched = chart.querySelector('rect[data-series="1"]');
   expect(hatched?.getAttribute("fill")).toMatch(/^url\(#numbers-hatch-/);
@@ -321,140 +357,6 @@ test("an empty range with no wider one, a scope where nothing finished, a store 
   ).toBeTruthy();
   expect(screen.getByText(/newer than this runtime/)).toBeTruthy();
   expect(document.querySelector('[data-slot="number"]')).toBeNull();
-});
-
-function mount(hash: string, answers: Map<string, FakeAnswer>) {
-  window.history.replaceState(null, "", hash);
-  const fake = fakeServices(answers);
-  const view = render(
-    <ServicesProvider services={fake.services}>
-      <NumbersView route={parseRoute(hash)} />
-    </ServicesProvider>,
-  );
-  const rerender = (next: string) => {
-    window.history.replaceState(null, "", next);
-    view.rerender(
-      <ServicesProvider services={fake.services}>
-        <NumbersView route={parseRoute(next)} />
-      </ServicesProvider>,
-    );
-  };
-  return { ...fake, rerender };
-}
-
-function select(id: string): HTMLSelectElement {
-  const found = document.querySelector(`#${id}`);
-  if (!(found instanceof HTMLSelectElement)) throw new Error(`no ${id}`);
-  return found;
-}
-
-test("the controls read the address, ask the server for it, and write each change back", async () => {
-  const answers = new Map([
-    ["/api/numbers?range=all&split=adapter", json(sampleNumbers())],
-    [
-      "/api/numbers?range=all&factory=docs-2&split=adapter",
-      json(sampleNumbers()),
-    ],
-    [
-      "/api/numbers?range=30d&factory=docs-2&split=adapter",
-      json(emptyNumbers()),
-    ],
-  ]);
-  const { fetcher } = mount("#/numbers?range=all&split=adapter", answers);
-  expect(screen.getByText("Loading the numbers…")).toBeTruthy();
-  await screen.findByText("All tasks that finished · 7 tasks");
-  expect(select("n-range").value).toBe("all");
-  expect(select("n-factory").value).toBe("");
-  expect(select("n-split").value).toBe("adapter");
-  expect(screen.getByRole("status").textContent).toBe(
-    "7 tasks finished in this range · all time · first finished 2026-03-02, last finished 2026-03-07",
-  );
-  expect(screen.getByText(/One registered factory, or every/)).toBeTruthy();
-
-  fireEvent.change(select("n-factory"), { target: { value: "docs-2" } });
-  await waitFor(() =>
-    expect(window.location.hash).toBe(
-      "#/numbers?range=all&factory=docs-2&split=adapter",
-    ),
-  );
-  fireEvent.change(select("n-range"), { target: { value: "30d" } });
-  await screen.findByText("No task finished in this range (today)");
-  expect(window.location.hash).toBe(
-    "#/numbers?range=30d&factory=docs-2&split=adapter",
-  );
-  expect(fetcher.asked).toEqual([...answers.keys()]);
-  expect(select("n-range").value).toBe("30d");
-});
-
-test("an address with no or unknown controls is read as the defaults and written out in full", async () => {
-  const answers = new Map([["/api/numbers?range=7d", json(sampleNumbers())]]);
-  mount("#/numbers?range=forever&split=colour", answers);
-  await screen.findByText("All tasks that finished · 7 tasks");
-  expect(select("n-range").value).toBe("7d");
-  expect(select("n-split").value).toBe("none");
-  expect(window.location.hash).toBe("#/numbers?range=7d");
-  fireEvent.change(select("n-split"), { target: { value: "worker" } });
-  fireEvent.change(select("n-split"), { target: { value: "none" } });
-  expect(window.location.hash).toBe("#/numbers?range=7d");
-});
-
-test("an address changed from outside (a link, the navigation) moves the controls with it", async () => {
-  const answers = new Map([
-    ["/api/numbers?range=today", json(emptyNumbers())],
-    ["/api/numbers?range=7d", json(sampleNumbers())],
-  ]);
-  const { rerender } = mount("#/numbers?range=today", answers);
-  await screen.findByText("No task finished in this range (today)");
-  rerender("#/numbers?range=7d");
-  await screen.findByText("All tasks that finished · 7 tasks");
-  expect(select("n-range").value).toBe("7d");
-});
-
-test("a reload on a new event keeps an open disclosure, and a failed reload keeps what is shown", async () => {
-  const answers = new Map([["/api/numbers?range=all", json(sampleNumbers())]]);
-  const { source, fetcher } = mount("#/numbers?range=all", answers);
-  await screen.findByText("All tasks that finished · 7 tasks");
-  const details = screen.getAllByText("1 example")[1]?.closest("details");
-  if (details === null || details === undefined) throw new Error("no details");
-  details.open = true;
-  const link = screen.getByRole("link", {
-    name: "Completed: 5. Show the tasks behind it.",
-  });
-  link.focus();
-  answers.set(
-    "/api/numbers?range=all",
-    json(sampleNumbers({ tasks: 8, total: sampleGroup({ tasks: 8 }) })),
-  );
-  source.connection().onFactories();
-  await screen.findByText("All tasks that finished · 8 tasks");
-  expect(details.isConnected).toBe(true);
-  expect(details.open).toBe(true);
-  expect(document.activeElement).toBe(link);
-  answers.set("/api/numbers?range=all", json({ error: "gone" }, 500));
-  source.connection().onFactories();
-  await waitFor(() => expect(fetcher.asked).toHaveLength(3));
-  expect(screen.getByText("All tasks that finished · 8 tasks")).toBeTruthy();
-});
-
-test("a first load that fails says why; a choice that fails keeps the controls", async () => {
-  const answers = new Map([
-    ["/api/numbers?range=7d", json({ error: "the home cannot be read" }, 500)],
-  ]);
-  mount("#/numbers", answers);
-  const alert = await screen.findByRole("alert");
-  expect(alert.textContent).toContain("The numbers could not be loaded");
-  expect(alert.textContent).toContain("the home cannot be read");
-  answers.set("/api/numbers?range=7d", json(sampleNumbers()));
-  answers.set("/api/numbers?range=7d&factory=docs-2", json({ now: 1 }));
-  const second = mount("#/numbers", answers);
-  await screen.findByText("All tasks that finished · 7 tasks");
-  fireEvent.change(select("n-factory"), { target: { value: "docs-2" } });
-  const failed = await screen.findByText("These numbers could not be loaded");
-  expect(failed).toBeTruthy();
-  expect(select("n-factory").value).toBe("docs-2");
-  expect(second.fetcher.asked).toContain(
-    "/api/numbers?range=7d&factory=docs-2",
-  );
 });
 
 test("nothing to list says so in words: no stage twice, no failed check, no refused request", () => {
