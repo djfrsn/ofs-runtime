@@ -426,7 +426,21 @@ items are pulled into the patch; the rest stays in 0.3.
 
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
   request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and
-  `start_task` take a base branch for stacked pull requests. Force push only with lease, only to
+  `start_task` take a base branch for stacked pull requests.
+- **Stacks (the owner's direction; decision 250).** A pull request opened on another task's
+  branch is put into a GitHub stack with `gh stack`, the extension `github/gh-stack`, which is
+  not part of `gh`. The runtime uses one command of it, `gh stack link`, after its own push and
+  its own `gh pr create --base <parent>`, and gives it the pull requests' URLs, bottom to top
+  (the number of an existing stack first, to add to it). A URL is always read as a pull request;
+  a bare number that matches no pull request is read as a branch name, and a branch name makes
+  the extension push that branch and open a pull request by itself, so the runtime gives it
+  neither. The runtime never runs `gh stack submit`, `sync`, `push` or `rebase`: they push every
+  branch of the stack, and `sync` rebases them and force-pushes, which is against the push rules
+  (decision 234: only the task's own branch, a force push only with lease and at a gate) and
+  against patch 0.2.6 (a task takes in its target by a merge; nothing is force-pushed once a
+  pull request exists). `ofs doctor` checks for the extension when a registered factory uses
+  stacks, and a delivery that needs it and does not find it stops with the command that installs
+  it. Without stacks nothing needs the extension. Force push only with lease, only to
   the task's branch, only after a gate. The agents' policy keeps denying `git push`. The README's
   "no pull requests" limit is rewritten. Issue part 4.
 - **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
@@ -437,8 +451,9 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Eval.** Tests that fail today: a rewritten manifest does not change the base a red/green proof
   uses; a gate marked answered in the table but not in the log does not let the task continue;
   `start_task` at a delivery stage is refused. New tests with a fake `gh` and a local bare
-  remote: only the allowed branch is pushed; a moved remote refuses a force push. One real run on
-  a scratch repository that opens a pull request.
+  remote: only the allowed branch is pushed; a moved remote refuses a force push; a stacked
+  delivery calls `gh stack link` with URLs only and no other `gh stack` command. One real run on
+  a scratch repository that opens a pull request, and one that opens two and links them.
 - **Size.** Large for a patch: the first time the runtime writes to a remote.
 - **Depends on.** 0.2.2 (outputs); O3.
 
