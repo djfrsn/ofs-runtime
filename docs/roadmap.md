@@ -397,10 +397,10 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.2.9.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.2.8.
-- **O15. The GitHub identities a factory acts as** (see 0.2.5): which identity posts reviews and
-  which opens pull requests, and the App or account behind each, which only the owner or the
-  team can create. The shape of the setting is proposed in 0.2.5 and not confirmed. Needed for a
-  factory that posts its reviews; nothing before 0.2.5 waits for it.
+- **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
+  the owner's account opens the pull requests and a GitHub App on the owner's account posts the
+  reviews. Open: the shape of the setting, proposed in 0.2.5. To do, by the owner only: create
+  the App and its key. Needed for the first real run of 0.2.5, not before.
 
 ### The patches
 
@@ -484,6 +484,41 @@ items are pulled into the patch; the rest stays in 0.3.
   it. Without stacks nothing needs the extension. Force push only with lease, only to
   the task's branch, only after a gate. The agents' policy keeps denying `git push`. The README's
   "no pull requests" limit is rewritten. Issue part 4.
+- **The pull request's description (the owner's direction; decision 251).** The runtime writes
+  it, in this order, and the same form on every update:
+  - **Summary.** What changed and why, from the delivering stage's outputs.
+  - **The ticket,** as one line with the tracker's name and the ticket's key as a link, for
+    example `Jira: [OFS-13](https://…/browse/OFS-13)`. The factory names its tracker and the
+    address a key is turned into (`x-ofs.tracker: { name, url }` with the key's place marked);
+    the key belongs to the task: `ofs run --ticket <key>`, the same field of `start_task`, and
+    later the item a trigger started the task from (0.2.7). A task without a ticket has no such
+    line. The key is checked against a pattern before it is put into an address.
+  - **Approach.** Written for a developer who opens the pull request and has to understand it
+    quickly: a few short points in the order the change is best read (where to start, what
+    calls what), what was decided on the way and why, and what was left out on purpose. Plain
+    sentences, no retelling of the diff file by file. The delivering stage's prompt says this
+    and its output schema limits the length, so an essay is refused and asked again.
+  - **Key functions,** with the approach: the handful of functions, types or files that carry
+    the change, each with its path, its name and one line on what it does and why it matters
+    here. The agent names them; the runtime checks each one (the file is part of the delivered
+    commit and holds that name) and writes it as a link to that file and line at the delivered
+    commit. An entry that does not check out fails the stage's attempt with a message the agent
+    can act on, so the list a reader clicks through is never wrong.
+  - **Test plan.** The steps that were taken to validate the change, as a checkbox list, and it
+    is the proof: the runtime builds it from its own record and not from what an agent says. One
+    line for each check the runtime ran on the delivered commit (the command and its result) and
+    one for each criterion of the approved proof plan with how it was proven (the command, the
+    test that failed before the change and passes after it, the screenshot, the metric). A box is
+    ticked only where the log holds a passing result for the delivered commit. A criterion that
+    is unproven, failed or left for a person keeps an empty box and says which of the three it
+    is, so whoever merges sees what is still theirs to check. A factory without a proof plan gets
+    the lines of its checks only.
+  - **Review, optional and last.** A factory can ask for a closing section with the outcome of
+    its own review: the verdict, the number of rounds, what was found and what was fixed. Off by
+    default.
+  The agent supplies the summary, the approach and the key functions as outputs with a schema; the
+  runtime escapes it, so text of an agent cannot close a section or forge a ticked box, and adds
+  nothing else an agent wrote. `docs/delivery.md` shows one whole description as an example.
 - **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
   commit is read from the log, and a missing or broken manifest is an error. E5: a task continues
   past a gate only when the log holds its `gate.answered`. E6: `start_task` cannot enter at or
@@ -494,7 +529,13 @@ items are pulled into the patch; the rest stays in 0.3.
   `start_task` at a delivery stage is refused. New tests with a fake `gh` and a local bare
   remote: only the allowed branch is pushed; a moved remote refuses a force push; a stacked
   delivery calls `gh stack link` with URLs only and no other `gh stack` command. One real run on
-  a scratch repository that opens a pull request, and one that opens two and links them.
+  a scratch repository that opens a pull request, and one that opens two and links them. For the
+  description: the sections and their order; a ticket line only when the task has a key; a key
+  that does not fit the pattern is refused; a key function that is not in the delivered commit
+  fails the attempt, and a good one is a link to its line; an approach over the limit is
+  refused; a box is ticked only for a passing result in the log
+  on the delivered commit; agent text holding a heading or a ticked box does not become one; the
+  review section only when the factory asks for it, and last.
 - **Size.** Large for a patch: the first time the runtime writes to a remote.
 - **Depends on.** 0.2.2 (outputs); O3.
 
@@ -513,10 +554,9 @@ items are pulled into the patch; the rest stays in 0.3.
     default, and all that exists today), or each review is posted ("request changes" with one
     comment per finding on its file and line, or an approval). A third mode, posting only the
     last review as a record, was considered and dropped.
-  - Proposed in its place, not confirmed by the owner: in both modes the description of the pull
-    request that delivery writes carries the outcome of the review (the verdict, the number of
-    rounds, what was found and what was fixed). That is the record for whoever merges, and it
-    needs no second identity. It would belong to delivery (0.2.4) rather than to this patch.
+  - In both modes a factory can have the outcome of its review written into the pull request's
+    description, as an optional last section (see 0.2.4, decision 251). That record needs no
+    second identity.
   - What exists: the reviewer's output already holds a verdict and findings with `file`, `line`
     (in the new version of the file), `severity` and `description` (`src/review/prompt.ts`). That
     is the shape of GitHub's "create a review" call (`event`, and `comments` with `path`, `line`,
@@ -535,9 +575,12 @@ items are pulled into the patch; the rest stays in 0.3.
     prints a token, or a GitHub App (app id, installation id, path of the key file), for which
     the runtime makes a short-lived installation token. The token goes to that one command as
     its `GH_TOKEN` and is never logged, stored, or given to an agent or to another command.
-    - The "command that prints a token" source comes first: the runtime hands a value through
-      and reads no key. Reading an App's private key would be the first time the runtime handles
-      a credential itself, so that source is a step of its own, after the first works.
+    - The "command that prints a token" source is built first: the runtime hands a value through
+      and reads no key. The App source follows in the same patch, since the first factory to
+      post reviews uses an App. It is the first time the runtime reads a credential itself: the
+      key is read only to sign the request for an installation token, the token is asked for
+      with the least permissions the step needs and for one repository, and neither the key nor
+      the token is logged, stored or passed to anything but the one command.
     - GitHub refuses "request changes" and "approve" from the identity that opened the pull
       request. A factory that opens a pull request and reviews it therefore needs two
       identities; with one, its review is posted as a comment review whose first line says so. A
@@ -545,11 +588,12 @@ items are pulled into the patch; the rest stays in 0.3.
     - `ofs doctor` names each identity a registered factory uses and whether its source answers,
       without printing a token.
   - This repository's own factory is the first to use it (the owner's direction). Its tasks end
-    on a branch today, so it first has to deliver a pull request (0.2.4); then it posts each
-    review on that pull request under the owner's account. With that one account the reviews are
-    comment reviews, since the same account opens the pull requests. A GitHub App on the owner's
-    account would let them request changes; it is suggested and not decided, and only the owner
-    can create it.
+    on a branch today, so it first has to deliver a pull request (0.2.4). Then the owner's
+    account opens the pull requests and a GitHub App posts the reviews, so "request changes" and
+    "approve" work. The owner creates the App on their own account and installs it on this
+    repository and on the scratch repository: pull requests read and write, contents read, no
+    webhook; the key file stays outside every repository, and the machine config holds the App's
+    id, the installation's id and the path of the key file.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
