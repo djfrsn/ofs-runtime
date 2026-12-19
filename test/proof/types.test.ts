@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { HUMAN_NON_INTERACTIVE } from "../../src/cli/shared.js";
 import { readBlob } from "../../src/proof/blobs.js";
 import { proofSummary } from "../../src/proof/summary.js";
 import type { JsonObject } from "../../src/model/types.js";
@@ -32,7 +33,7 @@ describe("command proofs", () => {
   it("runs marked as an agent session, without the non-interactive human override", async () => {
     // The suite runs with it unset (test/helpers/no-agent-markers.ts); this test sets it itself,
     // so that the proof command proving it absent proves the runtime removed it.
-    process.env["OFS_HUMAN_NON_INTERACTIVE"] = "1";
+    process.env[HUMAN_NON_INTERACTIVE] = "1";
     try {
       const h = setup({
         criteria: [
@@ -45,7 +46,7 @@ describe("command proofs", () => {
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");
     } finally {
-      delete process.env["OFS_HUMAN_NON_INTERACTIVE"];
+      delete process.env[HUMAN_NON_INTERACTIVE];
     }
   });
 
@@ -56,18 +57,14 @@ describe("command proofs", () => {
       "ANTHROPIC_AUTH_TOKEN",
       "OPENAI_API_KEY",
     ];
-    const previous = keys.map((k) => process.env[k]);
-    for (const k of keys) process.env[k] = "placeholder-not-a-credential";
+    for (const k of keys) vi.stubEnv(k, "placeholder-not-a-credential");
     try {
       const run = keys.map((k) => `test -z "$${k}"`).join(" && ");
       const h = setup({ criteria: [crit("c1", { type: "command", run })] });
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");
     } finally {
-      keys.forEach((k, i) => {
-        if (previous[i] === undefined) Reflect.deleteProperty(process.env, k);
-        else process.env[k] = previous[i];
-      });
+      vi.unstubAllEnvs();
     }
   });
 
