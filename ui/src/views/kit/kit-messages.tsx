@@ -1,5 +1,6 @@
 /** Kit page: messages (empty state, error, callout, disclosure) and the views' compositions. */
 import { Callout, ErrorBox } from "../../kit/alert.tsx";
+import { DiffText } from "../../kit/diff.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 import { FactoryCard } from "../overview/factory-card.tsx";
@@ -19,6 +20,18 @@ const LOG_SAMPLE = Array.from(
   (_, n) =>
     `2026-03-08T09:${String(n).padStart(2, "0")}:00Z check ${n + 1}: npm test -- --run src/part-${n + 1}.test.ts passed`,
 ).join("\n");
+
+const DIFF_SAMPLE = [
+  "diff --git a/factory.yaml b/factory.yaml",
+  "--- a/factory.yaml",
+  "+++ b/factory.yaml",
+  "@@ -12,5 +12,5 @@ stages:",
+  "   review:",
+  "     checks:",
+  "-      - npm test",
+  "+      - npm test -- --run",
+  "     gate: ship",
+].join("\n");
 
 export function Messages() {
   return (
@@ -54,6 +67,7 @@ export function Messages() {
       <TextBlock mono label="A log, monospace, short" height="short">
         {LOG_SAMPLE}
       </TextBlock>
+      <DiffText label="Sample diff of a factory file" diff={DIFF_SAMPLE} />
       <Disclosure summary="Disclosure, open at first" open>
         <p className="m-0 mt-xs text-sm">What it hides shows at once.</p>
       </Disclosure>

@@ -73,6 +73,19 @@
     /* In a grid whose columns follow the space: the least width of one tile */
     --ofs-stat-min-width: 14rem;
 
+    /* Diff: added lines in the accent's tint, removed lines on a band of the ink mixed into the
+       block's ground (so it shows in every theme, light and dark), context lines in plain ink. */
+    --ofs-diff-add-bg: var(--ofs-accent-tint);
+    --ofs-diff-add-ink: var(--ofs-accent-ink);
+    --ofs-diff-remove-bg: color-mix(
+      in srgb,
+      var(--ofs-ink) 13%,
+      var(--ofs-command-bg)
+    );
+    --ofs-diff-remove-ink: var(--ofs-muted);
+    --ofs-diff-context-ink: var(--ofs-ink);
+    --ofs-diff-meta-ink: var(--ofs-faint);
+
     /* Chart: bars, stacks and points. Series 0 solid, 1 hatched, 2 a dashed outline. */
     --ofs-chart-text-size: var(--ofs-text-xs);
     --ofs-chart-label: var(--ofs-ink-2);
