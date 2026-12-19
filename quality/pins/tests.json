@@ -1,11 +1,5 @@
 {
   "assertions": {
-    "test/cli/resolve.test.ts": {
-      "type assertion": 1
-    },
-    "test/cli/validate.test.ts": {
-      "type assertion": 2
-    },
     "test/exec/crash.test.ts": {
       "type assertion": 1
     },
@@ -47,18 +41,6 @@
     },
     "test/load/rules.test.ts": {
       "type assertion": 1
-    },
-    "test/mcp/binary.test.ts": {
-      "type assertion": 2
-    },
-    "test/mcp/helpers.ts": {
-      "type assertion": 1
-    },
-    "test/mcp/imports.test.ts": {
-      "type assertion": 2
-    },
-    "test/mcp/server.test.ts": {
-      "type assertion": 25
     },
     "test/measure/benchmarks.test.ts": {
       "type assertion": 10
@@ -173,13 +155,6 @@
     }
   },
   "lint": {
-    "test/cli/resolve.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/cli/validate.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "test/exec/crash.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
@@ -290,22 +265,9 @@
       "eslint(max-lines)": 1,
       "unicorn(no-array-sort)": 4
     },
-    "test/mcp/binary.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "test/mcp/helpers.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/mcp/imports.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "test/mcp/server.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 25,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 4
+      "eslint(max-lines-per-function)": 2
     },
     "test/measure/benchmarks.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,

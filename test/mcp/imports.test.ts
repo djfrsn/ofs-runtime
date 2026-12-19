@@ -37,7 +37,7 @@ function reach(entries: string[]): string[] {
       ),
       ...text.matchAll(/^\s*import\s+['"](\.[^'"]+)['"]/gm),
       ...text.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g),
-    ].map((m) => m[1] as string);
+    ].flatMap((m) => (m[1] === undefined ? [] : [m[1]]));
     for (const spec of specs)
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };
@@ -79,7 +79,8 @@ describe("spawnDetached", () => {
       env: process.env,
     });
     expect(started.pid).toBeGreaterThan(0);
-    const pid = started.pid as number;
+    const { pid } = started;
+    if (pid === undefined) throw new Error("no pid");
     const deadline = Date.now() + 10_000;
     while (pidAlive(pid) && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 50));

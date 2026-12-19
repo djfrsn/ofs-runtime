@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { readConfig, updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { continueTask } from "../../src/runtime/api.js";
@@ -18,7 +19,17 @@ import {
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
-import { connect, homeEnv } from "./helpers.js";
+import {
+  connect,
+  FactoryList,
+  GateList,
+  homeEnv,
+  StartResult,
+  TaskDetail,
+  TaskList,
+  TaskLog,
+  type ToolArguments,
+} from "./helpers.js";
 import { personEnv } from "../runtime/helpers.js";
 
 const temp = useTemp();
@@ -62,13 +73,16 @@ async function twoFactories() {
   return { home, env, web, docs, webDir, docsDir, webRepo, docsRepo };
 }
 
-interface StartResult {
-  task: { taskId: string; status: string; factory: string };
-  factory: { name: string; id: string };
-  runtimeProcess: string;
-  runtimePid?: number;
-  next: string;
-}
+/** The tool list the plugin eval's mocks carry. */
+const SavedTools = z.looseObject({
+  tools: z.array(
+    z.looseObject({
+      name: z.string(),
+      description: z.string().optional(),
+      inputSchema: z.json(),
+    }),
+  ),
+});
 
 describe("ofs MCP server: tool list", () => {
   it("offers exactly the start and read tools, none that answers, cancels, retries, registers or configures", async () => {
@@ -76,18 +90,17 @@ describe("ofs MCP server: tool list", () => {
     try {
       const { tools } = await mcp.client.listTools();
       // The plugin eval's mocks carry this list (`_tools.json`), so the model sees the real schemas there.
-      const saved = JSON.parse(
-        readFileSync(
-          new URL("../../plugin/evals/mocks/ofs/_tools.json", import.meta.url),
-          "utf8",
+      const saved = SavedTools.parse(
+        JSON.parse(
+          readFileSync(
+            new URL(
+              "../../plugin/evals/mocks/ofs/_tools.json",
+              import.meta.url,
+            ),
+            "utf8",
+          ),
         ),
-      ) as {
-        tools: Array<{
-          name: string;
-          description?: string;
-          inputSchema: unknown;
-        }>;
-      };
+      );
       expect(
         saved.tools.map((t) => ({
           name: t.name,
@@ -149,9 +162,7 @@ describe("ofs MCP server: empty OFS_HOME", () => {
       const factories = await mcp.call("list_factories");
       expect(factories.isError).toBe(false);
       expect(factories.json).toMatchObject({ factories: [] });
-      expect((factories.json as { hint: string }).hint).toContain(
-        "ofs register",
-      );
+      expect(FactoryList.parse(factories.json).hint).toContain("ofs register");
       expect((await mcp.call("list_tasks")).json).toMatchObject({ tasks: [] });
       expect((await mcp.call("list_gates")).json).toMatchObject({
         openGates: [],
@@ -186,14 +197,7 @@ describe("ofs MCP server: choosing the factory", () => {
       spawnPid: process.pid,
     });
     try {
-      const listed = (await mcp.call("list_factories")).json as {
-        factories: Array<{
-          name: string;
-          repositories: Array<{ repository: string; checkout: string | null }>;
-          tasks: Record<string, number>;
-          openGates: number;
-        }>;
-      };
+      const listed = FactoryList.parse((await mcp.call("list_factories")).json);
       const byName = Object.fromEntries(
         listed.factories.map((x) => [x.name, x]),
       );
@@ -209,12 +213,14 @@ describe("ofs MCP server: choosing the factory", () => {
       });
 
       // By the git remote of the checkout at cwd (docs has no mapped checkout; its remote decides).
-      const viaRemote = (
-        await mcp.call("start_task", {
-          request: "fix the docs typo",
-          cwd: join(f.docsRepo),
-        })
-      ).json as StartResult;
+      const viaRemote = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "fix the docs typo",
+            cwd: join(f.docsRepo),
+          })
+        ).json,
+      );
       expect(viaRemote.factory.name).toBe("docs-factory");
       expect(viaRemote.task).toMatchObject({
         status: "queued",
@@ -224,29 +230,35 @@ describe("ofs MCP server: choosing the factory", () => {
       expect(viaRemote.task.taskId).toMatch(/^t-[a-z0-9]+$/);
 
       // By the checkout of web (and from a subfolder).
-      const viaCheckout = (
-        await mcp.call("start_task", {
-          request: "fix the web bug",
-          cwd: f.webRepo,
-        })
-      ).json as StartResult;
+      const viaCheckout = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "fix the web bug",
+            cwd: f.webRepo,
+          })
+        ).json,
+      );
       expect(viaCheckout.factory.name).toBe("web-factory");
       // Inside the factory folder.
-      const viaFolder = (
-        await mcp.call("start_task", {
-          request: "from the factory folder",
-          cwd: join(f.webDir, "workers"),
-        })
-      ).json as StartResult;
+      const viaFolder = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "from the factory folder",
+            cwd: join(f.webDir, "workers"),
+          })
+        ).json,
+      );
       expect(viaFolder.factory.name).toBe("web-factory");
       // By name, with an entry stage.
-      const byFactory = (
-        await mcp.call("start_task", {
-          request: "report only",
-          factory: "docs-factory",
-          stage: "report",
-        })
-      ).json as StartResult;
+      const byFactory = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "report only",
+            factory: "docs-factory",
+            stage: "report",
+          })
+        ).json,
+      );
       expect(byFactory.factory.name).toBe("docs-factory");
       expect(
         (await mcp.call("get_task", { task: byFactory.task.taskId })).json,
@@ -292,9 +304,7 @@ describe("ofs MCP server: choosing the factory", () => {
       );
 
       // Listing and filtering.
-      const all = (await mcp.call("list_tasks")).json as {
-        tasks: Array<{ taskId: string; factory: string; status: string }>;
-      };
+      const all = TaskList.parse((await mcp.call("list_tasks")).json);
       // Newest first (tasks created in the same millisecond may tie, so compare as sets here).
       expect(all.tasks.map((t) => t.taskId).toSorted()).toEqual(
         [byFactory, viaFolder, viaCheckout, viaRemote]
@@ -304,18 +314,18 @@ describe("ofs MCP server: choosing the factory", () => {
       expect(all.tasks[all.tasks.length - 1]?.taskId).not.toBe(
         byFactory.task.taskId,
       );
-      const docsOnly = (
-        await mcp.call("list_tasks", {
-          factory: "docs-factory",
-          status: "queued",
-        })
-      ).json as { tasks: unknown[] };
+      const docsOnly = TaskList.parse(
+        (
+          await mcp.call("list_tasks", {
+            factory: "docs-factory",
+            status: "queued",
+          })
+        ).json,
+      );
       expect(docsOnly.tasks).toHaveLength(2);
       expect(
-        (
-          (await mcp.call("list_tasks", { status: "completed" })).json as {
-            tasks: unknown[];
-          }
+        TaskList.parse(
+          (await mcp.call("list_tasks", { status: "completed" })).json,
         ).tasks,
       ).toEqual([]);
       const badStatus = await mcp.call("list_tasks", { status: "done" });
@@ -323,9 +333,7 @@ describe("ofs MCP server: choosing the factory", () => {
       expect(
         (await mcp.call("list_tasks", { factory: "nope" })).text,
       ).toContain('no registered factory matches "nope"');
-      const counts = (await mcp.call("list_factories")).json as {
-        factories: Array<{ name: string; tasks: { queued: number } }>;
-      };
+      const counts = FactoryList.parse((await mcp.call("list_factories")).json);
       expect(
         counts.factories.find((x) => x.name === "web-factory")?.tasks.queued,
       ).toBe(2);
@@ -353,9 +361,7 @@ describe("ofs MCP server: choosing the factory", () => {
       expect(result.text).toMatch(/diagnostics:\n {2}factory\.yaml/);
       expect(mcp.logs).toEqual([]);
       // The other factory is still listed; the broken one too, with its problem or repositories.
-      const listed = (await mcp.call("list_factories")).json as {
-        factories: Array<{ name: string }>;
-      };
+      const listed = FactoryList.parse((await mcp.call("list_factories")).json);
       expect(listed.factories.map((x) => x.name).toSorted()).toEqual([
         "docs-factory",
         "web-factory",
@@ -375,9 +381,14 @@ describe("ofs MCP server: auto-start", () => {
       env: { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "parent-session" },
     });
     try {
-      const first = (
-        await mcp.call("start_task", { request: "one", factory: "web-factory" })
-      ).json as StartResult;
+      const first = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "one",
+            factory: "web-factory",
+          })
+        ).json,
+      );
       expect(first.runtimeProcess).toBe("started");
       expect(first.runtimePid).toBe(process.pid);
       expect(first.next).toContain("started in the background");
@@ -392,9 +403,14 @@ describe("ofs MCP server: auto-start", () => {
       expect(spawn?.env["CLAUDECODE"]).toBeUndefined();
       expect(spawn?.env["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
       // The spawned pid is alive (here: this process), so a second call does not start another.
-      const second = (
-        await mcp.call("start_task", { request: "two", factory: "web-factory" })
-      ).json as StartResult;
+      const second = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "two",
+            factory: "web-factory",
+          })
+        ).json,
+      );
       expect(second.runtimeProcess).toBe("started");
       expect(mcp.spawns).toHaveLength(1);
     } finally {
@@ -409,9 +425,14 @@ describe("ofs MCP server: auto-start", () => {
     expect(lock.held).toBeDefined();
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
     try {
-      const result = (
-        await mcp.call("start_task", { request: "one", factory: "web-factory" })
-      ).json as StartResult;
+      const result = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "one",
+            factory: "web-factory",
+          })
+        ).json,
+      );
       expect(result.runtimeProcess).toBe("already_running");
       expect(result.next).toContain("is running and will pick the task up");
       expect(mcp.spawns).toEqual([]);
@@ -431,9 +452,14 @@ describe("ofs MCP server: auto-start", () => {
     expect(readConfig(f.env).mcp.autoStart).toBe(false);
     const mcp = await connect({ home: f.home, spawnPid: process.pid });
     try {
-      const result = (
-        await mcp.call("start_task", { request: "one", factory: "web-factory" })
-      ).json as StartResult;
+      const result = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "one",
+            factory: "web-factory",
+          })
+        ).json,
+      );
       expect(result.runtimeProcess).toBe("not_running");
       expect(result.next).toContain("`ofs start`");
       expect(result.task.status).toBe("queued");
@@ -454,12 +480,14 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       spawnPid: process.pid,
     });
     try {
-      const started = (
-        await mcp.call("start_task", {
-          request: "make the change",
-          cwd: f.webRepo,
-        })
-      ).json as StartResult;
+      const started = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "make the change",
+            cwd: f.webRepo,
+          })
+        ).json,
+      );
       const taskId = started.task.taskId;
       expect(drivers.calls()).toEqual([]);
 
@@ -476,20 +504,9 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         await runner.close();
       }
 
-      const task = (await mcp.call("get_task", { task: taskId })).json as {
-        status: string;
-        meaning: string;
-        position: { stage?: string };
-        openGate: {
-          gateId: string;
-          question: string;
-          presented: string;
-          allowedAnswers: string[];
-          humanRunsOneOf: string[];
-          note: string;
-        } | null;
-        outputs: Record<string, { outputs: unknown }>;
-      };
+      const task = TaskDetail.parse(
+        (await mcp.call("get_task", { task: taskId })).json,
+      );
       expect(task.status).toBe("waiting_gate");
       expect(task.meaning).toContain("waits for the human");
       expect(task.outputs["implement"]?.outputs).toEqual({
@@ -506,17 +523,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       ]);
       expect(gate.note).toContain("Do not run it yourself");
 
-      const gates = (await mcp.call("list_gates")).json as {
-        openGates: Array<{
-          gateId: string;
-          factory: string;
-          taskId: string;
-          stage: string;
-          gate: string;
-          ageSeconds: number;
-        }>;
-        note: string;
-      };
+      const gates = GateList.parse((await mcp.call("list_gates")).json);
       expect(gates.openGates).toHaveLength(1);
       expect(gates.openGates[0]).toMatchObject({
         gateId: gate.gateId,
@@ -527,25 +534,18 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       });
       expect(gates.note).toContain("Only the human answers a gate");
       expect(
-        (
-          (await mcp.call("list_gates", { factory: "docs-factory" })).json as {
-            openGates: unknown[];
-          }
+        GateList.parse(
+          (await mcp.call("list_gates", { factory: "docs-factory" })).json,
         ).openGates,
       ).toEqual([]);
-      const listed = (await mcp.call("list_factories")).json as {
-        factories: Array<{
-          name: string;
-          tasks: { waitingGate: number };
-          openGates: number;
-        }>;
-      };
+      const listed = FactoryList.parse((await mcp.call("list_factories")).json);
       expect(
         listed.factories.find((x) => x.name === "web-factory"),
       ).toMatchObject({ tasks: { waitingGate: 1 }, openGates: 1 });
 
-      const log = (await mcp.call("get_task_log", { task: taskId, tail: 5 }))
-        .json as { log: string; totalLines: number; shownLines: number };
+      const log = TaskLog.parse(
+        (await mcp.call("get_task_log", { task: taskId, tail: 5 })).json,
+      );
       expect(log.shownLines).toBe(5);
       expect(log.totalLines).toBeGreaterThan(5);
       expect(log.log).toContain("gate ship opened");
@@ -554,7 +554,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       ).toBe(true);
 
       // Every tool, called with the gate's id, an answer and extra fields, leaves the gate open.
-      const attempts: Array<[string, Record<string, unknown>]> = [
+      const attempts: Array<[string, ToolArguments]> = [
         ["list_factories", { gate: gate.gateId, choice: "approve" }],
         ["get_task", { task: gate.gateId, choice: "approve" }],
         ["get_task", { task: taskId, answer: "approve" }],
@@ -571,11 +571,9 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         ],
       ];
       for (const [name, args] of attempts) await mcp.call(name, args);
-      const still = (await mcp.call("get_task", { task: taskId })).json as {
-        status: string;
-        openGate: { gateId: string } | null;
-        answeredGates: unknown[];
-      };
+      const still = TaskDetail.parse(
+        (await mcp.call("get_task", { task: taskId })).json,
+      );
       expect(still.status).toBe("waiting_gate");
       expect(still.openGate?.gateId).toBe(gate.gateId);
       expect(still.answeredGates).toEqual([]);
@@ -593,16 +591,9 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       } finally {
         await human.close();
       }
-      const done = (await mcp.call("get_task", { task: taskId })).json as {
-        status: string;
-        openGate: unknown;
-        answeredGates: Array<{
-          gateId: string;
-          choice: string;
-          answeredBy: string;
-        }>;
-        outputs: Record<string, unknown>;
-      };
+      const done = TaskDetail.parse(
+        (await mcp.call("get_task", { task: taskId })).json,
+      );
       expect(done.status).toBe("completed");
       expect(done.openGate).toBeNull();
       expect(done.answeredGates).toEqual([
@@ -619,8 +610,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         "report",
       ]);
       expect(
-        ((await mcp.call("list_gates")).json as { openGates: unknown[] })
-          .openGates,
+        GateList.parse((await mcp.call("list_gates")).json).openGates,
       ).toEqual([]);
     } finally {
       await mcp.close();

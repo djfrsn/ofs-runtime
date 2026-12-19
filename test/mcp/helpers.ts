@@ -4,14 +4,124 @@
  */
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 import type { SpawnRequest } from "../../src/mcp/autostart.js";
 import { createMcpServer } from "../../src/mcp/server.js";
 import {
   openRuntime,
   type DriverFactory,
   type Runtime,
+  type RuntimeOptions,
 } from "../../src/runtime/runtime.js";
+
+/** The arguments of a tool call, as the MCP client takes them. */
+export type ToolArguments = NonNullable<
+  Parameters<Client["callTool"]>[0]["arguments"]
+>;
+
+// The tool results the tests read, parsed from the JSON text of a result. Loose objects: a key
+// a schema does not name is kept, so what a test compares is what the server sent.
+
+export const StartResult = z.looseObject({
+  task: z.looseObject({
+    taskId: z.string(),
+    status: z.string(),
+    factory: z.string(),
+  }),
+  factory: z.looseObject({ name: z.string(), id: z.string() }),
+  runtimeProcess: z.string(),
+  runtimePid: z.number().optional(),
+  next: z.string(),
+});
+
+export const FactoryList = z.looseObject({
+  factories: z.array(
+    z.looseObject({
+      name: z.string(),
+      repositories: z
+        .array(
+          z.looseObject({
+            repository: z.string(),
+            checkout: z.string().nullable(),
+          }),
+        )
+        .optional(),
+      tasks: z.looseObject({
+        running: z.number(),
+        queued: z.number(),
+        waitingGate: z.number(),
+      }),
+      openGates: z.number(),
+    }),
+  ),
+  hint: z.string().optional(),
+});
+
+export const TaskList = z.looseObject({
+  tasks: z.array(
+    z.looseObject({
+      taskId: z.string(),
+      factory: z.string(),
+      status: z.string(),
+    }),
+  ),
+});
+
+const OpenGate = z.looseObject({
+  gateId: z.string(),
+  factory: z.string(),
+  taskId: z.string(),
+  stage: z.string(),
+  gate: z.string(),
+  question: z.string(),
+  presented: z.string(),
+  allowedAnswers: z.union([
+    z.array(z.string()),
+    z.looseObject({ freeText: z.string() }),
+  ]),
+  ageSeconds: z.number(),
+  humanRunsOneOf: z.array(z.string()),
+  note: z.string(),
+});
+
+export const GateList = z.looseObject({
+  openGates: z.array(OpenGate),
+  note: z.string(),
+});
+
+export const TaskDetail = z.looseObject({
+  status: z.string(),
+  meaning: z.string(),
+  position: z.looseObject({ stage: z.string().optional() }),
+  openGate: OpenGate.nullable(),
+  answeredGates: z.array(
+    z.looseObject({
+      gateId: z.string(),
+      stage: z.string(),
+      gate: z.string(),
+      choice: z.string().optional(),
+      answeredBy: z.string().optional(),
+    }),
+  ),
+  outputs: z.record(
+    z.string(),
+    z.looseObject({ visit: z.number(), outputs: z.json() }),
+  ),
+});
+
+export const TaskLog = z.looseObject({
+  log: z.string(),
+  totalLines: z.number(),
+  shownLines: z.number(),
+});
+
+/** A tool's result: whether it is an error, its text, and the text parsed as JSON when it is JSON. */
+interface ToolCall {
+  isError: boolean;
+  json: unknown;
+  text: string;
+}
 
 export interface Connected {
   client: Client;
@@ -19,10 +129,7 @@ export interface Connected {
   spawns: SpawnRequest[];
   logs: string[];
   /** Calls a tool; returns the parsed JSON (or the error text, with `isError`). */
-  call(
-    name: string,
-    args?: Record<string, unknown>,
-  ): Promise<{ isError: boolean; json: unknown; text: string }>;
+  call(name: string, args?: ToolArguments): Promise<ToolCall>;
   close(): Promise<void>;
 }
 
@@ -42,12 +149,14 @@ export async function connect(options: {
   spawnPid?: number;
   env?: NodeJS.ProcessEnv;
 }): Promise<Connected> {
-  const runtime = openRuntime({
+  const runtimeOptions: RuntimeOptions = {
     env: homeEnv(options.home, options.env),
     pollMs: 20,
-    ...(options.cwd ? { cwd: options.cwd } : {}),
-    ...(options.driverFactory ? { driverFactory: options.driverFactory } : {}),
-  });
+  };
+  if (options.cwd) runtimeOptions.cwd = options.cwd;
+  if (options.driverFactory)
+    runtimeOptions.driverFactory = options.driverFactory;
+  const runtime = openRuntime(runtimeOptions);
   const spawns: SpawnRequest[] = [];
   const logs: string[] = [];
   const server = createMcpServer({
@@ -72,10 +181,9 @@ export async function connect(options: {
     spawns,
     logs,
     async call(name, args = {}) {
-      const result = (await client.callTool({
-        name,
-        arguments: args,
-      })) as CallToolResult;
+      const result = CallToolResultSchema.parse(
+        await client.callTool({ name, arguments: args }),
+      );
       const first = result.content[0];
       const text = first && first.type === "text" ? first.text : "";
       let json: unknown;

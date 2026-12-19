@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { useTemp } from "../runtime/helpers.js";
 import { homeEnv } from "./helpers.js";
@@ -77,18 +77,19 @@ describe("ofs mcp (built binary, stdio)", () => {
         "list_tasks",
         "start_task",
       ]);
-      const result = (await client.callTool({
-        name: "list_factories",
-        arguments: {},
-      })) as CallToolResult;
+      const result = CallToolResultSchema.parse(
+        await client.callTool({ name: "list_factories", arguments: {} }),
+      );
       const text =
         result.content[0]?.type === "text" ? result.content[0].text : "";
       expect(JSON.parse(text)).toMatchObject({ factories: [] });
       expect(text).toContain("ofs register");
-      const start = (await client.callTool({
-        name: "start_task",
-        arguments: { request: "x", cwd: home },
-      })) as CallToolResult;
+      const start = CallToolResultSchema.parse(
+        await client.callTool({
+          name: "start_task",
+          arguments: { request: "x", cwd: home },
+        }),
+      );
       expect(start.isError).toBe(true);
     } finally {
       await client.close();

@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { parseSourceArg } from "../../src/cli/commands/resolve.js";
 import { runCli } from "../../src/cli/program.js";
 import { Fixture } from "../helpers/fixture.js";
@@ -77,6 +78,26 @@ describe("ofs validate with shared components", () => {
   });
 });
 
+/** What `ofs resolve --json` prints, as far as the tests read it. */
+const ResolveJson = z.looseObject({
+  valid: z.boolean(),
+  factory: z.looseObject({
+    components: z.array(z.json()),
+    blueprint: z.looseObject({
+      stages: z.array(
+        z.looseObject({
+          name: z.string(),
+          scope: z
+            .looseObject({
+              stages: z.array(z.looseObject({ name: z.string() })),
+            })
+            .optional(),
+        }),
+      ),
+    }),
+  }),
+});
+
 describe("ofs resolve", () => {
   it("prints the expanded example factory", async () => {
     const { code, out } = await run(["resolve", EXAMPLE]);
@@ -87,15 +108,7 @@ describe("ofs resolve", () => {
   it("--json prints a stable rendering without machine paths", async () => {
     const { code, out } = await run(["resolve", EXAMPLE, "--json"]);
     expect(code).toBe(0);
-    const json = JSON.parse(out) as {
-      valid: boolean;
-      factory: {
-        components: unknown[];
-        blueprint: {
-          stages: { name: string; scope?: { stages: { name: string }[] } }[];
-        };
-      };
-    };
+    const json = ResolveJson.parse(JSON.parse(out));
     expect(json.valid).toBe(true);
     expect(json.factory.components).toEqual([
       {
