@@ -126,6 +126,14 @@ function promptFor(
   return renderPrompt(def.prompt, values);
 }
 
+/** What the factory gives every worker built from it. */
+interface FactorySettings {
+  /** The factory document (`workerDefaults`, `hooks`, `networkPolicy`). */
+  factory: JsonObject;
+  repos: RepoIndex;
+  options: CascadeOptions;
+}
+
 /**
  * Builds an effective worker from a shared base: a local worker that `extends` it (`local`
  * given), or the shared worker itself staffed by a blueprint (`local` omitted).
@@ -134,9 +142,7 @@ export function buildSharedWorker(
   id: string,
   def: SharedWorkerDef,
   local: LoadedMarkdownFile | undefined,
-  factory: JsonObject,
-  repos: RepoIndex,
-  options: CascadeOptions,
+  { factory, repos, options }: FactorySettings,
 ): EffectiveWorker {
   const defaults = isObject(factory["workerDefaults"])
     ? factory["workerDefaults"]

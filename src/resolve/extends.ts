@@ -95,14 +95,11 @@ export function buildExtendingWorker(
 ): EffectiveWorker | undefined {
   return ctx.log.attempt({ file: file.file, pointer: "" }, () => {
     const def = below(["extends"], () => ctx.resolver.worker(ref));
-    return buildSharedWorker(
-      id,
-      def,
-      file,
-      ctx.loaded.factory.data,
-      ctx.repos,
-      ctx.cascade,
-    );
+    return buildSharedWorker(id, def, file, {
+      factory: ctx.loaded.factory.data,
+      repos: ctx.repos,
+      options: ctx.cascade,
+    });
   });
 }
 
@@ -155,14 +152,11 @@ export function staffSharedWorkers(
       }
       versions.set(def.id, def.resolved);
       if (!workers[def.id])
-        workers[def.id] = buildSharedWorker(
-          def.id,
-          def,
-          undefined,
-          ctx.loaded.factory.data,
-          ctx.repos,
-          ctx.cascade,
-        );
+        workers[def.id] = buildSharedWorker(def.id, def, undefined, {
+          factory: ctx.loaded.factory.data,
+          repos: ctx.repos,
+          options: ctx.cascade,
+        });
       return def.id;
     });
     return id ?? value;

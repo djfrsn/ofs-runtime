@@ -28,6 +28,13 @@ interface StageInfo {
   owner: ScopeInfo;
 }
 
+/** A scope stage: the worker of the scope that holds it contains the worker that drives it. */
+interface ContainmentEdge {
+  from: string;
+  to: string;
+  pointer: string;
+}
+
 function collect(
   scope: Scope,
   at: string,
@@ -87,8 +94,7 @@ function checkEdges(
   base: string,
   info: ScopeInfo,
   isStart: boolean,
-  all: Map<string, StageInfo[]>,
-  file: string,
+  { byName, file }: BlueprintIndex,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
   edges.forEach((edge, i) => {
@@ -105,7 +111,7 @@ function checkEdges(
       return;
     }
     if (edge.to in info.scope.stages) return;
-    if (all.has(edge.to)) {
+    if (byName.has(edge.to)) {
       out.push(
         diag(
           "blueprint/target-not-sibling",
@@ -147,7 +153,7 @@ interface TarjanNumbers {
 
 /** Strongly connected components of the worker containment graph that form cycles. */
 function containmentCycles(
-  edges: { from: string; to: string; pointer: string }[],
+  edges: ContainmentEdge[],
 ): { workers: string[]; pointer: string }[] {
   const adj = new Map<string, string[]>();
   for (const e of edges) adj.set(e.from, [...(adj.get(e.from) ?? []), e.to]);
@@ -195,119 +201,161 @@ function containmentCycles(
   return cycles.toSorted((a, b) => a.pointer.localeCompare(b.pointer));
 }
 
-function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
-  const blueprint = effective.blueprint;
-  if (!blueprint) return [];
-  const file = effective.loaded.factory.file;
-  const out: Diagnostic[] = [];
-  const scopes: ScopeInfo[] = [];
-  const stages: StageInfo[] = [];
-  collect(blueprint.root, "/blueprint", 0, scopes, stages);
-
-  const byName = new Map<string, StageInfo[]>();
+/** What the checks of one blueprint share: where it is, and its stages by name. */
+interface BlueprintIndex {
+  file: string;
+  /** Every stage of the blueprint by name, in collection order. */
+  byName: Map<string, StageInfo[]>;
   /** Where each stage name is first used. */
+  firstUse: Map<string, string>;
+}
+
+function indexStages(stages: StageInfo[], file: string): BlueprintIndex {
+  const byName = new Map<string, StageInfo[]>();
   const firstUse = new Map<string, string>();
   for (const s of stages) {
     byName.set(s.stage.name, [...(byName.get(s.stage.name) ?? []), s]);
     if (!firstUse.has(s.stage.name)) firstUse.set(s.stage.name, s.pointer);
   }
+  return { file, byName, firstUse };
+}
 
-  // Root scope worker must be the foreman.
-  const rootWorker = effective.workers[blueprint.root.worker];
+/** The root scope worker must exist and be the foreman. */
+function checkRootWorker(
+  effective: EffectiveFactory,
+  rootWorkerId: string,
+  file: string,
+): Diagnostic[] {
+  const rootWorker = effective.workers[rootWorkerId];
   if (!rootWorker) {
-    out.push(
+    return [
       diag(
         "blueprint/unknown-worker",
-        `no worker named ${JSON.stringify(blueprint.root.worker)}`,
+        `no worker named ${JSON.stringify(rootWorkerId)}`,
         { file, pointer: "/blueprint/worker" },
       ),
-    );
-  } else if (rootWorker.role !== "foreman") {
-    out.push(
+    ];
+  }
+  if (rootWorker.role !== "foreman") {
+    return [
       diag(
         "blueprint/root-not-foreman",
         `the root scope worker ${JSON.stringify(rootWorker.id)} must be the foreman (workerRole: foreman)`,
         { file, pointer: "/blueprint/worker" },
       ),
+    ];
+  }
+  return [];
+}
+
+/** A gate opens either by `when` or by `x-ofs.openIf`. */
+function checkGateOpening(
+  stage: Stage,
+  at: string,
+  file: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const gate of stage.gates) {
+    const xofs = gate.ext["x-ofs"];
+    if (
+      gate.when !== undefined &&
+      isObject(xofs) &&
+      xofs["openIf"] !== undefined
+    ) {
+      out.push(
+        diag(
+          "gate/openif-with-when",
+          `gate ${JSON.stringify(gate.name)} opens either by \`when\` or by \`x-ofs.openIf\`, not both`,
+          { file, pointer: pointer(at, "gates", gate.name) },
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/** The checks of one stage's name and worker. */
+function checkStageNameAndWorker(
+  { stage, pointer: at }: StageInfo,
+  effective: EffectiveFactory,
+  index: BlueprintIndex,
+): Diagnostic[] {
+  const { file } = index;
+  const out: Diagnostic[] = [];
+  const name = stage.name;
+  if (name.trim() === "" || name.includes("/") || RESERVED.has(name)) {
+    out.push(
+      diag(
+        "blueprint/invalid-stage-name",
+        `stage name ${JSON.stringify(name)} must be non-empty, contain no "/", and not be start, end or foreman`,
+        { file, pointer: at },
+      ),
     );
   }
-
-  const rootIsForeman = rootWorker?.role === "foreman";
-  const containment: { from: string; to: string; pointer: string }[] = [];
-  for (const { stage, pointer: at, owner } of stages) {
-    const name = stage.name;
-    if (name.trim() === "" || name.includes("/") || RESERVED.has(name)) {
-      out.push(
-        diag(
-          "blueprint/invalid-stage-name",
-          `stage name ${JSON.stringify(name)} must be non-empty, contain no "/", and not be start, end or foreman`,
-          { file, pointer: at },
-        ),
-      );
-    }
-    // Every stage has its own pointer, so a stage that is not the first use of its name
-    // repeats it.
-    const first = firstUse.get(name);
-    if (first !== at) {
-      out.push(
-        diag(
-          "blueprint/duplicate-stage-name",
-          `stage name ${JSON.stringify(name)} is already used at ${first}; names are global across scopes`,
-          { file, pointer: at },
-        ),
-      );
-    }
-    if (!(stage.worker in effective.workers)) {
-      out.push(
-        diag(
-          "blueprint/unknown-worker",
-          `no worker named ${JSON.stringify(stage.worker)}`,
-          { file, pointer: pointer(at, "worker") },
-        ),
-      );
-    }
-    // The root foreman must not be staffed inside a nested scope (nor drive one).
-    const nested = owner.depth > 0 || stage.kind === "scope";
-    if (nested && rootIsForeman && stage.worker === blueprint.root.worker) {
-      const what =
-        stage.kind === "scope"
-          ? "drive the nested scope"
-          : "staff a stage inside a nested scope";
-      out.push(
-        diag(
-          "blueprint/foreman-in-nested-scope",
-          `the root foreman ${JSON.stringify(stage.worker)} must not ${what}`,
-          { file, pointer: pointer(at, "worker") },
-        ),
-      );
-    } else if (stage.kind === "scope") {
-      containment.push({
-        from: owner.scope.worker,
-        to: stage.worker,
-        pointer: pointer(at, "worker"),
-      });
-    }
+  // Every stage has its own pointer, so a stage that is not the first use of its name
+  // repeats it.
+  const first = index.firstUse.get(name);
+  if (first !== at) {
     out.push(
-      ...checkEdges(stage.to, pointer(at, "to"), owner, false, byName, file),
+      diag(
+        "blueprint/duplicate-stage-name",
+        `stage name ${JSON.stringify(name)} is already used at ${first}; names are global across scopes`,
+        { file, pointer: at },
+      ),
     );
-    stage.gates.forEach((gate) => {
-      const xofs = gate.ext["x-ofs"];
-      if (
-        gate.when !== undefined &&
-        isObject(xofs) &&
-        xofs["openIf"] !== undefined
-      ) {
-        out.push(
-          diag(
-            "gate/openif-with-when",
-            `gate ${JSON.stringify(gate.name)} opens either by \`when\` or by \`x-ofs.openIf\`, not both`,
-            { file, pointer: pointer(at, "gates", gate.name) },
-          ),
-        );
-      }
+  }
+  if (!(stage.worker in effective.workers)) {
+    out.push(
+      diag(
+        "blueprint/unknown-worker",
+        `no worker named ${JSON.stringify(stage.worker)}`,
+        { file, pointer: pointer(at, "worker") },
+      ),
+    );
+  }
+  return out;
+}
+
+/**
+ * The root foreman must not be staffed inside a nested scope (nor drive one). A scope
+ * stage that passes adds its containment edge to `containment`.
+ */
+function checkForemanPlacement(
+  { stage, pointer: at, owner }: StageInfo,
+  rootForeman: string | undefined,
+  file: string,
+  containment: ContainmentEdge[],
+): Diagnostic[] {
+  const nested = owner.depth > 0 || stage.kind === "scope";
+  if (nested && stage.worker === rootForeman) {
+    const what =
+      stage.kind === "scope"
+        ? "drive the nested scope"
+        : "staff a stage inside a nested scope";
+    return [
+      diag(
+        "blueprint/foreman-in-nested-scope",
+        `the root foreman ${JSON.stringify(stage.worker)} must not ${what}`,
+        { file, pointer: pointer(at, "worker") },
+      ),
+    ];
+  }
+  if (stage.kind === "scope") {
+    containment.push({
+      from: owner.scope.worker,
+      to: stage.worker,
+      pointer: pointer(at, "worker"),
     });
   }
+  return [];
+}
 
+/** Each scope's `start` edges, and whether `end` can be reached from them. */
+function checkScopeEntries(
+  scopes: ScopeInfo[],
+  index: BlueprintIndex,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
   for (const info of scopes) {
     out.push(
       ...checkEdges(
@@ -315,8 +363,7 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
         pointer(info.pointer, "start", "to"),
         info,
         true,
-        byName,
-        file,
+        index,
       ),
     );
     if (!endReachable(info.scope)) {
@@ -324,11 +371,44 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
         diag(
           "blueprint/end-unreachable",
           `\`end\` cannot be reached from \`start\` in scope ${JSON.stringify(info.scope.name)}`,
-          { file, pointer: info.pointer },
+          { file: index.file, pointer: info.pointer },
         ),
       );
     }
   }
+  return out;
+}
+
+function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
+  const blueprint = effective.blueprint;
+  if (!blueprint) return [];
+  const file = effective.loaded.factory.file;
+  const scopes: ScopeInfo[] = [];
+  const stages: StageInfo[] = [];
+  collect(blueprint.root, "/blueprint", 0, scopes, stages);
+  const index = indexStages(stages, file);
+
+  const out = checkRootWorker(effective, blueprint.root.worker, file);
+  const rootForeman =
+    effective.workers[blueprint.root.worker]?.role === "foreman"
+      ? blueprint.root.worker
+      : undefined;
+  const containment: ContainmentEdge[] = [];
+  for (const info of stages) {
+    out.push(
+      ...checkStageNameAndWorker(info, effective, index),
+      ...checkForemanPlacement(info, rootForeman, file, containment),
+      ...checkEdges(
+        info.stage.to,
+        pointer(info.pointer, "to"),
+        info.owner,
+        false,
+        index,
+      ),
+      ...checkGateOpening(info.stage, info.pointer, file),
+    );
+  }
+  out.push(...checkScopeEntries(scopes, index));
 
   for (const cycle of containmentCycles(containment)) {
     out.push(

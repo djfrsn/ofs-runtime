@@ -687,17 +687,8 @@
       "eslint(max-params)": 1,
       "unicorn(consistent-function-scoping)": 2
     },
-    "src/resolve/check.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-params)": 1
-    },
     "src/resolve/components.ts": {
       "typescript(no-non-null-assertion)": 1
-    },
-    "src/resolve/expand.ts": {
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1
     },
     "src/resolve/params.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -712,9 +703,6 @@
     "src/resolve/render.ts": {
       "anti-slop(no-chained-type-assertions)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 4
-    },
-    "src/resolve/shared-worker.ts": {
-      "eslint(max-params)": 1
     },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
