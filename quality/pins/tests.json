@@ -57,9 +57,6 @@
     "test/mcp/imports.test.ts": {
       "type assertion": 2
     },
-    "test/mcp/plugin.test.ts": {
-      "type assertion": 8
-    },
     "test/mcp/server.test.ts": {
       "type assertion": 27
     },
@@ -306,12 +303,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "unicorn(no-array-sort)": 1
     },
-    "test/mcp/plugin.test.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 8,
-      "unicorn(no-array-sort)": 3
-    },
     "test/mcp/server.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 4,
       "anti-slop(require-safety-comment-for-type-assertion)": 27,
@@ -534,9 +525,6 @@
     }
   },
   "types": {
-    "test/cli/resolve.test.ts": {
-      "TS4111": 4
-    },
     "test/exec/helpers.ts": {
       "TS4111": 4
     },
@@ -567,15 +555,6 @@
     },
     "test/load/parse.test.ts": {
       "TS4111": 3
-    },
-    "test/mcp/helpers.ts": {
-      "TS4111": 1
-    },
-    "test/mcp/plugin.test.ts": {
-      "TS4111": 20
-    },
-    "test/mcp/server.test.ts": {
-      "TS4111": 5
     },
     "test/measure/benchmarks.test.ts": {
       "TS2375": 1,

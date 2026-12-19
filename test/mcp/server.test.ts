@@ -390,12 +390,12 @@ describe("ofs MCP server: auto-start", () => {
       const spawn = mcp.spawns[0];
       expect(spawn?.command).toBe(process.execPath);
       expect(spawn?.args).toEqual(["fake-cli-entry.js", "start", "--drain"]);
-      expect(spawn?.env.OFS_HOME).toBe(f.home);
+      expect(spawn?.env["OFS_HOME"]).toBe(f.home);
       expect(spawn?.cwd).toBe(f.home);
       // The parent coding agent's session markers are not passed on.
-      expect(mcp.runtime.env.CLAUDECODE).toBe("1");
-      expect(spawn?.env.CLAUDECODE).toBeUndefined();
-      expect(spawn?.env.CLAUDE_CODE_SESSION_ID).toBeUndefined();
+      expect(mcp.runtime.env["CLAUDECODE"]).toBe("1");
+      expect(spawn?.env["CLAUDECODE"]).toBeUndefined();
+      expect(spawn?.env["CLAUDE_CODE_SESSION_ID"]).toBeUndefined();
       // The spawned pid is alive (here: this process), so a second call does not start another.
       const second = (
         await mcp.call("start_task", { request: "two", factory: "web-factory" })
@@ -497,7 +497,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       };
       expect(task.status).toBe("waiting_gate");
       expect(task.meaning).toContain("waits for the human");
-      expect(task.outputs.implement?.outputs).toEqual({
+      expect(task.outputs["implement"]?.outputs).toEqual({
         summary: "wrote change.txt",
       });
       const gate = task.openGate;

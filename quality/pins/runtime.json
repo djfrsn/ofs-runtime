@@ -260,8 +260,6 @@
       "anti-slop(no-conditional-empty-object-spread)": 1
     },
     "src/cli/commands/resolve.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/cli/commands/retry.ts": {
@@ -896,13 +894,6 @@
     }
   },
   "types": {
-    "src/cli/commands/resolve.ts": {
-      "TS4111": 1
-    },
-    "src/cli/shared.ts": {
-      "TS1294": 2,
-      "TS6133": 1
-    },
     "src/exec/config.ts": {
       "TS4111": 33
     },

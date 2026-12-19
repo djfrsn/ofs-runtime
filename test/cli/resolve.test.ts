@@ -56,8 +56,8 @@ describe("ofs validate with shared components", () => {
     const f = Fixture.copy("minimal");
     created.push(f);
     f.write("workers/x/worker.md", "---\nextends: warp/crew/maker@^1\n---\n");
-    const saved = process.env.OFS_HOME;
-    process.env.OFS_HOME = f.path("../ofs-home");
+    const saved = process.env["OFS_HOME"];
+    process.env["OFS_HOME"] = f.path("../ofs-home");
     try {
       const { code, out } = await run([
         "validate",
@@ -71,8 +71,8 @@ describe("ofs validate with shared components", () => {
         "workers/x/worker.md:/extends error extends/source-unavailable component source git:example/components@main has no cached copy",
       );
     } finally {
-      if (saved === undefined) delete process.env.OFS_HOME;
-      else process.env.OFS_HOME = saved;
+      if (saved === undefined) delete process.env["OFS_HOME"];
+      else process.env["OFS_HOME"] = saved;
     }
   });
 });

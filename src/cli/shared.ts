@@ -74,11 +74,13 @@ export function humanTerminal(
 export class EventPrinter {
   private readonly events: OfsEvent[] = [];
   private printed = 0;
+  private readonly io: CliIO;
+  private readonly indent: string;
 
-  constructor(
-    private readonly io: CliIO,
-    private readonly indent = "  ",
-  ) {}
+  constructor(io: CliIO, indent = "  ") {
+    this.io = io;
+    this.indent = indent;
+  }
 
   /** Events already in the log before this command: kept for indentation, not printed. */
   seed(events: readonly OfsEvent[]): void {
@@ -136,7 +138,6 @@ export function formatGate(
 
 /** Where a task's result is: per repository, the branch, worktree, commits and a git command to look at it. */
 export function formatRepositories(
-  taskId: string,
   repositories: readonly TaskWorktree[],
   indent = "  ",
 ): string {
@@ -149,12 +150,12 @@ export function formatRepositories(
     out.push(
       `${indent}  base ${r.baseCommit.slice(0, 12)}, head ${r.headCommit?.slice(0, 12) ?? "unknown"}`,
     );
-    out.push(`${indent}  ${resultCommand(taskId, r)}`);
+    out.push(`${indent}  ${resultCommand(r)}`);
   }
   return out.length > 0 ? out.join("\n") + "\n" : "";
 }
 
-function resultCommand(taskId: string, r: TaskWorktree): string {
+function resultCommand(r: TaskWorktree): string {
   const where = r.checkout ?? r.path;
   return `see the result: git -C ${where} log --oneline ${r.baseCommit.slice(0, 12)}..${r.branch}`;
 }
@@ -164,7 +165,7 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
   switch (outcome.status) {
     case "completed":
       io.stdout(`task ${outcome.taskId} completed\n`);
-      io.stdout(formatRepositories(outcome.taskId, outcome.repositories));
+      io.stdout(formatRepositories(outcome.repositories));
       return EXIT.ok;
     case "waiting_gate":
       io.stdout(`task ${outcome.taskId} waits at a gate\n`);

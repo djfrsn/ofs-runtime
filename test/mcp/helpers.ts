@@ -31,7 +31,7 @@ export function homeEnv(
   extra: NodeJS.ProcessEnv = {},
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, ...extra, OFS_HOME: home };
-  delete env.OFS_AGENT_SESSION;
+  delete env["OFS_AGENT_SESSION"];
   return env;
 }
 
