@@ -644,9 +644,6 @@
       "anti-slop(no-runtime-typeof)": 4,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "src/proof/sheet.ts": {
-      "eslint(complexity)": 2
-    },
     "src/proof/summary.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5
     },

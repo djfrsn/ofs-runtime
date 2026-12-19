@@ -13,7 +13,12 @@ import {
   type ProofSummary,
   type SummaryStatus,
 } from "./summary.js";
-import type { EvidenceFile, ProofRun } from "./types.js";
+import type {
+  EvidenceFile,
+  MetricResult,
+  MutationResult,
+  ProofRun,
+} from "./types.js";
 
 /** Images up to this size are inlined. */
 const INLINE_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -109,6 +114,27 @@ function fileHtml(
   return `<figure>${body}${caption}</figure>`;
 }
 
+function metricHtml(m: MetricResult): string {
+  const rows = [
+    `<tr><th>head</th><td>${h(m.head ?? "none")}</td></tr>`,
+    m.base !== undefined
+      ? `<tr><th>base</th><td>${h(m.base ?? "none")}</td></tr>`
+      : "",
+    `<tr><th>better</th><td>${h(m.direction)}</td></tr>`,
+    m.bound !== undefined
+      ? `<tr><th>bound</th><td>${h(m.bound)}</td></tr>`
+      : "",
+    m.minChange !== undefined
+      ? `<tr><th>min change</th><td>${h(m.minChange)}</td></tr>`
+      : "",
+  ];
+  return `<table class="kv">${rows.join("")}</table>`;
+}
+
+function mutationHtml(m: MutationResult): string {
+  return `<p class="meta">mutation check: ${h(m.killed.length)} of ${h(m.reverted.length)} reverts made the proof fail${m.skipped ? `, ${h(m.skipped)} files not tried` : ""}${m.survived.length ? `; survived: ${h(m.survived.join(", "))}` : ""}</p>`;
+}
+
 function criterionHtml(
   c: CriterionSummary,
   readBlob: SheetOptions["readBlob"],
@@ -127,29 +153,8 @@ function criterionHtml(
     }
     if (ev.instructions !== undefined)
       parts.push(`<p>Instructions for the person: ${h(ev.instructions)}</p>`);
-    if (ev.metric) {
-      const m = ev.metric;
-      const rows = [
-        `<tr><th>head</th><td>${h(m.head ?? "none")}</td></tr>`,
-        m.base !== undefined
-          ? `<tr><th>base</th><td>${h(m.base ?? "none")}</td></tr>`
-          : "",
-        `<tr><th>better</th><td>${h(m.direction)}</td></tr>`,
-        m.bound !== undefined
-          ? `<tr><th>bound</th><td>${h(m.bound)}</td></tr>`
-          : "",
-        m.minChange !== undefined
-          ? `<tr><th>min change</th><td>${h(m.minChange)}</td></tr>`
-          : "",
-      ];
-      parts.push(`<table class="kv">${rows.join("")}</table>`);
-    }
-    if (ev.mutation) {
-      const m = ev.mutation;
-      parts.push(
-        `<p class="meta">mutation check: ${h(m.killed.length)} of ${h(m.reverted.length)} reverts made the proof fail${m.skipped ? `, ${h(m.skipped)} files not tried` : ""}${m.survived.length ? `; survived: ${h(m.survived.join(", "))}` : ""}</p>`,
-      );
-    }
+    if (ev.metric) parts.push(metricHtml(ev.metric));
+    if (ev.mutation) parts.push(mutationHtml(ev.mutation));
     for (const run of ev.runs) parts.push(runHtml(run, readBlob));
     if (ev.files.length > 0)
       parts.push(
@@ -269,21 +274,22 @@ export function renderSheet(
   return renderSheetFromSummary(s, events, options);
 }
 
-function renderSheetFromSummary(
-  s: ProofSummary,
-  events: readonly LooseEvent[],
-  options: SheetOptions,
-): string {
-  const { readBlob } = options;
+function verdictHtml(s: ProofSummary): string {
   const total = s.criteria.length;
   const passed = s.criteria.filter((c) => c.status === "passed").length;
-  const verdict = s.allProven
+  return s.allProven
     ? `<div class="verdict all">All ${h(total)} criteria proven by the runtime.</div>`
     : `<div class="verdict some">${h(passed)} of ${h(total)} criteria proven by the runtime${s.plan && !s.plan.approved ? "; the plan was not approved" : ""}.</div>`;
-  const rows = s.criteria.map(
-    (c) =>
-      `<tr><td>${badge(c.status)}</td><td class="cid">${h(c.id)}</td><td>${h(c.text)}</td><td>${h(c.type ?? "none")}</td></tr>`,
-  );
+}
+
+/** The line under the title: the task's status and where its plan comes from. */
+function statusLine(s: ProofSummary): string {
+  const plan = s.plan;
+  return `status ${h(s.status)}${plan ? ` · proof plan sha256 ${h(short(plan.digest))} from stage ${h(plan.stage)}${plan.approved ? `, approved at gate ${h(plan.gate)} (${h(plan.approvedChoice ?? "")}) by ${h(plan.approvedBy ?? "")}` : ", not approved"}` : " · no proof plan"}`;
+}
+
+/** The commits section: what the evidence was collected on, the runtime's commits, the last head. */
+function commitsHtml(s: ProofSummary): string {
   const commits: string[] = [];
   for (const r of s.commits.repositories) {
     commits.push(
@@ -294,15 +300,62 @@ function renderSheetFromSummary(
     (c) =>
       `<li>${code(c.commit)} in ${h(c.repository)}: work of stage ${h(c.stage ?? "?")} (visit ${h(c.visit)}), ${h(c.pathCount)} file${c.pathCount === 1 ? "" : "s"}</li>`,
   );
+  return [
+    commits.length > 0
+      ? `<table><tbody>${commits.join("")}</tbody></table>`
+      : "<p>No evidence was collected on a commit.</p>",
+    runtimeCommits.length > 0
+      ? `<p>Commits the runtime made:</p><ul>${runtimeCommits.join("")}</ul>`
+      : "<p>No runtime commit is recorded in the log.</p>",
+    s.commits.finalHead !== null
+      ? `<p class="meta">last stage ended at ${code(s.commits.finalHead)}</p>`
+      : "",
+  ].join("\n");
+}
+
+function tamperHtml(s: ProofSummary): string {
   const tamper = s.tamper.map(
     (t) =>
       `<li>${h(t.criterion)}: test file ${code(t.file)} existed on the base commit and was <strong>${h(t.change)}</strong> by the task (${h(t.repository)}, ${h(short(t.baseCommit))}..${h(short(t.headCommit))})</li>`,
   );
+  return tamper.length > 0
+    ? `<ul>${tamper.join("")}</ul>`
+    : "<p>None: no test file named in a proof was modified or deleted.</p>";
+}
+
+function ignoredHtml(s: ProofSummary): string {
   const ignored = s.agentEvidenceIgnored.map(
     (a) =>
       `<li>${a.stage ? `stage ${h(a.stage)}, ` : ""}visit ${h(a.visit)}, attempt ${h(a.attempt)}: ${a.keys.map((k) => code(k)).join(", ")}</li>`,
   );
+  return ignored.length > 0
+    ? `<p>The agent reported results or evidence itself. They were ignored and changed no status:</p><ul>${ignored.join("")}</ul>`
+    : "<p>None reported.</p>";
+}
+
+function notProvenHtml(s: ProofSummary): string {
+  return s.notProven.length > 0
+    ? `<ul>${s.notProven.map((n) => `<li>${h(n)}</li>`).join("")}</ul>`
+    : "<p>Everything in the plan was proven by the runtime.</p>";
+}
+
+function planCommandsHtml(s: ProofSummary): string {
   const plan = s.plan;
+  return plan && plan.commands.length > 0
+    ? `<h2>Commands of the approved plan</h2><ul>${plan.commands.map((c) => `<li>${code(c)}</li>`).join("")}</ul>`
+    : "";
+}
+
+function renderSheetFromSummary(
+  s: ProofSummary,
+  events: readonly LooseEvent[],
+  options: SheetOptions,
+): string {
+  const { readBlob } = options;
+  const rows = s.criteria.map(
+    (c) =>
+      `<tr><td>${badge(c.status)}</td><td class="cid">${h(c.id)}</td><td>${h(c.text)}</td><td>${h(c.type ?? "none")}</td></tr>`,
+  );
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -316,29 +369,27 @@ function renderSheetFromSummary(
 <body>
 <header>
 <h1>Evidence for task ${h(s.taskId ?? "")}</h1>
-<p class="meta">status ${h(s.status)}${plan ? ` · proof plan sha256 ${h(short(plan.digest))} from stage ${h(plan.stage)}${plan.approved ? `, approved at gate ${h(plan.gate)} (${h(plan.approvedChoice ?? "")}) by ${h(plan.approvedBy ?? "")}` : ", not approved"}` : " · no proof plan"}</p>
+<p class="meta">${statusLine(s)}</p>
 </header>
 <h2>Request</h2>
 <pre>${h(s.request ?? "")}</pre>
-${verdict}
+${verdictHtml(s)}
 <h2>Criteria</h2>
 <table><thead><tr><th>Status</th><th>Id</th><th>Criterion</th><th>Proof</th></tr></thead><tbody>
 ${rows.join("\n")}
 </tbody></table>
 ${s.criteria.map((c) => criterionHtml(c, readBlob)).join("\n")}
 <h2>Commits</h2>
-${commits.length > 0 ? `<table><tbody>${commits.join("")}</tbody></table>` : "<p>No evidence was collected on a commit.</p>"}
-${runtimeCommits.length > 0 ? `<p>Commits the runtime made:</p><ul>${runtimeCommits.join("")}</ul>` : "<p>No runtime commit is recorded in the log.</p>"}
-${s.commits.finalHead !== null ? `<p class="meta">last stage ended at ${code(s.commits.finalHead)}</p>` : ""}
+${commitsHtml(s)}
 <h2>Tamper flags</h2>
-${tamper.length > 0 ? `<ul>${tamper.join("")}</ul>` : "<p>None: no test file named in a proof was modified or deleted.</p>"}
+${tamperHtml(s)}
 <h2>Review</h2>
 ${reviewHtml(events)}
 <h2>Evidence from the agent</h2>
-${ignored.length > 0 ? `<p>The agent reported results or evidence itself. They were ignored and changed no status:</p><ul>${ignored.join("")}</ul>` : "<p>None reported.</p>"}
+${ignoredHtml(s)}
 <h2>What was not proven</h2>
-${s.notProven.length > 0 ? `<ul>${s.notProven.map((n) => `<li>${h(n)}</li>`).join("")}</ul>` : "<p>Everything in the plan was proven by the runtime.</p>"}
-${plan && plan.commands.length > 0 ? `<h2>Commands of the approved plan</h2><ul>${plan.commands.map((c) => `<li>${code(c)}</li>`).join("")}</ul>` : ""}
+${notProvenHtml(s)}
+${planCommandsHtml(s)}
 <footer>Generated by ofs-runtime from the task's event log. Every status above comes from commands the runtime ran itself; nothing the agent reported counts.</footer>
 </body>
 </html>
