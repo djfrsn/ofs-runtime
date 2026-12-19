@@ -366,9 +366,10 @@ test("a home where no gate ever opened and nothing failed says how to begin", as
     json(overview([])),
   );
   await screen.findByRole("heading", {
-    level: 1,
+    level: 2,
     name: "No gate has ever opened on this machine",
   });
+  expect(screen.getByRole("heading", { level: 1, name: "Inbox" })).toBeTruthy();
   expect(screen.getByText('ofs run "<what you want done>"')).toBeTruthy();
 });
 

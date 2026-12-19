@@ -383,3 +383,10 @@ test("a first load that fails says why", async () => {
   expect(alert.textContent).toContain("The tasks could not be loaded");
   expect(alert.textContent).toContain("the store is locked");
 });
+
+test("a factory the address names that the list does not know stays chosen", async () => {
+  show("#/tasks?factory=f-gone");
+  await screen.findByText("0 of 5 tasks");
+  expect(valueOf(screen.getByLabelText("Factory"))).toBe("f-gone");
+  expect(screen.getByRole("option", { name: "f-gone" })).toBeTruthy();
+});

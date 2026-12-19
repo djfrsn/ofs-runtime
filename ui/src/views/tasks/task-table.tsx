@@ -93,6 +93,8 @@ function Row(props: {
         data-slot="table-cell"
         className={cx(
           CELL,
+          // A long status ("running · no runtime process") wraps in its column, never over the next.
+          "[&_[data-slot=status-badge]]:whitespace-normal",
           task.status === "waiting_gate" && "rule-l border-l-accent",
         )}
       >

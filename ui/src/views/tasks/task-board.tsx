@@ -134,7 +134,7 @@ export function TaskBoard(props: {
       role="list"
       aria-label="Tasks by stage"
       data-slot="board"
-      className="mt-sm flex items-start gap-sm overflow-x-auto pb-xs"
+      className="relative mt-sm flex items-start gap-sm overflow-x-auto pb-xs"
     >
       {boardColumns(props.rows, props.stages).map((column) => (
         <BoardColumn

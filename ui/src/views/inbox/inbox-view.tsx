@@ -82,12 +82,14 @@ function Inbox(props: {
     props.failedError === null;
   if (nothing) {
     return (
-      <EmptyState
-        level={1}
-        title="No gate has ever opened on this machine"
-        text="A gate opens when a blueprint asks a person to decide. Hand a factory some work; its gates appear here."
-        commands={['ofs run "<what you want done>"']}
-      />
+      <>
+        <ViewTitle>Inbox</ViewTitle>
+        <EmptyState
+          title="No gate has ever opened on this machine"
+          text="A gate opens when a blueprint asks a person to decide. Hand a factory some work; its gates appear here."
+          commands={['ofs run "<what you want done>"']}
+        />
+      </>
     );
   }
   return (
