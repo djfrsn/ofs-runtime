@@ -270,8 +270,15 @@ cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10
   own brief said "Approve only when you found none", against the factory's rule. A reviewer in
   a new session could not have followed the rule. The runtime now tells a reviewer where the
   review stands and the brief no longer contradicts a factory's instructions (decision 272,
-  [review.md](review.md)). Not yet shown by a real task: the next one that reaches a third
-  review is the test.
+  [review.md](review.md)). Tried once by replay, not yet in a real task: the prompt of that
+  fourth review, rebuilt with the new section and brief, was given to `gpt-5.6-luna` (the model
+  that had sent the change back) and to `gpt-6.1-terra` in a copy of the task's branch. Both
+  answered `approved` and listed their findings (three medium and one low; five medium).
+
+  **The rule since (owner's decision, 2026-12-19):** in every review, the first included, only
+  a high finding sends a change back — what a team would call P0 or P1 — and every other
+  finding is listed with the approval for the person who merges. It is this factory's prompt
+  (`factory/stages/review.md`), not a rule of the runtime.
 - **The reviewer was wrong once in a way that mattered, and right once.** It asked for an
   outputs file that holds only blanks to fail the stage; the request said an empty file is `{}`,
   and `echo >` leaves a newline, so the foreman kept the behaviour and wrote it down. Its other

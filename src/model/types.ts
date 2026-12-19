@@ -317,6 +317,11 @@ export type TurnKind =
 export interface TurnRequest {
   taskId: string;
   kind: TurnKind;
+  /**
+   * A turn of a review stage (`x-ofs.review`): the driver refuses its edits, deletes and moves
+   * (docs/harness.md). Omitted for every other turn.
+   */
+  review?: boolean;
   /** The worker whose session runs this turn. */
   worker: EffectiveWorker;
   /**

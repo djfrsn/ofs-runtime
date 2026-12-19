@@ -11,6 +11,13 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
+import {
+  commandPaths,
+  defaultPermissionPolicy,
+  type PermissionPolicy,
+  type PermissionQuery,
+} from "../harness/permissions.js";
+import { decideTurnPermission } from "../harness/permissions-turn.js";
 import { SimulatedCrash } from "./errors.js";
 import { resultBlock } from "./protocol.js";
 
@@ -31,6 +38,11 @@ export interface FakeReply {
   files?: Record<string, string | null>;
   /** Simulated tool calls, reported as-is. */
   toolCalls?: ToolCallRecord[];
+  /**
+   * Tool calls that ask permission, decided like the real driver decides them (the turn's own
+   * rules, then `FakeAgentOptions.policy`) and reported after `toolCalls`. Nothing is run.
+   */
+  asks?: FakeAsk[];
   usage?: TurnResult["usage"];
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
@@ -38,6 +50,13 @@ export interface FakeReply {
   crash?: boolean;
   /** Wait this long before replying (lets concurrent tasks interleave). */
   delayMs?: number;
+}
+
+/** A tool call that asks permission: an ACP tool kind and a workspace path or a command line. */
+export interface FakeAsk {
+  kind: string;
+  path?: string;
+  command?: string;
 }
 
 export type FakeScript = (turn: TurnRequest) => FakeReply | Promise<FakeReply>;
@@ -49,6 +68,8 @@ export interface FakeAgentOptions {
   adapter?: string;
   /** 1-based call numbers (counted on this instance) at which to crash before replying. */
   crashOnCalls?: number[];
+  /** The policy `FakeReply.asks` are decided by. Default: `defaultPermissionPolicy()`. */
+  policy?: PermissionPolicy;
 }
 
 export class FakeAgent implements AgentDriver {
@@ -83,7 +104,10 @@ export class FakeAgent implements AgentDriver {
     const result: TurnResult = {
       text: replyText(reply),
       resumed,
-      toolCalls: reply.toolCalls ?? [],
+      toolCalls: [
+        ...(reply.toolCalls ?? []),
+        ...(reply.asks ?? []).map((a) => this.decide(request, a)),
+      ],
       sessionId,
       stopReason: reply.stopReason ?? "end_turn",
     };
@@ -93,6 +117,32 @@ export class FakeAgent implements AgentDriver {
 
   async close(): Promise<void> {
     this.closed = true;
+  }
+
+  /** One asked tool call, decided as `AcpAgentDriver` decides a permission request. */
+  private decide(request: TurnRequest, ask: FakeAsk): ToolCallRecord {
+    const query: PermissionQuery = {
+      kind: ask.kind,
+      title: `${ask.kind} ${ask.command ?? ask.path ?? ""}`.trim(),
+      paths: ask.path !== undefined ? [ask.path] : [],
+      workspace: request.cwd,
+    };
+    if (ask.command !== undefined) {
+      query.command = ask.command;
+      query.paths = commandPaths(ask.command);
+    }
+    const decision = decideTurnPermission(
+      this.options.policy ?? defaultPermissionPolicy(),
+      query,
+      request,
+    );
+    const call: ToolCallRecord = {
+      kind: ask.kind,
+      title: query.title,
+      permission: decision.action === "allow" ? "allowed" : "denied",
+    };
+    if (ask.command !== undefined) call.command = ask.command;
+    return call;
   }
 
   /** Counts a turn of the request's session; true when the session had turns before (resumed). */

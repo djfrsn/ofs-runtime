@@ -3,6 +3,7 @@ import type { RepoRef } from "../model/types.js";
 import type { PreparedRepo } from "./events.js";
 import { runCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
+import type { TreeChange, TreeSnapshot } from "./turn-guard-types.js";
 
 /** What a provider gets to prepare a task's working directory. */
 export interface WorkspaceRequest {
@@ -62,6 +63,21 @@ export interface WorkspaceProvider {
    * that has changes) and returns the commits made. Plain-directory providers leave it out.
    */
   commit?(request: CommitRequest): Promise<WorkspaceCommit[]>;
+  /**
+   * Optional, with `changes` and `restore`: the guard of a turn that may not change files
+   * (docs/execution.md). The state of each git worktree of the task, cheaply when it is clean.
+   */
+  snapshot?(request: WorkspaceRequest): Promise<TreeSnapshot[]>;
+  /** What changed in each worktree since `before`; empty when nothing did. */
+  changes?(
+    request: WorkspaceRequest,
+    before: readonly TreeSnapshot[],
+  ): Promise<TreeChange[]>;
+  /** Puts each worktree back as `before` holds it, keeping the files that were untracked then. */
+  restore?(
+    request: WorkspaceRequest,
+    before: readonly TreeSnapshot[],
+  ): Promise<void>;
 }
 
 /** A plain folder per task: `$OFS_HOME/factories/<id>/workspaces/<task>`. Not a git work tree. */

@@ -227,6 +227,7 @@ async function reviewOne(
       const turn = await driver.runTurn({
         taskId: `bench-reviewers-${runId}`,
         kind: "stage",
+        review: true,
         worker: reviewerWorker(config),
         sessionKey,
         cwd,

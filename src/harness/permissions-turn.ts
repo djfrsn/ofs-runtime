@@ -1,0 +1,93 @@
+/**
+ * What a turn may do, by the kind of the turn in flight (283). One agent session can
+ * serve several kinds of turn (the scope worker's session lasts the whole task and also staffs
+ * stages), so this is decided for each permission request by the request's own turn, never per
+ * session or per worker.
+ *
+ * These rules sit in front of the permission policy and only ever deny: a request they let through
+ * is then decided by the policy as before. They are not rules of the policy, so no override
+ * (`x-ofs.permissions` or the machine config, `mode: replace` and `default: allow` included) can
+ * remove or loosen them.
+ */
+import type { TurnKind } from "../model/types.js";
+import {
+  evaluatePermission,
+  type PermissionDecision,
+  type PermissionPolicy,
+  type PermissionQuery,
+  type PermissionRule,
+} from "./permissions.js";
+
+/**
+ * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move (a
+ * review stage's turn). `read-only`: read and search inside the workspace, nothing else (a turn
+ * that picks an edge, decides a gate or judges).
+ */
+type TurnAccess = "full" | "no-changes" | "read-only";
+
+/** The turn a permission request belongs to: its kind, and whether it is a review stage's. */
+interface TurnOfRequest {
+  kind: TurnKind;
+  review?: boolean | undefined;
+}
+
+const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
+  "edge",
+  "gate",
+  "judge",
+]);
+const CHANGE_KINDS = new Set(["edit", "delete", "move"]);
+const READ_KINDS = new Set(["read", "search"]);
+/** Matches a request whose every path is inside the workspace (the policy's own `location` test). */
+const INSIDE: PermissionRule = { action: "allow", location: "inside" };
+
+/** Why a turn of this kind does not change files, in one sentence the agent is shown. */
+const WHY = {
+  edge: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools",
+  gate: "a turn that decides whether a gate opens only reads: it does not change files, run commands or use other tools",
+  judge:
+    "a judge's turn only reads: it does not change files, run commands or use other tools",
+} satisfies Record<Exclude<TurnKind, "stage">, string>;
+const REVIEW_WHY =
+  "a review stage's turn does not change files: it reports findings and the implementer makes the changes";
+
+/** The access of a turn: read-only for edge, gate and judge turns, no changes for a review stage's turn. */
+export function turnAccess(turn: TurnOfRequest): TurnAccess {
+  if (READ_ONLY_KINDS.has(turn.kind)) return "read-only";
+  return turn.review === true ? "no-changes" : "full";
+}
+
+/** The deny these rules give a request, or undefined when the policy decides it. */
+function turnDenial(
+  turn: TurnOfRequest,
+  query: PermissionQuery,
+  inside: () => boolean,
+): string | undefined {
+  const access = turnAccess(turn);
+  if (access === "full") return undefined;
+  if (access === "no-changes")
+    return CHANGE_KINDS.has(query.kind) ? REVIEW_WHY : undefined;
+  if (turn.kind === "stage") return undefined;
+  return READ_KINDS.has(query.kind) && inside() ? undefined : WHY[turn.kind];
+}
+
+/**
+ * Decides one permission request of a turn: the turn's own rules first (they only deny), then
+ * `policy`. A read-only turn's read inside the workspace still goes through the policy, so its
+ * deny rules (the runtime's state folder, for one) keep applying.
+ */
+export function decideTurnPermission(
+  policy: PermissionPolicy,
+  query: PermissionQuery,
+  turn: TurnOfRequest,
+): PermissionDecision {
+  const denied = turnDenial(
+    turn,
+    query,
+    () =>
+      evaluatePermission({ default: "deny", rules: [INSIDE] }, query).action ===
+      "allow",
+  );
+  if (denied !== undefined) return { action: "deny", reason: denied };
+  return evaluatePermission(policy, query);
+}

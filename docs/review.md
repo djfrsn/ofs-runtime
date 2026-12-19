@@ -143,6 +143,17 @@ worker must have a role. The runtime then:
 
   `changes_requested` needs at least one finding. `line` is a line of the new version of the
   file. The stage's edges decide what happens next, as for any stage.
+- **Keeps the reviewer from changing files.** A review stage's turn carries `review: true`, and
+  the driver refuses its `edit`, `delete` and `move` requests whatever the permission policy
+  says (no override loosens it); reads, searches and commands stay under the policy, since a
+  reviewer runs the tests ([harness.md](harness.md#the-kind-of-the-turn)). An agent that changes
+  files anyway — by a command, or without asking at all, as the `codex` preset does — is caught
+  after the turn: the change is logged with its patch (`turn.changes_undone`), the worktree is
+  put back as it was before the turn, and the result is rejected like a failed check, using an
+  attempt and telling the reviewer what it changed and that it was undone
+  ([execution.md](execution.md#turns-that-may-not-change-files)). So a review never commits work
+  and is never the author of the next review. A test run that leaves files the repository does
+  not ignore counts as a change too (288).
 
 Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
 `outputSchema` (the result shape is fixed) and cannot be a scope.
@@ -311,7 +322,8 @@ generator one level above the copied suite, or put the script inside the copy an
 
 - The diff is committed changes only. With `x-ofs.defaults.commit: off` and nothing committed,
   the reviewer sees an empty diff and the mechanical tier is the default.
-- The reviewer can read the workspace but is told not to edit it; the permission policy is the
-  factory's, as for any worker.
+- The reviewer can read the workspace and run commands under the factory's permission policy;
+  it cannot keep a change to the workspace (above). Files the repository ignores are not looked
+  at, so a review that writes only those is not caught.
 - The independence levels compare model ids and families. They do not know that two ids are
   the same model under different names.

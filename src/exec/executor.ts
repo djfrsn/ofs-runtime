@@ -121,6 +121,13 @@ import {
 } from "./workspace.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
+  guardAfter,
+  guardBefore,
+  reviewUndoneReason,
+  unlessUndone,
+  type TurnGuardContext,
+} from "./turn-guard.js";
+import {
   checkStageOutputs,
   evidenceStartRefusal,
   planApproval,
@@ -264,6 +271,17 @@ interface TurnAsk {
   };
   /** What cuts the turn: the stage's limits, or the factory's defaults (docs/harness.md). */
   limits: TurnLimits;
+  /** A review stage's turn: it may not change files (docs/review.md). */
+  review?: boolean;
+}
+
+/** A turn's result, its transcript row and events, and what the guard undid (docs/execution.md). */
+interface AskedTurn {
+  result: TurnResult;
+  turn: NewTurn;
+  events: NewEvent[];
+  /** What the agent is told when the turn changed files it may not change; they were undone. */
+  undone: string | undefined;
 }
 
 /** A result or a check a stage rejected: the next attempt is told why, or the task fails. */
@@ -926,7 +944,10 @@ export class Executor {
       // An edge choice belongs to no stage: the factory's default limits apply.
       limits: turnLimits(this.defaults().turn),
     });
-    const parsed = parseEdgeReply(asked.result.text, edges.length);
+    // A turn whose changes were undone is asked again: its choice was made on files that are gone.
+    const parsed = unlessUndone(asked.undone, () =>
+      parseEdgeReply(asked.result.text, edges.length),
+    );
     if (!parsed.ok) {
       const events = [
         ...asked.events,
@@ -1324,6 +1345,7 @@ export class Executor {
         gate: phase.afterGate,
       },
       limits: turnLimits(settings.turn),
+      review: settings.review !== undefined,
     });
     const reject = (reason: string): Commit =>
       this.reject(rs, pos, {
@@ -1334,6 +1356,9 @@ export class Executor {
         events: asked.events,
         turn: asked.turn,
       });
+    // A review that changed files is rejected like a failed check; its changes were undone.
+    if (asked.undone !== undefined)
+      return reject(reviewUndoneReason(asked.undone));
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -1997,7 +2022,9 @@ export class Executor {
       });
       turn = asked.turn;
       events.push(...asked.events);
-      const parsed = parseGateReply(asked.result.text);
+      const parsed = unlessUndone(asked.undone, () =>
+        parseGateReply(asked.result.text),
+      );
       if (!parsed.ok) {
         events.push(
           newEvent(
@@ -2214,10 +2241,7 @@ export class Executor {
   // Turns
   // -------------------------------------------------------------------------
 
-  private async turn(
-    rs: RunState,
-    ask: TurnAsk,
-  ): Promise<{ result: TurnResult; turn: NewTurn; events: NewEvent[] }> {
+  private async turn(rs: RunState, ask: TurnAsk): Promise<AskedTurn> {
     const { kind, worker, sessionKey, prompt, context, meta, limits } = ask;
     const cleanMeta: TurnRequest["meta"] = defined(meta);
     const request: TurnRequest = {
@@ -2231,28 +2255,51 @@ export class Executor {
       limits,
       signal: rs.signal,
     };
+    if (ask.review) request.review = true;
     const earlier = this.store.turns(rs.task.id, sessionKey);
     const replay = replayContext(earlier);
     if (replay !== undefined) request.replayContext = replay;
     if (rs.signal.aborted) throw rs.signal.reason;
+    // A turn that may not change files: its worktrees before it, to compare after it.
+    const guard = this.turnGuard(rs);
+    const guarded = {
+      kind,
+      review: ask.review,
+      sessionKey,
+      attempt: meta.attempt ?? 1,
+      visit: meta.visit,
+    };
+    const trees = await guardBefore(guard, guarded);
     // The only event written before its step ends, in its own transaction: without it a turn of
-    // twenty minutes leaves no trace until it returns. Information only (docs/events.md).
+    // twenty minutes leaves no trace until it returns (docs/events.md).
     const started: PayloadMap["turn.started"] = defined({
       kind,
       sessionKey,
       attempt: meta.attempt ?? 1,
       visit: meta.visit,
+      trees,
     });
     this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
-    const result = await this.driver.runTurn(request);
-    if (rs.signal.aborted) throw rs.signal.reason;
-
-    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
-
+    let result: TurnResult;
+    try {
+      result = await this.driver.runTurn(request);
+    } catch (error) {
+      // A failed turn is put back too, without hiding its error (if that fails, the next turn
+      // puts it back); a crash does nothing on the way out (the next turn does).
+      if (trees && !isSimulatedCrash(error))
+        await guardAfter(guard, guarded, trees, context).catch(() => "");
+      throw error;
+    }
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
         : context;
+    const undone = trees
+      ? await guardAfter(guard, guarded, trees, ctx)
+      : undefined;
+    if (rs.signal.aborted) throw rs.signal.reason;
+
+    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
     const events = sessionEvents(earlier.at(-1), result, {
       sessionKey,
       replayed: replay !== undefined,
@@ -2273,7 +2320,21 @@ export class Executor {
     });
     events.push(newEvent("turn.completed", completed, ctx));
     events.push(...permissionEvents(result, ctx));
-    return { result, turn, events };
+    return { result, turn, events, undone };
+  }
+
+  /** What the guard of a turn that may not change files needs for this task. */
+  private turnGuard(rs: RunState): TurnGuardContext {
+    return {
+      store: this.store,
+      provider: this.workspaces,
+      workspace: {
+        paths: this.store.paths,
+        repositories: this.factory.repositories,
+        taskId: rs.task.id,
+        request: rs.task.request,
+      },
+    };
   }
 
   /** One conversation per task and worker. */

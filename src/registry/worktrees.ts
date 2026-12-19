@@ -28,6 +28,13 @@ import {
   type ManifestEntry,
 } from "./manifest.js";
 import { repoLabel } from "./remote.js";
+import type { TreeChange, TreeSnapshot } from "../exec/turn-guard-types.js";
+import {
+  restoreTrees,
+  snapshotTrees,
+  treeChanges,
+  type GuardedWorktree,
+} from "./turn-guard-git.js";
 
 /** Never run the user's hooks when adding a worktree or committing. */
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
@@ -299,6 +306,34 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       });
     }
     return out;
+  }
+
+  /** The guard of a turn that may not change files (src/registry/turn-guard-git.ts). */
+  snapshot(request: WorkspaceRequest): Promise<TreeSnapshot[]> {
+    return snapshotTrees(this.guarded(request));
+  }
+
+  changes(
+    request: WorkspaceRequest,
+    before: readonly TreeSnapshot[],
+  ): Promise<TreeChange[]> {
+    return treeChanges(this.guarded(request), before);
+  }
+
+  restore(
+    request: WorkspaceRequest,
+    before: readonly TreeSnapshot[],
+  ): Promise<void> {
+    return restoreTrees(this.guarded(request), before);
+  }
+
+  /** The task's worktrees that exist, from what `prepare` returned (as `commit` takes them). */
+  private guarded(request: WorkspaceRequest): GuardedWorktree[] {
+    const dir = taskWorkspacePath(request.paths, request.taskId);
+    const entries = this.prepared.get(dir) ?? readManifest(dir).repos;
+    return entries
+      .map((e) => ({ repository: e.repo, dir: e.dir, path: join(dir, e.dir) }))
+      .filter((w) => existsSync(w.path));
   }
 
   private async worktree(

@@ -1,5 +1,6 @@
 import type { Json, TurnKind } from "../model/types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
+import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { Position } from "./position.js";
 import type {
@@ -47,9 +48,10 @@ export type TaskStatusValue =
 
 /**
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
- * ones of a task's documents in `DocumentPayloadMap`.
+ * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in `TurnGuardPayloadMap`.
  */
-export interface PayloadMap extends HoldPayloadMap, DocumentPayloadMap {
+type ModulePayloads = HoldPayloadMap & DocumentPayloadMap & TurnGuardPayloadMap;
+export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
   "task.created": {
@@ -147,14 +149,15 @@ export interface PayloadMap extends HoldPayloadMap, DocumentPayloadMap {
   /**
    * The one event written before its step ends: appended in its own transaction right before the
    * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
-   * worker, adapter and model are the envelope's, as in `turn.completed`. Information only:
-   * nothing counts it, and a turn that was started and never completed is simply asked again.
+   * worker, adapter and model are the envelope's, as in `turn.completed`. Nothing counts it; a turn
+   * never completed is asked again. `trees`: see `TreeSnapshot` (docs/execution.md).
    */
   "turn.started": {
     kind: TurnKind;
     sessionKey: string;
     attempt: number;
     visit?: number;
+    trees?: TreeSnapshot[];
   };
   "turn.completed": {
     kind: TurnKind;

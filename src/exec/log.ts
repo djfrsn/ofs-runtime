@@ -248,6 +248,10 @@ function describeTurnEvent(
     }
     case "permission.decided":
       return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;
+    case "turn.changes_undone": {
+      const files = e.payload.trees.flatMap((t) => t.files).join(", ");
+      return `changes undone: turn ${e.payload.kind} by ${worker} may not change files (${files || "HEAD moved"}); worktree put back${e.payload.interrupted ? " after the runtime stopped" : ""}`;
+    }
     default:
       return undefined;
   }
@@ -430,18 +434,12 @@ const DESCRIBERS = [
   describeProofEvent,
 ];
 
-function targetText(target: { kind: string; name?: string }): string {
-  return target.name !== undefined
-    ? `${target.kind} ${target.name}`
-    : target.kind;
-}
+const targetText = (t: { kind: string; name?: string }): string =>
+  t.name !== undefined ? `${t.kind} ${t.name}` : t.kind;
 
 function lastLine(text: string): string {
-  const lines = text
-    .trim()
-    .split("\n")
-    .filter((l) => !l.startsWith("```"));
-  return lines[lines.length - 1] ?? "";
+  const lines = text.trim().split("\n");
+  return lines.findLast((l) => !l.startsWith("```")) ?? "";
 }
 
 /** An event read back from its JSON text: the fields `normalizeEvents` rewrites. */

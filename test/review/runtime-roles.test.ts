@@ -63,10 +63,17 @@ describe("the author", () => {
             kind: "stage",
             stage: "review",
             visit: 1,
+            attempt: 1,
             reply: {
               result: { status: "done", outputs: findings },
               files: { "notes.txt": "reviewer was here\n" },
             },
+          },
+          {
+            kind: "stage",
+            stage: "review",
+            visit: 1,
+            reply: { result: { status: "done", outputs: findings } },
           },
           {
             kind: "edge",
@@ -88,9 +95,13 @@ describe("the author", () => {
     });
     expect(run.code, run.err).toBe(0);
     const log = await logOf(home, taskIdFrom(run.out));
+    // The reviewer's edit is undone and its result rejected (285): no review commit.
+    expect(
+      log.filter((e) => e.type === "turn.changes_undone").map((e) => e.stage),
+    ).toEqual(["review"]);
     expect(
       log.filter((e) => e.type === "workspace.committed").map((e) => e.stage),
-    ).toContain("review");
+    ).not.toContain("review");
     expect(
       log
         .filter((e) => e.type === "review.assigned")

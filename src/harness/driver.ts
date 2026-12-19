@@ -34,10 +34,10 @@ import type { HarnessEvent, HarnessEventListener } from "./events.js";
 import {
   canonicalPath,
   defaultPermissionPolicy,
-  evaluatePermission,
   type PermissionPolicy,
   type PermissionQuery,
 } from "./permissions.js";
+import { decideTurnPermission } from "./permissions-turn.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -358,7 +358,7 @@ export class AcpAgentDriver implements AgentDriver {
     };
     if (name !== undefined) query.toolName = name;
     if (command !== undefined) query.command = command;
-    const decision = evaluatePermission(this.policy, query);
+    const decision = decideTurnPermission(this.policy, query, request);
     // Answer with a one-time option only: an "always" answer would let later calls skip the policy.
     const wanted =
       decision.action === "allow"

@@ -304,6 +304,64 @@ feedback the agent would have got next), so `retryTask` can continue from it.
 - An edge is a **kickback** when a human answered a gate of the stage it leaves
   in this visit, and its target was visited before. It is marked on the
   `edge.chosen` event.
+- An `edge` turn only picks an edge: it may read and search the workspace and
+  nothing else, and a change it makes anyway is undone and the edge is asked
+  again (next section).
+
+### Turns that may not change files
+
+An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
+`judge` turn and every turn of a review stage (`x-ofs.review`,
+[review.md](review.md)) may not change the task's files. Two things hold them to it;
+a judge turn only the first, because it runs outside the executor's turns, in an
+empty folder of its own (285).
+
+**The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
+The driver decides each permission request by the turn in flight: an edge, gate
+or judge turn may read and search inside the workspace and nothing else; a review
+stage's turn may not edit, delete or move. An override cannot loosen this. These
+rules only reach an agent that asks; Codex and OpenCode, as configured by the
+built-in presets, do not ask ([harness.md](harness.md#what-each-adapter-asks-about)),
+and the command rules let a reviewer's command write files (`sed -i`, a redirect
+inside the workspace, `git commit`).
+
+**The guard by result** (285). Before such a turn the executor records
+each git worktree of the task (`WorkspaceProvider.snapshot`; the git worktree
+provider has it, a plain folder has nothing to guard): HEAD, the branch, and
+whether the tree has changes. That is one `git status --porcelain=v2 --branch`
+per worktree; only a worktree that already has changes (`commit: off`, or the
+second attempt of a turn) is also written as a git tree object through a
+temporary index, so its exact content, untracked files included, can be compared
+and put back. The record goes into the turn's own `turn.started` (`trees`). After
+the turn (also a turn that failed or was cut) the executor compares: one more
+`git status` for a clean worktree. Ignored files are not looked at: they are not
+what the runtime commits. When the turn changed a worktree or moved its HEAD or
+branch:
+
+1. `turn.changes_undone` is written in a transaction of its own, before
+   anything is undone: who (the envelope's worker, adapter, model and stage, the
+   payload's kind and session key), which files, and the patch from the state
+   before the turn to the state after it as a blob ([events.md](events.md#agent-turns)).
+2. Each worktree is put back: HEAD and the branch where they were, the content
+   and the index as recorded (`git read-tree -u --reset`, then the recorded
+   index), and every untracked file the turn created removed with the folders it
+   leaves empty. Files that were untracked before the turn are in the recorded
+   content and come back as they were. Putting back that does not reach the
+   recorded state is an error of the run (an `error` event; the run stops), and
+   the next turn of the task tries again (below).
+3. A review stage's turn is rejected like a failed check: it uses an attempt and
+   the next attempt is told which files it changed and that they were undone.
+   An edge or gate turn is asked again the way an answer that cannot be read is
+   (`edge.rejected`, `gate.rejected`, bounded by `maxAttempts`; 286).
+
+**A crash between the turn and the putting back** (287). The next turn
+of the task, whatever its kind, first looks at the task's latest `turn.started`:
+when it carries `trees` and no `turn.completed` came after it, the worktrees are
+compared with those trees and put back the same way, with `interrupted: true` on
+the event. A crashed turn's step was never stored, so after a resume the next
+turn is that same turn asked again, and it runs on the tree as it was before the
+crashed one; the next stage's commit never sees the change. A crash after the
+event and before the putting back logs the change a second time.
 
 ### Edges decided by a stage's output
 
@@ -397,7 +455,10 @@ signing, as the checkout's git identity or, when it has none, as
 worktree without changes gets no commit (an agent that committed its own work
 leaves nothing to commit). **Choice:** the commit is made before the step is
 stored; after a crash in between, the stage's checks run again and find nothing
-left to commit, so the commit exists without its event.
+left to commit, so the commit exists without its event. What a turn that may not
+change files changed is undone before the next stage starts ([Turns that may not
+change files](#turns-that-may-not-change-files)), so this commit holds only the
+work of the stage's own turns.
 
 **Proof** ([`proof.md`](proof.md)). A stage with `x-ofs.evidence: collect` is refused at
 `enter` (the task fails) unless the latest `proof.plan.recorded` has a `proof.plan.approved`.
@@ -940,9 +1001,11 @@ only when `prepare` was not called.
 
 ## Fake agent
 
-`new FakeAgent(script, { sessions?, crashOnCalls? })`. A script maps a
+`new FakeAgent(script, { sessions?, crashOnCalls?, policy? })`. A script maps a
 `TurnRequest` to a reply (`result` rendered as the `ofs-result` block, or `raw`
-text, `files` to write or delete in the workspace, `toolCalls`, `usage`,
+text, `files` to write or delete in the workspace, `toolCalls`, `asks` — tool
+calls decided like the real driver decides them, by the turn's kind and then
+`policy` (default: the default policy), and reported with their answer — `usage`,
 `crash`, `delayMs`). `scriptTable(rules)` matches on kind, stage, gate, visit,
 attempt, worker and scope start; `reply.done / needsGate / edge / gate / raw`
 build replies. Replies should depend on the request only, never on call order,

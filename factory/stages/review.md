@@ -8,9 +8,12 @@ two: each round of changes costs a full implementation pass. Read the request se
 sentence and check each one against the diff. A later review of the same task checks the fixes
 and what they touched; it is not a second look at parts you skipped the first time.
 
-The loop has to end. On the first and second review of a task, any real finding is a reason to
-ask for changes. From the third review on, ask for changes only for a finding of high severity
-(wrong results shown to a person, a control weakened, data lost, a broken build) or for a defect
-that an earlier fix introduced; give every other finding in the list with the verdict `approved`,
-so that the person who merges the change sees it and decides. Do not raise a finding that
-contradicts the request's own wording: say that the request is unclear instead.
+What sends a change back, in every review, the first included: a finding of **high** severity
+only. High is what a team would call P0 or P1: wrong results shown to a person, a control
+weakened, a credential leaked, data lost, a broken build, or something the request asks for
+that a person using the change would find missing or wrong. Give every other finding in the
+list, as medium or low, with the verdict `approved`: the person who merges the change sees it
+and decides, and the loop does not fix it. Do not rate a finding high to have it fixed: an
+edge case, a missing test for behaviour that works, a document out of step and a matter of
+style are not high. Do not raise a finding that contradicts the request's own wording: say that
+the request is unclear instead.

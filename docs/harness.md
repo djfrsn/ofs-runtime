@@ -246,8 +246,9 @@ driver sends `session/cancel`, answers further permission requests of that sessi
 
 ## Permission policy
 
-Every `session/request_permission` is answered from one policy, the same for every agent.
-Nothing is shown to a person and nothing waits for one.
+Every `session/request_permission` is answered from one policy, the same for every agent, after
+the rules of the kind of the turn in flight ([below](#the-kind-of-the-turn)). Nothing is shown
+to a person and nothing waits for one.
 
 The policy covers what an **agent** asks to do. The commands the factory itself declares and the
 runtime runs — a stage's `x-ofs.checks`, a gate's `x-ofs.openIf`, a command stage's `x-ofs.run`
@@ -343,6 +344,33 @@ older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, so
 it also refuses, for example, `cat` of the workspace's own `src/answer.ts` by its absolute
 path under `~/.ofs`.
 
+### The kind of the turn
+
+Before the policy, each request is checked against the kind of the turn it belongs to
+(`TurnRequest.kind` and `TurnRequest.review`; `src/harness/permissions-turn.ts`, 283).
+It is decided per request, not per session or per worker: the scope worker's session lasts the
+whole task, and one worker can staff both a scope and a stage.
+
+| Turn | May | Refused, with the reason the agent is shown |
+| --- | --- | --- |
+| `stage` | what the policy allows | nothing more |
+| `stage` of a review stage (`review: true`) | read, search, run commands, under the policy | `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
+| `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
+| `judge` | the same (its workspace is an empty folder) | everything else: "a judge's turn only reads: …" |
+
+These rules only deny, and they are not rules of the policy: **no override can loosen them** —
+neither `x-ofs.permissions` nor the machine config's `permissions`, not with `mode: replace` and
+`default: allow`. A request they let through is decided by the policy as before, so its deny
+rules (the state folder, the human-only commands) still apply to a read-only turn's reads.
+
+A review stage keeps `execute` because a reviewer runs the tests. The command rules then let a
+command write inside the workspace: `sed -i`, `echo … > file`, `git commit`, `git checkout --
+file` are all allowed (a test in `test/harness/permissions-turn.test.ts` says so). They are not
+refused one by one; what such a command changed is caught after the turn by the guard by result
+([execution.md](execution.md#turns-that-may-not-change-files)), which also covers an agent that
+never asks (284).
+
 ### What each adapter asks about
 
 **Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
@@ -395,7 +423,16 @@ not verified.
 run (a free hosted model) it sent no permission request either. Session resume is not verified.
 
 For both, treat the runtime's deny list as not enforced unless you configure the agent itself
-to ask (or to refuse) and see `permission` lines in `ofs log`.
+to ask (or to refuse) and see `permission` lines in `ofs log`. During a turn the driver records
+every request it answers on the tool call, and the executor writes a `permission.decided` for
+each tool call that carries an answer; the only requests answered without a record are those
+outside a turn (history replayed by `session/load`, a request after the turn ended or was
+cancelled), which are refused. So a Codex turn with tool calls and no `permission.decided` is a
+turn whose agent did not ask: the `codex` preset selects
+no `mode` and sends no `sessionMeta`, so Codex runs in its own default mode, and it declares
+`permissionRequests: true`, so `harness/permissions-not-enforced` does not warn about it. The
+rules of the turn's kind do not reach such an agent either; for the turns that may not change
+files, the guard by result does ([execution.md](execution.md#turns-that-may-not-change-files)).
 
 ## Capability checks
 

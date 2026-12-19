@@ -30,17 +30,25 @@ function gitEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-/** Runs `git -C <cwd> <args>`. Never throws for a non-zero exit; throws when git cannot be started. */
+/**
+ * Runs `git -C <cwd> <args>`. Never throws for a non-zero exit; throws when git cannot be started.
+ * `extraEnv` is set after the caller's git variables are removed (a temporary `GIT_INDEX_FILE`).
+ */
 export function git(
   cwd: string,
   args: readonly string[],
   timeoutMs = 60_000,
+  extraEnv: Readonly<Record<string, string>> = {},
 ): Promise<GitResult> {
   return new Promise((done, fail) => {
     execFile(
       "git",
       ["-C", cwd, ...args],
-      { env: gitEnv(), timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 },
+      {
+        env: { ...gitEnv(), ...extraEnv },
+        timeout: timeoutMs,
+        maxBuffer: 16 * 1024 * 1024,
+      },
       (error, stdout, stderr) => {
         if (!error) {
           done({ code: 0, stdout, stderr });

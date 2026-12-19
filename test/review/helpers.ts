@@ -26,6 +26,8 @@ export interface ReviewFactorySpec {
   reviewerRole?: string | null;
   /** Role of the foreman. Default null: none, so the factory mixes roles and `roles/partial` fires. */
   foremanRole?: string | null;
+  /** `x-ofs.defaults` of the factory. Default: none. */
+  defaults?: JsonObject;
 }
 
 /** The `x-role` frontmatter line of a worker: the given role, else the fallback; none for null. */
@@ -50,7 +52,10 @@ export function writeReviewFactory(
     name: "review-test",
     repositories: [{ owner: "example-test", name: "app" }],
     workerDefaults: { model: "test-model" },
-    "x-ofs": { risk: spec.risk ?? { default: "medium" } },
+    "x-ofs": {
+      risk: spec.risk ?? { default: "medium" },
+      defaults: spec.defaults ?? {},
+    },
     blueprint: {
       worker: "foreman",
       start: { to: "implement" },
