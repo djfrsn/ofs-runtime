@@ -455,8 +455,9 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   the control room never show it as a person's answer to that gate. Needed before 0.2.8.
 - **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
   the owner's account opens the pull requests and a GitHub App on the owner's account posts the
-  reviews. Open: the shape of the setting, proposed in 0.2.5. To do, by the owner only: create
-  the App and its key. Needed for the first real run of 0.2.5, not before.
+  reviews. **Decided (2026-12-19):** the shape of the setting as 0.2.5 proposed it, built as
+  decisions 324 to 330. The owner created the App and installed it on this repository and on
+  the scratch repository; no run under it has been made yet.
 
 ### The patches
 
@@ -646,6 +647,28 @@ merged before the child is delivered, the fix of decision 320, the extension mis
 
 #### 0.2.5: the review loop and the validation level
 
+**Being built**, as separate tasks on this repository's own factory. Nothing of it waits for a
+decision. On `main`, untagged: named identities (decisions 324 to 330; deterministic tests only,
+no run against GitHub). To come, in this order: this repository's factory delivers a pull
+request, and its `ship` gate decides against the base from the log (the open half of E6);
+posting the factory's own review under the App identity; the review loop from people; pull
+request artifacts last.
+
+Built beside it, on `main`, because real runs asked for them:
+
+- **An edge decided by a gate's answer** (`x-ofs.when: { gate }`, decisions 321 to 323). A scope
+  worker had ignored a person's answer at a gate in two of three real tasks; this repository's
+  `ship` gate now sends `rework` back in code.
+- **Delegates for gate answers** (`ofs answer --as`, decisions 331 to 334): an agent that
+  answers a gate for a person does it under a name the person declared, and the log says
+  `by: delegate`. Every dogfood gate before this was entered by the foreman agent and logged as
+  a person's.
+- **A pull request in a stack keeps its target branch** (decision 320), found in a real run.
+
+Agreed and next beside it: `ofs resolve` (a person marks a failed task whose work was taken by
+hand; the task stays failed and says so) and a gate at a stage's visit limit in place of a
+failure. The control room's part of `resolve` is being designed separately.
+
 - **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
   request's review state, a fix plan approved at a gate, edges on `validation` and on the review
   state, an update push to the same pull request. Little new runtime code if 0.2.2 to 0.2.4 hold.
@@ -654,7 +677,8 @@ merged before the child is delivered, the fix of decision 320, the extension mis
   the implementer; a factory can declare that each review is also posted on the pull request as
   a GitHub review; and a review can be posted under an identity that is not the user's own
   sign-in, because a factory used by a team acts as a tool of the team and not as one person.
-  The parts below marked "proposed" are not confirmed.
+  The parts below marked "proposed" were confirmed by the owner on 2026-12-19, except pull
+  request artifacts, which stay the part most likely to change.
   - Two modes, as a setting in `x-ofs` on the review stage: the review stays in the task (the
     default, and all that exists today), or each review is posted ("request changes" with one
     comment per finding on its file and line, or an approval). A third mode, posting only the
@@ -673,7 +697,7 @@ merged before the child is delivered, the fix of decision 320, the extension mis
   - The posting is a step the runtime runs, not a script each factory copies: a finding on a
     line that is not in the diff makes GitHub refuse the whole review, so the runtime has to
     place such a finding in the review's body, and that belongs in tested code.
-  - Named GitHub identities (the need is confirmed, this shape is proposed). A step that posts
+  - Named GitHub identities (confirmed, and built: decisions 324 to 330). A step that posts
     a review or opens a pull request names the identity it acts as; the factory holds the name
     only. The machine config says where the token of each name comes from: the user's own `gh`
     sign-in (the default, and all that exists today), an environment variable, a command that
