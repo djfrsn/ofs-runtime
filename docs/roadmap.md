@@ -3,8 +3,9 @@
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
 [issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
-slices below is a proposal. One feature that is not in the issue, a policy that says when no
-person is needed, is proposed as two more patches after the issue's (0.2.9 and 0.2.10).
+slices below is a proposal. Two features that are not in the issue are proposed as four more
+patches after the issue's: follow-ups, a thread a person writes into (0.2.9 and 0.2.10), and a
+policy that says when no person is needed (0.2.11 and 0.2.12).
 
 Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol, not a line,
 because the source was reformatted after that tag (see "In flight").
@@ -428,7 +429,116 @@ items are pulled into the patch; the rest stays in 0.3.
 - Edges decided by output (part 6) narrow, but do not end, the foreman's choice of edges: an edge
   with a sentence as its condition is still the foreman's to pick.
 
-## Proposed 0.2.9 and 0.2.10: a policy that says when no person is needed
+## Proposed 0.2.9 and 0.2.10: follow-ups, a thread a person writes into
+
+This is not part of issue 1. The owner asked for it after reading a proposal for messages between
+agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
+owner wants from that proposal is narrower: to reply to any agent run and steer it, and to be the
+one a stuck agent reaches. Nothing of it is built.
+
+### What it is
+
+- **Every conversation of a task has a thread.** A conversation is one worker's session in one
+  task. Its thread holds the runtime's prompts and the agent's replies, which the log already has,
+  and now a person's messages.
+- **A person writes into the thread.** The message becomes a prompt in that conversation. It is a
+  prompt like any other, so it works the same on every adapter.
+- **Agents do not stop to ask.** The stage prompt tells a worker to decide, to go on, and to name
+  each assumption in its outputs. A worker that cannot go on says so with a result of its own,
+  and the task waits for a person with the agent's words shown. The person answers in the thread.
+  No agent answers for the person, and no foreman turn sits in between: the runtime shows it.
+
+### What happens today
+
+- A person's words reach an agent only as the answer to a gate.
+- A turn that ends with a question and no result is rejected and asked again, at most
+  `x-ofs.maxAttempts` times; then the task fails ([`execution.md`](execution.md), "A leaf stage").
+- A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
+- A completed task takes nothing more. A failed one takes `ofs retry --note` at a terminal, from
+  the step that failed (item D2).
+- The page is read-only. 0.2.8 adds its first write path.
+- All three adapters advertise an extension that puts a message into a running turn. This runtime
+  never calls it, and what it does when no turn is running differs per adapter
+  ([`design/agent-messaging.md`](design/agent-messaging.md), "How a message can reach an agent").
+
+### The two patches
+
+#### 0.2.9: a thread for a task in flight
+
+- **Changes.**
+  - A person's message is an event, `message.sent`: the task, the conversation, the exact words,
+    who, the channel, and whether a terminal was attached. It goes through the human channel, as a
+    gate answer does (`src/runtime/human.ts`), so an agent cannot send one. At a terminal:
+    `ofs say <task> [--to <worker>] "..."`. On the page: a box under the thread, inside the
+    unlocked session of 0.2.8.
+  - **Delivery between turns.** The message is the next prompt of that conversation, or is put in
+    front of the runtime's own next prompt when there is one (check output, review findings).
+  - **Delivery during a turn.** By default the message waits for the turn to end. The runtime
+    then asks one more turn in the same stage visit with the person's words, before it accepts the
+    stage's result. With `--interrupt`, or the button, the runtime cancels the running turn
+    (`session/cancel`, as a cut turn does) and sends the message as the next prompt. An
+    interrupted turn is not a cut and uses up no attempt. The steering extension is not used: it
+    is not part of the protocol and the adapters differ.
+  - **A worker that cannot go on.** A new result, `{ "status": "blocked", "reason": "..." }`. The
+    task waits (a new status beside `waiting_gate`), the inbox shows the reason, and the next
+    message in the thread continues the same conversation. It uses up no attempt. The standard
+    part of every stage prompt (`src/exec/prompts.ts`) says when it may be used: not for a choice
+    the worker can make itself.
+  - **The control room.** A list of runs, in flight and ended, with the ones that wait for a
+    person first; the thread on the task page. The server routes are new; the views belong to the
+    rebuilt page.
+- **Pulled forward.** As 0.2.8: the part of E4 about `$OFS_HOME`, and E5.
+- **Eval.** Tests with the scripted agent: a message between turns is in the next prompt, word for
+  word; a message during a turn causes one more turn before the stage's result is accepted; an
+  interrupt cancels the turn and counts as neither a cut nor an attempt; a `blocked` result makes
+  the task wait and a message continues it; a message from an agent's shell is refused; after a
+  crash a message that was logged and not yet delivered is delivered once. Browser tests of the
+  thread and the list. One real run in which a person steers a running task.
+- **Size.** Large for a patch.
+- **Depends on.** 0.2.8 (the write path and its session); the rebuilt page; O10, O11.
+
+#### 0.2.10: a follow-up to a run that has ended
+
+- **Changes.** A message to a completed or failed task reopens it (`task.reopened`): a new visit
+  of the stage that conversation belongs to, in the same worktree and on the same branch, with
+  the person's words as the prompt. The stage then goes through its checks and the stages after
+  it as on any visit, so a follow-up cannot go around the review or a gate. The conversation is
+  loaded again, or opened new with the earlier turns replayed, as after a restart
+  ([`harness.md`](harness.md)). When 0.2.4 has opened a pull request for the task, the reopened
+  task updates that pull request. A task whose worktree was removed (`ofs clean`) or whose branch
+  is gone is refused with the reason.
+- **What it closes.** D2: a task that failed with good work on its branch can be told what to do,
+  instead of being retried from the failed step.
+- **Eval.** Tests: a follow-up to a completed task runs the checks and the review again; one to a
+  failed task continues from the stage named; a cleaned task is refused. Real runs, because none
+  was ever made: loading an ended conversation on Codex and on OpenCode (loading is verified for
+  Claude Code only).
+- **Size.** Medium to large.
+- **Depends on.** 0.2.9; O12.
+
+### What it does not do, said plainly
+
+- **It does not reach an owner on another device.** The page is loopback-only (item U1). A person
+  at the machine can write; the owner of this repository, who works remotely, still cannot. U1
+  stays open, and this feature is worth much less to that owner until it is closed.
+- **No agent sends a message to another agent,** and the foreman does not answer a worker's
+  question. If questions turn out to be frequent, a foreman turn that tries to answer first is
+  design A of the proposal.
+- **Nothing tells a person who is not looking** that a run waits for them (item U3).
+
+**Why here.** It shares the write path of 0.2.8 and needs the rebuilt page, so it follows 0.2.8
+directly. It comes before the policy below because the owner asked for it first.
+
+**Decisions the owner makes before code:**
+
+- **O10. A message during a turn:** wait for the turn to end, or interrupt it. Proposed: wait by
+  default, with an interrupt on request.
+- **O11. The `blocked` result:** whether a worker may use it, and how often in one visit.
+  Proposed: yes, once per visit; a second one fails the stage as an unusable answer does today.
+- **O12. What a reopened task must pass again.** Proposed: everything from that stage on, checks,
+  review and gates included.
+
+## Proposed 0.2.11 and 0.2.12: a policy that says when no person is needed
 
 This is not part of issue 1. The owner asked for it and agreed to the design below; where it sits
 is a proposal. Nothing of it is built, and none of its figures is measured.
@@ -562,11 +672,11 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   gate, as this repository's, a task can run from the request to the end with no person.
 - **Nothing is predicted at intake.** The decision is made at the gate, from what the task did.
   Telling a person at the start which gates a task is likely to skip is left for later.
-- **The runtime never merges.** See 0.2.10 and decision O8.
+- **The runtime never merges.** See 0.2.12 and decision O8.
 
 ### The two patches
 
-#### 0.2.9: the policy in shadow mode
+#### 0.2.11: the policy in shadow mode
 
 - **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
   `autonomy.assessed` records what the policy would have done. When the gate is answered, the
@@ -587,7 +697,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
   patches then shift.
 
-#### 0.2.10: the policy may keep a gate closed
+#### 0.2.12: the policy may keep a gate closed
 
 - **Changes.** `mode: enforce`. It takes effect only while the policy's record is valid: enough
   labelled samples under the current digest, and misses at or below the threshold. Otherwise the
@@ -607,13 +717,13 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   Then this repository's factory runs with `enforce` on one kind of change, and the record of
   misses is kept in [`dogfood.md`](dogfood.md).
 - **Size.** Medium, and a change to when a person is asked.
-- **Depends on.** 0.2.9 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
+- **Depends on.** 0.2.11 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
   request); O8.
 
-**Why here.** The owner put the work of issue 1 first, so both patches follow it. `enforce`
-cannot come before 0.2.4 in any case. It comes before 0.3 because it removes a wait for a person,
-which is what the patches are for, and because the enforcement items it rests on are the ones
-0.2.3 and 0.2.4 pull forward.
+**Why here.** The owner put the work of issue 1 first, then the follow-ups above, so both
+patches come after those. `enforce` cannot come before 0.2.4 in any case. It comes before 0.3
+because it removes a wait for a person, which is what the patches are for, and because the
+enforcement items it rests on are the ones 0.2.3 and 0.2.4 pull forward.
 
 **Decisions the owner makes before code:**
 
@@ -622,7 +732,7 @@ which is what the patches are for, and because the enforcement items it rests on
   the highest share of misses, the number of votes, the size limit of a diff, and whether the
   outcome of a pull request counts as a label.
 - **O8. What the runtime may do on the forge** when no person was asked: nothing but the
-  description; or turn on auto-merge when the factory opts in. Needed before 0.2.10.
+  description; or turn on auto-merge when the factory opts in. Needed before 0.2.12.
 - **O9. The judge's model.** The scorer's own model on the default adapter, as today; or a role
   mapping for scorers, so that the judge can come from another model family than the author's.
 
@@ -719,5 +829,9 @@ use), D1, C4.
 - **A schedule, replay or budget for `ofs improve`** (decision 150).
 - **Withdrawn releases and a lock file for shared components** (F10). Nothing above needs
   them; worth doing when a factory relies on released shared components in daily use.
+- **Messages between agents:** a mailbox, a tool to ask another worker, a foreman that answers a
+  worker's question. The owner read the proposal
+  ([`design/agent-messaging.md`](design/agent-messaging.md)) and decided against it for now. What
+  is taken from it is the follow-ups above.
 - **More than one stage at a time per task.** Several tasks already run in parallel; nothing
   on the list above needs more.
