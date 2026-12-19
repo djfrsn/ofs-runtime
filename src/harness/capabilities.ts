@@ -5,6 +5,7 @@
  * an adapter's declared capabilities with what the agent's `initialize` reports.
  */
 import type { AgentCapabilities } from "@agentclientprotocol/sdk";
+import { z } from "zod";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -24,21 +25,28 @@ export interface CapabilityCheckOptions {
 
 export type McpTransport = "stdio" | "http" | "sse";
 
+/** The fields of an `mcpServers` entry that select its transport; a field of another form is read as absent. */
+const mcpEntrySchema = z.object({
+  command: z.string().optional().catch(undefined),
+  url: z.string().optional().catch(undefined),
+  "x-ofs": z
+    .object({ transport: z.json().optional() })
+    .optional()
+    .catch(undefined),
+});
+
+/** A hook's `format`, or `?` when it names none. */
+const hookFormatSchema = z.string().catch("?");
+
 /** The transport an OFS `mcpServers` entry selects (`command`: stdio; `url`: http, or sse with `x-ofs.transport: sse`). */
 export function mcpTransport(
   entry: Json | undefined,
 ): McpTransport | undefined {
-  if (typeof entry !== "object" || entry === null || Array.isArray(entry))
-    return undefined;
-  if (typeof entry["command"] === "string") return "stdio";
-  if (typeof entry["url"] === "string") {
-    const ext = entry["x-ofs"];
-    const transport =
-      typeof ext === "object" && ext !== null && !Array.isArray(ext)
-        ? ext["transport"]
-        : undefined;
-    return transport === "sse" ? "sse" : "http";
-  }
+  const parsed = mcpEntrySchema.safeParse(entry);
+  if (!parsed.success) return undefined;
+  if (parsed.data.command !== undefined) return "stdio";
+  if (parsed.data.url !== undefined)
+    return parsed.data["x-ofs"]?.transport === "sse" ? "sse" : "http";
   return undefined;
 }
 
@@ -62,7 +70,7 @@ function diag(
 function isNonEmptyObject(
   value: JsonObject | null | undefined,
 ): value is JsonObject {
-  return typeof value === "object" && value !== null;
+  return value !== null && value !== undefined;
 }
 
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */
@@ -92,9 +100,7 @@ export function checkCapabilities(
     if (worker.hooks.length > 0) {
       const formats = [
         ...new Set(
-          worker.hooks.map((h) =>
-            typeof h["format"] === "string" ? h["format"] : "?",
-          ),
+          worker.hooks.map((h) => hookFormatSchema.parse(h["format"])),
         ),
       ];
       const unsupported = formats.filter((f) => !caps.hooks.includes(f));

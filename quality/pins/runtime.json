@@ -48,12 +48,6 @@
     "src/harness/errors.ts": {
       "type assertion": 1
     },
-    "src/harness/session-setup.ts": {
-      "type assertion": 2
-    },
-    "src/harness/turn.ts": {
-      "type assertion": 3
-    },
     "src/improve/loosen.ts": {
       "type assertion": 11
     },
@@ -342,7 +336,6 @@
       "eslint(complexity)": 1
     },
     "src/harness/capabilities.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
       "eslint(complexity)": 1
     },
     "src/harness/driver.ts": {
@@ -365,15 +358,9 @@
       "eslint(no-new)": 1
     },
     "src/harness/session-setup.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(no-runtime-typeof)": 3
     },
     "src/harness/turn.ts": {
-      "anti-slop(no-runtime-typeof)": 9,
-      "anti-slop(no-unsafe-dictionary-type)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(no-underscore-dangle)": 1
     },
     "src/improve/loosen.ts": {

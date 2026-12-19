@@ -14,16 +14,13 @@ import { mcpTransport } from "./capabilities.js";
 import { HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
 
-function isObject(value: unknown): value is Record<string, unknown> {
+function isObject(value: Json | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Deep merge of plain objects; arrays and scalars of `over` replace those of `base`. */
-function mergeMeta(
-  base: Record<string, unknown>,
-  over: Record<string, unknown>,
-): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...base };
+function mergeMeta(base: JsonObject, over: JsonObject): JsonObject {
+  const out: JsonObject = { ...base };
   for (const [key, value] of Object.entries(over)) {
     const current = out[key];
     out[key] =
@@ -36,8 +33,8 @@ function mergeMeta(
 export function sessionMeta(
   adapter: AdapterConfig,
   worker: EffectiveWorker,
-): Record<string, unknown> | undefined {
-  let meta: Record<string, unknown> = { ...adapter.sessionMeta };
+): JsonObject | undefined {
+  let meta: JsonObject = { ...adapter.sessionMeta };
   if (adapter.systemPrompt === "meta" && worker.prompt.trim()) {
     meta = mergeMeta(meta, { systemPrompt: { append: worker.prompt } });
   }
@@ -65,14 +62,14 @@ export function toAcpMcpServers(servers: JsonObject): McpServer[] {
         name,
         command: String(entry["command"]),
         args,
-        env: stringMap(entry["env"] as Json),
+        env: stringMap(entry["env"]),
       });
     } else if (transport === "http" || transport === "sse") {
       out.push({
         type: transport,
         name,
         url: String(entry["url"]).trim(),
-        headers: stringMap(entry["headers"] as Json),
+        headers: stringMap(entry["headers"]),
       });
     }
   }
@@ -146,9 +143,7 @@ function currentValue(
   option: SessionConfigOption | undefined,
 ): string | undefined {
   if (!option) return undefined;
-  return typeof option.currentValue === "string"
-    ? option.currentValue
-    : String(option.currentValue);
+  return String(option.currentValue);
 }
 
 export interface ConfigureContext {
