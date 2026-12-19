@@ -22,10 +22,11 @@ export default defineConfig({
     // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
     // process several times slower than Linux, and a loaded machine does too, and tests that
     // run git and the built CLI went past 20 s there while passing.
-    testTimeout: 60_000,
+    // On Windows a test that builds a whole fixture went past 60 s once in a run of 7 minutes.
+    testTimeout: process.platform === "win32" ? 180_000 : 60_000,
     // A hook that builds a git repository commit by commit takes over the default 10 s on a
     // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
-    hookTimeout: 60_000,
+    hookTimeout: process.platform === "win32" ? 180_000 : 60_000,
     // The floor of `npm run test:coverage` (docs/quality.md). The page has its own floor in ui/.
     coverage: {
       provider: "v8",
