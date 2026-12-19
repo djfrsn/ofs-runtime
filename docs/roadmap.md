@@ -456,8 +456,17 @@ items are pulled into the patch; the rest stays in 0.3.
     the key belongs to the task: `ofs run --ticket <key>`, the same field of `start_task`, and
     later the item a trigger started the task from (0.2.7). A task without a ticket has no such
     line. The key is checked against a pattern before it is put into an address.
-  - **Approach.** How the change was made and what was decided on the way, from the stage's
-    outputs.
+  - **Approach.** Written for a developer who opens the pull request and has to understand it
+    quickly: a few short points in the order the change is best read (where to start, what
+    calls what), what was decided on the way and why, and what was left out on purpose. Plain
+    sentences, no retelling of the diff file by file. The delivering stage's prompt says this
+    and its output schema limits the length, so an essay is refused and asked again.
+  - **Key functions,** with the approach: the handful of functions, types or files that carry
+    the change, each with its path, its name and one line on what it does and why it matters
+    here. The agent names them; the runtime checks each one (the file is part of the delivered
+    commit and holds that name) and writes it as a link to that file and line at the delivered
+    commit. An entry that does not check out fails the stage's attempt with a message the agent
+    can act on, so the list a reader clicks through is never wrong.
   - **Test plan.** The steps that were taken to validate the change, as a checkbox list, and it
     is the proof: the runtime builds it from its own record and not from what an agent says. One
     line for each check the runtime ran on the delivered commit (the command and its result) and
@@ -470,7 +479,7 @@ items are pulled into the patch; the rest stays in 0.3.
   - **Review, optional and last.** A factory can ask for a closing section with the outcome of
     its own review: the verdict, the number of rounds, what was found and what was fixed. Off by
     default.
-  The agent supplies the text of the summary and the approach as outputs with a schema; the
+  The agent supplies the summary, the approach and the key functions as outputs with a schema; the
   runtime escapes it, so text of an agent cannot close a section or forge a ticked box, and adds
   nothing else an agent wrote. `docs/delivery.md` shows one whole description as an example.
 - **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
@@ -485,7 +494,9 @@ items are pulled into the patch; the rest stays in 0.3.
   delivery calls `gh stack link` with URLs only and no other `gh stack` command. One real run on
   a scratch repository that opens a pull request, and one that opens two and links them. For the
   description: the sections and their order; a ticket line only when the task has a key; a key
-  that does not fit the pattern is refused; a box is ticked only for a passing result in the log
+  that does not fit the pattern is refused; a key function that is not in the delivered commit
+  fails the attempt, and a good one is a link to its line; an approach over the limit is
+  refused; a box is ticked only for a passing result in the log
   on the delivered commit; agent text holding a heading or a ticked box does not become one; the
   review section only when the factory asks for it, and last.
 - **Size.** Large for a patch: the first time the runtime writes to a remote.
