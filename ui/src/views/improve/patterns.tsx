@@ -6,7 +6,7 @@
 import type {
   ImprovePatternView,
   ImproveResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";

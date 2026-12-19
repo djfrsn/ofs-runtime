@@ -4,7 +4,7 @@
  * members of a roll-up, the open proposals on it, and — for a candidate nobody has a proposal
  * open on — the exact command that starts one, with the note that only a person runs it.
  */
-import type { ImprovePatternView } from "../../../../src/ui/web/api-types.ts";
+import type { ImprovePatternView } from "../../../../src/ui/server/api-types.ts";
 import { plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { Button } from "../../kit/button.tsx";

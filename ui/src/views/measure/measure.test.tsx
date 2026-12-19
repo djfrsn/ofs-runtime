@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
-import type { MeasureResponse } from "../../../../src/ui/web/api-types.ts";
+import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { parseRoute } from "../../shell/routes.ts";
 import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";

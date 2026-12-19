@@ -1,15 +1,15 @@
 /**
- * Shared setup of the browser tests of the new page (`ui/`, built into `dist/ui/app`): the same
- * fixture home, server and strict page as the old page's tests, over the new page's folder.
+ * Shared setup of the browser tests of the page (`ui/`, built into `dist/ui/app`): the fixture
+ * home, the server over it and a strict page (`../helpers.ts`).
  */
 import { expect } from "vitest";
 import { setup, type Setup, type Watched } from "../helpers.js";
 
-/** The fixture home served with the new page; `themeFile` is a person's own theme (`--theme`). */
+/** The fixture home served with the page; `themeFile` is a person's own theme (`--theme`). */
 export async function setupApp(
   options: { themeFile?: string } = {},
 ): Promise<Setup> {
-  return setup({ page: "app", ...options });
+  return setup(options);
 }
 
 /** Opens a hash route on a strict page and waits until text of the view is on the page. */

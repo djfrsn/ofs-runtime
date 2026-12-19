@@ -3,7 +3,7 @@
  * what the page shows is moving at all. Beside it, the run slots in use; when no process is alive
  * and tasks are queued or running, a callout says they will not move until `ofs start` runs.
  */
-import type { MachineView } from "../../../../src/ui/web/api-types.ts";
+import type { MachineView } from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { Callout } from "../../kit/alert.tsx";
 import { CommandBox } from "../../kit/command.tsx";

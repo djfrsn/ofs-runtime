@@ -1,10 +1,9 @@
-# The control room's new page (`ui/`)
+# The control room's page (`ui/`)
 
-React 19, Vite and Tailwind 4, with its own gate. It replaces the page under `src/ui/web`:
-`ofs ui` serves it at `/` (the old page stays reachable with `ofs ui --legacy-page` until it is
-deleted). Today it has the shell (header, navigation, routes, event feed,
-theme switcher), the component kit, the **Overview**, and a **kit page** (`#/kit`) that shows
-every component in every state. The other views say "not built yet".
+React 19, Vite and Tailwind 4, with its own gate. `ofs ui` serves it at `/`. It has the shell
+(header, navigation, routes, event feed, theme switcher), the component kit, every view
+(Overview, Tasks, a task, Inbox, Map, Numbers, Measure, Improve), and a **kit page** (`#/kit`)
+that shows every component in every state.
 
 ## Run it
 
@@ -274,7 +273,7 @@ The views' own tokens and the kit's tokens that replace them:
 | `--factory-canvas-height`, `--factory-canvas-height-narrow` | `--ofs-diagram-height`, `--ofs-diagram-height-narrow` |
 | `--factory-text-height` | `--ofs-text-block-height-short` |
 
-## File layout, and building the other views in parallel
+## File layout, and building a view
 
 ```
 src/
@@ -291,8 +290,8 @@ src/
                         services.tsx (useResource, useFeedState), themes.ts (/api/themes),
                         no-eval.ts (zod without compiled parsers; main.tsx imports it first)
   shell/                header.tsx, routes.ts (addresses and navigation), placeholders.tsx
-  views/<view>/         one folder per view: overview/, kit/, and next tasks/, task/, inbox/,
-                        factory/, numbers/, measure/, improve/
+  views/<view>/         one folder per view: overview/, tasks/, task/, inbox/, factory/,
+                        numbers/, measure/, improve/, kit/
   views/shared/         domain pieces more than one view shows (gate card, retry command)
   testing/fakes.ts      a fake server and a fake feed, given through Services (nothing mocked)
 ```
@@ -300,14 +299,13 @@ src/
 To build a view, work in `src/views/<view>/` only. Each view already has its file,
 `<view>-view.tsx`, which `app.tsx` shows for the view's addresses and gives the route (the id and
 the query). Beside it go the view's parts, its tests, and `schema.ts`: the zod schema of the
-view's response, typed as `z.ZodType<TheResponse>` from `../../../../src/ui/web/api-types.ts`, so
+view's response, typed as `z.ZodType<TheResponse>` from `../../../../src/ui/server/api-types.ts`, so
 the compiler says when it drifts from the server. Nothing outside the folder needs to change.
 The kit, the tokens, the themes, `format.ts`, `data/` and `views/shared/` change only by
 agreement: a new component or token is proposed, added once, and shown on the kit page.
 
-`src/ui/web/api-types.ts` belongs to the server; this package imports its types only and never
-changes them. Formatting (`src/format.ts`) copies the words of `src/ui/web/format.ts`, which this
-package cannot import.
+`src/ui/server/api-types.ts` belongs to the server; this package imports its types only and
+never changes them.
 
 ## Data and shell
 
@@ -346,7 +344,7 @@ against the API's types. A view composes them into its own `schema.ts`
 - Every request refuses a path that is not on the page's own server (it must start with one `/`)
   before asking. `src/testing/fakes.ts` has `text(body, headers)` for plain-text answers.
 
-Which events each view should reload on, as the current page did (`src/ui/web/views/`):
+Which events each view reloads on:
 
 | View | Resource | Options |
 | --- | --- | --- |
@@ -354,10 +352,10 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
 | Overview | `/api/overview` | none |
 | Tasks | `/api/tasks` | none |
 | Task | `/api/task/<id>`, and the next page of `/events?after=` | `{ filter: { taskId } }` |
-| Task | a raw event (`/event/<event-id>`), a long text | `useOnDemand()` on the press, as the current page did, or `{ follow: false }` |
+| Task | a raw event (`/event/<event-id>`), a long text | `useOnDemand()` on the press, or `{ follow: false }` |
 | Inbox | `/api/inbox?answered=20` | none |
-| Inbox | a further page of answered gates (`&offset=`) | `{ follow: false }` or `useOnDemand().json`: the current page loaded it once |
-| Map | the blueprint, `/api/factory` and `/api/factory/<id>` | `{ follow: false }`: the current page drew it once and refreshed only the live layer |
+| Inbox | a further page of answered gates (`&offset=`) | `{ follow: false }` or `useOnDemand().json`: loaded once |
+| Map | the blueprint, `/api/factory` and `/api/factory/<id>` | `{ follow: false }`: drawn once; only the live layer follows |
 | Map | `/api/factory/<id>/live`, and the open stage's `/live?stage=` | `{ filter: { factoryId }, debounceMs: 250 }` |
 | Numbers | `/api/numbers?…` | none |
 | Measure | `/api/measure?…` | none: a new score in any factory shows |
@@ -373,7 +371,7 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
 - **The document title.** `useDocumentTitle(title)` (`src/shell/title.tsx`) puts a view's own
   title in place of its name while the view is shown; the count of what needs a person and the
   product's name stay around it. `null`, or no call, keeps the name. Rendered without the page (a
-  view's own test), it does nothing. As on the current page: the task page uses the task's id;
+  view's own test), it does nothing. The task page uses the task's id;
   the Map uses `"<factory name> · map"` once its factory is known.
 - **The address in place** (`src/shell/routes.ts`). `replaceAddress(view, hash)` writes the
   view's query without a history entry and without a `hashchange` (Back leaves the view, the view

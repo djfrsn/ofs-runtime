@@ -6,7 +6,7 @@
 import type {
   MapReviewerCandidateView,
   MapReviewerPlanView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { runsOn } from "./words.ts";
 

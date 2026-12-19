@@ -5,7 +5,7 @@
  * laid out until it is near. A chip changes one attribute of the list, never the rows.
  */
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { plural, timeOfDay } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

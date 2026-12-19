@@ -1,8 +1,8 @@
 /**
- * The inbox of the new page over the fixture home: every open gate with what a person reads
+ * The inbox over the fixture home: every open gate with what a person reads
  * before answering it and the exact commands; the answered gates, newest first, never labelled a
  * person when a script gave them, and paged; the evidence sheet in a sandboxed frame that runs no
- * script; the navigation's number that says what it counts. Ported from `ui.test.ts` ("inbox").
+ * script; the navigation's number that says what it counts.
  */
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

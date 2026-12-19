@@ -72,18 +72,27 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 
 ## The page's package
 
-[`ui/`](../ui) is the control room's new page: React and Tailwind, its own `package.json` and
+[`ui/`](../ui) is the control room's page: React and Tailwind, its own `package.json` and
 lock file, and its own gate (`npm run check` in that folder, or `npm run check:ui` here). It
 started empty, so it has no pins: every rule above applies in full, with the React rules added
 (the rules of hooks, no array index as a key, and no markup written from a string, because
 every text the page shows comes from an event log and is untrusted). Its coverage floor is the
 same. `ui/quality/source-rules.ts` states three rules over the source text: no comment that
-switches a check off, no HTML sink, and an exact count of `SAFETY:` comments.
+switches a check off, no HTML sink, and an exact count of `SAFETY:` comments;
+`ui/src/page-source.test.ts` adds that the page's HTML has no inline style, handler or script
+and that no source loads anything from another origin.
 
-`ofs ui` serves this page. The page it replaces, under `src/ui/web`, is still built and served
-with `ofs ui --legacy-page`; it is covered by the `ui` pins until it is deleted. The browser
-tests of the new page are in `test/browser/app/`, those of the old one in
-`test/browser/ui.test.ts`.
+`ofs ui` serves this page, built into `dist/ui/app`. Its browser tests are in
+`test/browser/app/`. The page it replaced, under `src/ui/web`, has been deleted (decision 233),
+and with it everything the gate held only for that page: its pins (the `ui` total fell from 343
+to 18), the browser override of `.oxlintrc.json`, its Knip entry and its exclusion from the
+coverage floor.
+
+The API's types, `src/ui/server/api-types.ts`, are the contract between the server and the page.
+Most of them are read only by `ui/`, which the root's Knip does not scan, so the file is a Knip
+entry: an exported type is not reported as unused because only the page imports it. Every type
+in it is imported by the server, its tests or the page. The file's `max-lines` pin moved with it
+from `src/ui/web/api-types.ts`, unchanged.
 
 ## Changing the gate
 

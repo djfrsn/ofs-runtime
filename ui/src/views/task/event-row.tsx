@@ -4,7 +4,7 @@
  * it is. The row is the target of that link: it carries the id `e-<event-id>` and can take focus.
  */
 import { memo, useState } from "react";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

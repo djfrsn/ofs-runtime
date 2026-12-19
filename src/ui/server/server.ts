@@ -47,7 +47,7 @@ export interface UiServerOptions {
   home: ReadHome;
   /** Default `DEFAULT_UI_PORT`; 0 picks a free port. */
   port?: number;
-  /** Folder of the built page (`index.html`, scripts, styles). Default: `pageRoot(false)`. */
+  /** Folder of the built page (`index.html`, scripts, styles). Default: `pageRoot()`. */
   webRoot?: string;
   /**
    * The person's own theme (`ofs ui --theme`), served at `/theme.css` and read on every request.
@@ -79,20 +79,14 @@ const TYPES = new Map([
 ]);
 
 /**
- * Paths of the page's own files: lowercase names, no dots but the extension, no `..`. The new
+ * Paths of the page's own files: lowercase names, no dots but the extension, no `..`. The
  * page's build names its files to fit (`ui/vite.config.ts`), and the build checks that it did.
  */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
 
-/**
- * The folder of the built page next to this module: the new page (`dist/ui/app`), or the old one
- * (`dist/ui/web`, `ofs ui --legacy-page`) until it is deleted.
- */
-export function pageRoot(legacy: boolean): string {
-  return resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    legacy ? "../web" : "../app",
-  );
+/** The folder of the built page next to this module: `dist/ui/app`, built from `ui/`. */
+export function pageRoot(): string {
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../app");
 }
 
 /** `/theme.css`: the person's theme file as it is on disk now, or an empty stylesheet. */
@@ -171,7 +165,7 @@ function fail(res: ServerResponse, error: unknown): void {
 export async function startUiServer(
   options: UiServerOptions,
 ): Promise<UiServer> {
-  const webRoot = options.webRoot ?? pageRoot(false);
+  const webRoot = options.webRoot ?? pageRoot();
   const { themeFile } = options;
   const now = options.now ?? options.home.now;
   const offset =

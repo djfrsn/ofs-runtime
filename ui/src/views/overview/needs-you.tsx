@@ -6,7 +6,7 @@
 import type {
   FailedTaskView,
   GateView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { age, plural } from "../../format.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { Panel } from "../../kit/card.tsx";

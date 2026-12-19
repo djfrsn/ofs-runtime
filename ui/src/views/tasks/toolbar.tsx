@@ -3,7 +3,7 @@
  * the list and the board. A search landmark, so a screen reader can jump to it.
  */
 import type { RefObject } from "react";
-import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
+import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
 import { statusLabel, TASK_STATUSES } from "../../format.ts";
 import {
   type FieldOption,

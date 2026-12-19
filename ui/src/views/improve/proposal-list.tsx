@@ -3,7 +3,7 @@
  * `aria-expanded` saying whether it is the one open), the pattern, where the change is, the cost
  * the record states or "not reported", when it was started, and the first line of its summary.
  */
-import type { ImproveProposalRowView } from "../../../../src/ui/web/api-types.ts";
+import type { ImproveProposalRowView } from "../../../../src/ui/server/api-types.ts";
 import { NOT_REPORTED, stamp } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

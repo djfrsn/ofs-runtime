@@ -93,7 +93,7 @@ describe("ofs ui", () => {
   });
 });
 
-describe("ofs ui --theme and --legacy-page", () => {
+describe("ofs ui --theme", () => {
   function scratchDir(): string {
     const dir = mkdtempSync(join(tmpdir(), "ofs-ui-theme-"));
     dirs.push(dir);
@@ -104,7 +104,7 @@ describe("ofs ui --theme and --legacy-page", () => {
     const theme = join(scratchDir(), "mine.css");
     writeFileSync(theme, "/* theme: Mine */\n:root { --ofs-radius-md: 0; }\n");
     const result = await ui(
-      ["--port", "0", "--theme", theme, "--legacy-page"],
+      ["--port", "0", "--theme", theme],
       scratchEnv(),
       async (url) => {
         const port = Number(new URL(url).port);
@@ -116,21 +116,6 @@ describe("ofs ui --theme and --legacy-page", () => {
       },
     );
     expect(result.code).toBe(0);
-  });
-
-  it("serves the old page's folder with --legacy-page and the new page's without", async () => {
-    // Under vitest the folders are next to the server's source: src/ui/web holds the old page's
-    // static/ files; src/ui/app does not exist.
-    const status = async (args: string[]) => {
-      let code = 0;
-      await ui(["--port", "0", ...args], scratchEnv(), async (url) => {
-        code = (await http(Number(new URL(url).port), "/static/app.css"))
-          .status;
-      });
-      return code;
-    };
-    expect(await status(["--legacy-page"])).toBe(200);
-    expect(await status([])).toBe(404);
   });
 
   it("exits 2 with a message naming --theme when the file is missing, a folder or too large", async () => {

@@ -22,7 +22,7 @@ import type {
   TaskDetailView,
   TaskResponse,
   TurnInProgressView,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError, intParam } from "../http.js";
 import type { Route } from "../routes.js";

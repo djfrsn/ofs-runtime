@@ -1,11 +1,11 @@
 /**
  * The timeline's groups: the task's start, then one per `stage.started` (a stage entered twice
- * has two groups), and the scoring after the run (judges' turns and scores). Ported from
- * `src/ui/web/timeline.ts`. Keys follow the order of the groups, so a reload that adds events
+ * has two groups), and the scoring after the run (judges' turns and scores). Keys follow the
+ * order of the groups, so a reload that adds events
  * keeps every group's key, and with it what the reader opened inside it.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { count, lenient, text } from "./payload.ts";
 
 type GroupKind = "task" | "stage" | "scoring";

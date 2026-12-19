@@ -14,15 +14,13 @@ ofs ui                 # http://127.0.0.1:7419/, opened in your browser
 ofs ui --no-open       # print the address only (or set OFS_NO_OPEN=1)
 ofs ui --port 0        # any free port
 ofs ui --theme my.css  # your own theme (see Themes below)
-ofs ui --legacy-page   # the old page, for now
 ```
 
-It serves the page from the installed package: the new page (React, built from [`ui/`](../ui)
-into `dist/ui/app`) at `/`. `npm run build` builds it, installing `ui/`'s own dependencies first
-when they are missing, so a git clone or `npm install github:…` builds it on `npm install`. The
-old page (`dist/ui/web`) is still served with `--legacy-page`; that option is removed together
-with the old page, when the browser tests move to the new one. It needs no network and loads
-nothing from another site. If port 7419 is taken, it stops and says to choose another with
+It serves the page from the installed package: React, built from [`ui/`](../ui) into
+`dist/ui/app`, at `/`. `npm run build` builds it, installing `ui/`'s own dependencies first when
+they are missing, so a git clone or `npm install github:…` builds it on `npm install`. The page
+only reads: every action is a command it shows for you to run (see Security model). It needs no
+network and loads nothing from another site. If port 7419 is taken, it stops and says to choose another with
 `--port`. Ctrl-C stops it.
 
 The page stays live: a new event in any factory shows within about a second, with no reload. The
@@ -78,7 +76,8 @@ text sizes, `--ofs-density` for spacing, the corner radii and border widths. **C
 (`--ofs-card-radius`, `--ofs-button-*`, `--ofs-badge-radius`, …) let one component differ from the
 rest, and each defaults to a semantic token. Every part of every component also carries a stable
 `data-slot` attribute a theme may target. The full list of tokens and slots is in
-[`ui/README.md`](../ui/README.md).
+[`ui/README.md`](../ui/README.md). The kit page, `#/kit`, shows every component in every state
+under the theme chosen, so a theme can be checked in one place.
 
 The file is the person's own, on their own machine, but it is served under the page's own policy
 (see Security model): the browser blocks `@import` and `url()` that point at another origin, so a
@@ -257,10 +256,10 @@ condition in full, and how each gate opens: the drawing is never the only way to
 text a box had to clip is lost. Each entry in the list opens the same stage panel.
 
 The drawing is SVG built element by element — no HTML string anywhere — laid out by the page's own
-code (`src/ui/web/map-layout.ts`, no dependency). The layout is a pure function of the blueprint, so
-the same factory looks the same on every reload; it is tested on its own (`test/ui/map-layout.test.ts`:
-determinism, no two boxes and no two condition labels on each other, a blueprint with forty stages,
-nested scopes and loops). The graph scrolls, and the zoom buttons shrink it, enlarge it or fit it to
+code (`ui/src/views/factory/layout/`, no dependency). The layout is a pure function of the
+blueprint, so the same factory looks the same on every reload; it is tested on its own
+(`ui/src/views/factory/layout/map-layout.test.ts`: determinism, no two boxes and no two condition
+labels on each other, a blueprint with forty stages, nested scopes and loops). The graph scrolls, and the zoom buttons shrink it, enlarge it or fit it to
 the window; it opens fitted.
 
 A factory that does not load or does not validate has **no graph**: its diagnostics stand where the
@@ -389,7 +388,7 @@ one `?run=<run-id>` asks for — as:
   and its mean duration. A configuration that did not run says so with the reason instead of a rate,
   and a cost no adapter reported is **not reported**, never `$0.0000`;
 - a **chart of cost against pass rate**, one point per configuration, drawn by the page's own code
-  as SVG (`src/ui/web/chart-layout.ts`, no library): the pass-rate axis is always the whole of 0 to
+  as SVG (`ui/src/kit/chart-layout.ts`, no library): the pass-rate axis is always the whole of 0 to
   100%, and the cost axis runs from zero to a round number at or above the highest cost. A
   configuration with no reported cost **is not drawn at zero**: it stands under the chart as *cost
   not reported*. The same values are in a table beside it, so the drawing is never the only way to
@@ -570,8 +569,8 @@ The control room is a read-only window for the person at this computer. What it 
   script or style; the only thing it may frame is a document of its own), `X-Content-Type-Options:
   nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`,
   `Cache-Control: no-store`.
-- **Treats all log text as untrusted.** The page writes text only with `textContent` and
-  `createElement`; no HTML sink is used (a lint rule and a test check this). A URL in a log is
+- **Treats all log text as untrusted.** The page writes it as text (React's text nodes); nothing
+  writes markup from a string (`ui/quality/source-rules.ts` checks the source for every HTML sink). A URL in a log is
   plain text: nothing is clickable or loaded. Blobs are served by SHA-256 only (64 lowercase hex
   characters, inside the factory's blob folder) as `text/plain`, in pages.
 - **Keeps the evidence sheet apart.** The sheet is HTML the runtime generates (`src/proof/sheet.ts`,
@@ -650,11 +649,7 @@ clock unless a test passes the fixture's.
 npm run test:browser
 ```
 
-They still drive the **old** page: their server is started with the old page's folder
-(`dist/ui/web`), as `--legacy-page` does. They move to the new page in the step that deletes the
-old one.
-
-Builds, then drives the page in a real browser with Playwright (a pinned dev dependency), from
+Builds, then drives the page (`dist/ui/app`) in a real browser with Playwright (a pinned dev dependency), from
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
 `OFS_UI_BROWSER`: `chrome` (default: the installed Google Chrome; nothing is downloaded),
 `msedge`, or `chromium` (Playwright's own build: run `npx playwright install chromium` first; CI
@@ -666,7 +661,7 @@ two runs at the same time never share one, and no fixed path is in the tests or 
 (decision 197). The base is preferred for carrying no user name, because the fixture's paths are
 in the screenshots.
 
-They check each view's content on the fixture home, that markup in a reply shows as text with no
+The tests are in `test/browser/app/`. They check each view's content on the fixture home, that markup in a reply shows as text with no
 dialog, that **no request leaves the page's origin** (all others are intercepted and fail the
 test), that there is no CSP violation or console error, that an appended event shows within 2 s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
@@ -707,41 +702,33 @@ that a candidate's `ofs improve --pattern` command and an open proposal's
 proposal opens with its changes, the event links into the task timelines, the diff command and the
 bench commands, and a refused one with its reasons; that a record text holding `<script>` is shown
 as text; and that a factory with no signal says so and what to do next.
-axe-core runs on each view in light and dark and must
+axe-core runs on each view under each built-in theme, in light and dark, and must
 find no serious or critical violation; it is injected in a separate browser context that bypasses
 the CSP, so the other tests keep the strict policy.
 
-Each run writes one screenshot per view and colour scheme to `test-output/ui-screenshots/`
-(git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run test:browser` also rewrites the committed set in
-`docs/images/ui/`. The fixture of a run lives in that run's own temporary folder, whose name holds
+Each run writes one screenshot per view, theme and colour scheme to
+`test-output/ui-screenshots/app/<theme>/` (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run
+test:browser` also rewrites the screenshots this document and the README show, in
+`docs/images/ui/`: the Default theme in light, as the window first shows each view. The fixture of a run lives in that run's own temporary folder, whose name holds
 no personal path, so none appears in a screenshot. The inbox shot waits until the evidence sheet's
 frame has rendered, so the sheet is in the picture and not an empty slot.
 
 ## Adding a view
-
-This section is about the old page (`--legacy-page`). A view of the new page is built in
-[`ui/src/views/`](../ui/README.md); its data route is added to the server as in step 1 below.
-
-The old page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web.json` into
-`dist/ui/web/` as native ES modules. Static files (`src/ui/web/static/`) are copied by
-`scripts/copy-ui-assets.mjs`.
 
 1. **Data.** Add a read-only route in `src/ui/server/api/<name>.ts` (a `Route` with a pattern and
    a `handle` that returns JSON, or a promise of it) and list it in `ROUTES` in
    `src/ui/server/routes.ts`. Read
    through `UiContext` (the `ReadHome` and the per-factory numbers index); never import
    `runtime/api.ts`, `runtime/runtime.ts` or `runtime/human.ts`. Put any new number in
-   `src/numbers/` with unit tests. Add the response type to `src/ui/web/api-types.ts`.
-2. **View.** Add `src/ui/web/views/<name>.ts` exporting a `View` (`id`, `nav` with label, href and icon,
-   `match` from `route(/^\/<name>$/)`, `render(ctx, params)`, and `update` if it can change in
-   place), and add it to `VIEWS` in `src/ui/web/views/registry.ts`. The nav shows only registered
-   views, so nothing links to a view that does not exist. A `nav.count` (a function returning a
-   number) puts a badge beside the label, refreshed on every new event.
-3. **Rules.** Build the DOM with `h()` from `dom.ts` (text only; no `innerHTML`, inline style or
-   inline handler: lint fails); SVG goes through `svg()` and `svgText()` from `svg.ts`, which allow
-   no `style`, no `on…` and no `href` attribute. Every status shows its shape and label
-   (`statusBadge`). Every empty state says what to do, with the command (`empty`). Use the accent
-   colour only for what needs a person. Anything drawn is also available as text, as the map's list
-   of stages is.
-4. **Tests.** An HTTP test in `test/ui/` and a browser test in `test/browser/` (content, no
-   outside request, axe in light and dark).
+   `src/numbers/` with unit tests. Add the response type to `src/ui/server/api-types.ts`.
+2. **View.** Build it in `ui/src/views/<name>/`, as [`ui/README.md`](../ui/README.md) describes:
+   the view's file, its parts from the component kit, and a `schema.ts` typed by the response type,
+   so the compiler says when the page and the server drift apart. Add its address and its entry in
+   the navigation to `ui/src/shell/routes.ts`, and show it from `ui/src/app.tsx`.
+3. **Rules.** Every text from the API is untrusted: React writes it as text, and nothing writes
+   markup from a string or loads anything from another origin (`ui/`'s gate fails on either). No
+   inline style sets the look; tokens and `data-slot` names do, so themes reach it. Every status shows its shape and label. Every empty state says what to do,
+   with the command. Use the accent colour only for what needs a person. Anything drawn is also
+   available as text, as the map's list of stages is.
+4. **Tests.** An HTTP test in `test/ui/`, the view's own tests in `ui/`, and a browser test in
+   `test/browser/app/` (content, no outside request, axe under every theme in light and dark).

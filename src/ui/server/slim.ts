@@ -4,7 +4,7 @@
  * output are loaded on demand. Works on any JSON, so events of unknown types pass through.
  */
 import { z } from "zod";
-import type { EventView, TextRefView } from "../web/api-types.js";
+import type { EventView, TextRefView } from "./api-types.js";
 import type { Json, JsonObject } from "../../model/types.js";
 import { isJsonObject } from "./json.js";
 import { jsonNumber, optionalText } from "./lenient.js";

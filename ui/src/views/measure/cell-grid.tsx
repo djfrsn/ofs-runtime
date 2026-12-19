@@ -9,7 +9,7 @@ import type {
   BenchConfigurationView,
   BenchRunView,
   BenchTrialView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { type Column, Table } from "../../kit/table.tsx";
 import { VisuallyHidden } from "../../kit/text.tsx";
 import { OutcomeMark, outcomeKind } from "./marks.tsx";

@@ -1,9 +1,9 @@
 /**
- * Improve on the new page in a real browser: one factory's patterns, candidates first, with the
+ * Improve in a real browser: one factory's patterns, candidates first, with the
  * thresholds and the propose command; the proposals and one opened (its changes, the events
  * behind them, the diff, the bench and the dismiss command) and a refused one; record text with
  * markup shown as text; both commands copied with the keyboard only; a factory with no signal;
- * and the navigation. Ported from "improve" of `../ui.test.ts`.
+ * and the navigation.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MARKUP_SCRIPT } from "../../../src/ui/fixture/make-fixture-home.js";

@@ -7,7 +7,7 @@ import type {
   CostView,
   FactoryCardView,
   TaskStatus,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { costText, plural, statusLabel, TASK_STATUSES } from "../../format.ts";
 import { Card, CardFooter, CardHeader, CardTitle } from "../../kit/card.tsx";
 import { CommandBox } from "../../kit/command.tsx";

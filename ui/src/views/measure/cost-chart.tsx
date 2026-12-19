@@ -5,7 +5,7 @@
  * drawing is never the only way to read them. Each point carries its own name, so no colour has
  * to tell two apart.
  */
-import type { BenchRunView } from "../../../../src/ui/web/api-types.ts";
+import type { BenchRunView } from "../../../../src/ui/server/api-types.ts";
 import type { PointAxes } from "../../kit/chart-layout.ts";
 import { PointChart } from "../../kit/charts.tsx";
 import { type Column, Table } from "../../kit/table.tsx";

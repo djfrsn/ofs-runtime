@@ -7,7 +7,7 @@ import type {
   DiagnosticView,
   FactoryMapResponse,
   MapWorkerView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { CommandBox } from "../../kit/command.tsx";

@@ -12,7 +12,7 @@ import { factoryPaths, taskWorkspaceSpellings } from "../../src/exec/home.js";
 import { rootRunId } from "../../src/exec/ids.js";
 import { newEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
-import type { NumbersResponse } from "../../src/ui/web/api-types.js";
+import type { NumbersResponse } from "../../src/ui/server/api-types.js";
 import {
   json,
   makeFixture,

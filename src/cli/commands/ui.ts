@@ -1,5 +1,5 @@
 /**
- * `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--legacy-page]`: the control room, a
+ * `ofs ui [--port <n>] [--no-open] [--theme <file.css>]`: the control room, a
  * local read-only web page over every registered factory (docs/ui.md).
  *
  * Like `mcp.ts`, this module imports neither `../shared.js` nor `../exit.js` (they reach the
@@ -21,7 +21,6 @@ interface UiOptions {
   port?: string;
   open?: boolean;
   theme?: string;
-  legacyPage?: boolean;
 }
 
 function parsePort(value: string): number {
@@ -69,10 +68,6 @@ export const uiCommand: CliCommand = {
         "--theme <file.css>",
         "your own theme: a CSS file served at /theme.css, read again on every reload (at most 256 KiB)",
       )
-      .option(
-        "--legacy-page",
-        "serve the old page instead of the new one (temporary: removed with the old page)",
-      )
       .action(async (opts: UiOptions) => {
         const env = context.options.env ?? process.env;
         const home = openReadHome({ env });
@@ -82,7 +77,7 @@ export const uiCommand: CliCommand = {
           const server = await startUiServer({
             home,
             port,
-            webRoot: pageRoot(opts.legacyPage === true),
+            webRoot: pageRoot(),
             ...(opts.theme !== undefined && {
               themeFile: checkTheme(opts.theme),
             }),

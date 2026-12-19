@@ -8,7 +8,7 @@ import type {
   AgreementView,
   ScorerRowView,
   ScoreVerdictView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { NOT_REPORTED, pctText, plural, stamp } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { Card, CardHeader, CardTitle } from "../../kit/card.tsx";
@@ -16,7 +16,7 @@ import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { ValidationBadge } from "./marks.tsx";
 
-/** The agreement record's numbers, in the current page's words. */
+/** The agreement record's numbers, in words. */
 export function agreementText(a: AgreementView): string {
   const parts = [
     `Agreement with a person’s labels: ${pctText(a.agreement)} on n=${a.n}`,

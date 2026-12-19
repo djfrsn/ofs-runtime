@@ -39,7 +39,7 @@ import type {
   FactoryRefView,
   MeasureResponse,
   ScorerRowView,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import {
   EMPTY_REPORT,
   readBenchReport,

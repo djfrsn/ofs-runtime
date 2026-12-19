@@ -1,7 +1,7 @@
 /**
- * The new page's event feed: an event appended while a task's page is open shows within 2 s
+ * The page's event feed: an event appended while a task's page is open shows within 2 s
  * without a reload; when the stream stops the header says since when it is not live and that it
- * retries, and it is live again by itself when a server is back. Ported from `ui.test.ts` ("live").
+ * retries, and it is live again by itself when a server is back.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ReadHome } from "../../../src/runtime/read.js";

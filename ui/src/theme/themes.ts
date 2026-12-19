@@ -12,7 +12,7 @@
 import type {
   BuiltInThemeId,
   ThemesResponse,
-} from "../../../src/ui/web/api-types.ts";
+} from "../../../src/ui/server/api-types.ts";
 
 /** A theme the page can show: a built-in one, or `custom`. */
 export type ThemeId = ThemesResponse["default"];

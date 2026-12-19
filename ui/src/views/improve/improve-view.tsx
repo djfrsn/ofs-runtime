@@ -7,7 +7,7 @@
  * `/api/improve`. Every text comes from the event log or a proposal record and is written as text.
  */
 import { useCallback, useEffect, useState } from "react";
-import type { ImproveResponse } from "../../../../src/ui/web/api-types.ts";
+import type { ImproveResponse } from "../../../../src/ui/server/api-types.ts";
 import { type Resource, useResource } from "../../data/services.tsx";
 import type { Route } from "../../shell/routes.ts";
 import { ErrorBox } from "../../kit/alert.tsx";

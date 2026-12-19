@@ -17,7 +17,7 @@ import type {
   OverviewResponse,
   TaskResponse,
   TasksResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   DEFAULT_UI_PORT,
   startUiServer,
@@ -30,7 +30,7 @@ import {
   json,
   makeFixture,
   serve,
-  STATIC_ROOT,
+  PAGE_ROOT,
   type Fixture,
   type Running,
   idOf,
@@ -526,10 +526,10 @@ describe("binding", () => {
     const home = new ReadHome({ env: fixture.env });
     try {
       await expect(
-        startUiServer({ home, port, webRoot: STATIC_ROOT }),
+        startUiServer({ home, port, webRoot: PAGE_ROOT }),
       ).rejects.toThrow(UiPortBusyError);
       await expect(
-        startUiServer({ home, port, webRoot: STATIC_ROOT }),
+        startUiServer({ home, port, webRoot: PAGE_ROOT }),
       ).rejects.toThrow(/--port/);
     } finally {
       home.close();

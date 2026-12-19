@@ -9,7 +9,7 @@
  * which task its command answers, since several cards share a page.
  */
 import type { ReactNode } from "react";
-import type { GateView } from "../../../../src/ui/web/api-types.ts";
+import type { GateView } from "../../../../src/ui/server/api-types.ts";
 import { age } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { Card } from "../../kit/card.tsx";
