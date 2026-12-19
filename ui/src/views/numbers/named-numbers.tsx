@@ -7,7 +7,7 @@
 import type {
   DenialMeasureView,
   NamedMeasureView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { type Column, Table } from "../../kit/table.tsx";
 import { Disclosure, Verbatim } from "../../kit/text.tsx";

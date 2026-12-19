@@ -11,7 +11,7 @@ import type {
   TaskDetailView,
   TaskResponse,
   TurnInProgressView,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, later, replace } from "../dom.js";
 import {
   age,

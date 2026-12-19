@@ -3,7 +3,7 @@
  * shows whether the feed is live, and since when it is not. This is the state of the page's
  * feed, not of the runtime (decision 192). A dropped connection is opened again every few seconds.
  */
-import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import type { LiveAppend } from "../../../src/ui/server/api-types.ts";
 import { liveAppendSchema } from "./schemas.ts";
 
 export type FeedState =

@@ -6,7 +6,7 @@
 import type {
   FactoryProblemView,
   OverviewResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { overviewSchema } from "../../data/schemas.ts";
 import { useResource } from "../../data/services.tsx";
 import { ErrorBox } from "../../kit/alert.tsx";

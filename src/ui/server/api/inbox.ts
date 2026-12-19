@@ -27,7 +27,7 @@ import type {
   InboxCountResponse,
   InboxGateView,
   InboxResponse,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
 import { jsonNumber } from "../lenient.js";

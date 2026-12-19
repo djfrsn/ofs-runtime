@@ -6,7 +6,7 @@
 import type {
   RangeKindView,
   SplitKindView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 export interface Controls {
   readonly range: RangeKindView;

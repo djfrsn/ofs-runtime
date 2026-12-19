@@ -9,7 +9,7 @@ import type {
   GateView,
   OverviewResponse,
   TaskStatus,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, replace, srOnly } from "../dom.js";
 import { age, costText, plural, statusLabel } from "../format.js";
 import { icon, statusIcon } from "../icons.js";

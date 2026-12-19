@@ -5,7 +5,11 @@
  * behind it. Long lists render in pages of rows as they scroll into view.
  */
 import { getJson } from "../api.js";
-import type { TaskRowView, TasksResponse, TaskStatus } from "../api-types.js";
+import type {
+  TaskRowView,
+  TasksResponse,
+  TaskStatus,
+} from "../../server/api-types.js";
 import { h, keepFocus, replace } from "../dom.js";
 import { age, plural, stamp, STATUS_LABEL, statusMeaning } from "../format.js";
 import { icon } from "../icons.js";

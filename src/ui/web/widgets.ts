@@ -1,5 +1,5 @@
 /** Small building blocks shared by the views: status badges, commands with a copy button, empty states, cost. */
-import type { CostView, TaskStatus } from "./api-types.js";
+import type { CostView, TaskStatus } from "../server/api-types.js";
 import { h, type Child } from "./dom.js";
 import { costText, statusLabel, statusMeaning } from "./format.js";
 import { icon, statusIcon } from "./icons.js";

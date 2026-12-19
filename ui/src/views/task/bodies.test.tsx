@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, test } from "vitest";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { fakeServices } from "../../testing/fakes.ts";
 import { EventBody } from "./bodies.tsx";

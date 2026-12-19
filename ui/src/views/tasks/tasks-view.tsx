@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
+import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
 import {

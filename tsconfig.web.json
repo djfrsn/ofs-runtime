@@ -12,10 +12,10 @@
     "forceConsistentCasingInFileNames": true,
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
-    "rootDir": "src/ui/web",
-    "outDir": "dist/ui/web",
+    "rootDir": "src/ui",
+    "outDir": "dist/ui",
     "sourceMap": false,
     "declaration": false
   },
-  "include": ["src/ui/web/**/*.ts"]
+  "include": ["src/ui/web/**/*.ts", "src/ui/server/api-types.ts"]
 }

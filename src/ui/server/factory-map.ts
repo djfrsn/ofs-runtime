@@ -60,7 +60,7 @@ import type {
   MapScopeView,
   MapStageView,
   MapWorkerView,
-} from "../web/api-types.js";
+} from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { noPermissions, permissionsView } from "./map-permissions.js";
 import { readinessOf, renamed } from "./map-readiness.js";

@@ -8,7 +8,7 @@ import type {
   EventView,
   TextRefView,
   TurnInProgressView,
-} from "./api-types.js";
+} from "../server/api-types.js";
 import { h, type Child } from "./dom.js";
 import {
   actor,

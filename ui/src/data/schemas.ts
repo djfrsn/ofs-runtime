@@ -17,7 +17,7 @@ import type {
   MachineView,
   OverviewResponse,
   TaskStatus,
-} from "../../../src/ui/web/api-types.ts";
+} from "../../../src/ui/server/api-types.ts";
 
 const factoryRef = z.object({
   id: z.string(),

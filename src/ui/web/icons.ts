@@ -2,7 +2,7 @@
  * The page's own icons, drawn as SVG elements (no icon font, no image from elsewhere). A status
  * always has a shape as well as a text label, so it never depends on colour alone.
  */
-import type { TaskStatus } from "./api-types.js";
+import type { TaskStatus } from "../server/api-types.js";
 
 const NS = "http://www.w3.org/2000/svg";
 

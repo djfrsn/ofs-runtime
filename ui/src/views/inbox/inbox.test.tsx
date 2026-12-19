@@ -11,7 +11,7 @@ import type {
   InboxGateView,
   InboxResponse,
   OverviewResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { stamp } from "../../format.ts";
 import { parseRoute } from "../../shell/routes.ts";

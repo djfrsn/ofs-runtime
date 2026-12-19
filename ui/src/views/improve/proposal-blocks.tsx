@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import type {
   ImproveChangeView,
   ImproveProposalResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { CommandBox } from "../../kit/command.tsx";
 import { DiffText } from "../../kit/diff.tsx";

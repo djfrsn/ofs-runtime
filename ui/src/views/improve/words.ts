@@ -6,7 +6,7 @@
 import type {
   ImproveProposalRowView,
   ImproveResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 
 /** What was left out of the report, in words; null when nothing was. */

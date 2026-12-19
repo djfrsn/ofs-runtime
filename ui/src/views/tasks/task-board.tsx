@@ -2,7 +2,7 @@
  * The task list as a board: a column per stage, in the order the server lists the stages, then
  * the tasks not started yet. A column shows its first 40 cards and links to the rest in the list.
  */
-import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
+import type { TaskRowView } from "../../../../src/ui/server/api-types.ts";
 import { ageOrDash, plural } from "../../format.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

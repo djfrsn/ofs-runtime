@@ -8,7 +8,7 @@ import { type ReactNode, useState } from "react";
 import type {
   RepositoryView,
   TaskDetailView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import {
   age,
   costText,

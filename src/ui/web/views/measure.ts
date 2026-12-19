@@ -20,7 +20,7 @@ import type {
   MeasureResponse,
   ScorerRowView,
   ScoreVerdictView,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { chartLayout } from "../chart-layout.js";
 import { h, keepFocus, replace, type Child } from "../dom.js";
 import { duration, plural, stamp } from "../format.js";

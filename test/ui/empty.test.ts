@@ -23,7 +23,7 @@ import type {
   MeasureResponse,
   OverviewResponse,
   TasksResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import { json, STATIC_ROOT } from "./helpers.js";
 
 const dirs: string[] = [];

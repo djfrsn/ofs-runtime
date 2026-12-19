@@ -7,7 +7,7 @@ import { z } from "zod";
 import type {
   TaskRowView,
   TasksResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import {
   costSchema,
   factoryRefSchema,

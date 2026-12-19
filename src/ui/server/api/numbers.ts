@@ -24,7 +24,7 @@ import {
   type SplitKind,
   type TaskNumbers,
 } from "../../../numbers/index.js";
-import type { NumbersResponse } from "../../web/api-types.js";
+import type { NumbersResponse } from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";

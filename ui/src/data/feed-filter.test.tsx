@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import type { LiveAppend } from "../../../src/ui/server/api-types.ts";
 import { type FakeFeedSource, fakeServices, json } from "../testing/fakes.ts";
 import { feedMatcher } from "./feed.ts";
 import { inboxCountSchema } from "./schemas.ts";

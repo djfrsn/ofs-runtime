@@ -4,7 +4,7 @@
  * what it counts (in its tooltip and in text a screen reader reads), so no number stands alone.
  */
 import type { ReactNode } from "react";
-import type { TaskStatus } from "../../../src/ui/web/api-types.ts";
+import type { TaskStatus } from "../../../src/ui/server/api-types.ts";
 import { statusLabel, statusMeaning } from "../format.ts";
 import { cx } from "./cx.ts";
 import { Icon, type IconName, StatusIcon } from "./icons.tsx";

@@ -4,7 +4,7 @@
  * records through `/api/measure`; the page computes no number of its own. It follows the event
  * feed: a new event reloads it, and what the reader had open stays where it was.
  */
-import type { MeasureResponse } from "../../../../src/ui/web/api-types.ts";
+import type { MeasureResponse } from "../../../../src/ui/server/api-types.ts";
 import { type Resource, useResource } from "../../data/services.tsx";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { CountBadge } from "../../kit/badge.tsx";

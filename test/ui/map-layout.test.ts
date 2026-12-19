@@ -9,7 +9,7 @@ import type {
   MapEdgeView,
   MapScopeView,
   MapStageView,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   clip,
   layoutBlueprint,

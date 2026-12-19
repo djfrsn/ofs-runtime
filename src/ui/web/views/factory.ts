@@ -22,7 +22,7 @@ import type {
   MapReviewerPlanView,
   MapStageView,
   MapVisitView,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, replace, type Child } from "../dom.js";
 import { age, plural, stamp } from "../format.js";
 import { icon } from "../icons.js";

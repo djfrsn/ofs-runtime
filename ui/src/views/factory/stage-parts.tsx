@@ -4,7 +4,7 @@
  * and timeouts, and its gates with how each one opens and the answers it permits.
  */
 import type { ReactNode } from "react";
-import type { MapStageView } from "../../../../src/ui/web/api-types.ts";
+import type { MapStageView } from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { type KeyValue, KeyValueList } from "../../kit/key-value.tsx";

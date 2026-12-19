@@ -12,7 +12,7 @@ import { useState } from "react";
 import type {
   AnsweredGateView,
   InboxResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { type Resource, useOnDemand } from "../../data/services.tsx";
 import { actor, age, plural } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";

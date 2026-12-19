@@ -4,7 +4,7 @@
  * field never hides the rest of the event. Every value read here is still untrusted text.
  */
 import { z } from "zod";
-import type { TextRefView } from "../../../../src/ui/web/api-types.ts";
+import type { TextRefView } from "../../../../src/ui/server/api-types.ts";
 
 /** A text, or `undefined` when it is missing or not a string. */
 export const text = z.string().optional().catch(undefined);

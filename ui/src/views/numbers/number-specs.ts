@@ -8,7 +8,7 @@ import type {
   InterventionView,
   MeasureView,
   NumbersGroupView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural, turnsWithNoCost } from "../../format.ts";
 import {
   costValue,

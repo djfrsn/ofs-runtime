@@ -10,7 +10,7 @@
  * A configuration with no reported cost is not a point at all: `costAgainstPassRate`
  * (`src/numbers/measure.ts`) leaves it out, and the view lists it under the chart.
  */
-import type { BenchChartPointView } from "./api-types.js";
+import type { BenchChartPointView } from "../server/api-types.js";
 
 export interface PlacedPoint extends BenchChartPointView {
   /** Centre of the mark, in viewBox units. */

@@ -5,7 +5,7 @@
  * keeps every group's key, and with it what the reader opened inside it.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { count, lenient, text } from "./payload.ts";
 
 type GroupKind = "task" | "stage" | "scoring";

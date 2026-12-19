@@ -7,7 +7,7 @@
 import type {
   MapBlueprintView,
   MapEdgeView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { cx } from "../../kit/cx.ts";
 import { Disclosure } from "../../kit/text.tsx";

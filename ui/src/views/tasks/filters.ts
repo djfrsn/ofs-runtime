@@ -3,7 +3,7 @@
  * does: `factory`, `status`, `stage`, `q`, `ids` (comma-separated), `view=board` and
  * `sort=finished`. Pure, so the rules are tested on their own.
  */
-import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
+import type { TaskRowView } from "../../../../src/ui/server/api-types.ts";
 
 /** How the list is ordered: newest created first, or newest finished first. */
 export type Sort = "created" | "finished";

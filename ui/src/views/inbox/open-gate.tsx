@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import type {
   CommitView,
   InboxGateView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural, shaPrefix, stamp } from "../../format.ts";
 import {
   Disclosure,

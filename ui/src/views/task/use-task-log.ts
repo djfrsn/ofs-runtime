@@ -7,7 +7,7 @@
  * closes.
  */
 import { useEffect, useState } from "react";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { eventsPageSchema } from "./schema.ts";
 

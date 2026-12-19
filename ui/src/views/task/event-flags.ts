@@ -4,7 +4,7 @@
  * said in the event's own words; the rail's colour only repeats it.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { lenient, text, yes } from "./payload.ts";
 
 export type EventFlag = "bad" | "kickback" | "gate";

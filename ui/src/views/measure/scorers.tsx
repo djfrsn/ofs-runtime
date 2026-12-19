@@ -8,7 +8,7 @@ import type {
   AgreementView,
   ScorerRowView,
   ScoreVerdictView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { NOT_REPORTED, pctText, plural, stamp } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { Card, CardHeader, CardTitle } from "../../kit/card.tsx";

@@ -8,7 +8,7 @@ import type {
   MapEdgeView,
   MapScopeView,
   MapStageView,
-} from "../../../../../src/ui/web/api-types.ts";
+} from "../../../../../src/ui/server/api-types.ts";
 
 function stage(
   name: string,

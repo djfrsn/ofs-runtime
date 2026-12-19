@@ -10,7 +10,7 @@
  * diagram say all of it.
  */
 import type { KeyboardEvent } from "react";
-import type { MapStageView } from "../../../../src/ui/web/api-types.ts";
+import type { MapStageView } from "../../../../src/ui/server/api-types.ts";
 import { cx } from "../../kit/cx.ts";
 import { DrawnText, MapEdges, StageCount, Terminal } from "./map-marks.tsx";
 import {

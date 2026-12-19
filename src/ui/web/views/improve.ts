@@ -16,7 +16,7 @@ import type {
   ImproveProposalResponse,
   ImproveProposalRowView,
   ImproveResponse,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, replace, type Child } from "../dom.js";
 import { plural, stamp } from "../format.js";
 import { icon } from "../icons.js";

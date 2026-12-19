@@ -16,7 +16,7 @@ import type {
   InboxCountResponse,
   InboxGateView,
   InboxResponse,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, replace, sandboxedFrame } from "../dom.js";
 import { actor, age, plural, shortSha, stamp } from "../format.js";
 import { icon, statusIcon } from "../icons.js";

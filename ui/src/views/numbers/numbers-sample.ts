@@ -6,7 +6,7 @@ import type {
   MeasureView,
   NumbersGroupView,
   NumbersResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 const COMPLETED = ["t-7ser7n", "t-e6apgq", "t-rznhuw", "t-wrk3mc", "t-xdjm52"];
 

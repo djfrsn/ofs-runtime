@@ -5,7 +5,7 @@
 import type {
   MeasureView,
   NumbersResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { money, msText, NOT_REPORTED, pctText } from "../../format.ts";
 
 export const countText = (m: MeasureView): string =>

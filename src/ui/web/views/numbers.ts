@@ -16,7 +16,7 @@ import type {
   NumbersResponse,
   RangeKindView,
   SplitKindView,
-} from "../api-types.js";
+} from "../../server/api-types.js";
 import { h, keepFocus, replace, type Child } from "../dom.js";
 import { duration, money, plural, turnsWithNoCost } from "../format.js";
 import { route, type View, type ViewContext } from "../view.js";

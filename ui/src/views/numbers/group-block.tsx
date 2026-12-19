@@ -8,7 +8,7 @@ import type {
   NumbersGroupView,
   NumbersResponse,
   SplitKindView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { StatGrid, StatTile } from "../../kit/stat-tile.tsx";
 import { type Column, Table } from "../../kit/table.tsx";

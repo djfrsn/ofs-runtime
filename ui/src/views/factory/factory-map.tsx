@@ -5,7 +5,7 @@
  * keyboard when a stage opens or closes, never when new data arrives.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FactoryMapResponse } from "../../../../src/ui/web/api-types.ts";
+import type { FactoryMapResponse } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { replaceAddress, type Route } from "../../shell/routes.ts";
 import { BlueprintSection } from "./blueprint-section.tsx";

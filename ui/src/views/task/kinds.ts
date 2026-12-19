@@ -4,7 +4,7 @@
  * shown as stored, never dropped.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import type { IconName } from "../../kit/icons.tsx";
 
 /** The event schema version this page reads. */

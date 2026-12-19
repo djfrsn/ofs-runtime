@@ -4,7 +4,7 @@
  * empty range is no dead end: it says how many tasks finished in this scope in all, and offers
  * the next wider range that has something. No number is shown, so no zero stands for "none".
  */
-import type { NumbersResponse } from "../../../../src/ui/web/api-types.ts";
+import type { NumbersResponse } from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { EmptyState } from "../../kit/empty-state.tsx";
 import { numbersHref } from "./controls.ts";

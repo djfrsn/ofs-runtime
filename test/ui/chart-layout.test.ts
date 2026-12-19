@@ -4,7 +4,7 @@
  * and a run whose costs are all zero (or has one point only) still lays out.
  */
 import { describe, expect, it } from "vitest";
-import type { BenchChartPointView } from "../../src/ui/web/api-types.js";
+import type { BenchChartPointView } from "../../src/ui/server/api-types.js";
 import { chartLayout, niceCeiling } from "../../src/ui/web/chart-layout.js";
 
 const point = (

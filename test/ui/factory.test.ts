@@ -25,7 +25,7 @@ import type {
   FactoryLiveResponse,
   FactoryMapResponse,
   MapStageView,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   http,
   json,

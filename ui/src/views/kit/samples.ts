@@ -6,7 +6,7 @@ import type {
   CostView,
   FactoryCardView,
   GateView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 export const SAMPLE_NOW = "2026-03-08T12:00:00.000Z";
 

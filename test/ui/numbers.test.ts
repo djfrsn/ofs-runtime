@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isPersonAction, NUMBER_DEFINITIONS } from "../../src/numbers/index.js";
-import type { NumbersResponse } from "../../src/ui/web/api-types.js";
+import type { NumbersResponse } from "../../src/ui/server/api-types.js";
 import { actor } from "../../src/ui/web/format.js";
 import {
   http,

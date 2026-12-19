@@ -8,7 +8,7 @@ import type {
   MapEdgeView,
   MapScopeView,
   MapStageView,
-} from "../../../../../src/ui/web/api-types.ts";
+} from "../../../../../src/ui/server/api-types.ts";
 import { clamp, METRICS, round, type SubLayout } from "./geometry.ts";
 import { place } from "./place.ts";
 import type { ScopeEdge, ScopeNode } from "./ranks.ts";

@@ -9,7 +9,7 @@
  * The blueprint is drawn once; only the live layer follows this factory's events.
  */
 import { useState } from "react";
-import type { FactoryMapResponse } from "../../../../src/ui/web/api-types.ts";
+import type { FactoryMapResponse } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";

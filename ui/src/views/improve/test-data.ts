@@ -7,7 +7,7 @@ import type {
   ImprovePatternView,
   ImproveProposalResponse,
   ImproveResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 export const MARKUP = "<script>alert(1)</script>";
 

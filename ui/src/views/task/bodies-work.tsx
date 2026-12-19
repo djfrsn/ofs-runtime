@@ -5,7 +5,7 @@
  * "cost not reported", never $0.00.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import {
   Aside,
   type BodyProps,

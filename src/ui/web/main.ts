@@ -4,7 +4,7 @@
  * `#/task/<id>/e-<event-id>`.
  */
 import { getJson } from "./api.js";
-import type { InboxCountResponse } from "./api-types.js";
+import type { InboxCountResponse } from "../server/api-types.js";
 import { h, replace, srOnly } from "./dom.js";
 import { clock } from "./format.js";
 import { icon, mark } from "./icons.js";

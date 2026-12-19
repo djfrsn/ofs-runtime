@@ -22,7 +22,7 @@ import type {
   MapBlueprintView,
   MapScopeView,
   MapStageView,
-} from "../../../../../src/ui/web/api-types.ts";
+} from "../../../../../src/ui/server/api-types.ts";
 import {
   extent,
   type GraphLayout,

@@ -17,7 +17,7 @@ import type {
   OverviewResponse,
   TaskResponse,
   TasksResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   DEFAULT_UI_PORT,
   startUiServer,

@@ -3,7 +3,7 @@
  * The words are those of the current page (`src/ui/web/format.ts`), which this package cannot
  * import: it compiles on its own. Views use these and keep no copy of their own.
  */
-import type { CostView, TaskStatus } from "../../src/ui/web/api-types.ts";
+import type { CostView, TaskStatus } from "../../src/ui/server/api-types.ts";
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;

@@ -22,7 +22,7 @@ import {
   THEME_MAX_BYTES,
   themeLabel,
 } from "../../src/ui/server/theme.js";
-import type { ThemesResponse } from "../../src/ui/web/api-types.js";
+import type { ThemesResponse } from "../../src/ui/server/api-types.js";
 import {
   http,
   json,

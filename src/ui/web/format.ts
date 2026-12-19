@@ -1,5 +1,5 @@
 /** Formatting numbers, money, times and statuses for display. Missing is never shown as zero. */
-import type { CostView, TaskStatus } from "./api-types.js";
+import type { CostView, TaskStatus } from "../server/api-types.js";
 
 export function money(usd: number): string {
   if (usd === 0) return "$0.00";

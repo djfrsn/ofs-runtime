@@ -27,7 +27,7 @@ import type {
   MapEdgeView,
   MapScopeView,
   MapStageView,
-} from "./api-types.js";
+} from "../server/api-types.js";
 
 export interface Rect {
   x: number;

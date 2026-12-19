@@ -3,7 +3,7 @@
  * messages; the shell shows whether the page is live, and since when it is not. A dropped
  * connection is retried every few seconds.
  */
-import type { LiveAppend } from "./api-types.js";
+import type { LiveAppend } from "../server/api-types.js";
 
 export type LiveState = { live: true } | { live: false; since: Date };
 
