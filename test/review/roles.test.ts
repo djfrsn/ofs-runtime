@@ -151,7 +151,9 @@ describe("roles in the factory, models per machine", () => {
       ).reasoningLevel,
     ).toBe("low");
   });
+});
 
+describe("roles in the factory, models per machine", () => {
   it("reports a role this machine does not map, naming the role, the worker and the config key", () => {
     const f = factory([
       worker("foreman"),
@@ -404,7 +406,9 @@ describe("the most independent reviewer available", () => {
       independence: "different-family",
     });
   });
+});
 
+describe("the most independent reviewer available", () => {
   it("high risk uses the escalation model, and says so when there is none", () => {
     const high = chooseReviewer(
       reviewerCandidates(

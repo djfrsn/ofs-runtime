@@ -158,7 +158,9 @@ describe("review stages on three machine configurations", () => {
       ]);
     });
   }
+});
 
+describe("review stages on three machine configurations", () => {
   it("a review stage always gets a new session, even when it says session: worker, and on every visit", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY, {
       reviewXofs: { review: true, session: "worker" },
@@ -367,7 +369,9 @@ describe("risk tiers", () => {
     });
     expect(run.out).toContain("no escalation model set");
   });
+});
 
+describe("risk tiers", () => {
   it("refuses a --risk that is not a tier", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
     const run = await cli(["run", "x", "--risk", "critical"], {

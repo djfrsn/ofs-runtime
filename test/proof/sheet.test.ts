@@ -61,8 +61,9 @@ interface Hostile {
   request?: string;
 }
 
-function events(h: Hostile = {}, extra: LooseEvent[] = []): LooseEvent[] {
-  const plan: ProofPlan = {
+/** The sample plan: one criterion per proof type, one without a proof. */
+function samplePlan(h: Hostile): ProofPlan {
+  return {
     criteria: [
       {
         id: "c1",
@@ -115,34 +116,10 @@ function events(h: Hostile = {}, extra: LooseEvent[] = []): LooseEvent[] {
       },
     ],
   };
-  const digest = D("9");
-  const ev = (
-    criterion: string,
-    type: ProofEvidenceCollectedPayload["type"],
-    status: ProofEvidenceCollectedPayload["status"],
-    reason: string,
-    more: Partial<ProofEvidenceCollectedPayload> = {},
-  ) => ({
-    type: "proof.evidence.collected",
-    stage: "implement",
-    taskId: "t-sample",
-    payload: {
-      visit: 1,
-      attempt: 2,
-      planDigest: digest,
-      criterion,
-      text: plan.criteria.find((c) => c.id === criterion)?.text ?? "",
-      type,
-      status,
-      reason,
-      repository: type === null || type === "human" ? null : "example-org/app",
-      baseCommit: type === null || type === "human" ? null : BASE,
-      headCommit: type === null || type === "human" ? null : HEAD,
-      runs: [],
-      files: [],
-      ...more,
-    } satisfies ProofEvidenceCollectedPayload,
-  });
+}
+
+/** The task, its plan, the plan's approval and the evidence the agent reported itself. */
+function planEvents(h: Hostile, plan: ProofPlan, digest: string): LooseEvent[] {
   return [
     {
       type: "task.created",
@@ -193,6 +170,73 @@ function events(h: Hostile = {}, extra: LooseEvent[] = []): LooseEvent[] {
         digest: D("8"),
       },
     },
+  ];
+}
+
+/** After the evidence: a tamper flag, the end of the stage and of the task. */
+function closingEvents(): LooseEvent[] {
+  return [
+    {
+      type: "proof.tamper.flagged",
+      stage: "implement",
+      taskId: "t-sample",
+      payload: {
+        visit: 1,
+        attempt: 2,
+        criterion: "c1",
+        repository: "example-org/app",
+        file: "tests/old.test.sh",
+        change: "modified",
+        baseCommit: BASE,
+        headCommit: HEAD,
+      },
+    },
+    {
+      type: "stage.ended",
+      stage: "implement",
+      taskId: "t-sample",
+      payload: { visit: 1, headCommit: HEAD },
+    },
+    {
+      type: "step.committed",
+      taskId: "t-sample",
+      payload: { step: "task.completed", status: "completed", position: {} },
+    },
+  ];
+}
+
+function events(h: Hostile = {}, extra: LooseEvent[] = []): LooseEvent[] {
+  const plan = samplePlan(h);
+  const digest = D("9");
+  const ev = (
+    criterion: string,
+    type: ProofEvidenceCollectedPayload["type"],
+    status: ProofEvidenceCollectedPayload["status"],
+    reason: string,
+    more: Partial<ProofEvidenceCollectedPayload> = {},
+  ) => ({
+    type: "proof.evidence.collected",
+    stage: "implement",
+    taskId: "t-sample",
+    payload: {
+      visit: 1,
+      attempt: 2,
+      planDigest: digest,
+      criterion,
+      text: plan.criteria.find((c) => c.id === criterion)?.text ?? "",
+      type,
+      status,
+      reason,
+      repository: type === null || type === "human" ? null : "example-org/app",
+      baseCommit: type === null || type === "human" ? null : BASE,
+      headCommit: type === null || type === "human" ? null : HEAD,
+      runs: [],
+      files: [],
+      ...more,
+    } satisfies ProofEvidenceCollectedPayload,
+  });
+  return [
+    ...planEvents(h, plan, digest),
     // An earlier attempt: replaced by attempt 2.
     {
       ...ev("c7", "command", "failed", "old failure"),
@@ -288,32 +332,7 @@ function events(h: Hostile = {}, extra: LooseEvent[] = []): LooseEvent[] {
       "`npm run lint` exited with code 2 on the head commit",
       { runs: [run("head", "npm run lint", 2, D("2"))] },
     ),
-    {
-      type: "proof.tamper.flagged",
-      stage: "implement",
-      taskId: "t-sample",
-      payload: {
-        visit: 1,
-        attempt: 2,
-        criterion: "c1",
-        repository: "example-org/app",
-        file: "tests/old.test.sh",
-        change: "modified",
-        baseCommit: BASE,
-        headCommit: HEAD,
-      },
-    },
-    {
-      type: "stage.ended",
-      stage: "implement",
-      taskId: "t-sample",
-      payload: { visit: 1, headCommit: HEAD },
-    },
-    {
-      type: "step.committed",
-      taskId: "t-sample",
-      payload: { step: "task.completed", status: "completed", position: {} },
-    },
+    ...closingEvents(),
     ...extra,
   ];
 }
@@ -452,7 +471,9 @@ describe("the evidence sheet", () => {
     expect(html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
     expect(html).toContain("&amp; more");
   });
+});
 
+describe("the evidence sheet", () => {
   it("shows the review policy events when present, and says when there is no reviewer", () => {
     const withReview = renderSheet(events({}, REVIEW), { readBlob });
     expect(withReview).toContain("Risk tier: <strong>medium</strong>");
