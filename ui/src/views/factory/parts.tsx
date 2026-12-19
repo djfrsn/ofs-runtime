@@ -1,13 +1,13 @@
 /**
  * Small parts the map's panels share: a panel beside the diagram with its heading and count, a
- * sub-heading inside the stage panel, a block of text that the keyboard can reach and scroll, and
- * one task in a list (its status, its id as a link, its request and a note).
+ * part of the stage panel under its small heading, a block of text that the keyboard can reach
+ * and scroll, and one task in a list (its status, its id as a link, its request and a note).
  */
 import type { ReactNode } from "react";
 import type { TaskStatus } from "../../../../src/ui/web/api-types.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { Panel, type Tone } from "../../kit/card.tsx";
-import { SectionTitle } from "../../kit/text.tsx";
+import { SectionTitle, TextBlock } from "../../kit/text.tsx";
 import { taskAddress } from "./words.ts";
 
 export function SidePanel(props: {
@@ -36,22 +36,16 @@ export function StagePart(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <div data-slot="map-stage-part" className="mt-md">
-      <h3
-        data-slot="map-stage-sub"
-        className="m-0 text-sm font-semibold tracking-wide text-muted uppercase"
-      >
+    <div data-slot="map-stage-part">
+      <SectionTitle level={3} eyebrow slot="map-stage-sub">
         {props.title}
-      </h3>
+      </SectionTitle>
       {props.children}
     </div>
   );
 }
 
-/**
- * Text kept as it was written, in a box that scrolls when it is long. The box is focusable and
- * named, so a keyboard can reach it and scroll it (the kit's TextBlock is not focusable).
- */
+/** Text kept as it was written, under its heading, in a box the keyboard can reach and scroll. */
 export function ScrollText(props: {
   readonly title: string;
   readonly text: string;
@@ -59,15 +53,9 @@ export function ScrollText(props: {
   if (props.text.trim() === "") return null;
   return (
     <StagePart title={props.title}>
-      <pre
-        tabIndex={0}
-        role="group"
-        aria-label={props.title}
-        data-slot="text-block"
-        className="focus-ring m-0 mt-xs max-h-(--factory-text-height) overflow-auto rounded-command frame border-line bg-command px-md py-sm font-sans text-sm leading-normal whitespace-pre-wrap break-words"
-      >
+      <TextBlock label={props.title} height="short">
         {props.text}
-      </pre>
+      </TextBlock>
     </StagePart>
   );
 }
@@ -87,7 +75,8 @@ export function TaskRow(props: {
       <StatusBadge status={props.status} />
       <a
         href={taskAddress(props.id)}
-        className="font-mono text-sm whitespace-nowrap"
+        data-verbatim="true"
+        className="verbatim font-mono text-sm whitespace-nowrap"
       >
         {props.id}
       </a>

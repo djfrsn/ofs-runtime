@@ -5,6 +5,7 @@
  */
 import { type RefObject, useCallback, useEffect, useState } from "react";
 import { Button } from "../../kit/button.tsx";
+import { Icon } from "../../kit/icons.tsx";
 
 /** The zoom steps, and which of them is 100%. */
 const ZOOMS = [0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.5];
@@ -52,41 +53,14 @@ export function useZoom(
   return { scale: zoom.scale, step, fit };
 }
 
-type ZoomIconName = "zoom-out" | "zoom-in" | "fit";
-
-/** A magnifier with a minus or a plus, or four corners: icons the kit does not have yet. */
-function ZoomIcon(props: { readonly name: ZoomIconName }) {
-  const stroke = "fill-none stroke-current [stroke-width:1.6]";
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width={13}
-      height={13}
-      aria-hidden="true"
-      focusable="false"
-      data-slot="icon"
-      data-icon={props.name}
-      className="inline-block flex-none align-middle [stroke-linecap:round]"
-    >
-      {props.name === "fit" ? (
-        <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" className={stroke} />
-      ) : (
-        <>
-          <circle cx={7} cy={7} r={4.5} className={stroke} />
-          <path d="M10.3 10.3 14 14M5 7h4" className={stroke} />
-          {props.name === "zoom-in" ? (
-            <path d="M7 5v4" className={stroke} />
-          ) : null}
-        </>
-      )}
-    </svg>
-  );
-}
-
-function zoomButton(label: string, name: ZoomIconName, press: () => void) {
+function zoomButton(
+  label: string,
+  name: "zoom-out" | "zoom-in" | "fit",
+  press: () => void,
+) {
   return (
     <Button variant="quiet" label={label} title={label} onPress={press}>
-      <ZoomIcon name={name} />
+      <Icon name={name} size={13} />
     </Button>
   );
 }

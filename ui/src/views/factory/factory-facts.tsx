@@ -11,7 +11,9 @@ import type {
 import { plural } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { CommandBox } from "../../kit/command.tsx";
+import { cx } from "../../kit/cx.ts";
 import { Icon } from "../../kit/icons.tsx";
+import { Verbatim } from "../../kit/text.tsx";
 import { SidePanel } from "./parts.tsx";
 import { ReviewerPlan } from "./reviewers.tsx";
 import { runsOn } from "./words.ts";
@@ -77,9 +79,9 @@ export function Readiness(props: { readonly data: FactoryMapResponse }) {
         <span
           data-slot="map-readiness"
           data-ready={ready ? "true" : "false"}
-          className={ready ? "contents" : "contents text-accent-ink"}
+          className={cx("min-w-0", !ready && "text-accent-ink")}
         >
-          <Icon name={ready ? "check" : "error"} />
+          <Icon name={ready ? "check" : "error"} />{" "}
           {ready
             ? "This machine can run this factory"
             : "This machine cannot run this factory yet"}
@@ -110,7 +112,7 @@ function Worker(props: { readonly worker: MapWorkerView }) {
         {w.role === "foreman" ? <Badge>foreman</Badge> : null}
         {w.declaredRole === undefined ? null : (
           <Badge tone={w.roleMapped === false ? "accent" : "neutral"}>
-            {`role ${w.declaredRole}${w.roleMapped === false ? " · not mapped here" : ""}`}
+            <Verbatim>{`role ${w.declaredRole}${w.roleMapped === false ? " · not mapped here" : ""}`}</Verbatim>
           </Badge>
         )}
         {w.local ? null : <Badge>shared</Badge>}

@@ -11,6 +11,7 @@ import type {
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
 import { CommandBox } from "../../kit/command.tsx";
+import { SectionTitle, Verbatim } from "../../kit/text.tsx";
 import { BlueprintList } from "./blueprint-list.tsx";
 import { DiagnosticList } from "./factory-facts.tsx";
 import type { GraphLayout } from "./layout/geometry.ts";
@@ -35,7 +36,7 @@ function Diagram(props: {
         role="region"
         aria-label={`Blueprint of ${props.name}`}
         data-slot="map-canvas"
-        className="focus-ring mt-sm max-h-(--factory-canvas-height) overflow-auto rounded-sm frame border-line bg-surface-alt max-lg:max-h-(--factory-canvas-height-narrow)"
+        className="focus-ring mt-sm max-h-(--ofs-diagram-height) overflow-auto rounded-sm frame border-line bg-surface-alt max-lg:max-h-(--ofs-diagram-height-narrow)"
       >
         <MapDrawing
           layout={props.layout}
@@ -54,12 +55,12 @@ function Broken(props: { readonly data: FactoryMapResponse }) {
   return (
     <div
       data-slot="map-broken"
-      className="mt-sm rounded-sm frame border-accent-line bg-accent-tint p-md"
+      className="mt-sm rounded-sm frame border-accent-line bg-accent-tint p-md [&>[data-slot=section-title]]:mt-0 [&>[data-slot=section-title]]:text-accent-ink"
     >
-      <h3 className="m-0 mb-2xs text-base text-accent-ink">
+      <SectionTitle level={3}>
         This factory does not load or does not validate, so there is no graph to
         draw
-      </h3>
+      </SectionTitle>
       <p className="m-0 text-muted">
         Everything below is what validation says. Fix the factory files and the
         graph comes back.
@@ -96,16 +97,19 @@ export function BlueprintSection(props: {
     >
       <div
         data-slot="map-graph-head"
-        className="flex flex-wrap items-baseline gap-x-md gap-y-xs"
+        className="flex flex-wrap items-baseline gap-x-md gap-y-xs [&>[data-slot=section-title]]:my-0"
       >
-        <h2 className="m-0 text-md">
-          {factory.name}
-          {factory.repositories.length > 0 ? (
-            <span className="font-mono text-sm text-muted">
-              {` ${factory.repositories.join("  ")}`}
-            </span>
-          ) : null}
-        </h2>
+        <SectionTitle>
+          <span>
+            <Verbatim>{factory.name}</Verbatim>
+            {factory.repositories.length > 0 ? (
+              <span className="font-mono text-sm text-muted">
+                {" "}
+                <Verbatim>{factory.repositories.join("  ")}</Verbatim>
+              </span>
+            ) : null}
+          </span>
+        </SectionTitle>
         {factory.description === undefined ? null : (
           <p className="m-0 flex-[1_1_15rem] text-sm text-muted">
             {factory.description}

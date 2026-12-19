@@ -44,7 +44,7 @@ function EdgeLabel(props: { readonly edge: LayoutEdge }) {
         width={label.w}
         height={label.h}
         className={cx(
-          "fill-surface stroke-line [rx:var(--factory-map-label-radius)] [stroke-width:var(--factory-map-box-width)]",
+          "fill-surface stroke-line [rx:var(--ofs-diagram-label-radius)] [stroke-width:var(--ofs-diagram-box-width)]",
           back && "[stroke-dasharray:3_2]",
         )}
       />
@@ -52,7 +52,7 @@ function EdgeLabel(props: { readonly edge: LayoutEdge }) {
         x={label.x + label.w / 2}
         y={label.y + label.h / 2 + 4}
         textAnchor="middle"
-        className="fill-ink-2 text-[length:var(--factory-map-line-size)]"
+        className="fill-ink-2 text-[length:var(--ofs-diagram-line-size)]"
       >
         {label.text}
       </text>
@@ -76,7 +76,7 @@ export function MapEdges(props: { readonly edges: readonly LayoutEdge[] }) {
           data-back={edge.back ? "true" : undefined}
           markerEnd={`url(#${edge.back ? ARROW_BACK : ARROW})`}
           className={cx(
-            "fill-none [stroke-width:var(--factory-map-edge-width)]",
+            "fill-none [stroke-width:var(--ofs-diagram-edge-width)]",
             edge.back
               ? "stroke-muted [stroke-dasharray:5_3]"
               : "stroke-line-strong",
@@ -101,13 +101,13 @@ export function Terminal(props: { readonly node: LayoutNode }) {
         width={node.w}
         height={node.h}
         rx={node.h / 2}
-        className="fill-surface-alt stroke-line-strong [stroke-width:var(--factory-map-box-width)]"
+        className="fill-surface-alt stroke-line-strong [stroke-width:var(--ofs-diagram-box-width)]"
       />
       <text
         x={node.x + node.w / 2}
         y={node.y + node.h / 2 + 4}
         textAnchor="middle"
-        className="fill-muted font-mono text-[length:var(--factory-map-term-size)]"
+        className="fill-muted font-mono text-[length:var(--ofs-diagram-term-size)]"
       >
         {node.label}
       </text>
@@ -137,8 +137,8 @@ export function DrawnText(props: {
           y={node.y + row.y}
           className={
             row.name
-              ? "fill-ink font-mono font-semibold text-[length:var(--factory-map-name-size)]"
-              : "fill-muted text-[length:var(--factory-map-line-size)]"
+              ? "fill-ink font-mono font-semibold text-[length:var(--ofs-diagram-name-size)]"
+              : "fill-muted text-[length:var(--ofs-diagram-line-size)]"
           }
         >
           {row.text}
@@ -163,7 +163,7 @@ export function StageCount(props: {
         x={cx0}
         y={node.y + 20}
         textAnchor="middle"
-        className="fill-on-accent font-bold text-[length:var(--factory-map-count-size)]"
+        className="fill-on-accent font-bold text-[length:var(--ofs-diagram-count-size)]"
       >
         {here}
       </text>

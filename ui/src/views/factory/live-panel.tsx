@@ -1,7 +1,8 @@
 /**
  * **Where the tasks are**: every unfinished task of the factory with the stage it sits at and how
- * long it has been in its status, each a link to the task. Its count says what it counts beside
- * the number (decision 194). It follows the event feed.
+ * long it has been in its status, each a link to the task. Its count says what it counts on a line
+ * of its own under the heading (decision 194), so a narrow column never breaks it off at random.
+ * It follows this factory's events.
  */
 import type { FactoryLiveResponse } from "../../../../src/ui/web/api-types.ts";
 import { age, plural } from "../../format.ts";
@@ -59,7 +60,7 @@ export function LivePanel(props: {
               <CountBadge count={n} what={WHAT} />
               <span
                 data-slot="count-what"
-                className="text-sm font-normal text-muted"
+                className="basis-full text-sm font-normal text-muted"
               >
                 {`${plural(n, "unfinished task")} of this factory`}
               </span>
