@@ -132,6 +132,13 @@ export async function tabUntil(
   return false;
 }
 
+/** The focused element's own outline style, `none` when it draws none. */
+export function focusOutline(page: Page): Promise<string> {
+  return page.evaluate<string>(
+    "getComputedStyle(document.activeElement).outlineStyle",
+  );
+}
+
 /** How far the page scrolls sideways, in pixels. */
 export function sidewaysScroll(page: Page): Promise<number> {
   return page.evaluate<number>(
