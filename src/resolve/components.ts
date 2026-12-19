@@ -126,7 +126,7 @@ export class ComponentResolver {
       r.source.readFile(r.version, r.version.file),
       where,
     );
-    const graph = data.blueprint;
+    const graph = data["blueprint"];
     if (typeof graph !== "object" || graph === null || Array.isArray(graph)) {
       throw new ResolveError(
         "extends/invalid-component",

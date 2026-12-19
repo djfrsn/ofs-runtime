@@ -165,7 +165,7 @@ export function parsePrompt(text: string): ParsedPrompt {
         );
       }
       if (tag.name === "slot") {
-        const name = tag.attrs.name;
+        const name = tag.attrs["name"];
         if (!name)
           throw new PromptSyntaxError(`line ${lineNo}: <slot> needs a name`);
         const slot: SlotNode = {
@@ -174,8 +174,8 @@ export function parsePrompt(text: string): ParsedPrompt {
           indent: tag.indent,
           default: [],
         };
-        if (tag.attrs.description !== undefined)
-          slot.description = tag.attrs.description;
+        if (tag.attrs["description"] !== undefined)
+          slot.description = tag.attrs["description"];
         declare(
           {
             kind: "slot",
@@ -229,7 +229,7 @@ export function parsePrompt(text: string): ParsedPrompt {
     openedAt: number,
     add: typeof declare,
   ): ChoiceNode => {
-    const name = tag.attrs.name;
+    const name = tag.attrs["name"];
     if (!name)
       throw new PromptSyntaxError(`line ${openedAt}: <choice> needs a name`);
     if (tag.selfClosing)
@@ -239,11 +239,11 @@ export function parsePrompt(text: string): ParsedPrompt {
     const node: ChoiceNode = {
       kind: "choice",
       name,
-      default: tag.attrs.default ?? "",
+      default: tag.attrs["default"] ?? "",
       arms: [],
     };
-    if (tag.attrs.description !== undefined)
-      node.description = tag.attrs.description;
+    if (tag.attrs["description"] !== undefined)
+      node.description = tag.attrs["description"];
     while (i < lines.length) {
       const line = lines[i]!;
       const lineNo = i + 1;
@@ -279,15 +279,15 @@ export function parsePrompt(text: string): ParsedPrompt {
         return node;
       }
       if (inner?.name === "when" && !inner.closing) {
-        const value = inner.attrs.value;
+        const value = inner.attrs["value"];
         if (value === undefined)
           throw new PromptSyntaxError(`line ${lineNo}: <when> needs a value`);
         const arm: ChoiceArm = {
           value,
           body: inner.selfClosing ? [] : block("when", lineNo),
         };
-        if (inner.attrs.description !== undefined)
-          arm.description = inner.attrs.description;
+        if (inner.attrs["description"] !== undefined)
+          arm.description = inner.attrs["description"];
         node.arms.push(arm);
         continue;
       }
@@ -321,10 +321,10 @@ export function toParamValue(value: Json | undefined): ParamValue | undefined {
   if (isString(value)) return value;
   if (
     isObject(value) &&
-    isString(value.text) &&
+    isString(value["text"]) &&
     Object.keys(value).length === 1
   )
-    return { text: value.text };
+    return { text: value["text"] };
   return undefined;
 }
 

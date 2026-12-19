@@ -66,15 +66,15 @@ export function buildEffective(
   const workers: Record<string, EffectiveWorker> = {};
   for (const id of Object.keys(loaded.workers).sort()) {
     const file = loaded.workers[id]!;
-    const worker = isString(file.data.extends)
+    const worker = isString(file.data["extends"])
       ? buildExtendingWorker(id, file, ctx)
       : buildWorker(id, file, factory, repos, cascade);
     if (worker) workers[id] = worker;
   }
 
   let blueprint: EffectiveFactory["blueprint"];
-  if (isObject(factory.blueprint)) {
-    const expanded = expandBlueprint(factory.blueprint, ctx);
+  if (isObject(factory["blueprint"])) {
+    const expanded = expandBlueprint(factory["blueprint"], ctx);
     if (expanded) {
       const file = loaded.factory.file;
       const root = normaliseScope("root", expanded.root, "/blueprint", {
@@ -98,9 +98,9 @@ export function buildEffective(
 
   const effective: EffectiveFactory = {
     root: loaded.root,
-    name: String(factory.name),
+    name: String(factory["name"]),
     repositories: repos.repos,
-    codeForges: stringList(factory.codeForges),
+    codeForges: stringList(factory["codeForges"]),
     workers: sorted,
     // checkEffective reports zero or several foremen; this is the first one, or ''.
     foreman: foremen[0]?.id ?? "",
@@ -108,8 +108,8 @@ export function buildEffective(
     loaded,
     components: ctx.resolver.components(),
   };
-  if (isString(factory.description))
-    effective.description = factory.description;
+  if (isString(factory["description"]))
+    effective.description = factory["description"];
   if (blueprint) effective.blueprint = blueprint;
   return { effective, diagnostics };
 }

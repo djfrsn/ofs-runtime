@@ -11,7 +11,7 @@ import { validateFactory } from "../../src/load/index.js";
 import type { EffectiveFactory, Scope } from "../../src/model/types.js";
 import { checkEffective } from "../../src/resolve/check.js";
 
-const clone = process.env.OFS_TEST_WARP_COMPONENTS;
+const clone = process.env["OFS_TEST_WARP_COMPONENTS"];
 const holders: string[] = [];
 afterAll(() =>
   holders.forEach((h) => rmSync(h, { recursive: true, force: true })),
@@ -112,7 +112,7 @@ describe.skipIf(clone === undefined || clone === "")(
         }),
       );
       expect(e.foreman).toBe("foreman");
-      const engineering = e.blueprint!.root.stages.engineering!;
+      const engineering = e.blueprint!.root.stages["engineering"]!;
       expect(engineering.kind).toBe("scope");
       // The shared foreman drives only the imported scope, so it is an ordinary worker here.
       expect(e.workers[engineering.worker]!.role).not.toBe("foreman");

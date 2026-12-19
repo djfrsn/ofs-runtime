@@ -93,7 +93,7 @@ function stagesOf(
   scope: JsonObject,
 ): { name: string; stage: JsonObject; scope: JsonObject }[] {
   const out: { name: string; stage: JsonObject; scope: JsonObject }[] = [];
-  const stages = scope.stages;
+  const stages = scope["stages"];
   if (!isObject(stages)) return out;
   for (const [name, stage] of Object.entries(stages)) {
     if (!isObject(stage)) continue;
@@ -109,16 +109,16 @@ function checkScopeShape(
   where: string,
   isRoot: boolean,
 ): void {
-  if (!isString(scope.worker) || scope.worker.trim() === "")
+  if (!isString(scope["worker"]) || scope["worker"].trim() === "")
     fail(
       `${where}: ${isRoot ? "the blueprint root" : "the scope"} needs a \`worker\``,
     );
   if (
-    !isObject(scope.start) ||
-    (!isString(scope.start.to) && !Array.isArray(scope.start.to))
+    !isObject(scope["start"]) ||
+    (!isString(scope["start"]["to"]) && !Array.isArray(scope["start"]["to"]))
   )
     fail(`${where}: needs \`start.to\``);
-  if (!isObject(scope.stages) || Object.keys(scope.stages).length === 0)
+  if (!isObject(scope["stages"]) || Object.keys(scope["stages"]).length === 0)
     fail(`${where}: needs \`stages\``);
 }
 
@@ -129,35 +129,35 @@ function checkStageShape(
 ): asserts stage is JsonObject {
   if (!isObject(stage))
     fail(`${where}: stage ${JSON.stringify(name)} is not a mapping`);
-  if (!isString(stage.to) && !Array.isArray(stage.to))
+  if (!isString(stage["to"]) && !Array.isArray(stage["to"]))
     fail(`${where}: stage ${JSON.stringify(name)} needs \`to\``);
-  if (stage.gates !== undefined && !isObject(stage.gates))
+  if (stage["gates"] !== undefined && !isObject(stage["gates"]))
     fail(
       `${where}: stage ${JSON.stringify(name)}: \`gates\` must be a mapping`,
     );
-  if (isObject(stage.gates)) {
-    for (const [gate, value] of Object.entries(stage.gates)) {
+  if (isObject(stage["gates"])) {
+    for (const [gate, value] of Object.entries(stage["gates"])) {
       if (
         !isObject(value) ||
-        !isString(value.prompt) ||
-        !isString(value.outputs)
+        !isString(value["prompt"]) ||
+        !isString(value["outputs"])
       )
         fail(
           `${where}: gate ${JSON.stringify(gate)} of stage ${JSON.stringify(name)} needs \`prompt\` and \`outputs\``,
         );
     }
   }
-  if (isString(stage.extends)) return;
-  if (isObject(stage.stages))
+  if (isString(stage["extends"])) return;
+  if (isObject(stage["stages"]))
     return checkScopeShape(
       stage,
       `${where}: stage ${JSON.stringify(name)}`,
       false,
     );
-  if (!isString(stage.worker) || stage.worker.trim() === "")
+  if (!isString(stage["worker"]) || stage["worker"].trim() === "")
     fail(`${where}: stage ${JSON.stringify(name)} needs a \`worker\``);
-  const prompt = stage.prompt;
-  if (!isString(prompt) && !(isObject(prompt) && isString(prompt.file)))
+  const prompt = stage["prompt"];
+  if (!isString(prompt) && !(isObject(prompt) && isString(prompt["file"])))
     fail(
       `${where}: leaf stage ${JSON.stringify(name)} needs \`prompt\` (text or { file })`,
     );
@@ -170,8 +170,8 @@ function checkImportedXOfs(
   where: string,
 ): void {
   const problems = checkStageXOfs(stage, "component", `/${name}`);
-  if (isObject(stage.gates)) {
-    for (const [gate, value] of Object.entries(stage.gates))
+  if (isObject(stage["gates"])) {
+    for (const [gate, value] of Object.entries(stage["gates"]))
       if (isObject(value))
         problems.push(
           ...checkGateXOfs(value, "component", `/${name}/gates/${gate}`),
@@ -233,10 +233,10 @@ export class BlueprintExpander {
     };
 
     let root: JsonObject;
-    if (isString(blueprint.extends)) {
+    if (isString(blueprint["extends"])) {
       const at: RefLocation = { file, pointer: "/blueprint" };
       const exp = run(at, () =>
-        this.expandImport(blueprint.extends as string, blueprint, []),
+        this.expandImport(blueprint["extends"] as string, blueprint, []),
       );
       if (!exp) return undefined;
       root = exp.graph;
@@ -250,17 +250,17 @@ export class BlueprintExpander {
       // Local stage names (wrappers included), for collision checks against imports.
       const localNames = new Set(stagesOf(root).map((s) => s.name));
       const walk = (scope: JsonObject, scopePointer: string): void => {
-        if (!isObject(scope.stages)) return;
-        for (const [name, stage] of Object.entries(scope.stages)) {
+        if (!isObject(scope["stages"])) return;
+        for (const [name, stage] of Object.entries(scope["stages"])) {
           if (!isObject(stage)) continue;
           const stagePointer = pointer(scopePointer, "stages", name);
-          if (!isString(stage.extends)) {
+          if (!isString(stage["extends"])) {
             walk(stage, stagePointer);
             continue;
           }
           const at: RefLocation = { file, pointer: stagePointer };
           const exp = run(at, () =>
-            this.expandImport(stage.extends as string, stage, []),
+            this.expandImport(stage["extends"] as string, stage, []),
           );
           if (!exp) continue;
           const clean = run(at, () => {
@@ -279,11 +279,11 @@ export class BlueprintExpander {
             return true;
           });
           if (!clean) continue;
-          scope.stages[name] = {
+          scope["stages"][name] = {
             ...withoutImportKeys(stage),
-            worker: exp.graph.worker!,
-            start: exp.graph.start!,
-            stages: exp.graph.stages!,
+            worker: exp.graph["worker"]!,
+            start: exp.graph["start"]!,
+            stages: exp.graph["stages"]!,
           };
           for (const [k, v] of exp.origin) {
             origin.set(k, v);
@@ -296,7 +296,7 @@ export class BlueprintExpander {
     }
     if (failed) return undefined;
     for (const leaf of leaves.values())
-      leaf.stage.prompt = renderPrompt(leaf.template, leaf.values);
+      leaf.stage["prompt"] = renderPrompt(leaf.template, leaf.values);
     return { root, origin, importedAt };
   }
 
@@ -328,9 +328,9 @@ export class BlueprintExpander {
     const where = `${def.resolved} (${def.source.description}: ${def.version.dir})`;
     const graph = structuredClone(def.graph);
     let exp: Expansion;
-    if (isString(graph.extends)) {
+    if (isString(graph["extends"])) {
       // The component itself extends another blueprint at its root.
-      const base = graph.extends;
+      const base = graph["extends"];
       exp = insideComponent(def.resolved, () =>
         this.expandImport(base, graph, chain),
       );
@@ -353,11 +353,13 @@ export class BlueprintExpander {
     const origin = new Map<string, string>();
     for (const { name } of stagesOf(graph)) origin.set(name, def.resolved);
     const visit = (scope: JsonObject, scopeWhere: string): void => {
-      for (const [name, stage] of Object.entries(scope.stages as JsonObject)) {
+      for (const [name, stage] of Object.entries(
+        scope["stages"] as JsonObject,
+      )) {
         checkStageShape(name, stage, scopeWhere);
         checkImportedXOfs(name, stage, where);
-        if (isString(stage.extends)) {
-          const nestedRef = stage.extends;
+        if (isString(stage["extends"])) {
+          const nestedRef = stage["extends"];
           const nested = insideComponent(def.resolved, () =>
             this.expandImport(nestedRef, stage, chain),
           );
@@ -374,38 +376,38 @@ export class BlueprintExpander {
                 `${def.resolved}: stage ${JSON.stringify(imported)} is supplied by two imports`,
               );
           }
-          (scope.stages as JsonObject)[name] = {
+          (scope["stages"] as JsonObject)[name] = {
             ...withoutImportKeys(stage),
-            worker: nested.graph.worker!,
-            start: nested.graph.start!,
-            stages: nested.graph.stages!,
+            worker: nested.graph["worker"]!,
+            start: nested.graph["start"]!,
+            stages: nested.graph["stages"]!,
           };
           for (const [k, v] of nested.origin) origin.set(k, v);
           for (const [k, v] of nested.leaves) leaves.set(k, v);
           continue;
         }
-        if (isObject(stage.stages)) {
+        if (isObject(stage["stages"])) {
           visit(stage, `${scopeWhere}: stage ${JSON.stringify(name)}`);
           continue;
         }
-        const prompt = stage.prompt;
+        const prompt = stage["prompt"];
         const text = isString(prompt)
           ? prompt
-          : def.readFile((prompt as JsonObject).file as string);
+          : def.readFile((prompt as JsonObject)["file"] as string);
         const template = parseComponentPrompt(
           text,
-          `${where}: stage ${JSON.stringify(name)}${isString(prompt) ? "" : ` (${(prompt as JsonObject).file as string})`}`,
+          `${where}: stage ${JSON.stringify(name)}${isString(prompt) ? "" : ` (${(prompt as JsonObject)["file"] as string})`}`,
         );
-        stage.prompt = "";
+        stage["prompt"] = "";
         leaves.set(name, { stage, template, values: new Map() });
       }
     };
     visit(graph, where);
     return {
       graph: {
-        worker: graph.worker!,
-        start: graph.start!,
-        stages: graph.stages!,
+        worker: graph["worker"]!,
+        start: graph["start"]!,
+        stages: graph["stages"]!,
       },
       leaves,
       origin,
@@ -422,8 +424,8 @@ export class BlueprintExpander {
         [key, stage],
       );
 
-    if (isObject(customs.params)) {
-      for (const [stage, params] of Object.entries(customs.params)) {
+    if (isObject(customs["params"])) {
+      for (const [stage, params] of Object.entries(customs["params"])) {
         if (!index.has(stage)) throw unknownStage("params", stage);
         const leaf = exp.leaves.get(stage);
         if (!leaf)
@@ -449,27 +451,27 @@ export class BlueprintExpander {
       }
     }
 
-    if (isObject(customs.staffing)) {
-      for (const [stage, worker] of Object.entries(customs.staffing)) {
+    if (isObject(customs["staffing"])) {
+      for (const [stage, worker] of Object.entries(customs["staffing"])) {
         if (!isString(worker)) continue;
         if (stage === "foreman") {
-          exp.graph.worker = worker;
+          exp.graph["worker"] = worker;
           continue;
         }
         const target = index.get(stage);
         if (!target) throw unknownStage("staffing", stage);
-        target.worker = worker;
+        target["worker"] = worker;
       }
     }
 
-    if (isObject(customs.workers)) {
-      for (const [sharedName, local] of Object.entries(customs.workers)) {
+    if (isObject(customs["workers"])) {
+      for (const [sharedName, local] of Object.entries(customs["workers"])) {
         if (isString(local)) this.replaceWorker(exp, sharedName, local, ref);
       }
     }
 
-    if (isObject(customs.gateOverrides)) {
-      for (const [stage, gates] of Object.entries(customs.gateOverrides)) {
+    if (isObject(customs["gateOverrides"])) {
+      for (const [stage, gates] of Object.entries(customs["gateOverrides"])) {
         const target = index.get(stage);
         if (!target) throw unknownStage("gateOverrides", stage);
         if (isObject(gates)) applyGateOverrides(target, stage, gates, ref);
@@ -498,9 +500,9 @@ export class BlueprintExpander {
     ];
     const uses = holders.filter(
       (h) =>
-        isString(h.worker) &&
-        isSharedWorkerRef(h.worker) &&
-        parseRef(h.worker, "worker").name === name,
+        isString(h["worker"]) &&
+        isSharedWorkerRef(h["worker"]) &&
+        parseRef(h["worker"], "worker").name === name,
     );
     if (uses.length === 0)
       throw new ResolveError(
@@ -526,7 +528,7 @@ export class BlueprintExpander {
       );
     }
     const selector = parseRef(info.extends, "worker").selector;
-    for (const raw of new Set(uses.map((h) => h.worker as string))) {
+    for (const raw of new Set(uses.map((h) => h["worker"] as string))) {
       const selected = this.ctx.resolver.resolve(raw, "worker");
       if (!admits(selector, selected.version.version, selected.available)) {
         throw new ResolveError(
@@ -536,7 +538,7 @@ export class BlueprintExpander {
         );
       }
     }
-    for (const holder of uses) holder.worker = local;
+    for (const holder of uses) holder["worker"] = local;
   }
 }
 
@@ -547,7 +549,7 @@ function applyGateOverrides(
   overrides: JsonObject,
   ref: string,
 ): void {
-  const gates: JsonObject = isObject(stage.gates) ? stage.gates : {};
+  const gates: JsonObject = isObject(stage["gates"]) ? stage["gates"] : {};
   for (const [gate, patch] of Object.entries(overrides)) {
     const at = ["gateOverrides", stageName, gate];
     const existing = gates[gate];
@@ -566,7 +568,7 @@ function applyGateOverrides(
     if (isObject(existing)) {
       target = existing;
     } else {
-      if (!isString(patch.prompt) || !isString(patch.outputs)) {
+      if (!isString(patch["prompt"]) || !isString(patch["outputs"])) {
         throw new ResolveError(
           "extends/invalid-gate-override",
           `stage ${JSON.stringify(stageName)} of ${ref} has no gate ${JSON.stringify(gate)}; to add one, supply both \`prompt\` and \`outputs\``,
@@ -577,13 +579,13 @@ function applyGateOverrides(
       gates[gate] = target;
     }
     if ("when" in patch) {
-      if (isString(patch.when) && patch.when.trim() !== "")
-        target.when = patch.when;
-      else delete target.when;
+      if (isString(patch["when"]) && patch["when"].trim() !== "")
+        target["when"] = patch["when"];
+      else delete target["when"];
     }
-    if (isString(patch.prompt)) target.prompt = patch.prompt;
-    if (isString(patch.outputs)) target.outputs = patch.outputs;
+    if (isString(patch["prompt"])) target["prompt"] = patch["prompt"];
+    if (isString(patch["outputs"])) target["outputs"] = patch["outputs"];
   }
-  if (Object.keys(gates).length > 0) stage.gates = gates;
-  else delete stage.gates;
+  if (Object.keys(gates).length > 0) stage["gates"] = gates;
+  else delete stage["gates"];
 }

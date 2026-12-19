@@ -36,7 +36,7 @@ export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   for (const doc of Object.values(tree.workers)) {
     run("worker", doc);
     diagnostics.push(
-      ...checkMcpServersXOfs(doc.data.mcpServers, doc.file, "/mcpServers"),
+      ...checkMcpServersXOfs(doc.data["mcpServers"], doc.file, "/mcpServers"),
     );
   }
   for (const doc of Object.values(tree.automations)) run("automation", doc);

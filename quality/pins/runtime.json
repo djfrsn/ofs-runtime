@@ -965,45 +965,6 @@
     "src/improve/signals.ts": {
       "TS2379": 10
     },
-    "src/load/ajv-errors.ts": {
-      "TS4111": 32
-    },
-    "src/load/blueprint-walk.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/automations.ts": {
-      "TS4111": 9
-    },
-    "src/load/rules/benchmarks.ts": {
-      "TS4111": 16
-    },
-    "src/load/rules/hooks.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/index.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/repos.ts": {
-      "TS4111": 30
-    },
-    "src/load/rules/scorers.ts": {
-      "TS4111": 12
-    },
-    "src/load/rules/webhooks.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/workers.ts": {
-      "TS4111": 2
-    },
-    "src/load/schema-check.ts": {
-      "TS4111": 1
-    },
-    "src/load/schemas.ts": {
-      "TS4111": 9
-    },
-    "src/load/xofs.ts": {
-      "TS4111": 11
-    },
     "src/measure/judge.ts": {
       "TS4111": 5
     },
@@ -1066,52 +1027,26 @@
     "src/registry/worktrees.ts": {
       "TS1294": 1
     },
-    "src/resolve/blueprint.ts": {
-      "TS4111": 33
-    },
-    "src/resolve/check.ts": {
-      "TS4111": 4
-    },
     "src/resolve/components.ts": {
-      "TS1294": 1,
-      "TS4111": 1
-    },
-    "src/resolve/effective.ts": {
-      "TS4111": 7
+      "TS1294": 1
     },
     "src/resolve/errors.ts": {
       "TS1294": 2
     },
     "src/resolve/expand.ts": {
-      "TS1294": 1,
-      "TS4111": 86
-    },
-    "src/resolve/extends.ts": {
-      "TS4111": 19
+      "TS1294": 1
     },
     "src/resolve/params.ts": {
-      "TS1294": 2,
-      "TS4111": 12
-    },
-    "src/resolve/render.ts": {
-      "TS4111": 32
-    },
-    "src/resolve/shared-worker.ts": {
-      "TS4111": 45
+      "TS1294": 2
     },
     "src/resolve/sources/git.ts": {
       "TS1294": 2
     },
     "src/resolve/sources/index.ts": {
-      "TS1294": 2,
-      "TS4111": 13
+      "TS1294": 2
     },
     "src/resolve/sources/registry.ts": {
-      "TS1294": 2,
-      "TS4111": 1
-    },
-    "src/resolve/workers.ts": {
-      "TS4111": 45
+      "TS1294": 2
     },
     "src/review/evidence.ts": {
       "TS4111": 8

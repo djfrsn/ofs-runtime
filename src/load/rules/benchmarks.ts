@@ -11,16 +11,19 @@ export function checkSuite(
 ): Diagnostic[] {
   const { file, data } = suite;
   const out: Diagnostic[] = [];
-  if (isString(data.worker) && !ctx.tree.present.workers.has(data.worker)) {
+  if (
+    isString(data["worker"]) &&
+    !ctx.tree.present.workers.has(data["worker"])
+  ) {
     out.push(
       diag(
         "benchmarks/unknown-worker",
-        `no worker directory workers/${data.worker}/`,
+        `no worker directory workers/${data["worker"]}/`,
         { file, pointer: "/worker" },
       ),
     );
   }
-  if (isString(data.stage) && !ctx.hasBlueprint) {
+  if (isString(data["stage"]) && !ctx.hasBlueprint) {
     out.push(
       diag(
         "benchmarks/stage-without-blueprint",
@@ -33,7 +36,7 @@ export function checkSuite(
   // Every listed slug has a task file, and every task file is listed (exactly once: schema uniqueItems).
   const present = ctx.tree.present.tasks.get(slug) ?? new Set<string>();
   const listed = new Set<string>();
-  (Array.isArray(data.tasks) ? data.tasks : []).forEach((task, i) => {
+  (Array.isArray(data["tasks"]) ? data["tasks"] : []).forEach((task, i) => {
     if (!isString(task)) return;
     listed.add(task);
     if (!present.has(task)) {
@@ -59,31 +62,31 @@ export function checkSuite(
   }
 
   const names = new Map<string, number>();
-  for (const [config, i] of indexedObjects(data.configurations)) {
+  for (const [config, i] of indexedObjects(data["configurations"])) {
     const at = pointer("/configurations", i);
-    if (isString(config.name)) {
-      const first = names.get(config.name);
+    if (isString(config["name"])) {
+      const first = names.get(config["name"]);
       if (first !== undefined) {
         out.push(
           diag(
             "benchmarks/duplicate-configuration-name",
-            `configuration name ${JSON.stringify(config.name)} is already used by /configurations/${first}`,
+            `configuration name ${JSON.stringify(config["name"])} is already used by /configurations/${first}`,
             { file, pointer: pointer(at, "name") },
           ),
         );
       } else {
-        names.set(config.name, i);
+        names.set(config["name"], i);
       }
     }
-    for (const [override, j] of indexedObjects(config.workers)) {
+    for (const [override, j] of indexedObjects(config["workers"])) {
       if (
-        isString(override.worker) &&
-        !ctx.tree.present.workers.has(override.worker)
+        isString(override["worker"]) &&
+        !ctx.tree.present.workers.has(override["worker"])
       ) {
         out.push(
           diag(
             "benchmarks/unknown-configuration-worker",
-            `no worker directory workers/${override.worker}/`,
+            `no worker directory workers/${override["worker"]}/`,
             { file, pointer: pointer(at, "workers", j, "worker") },
           ),
         );
@@ -100,7 +103,7 @@ export function checkSuiteNames(suites: LoadedYamlFile[]): Diagnostic[] {
   for (const suite of [...suites].sort((a, b) =>
     a.file.localeCompare(b.file),
   )) {
-    const name = suite.data.name;
+    const name = suite.data["name"];
     if (!isString(name)) continue;
     const first = seen.get(name);
     if (first !== undefined) {

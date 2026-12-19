@@ -35,24 +35,24 @@ function lastToken(instancePath: string): string {
 
 function describeNot(schema: unknown, data: unknown): string {
   if (isObject(schema)) {
-    const required = schema.required;
+    const required = schema["required"];
     if (Array.isArray(required)) {
       return required.length === 1
         ? `must not declare ${quoteList(required)}`
         : `must not declare ${quoteList(required)} together`;
     }
-    const anyOf = schema.anyOf;
+    const anyOf = schema["anyOf"];
     if (Array.isArray(anyOf)) {
       const keys = anyOf.flatMap((b) =>
-        isObject(b) && Array.isArray(b.required) ? b.required : [],
+        isObject(b) && Array.isArray(b["required"]) ? b["required"] : [],
       );
       const present = isObject(data)
         ? keys.filter((k) => typeof k === "string" && k in data)
         : keys;
       return `must not declare ${quoteList(present.length > 0 ? present : keys)} here`;
     }
-    if (Array.isArray(schema.enum))
-      return `must not be one of ${quoteList(schema.enum)}`;
+    if (Array.isArray(schema["enum"]))
+      return `must not be one of ${quoteList(schema["enum"])}`;
   }
   return "is a forbidden combination";
 }
@@ -104,40 +104,40 @@ function messageFor(e: ErrorObject, overrides: MessageOverrides): string {
   const p = e.params as Record<string, unknown>;
   switch (e.keyword) {
     case "required":
-      return `missing required property ${JSON.stringify(p.missingProperty)}`;
+      return `missing required property ${JSON.stringify(p["missingProperty"])}`;
     case "additionalProperties":
-      return `unknown property ${JSON.stringify(p.additionalProperty)} (only \`x-\` extension keys may be added)`;
+      return `unknown property ${JSON.stringify(p["additionalProperty"])} (only \`x-\` extension keys may be added)`;
     case "false schema":
       return `${JSON.stringify(lastToken(e.instancePath))} is not allowed here`;
     case "type":
-      return `must be ${Array.isArray(p.type) ? p.type.join(" or ") : String(p.type).replace(/,/g, " or ")}`;
+      return `must be ${Array.isArray(p["type"]) ? p["type"].join(" or ") : String(p["type"]).replace(/,/g, " or ")}`;
     case "const":
-      return `must be ${JSON.stringify(p.allowedValue)}`;
+      return `must be ${JSON.stringify(p["allowedValue"])}`;
     case "enum":
-      return `must be one of ${quoteList(Array.isArray(p.allowedValues) ? p.allowedValues : [])}`;
+      return `must be one of ${quoteList(Array.isArray(p["allowedValues"]) ? p["allowedValues"] : [])}`;
     case "pattern": {
-      if (p.pattern === "\\S") return "must not be blank";
+      if (p["pattern"] === "\\S") return "must not be blank";
       const description = isObject(e.parentSchema)
-        ? e.parentSchema.description
+        ? e.parentSchema["description"]
         : undefined;
       return typeof description === "string"
         ? `does not match the expected form: ${description}`
-        : `must match the pattern ${String(p.pattern)}`;
+        : `must match the pattern ${String(p["pattern"])}`;
     }
     case "minLength":
-      return p.limit === 1
+      return p["limit"] === 1
         ? "must not be empty"
-        : `must have at least ${String(p.limit)} characters`;
+        : `must have at least ${String(p["limit"])} characters`;
     case "minItems":
-      return `must have at least ${String(p.limit)} item(s)`;
+      return `must have at least ${String(p["limit"])} item(s)`;
     case "uniqueItems":
-      return `must not hold duplicate items (items ${String(p.j)} and ${String(p.i)} are identical)`;
+      return `must not hold duplicate items (items ${String(p["j"])} and ${String(p["i"])} are identical)`;
     case "minProperties":
-      return `must have at least ${String(p.limit)} entr${p.limit === 1 ? "y" : "ies"}`;
+      return `must have at least ${String(p["limit"])} entr${p["limit"] === 1 ? "y" : "ies"}`;
     case "minimum":
-      return `must be ${String(p.comparison)} ${String(p.limit)}`;
+      return `must be ${String(p["comparison"])} ${String(p["limit"])}`;
     case "maximum":
-      return `must be ${String(p.comparison)} ${String(p.limit)}`;
+      return `must be ${String(p["comparison"])} ${String(p["limit"])}`;
     case "oneOf":
     case "anyOf":
       return (
@@ -149,7 +149,7 @@ function messageFor(e: ErrorObject, overrides: MessageOverrides): string {
     case "not":
       return describeNot(e.schema, e.data);
     case "dependentRequired":
-      return `${JSON.stringify(p.property)} requires ${JSON.stringify(p.missingProperty)}`;
+      return `${JSON.stringify(p["property"])} requires ${JSON.stringify(p["missingProperty"])}`;
     default:
       return e.message ?? `fails the ${e.keyword} rule`;
   }
@@ -247,9 +247,9 @@ export function ajvErrorsToDiagnostics(
       message = `invalid name ${JSON.stringify(e.propertyName)}: ${message}`;
     } else if (
       e.keyword === "additionalProperties" &&
-      typeof params.additionalProperty === "string"
+      typeof params["additionalProperty"] === "string"
     ) {
-      pointer += "/" + escapeToken(params.additionalProperty);
+      pointer += "/" + escapeToken(params["additionalProperty"]);
     }
     const d = diag(codeFor(e), message, { file: options.file, pointer });
     const key = `${d.code}\u0000${pointer}\u0000${message}`;

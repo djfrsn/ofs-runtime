@@ -47,43 +47,43 @@ export function findSharedReferences(loaded: LoadedFactory): SharedReference[] {
   const refs: SharedReference[] = [];
   for (const name of Object.keys(loaded.workers).sort()) {
     const worker = loaded.workers[name]!;
-    if (isString(worker.data.extends))
+    if (isString(worker.data["extends"]))
       refs.push({
         kind: "worker-extends",
-        ref: worker.data.extends,
+        ref: worker.data["extends"],
         file: worker.file,
         pointer: "/extends",
       });
   }
   const file = loaded.factory.file;
-  const blueprint = loaded.factory.data.blueprint;
+  const blueprint = loaded.factory.data["blueprint"];
   if (isObject(blueprint)) {
-    if (isString(blueprint.extends))
+    if (isString(blueprint["extends"]))
       refs.push({
         kind: "blueprint-extends",
-        ref: blueprint.extends,
+        ref: blueprint["extends"],
         file,
         pointer: "/blueprint/extends",
       });
-    if (isString(blueprint.worker) && isSharedWorkerRef(blueprint.worker))
+    if (isString(blueprint["worker"]) && isSharedWorkerRef(blueprint["worker"]))
       refs.push({
         kind: "shared-worker",
-        ref: blueprint.worker,
+        ref: blueprint["worker"],
         file,
         pointer: "/blueprint/worker",
       });
     walkRawStages(blueprint, "/blueprint", ({ stage, pointer }) => {
-      if (isString(stage.extends))
+      if (isString(stage["extends"]))
         refs.push({
           kind: "stage-extends",
-          ref: stage.extends,
+          ref: stage["extends"],
           file,
           pointer: `${pointer}/extends`,
         });
-      if (isString(stage.worker) && isSharedWorkerRef(stage.worker))
+      if (isString(stage["worker"]) && isSharedWorkerRef(stage["worker"]))
         refs.push({
           kind: "shared-worker",
-          ref: stage.worker,
+          ref: stage["worker"],
           file,
           pointer: `${pointer}/worker`,
         });
@@ -153,7 +153,7 @@ export function buildExtendingWorker(
   file: LoadedMarkdownFile,
   ctx: SharedContext,
 ): EffectiveWorker | undefined {
-  const ref = file.data.extends as string;
+  const ref = file.data["extends"] as string;
   return ctx.log.attempt({ file: file.file, pointer: "" }, () => {
     const def = below(["extends"], () => ctx.resolver.worker(ref));
     return buildSharedWorker(
@@ -174,8 +174,8 @@ export function expandBlueprint(
 ): ExpandedGraph | undefined {
   const localWorkers: Record<string, { extends?: string }> = {};
   for (const [name, worker] of Object.entries(ctx.loaded.workers)) {
-    localWorkers[name] = isString(worker.data.extends)
-      ? { extends: worker.data.extends }
+    localWorkers[name] = isString(worker.data["extends"])
+      ? { extends: worker.data["extends"] }
       : {};
   }
   const expander = new BlueprintExpander({
@@ -199,8 +199,8 @@ export function staffSharedWorkers(
 ): void {
   const file = ctx.loaded.factory.file;
   const rootExtends =
-    isObject(ctx.loaded.factory.data.blueprint) &&
-    isString(ctx.loaded.factory.data.blueprint.extends);
+    isObject(ctx.loaded.factory.data["blueprint"]) &&
+    isString(ctx.loaded.factory.data["blueprint"]["extends"]);
   const versions = new Map<string, string>();
 
   const staff = (value: string, at: RefLocation): string => {

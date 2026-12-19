@@ -62,8 +62,8 @@ beforeAll(() => {
   // Isolate git from the machine's configuration for the source's own git commands too.
   for (const key of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"])
     saved[key] = process.env[key];
-  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
-  process.env.GIT_CONFIG_NOSYSTEM = "1";
+  process.env["GIT_CONFIG_GLOBAL"] = "/dev/null";
+  process.env["GIT_CONFIG_NOSYSTEM"] = "1";
   holder = mkdtempSync(join(tmpdir(), "ofs-m2-git-"));
   repo = join(holder, "git-registry");
   writeTestRegistry(repo);

@@ -283,7 +283,7 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
       if (
         gate.when !== undefined &&
         isObject(xofs) &&
-        xofs.openIf !== undefined
+        xofs["openIf"] !== undefined
       ) {
         out.push(
           diag(
@@ -344,7 +344,7 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
   const out: Diagnostic[] = [];
   const { loaded } = effective;
   for (const automation of Object.values(loaded.automations)) {
-    const stage = automation.data.stage;
+    const stage = automation.data["stage"];
     if (isString(stage) && !names.has(stage)) {
       out.push(
         diag(
@@ -356,7 +356,7 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
     }
   }
   for (const scorer of Object.values(loaded.scorers)) {
-    const list = scorer.data.stages;
+    const list = scorer.data["stages"];
     if (!Array.isArray(list)) continue;
     list.forEach((stage, i) => {
       if (isString(stage) && !names.has(stage)) {
@@ -371,7 +371,7 @@ function checkStageReferences(effective: EffectiveFactory): Diagnostic[] {
     });
   }
   for (const suite of Object.values(loaded.benchmarks)) {
-    const stage = suite.suite.data.stage;
+    const stage = suite.suite.data["stage"];
     if (isString(stage) && !names.has(stage)) {
       out.push(
         diag(

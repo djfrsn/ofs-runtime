@@ -565,9 +565,6 @@
     "test/helpers/registry.ts": {
       "TS1294": 1
     },
-    "test/load/parse.test.ts": {
-      "TS4111": 3
-    },
     "test/mcp/helpers.ts": {
       "TS4111": 1
     },
@@ -618,18 +615,6 @@
       "TS4111": 2
     },
     "test/real/review.test.ts": {
-      "TS4111": 2
-    },
-    "test/resolve/effective.test.ts": {
-      "TS4111": 25
-    },
-    "test/resolve/expand.test.ts": {
-      "TS4111": 11
-    },
-    "test/resolve/git-source.test.ts": {
-      "TS4111": 2
-    },
-    "test/resolve/warp-compat.test.ts": {
       "TS4111": 2
     },
     "test/review/examples.test.ts": {

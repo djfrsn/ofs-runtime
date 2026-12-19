@@ -106,11 +106,11 @@ describe("loadFactory", () => {
       "review-depth",
       "task-outcome",
     ]);
-    expect(Object.keys(loaded!.benchmarks.core!.tasks).sort()).toEqual([
+    expect(Object.keys(loaded!.benchmarks["core"]!.tasks).sort()).toEqual([
       "first",
       "second",
     ]);
-    expect(loaded!.workers.implementer!.file).toBe(
+    expect(loaded!.workers["implementer"]!.file).toBe(
       "workers/implementer/worker.md",
     );
     expect(loaded!.skillFiles).toEqual([
@@ -128,7 +128,7 @@ describe("loadFactory", () => {
     );
     const { loaded, diagnostics } = await loadFactory(fixture.root);
     expect(diagnostics).toEqual([]);
-    expect(loaded!.workers.foreman!.body).toBe("Line one\nLine two\nEnd\n");
+    expect(loaded!.workers["foreman"]!.body).toBe("Line one\nLine two\nEnd\n");
   });
 
   it("returns no LoadedFactory without factory.yaml but still reads the rest", async () => {

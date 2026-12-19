@@ -144,7 +144,7 @@ describe("shared blueprints (§5.3)", () => {
     });
     expect(await snapshot(f)).toMatchSnapshot();
     const e = await resolveOk(f);
-    expect(scopeOf(e, "inner").scope.stages.plan!.importedFrom).toBe(
+    expect(scopeOf(e, "inner").scope.stages["plan"]!.importedFrom).toBe(
       "warp/loop@2.0.0",
     );
     expect(leaf(e, "prep").importedFrom).toBe("warp/outer@1.0.0");
@@ -372,7 +372,7 @@ Use the project's conventions.
   it("extension: params, body into additional_instructions (body wins), harness merges by field, no access inherited", async () => {
     const f = factory(undefined, { maker: extending });
     expect(await snapshot(f)).toMatchSnapshot();
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.local).toBe(true);
     expect(w.sharedBase).toBe("warp/crew/maker@1.1.0");
     expect(w.role).toBe("custom");
@@ -395,7 +395,7 @@ Use the project's conventions.
     const f = factory(undefined, {
       maker: "---\nextends: warp/crew/maker@^1\nharness:\n  type: codex\n---\n",
     });
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.harness).toEqual({ type: "codex", model: "base-model" });
   });
 
@@ -403,7 +403,7 @@ Use the project's conventions.
     const f = factory(undefined, {
       maker: "---\nextends: warp/crew/maker@^1\nmodel: local-model\n---\n",
     });
-    expect((await resolveOk(f)).workers.maker!.harness).toEqual({
+    expect((await resolveOk(f)).workers["maker"]!.harness).toEqual({
       type: "claude-code",
       model: "local-model",
     });
@@ -414,7 +414,7 @@ Use the project's conventions.
       helper:
         "---\nextends: warp/crew/helper@^1\nharness:\n  reasoningLevel: low\n---\n",
     });
-    expect((await resolveOk(f)).workers.helper!.harness).toEqual({
+    expect((await resolveOk(f)).workers["helper"]!.harness).toEqual({
       type: "claude-code",
       model: "base-model",
       reasoningLevel: "low",
@@ -427,13 +427,13 @@ Use the project's conventions.
       helper: "---\nextends: warp/crew/helper@^1\nworkerRole: null\n---\n",
     }).remove("workers/foreman");
     const e = await resolveOk(f);
-    expect(e.workers.boss!.role).toBe("foreman");
-    expect(e.workers.boss!.harness).toEqual({
+    expect(e.workers["boss"]!.role).toBe("foreman");
+    expect(e.workers["boss"]!.harness).toEqual({
       type: "claude-code",
       model: "boss-model",
     });
-    expect(e.workers.boss!.prompt).toBe("You drive the loop.\n");
-    expect(e.workers.helper!.role).toBe("custom");
+    expect(e.workers["boss"]!.prompt).toBe("You drive the loop.\n");
+    expect(e.workers["helper"]!.role).toBe("custom");
   });
 
   it("access comes from the consuming factory: workerDefaults apply, the base adds nothing", async () => {
@@ -443,7 +443,7 @@ Use the project's conventions.
       ["workerDefaults", "mcpServers"],
       { docs: { url: "https://docs.example.com/mcp" } },
     );
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.secrets).toEqual(["FACTORY_TOKEN"]);
     expect(w.mcpServers).toEqual({
       docs: { url: "https://docs.example.com/mcp" },
@@ -457,7 +457,7 @@ Use the project's conventions.
     });
     const e = await resolveOk(f);
     expect(scopeOf(e, "work").worker).toBe("lead");
-    expect(e.workers.lead!.role).toBe("custom");
+    expect(e.workers["lead"]!.role).toBe("custom");
     expect(e.foreman).toBe("foreman");
   });
 

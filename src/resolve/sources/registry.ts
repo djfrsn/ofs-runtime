@@ -151,7 +151,7 @@ export class RegistrySource implements ComponentSource {
           this.read(`${dir}/${file}`),
           where,
         );
-        const version = data.version;
+        const version = data["version"];
         if (
           !isString(version) ||
           semver.valid(version) === null ||

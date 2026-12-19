@@ -23,8 +23,8 @@ export function checkStageXOfs(
   if (shape.length > 0 || !isObject(value)) return shape;
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
-  for (const [check, i] of indexedObjects(value.checks)) {
-    const name = check.name;
+  for (const [check, i] of indexedObjects(value["checks"])) {
+    const name = check["name"];
     if (typeof name !== "string") continue;
     if (seen.has(name))
       out.push(
@@ -36,8 +36,8 @@ export function checkStageXOfs(
       );
     seen.add(name);
   }
-  if (value.outputSchema !== undefined) {
-    const problem = checkJsonSchema(value.outputSchema);
+  if (value["outputSchema"] !== undefined) {
+    const problem = checkJsonSchema(value["outputSchema"]);
     if (problem !== undefined)
       out.push(
         diag(
@@ -73,8 +73,8 @@ function duplicateCheckNames(
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
-  for (const [check, i] of indexedObjects(value.checks)) {
-    const name = check.name;
+  for (const [check, i] of indexedObjects(value["checks"])) {
+    const name = check["name"];
     if (typeof name !== "string") continue;
     if (seen.has(name))
       out.push(
@@ -143,22 +143,22 @@ export function checkMcpServersXOfs(
 /** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage and each gate. */
 export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const out = checkFactoryXOfs(factory, file);
-  out.push(...checkMcpServersXOfs(factory.mcpServers, file, "/mcpServers"));
-  const defaults = factory.workerDefaults;
+  out.push(...checkMcpServersXOfs(factory["mcpServers"], file, "/mcpServers"));
+  const defaults = factory["workerDefaults"];
   if (isObject(defaults))
     out.push(
       ...checkMcpServersXOfs(
-        defaults.mcpServers,
+        defaults["mcpServers"],
         file,
         "/workerDefaults/mcpServers",
       ),
     );
   walkRawStages(
-    factory.blueprint,
+    factory["blueprint"],
     "/blueprint",
     ({ stage, pointer: stagePointer }) => {
       out.push(...checkStageXOfs(stage, file, stagePointer));
-      const gates = stage.gates;
+      const gates = stage["gates"];
       if (!isObject(gates)) return;
       for (const [name, gate] of Object.entries(gates)) {
         if (isObject(gate))

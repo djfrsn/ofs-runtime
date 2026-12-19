@@ -33,7 +33,7 @@ export function checkInvariants(
     tree.factory && isValid(tree.factory.file) ? tree.factory : undefined;
   const ctx: RuleContext = {
     tree,
-    hasBlueprint: tree.factory?.data.blueprint !== undefined,
+    hasBlueprint: tree.factory?.data["blueprint"] !== undefined,
     isValid,
   };
   if (factoryDoc) ctx.factory = factoryDoc.data;
@@ -45,11 +45,11 @@ export function checkInvariants(
   if (factoryDoc) {
     const { file, data } = factoryDoc;
     out.push(...checkFactoryRepositories(data, file));
-    out.push(...checkHooks(data.hooks, "/hooks", file, repos));
-    if (isObject(data.workerDefaults))
+    out.push(...checkHooks(data["hooks"], "/hooks", file, repos));
+    if (isObject(data["workerDefaults"]))
       out.push(
         ...checkHooks(
-          data.workerDefaults.hooks,
+          data["workerDefaults"]["hooks"],
           "/workerDefaults/hooks",
           file,
           repos,
@@ -62,9 +62,9 @@ export function checkInvariants(
     if (!isValid(worker.file)) continue;
     out.push(...checkSpawnableBy(worker.data, worker.file, ctx));
     out.push(
-      ...checkRunnerRef(worker.data.runner, worker.file, "/runner", ctx),
+      ...checkRunnerRef(worker.data["runner"], worker.file, "/runner", ctx),
     );
-    out.push(...checkHooks(worker.data.hooks, "/hooks", worker.file, repos));
+    out.push(...checkHooks(worker.data["hooks"], "/hooks", worker.file, repos));
     if (repos) out.push(...checkRequiredRepos(worker.data, repos, worker.file));
   }
 
@@ -73,7 +73,7 @@ export function checkInvariants(
     out.push(...checkAutomation(automation.data, automation.file, ctx));
     out.push(
       ...checkRunnerRef(
-        automation.data.runner,
+        automation.data["runner"],
         automation.file,
         "/runner",
         ctx,
@@ -92,7 +92,7 @@ export function checkInvariants(
   for (const scorer of scorers) {
     out.push(...checkScorer(scorer, ctx));
     out.push(
-      ...checkRunnerRef(scorer.data.runner, scorer.file, "/runner", ctx),
+      ...checkRunnerRef(scorer.data["runner"], scorer.file, "/runner", ctx),
     );
   }
   out.push(...checkScorerNames(scorers));
@@ -102,11 +102,11 @@ export function checkInvariants(
   );
   for (const suite of suites) {
     out.push(...checkSuite(suite.slug, suite.suite, ctx));
-    const scorer = suite.suite.data.correctnessScorer;
+    const scorer = suite.suite.data["correctnessScorer"];
     if (isObject(scorer))
       out.push(
         ...checkRunnerRef(
-          scorer.runner,
+          scorer["runner"],
           suite.suite.file,
           "/correctnessScorer/runner",
           ctx,

@@ -35,8 +35,8 @@ export interface SourceOptions {
 /** `$OFS_HOME/cache/components`, with `$OFS_HOME` defaulting to `~/.ofs`. */
 export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   const home =
-    env.OFS_HOME && env.OFS_HOME.trim() !== ""
-      ? env.OFS_HOME
+    env["OFS_HOME"] && env["OFS_HOME"].trim() !== ""
+      ? env["OFS_HOME"]
       : join(homedir(), ".ofs");
   return join(home, "cache", "components");
 }
@@ -81,18 +81,18 @@ function factorySources(
 ): ComponentSource[] {
   const xofs = loaded.factory.data["x-ofs"];
   if (!isObject(xofs)) return [];
-  return objectList(xofs.sources).flatMap((entry): ComponentSource[] => {
-    if (isString(entry.git)) {
-      const spec: GitSourceSpec = { git: entry.git };
-      if (isString(entry.ref)) spec.ref = entry.ref;
-      if (isString(entry.path)) spec.path = entry.path;
+  return objectList(xofs["sources"]).flatMap((entry): ComponentSource[] => {
+    if (isString(entry["git"])) {
+      const spec: GitSourceSpec = { git: entry["git"] };
+      if (isString(entry["ref"])) spec.ref = entry["ref"];
+      if (isString(entry["path"])) spec.path = entry["path"];
       return [gitSource(spec, options)];
     }
-    if (isString(entry.path))
+    if (isString(entry["path"]))
       return [
         new RegistrySource(
-          resolve(loaded.root, ...entry.path.split("/")),
-          `path:${entry.path}`,
+          resolve(loaded.root, ...entry["path"].split("/")),
+          `path:${entry["path"]}`,
         ),
       ];
     return [];
