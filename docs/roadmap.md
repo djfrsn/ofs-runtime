@@ -291,8 +291,8 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   codex models, approved with its findings listed both times ([`dogfood.md`](dogfood.md)).
   **Decided by the owner (2026-12-19):** which findings send a change back is not a rule of
   the runtime. It is the factory's choice, written in its review prompt; this repository's
-  factory sends back only high findings (P0 and P1) in every review and lists the rest for the
-  person who merges. Still open: findings listed with an approval reach nobody when the change
+  factory sends back high and medium findings (P0 to P2) and lists low ones for the person who
+  merges; from the third review on only a high finding goes back, so that the loop ends. Still open: findings listed with an approval reach nobody when the change
   skips the gate (this factory's `ship` gate does not open for a change to the documents or the
   control room only).
 - **D3. The foreman's reason for an edge said a gate was approved that never opened.** Wording of

@@ -275,9 +275,10 @@ cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10
   that had sent the change back) and to `gpt-6.1-terra` in a copy of the task's branch. Both
   answered `approved` and listed their findings (three medium and one low; five medium).
 
-  **The rule since (owner's decision, 2026-12-19):** in every review, the first included, only
-  a high finding sends a change back — what a team would call P0 or P1 — and every other
-  finding is listed with the approval for the person who merges. It is this factory's prompt
+  **The rule since (owner's decision, 2026-12-19):** a high or a medium finding sends a change
+  back — what a team would call P0 to P2 — and a low one never does: it is listed with the
+  approval for the person who merges. From the third review on only a high finding goes back,
+  as before, so that the loop ends. It is this factory's prompt
   (`factory/stages/review.md`), not a rule of the runtime.
 - **The reviewer was wrong once in a way that mattered, and right once.** It asked for an
   outputs file that holds only blanks to fail the stage; the request said an empty file is `{}`,
