@@ -48,6 +48,15 @@ A step that asks an agent for a turn first appends one event on its own,
 and it changes nothing: a turn that was started and never completed is asked
 again on resume, exactly as before.
 
+A turn runs for as long as the agent keeps working. Each turn carries its limits
+to the driver: a stage turn those of its stage (`x-ofs.turn`, with
+`stallSeconds` and `maxSeconds`), every other turn — an edge choice, a gate
+decision, a judge, an improvement proposal — the factory's
+(`x-ofs.defaults.turn`). A stage's value wins over the factory default, key by
+key, and that over the built-in default (stall 1800 s, no maximum). What the
+limits mean is in [`harness.md`](harness.md); what happens after a cut is
+under [Crashes, leases and errors](#crashes-leases-and-errors).
+
 | Phase | What the step does |
 | --- | --- |
 | `edges` | Choose the next stage from the scope's `start` or a stage's `to` |
@@ -215,6 +224,23 @@ The result of a nested scope (and of the task) is
   `running`, the lease is released, and the error is rethrown. Calling `run`
   again retries the step. Configuration errors (bad `x-ofs`, unknown worker,
   invalid schema) fail the task instead.
+- A **cut turn** is one of those errors. The runtime never cuts a turn for being
+  long: it cuts one whose agent has sent nothing for `x-ofs.turn.stallSeconds`
+  (default 1800), or, when a factory sets one, one that reaches the hard limit
+  `x-ofs.turn.maxSeconds` on wall time ([harness.md](harness.md) for the
+  settings and the cascade). After a cut the driver cancels the session, waits
+  the grace period, kills the agent process if it has to, and the step is asked
+  again on the next `run`, with the position unchanged.
+- **Choice:** nothing bounded how often that could happen — the position does
+  not move, so the same turn was asked again for as long as something kept
+  calling `run` (six working turns of one dogfood run were cut and asked again).
+  After **3 cut turns in a row in one stage visit**, with no turn completed in
+  it between them, the task fails instead, with a reason that names the stage,
+  the count, the limit and 3: *stage implement had 3 turns cut in a row in visit
+  2 with none completed between them (3 is the limit); each was cut by
+  x-ofs.turn.stallSeconds 1800 s, the agent showing no activity*. A cut turn
+  that belongs to no stage (an edge choice, a gate decision) is not bounded this
+  way; `maxAttempts` does not count cuts, because no turn returned.
 - `SimulatedCrash` (thrown by the fake agent or a test's `onStep` hook) makes
   `run` exit as a killed process would: nothing is written and the lease is
   kept.

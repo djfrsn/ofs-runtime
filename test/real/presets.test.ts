@@ -45,7 +45,7 @@ describe.each(cases)("%s preset, real model", (type, model) => {
       adapters: resolveAdapters(undefined).adapters,
       sessions: new MemorySessionTable(),
       env: cleanHostEnv(),
-      turnTimeoutMs: 180_000,
+      turnLimits: { stallMs: 180_000 },
       onEvent: logEvent,
     });
     try {

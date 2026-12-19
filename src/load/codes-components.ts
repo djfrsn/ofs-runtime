@@ -75,6 +75,41 @@ export const COMPONENT_CODES = {
       "`x-ofs.evidence: collect` is on a nested scope, on the plan stage itself, in a blueprint with no `x-ofs.proofPlan` stage, or in a factory with `x-ofs.defaults.commit: off`.",
     postExpansion: true,
   },
+  "x-ofs/unknown-turn-key": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A key under `x-ofs.turn` (or `x-ofs.defaults.turn`) other than `stallSeconds` and `maxSeconds`.",
+  },
+  "x-ofs/invalid-turn-seconds": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A limit under `turn` is not a whole number of seconds (a fraction, a string, a boolean, or the key written with no value at all).",
+  },
+  "x-ofs/turn-stall-too-short": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`turn.stallSeconds` is under 60: under a minute of silence, a working agent looks stalled.",
+  },
+  "x-ofs/turn-max-too-short": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "`turn.maxSeconds` is under 60.",
+  },
+  "x-ofs/turn-max-below-stall": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "The `maxSeconds` in effect is below the `stallSeconds` in effect, so the hard limit would always cut the turn first. Either value may be the stage's own or the factory's default, so raising only a stage's `stallSeconds` above an inherited `maxSeconds` is reported too.",
+    postExpansion: true,
+  },
   "x-ofs/invalid-x-improve": {
     section: "x-ofs",
     by: "code",

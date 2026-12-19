@@ -1,3 +1,5 @@
+import type { TurnCut } from "../model/types.js";
+
 /** Error codes the harness layer reports to the executor. */
 import { z } from "zod";
 
@@ -10,7 +12,7 @@ export type HarnessErrorCode =
   | "auth-required"
   /** The adapter lacks something the factory or the adapter config declares. */
   | "capability-mismatch"
-  /** A turn or a setup request ran longer than its timeout. */
+  /** A setup request ran longer than its timeout, or a turn was cut by one of its limits (`cut`). */
   | "timeout"
   /** The caller aborted the turn. */
   | "cancelled"
@@ -23,17 +25,20 @@ export class HarnessError extends Error {
   readonly code: HarnessErrorCode;
   /** Adapter name (`harness.type`) the error is about. */
   readonly adapter: string;
+  /** Set on a turn the driver cut: which limit cut it and what the agent last sent (`turnCutOf`). */
+  readonly cut: TurnCut | undefined;
 
   constructor(
     code: HarnessErrorCode,
     adapter: string,
     message: string,
-    options?: { cause?: unknown },
+    options?: { cause?: unknown; cut?: TurnCut },
   ) {
     super(message, options);
     this.name = "HarnessError";
     this.code = code;
     this.adapter = adapter;
+    this.cut = options?.cut;
   }
 }
 

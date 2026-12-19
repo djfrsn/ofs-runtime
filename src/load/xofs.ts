@@ -7,6 +7,7 @@ import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
 import { indexedObjects, isObject, isString, pointer } from "./json.js";
 import { checkJsonSchema, validateXOfs } from "./schemas.js";
+import { checkTurn } from "./turn-settings.js";
 
 const KEY = "x-ofs";
 
@@ -22,6 +23,7 @@ export function checkStageXOfs(
   const schemaProblems = validateXOfs("stage", value, file, at);
   if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   const out = duplicateCheckNames(value, file, at, "stage");
+  out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {
     const problem = checkJsonSchema(value["outputSchema"]);
     if (problem !== undefined)
@@ -95,10 +97,20 @@ export function checkBenchmarkTaskXOfs(
   return duplicateCheckNames(value, file, at, "task");
 }
 
+/** `x-ofs.defaults.turn` of the factory; its shape has already been checked. */
+function factoryTurn(value: Json, file: string, at: string): Diagnostic[] {
+  if (!isObject(value)) return [];
+  const defaults = value["defaults"];
+  if (!isObject(defaults)) return [];
+  return checkTurn(defaults["turn"], file, pointer(at, "defaults", "turn"));
+}
+
 function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const value: Json | undefined = factory[KEY];
   if (value === undefined) return [];
-  return validateXOfs("factory", value, file, pointer("", KEY));
+  const at = pointer("", KEY);
+  const problems = validateXOfs("factory", value, file, at);
+  return problems.length > 0 ? problems : factoryTurn(value, file, at);
 }
 
 /** Validates `x-ofs` on each entry of an `mcpServers` map. `mapPointer` points at the map. */

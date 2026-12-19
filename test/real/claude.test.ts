@@ -68,7 +68,7 @@ function newDriver(): AcpAgentDriver {
     sessions: table,
     policy,
     env: cleanHostEnv(),
-    turnTimeoutMs: 300_000,
+    turnLimits: { stallMs: 300_000 },
     onEvent: (e) => {
       events.push(e);
       logEvent(e);

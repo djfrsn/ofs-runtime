@@ -14,6 +14,10 @@ Rules of this repository:
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
+Do not stop to ask a question: no one answers during a stage. When the request leaves a choice
+open, make the choice that fits the request and the code best, and name it in your summary as an
+assumption.
+
 Before you finish, run `npm run check` and make it pass. The runtime runs the install and
 `npm run check` again itself; your word is not what counts.
 

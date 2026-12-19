@@ -29,6 +29,16 @@ function mergeMeta(base: JsonObject, over: JsonObject): JsonObject {
   return out;
 }
 
+/** The environment variable that carries the worker's model, for adapters that take it that way. */
+export function modelEnvOf(
+  adapter: AdapterConfig,
+  worker: EffectiveWorker,
+): Record<string, string> {
+  const variable = adapter.modelVia.env;
+  const model = worker.harness.model;
+  return variable && model ? { [variable]: model } : {};
+}
+
 /** `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's system prompt for `meta` adapters. */
 export function sessionMeta(
   adapter: AdapterConfig,

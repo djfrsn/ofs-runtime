@@ -3,7 +3,9 @@
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
 [issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
-slices below is a proposal.
+slices below is a proposal. Two features that are not in the issue are proposed as four more
+patches after the issue's: follow-ups, a thread a person writes into (0.2.9 and 0.2.10), and a
+policy that says when no person is needed (0.2.11 and 0.2.12).
 
 Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol, not a line,
 because the source was reformatted after that tag (see "In flight").
@@ -79,9 +81,13 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   "not reported" count leaves it out, because that count is of turns that returned. In the dogfood
   record six such turns, about three hours of the implementer's work, are missing from 295.92 USD.
   Every cost sum is a lower bound and does not say so. Source: [`dogfood.md`](dogfood.md) "Open".
-- **C2. The turn limit is one number for every stage**: 30 minutes, in the driver
-  (`src/harness/driver.ts`, `turnTimeoutMs`), with no factory or machine setting. Source:
-  [`dogfood.md`](dogfood.md) "Open"; code.
+- **C2. A turn's limits are a factory setting, not a machine one.** A turn is no longer cut for
+  being long: it is cut after `x-ofs.turn.stallSeconds` of silence (default 1800), and at
+  `x-ofs.turn.maxSeconds` when a factory sets one, per stage or per factory
+  (`src/harness/turn-watch.ts`). What is still open: `$OFS_HOME/config.yaml` cannot change
+  either limit, so a machine whose agents are slower (or whose owner wants a tighter one) needs
+  an edit to the factory, which is shared in git; and no number in the Numbers view yet says how
+  often turns were cut (see C1). Source: code.
 - **C3. Codex reports no cost.** All 28 review turns of the dogfood record are "not reported".
   Source: [`dogfood.md`](dogfood.md).
 - **C4. Review rounds are expensive.** An adversarial reviewer finds one to three new things each
@@ -423,6 +429,313 @@ items are pulled into the patch; the rest stays in 0.3.
 - Edges decided by output (part 6) narrow, but do not end, the foreman's choice of edges: an edge
   with a sentence as its condition is still the foreman's to pick.
 
+## Proposed 0.2.9 and 0.2.10: follow-ups, a thread a person writes into
+
+This is not part of issue 1. The owner asked for it after reading a proposal for messages between
+agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
+owner wants from that proposal is narrower: to reply to any agent run and steer it, and to be the
+one a stuck agent reaches. Nothing of it is built.
+
+### What it is
+
+- **Every conversation of a task has a thread.** A conversation is one worker's session in one
+  task. Its thread holds the runtime's prompts and the agent's replies, which the log already has,
+  and now a person's messages.
+- **A person writes into the thread.** The message becomes a prompt in that conversation. It is a
+  prompt like any other, so it works the same on every adapter.
+- **Agents do not stop to ask.** The stage prompt tells a worker to decide, to go on, and to name
+  each assumption in its outputs. A worker that cannot go on says so with a result of its own,
+  and the task waits for a person with the agent's words shown. The person answers in the thread.
+  No agent answers for the person, and no foreman turn sits in between: the runtime shows it.
+
+### What happens today
+
+- A person's words reach an agent only as the answer to a gate.
+- A turn that ends with a question and no result is rejected and asked again, at most
+  `x-ofs.maxAttempts` times; then the task fails ([`execution.md`](execution.md), "A leaf stage").
+- A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
+- A completed task takes nothing more. A failed one takes `ofs retry --note` at a terminal, from
+  the step that failed (item D2).
+- The page is read-only. 0.2.8 adds its first write path.
+- All three adapters advertise an extension that puts a message into a running turn. This runtime
+  never calls it, and what it does when no turn is running differs per adapter
+  ([`design/agent-messaging.md`](design/agent-messaging.md), "How a message can reach an agent").
+
+### The two patches
+
+#### 0.2.9: a thread for a task in flight
+
+- **Changes.**
+  - A person's message is an event, `message.sent`: the task, the conversation, the exact words,
+    who, the channel, and whether a terminal was attached. It goes through the human channel, as a
+    gate answer does (`src/runtime/human.ts`), so an agent cannot send one. At a terminal:
+    `ofs say <task> [--to <worker>] "..."`. On the page: a box under the thread, inside the
+    unlocked session of 0.2.8.
+  - **Delivery between turns.** The message is the next prompt of that conversation, or is put in
+    front of the runtime's own next prompt when there is one (check output, review findings).
+  - **Delivery during a turn.** By default the message waits for the turn to end. The runtime
+    then asks one more turn in the same stage visit with the person's words, before it accepts the
+    stage's result. With `--interrupt`, or the button, the runtime cancels the running turn
+    (`session/cancel`, as a cut turn does) and sends the message as the next prompt. An
+    interrupted turn is not a cut and uses up no attempt. The steering extension is not used: it
+    is not part of the protocol and the adapters differ.
+  - **A worker that cannot go on.** A new result, `{ "status": "blocked", "reason": "..." }`. The
+    task waits (a new status beside `waiting_gate`), the inbox shows the reason, and the next
+    message in the thread continues the same conversation. It uses up no attempt. The standard
+    part of every stage prompt (`src/exec/prompts.ts`) says when it may be used: not for a choice
+    the worker can make itself.
+  - **The control room.** A list of runs, in flight and ended, with the ones that wait for a
+    person first; the thread on the task page. The server routes are new; the views belong to the
+    rebuilt page.
+- **Pulled forward.** As 0.2.8: the part of E4 about `$OFS_HOME`, and E5.
+- **Eval.** Tests with the scripted agent: a message between turns is in the next prompt, word for
+  word; a message during a turn causes one more turn before the stage's result is accepted; an
+  interrupt cancels the turn and counts as neither a cut nor an attempt; a `blocked` result makes
+  the task wait and a message continues it; a message from an agent's shell is refused; after a
+  crash a message that was logged and not yet delivered is delivered once. Browser tests of the
+  thread and the list. One real run in which a person steers a running task.
+- **Size.** Large for a patch.
+- **Depends on.** 0.2.8 (the write path and its session); the rebuilt page; O10, O11.
+
+#### 0.2.10: a follow-up to a run that has ended
+
+- **Changes.** A message to a completed or failed task reopens it (`task.reopened`): a new visit
+  of the stage that conversation belongs to, in the same worktree and on the same branch, with
+  the person's words as the prompt. The stage then goes through its checks and the stages after
+  it as on any visit, so a follow-up cannot go around the review or a gate. The conversation is
+  loaded again, or opened new with the earlier turns replayed, as after a restart
+  ([`harness.md`](harness.md)). When 0.2.4 has opened a pull request for the task, the reopened
+  task updates that pull request. A task whose worktree was removed (`ofs clean`) or whose branch
+  is gone is refused with the reason.
+- **What it closes.** D2: a task that failed with good work on its branch can be told what to do,
+  instead of being retried from the failed step.
+- **Eval.** Tests: a follow-up to a completed task runs the checks and the review again; one to a
+  failed task continues from the stage named; a cleaned task is refused. Real runs, because none
+  was ever made: loading an ended conversation on Codex and on OpenCode (loading is verified for
+  Claude Code only).
+- **Size.** Medium to large.
+- **Depends on.** 0.2.9; O12.
+
+### What it does not do, said plainly
+
+- **It does not reach an owner on another device.** The page is loopback-only (item U1). A person
+  at the machine can write; the owner of this repository, who works remotely, still cannot. U1
+  stays open, and this feature is worth much less to that owner until it is closed.
+- **No agent sends a message to another agent,** and the foreman does not answer a worker's
+  question. If questions turn out to be frequent, a foreman turn that tries to answer first is
+  design A of the proposal.
+- **Nothing tells a person who is not looking** that a run waits for them (item U3).
+
+**Why here.** It shares the write path of 0.2.8 and needs the rebuilt page, so it follows 0.2.8
+directly. It comes before the policy below because the owner asked for it first.
+
+**Decisions the owner makes before code:**
+
+- **O10. A message during a turn:** wait for the turn to end, or interrupt it. Proposed: wait by
+  default, with an interrupt on request.
+- **O11. The `blocked` result:** whether a worker may use it, and how often in one visit.
+  Proposed: yes, once per visit; a second one fails the stage as an unusable answer does today.
+- **O12. What a reopened task must pass again.** Proposed: everything from that stage on, checks,
+  review and gates included.
+
+## Proposed 0.2.11 and 0.2.12: a policy that says when no person is needed
+
+This is not part of issue 1. The owner asked for it and agreed to the design below; where it sits
+is a proposal. Nothing of it is built, and none of its figures is measured.
+
+Today the risk tier decides only how hard the reviewer looks ([`review.md`](review.md), "Risk
+tiers"). Whether a person is asked is a shell command on the gate (`x-ofs.openIf`), written by
+hand for each factory. This feature lets a factory say in plain language which changes may go on
+without a person. A cheap model reads that policy for each task. Its judgement is measured
+against a person's answers before it is allowed to decide anything.
+
+### What decides, in order
+
+At a gate that would open when its stage completes:
+
+1. **Preconditions, read from the log.** Facts the runtime already records. A fact that does not
+   hold means a person. No model is asked.
+2. **An "always a person" list.** Rules over the diff, in the form of the `x-ofs.risk` rules. A
+   match means a person. No model is asked.
+3. **A judge.** A model reads the factory's policy, the request, the diff and the facts of step 1,
+   and answers `no-person` or `person`. It is asked several times, each in a new conversation. One
+   `person` means a person. So does an answer that is not valid, a failed or cut turn, and a diff
+   above a size limit.
+
+The gate stays closed only when all three say so. Steps 1 and 2 can only add a person; the judge
+cannot overrule them.
+
+### What the factory author writes
+
+On the gate:
+
+```yaml
+gates:
+  ship:
+    prompt: Read the note, the review and the diff. Answer 'ship' or 'rework'.
+    outputs: "'ship', or 'rework' with notes."
+    x-ofs:
+      answers: [ship, rework]
+      autonomy:
+        mode: shadow                # the default: record only. enforce: may keep the gate closed
+        require:                    # step 1
+          - checks-passed-first-run
+          - criteria-proven
+          - review-approved
+          - no-rework
+        never:                      # step 2
+          - paths: ["migrations/**", ".github/**", "factory/**", "src/auth/**"]
+          - dependencyChange: true
+          - minDiffLines: 800
+        judge: no-person-needed     # step 3: a scorer of the factory
+        votes: 3
+```
+
+The policy is the Markdown body of an ordinary OFS scorer, `scorers/no-person-needed/scorer.md`:
+
+```markdown
+---
+name: No person needed
+description: Says whether a change may go on without a person reading it.
+scopeMode: task
+labels:
+  - value: no-person
+    score: 1
+    description: Nothing in the policy asks for a person.
+  - value: person
+    score: 0
+    description: The policy asks for a person, or the change cannot be judged from the diff.
+passingScore: 1
+samplingRate: 0
+model: <a cheap model the machine offers>
+---
+Send the change to a person when it touches money, permissions or the deletion of data, when the
+request left a choice open that the change then made, or when a test was removed or made weaker.
+Documentation and small fixes that come with a new test need no person.
+```
+
+Both files are valid OFS v0.2.0: a gate and a scorer may carry `x-` keys, and the scorer uses
+only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The names of the
+`require` facts and the shape of `x-ofs.autonomy` are a proposal (decision O6).
+
+### What it is built from
+
+- **The judge is the scorer judge that exists** (`src/measure/judge.ts`,
+  [`measure.md`](measure.md)). It is a turn on an agent adapter, not a call to a model API; the
+  runtime has no API client. It already runs in a new conversation per judgement, in an empty
+  scratch folder, and must end with one of the scorer's labels.
+- **A scorer is already "unvalidated until validated".** `ofs score agreement` compares its labels
+  with a person's and stores the record; editing the rubric changes its digest and makes the
+  record void. So a policy that was edited falls back to shadow by itself.
+- **The "always a person" list uses the rule matcher of the risk tier** (`src/review/risk.ts`,
+  `src/review/glob.ts`): `paths`, `minDiffLines`, `testFilesChanged`.
+- **A gate that stays closed is what `openIf` already does.** The executor logs `gate.evaluated`
+  with `open: false` (`src/exec/executor.ts`, `stepGates`) and the task goes on. No
+  `gate.answered` is written, so nothing in the log looks like a person's answer, and decision O5
+  is not involved.
+
+### What is new
+
+- A scorer judged at a gate, while the task runs. Today only a completed or failed task is scored.
+- Its evidence: the request, the diff against the base commit in the log, and the facts of step 1.
+  Not the agents' turns or summaries, which today's judge evidence holds
+  (`src/measure/evidence.ts`): the author's own words are what this judge must not be argued by.
+  A diff above the limit is not cut in the middle; it means a person.
+- Several votes, each a separate conversation, and the rule that they must all agree.
+- The `require` facts, each computed from events: checks (`check.ran`), proofs
+  (`proof.evidence.collected`, `proof.tamper.flagged`), the review (`review.assigned`,
+  `review.skipped`, the review stage's verdict and findings), and visits of a stage.
+- A `dependencyChange` condition. `x-ofs.risk` has no such condition today.
+- An event, `autonomy.assessed`: the gate, the mode, the result, which step decided, the facts,
+  each vote with its reason, and the digest of the policy. `gate.evaluated` gains `how: autonomy`.
+- `ofs autonomy replay`: runs steps 1 and 2 over past tasks from the log, at no model cost, and
+  prints what each task's result would be and which rule decided. With `--judge` it asks the judge
+  again.
+- A threshold on misses, not on agreement alone. A miss is a `no-person` where the person then
+  asked for changes. A policy that sends everything to a person agrees often and is useless, and
+  one that misses rarely but on the wrong change is worse; the two figures are reported apart.
+
+### What it does not do, said plainly
+
+- **It is not a boundary.** The judge reads a diff written by the agent it judges, and a diff can
+  hold text addressed to the judge. Steps 1 and 2 read no text, and the judge can be wrong. That
+  is why it starts in shadow mode, and why the hard stop for a merge belongs in the forge's branch
+  protection, not here.
+- **The runtime cannot take tools away from the judge** on an adapter that does not ask for
+  permission (item E9). The empty scratch folder is what limits it.
+- **The judge runs on the scorer's model on the default adapter.** A judge from another model
+  family than the author's is not possible until a scorer can take a role mapping (decision O9).
+- **A gate that a worker asked for always opens.** Only a gate checked at stage completion can
+  stay closed.
+- **A plan gate is not covered.** The first version decides from a diff, and a plan has none. A
+  factory with proofs still asks a person to approve the plan. In a factory with one completion
+  gate, as this repository's, a task can run from the request to the end with no person.
+- **Nothing is predicted at intake.** The decision is made at the gate, from what the task did.
+  Telling a person at the start which gates a task is likely to skip is left for later.
+- **The runtime never merges.** See 0.2.12 and decision O8.
+
+### The two patches
+
+#### 0.2.11: the policy in shadow mode
+
+- **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
+  `autonomy.assessed` records what the policy would have done. When the gate is answered, the
+  answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from
+  the page once 0.2.8 exists. An answer entered without a terminal, as every answer in
+  [`dogfood.md`](dogfood.md) was, is not a label. Once 0.2.4 exists, the outcome of the pull
+  request can be a second source of labels (merged as it was, changes asked for, reverted); that
+  is a command the owner runs, not a watcher. The control room's task view shows the assessment
+  beside the gate, and the Measure view shows the policy's record like any scorer's.
+- **Eval.** Tests with a scripted judge: a fact that does not hold, a matching `never` rule, one
+  dissenting vote, an invalid answer, a cut turn and an oversized diff each give `person` and name
+  the step; three agreeing votes give `no-person`; the gate opens in every case; the evidence
+  holds no agent turn; an edited policy voids the record. `ofs autonomy replay` over the fixture
+  home gives the same result twice. One real run on this repository's factory, with the cost of
+  the three judge turns recorded.
+- **Size.** Medium.
+- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.8 except, for the second source of labels,
+  0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
+  patches then shift.
+
+#### 0.2.12: the policy may keep a gate closed
+
+- **Changes.** `mode: enforce`. It takes effect only while the policy's record is valid: enough
+  labelled samples under the current digest, and misses at or below the threshold. Otherwise the
+  gate behaves as in shadow mode and `autonomy.assessed` says why. When the gate stays closed and
+  a delivery step has opened a pull request, the pull request's description says that no person
+  was asked and why. If the factory opts in, the runtime also turns on the forge's auto-merge for
+  that pull request (`gh pr merge --auto`), which merges only when the branch's required checks
+  pass. The runtime never merges a branch itself.
+- **Pulled forward.** The policy, the `never` list and the scorer file are part of the factory
+  the task is judged by, so E7 must hold: they are taken as digested at `task.created`, and the
+  `never` list of this repository's factory names `factory/**`. E1: the diff is taken against the
+  base in the log. E5 and E6 as in 0.2.4. If one of these was not closed in the patch named, this
+  patch waits for slice 1 of 0.3.
+- **Eval.** Tests that an agent's edit of the policy or of the `never` list during the task does
+  not change the result; that a void or short record never keeps a gate closed; that a requested
+  gate opens under `enforce`; that auto-merge is asked for only with the opt-in, with a fake `gh`.
+  Then this repository's factory runs with `enforce` on one kind of change, and the record of
+  misses is kept in [`dogfood.md`](dogfood.md).
+- **Size.** Medium, and a change to when a person is asked.
+- **Depends on.** 0.2.11 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
+  request); O8.
+
+**Why here.** The owner put the work of issue 1 first, then the follow-ups above, so both
+patches come after those. `enforce` cannot come before 0.2.4 in any case. It comes before 0.3
+because it removes a wait for a person, which is what the patches are for, and because the
+enforcement items it rests on are the ones 0.2.3 and 0.2.4 pull forward.
+
+**Decisions the owner makes before code:**
+
+- **O6. The `x-ofs.autonomy` shape** and the names of the `require` facts.
+- **O7. The record that allows `enforce`:** how many labelled samples (a scorer's default is 20),
+  the highest share of misses, the number of votes, the size limit of a diff, and whether the
+  outcome of a pull request counts as a label.
+- **O8. What the runtime may do on the forge** when no person was asked: nothing but the
+  description; or turn on auto-merge when the factory opts in. Needed before 0.2.12.
+- **O9. The judge's model.** The scorer's own model on the default adapter, as today; or a role
+  mapping for scorers, so that the judge can come from another model family than the author's.
+
 ## Proposed 0.3: what remains of what was built
 
 0.3 holds what 0.2.x does not pull forward. The order: enforcement first, because that is where
@@ -465,12 +778,12 @@ differences:
      today for the malformed `%`; the README's limit names each spelling that still gets through.
    - Size: small to medium. Depends on: nothing.
 4. **Costs that tell the truth.**
-   - Changes: C1, a turn cut at the limit is counted as "cut, no cost reported" in every sum, in
-     the Numbers view and in the record; C2, a turn limit per stage in `x-ofs`; C3, every sum that
-     holds Codex turns says so beside it.
+   - Changes: C1, a turn cut at a limit is counted as "cut, no cost reported" in every sum, in
+     the Numbers view and in the record; what is left of C2, a machine setting for the turn
+     limits; C3, every sum that holds Codex turns says so beside it.
    - Why here: see above; and the review cost of C4 cannot be judged before the sums are honest.
-   - Eval: a test that fails today, in which a cut turn leaves a cost sum unmarked; a stage with
-     its own limit is cut at that limit.
+   - Eval: a test that fails today, in which a cut turn leaves a cost sum unmarked; a limit set
+     in the machine config is the one a turn is cut at.
    - Size: small to medium; the display is page work. Depends on: the rebuilt page for the display.
 5. **First use on a machine with an employer credential.**
    - Changes: F1 to F8. A README section for each sign-in case with the exact config; `ofs doctor`
@@ -516,5 +829,9 @@ use), D1, C4.
 - **A schedule, replay or budget for `ofs improve`** (decision 150).
 - **Withdrawn releases and a lock file for shared components** (F10). Nothing above needs
   them; worth doing when a factory relies on released shared components in daily use.
+- **Messages between agents:** a mailbox, a tool to ask another worker, a foreman that answers a
+  worker's question. The owner read the proposal
+  ([`design/agent-messaging.md`](design/agent-messaging.md)) and decided against it for now. What
+  is taken from it is the follow-ups above.
 - **More than one stage at a time per task.** Several tasks already run in parallel; nothing
   on the list above needs more.

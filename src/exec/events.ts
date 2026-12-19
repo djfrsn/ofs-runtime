@@ -48,6 +48,23 @@ interface Usage {
   costUsd?: number;
 }
 
+/**
+ * A turn the runtime cut (docs/harness.md): which limit cut it, that limit in seconds, and the
+ * last thing the agent sent before it. A reader can tell a stalled turn from one that hit the
+ * hard limit on wall time without reading the message.
+ */
+export interface TurnCutPayload {
+  limit: "stall" | "max";
+  limitSeconds: number;
+  /** ISO time of the last activity; the turn's start when the agent sent nothing at all. */
+  lastActivityAt: string;
+  /** What it was, without its content (`tool call "npm test" (execute)`, `message text`, ...). */
+  lastActivity?: string;
+  /** The stage visit whose turn was cut; absent for a turn that belongs to no stage. */
+  stage?: string;
+  visit?: number;
+}
+
 /** What a score is about: one worker's turns, one stage, or the whole task. */
 export interface ScoreTarget {
   kind: "worker" | "stage" | "task";
@@ -103,7 +120,7 @@ export interface PayloadMap {
   // --- runners (one `run` call that did work) -------------------------------
   "runner.started": { runner: string; takeover?: { previousRunner: string } };
   "runner.stopped": { runner: string; status: TaskStatusValue };
-  error: { during: string; message: string };
+  error: { during: string; message: string; cut?: TurnCutPayload };
   // --- graph -----------------------------------------------------------------
   "scope.entered": { scope: string };
   "scope.left": { scope: string; endedAt: string; result: Json };

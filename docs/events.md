@@ -81,7 +81,19 @@ and a head and tail excerpt.
 | --- | --- | --- |
 | `runner.started` | `runner`, `takeover?: { previousRunner }` | first step of a `run` call that does work, or at once when it took over a stale lease |
 | `runner.stopped` | `runner`, `status` | a `run` call that did work returns normally. Missing after a crash |
-| `error` | `during` (phase), `message` | the driver or workspace provider threw. Position unchanged |
+| `error` | `during` (phase), `message`, `cut?` | the driver or workspace provider threw. Position unchanged |
+
+`cut` is set when the error is a turn the runtime cut (docs/harness.md), so a
+reader can tell a stalled agent from one that hit a hard limit without reading
+the message:
+
+| Field | Meaning |
+| --- | --- |
+| `limit` | `stall` (the agent sent nothing for `x-ofs.turn.stallSeconds`) or `max` (the hard limit `x-ofs.turn.maxSeconds` on wall time) |
+| `limitSeconds` | That limit, in seconds |
+| `lastActivityAt` | ISO time of the last thing the agent sent in the turn; the turn's start when it sent nothing at all |
+| `lastActivity` | What that was, without its content (`tool call "npm test" (execute, pending)`, `message text`, `permission request for "execute ls"`). Absent when the agent sent nothing |
+| `stage`, `visit` | The stage visit whose turn was cut; absent for a turn that belongs to no stage |
 
 ### Graph
 

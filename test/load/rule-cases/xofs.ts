@@ -120,6 +120,75 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/invalid-output-schema", F]],
   },
   {
+    name: "x-ofs: turn limits on a stage and as a factory default are valid",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "defaults", "turn"], { stallSeconds: 600 });
+      f.set(F, [...CODE, "x-ofs", "turn"], {
+        stallSeconds: 3600,
+        maxSeconds: 7200,
+      });
+    },
+    expect: [],
+  },
+  {
+    name: "x-ofs: unknown key under turn",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "turn"], {
+        stallSeconds: 1800,
+        timeoutSeconds: 1800,
+      }),
+    expect: [["x-ofs/unknown-turn-key", F]],
+  },
+  {
+    name: "x-ofs: a turn limit that is not a whole number of seconds",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "turn"], { stallSeconds: 90.5 }),
+    expect: [["x-ofs/invalid-turn-seconds", F]],
+  },
+  {
+    name: "x-ofs: turn.stallSeconds under a minute",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["x-ofs", "defaults", "turn"], { stallSeconds: 30 }),
+    expect: [["x-ofs/turn-stall-too-short", F]],
+  },
+  {
+    name: "x-ofs: turn.maxSeconds under a minute",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "turn"], { maxSeconds: 59 }),
+    expect: [["x-ofs/turn-max-too-short", F]],
+  },
+  {
+    name: "x-ofs: a turn limit written with no value at all",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "turn"], { stallSeconds: null }),
+    expect: [["x-ofs/invalid-turn-seconds", F]],
+  },
+  {
+    name: "x-ofs: turn.maxSeconds below the factory's stall limit",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "defaults", "turn"], { stallSeconds: 600 });
+      f.set(F, [...CODE, "x-ofs", "turn"], { maxSeconds: 300 });
+    },
+    expect: [["x-ofs/turn-max-below-stall", F]],
+  },
+  {
+    // The maximum in effect is the factory's; the stage raises only its own stall limit over it.
+    name: "x-ofs: a stage's stallSeconds above the factory's maxSeconds",
+    base: "full",
+    mutate: (f) => {
+      f.set(F, ["x-ofs", "defaults", "turn"], {
+        stallSeconds: 600,
+        maxSeconds: 900,
+      });
+      f.set(F, [...CODE, "x-ofs", "turn"], { stallSeconds: 1200 });
+    },
+    expect: [["x-ofs/turn-max-below-stall", F]],
+  },
+  {
     name: "gate with both when and x-ofs.openIf",
     base: "full",
     mutate: (f) => f.set(F, [...CHECK, "gates", "auto", "when"], "Sometimes."),

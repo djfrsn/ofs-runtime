@@ -34,6 +34,19 @@
         }
       }
     },
+    "turn": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Limits on one agent turn, in whole seconds, at least 60. The values and the keys are checked by code, so each mistake has its own diagnostic (docs/validation.md).",
+      "properties": {
+        "stallSeconds": {
+          "description": "Cut the turn when the agent sends nothing for this long (default 1800). Anything the agent sends restarts the clock."
+        },
+        "maxSeconds": {
+          "description": "Hard limit on the turn's wall time. Unset: none, however long the agent works. Must not be below the stallSeconds in effect."
+        }
+      }
+    },
     "stage": {
       "type": "object",
       "additionalProperties": false,
@@ -53,6 +66,10 @@
         "maxVisits": {
           "$ref": "#/$defs/positiveInteger",
           "description": "How many times a task may enter the stage (default 5)."
+        },
+        "turn": {
+          "$ref": "#/$defs/turn",
+          "description": "Limits of each turn of this stage; each key overrides the factory default."
         },
         "outputSchema": {
           "type": [
@@ -319,6 +336,10 @@
             "maxVisits": {
               "$ref": "#/$defs/positiveInteger"
             },
+            "turn": {
+              "$ref": "#/$defs/turn",
+              "description": "Limits of every turn of this factory, including the turns that belong to no stage (an edge choice, a gate decision, a judge, an improvement proposal)."
+            },
             "commit": {
               "type": "string",
               "enum": [
@@ -328,7 +349,7 @@
               "description": "auto (default): when a leaf stage ends, the runtime commits uncommitted changes in the task's git worktrees. off: it never commits."
             }
           },
-          "description": "Defaults for the stage settings maxAttempts and maxVisits, and whether the runtime commits a stage's work."
+          "description": "Defaults for the stage settings maxAttempts, maxVisits and turn, and whether the runtime commits a stage's work."
         },
         "risk": {
           "type": "object",

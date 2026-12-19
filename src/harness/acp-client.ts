@@ -31,6 +31,17 @@ import {
 import { checkInitializeCapabilities } from "./capabilities.js";
 import type { AdapterCapabilities } from "./adapters.js";
 import { describeError, HarnessError } from "./errors.js";
+import {
+  DEFAULT_STALL_SECONDS,
+  type TurnCut,
+  type TurnLimits,
+} from "../model/types.js";
+import {
+  cutMessage,
+  describeUpdate,
+  watchTurn,
+  type Activity,
+} from "./turn-watch.js";
 
 /** JSON-RPC error code ACP uses for `auth_required`. */
 const AUTH_REQUIRED = -32000;
@@ -66,9 +77,17 @@ export interface AcpProcessOptions {
   cancelGraceMs?: number;
 }
 
+/** Why a running turn was interrupted: a limit cut it (`cut`), or the caller aborted it. */
+interface Interruption {
+  code: "timeout" | "cancelled";
+  message: string;
+  cut?: TurnCut;
+}
+
 export interface PromptOptions {
   signal?: AbortSignal;
-  timeoutMs?: number;
+  /** Limits of this turn. Default: the built-in stall limit and no hard limit on wall time. */
+  limits?: TurnLimits;
 }
 
 /** An error object that carries a numeric JSON-RPC `code`. */
@@ -112,6 +131,8 @@ export class AcpAgentProcess {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly connection: ClientConnection;
   private readonly sessions = new Map<string, SessionHandlers>();
+  /** Per session, the last thing the agent sent; the running turn's stall clock reads it. */
+  private readonly activity = new Map<string, Activity>();
   private readonly requestTimeoutMs: number;
   private readonly cancelGraceMs: number;
   private exitInfo:
@@ -150,9 +171,14 @@ export class AcpAgentProcess {
     );
     const app = acpClient({ name: "ofs-runtime" })
       .onNotification("session/update", ({ params }) => {
+        this.note(params.sessionId, describeUpdate(params.update));
         this.sessions.get(params.sessionId)?.onUpdate(params);
       })
       .onRequest("session/request_permission", async ({ params }) => {
+        this.note(
+          params.sessionId,
+          `permission request for ${JSON.stringify(params.toolCall.title ?? "a tool call")}`,
+        );
         const handlers = this.sessions.get(params.sessionId);
         if (!handlers) return { outcome: { outcome: "cancelled" } };
         return handlers.onPermission(params);
@@ -336,6 +362,15 @@ export class AcpAgentProcess {
 
   detach(sessionId: string): void {
     this.sessions.delete(sessionId);
+    this.activity.delete(sessionId);
+  }
+
+  /** Records that the agent sent something on this session: the stall clock starts again. */
+  private note(sessionId: string, what: string): void {
+    const activity = this.activity.get(sessionId);
+    if (!activity) return; // no turn of ours is running on this session
+    activity.at = Date.now();
+    activity.what = what;
   }
 
   async newSession(request: NewSessionRequest): Promise<NewSessionResponse> {
@@ -397,8 +432,10 @@ export class AcpAgentProcess {
   }
 
   /**
-   * Runs one `session/prompt`. On abort or timeout it sends `session/cancel`, waits a grace
-   * period for the agent to stop, and kills the process if it does not.
+   * Runs one `session/prompt`. The turn runs as long as the agent keeps sending; it is cut when
+   * the agent goes silent for the stall limit, or at the optional hard limit on wall time. On a
+   * cut or an abort it sends `session/cancel`, waits a grace period for the agent to stop, and
+   * kills the process if it does not.
    */
   async prompt(
     sessionId: string,
@@ -406,24 +443,24 @@ export class AcpAgentProcess {
     options: PromptOptions = {},
   ): Promise<PromptResponse> {
     if (this.exited) throw this.exitError();
+    const limits = options.limits ?? {
+      stallMs: DEFAULT_STALL_SECONDS * 1000,
+    };
+    const activity: Activity = { at: Date.now() };
+    this.activity.set(sessionId, activity);
+    const watch = watchTurn(limits, activity);
     const request = this.connection.agent.request("session/prompt", {
       sessionId,
       prompt,
     });
     request.catch(() => undefined);
-    let stop: { code: "timeout" | "cancelled"; message: string } | undefined;
-    let timer: NodeJS.Timeout | undefined;
+    let stop: Interruption | undefined;
     let onAbort: (() => void) | undefined;
     const interrupted = new Promise<"interrupted">((resolve) => {
-      if (options.timeoutMs !== undefined) {
-        timer = setTimeout(() => {
-          stop = {
-            code: "timeout",
-            message: `Agent \`${this.name}\` did not finish the turn within ${Math.round((options.timeoutMs ?? 0) / 1000)} s.`,
-          };
-          resolve("interrupted");
-        }, options.timeoutMs);
-      }
+      void watch.cut.then((cut) => {
+        stop = { code: "timeout", message: cutMessage(this.name, cut), cut };
+        resolve("interrupted");
+      });
       if (options.signal) {
         onAbort = () => {
           stop = {
@@ -453,11 +490,13 @@ export class AcpAgentProcess {
         stop?.code ?? "cancelled",
         this.name,
         stop?.message ?? "Turn interrupted.",
+        stop?.cut ? { cut: stop.cut } : undefined,
       );
     } catch (error) {
       throw await this.fail(error, "session/prompt");
     } finally {
-      clearTimeout(timer);
+      watch.stop();
+      this.activity.delete(sessionId);
       if (onAbort) options.signal?.removeEventListener("abort", onAbort);
     }
   }
