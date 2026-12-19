@@ -4,8 +4,9 @@
  * scrolls the page sideways.
  *
  * axe is injected, so its contexts bypass the page's policy; every other test keeps it strict.
- * Screenshots go to `test-output/ui-screenshots/app/<theme>/` (git-ignored), and with
- * OFS_UI_DOCS_SCREENSHOTS=1 the Default theme's also to `docs/images/ui/app/`.
+ * Screenshots go to `test-output/ui-screenshots/app/<theme>/` (git-ignored). With
+ * OFS_UI_DOCS_SCREENSHOTS=1, the views the docs show are also written to `docs/images/ui/`, in the
+ * Default theme and light, as the viewport a reader first sees.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -114,6 +115,18 @@ const VIEWS: readonly View[] = [
   },
 ];
 
+/** The views `docs/ui.md` and the README show, as `docs/images/ui/<name>-light.png`. */
+const DOC_VIEWS: ReadonlySet<string> = new Set([
+  "overview",
+  "inbox",
+  "map",
+  "map-scopes",
+  "map-review",
+  "numbers",
+  "measure",
+  "improve",
+]);
+
 const AXE = readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
   "utf8",
@@ -151,8 +164,10 @@ async function axeViolations(page: Page): Promise<Violation[]> {
 async function screenshot(
   page: Page,
   theme: string,
-  name: string,
+  view: string,
+  scheme: string,
 ): Promise<void> {
+  const name = `${view}-${scheme}`;
   // Off-screen timeline groups skip rendering (content-visibility: auto); a full-page capture
   // would show them blank.
   await page.addStyleTag({
@@ -162,8 +177,13 @@ async function screenshot(
     path: join(SHOTS, "app", theme, `${name}.png`),
     fullPage: true,
   });
-  if (theme === "default" && process.env["OFS_UI_DOCS_SCREENSHOTS"] === "1")
-    await page.screenshot({ path: join(DOC_SHOTS, "app", `${name}.png`) });
+  if (
+    process.env["OFS_UI_DOCS_SCREENSHOTS"] === "1" &&
+    theme === "default" &&
+    scheme === "light" &&
+    DOC_VIEWS.has(view)
+  )
+    await page.screenshot({ path: join(DOC_SHOTS, `${name}.png`) });
 }
 
 async function axeEveryView(
@@ -179,7 +199,7 @@ async function axeEveryView(
   });
   mkdirSync(join(SHOTS, "app", theme), { recursive: true });
   if (process.env["OFS_UI_DOCS_SCREENSHOTS"] === "1")
-    mkdirSync(join(DOC_SHOTS, "app"), { recursive: true });
+    mkdirSync(DOC_SHOTS, { recursive: true });
   try {
     const page = await context.newPage();
     const problems: string[] = [];
@@ -192,7 +212,7 @@ async function axeEveryView(
           problems.push(
             `${view.name}: ${v.id} (${v.impact}) ${v.nodes.join(" | ")}`,
           );
-      await screenshot(page, theme, `${view.name}-${scheme}`);
+      await screenshot(page, theme, view.name, scheme);
     }
     expect(problems).toEqual([]);
   } finally {

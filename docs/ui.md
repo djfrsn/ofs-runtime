@@ -705,9 +705,10 @@ axe-core runs on each view under each built-in theme, in light and dark, and mus
 find no serious or critical violation; it is injected in a separate browser context that bypasses
 the CSP, so the other tests keep the strict policy.
 
-Each run writes one screenshot per view and colour scheme to `test-output/ui-screenshots/`
-(git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run test:browser` also rewrites the committed set in
-`docs/images/ui/`. The fixture of a run lives in that run's own temporary folder, whose name holds
+Each run writes one screenshot per view, theme and colour scheme to
+`test-output/ui-screenshots/app/<theme>/` (git-ignored). `OFS_UI_DOCS_SCREENSHOTS=1 npm run
+test:browser` also rewrites the screenshots this document and the README show, in
+`docs/images/ui/`: the Default theme in light, as the window first shows each view. The fixture of a run lives in that run's own temporary folder, whose name holds
 no personal path, so none appears in a screenshot. The inbox shot waits until the evidence sheet's
 frame has rendered, so the sheet is in the picture and not an empty slot.
 
