@@ -105,8 +105,10 @@ function Inbox(props: {
 
 /**
  * The overview is read here for its failed tasks only, so it is read again only on a task's own
- * events: `task.failed` (a task fails, with its reason), `task.retried` and `task.cancelled` (it
- * stops being failed). Every failure the runtime records appends `task.failed`.
+ * events (`task.*`): `task.failed` (a task fails, with its reason; the runtime's one way to fail a
+ * task appends it), `task.retried` and `task.cancelled` (it stops being failed), and
+ * `task.override` (a person's change to a task). The other `task.*` events are few, one or two
+ * per task, so naming the types one by one would save little and risk missing a new one.
  */
 const FAILED_ONLY = { filter: { types: ["task."] } } satisfies ResourceOptions;
 
