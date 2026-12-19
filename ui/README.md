@@ -146,13 +146,13 @@ src/
   testing/fakes.ts      a fake server and a fake feed, given through Services (nothing mocked)
 ```
 
-To build a view, work in `src/views/<view>/` only: an `<name>-view.tsx` that reads with
-`useResource(path, schema)` and composes the kit, its parts beside it, and its tests beside them.
-Each person then touches three shared lines at most: a schema for the view's response in
-`data/schemas.ts` (typed as `z.ZodType<TheResponse>` from `../../../src/ui/web/api-types.ts`, so
-the compiler says when it drifts from the server), and one `case` in `ViewFor` in `app.tsx`. The
-kit, the tokens, the themes and `views/shared/` change only by agreement: a new component or
-token is proposed, added once, and shown on the kit page.
+To build a view, work in `src/views/<view>/` only. Each view already has its file,
+`<view>-view.tsx`, which `app.tsx` shows for the view's addresses and gives the route (the id and
+the query). Beside it go the view's parts, its tests, and `schema.ts`: the zod schema of the
+view's response, typed as `z.ZodType<TheResponse>` from `../../../../src/ui/web/api-types.ts`, so
+the compiler says when it drifts from the server. Nothing outside the folder needs to change.
+The kit, the tokens, the themes, `format.ts`, `data/` and `views/shared/` change only by
+agreement: a new component or token is proposed, added once, and shown on the kit page.
 
 `src/ui/web/api-types.ts` belongs to the server; this package imports its types only and never
 changes them. Formatting (`src/format.ts`) copies the words of `src/ui/web/format.ts`, which this

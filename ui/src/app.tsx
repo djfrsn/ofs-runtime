@@ -18,11 +18,18 @@ import {
   useResource,
 } from "./data/services.tsx";
 import { Header, PRODUCT } from "./shell/header.tsx";
-import { NotBuilt, NotFound } from "./shell/placeholders.tsx";
+import { NotFound } from "./shell/placeholders.tsx";
 import { parseRoute, type Route, viewTitle } from "./shell/routes.ts";
 import { applyTheme, type ThemeId, type ThemeStore } from "./theme/themes.ts";
+import { FactoryView } from "./views/factory/factory-view.tsx";
+import { ImproveView } from "./views/improve/improve-view.tsx";
+import { InboxView } from "./views/inbox/inbox-view.tsx";
 import { KitPage } from "./views/kit/kit-page.tsx";
+import { MeasureView } from "./views/measure/measure-view.tsx";
+import { NumbersView } from "./views/numbers/numbers-view.tsx";
 import { OverviewView } from "./views/overview/overview-view.tsx";
+import { TaskView } from "./views/task/task-view.tsx";
+import { TasksView } from "./views/tasks/tasks-view.tsx";
 
 /** The current route, following the address. */
 function useRoute(): Route {
@@ -58,10 +65,22 @@ function ViewFor(props: { readonly route: Route }) {
       return <OverviewView />;
     case "kit":
       return <KitPage />;
+    case "tasks":
+      return <TasksView route={route} />;
+    case "task":
+      return <TaskView route={route} />;
+    case "inbox":
+      return <InboxView route={route} />;
+    case "factory":
+      return <FactoryView route={route} />;
+    case "numbers":
+      return <NumbersView route={route} />;
+    case "measure":
+      return <MeasureView route={route} />;
+    case "improve":
+      return <ImproveView route={route} />;
     case null:
       return <NotFound path={route.path} />;
-    default:
-      return <NotBuilt view={route.view} />;
   }
 }
 

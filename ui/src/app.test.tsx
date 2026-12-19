@@ -70,18 +70,15 @@ test("the inbox's count says what it counts, and the title carries what needs a 
   );
 });
 
-test("a view not built yet says so plainly, under the right navigation entry", () => {
+test("the task page sits under the Tasks entry of the navigation", () => {
   renderApp("#/task/t-1");
-  expect(
-    screen.getByRole("heading", { level: 1, name: "Task: not built yet" }),
-  ).toBeTruthy();
   expect(
     screen.getByRole("link", { name: "Tasks" }).getAttribute("aria-current"),
   ).toBe("page");
   go("#/numbers?range=30d");
   expect(
-    screen.getByRole("heading", { level: 1, name: "Numbers: not built yet" }),
-  ).toBeTruthy();
+    screen.getByRole("link", { name: "Numbers" }).getAttribute("aria-current"),
+  ).toBe("page");
 });
 
 test("an address that is no view says so and links to the overview", () => {
