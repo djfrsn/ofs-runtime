@@ -11,7 +11,7 @@ import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
 import { DEFAULT_BILLING_KEYS } from "./env.js";
 
-export interface McpTransportSupport {
+interface McpTransportSupport {
   stdio: boolean;
   http: boolean;
   sse: boolean;
@@ -70,7 +70,7 @@ export interface AdapterConfig {
 }
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
-export const CLAUDE_ASK_TOOLS = [
+const CLAUDE_ASK_TOOLS = [
   "Bash",
   "Read",
   "Glob",
@@ -174,12 +174,12 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
 // ---------------------------------------------------------------------------
 
 /** The full path of `command`: itself when absolute and present, else the first hit on `PATH`. */
-export function commandPath(
+function commandPath(
   command: string,
   env: NodeJS.ProcessEnv,
 ): string | undefined {
   if (isAbsolute(command)) return existsSync(command) ? command : undefined;
-  for (const dir of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
+  for (const dir of (env["PATH"] ?? "").split(delimiter).filter(Boolean)) {
     const candidate = join(dir, command);
     try {
       accessSync(candidate, constants.X_OK);
@@ -195,10 +195,16 @@ export function commandPath(
  * Whether an adapter's agent is installed here: its command, and for a Node entry script
  * (the Claude preset) that the script exists. `what` describes the result either way.
  */
+/** Whether an adapter's agent can be started here, and a sentence that says why or why not. */
+interface AdapterLocation {
+  found: boolean;
+  what: string;
+}
+
 export function locateAdapter(
   adapter: AdapterConfig,
   env: NodeJS.ProcessEnv,
-): { found: boolean; what: string } {
+): AdapterLocation {
   const command = commandPath(adapter.command, env);
   if (!command)
     return { found: false, what: `${adapter.command} not found on PATH` };
@@ -218,7 +224,10 @@ export function locateAdapter(
 // Machine-config overrides
 // ---------------------------------------------------------------------------
 
-const jsonObject = z.record(z.string(), z.unknown());
+const jsonObject = z.record(z.string(), z.json());
+
+/** The machine config's `adapters`: a mapping from harness type to adapter settings. */
+const adapterOverridesSchema = z.record(z.string(), z.unknown());
 
 const settingRouteSchema = z
   .object({
@@ -261,9 +270,6 @@ const adapterOverrideSchema = z
     mode: z.string().optional(),
   })
   .strict();
-
-/** One adapter entry of the machine config, as read from YAML. */
-export type AdapterOverride = z.input<typeof adapterOverrideSchema>;
 
 const NO_CAPABILITIES: AdapterCapabilities = {
   loadSession: false,
@@ -308,7 +314,11 @@ function mergeAdapter(
             : over.stripEnv,
     capabilities: {
       loadSession: caps?.loadSession ?? base.capabilities.loadSession,
-      mcp: { ...base.capabilities.mcp, ...caps?.mcp },
+      mcp: {
+        stdio: caps?.mcp?.stdio ?? base.capabilities.mcp.stdio,
+        http: caps?.mcp?.http ?? base.capabilities.mcp.http,
+        sse: caps?.mcp?.sse ?? base.capabilities.mcp.sse,
+      },
       modelSelection: caps?.modelSelection ?? base.capabilities.modelSelection,
       reasoningLevel: caps?.reasoningLevel ?? base.capabilities.reasoningLevel,
       permissionRequests:
@@ -318,8 +328,7 @@ function mergeAdapter(
     modelVia: mergeRoute(base.modelVia, over.modelVia),
     reasoningVia: mergeRoute(base.reasoningVia, over.reasoningVia),
     systemPrompt: over.systemPrompt ?? base.systemPrompt,
-    sessionMeta:
-      (over.sessionMeta as JsonObject | undefined) ?? base.sessionMeta,
+    sessionMeta: over.sessionMeta ?? base.sessionMeta,
   };
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
@@ -330,15 +339,21 @@ function mergeAdapter(
  * Builds the adapter table: built-in presets, then the machine config's `adapters` entries.
  * An entry with a preset's name overrides only the fields it sets; a new name must set `command`.
  */
-export function resolveAdapters(overrides: unknown = undefined): {
+/** The adapter table by harness type, and what was wrong with the machine config's entries. */
+interface ResolvedAdapters {
   adapters: Record<string, AdapterConfig>;
   diagnostics: Diagnostic[];
-} {
+}
+
+export function resolveAdapters(
+  overrides: unknown = undefined,
+): ResolvedAdapters {
   const adapters = builtinAdapters();
   const diagnostics: Diagnostic[] = [];
   if (overrides === undefined || overrides === null)
     return { adapters, diagnostics };
-  if (typeof overrides !== "object" || Array.isArray(overrides)) {
+  const entries = adapterOverridesSchema.safeParse(overrides);
+  if (!entries.success) {
     diagnostics.push({
       code: "adapters/invalid",
       severity: "error",
@@ -347,9 +362,7 @@ export function resolveAdapters(overrides: unknown = undefined): {
     });
     return { adapters, diagnostics };
   }
-  for (const [name, raw] of Object.entries(
-    overrides as Record<string, unknown>,
-  )) {
+  for (const [name, raw] of Object.entries(entries.data)) {
     const parsed = adapterOverrideSchema.safeParse(raw ?? {});
     if (!parsed.success) {
       const issues = parsed.error.issues

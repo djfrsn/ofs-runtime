@@ -2,6 +2,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   cli,
   fakeDrivers,
@@ -11,6 +12,8 @@ import {
   taskIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -38,15 +41,18 @@ async function setup(factoryExtra = "") {
   return { home, repo, opts };
 }
 
-interface Shown {
-  status: string;
-  repositories: Array<{
-    path: string;
-    present: boolean;
-    branch: string;
-    headCommit?: string;
-  }>;
-}
+/** The fields of `ofs show --json` the test reads. */
+const shownSchema = z.looseObject({
+  status: z.string(),
+  repositories: z.array(
+    z.looseObject({
+      path: z.string(),
+      present: z.boolean(),
+      branch: z.string(),
+      headCommit: z.string().optional(),
+    }),
+  ),
+});
 
 describe("ofs clean", () => {
   it("removes finished tasks’ worktrees and never touches a waiting task", async () => {
@@ -63,9 +69,15 @@ describe("ofs clean", () => {
     const waitingRun = await cli(["run", "waiting"], { ...opts, cwd: repo });
     const waiting = taskIdFrom(waitingRun.out);
     const show = async (id: string) =>
-      JSON.parse((await cli(["show", id, "--json"], { home })).out) as Shown;
-    const doneTree = (await show(done)).repositories[0]?.path as string;
-    const waitingTree = (await show(waiting)).repositories[0]?.path as string;
+      parseJson(shownSchema, (await cli(["show", id, "--json"], { home })).out);
+    const doneTree = present(
+      (await show(done)).repositories[0]?.path,
+      "the finished task's worktree",
+    );
+    const waitingTree = present(
+      (await show(waiting)).repositories[0]?.path,
+      "the waiting task's worktree",
+    );
 
     const refused = await cli(["clean", waiting], { home });
     expect(refused.code).toBe(2);

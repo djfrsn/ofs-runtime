@@ -7,50 +7,61 @@ import type {
   ToolCall,
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
+import { z } from "zod";
 import type { ToolCallRecord } from "../model/types.js";
 import type { HarnessEventListener } from "./events.js";
 import { commandPaths } from "./permissions.js";
 
 type ToolInfo = Partial<ToolCall> | ToolCallUpdate;
 
-function rawInput(tool: ToolInfo): Record<string, unknown> | undefined {
-  const raw = tool.rawInput;
-  return typeof raw === "object" && raw !== null && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : undefined;
+/** A field that is ignored (read as absent) when it does not have the expected form. */
+const ignoredUnless = <T extends z.ZodType>(schema: T) =>
+  schema.optional().catch(undefined);
+
+/** The fields of a tool call's `rawInput` the runtime reads; any other field is ignored. */
+const toolInputSchema = z.object({
+  command: ignoredUnless(z.union([z.string(), z.array(z.string())])),
+  file_path: ignoredUnless(z.string()),
+  path: ignoredUnless(z.string()),
+  notebook_path: ignoredUnless(z.string()),
+});
+
+type ToolInput = z.output<typeof toolInputSchema>;
+
+/** Claude's `_meta.claudeCode.toolName`; anything else in `_meta` is ignored. */
+const claudeMetaSchema = z.object({
+  claudeCode: ignoredUnless(z.object({ toolName: ignoredUnless(z.string()) })),
+});
+
+/** The tool call's `rawInput` when it is an object; undefined otherwise. */
+function rawInput(tool: ToolInfo): ToolInput | undefined {
+  const parsed = toolInputSchema.safeParse(tool.rawInput);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** The command line of an `execute` tool call: `rawInput.command` (string or argv), else the title. */
 export function toolCommand(tool: ToolInfo): string | undefined {
   const command = rawInput(tool)?.command;
-  if (typeof command === "string") return command;
-  if (Array.isArray(command) && command.every((c) => typeof c === "string"))
-    return command.join(" ");
+  if (command !== undefined)
+    return Array.isArray(command) ? command.join(" ") : command;
   if (tool.kind === "execute" && tool.title) return tool.title;
   return undefined;
 }
 
 /** The agent's own tool name when it reports one (Claude: `_meta.claudeCode.toolName`). */
 export function toolName(tool: ToolInfo): string | undefined {
-  const meta = tool._meta;
-  const claude =
-    meta && typeof meta === "object"
-      ? (meta as Record<string, unknown>).claudeCode
-      : undefined;
-  if (claude && typeof claude === "object") {
-    const name = (claude as Record<string, unknown>).toolName;
-    if (typeof name === "string") return name;
-  }
-  return typeof tool.name === "string" ? tool.name : undefined;
+  const meta = claudeMetaSchema.safeParse(tool._meta);
+  const name = meta.success ? meta.data.claudeCode?.toolName : undefined;
+  if (name !== undefined) return name;
+  return tool.name ?? undefined;
 }
 
 /** Paths a tool call names: its locations, path-like input fields and, for commands, path-like words. */
 export function toolPaths(tool: ToolInfo): string[] {
   const paths = (tool.locations ?? []).map((l) => l.path);
   const raw = rawInput(tool);
-  for (const key of ["file_path", "path", "notebook_path"]) {
-    const value = raw?.[key];
-    if (typeof value === "string" && value) paths.push(value);
+  for (const value of [raw?.file_path, raw?.path, raw?.notebook_path]) {
+    if (value) paths.push(value);
   }
   const command = toolCommand(tool);
   if (command !== undefined && tool.kind === "execute")
@@ -71,11 +82,13 @@ export class TurnCollector {
   private lastMessageId: string | undefined;
   private readonly calls = new Map<string, ToolCallRecord>();
   private reportedCost: number | undefined;
+  private readonly sessionKey: string;
+  private readonly emit: HarnessEventListener | undefined;
 
-  constructor(
-    private readonly sessionKey: string,
-    private readonly emit?: HarnessEventListener,
-  ) {}
+  constructor(sessionKey: string, emit?: HarnessEventListener) {
+    this.sessionKey = sessionKey;
+    this.emit = emit;
+  }
 
   private closeSegment(): void {
     if (this.current.trim()) this.segments.push(this.current);
@@ -130,8 +143,7 @@ export class TurnCollector {
         return;
       }
       case "usage_update": {
-        if (typeof update.cost?.amount === "number")
-          this.reportedCost = update.cost.amount;
+        if (update.cost) this.reportedCost = update.cost.amount;
         return;
       }
       default:

@@ -5,24 +5,25 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   defaultConfig,
   writeConfig,
   type MachineConfig,
 } from "../../src/registry/config.js";
 import { MOCK_AGENT } from "../harness/helpers.js";
-import { cli, useTemp } from "./helpers.js";
+import { cli, useTemp, parseJson, present } from "./helpers.js";
 
 const temp = useTemp();
+
+/** An adapter that runs the mock agent with the given environment. */
+function mock(env: Record<string, string>) {
+  return { command: process.execPath, args: [MOCK_AGENT], env };
+}
 
 /** A machine config whose adapters are all the mock agent, each with its own behaviour. */
 function home(stateDir: string): string {
   const dir = temp("home");
-  const mock = (env: Record<string, string>) => ({
-    command: process.execPath,
-    args: [MOCK_AGENT],
-    env,
-  });
   const config: MachineConfig = defaultConfig();
   config.adapters = {
     mock: mock({ MOCK_STATE_DIR: stateDir }),
@@ -75,9 +76,18 @@ describe("ofs models", () => {
     expect(run.code).toBe(0);
     const files = readdirSync(stateDir);
     expect(files).toHaveLength(1);
-    const session = JSON.parse(
-      readFileSync(join(stateDir, files[0] as string), "utf8"),
-    ) as { cwd: string; prompts: string[]; cost: number; mcp: string[] };
+    const session = parseJson(
+      z.looseObject({
+        cwd: z.string(),
+        prompts: z.array(z.string()),
+        cost: z.number(),
+        mcp: z.array(z.string()),
+      }),
+      readFileSync(
+        join(stateDir, present(files[0], "the session file")),
+        "utf8",
+      ),
+    );
     expect(session.prompts).toEqual([]);
     expect(session.cost).toBe(0);
     expect(session.mcp).toEqual([]);

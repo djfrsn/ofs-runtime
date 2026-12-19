@@ -10,19 +10,7 @@
       "type assertion": 6
     },
     "src/harness/acp-client.ts": {
-      "type assertion": 3
-    },
-    "src/harness/adapters.ts": {
       "type assertion": 2
-    },
-    "src/harness/errors.ts": {
-      "type assertion": 1
-    },
-    "src/harness/session-setup.ts": {
-      "type assertion": 2
-    },
-    "src/harness/turn.ts": {
-      "type assertion": 3
     },
     "src/improve/loosen.ts": {
       "type assertion": 11
@@ -94,19 +82,7 @@
       "type assertion": 13
     },
     "src/registry/config.ts": {
-      "type assertion": 3
-    },
-    "src/registry/git.ts": {
       "type assertion": 2
-    },
-    "src/registry/registry.ts": {
-      "type assertion": 3
-    },
-    "src/registry/remote.ts": {
-      "type assertion": 6
-    },
-    "src/registry/worktrees.ts": {
-      "type assertion": 4
     },
     "src/resolve/params.ts": {
       "type assertion": 1
@@ -131,18 +107,6 @@
     },
     "src/review/risk.ts": {
       "type assertion": 1
-    },
-    "src/runtime/machine.ts": {
-      "type assertion": 8
-    },
-    "src/runtime/read.ts": {
-      "type assertion": 1
-    },
-    "src/runtime/records.ts": {
-      "type assertion": 4
-    },
-    "src/runtime/start.ts": {
-      "type assertion": 2
     }
   },
   "lint": {
@@ -164,52 +128,30 @@
       "eslint(max-lines)": 1
     },
     "src/harness/acp-client.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(max-lines)": 1
     },
     "src/harness/adapters.ts": {
-      "anti-slop(no-known-value-widening)": 6,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(no-known-value-widening)": 1,
       "eslint(complexity)": 1
     },
-    "src/harness/capabilities.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
-    },
     "src/harness/driver.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-conditional-empty-object-spread)": 3,
+      "eslint(complexity)": 2
     },
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/harness/errors.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/harness/models.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-runtime-typeof)": 1
+      "anti-slop(no-conditional-empty-object-spread)": 1
     },
     "src/harness/permissions.ts": {
-      "anti-slop(no-known-value-widening)": 4,
       "eslint(no-new)": 1
     },
     "src/harness/session-setup.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(no-runtime-typeof)": 3
     },
     "src/harness/turn.ts": {
-      "anti-slop(no-runtime-typeof)": 9,
-      "anti-slop(no-unsafe-dictionary-type)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(no-underscore-dangle)": 1
     },
     "src/improve/loosen.ts": {
@@ -423,29 +365,13 @@
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/registry/git.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
-    "src/registry/registry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 3
-    },
-    "src/registry/remote.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6
+    "src/registry/git.ts": {
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/registry/worktrees.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 2
+      "eslint(max-params)": 1
     },
     "src/resolve/components.ts": {
       "typescript(no-non-null-assertion)": 1
@@ -513,80 +439,24 @@
       "anti-slop(no-shape-in-symbol-names)": 3,
       "unicorn(no-array-sort)": 1
     },
-    "src/runtime/api.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
-    },
     "src/runtime/human.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4,
       "anti-slop(no-known-value-widening)": 1
     },
     "src/runtime/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
       "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/runtime/machine.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 8
     },
     "src/runtime/measure.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/runtime/read.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/runtime/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(consistent-function-scoping)": 1
-    },
     "src/runtime/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
       "eslint(complexity)": 1
     },
     "src/runtime/runtime.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
-      "anti-slop(no-runtime-typeof)": 1,
       "eslint(max-params)": 1
-    },
-    "src/runtime/sleep.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/runtime/start.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-useless-spread)": 1
     }
   },
   "types": {
-    "src/harness/adapters.ts": {
-      "TS2322": 1,
-      "TS4111": 1
-    },
-    "src/harness/capabilities.ts": {
-      "TS4111": 6
-    },
-    "src/harness/models.ts": {
-      "TS6133": 1
-    },
-    "src/harness/permissions.ts": {
-      "TS2322": 1
-    },
-    "src/harness/session-setup.ts": {
-      "TS4111": 6
-    },
-    "src/harness/turn.ts": {
-      "TS1294": 2,
-      "TS4111": 3
-    },
     "src/improve/loosen.ts": {
       "TS4111": 46
     },
@@ -627,19 +497,6 @@
     "src/proof/validate.ts": {
       "TS4111": 14
     },
-    "src/registry/config.ts": {
-      "TS4111": 11
-    },
-    "src/registry/git.ts": {
-      "TS4111": 1
-    },
-    "src/registry/registry.ts": {
-      "TS1294": 1,
-      "TS4111": 9
-    },
-    "src/registry/worktrees.ts": {
-      "TS1294": 1
-    },
     "src/review/evidence.ts": {
       "TS4111": 8
     },
@@ -654,39 +511,9 @@
     },
     "src/review/validate.ts": {
       "TS4111": 5
-    },
-    "src/runtime/machine.ts": {
-      "TS4111": 21
-    },
-    "src/runtime/run.ts": {
-      "TS1294": 3
-    },
-    "src/runtime/runtime.ts": {
-      "TS1294": 7,
-      "TS4111": 1
-    },
-    "src/runtime/start.ts": {
-      "TS1294": 1
     }
   },
   "unused": {
-    "src/harness/acp-client.ts": {
-      "export": 1
-    },
-    "src/harness/adapters.ts": {
-      "export": 2,
-      "exported type": 2
-    },
-    "src/harness/models.ts": {
-      "exported type": 1
-    },
-    "src/harness/permissions.ts": {
-      "export": 1,
-      "exported type": 3
-    },
-    "src/harness/session-setup.ts": {
-      "export": 2
-    },
     "src/improve/loosen.ts": {
       "export": 1
     },
@@ -757,18 +584,6 @@
       "export": 1,
       "exported type": 7
     },
-    "src/registry/config.ts": {
-      "export": 2
-    },
-    "src/registry/registry.ts": {
-      "export": 1
-    },
-    "src/registry/remote.ts": {
-      "export": 1
-    },
-    "src/registry/worktrees.ts": {
-      "export": 1
-    },
     "src/review/bench/run.ts": {
       "exported type": 2
     },
@@ -796,19 +611,6 @@
     },
     "src/review/roles.ts": {
       "export": 2
-    },
-    "src/runtime/records.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/runtime/run.ts": {
-      "export": 1
-    },
-    "src/runtime/runtime.ts": {
-      "exported type": 1
-    },
-    "src/runtime/start.ts": {
-      "export": 1
     }
   }
 }

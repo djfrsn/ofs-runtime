@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { registerFactory } from "../../src/registry/registry.js";
 import { listOpenGates, startTask } from "../../src/runtime/api.js";
 import {
@@ -30,6 +31,8 @@ import {
   gateIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 import { reply } from "../../src/exec/fake-agent.js";
 
@@ -58,7 +61,7 @@ describe("eval (d): human-only functions", () => {
         factory: "guard-factory",
       });
       expect(started.outcome?.status).toBe("waiting_gate");
-      gateId = started.outcome?.openGates[0]?.id as string;
+      gateId = present(started.outcome?.openGates[0]?.id, "the open gate");
       taskId = started.task.id;
     } finally {
       await rt.close();
@@ -97,18 +100,20 @@ describe("eval (d): human-only functions", () => {
     expect(cancelled.code).toBe(2);
     const inbox = await cli(["inbox", "--json"], { home });
     expect(
-      (JSON.parse(inbox.out) as Array<{ id: string }>).map((g) => g.id),
+      parseJson(z.array(z.looseObject({ id: z.string() })), inbox.out).map(
+        (g) => g.id,
+      ),
     ).toEqual([gateId]);
 
     // The refusal also holds when the variable is set in this process, not only in the runtime's env.
-    process.env.OFS_AGENT_SESSION = "1";
+    process.env["OFS_AGENT_SESSION"] = "1";
     const plain = openRuntime({ env });
     try {
       expect(() => answerGate(plain, gateId, { choice: "approve" })).toThrow(
         HumanOnlyError,
       );
     } finally {
-      delete process.env.OFS_AGENT_SESSION;
+      delete process.env["OFS_AGENT_SESSION"];
       await plain.close();
     }
   });
@@ -201,9 +206,11 @@ describe("eval (d): human-only functions", () => {
       (await cli(["log", id, "--json"], { home })).out
         .trim()
         .split("\n")
-        .map(
-          (l) =>
-            JSON.parse(l) as { type: string; payload: Record<string, unknown> },
+        .map((l) =>
+          parseJson(
+            z.looseObject({ type: z.string(), payload: z.looseObject({}) }),
+            l,
+          ),
         )
         .filter((e) => e.type === type)
         .map((e) => e.payload);
@@ -228,12 +235,12 @@ describe("eval (d): human-only functions", () => {
       for (const m of text.matchAll(
         /^\s*(?:import|export)[^'"]*from\s+['"](\.[^'"]+)['"]/gm,
       )) {
-        const spec = (m[1] as string).replace(/\.js$/, ".ts");
+        const spec = present(m[1], "the import's path").replace(/\.js$/, ".ts");
         visit(join(dirname(file), spec));
       }
     };
     visit(join(root, "runtime/api.ts"));
-    const reached = [...seen].map((f) => f.slice(root.length + 1)).sort();
+    const reached = [...seen].map((f) => f.slice(root.length + 1)).toSorted();
     expect(reached).toContain("runtime/run.ts");
     expect(reached).not.toContain("runtime/human.ts");
     expect(reached).not.toContain("exec/gates.ts");
@@ -259,7 +266,10 @@ describe("eval (d): human-only functions", () => {
     });
     expect(run.code).toBe(1);
     expect(run.out).toMatch(/task (t-[a-z0-9]+) failed: /);
-    const taskId = /task (t-[a-z0-9]+) failed/.exec(run.out)?.[1] as string;
+    const taskId = present(
+      /task (t-[a-z0-9]+) failed/.exec(run.out)?.[1],
+      "the failed task's id",
+    );
     expect(run.out).toContain(`retry with: ofs retry ${taskId}`);
 
     // Retry with a fixed agent: the task continues from the failed step and reaches the gate.

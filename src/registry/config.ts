@@ -28,8 +28,8 @@ import {
 } from "../harness/permissions.js";
 import { ROLE_NAME } from "../review/roles.js";
 
-export const DEFAULT_PARALLEL_RUNS = 2;
-export const DEFAULT_HARNESS = "claude-code";
+const DEFAULT_PARALLEL_RUNS = 2;
+const DEFAULT_HARNESS = "claude-code";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}
@@ -199,21 +199,33 @@ export function readConfig(
     raw = parse(readFileSync(file, "utf8"));
   } catch (error) {
     throw new MachineConfigError(
-      `config.yaml cannot be parsed: ${(error as Error).message}`,
+      `config.yaml cannot be parsed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   return parseConfig(raw);
 }
 
+/** The limits as written: an empty per-factory share is left out. */
+interface WrittenLimits {
+  parallelRuns: number;
+  factories?: MachineConfig["limits"]["factories"];
+}
+
+/** The config as written to config.yaml; keys are added in the order they appear in the file. */
+type WrittenConfig = Partial<Omit<MachineConfig, "limits" | "mcp">> & {
+  limits?: WrittenLimits;
+  mcp?: { autoStart: false };
+};
+
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
-function serializable(config: MachineConfig): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+function serializable(config: MachineConfig): WrittenConfig {
+  const out: WrittenConfig = {};
   out.factories = config.factories;
   out.checkouts = config.checkouts;
   if (config.adapters !== undefined) out.adapters = config.adapters;
   out.defaultHarness = config.defaultHarness;
   if (config.sources.length > 0) out.sources = config.sources;
-  const limits: Record<string, unknown> = {
+  const limits: WrittenLimits = {
     parallelRuns: config.limits.parallelRuns,
   };
   if (Object.keys(config.limits.factories).length > 0)

@@ -15,6 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { z } from "zod";
 import { taskWorkspacePath } from "../exec/home.js";
 import type {
   CommitRequest,
@@ -28,7 +29,7 @@ import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
 import { repoLabel } from "./remote.js";
 
 /** File in the task folder that records each worktree and its base commit, so a resumed task reuses both. */
-export const WORKSPACE_MANIFEST = ".ofs-workspace.json";
+const WORKSPACE_MANIFEST = ".ofs-workspace.json";
 
 interface ManifestEntry {
   repo: string;
@@ -36,12 +37,25 @@ interface ManifestEntry {
   branch: string;
   baseCommit: string;
   /** The user's checkout the worktree belongs to (absent in manifests of older versions). */
-  checkout?: string;
+  checkout?: string | undefined;
 }
 
 interface Manifest {
   repos: ManifestEntry[];
 }
+
+/** The manifest as read back from disk; keys this version does not know are kept. */
+const manifestSchema = z.looseObject({
+  repos: z.array(
+    z.looseObject({
+      repo: z.string(),
+      dir: z.string(),
+      branch: z.string(),
+      baseCommit: z.string(),
+      checkout: z.string().optional(),
+    }),
+  ),
+});
 
 export class WorkspaceError extends Error {}
 
@@ -110,8 +124,10 @@ function readManifest(dir: string): Manifest {
   const file = join(dir, WORKSPACE_MANIFEST);
   if (!existsSync(file)) return { repos: [] };
   try {
-    const value = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-    return Array.isArray(value.repos) ? value : { repos: [] };
+    const parsed = manifestSchema.safeParse(
+      JSON.parse(readFileSync(file, "utf8")),
+    );
+    return parsed.success ? parsed.data : { repos: [] };
   } catch {
     return { repos: [] };
   }
@@ -124,12 +140,19 @@ function writeManifest(dir: string, manifest: Manifest): void {
   renameSync(tmp, file);
 }
 
+/** A folder name made of letters, digits, `.`, `_` and `-` only. */
+function clean(s: string): string {
+  return s.replace(/[^A-Za-z0-9._-]+/g, "-");
+}
+
+/** True when the name at `i` occurs more than once in `list`. */
+function dup(list: string[], i: number): boolean {
+  return list.filter((n) => n === list[i]).length > 1;
+}
+
 /** Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide. */
 function folderNames(repos: readonly RepoRef[]): string[] {
-  const clean = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, "-");
   const names = repos.map((r) => clean(r.name));
-  const dup = (list: string[], i: number) =>
-    list.filter((n) => n === list[i]).length > 1;
   const second = names.map((n, i) =>
     dup(names, i) ? clean(`${repos[i]?.owner}-${repos[i]?.name}`) : n,
   );
@@ -173,7 +196,11 @@ export interface GitWorktreeOptions {
 }
 
 export class GitWorktreeWorkspaces implements WorkspaceProvider {
-  constructor(private readonly options: GitWorktreeOptions) {}
+  private readonly options: GitWorktreeOptions;
+
+  constructor(options: GitWorktreeOptions) {
+    this.options = options;
+  }
 
   async prepare(request: WorkspaceRequest): Promise<PreparedWorkspace> {
     const dir = taskWorkspacePath(request.paths, request.taskId);
@@ -182,7 +209,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     if (repos.length === 0) return { cwd: dir, git: false, baseCommit: null };
 
     // Fail before touching anything when a repository has no checkout.
-    const checkouts = repos.map((repo) => {
+    const targets = repos.map((repo) => {
       const checkout = this.options.checkoutFor(repo);
       if (checkout === undefined) {
         const key = repoLabel(repo);
@@ -195,17 +222,20 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
           `the checkout of ${repoLabel(repo)} at ${checkout} does not exist. Map it again with: ofs checkout ${repoLabel(repo)} <dir>`,
         );
       }
-      return checkout;
+      return { repo, checkout };
     });
 
     const names = folderNames(repos);
+    const named = targets.flatMap(({ repo, checkout }, i) => {
+      const name = names[i];
+      return name === undefined ? [] : [{ repo, checkout, name }];
+    });
     const manifest = readManifest(dir);
     const branch = `ofs/${request.taskId}`;
     const prepared: ManifestEntry[] = [];
-    for (const [i, repo] of repos.entries()) {
+    for (const { repo, checkout, name } of named) {
       const label = repoLabel(repo);
-      const path = join(dir, names[i] as string);
-      const checkout = checkouts[i] as string;
+      const path = join(dir, name);
       const recorded = manifest.repos.find((e) => e.repo === label);
       prepared.push(
         await this.worktree(
@@ -220,8 +250,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       );
     }
 
-    if (prepared.length === 1) {
-      const only = prepared[0] as ManifestEntry;
+    const [only] = prepared;
+    if (prepared.length === 1 && only !== undefined) {
       return {
         cwd: realPath(join(dir, only.dir)),
         git: true,

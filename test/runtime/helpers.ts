@@ -13,6 +13,8 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach } from "vitest";
+import type { z } from "zod";
+import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import {
   FakeAgent,
@@ -170,11 +172,14 @@ export function sampleRules(extra: FakeRule[] = []): FakeRule[] {
 }
 
 /** A driver factory that builds a fake agent per factory and keeps every instance. */
-export function fakeDrivers(rules: FakeRule[] = sampleRules()): {
+/** A driver factory of fake agents, the agents it made, and every turn they were given. */
+interface FakeDrivers {
   factory: DriverFactory;
   agents: FakeAgent[];
   calls: () => TurnRequest[];
-} {
+}
+
+export function fakeDrivers(rules: FakeRule[] = sampleRules()): FakeDrivers {
   const agents: FakeAgent[] = [];
   return {
     agents,
@@ -190,10 +195,13 @@ export function fakeDrivers(rules: FakeRule[] = sampleRules()): {
 }
 
 /** Wraps a driver to measure how many turns run at the same time (across every wrapped driver). */
-export function concurrencyProbe(delayMs: number): {
+/** Wraps drivers, and reports the most turns that ran at the same time. */
+interface ConcurrencyProbe {
   wrap: (inner: AgentDriver) => AgentDriver;
   max: () => number;
-} {
+}
+
+export function concurrencyProbe(delayMs: number): ConcurrencyProbe {
   let active = 0;
   let max = 0;
   return {
@@ -250,34 +258,47 @@ export async function cli(
   let out = "";
   let err = "";
   const env = personEnv({ ...options.env, OFS_HOME: options.home });
+  const runtime: NonNullable<CliOptions["runtime"]> = {
+    pollMs: 20,
+    ...options.runtime,
+  };
+  if (options.driverFactory) runtime.driverFactory = options.driverFactory;
+  const cliOptions: CliOptions = { env };
+  if (options.cwd) cliOptions.cwd = options.cwd;
+  cliOptions.runtime = runtime;
+  // A person at a terminal, unless the test says otherwise.
+  cliOptions.interactive = options.interactive ?? true;
   const code = await runCli(
     args,
     { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
-    {
-      env,
-      ...(options.cwd ? { cwd: options.cwd } : {}),
-      runtime: {
-        pollMs: 20,
-        ...options.runtime,
-        ...(options.driverFactory
-          ? { driverFactory: options.driverFactory }
-          : {}),
-      },
-      // A person at a terminal, unless the test says otherwise.
-      interactive: options.interactive ?? true,
-    },
+    cliOptions,
   );
   return { code, out, err };
 }
 
 export function gateIdFrom(text: string): string {
-  const m = /ofs answer (g-[a-z0-9]+)/.exec(text);
-  if (!m) throw new Error(`no gate id in:\n${text}`);
-  return m[1] as string;
+  const id = /ofs answer (g-[a-z0-9]+)/.exec(text)?.[1];
+  if (id === undefined) throw new Error(`no gate id in:\n${text}`);
+  return id;
 }
 
 export function taskIdFrom(text: string): string {
-  const m = /task (t-[a-z0-9]+)/.exec(text);
-  if (!m) throw new Error(`no task id in:\n${text}`);
-  return m[1] as string;
+  const id = /task (t-[a-z0-9]+)/.exec(text)?.[1];
+  if (id === undefined) throw new Error(`no task id in:\n${text}`);
+  return id;
+}
+
+/** The value, for a step of a test that needs it; throws naming `what` when it is missing. */
+export function present<T>(value: T | null | undefined, what: string): T {
+  if (value === undefined || value === null)
+    throw new Error(`the test needs ${what}, and it is missing`);
+  return value;
+}
+
+/** JSON text (a command's `--json` output, a file) read with the schema of the fields a test uses. */
+export function parseJson<S extends z.ZodType>(
+  schema: S,
+  text: string,
+): z.output<S> {
+  return schema.parse(JSON.parse(text));
 }

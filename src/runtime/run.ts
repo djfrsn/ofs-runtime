@@ -12,7 +12,7 @@ import {
   type TaskStatus,
 } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import type { Held } from "./machine.js";
+import { slotRequest, type Held } from "./machine.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
 
@@ -22,13 +22,20 @@ import { sleep } from "./sleep.js";
  * state and workspace; `status` is what it is now.
  */
 export class TaskRunError extends Error {
+  readonly factory: RegisteredFactory;
+  readonly taskId: string;
+  readonly status: TaskStatus;
+
   constructor(
-    readonly factory: RegisteredFactory,
-    readonly taskId: string,
-    readonly status: TaskStatus,
+    factory: RegisteredFactory,
+    taskId: string,
+    status: TaskStatus,
     cause: unknown,
   ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.factory = factory;
+    this.taskId = taskId;
+    this.status = status;
     this.name = "TaskRunError";
   }
 
@@ -115,7 +122,7 @@ export function runnable(store: Store, taskId: string): boolean {
 }
 
 /** Waits for a free slot (machine limit and factory share). */
-export async function acquireSlot(
+async function acquireSlot(
   runtime: Runtime,
   factory: RegisteredFactory,
   taskId: string,
@@ -127,12 +134,9 @@ export async function acquireSlot(
     const share =
       config.limits.factories[factory.id] ??
       config.limits.factories[factory.name];
-    const held = runtime.machine.tryAcquireSlot({
-      factoryId: factory.id,
-      taskId,
-      limit: config.limits.parallelRuns,
-      ...(share !== undefined ? { share } : {}),
-    });
+    const held = runtime.machine.tryAcquireSlot(
+      slotRequest(factory.id, taskId, config.limits.parallelRuns, share),
+    );
     if (held) return held;
     if (hooks.signal?.aborted) return undefined;
     if (!told) {

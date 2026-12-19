@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   configPath,
   defaultConfig,
@@ -19,7 +20,14 @@ import {
   parseRemoteUrl,
   remoteMatches,
 } from "../../src/registry/remote.js";
-import { cli, makeRepo, useTemp, writeFactory } from "./helpers.js";
+import {
+  cli,
+  makeRepo,
+  useTemp,
+  writeFactory,
+  parseJson,
+  present,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -89,7 +97,7 @@ describe("machine config", () => {
       readConfig(env);
     } catch (error) {
       expect(error).toBeInstanceOf(MachineConfigError);
-      message = (error as Error).message;
+      if (error instanceof Error) message = error.message;
     }
     expect(message).toContain("factories.0.id");
     expect(message).toContain("factories.0.path: must be an absolute path");
@@ -321,7 +329,8 @@ describe("factory selection", () => {
     expect((await selectFactory({ factory: "first-factory", env })).id).toBe(
       a?.id,
     );
-    expect((await selectFactory({ factory: b?.id as string, env })).name).toBe(
+    const secondId = present(b?.id, "the second factory's id");
+    expect((await selectFactory({ factory: secondId, env })).name).toBe(
       "second-factory",
     );
     expect((await selectFactory({ factory: second, env })).name).toBe(
@@ -426,9 +435,10 @@ describe("register, unregister, checkout", () => {
       /^updated again-factory/,
     );
     expect(readConfig({ OFS_HOME: home }).factories).toHaveLength(1);
-    const json = JSON.parse(
+    const json = parseJson(
+      z.array(z.looseObject({ name: z.string(), path: z.string() })),
       (await cli(["list", "--json"], { home })).out,
-    ) as Array<{ name: string; path: string }>;
+    );
     expect(json.map((f) => [f.name, f.path])).toEqual([["again-factory", dir]]);
     const un = await cli(["unregister", "again-factory"], { home });
     expect(un.code).toBe(0);

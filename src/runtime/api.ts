@@ -11,7 +11,7 @@ import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
-import { selectFactory } from "../registry/registry.js";
+import { selectFactory, type SelectOptions } from "../registry/registry.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import {
   LookupError,
@@ -65,11 +65,9 @@ export function chooseFactory(
   runtime: Runtime,
   factory?: string,
 ): Promise<RegisteredFactory> {
-  return selectFactory({
-    ...(factory !== undefined ? { factory } : {}),
-    cwd: runtime.cwd,
-    env: runtime.env,
-  });
+  const options: SelectOptions = { cwd: runtime.cwd, env: runtime.env };
+  if (factory !== undefined) options.factory = factory;
+  return selectFactory(options);
 }
 
 /** Every stage name of the blueprint, nested scopes included, in declaration order. */
@@ -122,12 +120,13 @@ export async function startTask(
       `${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(", ")}`,
     );
   }
-  const task = prepared.executor.createTask(options.request, {
-    ...(options.entryStage !== undefined
-      ? { entryStage: options.entryStage }
-      : {}),
-    ...(options.risk !== undefined ? { risk: options.risk } : {}),
-  });
+  const createOptions: NonNullable<
+    Parameters<typeof prepared.executor.createTask>[1]
+  > = {};
+  if (options.entryStage !== undefined)
+    createOptions.entryStage = options.entryStage;
+  if (options.risk !== undefined) createOptions.risk = options.risk;
+  const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task);
   if (options.detach) return { task: summary };
   const out = await runTask(runtime, prepared, task.id, options);
