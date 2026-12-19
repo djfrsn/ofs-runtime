@@ -284,7 +284,15 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   branch into its own before it goes on, and a conflict goes back to its implementer and then
   through the review. Source: [`dogfood.md`](dogfood.md) "Open".
 - **D2. A task that fails at the visit limit with good work on its branch** has no path but a
-  person's merge or `ofs retry`. Source: [`dogfood.md`](dogfood.md) "Open".
+  person's merge or `ofs retry`. Source: [`dogfood.md`](dogfood.md) "Open". **One cause is
+  fixed on `main`** (decision 272): a reviewer was never told which review it was nor what the
+  earlier ones found, so a factory's rule for late reviews could not be followed; three tasks
+  failed that way. Whether the fix holds is for the next real task with three reviews to show.
+  If it does not, the next step is a rule the runtime applies itself, declared by the factory:
+  from a given review on, a verdict of changes requested with no finding at or above a given
+  severity is recorded as approved with the findings carried, as the runtime's act in the log
+  and not the reviewer's, and never without the findings reaching a person (this factory's
+  `ship` gate does not open for a change to the documents or the control room only).
 - **D3. The foreman's reason for an edge said a gate was approved that never opened.** Wording of
   a routing reason. Source: [`dogfood.md`](dogfood.md) "Open".
 - **D4. The improvement loop's judgement is weak.** The evidence it gives the agent is a class and

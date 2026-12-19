@@ -110,6 +110,15 @@ worker must have a role. The runtime then:
 - **Builds the prompt itself.** The reviewer sees only:
   - an adversarial brief (assume the change is wrong; check, do not trust claims);
   - the stage's own `prompt`, as additional instructions after the brief;
+  - **where the review stands**: which review of this change it is, how many times the task may
+    enter the stage (`x-ofs.maxVisits`) and which entry this is, and the verdict and findings of
+    each earlier review by this stage, read from the log (`output.accepted`). A reviewer starts
+    every visit in a new session, so the log is its only memory of the task: without this it
+    cannot tell a first review from a fourth, and a factory's rule such as "from the third
+    review on, ask for changes only for a high finding" is one it cannot follow. Earlier
+    findings are given as claims to check against the change as it is now, each on one line, at
+    most 500 characters and 30 per review; an entry skipped for low risk is not counted as a
+    review (decision 272);
   - the acceptance criteria: the task's approved proof plan when there is one, else the task
     request;
   - the diff of the task's committed changes (`base..HEAD` of each repository), cut at
@@ -119,6 +128,11 @@ worker must have a role. The runtime then:
     each check command.
 
   It never sees the author's conversation, outputs or summary.
+
+  The brief asks for changes on a real defect and for approval when there is none, **or when
+  the factory's instructions say to approve with the findings listed**: the result may carry
+  findings under either verdict, so a factory can end a loop of reviews by its own rule and
+  still put what was found in front of the person who merges.
 - **Requires a structured result**, checked like an `outputSchema` (an invalid result is
   rejected and asked again in the same session):
 

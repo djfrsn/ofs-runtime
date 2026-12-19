@@ -213,6 +213,17 @@ describe("review stages on three machine configurations", () => {
       .calls()
       .filter((c) => c.kind === "stage" && c.meta.stage === "implement")[1];
     expect(second?.prompt).toContain("no name check");
+    // Each review is told which one it is, and the second what the first found: a reviewer
+    // starts every visit in a new session, so the log is its only memory of the task.
+    const [first, again] = reviewTurns(drivers.calls()).map((c) => c.prompt);
+    expect(first).toContain("This is review 1 of this change in this task.");
+    expect(first).toContain("No earlier review of this change");
+    expect(again).toContain("This is review 2 of this change in this task.");
+    expect(again).toContain("this is entry 2");
+    expect(again).toContain(
+      "- Review 1 (entry 1): changes_requested, 1 finding(s)",
+    );
+    expect(again).toContain("  - `src/greet.js:1` (high): no name check");
   });
 
   it("an invalid review result is rejected against the review schema and asked again in the same session", async () => {

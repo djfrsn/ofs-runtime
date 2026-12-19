@@ -1,0 +1,114 @@
+/**
+ * Where a review stands in its task: which review of the change this is, how often the stage may
+ * be entered, and what the earlier reviews by the same stage found. Read from the task's event
+ * log only (`output.accepted` of the review stage), never from a conversation.
+ *
+ * A reviewer starts every visit in a new session, so without this it cannot tell a first review
+ * from a fourth, and a factory's rule about later reviews ("from the third review on, ask for
+ * changes only for …") is one it cannot follow (decision 272).
+ */
+import { z } from "zod";
+import type { LooseEvent } from "./evidence.js";
+
+/** Most findings of one earlier review that are listed; the rest are counted. */
+const MAX_LISTED = 30;
+/** Longest description of an earlier finding, in characters. */
+const MAX_DESCRIPTION = 500;
+
+const Finding = z.object({
+  file: z.string(),
+  line: z.number(),
+  severity: z.enum(["high", "medium", "low"]),
+  description: z.string(),
+});
+
+const Accepted = z.object({
+  visit: z.number(),
+  outputs: z.object({
+    verdict: z.enum(["approved", "changes_requested"]),
+    findings: z.array(Finding).catch([]),
+    skipped: z.unknown().optional(),
+  }),
+});
+
+export interface EarlierReview {
+  visit: number;
+  verdict: "approved" | "changes_requested";
+  findings: z.infer<typeof Finding>[];
+}
+
+export interface ReviewStanding {
+  /** This entry of the stage, counted from 1. */
+  visit: number;
+  /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
+  maxVisits: number;
+  /** The reviews of earlier entries, oldest first; an entry skipped for low risk is not one. */
+  earlier: EarlierReview[];
+}
+
+/**
+ * The reviews a stage made in earlier entries, from the task's events in log order. Every entry
+ * of a stage is its own run, so they are found by the stage's name and the entry's number, and
+ * the last result of a number wins: when a scope is entered again and counts from 1 again, the
+ * results of its current run are the later ones.
+ */
+export function earlierReviews(
+  events: readonly LooseEvent[],
+  stage: string,
+  visit: number,
+): EarlierReview[] {
+  const byVisit = new Map<number, EarlierReview>();
+  for (const event of events) {
+    if (event.type !== "output.accepted" || event.stage !== stage) continue;
+    const parsed = Accepted.safeParse(event.payload);
+    if (!parsed.success) continue;
+    const { outputs, visit: at } = parsed.data;
+    if (at >= visit || outputs.skipped === true) continue;
+    // The last accepted result of an entry is the one the task went on with.
+    byVisit.set(at, {
+      visit: at,
+      verdict: outputs.verdict,
+      findings: outputs.findings,
+    });
+  }
+  return [...byVisit.values()].toSorted((a, b) => a.visit - b.visit);
+}
+
+const oneLine = (text: string): string => {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > MAX_DESCRIPTION
+    ? `${flat.slice(0, MAX_DESCRIPTION)}…`
+    : flat;
+};
+
+function reviewLines(review: EarlierReview, number: number): string[] {
+  const lines = [
+    `- Review ${number} (entry ${review.visit}): ${review.verdict}, ${review.findings.length} finding(s)`,
+  ];
+  for (const f of review.findings.slice(0, MAX_LISTED))
+    lines.push(
+      `  - \`${f.file}:${f.line}\` (${f.severity}): ${oneLine(f.description)}`,
+    );
+  if (review.findings.length > MAX_LISTED)
+    lines.push(`  - and ${review.findings.length - MAX_LISTED} more`);
+  return lines;
+}
+
+/** The section of the review prompt that says where the review stands. */
+export function standingSection(standing: ReviewStanding): string[] {
+  const { earlier, maxVisits, visit } = standing;
+  const lines = [
+    "## Where this review stands",
+    `This is review ${earlier.length + 1} of this change in this task. The task may enter this stage ${maxVisits} time(s) and this is entry ${visit}. A task that goes past the limit of a stage fails, and its work is not delivered.`,
+  ];
+  if (earlier.length === 0)
+    lines.push("No earlier review of this change was made by this stage.");
+  else {
+    lines.push(
+      "",
+      "What the earlier reviews by this stage found. The change below is the change as it is now, after the author's work on them; a finding listed here may be fixed, and is a claim to check against the change, not a fact:",
+    );
+    earlier.forEach((review, i) => lines.push(...reviewLines(review, i + 1)));
+  }
+  return [...lines, ""];
+}

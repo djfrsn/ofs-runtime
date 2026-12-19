@@ -1140,6 +1140,7 @@ export class Executor {
         stage,
         settings: settings.review,
         visit: count,
+        maxVisits: settings.maxVisits,
         workspace: rs.workspace,
         protocol: stageProtocol(stage, settings.outputSchema, stage.gates),
         context: ctx,

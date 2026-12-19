@@ -29,6 +29,7 @@ import type {
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
 import { readReviewContext } from "./evidence.js";
 import { reviewPrompt } from "./prompt.js";
+import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
 import {
@@ -51,6 +52,8 @@ export interface ReviewPlanInput {
   stage: LeafStage;
   settings: ReviewSettings;
   visit: number;
+  /** How many times the task may enter the stage (`x-ofs.maxVisits`). */
+  maxVisits: number;
   workspace: PreparedWorkspace;
   /** The result protocol of the stage (output schema and the gates it may ask for). */
   protocol: string;
@@ -257,6 +260,11 @@ export class ReviewPolicy {
       context: readReviewContext(events, input.request),
       diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,
+      standing: {
+        visit,
+        maxVisits: input.maxVisits,
+        earlier: earlierReviews(events, stage.name, visit),
+      },
       protocol: input.protocol,
     });
     return { kind: "review", prompt, events: out };

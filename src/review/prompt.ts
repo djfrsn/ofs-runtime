@@ -7,6 +7,7 @@
 import type { JsonObject } from "../model/types.js";
 import type { ReviewContext } from "./evidence.js";
 import type { RenderedDiff } from "./diff.js";
+import { standingSection, type ReviewStanding } from "./rounds.js";
 
 /** The structured result of a review (the stage's outputs). */
 export const REVIEW_RESULT_SCHEMA: JsonObject = {
@@ -54,7 +55,8 @@ export const REVIEW_BRIEF = [
   "- Do not change any file. You may read the files in the workspace to understand the change.",
   "- Report each problem as a finding with the file (path from the repository root, as in the diff) and the line",
   "  number in the new version of the file (the `+` side of the diff), a severity (high, medium or low) and what is wrong.",
-  "- Request changes when you find a real defect. Approve only when you found none; style preferences are not defects.",
+  "- Request changes when you find a real defect; style preferences are not defects. Approve when you found none,",
+  "  or when the instructions that follow say to approve with the findings listed: then list every one of them.",
 ].join("\n");
 
 /** The fixed system prompt of a reviewer that is not a factory worker (`ofs bench reviewers`). */
@@ -68,6 +70,8 @@ export interface ReviewPromptInput {
   diff: RenderedDiff;
   /** The factory's own stage prompt, appended after the brief. */
   instructions?: string;
+  /** Which review of the change this is and what the earlier ones found; absent outside a task. */
+  standing?: ReviewStanding;
   /** The result protocol (how to end the reply). */
   protocol: string;
 }
@@ -138,6 +142,9 @@ export function reviewPrompt(input: ReviewPromptInput): string {
       "",
     );
   }
+  // After the factory's instructions, which may have a rule by the number of the review.
+  if (input.standing !== undefined)
+    lines.push(...standingSection(input.standing));
   lines.push(...criteriaSection(input.context));
   lines.push("## The change", input.diff.text, "");
   lines.push(...evidenceSection(input.context));

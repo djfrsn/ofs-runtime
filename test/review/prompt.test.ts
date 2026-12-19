@@ -202,6 +202,7 @@ describe("criteria and evidence", () => {
       context: ctx,
       diff: renderDiff(oneRepo(patch(3)), 10_000),
       instructions: "Look at names.",
+      standing: { visit: 1, maxVisits: 4, earlier: [] },
       protocol: "PROTOCOL",
     });
     const at = (s: string) => prompt.indexOf(s);
@@ -211,6 +212,7 @@ describe("criteria and evidence", () => {
       "## Your brief",
       "## Additional instructions from the factory",
       "Look at names.",
+      "## Where this review stands",
       "## Acceptance criteria",
       "## The change",
       "## Evidence collected by the runtime",

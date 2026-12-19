@@ -261,6 +261,17 @@ cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10
   limit did what it says, and the outcome was still a failed task whose branch a person had to
   pick up. The same happened to `t-ecsu23` in the first record. Open: a review that can say
   "approve, with these small things" or a limit that looks at what is left.
+
+  **Why, found after a third task (`t-xhk6kn`, attached documents, 134.05 USD) failed the same
+  way.** This factory's review prompt has said since the first record that from the third
+  review on only a high finding sends a change back. The fourth review of `t-xhk6kn` sent it
+  back for one medium and two low findings. Its prompt, read from the log, shows why: nothing
+  in it said which review it was, it held none of the three earlier reviews, and the runtime's
+  own brief said "Approve only when you found none", against the factory's rule. A reviewer in
+  a new session could not have followed the rule. The runtime now tells a reviewer where the
+  review stands and the brief no longer contradicts a factory's instructions (decision 272,
+  [review.md](review.md)). Not yet shown by a real task: the next one that reaches a third
+  review is the test.
 - **The reviewer was wrong once in a way that mattered, and right once.** It asked for an
   outputs file that holds only blanks to fail the stage; the request said an empty file is `{}`,
   and `echo >` leaves a newline, so the foreman kept the behaviour and wrote it down. Its other
