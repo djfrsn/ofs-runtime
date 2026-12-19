@@ -39,6 +39,8 @@ export function taskRow(
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)
     row.finishedAt = facts.statusSince;
+  // A person finished this task's work by hand: the status stays as it is (335).
+  if (task.resolved !== undefined) row.resolved = task.resolved;
   const store = ctx.home.store(entry);
   const holds = taskHolds(store, task);
   if (holds.length > 0) row.holds = holds;

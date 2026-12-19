@@ -38,6 +38,7 @@ import { shortId } from "./ids.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
+import type { TaskResolution } from "./resolution.js";
 
 export type TaskStatus = TaskStatusValue;
 export const TERMINAL_STATUSES: readonly TaskStatus[] = [
@@ -59,6 +60,11 @@ export interface TaskRecord {
    * value of the next run, as the task's `command.retry_scheduled` recorded it.
    */
   retryDueAt?: number;
+  /**
+   * What a person recorded when they finished the task by hand (`ofs resolve`, 335).
+   * Set while the last `task.resolved` of the log has no `task.retried` after it.
+   */
+  resolved?: TaskResolution;
   createdAt: number;
   updatedAt: number;
 }
@@ -249,6 +255,11 @@ const MIGRATIONS: readonly string[] = [
   // `answered_by` holds the kind (`human` or `delegate`); this column holds the delegate's name.
   `
   ALTER TABLE gates ADD COLUMN delegate TEXT;
+  `,
+  // The resolution a person recorded for a task they finished by hand (`ofs resolve`,
+  // 335): the JSON of the last `task.resolved`, cleared again by a `task.retried`.
+  `
+  ALTER TABLE tasks ADD COLUMN resolved TEXT;
   `,
 ];
 
@@ -842,6 +853,7 @@ export class Store {
       state.failureReason = task.failureReason;
     if (task.result !== undefined) state.result = task.result;
     if (task.retryDueAt !== undefined) state.retryDueAt = task.retryDueAt;
+    if (task.resolved !== undefined) state.resolved = task.resolved;
     return state;
   }
 
@@ -1050,6 +1062,8 @@ function taskFromRow(r: Row): TaskRecord {
   if (failure !== undefined) task.failureReason = failure;
   const due = optNum(r["retry_due_at"]);
   if (due !== undefined) task.retryDueAt = due;
+  const resolved = optParse<TaskResolution>(r["resolved"]);
+  if (resolved !== undefined) task.resolved = resolved;
   const result = optParse<Json>(r["result"]);
   if (result !== undefined) task.result = result;
   return task;

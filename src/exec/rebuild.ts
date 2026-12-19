@@ -1,6 +1,7 @@
 import type { Json } from "../model/types.js";
 import type { OfsEvent, TaskStatusValue } from "./events.js";
 import type { Position } from "./position.js";
+import { resolutionOf, type TaskResolution } from "./resolution.js";
 
 export interface GateState {
   id: string;
@@ -26,6 +27,8 @@ export interface TaskState {
   result?: Json;
   /** When the next run of a waiting command stage is due (`x-ofs.run.retry`), in clock ms. */
   retryDueAt?: number;
+  /** The resolution that stands: the last `task.resolved` with no `task.retried` after it. */
+  resolved?: TaskResolution;
   position: Position;
   /** Visit counter per stage. */
   visits: Record<string, number>;
@@ -96,11 +99,17 @@ function applyEvent(
       state.failureReason = event.payload.reason;
       delete state.retryDueAt;
       break;
+    // The end a person resolved is no longer the task's end, so the resolution goes with the
+    // retry (`resolution.ts`, 335).
     case "task.retried":
       state.status = "queued";
       delete state.failureReason;
       delete state.retryDueAt;
+      delete state.resolved;
       state.position = event.payload.position;
+      break;
+    case "task.resolved":
+      state.resolved = resolutionOf(event);
       break;
     case "visit.counted":
       if (event.stage !== undefined)

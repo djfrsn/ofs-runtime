@@ -69,6 +69,7 @@ field:
 | `tasks.position` | the position of the last `step.committed` |
 | `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
 | `tasks.retry_due_at` | the last `command.retry_scheduled`, cleared by a `command.started`, a `task.retried` and every end |
+| `tasks.resolved` | the last `task.resolved`, cleared by a `task.retried` after it (a person finished the task by hand; [`cli.md`](cli.md), decision 335) |
 | `visits.count` | the last `visit.counted` per stage |
 | `stage_outputs` | the last `output.accepted` per stage |
 | `gates` (which gates, their stage, name and mode) | `gate.opened` |

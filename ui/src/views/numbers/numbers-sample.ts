@@ -22,6 +22,7 @@ export function sampleGroup(
     tasks: 7,
     completed: m(5, COMPLETED),
     failed: m(1, ["t-4btyks"]),
+    failedResolved: m(0),
     cancelled: m(1, ["t-j5jb48"]),
     cost: {
       sum: m(0.7313, COMPLETED),

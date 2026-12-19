@@ -8,6 +8,7 @@ import {
   json,
   withRuntime,
 } from "../shared.js";
+import { resolutionLine } from "./resolve-task.js";
 
 /** The short digest of the factory the task runs under, and whether a change waits. */
 function factoryLine(t: TaskDetail): string {
@@ -70,6 +71,9 @@ export const showCommand: CliCommand = {
           io.stdout(
             `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
           );
+          // A person finished this task's work by hand: the status is unchanged (335).
+          if (t.resolved !== undefined)
+            io.stdout(`  ${resolutionLine(t.resolved)}\n`);
           if (t.retryDueAt !== undefined)
             io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
           // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.

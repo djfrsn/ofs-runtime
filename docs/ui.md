@@ -306,6 +306,7 @@ shows under the number):
 | --- | --- |
 | Completed | Tasks whose last terminal event in the range set the status completed. |
 | Failed | Tasks whose last terminal event in the range set the status failed. |
+| …resolved by hand | Failed tasks in the range a person marked as finished by hand (ofs resolve) and has not retried since. They are counted as failed as well: the factory did not finish them. |
 | Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
 | Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
 | Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |

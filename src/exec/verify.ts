@@ -31,6 +31,7 @@ import { UnknownTaskError } from "./errors.js";
 import type { OfsEvent } from "./events.js";
 import { positionSummary, type Position } from "./position.js";
 import { rebuildTaskState, type TaskState } from "./rebuild.js";
+import type { TaskResolution } from "./resolution.js";
 import type { Store } from "./store.js";
 import { compareGates } from "./verify-gates.js";
 
@@ -186,8 +187,25 @@ function compareTask(
       dueText(table.retryDueAt),
       dueText(log.retryDueAt),
     ),
+    textDifference(
+      draft(
+        "task-resolved",
+        "the resolution a person recorded for the task",
+        index.resolved,
+        "a resolution says a person finished this task's work by hand (docs/cli.md); it is the last task.resolved of the log, and a task.retried after it ends it",
+      ),
+      resolutionText(table.resolved),
+      resolutionText(log.resolved),
+    ),
     comparePosition(table.position, log.position, index),
   ].filter(kept);
+}
+
+/** A resolution as the comparison reads it: its JSON text, or nothing. */
+function resolutionText(
+  resolution: TaskResolution | undefined,
+): string | undefined {
+  return resolution === undefined ? undefined : JSON.stringify(resolution);
 }
 
 // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
@@ -399,9 +400,16 @@ function describeProofEvent(
   }
 }
 
+/** A task a person finished by hand; its sentence is built in `resolution.ts` (335). */
+function describeResolvedEvent(e: OfsEvent): string | undefined {
+  if (e.type !== "task.resolved") return undefined;
+  return resolvedLogText(e.payload, quote(e.payload.note));
+}
+
 /** The describers of the event families, tried in turn. */
 const DESCRIBERS = [
   describeTaskEvent,
+  describeResolvedEvent,
   describeScopeEvent,
   describeEdgeEvent,
   describeTurnEvent,

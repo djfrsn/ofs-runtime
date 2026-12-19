@@ -39,8 +39,11 @@ export const tasksCommand: CliCommand = {
             );
           for (const t of tasks) {
             const request = t.request.replace(/\s+/g, " ").trim();
+            // A task a person finished by hand stays failed or cancelled and says so (335).
+            const status =
+              t.resolved === undefined ? t.status : `${t.status} (resolved)`;
             context.io.stdout(
-              `${t.id}  ${t.status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
+              `${t.id}  ${status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
             );
             for (const hold of t.holds ?? [])
               context.io.stdout(`  held: ${hold.message}\n`);

@@ -9,10 +9,11 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
 
 - **Append-only.** There is no update or delete API, and SQL triggers reject
   `UPDATE` and `DELETE` on the table. `Store.append` is the one writer; it is
-  public, so validation of human input lives in `answerGate`, `cancelTask` and
-  `retryTask` by convention: other code should call those.
+  public, so validation of human input lives in `answerGate`, `cancelTask`,
+  `retryTask` and `resolveTask` by convention: other code should call those.
 - **Rebuildable.** `rebuildTaskState(events)` rebuilds a task's status,
-  position, visit counters, gates (open and answered), accepted outputs and the
+  position, visit counters, gates (open and answered), accepted outputs, the
+  resolution a person recorded and the
   time the next run of a waiting command stage is due from its events alone.
   Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
@@ -74,7 +75,16 @@ and a head and tail excerpt.
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
 | `task.retried` | `by`, `channel`, `interactive?`, `previousFailure`, `note?`, `position` (where it continues) | `retryTask` (human) |
+| `task.resolved` | `note`, `commit?` (full id), `repo?` (the repository the commit was found in, as `workspace.prepared` names it), `by`, `channel`, `interactive?` | `ofs resolve <task>` (human): a person finished a failed or cancelled task's work by hand ([cli.md](cli.md), decision 335) |
 | `task.override` | `by`, `channel`, `text`, `change` | **Reserved.** A manual change of position or outputs. Not written by this version |
+
+`task.resolved` **changes nothing about the task**: the status stays `failed` or `cancelled`, the
+failure reason and the position stay as the end left them, and nothing earlier is rewritten. The
+one row it writes is `tasks.resolved`, the JSON of the resolution, which `ofs verify` compares
+with the log. Which resolution stands is "the last `task.resolved` with no `task.retried` after
+it": a retry gives the task a step to run again, so the end that was resolved is no longer its
+end, and the row is cleared with it. Resolving a task again appends another event and the last one
+is what every reader shows; every earlier one stays in the log.
 
 ### The factory a task runs under
 
@@ -381,7 +391,8 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 Every human action is an event with who, where and the exact words:
 `gate.opened` (what was asked and shown), `gate.answered`,
 `gate.answer_rejected`, `task.cancelled`,
-`task.retried`, `factory.accepted`, and kickbacks (`edge.chosen` with `kickback: true`).
+`task.retried`, `task.resolved`, `factory.accepted`, and kickbacks (`edge.chosen` with
+`kickback: true`).
 `task.override` is reserved for manual overrides.
 
 ## Improve records (not events)

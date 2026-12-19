@@ -20,6 +20,7 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
   "step.committed",
   "task.cancelled",
   "task.retried",
+  "task.resolved",
   "visit.counted",
   "turn.completed",
   "gate.opened",
@@ -65,6 +66,11 @@ export interface TaskNumbers {
   kickbacks: number;
   retries: number;
   cancels: number;
+  /**
+   * A person marked the task as finished by hand and has not retried it since (`ofs resolve`,
+   * 335). It stays counted as failed: the factory did not finish it.
+   */
+  resolved: boolean;
   /** `output.rejected` events: a stage result the runtime sent back. */
   rejectedOutputs: number;
   /** Checks that did not pass, by check name. */
@@ -93,6 +99,7 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
     kickbacks: 0,
     retries: 0,
     cancels: 0,
+    resolved: false,
     rejectedOutputs: 0,
     failedChecks: {},
     denials: {},
@@ -215,7 +222,15 @@ const FOLDS = new Map<string, Fold>([
     "task.retried",
     (t, event) => {
       t.retries += 1;
+      // The end a person resolved is no longer the task's end (`exec/resolution.ts`).
+      t.resolved = false;
       setStatus(t, "queued", event.time);
+    },
+  ],
+  [
+    "task.resolved",
+    (t) => {
+      t.resolved = true;
     },
   ],
   [

@@ -193,7 +193,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | Command | What it does |
 | --- | --- |
 | `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
-| `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. |
+| `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
 | `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
 | `ofs models <adapter>` | The models that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
@@ -203,6 +203,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
+| `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. Human only. |
 | `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. Human only. |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
@@ -215,8 +216,8 @@ find the factory that drives that repository. Full reference: [`docs/cli.md`](do
 ## Use it from Claude Code (MCP plugin)
 
 The plugin lets the Claude Code session you are working in hand work to your factory and check
-on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel or
-retry: those stay with you.
+on it. It can start tasks and read tasks, gates and logs. It cannot answer a gate, cancel, retry
+or resolve: those stay with you.
 
 ```sh
 claude plugin marketplace add djfrsn/ofs-runtime
@@ -300,9 +301,10 @@ it is open. Its views:
 - **Improve**: the patterns `ofs improve --report` finds, and the proposals.
 
 It listens on `127.0.0.1` only, answers GET only, opens the state stores read-only, and loads
-nothing from another site; it cannot answer, cancel, retry or start anything, and it shows an
-answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This repository was
-changed through its own factory while the page was built; [`docs/dogfood.md`](docs/dogfood.md) is
+nothing from another site; it cannot answer, cancel, retry, resolve or start anything, and it
+shows an answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This
+repository was changed through its own factory while the page was built;
+[`docs/dogfood.md`](docs/dogfood.md) is
 the record, with the costs and what went wrong.
 
 ![The control room overview](docs/images/ui/overview-light.png)

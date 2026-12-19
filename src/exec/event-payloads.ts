@@ -114,6 +114,24 @@ export interface WorkspacePreparedPayload {
 }
 
 /**
+ * A person marked a failed or cancelled task as finished **by hand** (`ofs resolve`, decision
+ * 335): why it counts as done, and the commit the work is in when they named one. The
+ * task's status does not change, and a later `task.retried` ends the resolution
+ * (`resolution.ts`).
+ */
+export interface TaskResolvedPayload {
+  note: string;
+  /** Full commit id, when the person named one. */
+  commit?: string;
+  /** The repository the commit was found in, as `workspace.prepared` names it. */
+  repo?: string;
+  by: string;
+  channel: string;
+  /** Whether the command ran in an interactive terminal (absent when not known). */
+  interactive?: boolean;
+}
+
+/**
  * How a command stage's command ended: the result its exit code maps to, a code the stage does
  * not list, the timeout, a shell that could not be started, or outputs that are not outputs.
  * `retry` is a code the stage asks to be run again on (`x-ofs.run.retry`).

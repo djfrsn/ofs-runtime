@@ -8,8 +8,10 @@ import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { renderEffective, renderEffectiveText } from "../../resolve/render.js";
 import type { SourceOptions, SourceSpec } from "../../resolve/sources/index.js";
 import { componentSourceOptions, readConfig } from "../../registry/config.js";
-import type { CliCommand } from "../context.js";
+import { TASK_ID_PATTERN } from "../../exec/ids.js";
+import type { CliCommand, CliContext } from "../context.js";
 import { formatDiagnostic, formatSummary } from "../format.js";
+import { resolveTaskAction, type ResolveTaskFlags } from "./resolve-task.js";
 
 function expandHome(path: string): string {
   return path === "~" || path.startsWith("~/")
@@ -99,43 +101,76 @@ interface ResolveJson {
   factory?: JsonObject;
 }
 
-/** `ofs resolve <dir> [--json]`: prints the expanded factory; exit 0 only for a valid factory. */
+/** `ofs resolve <dir>`: prints the expanded factory; exit 0 only for a valid factory. */
+async function resolveFactory(
+  context: CliContext,
+  dir: string,
+  opts: SourceFlags & { json?: boolean },
+): Promise<void> {
+  const { io, setExitCode, options: cli } = context;
+  let options: SourceOptions;
+  try {
+    options = sourceOptions(opts, cli.env ?? process.env);
+  } catch (err) {
+    io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
+    setExitCode(2);
+    return;
+  }
+  const { diagnostics, effective } = await validateFactory(dir, options);
+  const { errors, warnings } = countBySeverity(diagnostics);
+  if (opts.json) {
+    const out: ResolveJson = {
+      valid: errors === 0,
+      errors,
+      warnings,
+      diagnostics,
+    };
+    if (effective) out.factory = renderEffective(effective);
+    io.stdout(JSON.stringify(out, null, 2) + "\n");
+  } else {
+    for (const d of diagnostics) io.stdout(formatDiagnostic(d) + "\n");
+    if (effective) io.stdout(renderEffectiveText(effective));
+    else io.stdout(formatSummary(diagnostics) + "\n");
+  }
+  setExitCode(errors === 0 ? 0 : 1);
+}
+
+/**
+ * `ofs resolve <dir | task>`: one command for two things the word means in this runtime
+ * (decision 336). An argument shaped like a task id (`t-k3m9qa`) resolves **a task** a
+ * person finished by hand (`resolve-task.ts`); anything else is a factory folder whose expanded
+ * factory is printed. A factory folder whose own name looks like a task id is named as a path
+ * (`./t-k3m9qa`).
+ */
 export const resolveCommand: CliCommand = {
-  register(program, { io, setExitCode, options: cli }) {
+  register(program, context) {
     withSourceFlags(
       program
         .command("resolve")
         .description(
-          "Resolve shared components and print the expanded factory (workers, blueprint graph, component versions)",
+          "Resolve shared components and print the expanded factory, or mark a failed task as finished by hand (a task id)",
         )
-        .argument("<dir>", "factory root (the directory holding factory.yaml)")
-        .option("--json", "print the expanded factory as JSON"),
-    ).action(async (dir: string, opts: SourceFlags & { json?: boolean }) => {
-      let options: SourceOptions;
-      try {
-        options = sourceOptions(opts, cli.env ?? process.env);
-      } catch (err) {
-        io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
-        setExitCode(2);
-        return;
-      }
-      const { diagnostics, effective } = await validateFactory(dir, options);
-      const { errors, warnings } = countBySeverity(diagnostics);
-      if (opts.json) {
-        const out: ResolveJson = {
-          valid: errors === 0,
-          errors,
-          warnings,
-          diagnostics,
-        };
-        if (effective) out.factory = renderEffective(effective);
-        io.stdout(JSON.stringify(out, null, 2) + "\n");
-      } else {
-        for (const d of diagnostics) io.stdout(formatDiagnostic(d) + "\n");
-        if (effective) io.stdout(renderEffectiveText(effective));
-        else io.stdout(formatSummary(diagnostics) + "\n");
-      }
-      setExitCode(errors === 0 ? 0 : 1);
-    });
+        .argument(
+          "<dir-or-task>",
+          "factory root (the directory holding factory.yaml), or the id of a failed or cancelled task",
+        )
+        .option("--json", "print the expanded factory, or the task, as JSON")
+        .option(
+          "--note <text>",
+          "a task: why it counts as done (required, kept in the log)",
+        )
+        .option(
+          "--commit <sha>",
+          "a task: the commit the work is in, full or abbreviated",
+        ),
+    ).action(
+      (
+        target: string,
+        opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
+      ) =>
+        TASK_ID_PATTERN.test(target)
+          ? resolveTaskAction(context, target, opts)
+          : resolveFactory(context, target, opts),
+    );
   },
 };

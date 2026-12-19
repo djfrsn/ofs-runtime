@@ -252,6 +252,11 @@ describe("eval (d): human-only functions", () => {
     expect(reached).not.toContain("exec/gates.ts");
     expect(reached).not.toContain("exec/interventions.ts");
     expect(reached).not.toContain("exec/factory-accept.ts");
+    // Marking a failed task as finished by hand is a person's too (`ofs resolve`, 335);
+    // only the module that reads a resolution back is on this side of the line.
+    expect(reached).not.toContain("runtime/resolve.ts");
+    expect(reached).not.toContain("exec/resolve-task.ts");
+    expect(reached).toContain("exec/resolution.ts");
     expect(reached).not.toContain("exec/index.ts");
   });
 

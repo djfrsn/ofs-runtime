@@ -26,7 +26,8 @@ current directory decides:
    error that lists the candidates.
 
 Task and gate ids (`t-k3m9qa`, `g-x7cw2p`) are looked up across every registered factory, so
-`show`, `log`, `answer`, `cancel`, `retry`, `accept` and `resume` need no `--factory`.
+`show`, `log`, `answer`, `cancel`, `retry`, `resolve <task>`, `accept` and `resume` need no
+`--factory`.
 
 ## Commands
 
@@ -50,6 +51,49 @@ components:
   blueprint warp/draft-review@^2 -> 2.1.0 (path:../components)
   ...
 ```
+
+The same command takes a **task id** instead of a folder and then does the other thing the word
+means here: it marks a task a person finished by hand (next section, decision 336). An
+argument shaped like a task id (`t-k3m9qa`) is a task; anything else is a factory folder, and a
+folder whose own name looks like a task id is named as a path (`./t-k3m9qa`).
+
+### `ofs resolve <task> --note "<text>" [--commit <sha>] [--json]`
+
+Records that **a person finished this task's work themselves**: the factory stopped — at the
+visit limit, say — and someone took the branch, finished it and merged it. Only for a task that
+is `failed` or `cancelled`; any other status is a usage error that says which one. Human only.
+
+It appends one event, `task.resolved` ([`events.md`](events.md)), and does nothing else:
+**nothing is merged, pushed, deleted or run**. The task's status does not change — it stays
+`failed` or `cancelled`, because the factory did indeed not finish it — the failure stays in the
+log and nothing earlier is rewritten. Every number that counts failed tasks goes on counting it,
+and a count of how many of them are resolved is a number of its own
+([`ui.md`](ui.md#numbers)).
+
+- `--note` says why it counts as done. It is **required** and may not be empty.
+- `--commit` is a full or abbreviated commit id of the work. It must resolve in one of the
+  repositories the task's log records (`workspace.prepared`): the task's worktree, or, when that
+  folder is gone after `ofs clean`, the checkout this machine maps for that repository. The
+  **full** id is what is stored, with the repository as the log names it. A commit that resolves
+  nowhere is a usage error that lists the repositories it was looked for in. Without `--commit`
+  the note stands alone.
+
+```console
+$ ofs resolve t-k3m9qa --commit 9f1c2b4 --note "finished and merged by hand after the visit limit"
+task t-k3m9qa in web-factory is failed and marked resolved
+  resolved: commit 9f1c2b4e7a08d3c5b6a19f2e4d7c8b0a1f3e5d79 in example-org/web; finished and merged by hand after the visit limit (by human at 2026-03-08T11:04:00.000Z)
+```
+
+Resolving the same task again appends another event, and the **last one** is what is shown.
+`ofs retry` works on a resolved task exactly as it does on any failed one — and from then on the
+task is **not** shown as resolved: the resolution was of the end the task had reached, and a retry
+gives it a step to run again, so that end is no longer its end. In the log that is the rule
+"the last `task.resolved` with no `task.retried` after it"; both events stay in the log either way.
+
+`ofs tasks` shows such a task as `failed (resolved)` or `cancelled (resolved)`; `ofs show` adds a
+`resolved:` line with the commit, the note, who and when. `--json` of both, the MCP task record
+and the control room's API for a task and for the task list carry a `resolved` object
+(`commit?`, `repo?`, `note`, `by`, `at`).
 
 ### `ofs register <path> [--checkout owner/name=<dir> ...] [--json]`
 
@@ -363,7 +407,9 @@ task t-k3m9qa completed
 ### `ofs tasks [--factory F] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
-directory chooses one. A held task has a `held: ...` line under it (see `ofs show`).
+directory chooses one. A held task has a `held: ...` line under it (see `ofs show`). A task a
+person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
+(`ofs resolve <task>`).
 
 ### `ofs show <task> [--json]`
 
@@ -404,6 +450,10 @@ $ ofs document t-k3m9qa design.html --out /tmp/design.html
 design.html version 2 (html, 1412 bytes): /tmp/design.html
 ```
 
+A task a person finished by hand shows a `resolved:` line under its status, with the commit, the
+note, who recorded it and when (field `resolved`; `ofs resolve <task>`). The status itself is
+unchanged.
+
 A task that is `waiting_retry` also shows the time the next run of its command stage is due. A
 task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
 followed, what happened (`fail`, `timeout`, `not-started`, or `started` for a step the process
@@ -428,6 +478,12 @@ and a delegate as `<name> (delegate)`
     edge ship -> implement (by gate ship = "rework") [kickback]
     gate ship answered by foreman-bot (delegate) via cli: choice "approve"
     edge ship -> end (by condition: none held)
+```
+
+A task a person finished by hand has its own line, with the commit when they named one:
+
+```console
+    task resolved by human via cli (commit 9f1c2b4e7a08 in example-org/web): "finished and merged by hand"
 ```
 
 ### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
@@ -740,13 +796,13 @@ hand, dismiss it with `--reason applied`. Human only.
 
 A gate is answered by **a person**, or by **a delegate of a person**: an agent that answers for
 them under a name they declared. The two are different paths of `ofs answer` and different records
-in the log. `cancel`, `retry`, `accept`, `improve` (without `--report`) and `improve dismiss` have
-no delegate: they stay a person's.
+in the log. `cancel`, `retry`, `resolve <task>`, `accept`, `improve` (without `--report`) and
+`improve dismiss` have no delegate: they stay a person's.
 
 ### A person: `ofs answer <gate> <choice>`
 
-`ofs answer` without `--as`, and `cancel`, `retry`, `accept`, `improve` and `improve dismiss`,
-refuse (exit 2):
+`ofs answer` without `--as`, and `cancel`, `retry`, `resolve <task>`, `accept`, `improve` and
+`improve dismiss`, refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -809,11 +865,12 @@ process that runs as your OS user can remove the variables, fake a terminal, cla
 name, or write the state store. A gate row written that way does not let a task continue (the
 executor checks it against the log, decision 254); a `gate.answered` event appended to the log
 itself does, and `ofs verify` cannot tell it from a real one. What else holds: the runtime's MCP
-interface offers no tool to answer, cancel, retry or accept (it is built on `src/runtime/api.ts`,
-which cannot reach these functions, nor the delegate path); the default permission policy denies
-agents the runtime starts from running `ofs ... answer` and reading or writing `config.yaml`,
+interface offers no tool to answer, cancel, retry, resolve or accept (it is built on
+`src/runtime/api.ts`, which cannot reach these functions, nor the delegate path); the default
+permission policy denies agents the runtime starts from running `ofs ... answer` and reading or
+writing `config.yaml`,
 where the delegates are declared ([`harness.md`](harness.md)); and the log shows how each answer
 arrived.
 
-Every answer, cancel, retry and accept is in the event log with `by`, `channel` (`cli`) and
-`interactive` (whether it came from an interactive terminal).
+Every answer, cancel, retry, resolution and accept is in the event log with `by`, `channel`
+(`cli`) and `interactive` (whether it came from an interactive terminal).

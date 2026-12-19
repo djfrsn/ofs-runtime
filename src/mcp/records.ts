@@ -3,6 +3,7 @@
  * stays small; every gate carries the command the human runs and the statement that the agent
  * must not run it.
  */
+import type { TaskResolution } from "../exec/resolution.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
 import type { Json } from "../model/types.js";
 
@@ -86,6 +87,11 @@ export interface AgentTask {
   failureReason?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /**
+   * What a person recorded when they finished this failed or cancelled task by hand
+   * (`ofs resolve`, 335). The status is unchanged: the factory did not finish it.
+   */
+  resolved?: TaskResolution;
   /** The pull request the runtime delivered for the task (docs/delivery.md). */
   pullRequest?: {
     url: string;
@@ -110,6 +116,9 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   };
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
+  if (task.resolved !== undefined) {
+    out.resolved = { ...task.resolved, note: cut(task.resolved.note, 2000) };
+  }
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.onto !== undefined) out.onto = task.onto.task;
   if (task.delivery !== undefined) {

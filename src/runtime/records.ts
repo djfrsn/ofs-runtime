@@ -19,6 +19,7 @@ import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
+import type { TaskResolution } from "../exec/resolution.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -68,6 +69,12 @@ export interface TaskSummary {
   factoryDigest?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /**
+   * What a person recorded when they finished a failed or cancelled task by hand
+   * (`ofs resolve`, 335). The status stays `failed` or `cancelled`. Absent for a task
+   * nobody resolved, and for one that was retried after a resolution.
+   */
+  resolved?: TaskResolution;
   /**
    * The pull request the task delivered, read from its log (docs/delivery.md). Absent for a task
    * whose factory delivers nothing, or that has not delivered yet.
@@ -183,6 +190,7 @@ export function taskSummary(
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) out.factoryDigest = digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
+  if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
   // answers all three: the pull request, the task this one is on top of, and its stack.
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);

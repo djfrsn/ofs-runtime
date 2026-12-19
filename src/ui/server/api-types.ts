@@ -216,6 +216,22 @@ export interface TaskRowView {
   holds?: TaskHoldView[];
   /** SHA-256 of the factory the task runs under, from its log (decision 256). */
   factoryDigest?: string;
+  /**
+   * What a person recorded when they finished this failed or cancelled task by hand
+   * (`ofs resolve`, 335). The status is unchanged; absent for a task nobody resolved.
+   */
+  resolved?: TaskResolvedView;
+}
+
+/** A task a person finished by hand, as the log records it (`ofs resolve`, 335). */
+export interface TaskResolvedView {
+  /** Full commit id of the work; absent when the person named none. */
+  commit?: string;
+  /** The repository the commit was found in, as the task's log names it. */
+  repo?: string;
+  note: string;
+  by: string;
+  at: string;
 }
 
 export interface TasksResponse {
@@ -742,6 +758,8 @@ export interface NumbersGroupView {
   tasks: number;
   completed: MeasureView;
   failed: MeasureView;
+  /** How many of the failed tasks a person has marked as resolved (`ofs resolve`). */
+  failedResolved: MeasureView;
   cancelled: MeasureView;
   cost: {
     sum: MeasureView;

@@ -21,6 +21,7 @@ import type {
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
+  TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
   Usage,
@@ -104,6 +105,7 @@ export interface PayloadMap extends ModulePayloads {
     note?: string;
     position: Position;
   };
+  "task.resolved": TaskResolvedPayload;
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
   "task.override": { by: string; channel: string; text: string; change: Json };
   // --- runners (one `run` call that did work) -------------------------------

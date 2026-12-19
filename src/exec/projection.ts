@@ -1,5 +1,6 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
 import type { EventOf, OfsEvent } from "./events.js";
+import { resolutionOf } from "./resolution.js";
 
 /**
  * The cache tables of the state store, updated from one event at a time inside the store's
@@ -66,6 +67,8 @@ export function projectEvent(
         at,
       );
       break;
+    // A retry gives the task a step to run again, so the end a person resolved is no longer its
+    // end and the resolution goes with it (`resolution.ts`, 335).
     case "task.retried":
       setTask(
         db,
@@ -74,8 +77,18 @@ export function projectEvent(
           status: "queued",
           failure_reason: null,
           retry_due_at: null,
+          resolved: null,
           position: JSON.stringify(event.payload.position),
         },
+        at,
+      );
+      break;
+    // A person finished the task by hand: the record only, nothing else of the task changes.
+    case "task.resolved":
+      setTask(
+        db,
+        event.taskId,
+        { resolved: JSON.stringify(resolutionOf(event)) },
         at,
       );
       break;

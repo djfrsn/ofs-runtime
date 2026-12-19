@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import type { Json } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
+import { RESOLVED_EVENTS } from "./resolution.js";
 import { RETRY_DUE_EVENTS } from "./retry.js";
 
 /** Kinds of difference, stable enough for a script to match on. */
@@ -19,6 +20,7 @@ export type DifferenceKind =
   | "task-failure-reason"
   | "task-result"
   | "task-retry-due"
+  | "task-resolved"
   | "task-position"
   | "stage-visits"
   | "stage-outputs"
@@ -186,6 +188,8 @@ export interface LogIndex {
   cancelled: DifferenceEvent | undefined;
   /** The last event that set or cleared the due time of a waiting command stage. */
   retryDue: DifferenceEvent | undefined;
+  /** The last event that set or ended the task's resolution (335). */
+  resolved: DifferenceEvent | undefined;
   visit: Map<string, DifferenceEvent>;
   output: Map<string, DifferenceEvent>;
   gateOpened: Map<string, DifferenceEvent>;
@@ -206,6 +210,7 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     failed: undefined,
     cancelled: undefined,
     retryDue: undefined,
+    resolved: undefined,
     visit: new Map(),
     output: new Map(),
     gateOpened: new Map(),
@@ -215,6 +220,9 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     // The due time of a waiting command stage is set and cleared by several types, each the last
     // word while it stands (`retry.ts`), so they are taken together rather than case by case.
     if (RETRY_DUE_EVENTS.has(event.type)) index.retryDue = ref(event);
+    // The resolution a person recorded is set and ended by two types, each the last word while
+    // it stands (`resolution.ts`), so they are taken together as well.
+    if (RESOLVED_EVENTS.has(event.type)) index.resolved = ref(event);
     switch (event.type) {
       case "task.created":
         index.created ??= ref(event);

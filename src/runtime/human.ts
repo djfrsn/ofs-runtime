@@ -1,7 +1,8 @@
 /**
  * Acts for the human: answer a gate, cancel a task, retry a failed task, accept a change of a
  * factory's files for a task, start or dismiss a factory proposal (`ofs improve`, which spends
- * the allowance). Only the CLI imports
+ * the allowance). Marking a failed task as finished by hand (`ofs resolve`) acts for the human
+ * too and lives in `resolve.ts`, which uses the guards below. Only the CLI imports
  * this module; the read/start API (`api.ts`) does not, so an agent-facing interface built on
  * that API cannot reach these functions.
  *
@@ -88,7 +89,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, accepts a changed factory, and starts or dismisses factory proposals; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, and starts or dismisses factory proposals; run the command in your own terminal.`,
     );
   }
 }

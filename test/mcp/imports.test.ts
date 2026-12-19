@@ -1,7 +1,8 @@
 /**
  * The MCP server's code cannot reach the human-only modules: no module under `src/mcp` (nor the
- * `ofs mcp` command) imports `runtime/human.ts`, `exec/gates.ts` or `exec/interventions.ts`,
- * directly or through another module. Also: the real detached spawn leaves nothing attached.
+ * `ofs mcp` command) imports `runtime/human.ts`, `exec/gates.ts`, `exec/interventions.ts` or
+ * `exec/resolve-task.ts`, directly or through another module. Also: the real detached spawn
+ * leaves nothing attached.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -19,6 +20,9 @@ const FORBIDDEN = [
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
   "exec/factory-accept.ts",
+  // Marking a failed task as finished by hand (`ofs resolve <task>`, 335).
+  "runtime/resolve.ts",
+  "exec/resolve-task.ts",
   "exec/index.ts",
   "cli/exit.ts",
   "cli/shared.ts",
@@ -73,6 +77,9 @@ describe("import graph of the MCP server", () => {
     expect(fromAnswer).toContain("runtime/human.ts");
     expect(fromAnswer).toContain("runtime/delegate.ts");
     expect(reach([join(SRC, "cli/shared.ts")])).toContain("exec/gates.ts");
+    const fromResolve = reach([join(SRC, "cli/commands/resolve-task.ts")]);
+    expect(fromResolve).toContain("runtime/resolve.ts");
+    expect(fromResolve).toContain("exec/resolve-task.ts");
   });
 });
 

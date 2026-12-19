@@ -75,6 +75,11 @@ export interface NumbersGroup {
   tasks: number;
   completed: Measure;
   failed: Measure;
+  /**
+   * How many of `failed` a person marked as finished by hand (`ofs resolve`, 335). They
+   * are counted in `failed` as well: the factory did not finish them.
+   */
+  failedResolved: Measure;
   cancelled: Measure;
   cost: {
     sum: Measure;
@@ -272,6 +277,10 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     );
   };
   const completedTasks = tasks.filter((t) => t.status === "completed");
+  // Resolved failures are a share of the failures, not a status of their own (335).
+  const resolvedFailures = tasks.filter(
+    (t) => t.status === "failed" && t.resolved,
+  );
 
   const sum = emptyCost();
   for (const t of completedTasks) mergeCost(sum, t.cost);
@@ -304,6 +313,10 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
     tasks: tasks.length,
     completed: withStatus("completed"),
     failed: withStatus("failed"),
+    failedResolved: measure(
+      resolvedFailures.length,
+      resolvedFailures.map((t) => t.taskId),
+    ),
     cancelled: withStatus("cancelled"),
     cost: {
       // The tasks behind the sum are the completed tasks that reported a cost — and, when none
@@ -423,6 +436,8 @@ export const NUMBER_DEFINITIONS = {
   completed:
     "Tasks whose last terminal event in the range set the status completed.",
   failed: "Tasks whose last terminal event in the range set the status failed.",
+  failedResolved:
+    "Failed tasks in the range a person marked as finished by hand (ofs resolve) and has not retried since. They are counted as failed as well: the factory did not finish them.",
   cancelled:
     "Tasks whose last terminal event in the range set the status cancelled.",
   costSum:
