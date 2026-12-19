@@ -529,6 +529,17 @@ and the pull request with a plain description, and the entry rule of E6; (2) the
 decision 251; (3) stacks. The other half of E6, this repository's `ship` gate deciding against
 the base from the log, is in none of them yet.
 
+**Parts 1 and 2 are on `main`, untagged** (decisions 290 to 306; [`delivery.md`](delivery.md)),
+and each was run once for real on 2026-12-19, on a private scratch repository with the
+implementer on `gpt-6.1-terra` and the reviewer on Sonnet: the runtime pushed the task's branch
+and opened the pull request, the remote's `main` did not move, and the second run's description
+held the summary, the ticket line, the approach with one key function linked to its line at the
+delivered commit, a test plan of one ticked check, and the review section. Not run for real: an
+update of an open pull request, a remote that moved, a restart mid-delivery, a proof plan's
+criteria in the test plan, a key function that does not check out. Seen in that run and open:
+the review section gives the last review's findings and the number of reviews, not what the
+earlier reviews found. Part 3 (stacks) is not built.
+
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
   request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and
   `start_task` take a base branch for stacked pull requests.
