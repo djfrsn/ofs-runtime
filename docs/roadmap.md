@@ -665,9 +665,14 @@ Built beside it, on `main`, because real runs asked for them:
   a person's.
 - **A pull request in a stack keeps its target branch** (decision 320), found in a real run.
 
-Agreed and next beside it: `ofs resolve` (a person marks a failed task whose work was taken by
-hand; the task stays failed and says so) and a gate at a stage's visit limit in place of a
-failure. The control room's part of `resolve` is being designed separately.
+- **`ofs resolve <task>`** (decisions 335 and 336): a person marks a failed or cancelled task
+  whose work was taken by hand. The task stays failed and reads "failed (resolved)"; numbers
+  keep counting it as failed and say how many are resolved. Command line only.
+- **A gate at a stage's visit limit** (`x-ofs.atVisitLimit`, decisions 337 to 342): the task
+  asks a person (accept, again, stop) in place of failing. This repository's `implement` stage
+  uses it. Not yet reached in a real task.
+
+The control room's part of `resolve` is being designed separately.
 
 - **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
   request's review state, a fix plan approved at a gate, edges on `validation` and on the review

@@ -368,6 +368,35 @@ while the machine was loaded; both passed alone and the whole check passed on th
 
 Both tasks run since the limit was raised to six ended at the gate, in one and two reviews.
 
+### After the 0.2.4 tag: five tasks, all ended at the gate
+
+All five ran on 2026-12-19, were merged by the foreman after it read the diff and ran the whole
+check and the browser tests on the squash, and had their gate answered by the foreman agent (the
+note says so; no delegate rule was declared on this home yet).
+
+| Task | What | Reviews | Reported cost | Changed at the merge |
+|---|---|---|---|---|
+| `t-z2948g` | an edge decided by a gate's answer | 1 | 25.29 USD | nothing |
+| `t-e58xut` | named GitHub identities | 3 | 68.58 USD | a literal NUL byte in a source file written as an escape |
+| `t-emrkvq` | delegates for gate answers | 1 | 37.43 USD | nothing |
+| `t-mbhu9f` | `ofs resolve <task>` | 1 | 39.83 USD | the one low finding of its review: the new count declared in the API type and the page |
+| `t-qpjjpa` | a gate at a stage's visit limit | 1 | 47.05 USD | one comment line removed for the file size limit, which the two merges together had passed |
+
+What went wrong, none of it in the tasks' own checks:
+
+- The identities task added a test that expected `HOME` in the cleaned environment. That name is
+  not kept on Windows, so the Windows job failed on two commits of `main` until the test was
+  changed to compare with the platform's own cleaned environment. The task's worker cannot run
+  the Windows job, and the foreman pushed the second merge before reading the first one's result.
+- The request for `ofs resolve` did not say that a command of that name already existed (it
+  prints the expanded factory). The worker kept one command for both and decided by the shape of
+  the argument (decision 336).
+- One run of the whole check per merge was made while another task was running on the same
+  machine; one of them had a timing failure in an example's test that passed alone and on the
+  next run.
+
+Seven tasks have run since the visit limit was raised to six, and all ended at the gate.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.
