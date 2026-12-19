@@ -33,6 +33,7 @@ import path from "node:path";
 import { Readable, Writable } from "node:stream";
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
+import { z } from "zod";
 import {
   agent,
   ndJsonStream,
@@ -42,15 +43,18 @@ import {
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
 
-interface MockSession {
-  id: string;
-  cwd: string;
-  prompts: string[];
-  config: Record<string, string>;
-  meta: unknown;
-  mcp: string[];
-  cost: number;
-}
+/** A session as the mock agent saves it in its state folder. */
+const mockSessionSchema = z.object({
+  id: z.string(),
+  cwd: z.string(),
+  prompts: z.array(z.string()),
+  config: z.record(z.string(), z.string()),
+  meta: z.unknown(),
+  mcp: z.array(z.string()),
+  cost: z.number(),
+});
+
+type MockSession = z.output<typeof mockSessionSchema>;
 
 if (process.env["MOCK_EXIT"] !== undefined)
   process.exit(Number(process.env["MOCK_EXIT"]));
@@ -77,7 +81,10 @@ function save(session: MockSession): void {
 function restore(id: string): MockSession | undefined {
   if (!stateDir) return undefined;
   try {
-    return JSON.parse(readFileSync(statePath(id), "utf8")) as MockSession;
+    const parsed = mockSessionSchema.safeParse(
+      JSON.parse(readFileSync(statePath(id), "utf8")),
+    );
+    return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
   }

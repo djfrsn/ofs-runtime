@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { AdapterConfig } from "../../src/harness/adapters.js";
 import {
   AcpAgentDriver,
@@ -8,6 +9,9 @@ import { HarnessError } from "../../src/harness/errors.js";
 import type { HarnessEvent } from "../../src/harness/events.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
 import { alive, mockAdapter, tempDir, turn, worker } from "./helpers.js";
+
+/** The mock agent's answer to `@env`: the names of its environment variables. */
+const envNamesSchema = z.array(z.string());
 
 const PARENT_ENV = {
   PATH: process.env["PATH"] ?? "",
@@ -55,7 +59,7 @@ async function rejection(promise: Promise<unknown>): Promise<HarnessError> {
     await promise;
   } catch (error) {
     expect(error).toBeInstanceOf(HarnessError);
-    return error as HarnessError;
+    if (error instanceof HarnessError) return error;
   }
   throw new Error("expected the turn to fail");
 }
@@ -252,7 +256,7 @@ describe("AcpAgentDriver environment", () => {
   it("strips billing keys and nested-session markers, keeps routing, marks the agent session", async () => {
     const driver = makeDriver();
     const result = await driver.runTurn(turn(work.dir, "@env"));
-    const names = JSON.parse(result.text) as string[];
+    const names = envNamesSchema.parse(JSON.parse(result.text));
     expect(names).not.toContain("ANTHROPIC_API_KEY");
     expect(names).not.toContain("ANTHROPIC_AUTH_TOKEN");
     expect(names).not.toContain("OPENAI_API_KEY");
@@ -266,9 +270,9 @@ describe("AcpAgentDriver environment", () => {
 
   it("keeps billing keys when the adapter opts out of stripping", async () => {
     const driver = makeDriver(mockAdapter(state.dir, { stripEnv: [] }));
-    const names = JSON.parse(
-      (await driver.runTurn(turn(work.dir, "@env"))).text,
-    ) as string[];
+    const names = envNamesSchema.parse(
+      JSON.parse((await driver.runTurn(turn(work.dir, "@env"))).text),
+    );
     expect(names).toContain("ANTHROPIC_API_KEY");
     expect(names).toContain("OPENAI_API_KEY");
     expect(names).not.toContain("CLAUDECODE");

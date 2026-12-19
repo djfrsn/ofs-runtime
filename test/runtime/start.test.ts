@@ -5,6 +5,7 @@
 import { getEventListeners } from "node:events";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
 import { readConfig } from "../../src/registry/config.js";
@@ -22,6 +23,8 @@ import {
   taskIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
@@ -66,9 +69,10 @@ describe("eval (e): ofs start --drain", () => {
       ),
     );
     expect(first.out).toContain("runtime stopped: 1 run, 0 with errors");
-    const gateId = /at gate ship \((g-[a-z0-9]+)\)/.exec(
-      first.out,
-    )?.[1] as string;
+    const gateId = present(
+      /at gate ship \((g-[a-z0-9]+)\)/.exec(first.out)?.[1],
+      "the gate id",
+    );
 
     // Nothing runnable while the gate is open: drain exits at once.
     const idle = await cli(["start", "--drain"], opts);
@@ -83,9 +87,10 @@ describe("eval (e): ofs start --drain", () => {
       `running queue-factory ${taskId} (waiting_gate)`,
     );
     expect(second.out).toContain(`queue-factory ${taskId} completed`);
-    const show = JSON.parse(
+    const show = parseJson(
+      z.looseObject({ status: z.string() }),
       (await cli(["show", taskId, "--json"], opts)).out,
-    ) as { status: string };
+    );
     expect(show.status).toBe("completed");
   });
 
@@ -106,7 +111,9 @@ describe("eval (e): ofs start --drain", () => {
     });
     let taskId: string;
     try {
-      const prepared = await rt.prepare(entry as NonNullable<typeof entry>);
+      const prepared = await rt.prepare(
+        present(entry, "the registered factory"),
+      );
       const crashing = new Executor({
         factory: prepared.effective,
         store: prepared.store,

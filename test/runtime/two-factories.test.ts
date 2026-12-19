@@ -6,6 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { Store } from "../../src/exec/store.js";
 import { readConfig } from "../../src/registry/config.js";
 import {
@@ -17,9 +18,28 @@ import {
   taskIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
+
+/** The fields of `ofs show --json` the test reads. */
+const shownSchema = z.looseObject({
+  status: z.string(),
+  openGates: z.array(z.looseObject({ id: z.string() })),
+});
+
+/** The fields of `ofs inbox --json` the test reads. */
+const gatesSchema = z.array(
+  z.looseObject({
+    id: z.string(),
+    factory: z.looseObject({ name: z.string() }),
+  }),
+);
+
+/** A `--json` list of records with ids. */
+const idsSchema = z.array(z.looseObject({ id: z.string() }));
 
 /** The part of a factory's factory.yaml after `blueprint:`. */
 function blueprintOf(dir: string): string | undefined {
@@ -98,16 +118,16 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
     const factories = readConfig({ OFS_HOME: home }).factories;
     const alpha = factories.find((f) => f.name === "alpha-factory");
     const beta = factories.find((f) => f.name === "beta-factory");
-    const alphaCwd = alphaAgent?.calls[0]?.cwd as string;
-    const betaCwd = betaAgent?.calls[0]?.cwd as string;
+    const alphaCwd = present(alphaAgent?.calls[0]?.cwd, "alpha's first call");
+    const betaCwd = present(betaAgent?.calls[0]?.cwd, "beta's first call");
     expect(
       alphaCwd.startsWith(
-        join(home, "factories", alpha?.id as string, "workspaces"),
+        join(home, "factories", present(alpha?.id, "alpha's id"), "workspaces"),
       ),
     ).toBe(true);
     expect(
       betaCwd.startsWith(
-        join(home, "factories", beta?.id as string, "workspaces"),
+        join(home, "factories", present(beta?.id, "beta's id"), "workspaces"),
       ),
     ).toBe(true);
     expect(
@@ -135,19 +155,22 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
     const answered = await cli(["answer", alphaGate, "approve"], opts);
     expect(answered.code).toBe(0);
     expect(answered.out).toContain(`task ${alphaTask} completed`);
-    const alphaShow = JSON.parse(
+    const alphaShow = parseJson(
+      shownSchema,
       (await cli(["show", alphaTask, "--json"], opts)).out,
-    ) as { status: string };
-    const betaShow = JSON.parse(
+    );
+    const betaShow = parseJson(
+      shownSchema,
       (await cli(["show", betaTask, "--json"], opts)).out,
-    ) as { status: string; openGates: Array<{ id: string }> };
+    );
     expect(alphaShow.status).toBe("completed");
     expect(betaShow.status).toBe("waiting_gate");
     expect(betaShow.openGates.map((g) => g.id)).toEqual([betaGate]);
     expect(betaAgent?.calls.every((c) => c.taskId === betaTask)).toBe(true);
-    const inboxAfter = JSON.parse(
+    const inboxAfter = parseJson(
+      gatesSchema,
       (await cli(["inbox", "--json"], opts)).out,
-    ) as Array<{ id: string; factory: { name: string } }>;
+    );
     expect(inboxAfter.map((g) => [g.id, g.factory.name])).toEqual([
       [betaGate, "beta-factory"],
     ]);
@@ -192,9 +215,9 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
       ["tasks", "--factory", "beta-factory", "--json"],
       opts,
     );
-    expect(
-      (JSON.parse(onlyBeta.out) as Array<{ id: string }>).map((t) => t.id),
-    ).toEqual([betaTask]);
+    expect(parseJson(idsSchema, onlyBeta.out).map((t) => t.id)).toEqual([
+      betaTask,
+    ]);
     expect(
       existsSync(join(alphaRepo, "change.txt")) ||
         existsSync(join(betaRepo, "change.txt")),

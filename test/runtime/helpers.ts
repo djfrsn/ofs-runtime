@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach } from "vitest";
+import type { z } from "zod";
 import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import {
@@ -270,13 +271,28 @@ export async function cli(
 }
 
 export function gateIdFrom(text: string): string {
-  const m = /ofs answer (g-[a-z0-9]+)/.exec(text);
-  if (!m) throw new Error(`no gate id in:\n${text}`);
-  return m[1] as string;
+  const id = /ofs answer (g-[a-z0-9]+)/.exec(text)?.[1];
+  if (id === undefined) throw new Error(`no gate id in:\n${text}`);
+  return id;
 }
 
 export function taskIdFrom(text: string): string {
-  const m = /task (t-[a-z0-9]+)/.exec(text);
-  if (!m) throw new Error(`no task id in:\n${text}`);
-  return m[1] as string;
+  const id = /task (t-[a-z0-9]+)/.exec(text)?.[1];
+  if (id === undefined) throw new Error(`no task id in:\n${text}`);
+  return id;
+}
+
+/** The value, for a step of a test that needs it; throws naming `what` when it is missing. */
+export function present<T>(value: T | null | undefined, what: string): T {
+  if (value === undefined || value === null)
+    throw new Error(`the test needs ${what}, and it is missing`);
+  return value;
+}
+
+/** JSON text (a command's `--json` output, a file) read with the schema of the fields a test uses. */
+export function parseJson<S extends z.ZodType>(
+  schema: S,
+  text: string,
+): z.output<S> {
+  return schema.parse(JSON.parse(text));
 }

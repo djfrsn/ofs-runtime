@@ -201,7 +201,8 @@ describe(`proof plans and runtime evidence, real model (${ADAPTER}, ${MODEL})`, 
     ).toBe(false);
 
     // The person approves.
-    answerGate(runtime, gate?.id as string, { choice: "approve" });
+    if (gate === undefined) throw new Error("the task has no open gate");
+    answerGate(runtime, gate.id, { choice: "approve" });
     const finished = await continueTask(runtime, taskId, { onEvent: print });
     expect(finished.status, finished.failureReason).toBe("completed");
 

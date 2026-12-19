@@ -5,13 +5,14 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   defaultConfig,
   writeConfig,
   type MachineConfig,
 } from "../../src/registry/config.js";
 import { MOCK_AGENT } from "../harness/helpers.js";
-import { cli, useTemp } from "./helpers.js";
+import { cli, useTemp, parseJson, present } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -75,9 +76,18 @@ describe("ofs models", () => {
     expect(run.code).toBe(0);
     const files = readdirSync(stateDir);
     expect(files).toHaveLength(1);
-    const session = JSON.parse(
-      readFileSync(join(stateDir, files[0] as string), "utf8"),
-    ) as { cwd: string; prompts: string[]; cost: number; mcp: string[] };
+    const session = parseJson(
+      z.looseObject({
+        cwd: z.string(),
+        prompts: z.array(z.string()),
+        cost: z.number(),
+        mcp: z.array(z.string()),
+      }),
+      readFileSync(
+        join(stateDir, present(files[0], "the session file")),
+        "utf8",
+      ),
+    );
     expect(session.prompts).toEqual([]);
     expect(session.cost).toBe(0);
     expect(session.mcp).toEqual([]);

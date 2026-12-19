@@ -205,7 +205,8 @@ describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
     ).toBe("");
 
     // The human approves; the task completes.
-    answerGate(runtime, gate?.id as string, { choice: "approve" });
+    if (gate === undefined) throw new Error("the task has no open gate");
+    answerGate(runtime, gate.id, { choice: "approve" });
     const finished = await continueTask(runtime, taskId, { onEvent: print });
     expect(finished.status, finished.failureReason).toBe("completed");
 
@@ -220,11 +221,9 @@ describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
         ).toBe(false);
       }
     }
-    const store = runtime.store(
-      runtime.factories()[0] as NonNullable<
-        ReturnType<Runtime["factories"]>[0]
-      >,
-    );
+    const [factory] = runtime.factories();
+    if (factory === undefined) throw new Error("no registered factory");
+    const store = runtime.store(factory);
     for (const turn of store.turns(taskId)) {
       for (const call of turn.toolCalls) {
         if (call.command !== undefined && call.permission !== "denied") {

@@ -64,7 +64,7 @@ describe.each(cases)("%s preset, real model", (type, model) => {
       expect(result.text).toMatch(/OK/i);
     } catch (error) {
       console.log(
-        `[${type}] FAILED ${error instanceof HarnessError ? error.code : "unexpected"}: ${(error as Error).message}`,
+        `[${type}] FAILED ${error instanceof HarnessError ? error.code : "unexpected"}: ${error instanceof Error ? error.message : String(error)}`,
       );
       expect(error).toBeInstanceOf(HarnessError);
     }

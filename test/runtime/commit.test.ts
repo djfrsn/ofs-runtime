@@ -5,6 +5,7 @@
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
 import type { AgentDriver } from "../../src/model/types.js";
 import { FALLBACK_IDENTITY } from "../../src/registry/worktrees.js";
@@ -19,21 +20,29 @@ import {
   useTemp,
   writeFactory,
   type FactoryFiles,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
 
-interface LogEvent {
-  type: string;
-  stage?: string;
-  payload: Record<string, unknown>;
-}
+/** The fields of a logged event the tests read. */
+const logEventSchema = z.looseObject({
+  type: z.string(),
+  stage: z.string().optional(),
+  payload: z.looseObject({}),
+});
 
-async function events(home: string, taskId: string): Promise<LogEvent[]> {
+/** The fields of `ofs show --json` the tests read. */
+const shownSchema = z.looseObject({
+  repositories: z.array(z.looseObject({ path: z.string() })),
+});
+
+async function events(home: string, taskId: string) {
   return (await cli(["log", taskId, "--json"], { home })).out
     .trim()
     .split("\n")
-    .map((l) => JSON.parse(l) as LogEvent);
+    .map((l) => parseJson(logEventSchema, l));
 }
 
 async function setup(
@@ -69,7 +78,7 @@ describe("the runtime commits the work of a stage", () => {
     const { home, checkouts, opts } = await setup({
       repositories: [{ owner: "acme-test", name: "one" }],
     });
-    const repo = checkouts[0] as string;
+    const repo = present(checkouts[0], "the checkout");
     const before = gitIn(repo, "rev-parse", "HEAD");
     const run = await cli(["run", "make a change"], { ...opts, cwd: repo });
     expect(run.err).toBe("");
@@ -87,9 +96,10 @@ describe("the runtime commits the work of a stage", () => {
       "gate.evaluated",
       "gate.opened",
     ]);
-    const committed = log.find(
-      (e) => e.type === "workspace.committed",
-    ) as LogEvent;
+    const committed = present(
+      log.find((e) => e.type === "workspace.committed"),
+      "the workspace.committed event",
+    );
     expect(committed.payload).toMatchObject({
       visit: 1,
       repository: "acme-test/one",
@@ -97,7 +107,7 @@ describe("the runtime commits the work of a stage", () => {
       paths: ["change.txt"],
       pathCount: 1,
     });
-    const commit = committed.payload["commit"] as string;
+    const commit = z.string().parse(committed.payload["commit"]);
     expect(
       log.find((e) => e.type === "stage.ended" && e.stage === "implement")
         ?.payload["headCommit"],
@@ -147,7 +157,7 @@ describe("the runtime commits the work of a stage", () => {
     const { checkouts, opts } = await setup({
       repositories: [{ owner: "acme-test", name: "anon" }],
     });
-    const repo = checkouts[0] as string;
+    const repo = present(checkouts[0], "the checkout");
     process.env["GIT_CONFIG_GLOBAL"] = join(temp("gitconfig"), "none");
     process.env["GIT_CONFIG_NOSYSTEM"] = "1";
     try {
@@ -178,7 +188,7 @@ describe("the runtime commits the work of a stage", () => {
     const { home, checkouts, opts } = await setup({
       repositories: [{ owner: "acme-test", name: "idle" }],
     });
-    const repo = checkouts[0] as string;
+    const repo = present(checkouts[0], "the checkout");
     const run = await cli(["run", "idle", "--stage", "report"], {
       ...opts,
       cwd: repo,
@@ -201,7 +211,7 @@ describe("the runtime commits the work of a stage", () => {
       repositories: [{ owner: "acme-test", name: "off" }],
       factoryExtra: "x-ofs:\n  defaults:\n    commit: off\n",
     });
-    const repo = checkouts[0] as string;
+    const repo = present(checkouts[0], "the checkout");
     const run = await cli(["run", "no commits"], { ...opts, cwd: repo });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
@@ -213,12 +223,12 @@ describe("the runtime commits the work of a stage", () => {
     expect(gitIn(repo, "rev-parse", `ofs/${taskId}`)).toBe(
       gitIn(repo, "rev-parse", "HEAD"),
     );
-    const show = JSON.parse(
+    const show = parseJson(
+      shownSchema,
       (await cli(["show", taskId, "--json"], { home })).out,
-    ) as { repositories: Array<{ path: string }> };
-    expect(
-      gitIn(show.repositories[0]?.path as string, "status", "--porcelain"),
-    ).toBe("?? change.txt");
+    );
+    const worktree = present(show.repositories[0]?.path, "the worktree path");
+    expect(gitIn(worktree, "status", "--porcelain")).toBe("?? change.txt");
   });
 
   it("commits in each repository that has changes", async () => {
@@ -250,7 +260,8 @@ describe("the runtime commits the work of a stage", () => {
       },
       drivers,
     );
-    const [api, web] = checkouts as [string, string];
+    const api = present(checkouts[0], "the api checkout");
+    const web = present(checkouts[1], "the web checkout");
     const run = await cli(["run", "change both"], { ...opts, cwd: api });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
@@ -304,7 +315,7 @@ describe("the runtime commits the work of a stage", () => {
     const { home, checkouts } = await setup({
       repositories: [{ owner: "acme-test", name: "self" }],
     });
-    const repo = checkouts[0] as string;
+    const repo = present(checkouts[0], "the checkout");
     const run = await cli(["run", "agent commits"], {
       home,
       cwd: repo,

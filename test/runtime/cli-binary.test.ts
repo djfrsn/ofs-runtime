@@ -7,6 +7,7 @@ import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   cli,
   fakeDrivers,
@@ -14,6 +15,7 @@ import {
   personEnv,
   useTemp,
   writeFactory,
+  parseJson,
 } from "./helpers.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
@@ -108,24 +110,35 @@ describe("ofs (built CLI, no agent turns)", () => {
       repo,
     );
     expect(queued.status).toBe(0);
-    const task = (
-      JSON.parse(queued.stdout) as {
-        task: { id: string; status: string; factory: { name: string } };
-      }
+    const task = parseJson(
+      z.looseObject({
+        task: z.looseObject({
+          id: z.string(),
+          status: z.string(),
+          factory: z.looseObject({ name: z.string() }),
+        }),
+      }),
+      queued.stdout,
     ).task;
     expect([task.status, task.factory.name]).toEqual(["queued", "bin-factory"]);
 
-    const list = JSON.parse(bin(["list", "--json"], home).stdout) as Array<{
-      name: string;
-      tasks: { queued: number };
-    }>;
+    const list = parseJson(
+      z.array(
+        z.looseObject({
+          name: z.string(),
+          tasks: z.looseObject({ queued: z.number() }),
+        }),
+      ),
+      bin(["list", "--json"], home).stdout,
+    );
     expect(list.map((f) => [f.name, f.tasks.queued])).toEqual([
       ["bin-factory", 1],
     ]);
     expect(bin(["inbox"], home).stdout).toBe("no open gates\n");
-    const tasks = JSON.parse(
+    const tasks = parseJson(
+      z.array(z.looseObject({ id: z.string() })),
       bin(["tasks", "--json"], home, repo).stdout,
-    ) as Array<{ id: string }>;
+    );
     expect(tasks.map((t) => t.id)).toEqual([task.id]);
     expect(bin(["log", task.id], home).stdout).toContain(
       'task created: "queued from the binary"',
@@ -176,10 +189,15 @@ describe("ofs doctor", () => {
     );
     expect((await cli(["checkout", "acme-test/doc", repo], opts)).code).toBe(0);
     const mapped = await cli(["doctor", "--json"], opts);
-    const report = JSON.parse(mapped.out) as {
-      ok: boolean;
-      checks: Array<{ status: string; check: string }>;
-    };
+    const report = parseJson(
+      z.looseObject({
+        ok: z.boolean(),
+        checks: z.array(
+          z.looseObject({ status: z.string(), check: z.string() }),
+        ),
+      }),
+      mapped.out,
+    );
     expect(report.checks.filter((c) => c.status === "fail")).toEqual([]);
     expect(report.ok).toBe(true);
     expect(mapped.code).toBe(0);
