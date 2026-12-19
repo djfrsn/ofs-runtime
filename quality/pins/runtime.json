@@ -432,9 +432,6 @@
       "eslint(no-shadow)": 2,
       "unicorn(no-array-sort)": 1
     },
-    "src/load/codes.ts": {
-      "eslint(max-lines)": 1
-    },
     "src/load/fs.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
