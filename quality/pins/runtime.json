@@ -154,16 +154,13 @@
       "type assertion": 1
     },
     "src/proof/plan.ts": {
-      "type assertion": 16
+      "type assertion": 2
     },
     "src/proof/settings.ts": {
       "type assertion": 2
     },
-    "src/proof/sheet.ts": {
-      "type assertion": 3
-    },
     "src/proof/summary.ts": {
-      "type assertion": 13
+      "type assertion": 5
     },
     "src/registry/config.ts": {
       "type assertion": 3
@@ -666,9 +663,8 @@
     },
     "src/proof/plan.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 16,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 2
     },
     "src/proof/settings.ts": {
@@ -676,17 +672,10 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/proof/sheet.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(complexity)": 2
     },
     "src/proof/summary.ts": {
-      "anti-slop(no-chained-type-assertions)": 6,
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 13,
+      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(complexity)": 1,
       "eslint(max-lines-per-function)": 1
     },

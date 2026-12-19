@@ -4,6 +4,7 @@
  * videos are data URIs, and a Content-Security-Policy forbids loading anything else. Every value
  * is HTML-escaped. Nothing time- or machine-specific is printed (no times, no absolute paths).
  */
+import { z } from "zod";
 import type { TextRef } from "../exec/events.js";
 import {
   proofSummary,
@@ -26,24 +27,23 @@ export interface SheetOptions {
 }
 
 function escapeHtml(value: unknown): string {
-  return String(value).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ] as string,
-  );
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 const h = escapeHtml;
 
-const STATUS_LABEL: Record<SummaryStatus, string> = {
+const STATUS_LABEL = {
   passed: "pass",
   failed: "fail",
   unproven: "unproven",
   needs_human: "needs human",
   not_collected: "not collected",
-};
+} satisfies Record<SummaryStatus, string>;
 
 function badge(status: SummaryStatus): string {
   return `<span class="badge ${h(status)}">${h(STATUS_LABEL[status])}</span>`;
@@ -160,14 +160,35 @@ function criterionHtml(
   return parts.join("\n");
 }
 
-/** The payload of the latest event of a type (the latest visit), read loosely. */
-function latestPayload(
+/** The fields the sheet prints from the review policy's events; each is printed as it is. */
+const RiskComputed = z.object({
+  tier: z.unknown(),
+  mechanicalTier: z.unknown(),
+  declaredTier: z.unknown(),
+  modelTier: z.unknown(),
+  reasons: z.unknown(),
+});
+const ReviewAssigned = z.object({
+  role: z.unknown(),
+  adapter: z.unknown(),
+  model: z.unknown(),
+  authorAdapter: z.unknown(),
+  authorModel: z.unknown(),
+  independence: z.unknown(),
+  escalated: z.unknown(),
+  escalationMissing: z.unknown(),
+});
+const ReviewSkipped = z.object({ tier: z.unknown(), reason: z.unknown() });
+const CheckRan = z.object({ passed: z.unknown() });
+
+/** The payload of the latest event of a type (the latest visit), when it is an object. */
+function latestPayload<T>(
   events: readonly LooseEvent[],
   type: string,
-): Record<string, unknown> | undefined {
-  return events.findLast((e) => e.type === type)?.payload as
-    | Record<string, unknown>
-    | undefined;
+  schema: z.ZodType<T>,
+): T | undefined {
+  return schema.safeParse(events.findLast((e) => e.type === type)?.payload)
+    .data;
 }
 
 /** A payload value as text, `none` when it is missing. */
@@ -176,28 +197,26 @@ function orNone(v: unknown): string {
 }
 
 function reviewHtml(events: readonly LooseEvent[]): string {
-  const risk = latestPayload(events, "risk.computed");
-  const assigned = latestPayload(events, "review.assigned");
-  const skipped = latestPayload(events, "review.skipped");
+  const risk = latestPayload(events, "risk.computed", RiskComputed);
+  const assigned = latestPayload(events, "review.assigned", ReviewAssigned);
+  const skipped = latestPayload(events, "review.skipped", ReviewSkipped);
   const lines: string[] = [];
   if (risk) {
-    const reasons = Array.isArray(risk["reasons"])
-      ? risk["reasons"].map(String)
-      : [];
+    const reasons = Array.isArray(risk.reasons) ? risk.reasons.map(String) : [];
     lines.push(
-      `<p>Risk tier: <strong>${h(risk["tier"])}</strong> (mechanical ${h(risk["mechanicalTier"] ?? "none")}, declared ${h(risk["declaredTier"] ?? "none")}, model ${h(risk["modelTier"] ?? "none")})</p>`,
+      `<p>Risk tier: <strong>${h(risk.tier)}</strong> (mechanical ${h(risk.mechanicalTier ?? "none")}, declared ${h(risk.declaredTier ?? "none")}, model ${h(risk.modelTier ?? "none")})</p>`,
     );
     if (reasons.length > 0)
       lines.push(`<ul>${reasons.map((r) => `<li>${h(r)}</li>`).join("")}</ul>`);
   }
   if (assigned) {
     lines.push(
-      `<p>Reviewer: <strong>${h(assigned["role"])}</strong> (${h(assigned["adapter"])}, ${h(assigned["model"])}); author ${h(assigned["authorAdapter"])}, ${h(assigned["authorModel"])}. Independence: <strong>${h(assigned["independence"])}</strong>${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", high risk but no escalation model is set: the standard model reviewed" : ""}.</p>`,
+      `<p>Reviewer: <strong>${h(assigned.role)}</strong> (${h(assigned.adapter)}, ${h(assigned.model)}); author ${h(assigned.authorAdapter)}, ${h(assigned.authorModel)}. Independence: <strong>${h(assigned.independence)}</strong>${assigned.escalated === true ? ", escalated" : ""}${assigned.escalationMissing === true ? ", high risk but no escalation model is set: the standard model reviewed" : ""}.</p>`,
     );
   }
   if (skipped)
     lines.push(
-      `<p>Review skipped (tier ${h(skipped["tier"])}): ${h(skipped["reason"])}</p>`,
+      `<p>Review skipped (tier ${h(skipped.tier)}): ${h(skipped.reason)}</p>`,
     );
   if (!assigned && !skipped) lines.push("<p>No reviewer recorded.</p>");
   return lines.join("\n");
@@ -329,23 +348,22 @@ export function renderTextSummary(events: readonly LooseEvent[]): string {
   const checks = events.filter((e) => e.type === "check.ran");
   if (checks.length > 0) {
     const passed = checks.filter(
-      (e) => (e.payload as { passed?: boolean }).passed === true,
+      (e) => CheckRan.safeParse(e.payload).data?.passed === true,
     ).length;
     lines.push(`  checks run: ${checks.length}, passed: ${passed}`);
   }
   // The review policy's decision, when the task had a review stage (latest visit).
-  const risk = latestPayload(events, "risk.computed");
-  const assigned = latestPayload(events, "review.assigned");
-  const skipped = latestPayload(events, "review.skipped");
+  const risk = latestPayload(events, "risk.computed", RiskComputed);
+  const assigned = latestPayload(events, "review.assigned", ReviewAssigned);
+  const skipped = latestPayload(events, "review.skipped", ReviewSkipped);
   if (risk)
     lines.push(
-      `  risk tier: ${orNone(risk["tier"])} (mechanical ${orNone(risk["mechanicalTier"])}, declared ${orNone(risk["declaredTier"])}, model ${orNone(risk["modelTier"])})`,
+      `  risk tier: ${orNone(risk.tier)} (mechanical ${orNone(risk.mechanicalTier)}, declared ${orNone(risk.declaredTier)}, model ${orNone(risk.modelTier)})`,
     );
   if (assigned) {
     lines.push(
-      `  reviewer: ${orNone(assigned["adapter"])}/${orNone(assigned["model"])}, ${orNone(assigned["independence"])} from the author on ${orNone(assigned["authorAdapter"])}/${orNone(assigned["authorModel"])}${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", no escalation model set" : ""}`,
+      `  reviewer: ${orNone(assigned.adapter)}/${orNone(assigned.model)}, ${orNone(assigned.independence)} from the author on ${orNone(assigned.authorAdapter)}/${orNone(assigned.authorModel)}${assigned.escalated === true ? ", escalated" : ""}${assigned.escalationMissing === true ? ", no escalation model set" : ""}`,
     );
-  } else if (skipped)
-    lines.push(`  review skipped: ${orNone(skipped["reason"])}`);
+  } else if (skipped) lines.push(`  review skipped: ${orNone(skipped.reason)}`);
   return lines.join("\n") + "\n";
 }

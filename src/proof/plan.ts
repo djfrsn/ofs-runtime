@@ -52,9 +52,9 @@ function canonicalJson(value: Json): string {
   if (Array.isArray(value))
     return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
   if (isObject(value)) {
-    return `{${Object.keys(value)
-      .toSorted()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k] as Json)}`)
+    return `{${Object.entries(value)
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
       .join(",")}}`;
   }
   return JSON.stringify(value);
@@ -84,26 +84,29 @@ export function findAgentEvidence(outputs: Json): AgentEvidence | undefined {
   const keys: string[] = [];
   const values: Json[] = [];
   for (const key of AGENT_EVIDENCE_KEYS) {
-    if (key in outputs) {
+    const value = outputs[key];
+    if (value !== undefined) {
       keys.push(`outputs.${key}`);
-      values.push(outputs[key] as Json);
+      values.push(value);
     }
   }
   const record = outputs[PLAN_KEY];
   if (isObject(record)) {
     for (const key of PLAN_RESULT_KEYS) {
-      if (key in record) {
+      const value = record[key];
+      if (value !== undefined) {
         keys.push(`outputs.${PLAN_KEY}.${key}`);
-        values.push(record[key] as Json);
+        values.push(value);
       }
     }
     if (Array.isArray(record["criteria"])) {
       record["criteria"].forEach((c, i) => {
         if (!isObject(c)) return;
         for (const key of CRITERION_RESULT_KEYS) {
-          if (key in c) {
+          const value = c[key];
+          if (value !== undefined) {
             keys.push(`outputs.${PLAN_KEY}.criteria[${i}].${key}`);
-            values.push(c[key] as Json);
+            values.push(value);
           }
         }
       });
@@ -118,14 +121,13 @@ export function findAgentEvidence(outputs: Json): AgentEvidence | undefined {
 function stripResults(record: JsonObject): JsonObject {
   const out: JsonObject = {};
   for (const [k, v] of Object.entries(record))
-    if (!(PLAN_RESULT_KEYS as readonly string[]).includes(k)) out[k] = v;
+    if (!PLAN_RESULT_KEYS.some((key) => key === k)) out[k] = v;
   if (Array.isArray(record["criteria"])) {
     out["criteria"] = record["criteria"].map((c) => {
       if (!isObject(c)) return c;
       const copy: JsonObject = {};
       for (const [k, v] of Object.entries(c))
-        if (!(CRITERION_RESULT_KEYS as readonly string[]).includes(k))
-          copy[k] = v;
+        if (!CRITERION_RESULT_KEYS.some((key) => key === k)) copy[k] = v;
       return copy;
     });
   }
@@ -136,19 +138,29 @@ function stripResults(record: JsonObject): JsonObject {
 // Validation
 // ---------------------------------------------------------------------------
 
-let validator: ValidateFunction | undefined;
+/** An `x-proof` record that matches `schemas/x-proof.schema.json`. */
+interface ProofPlanRecord {
+  criteria: Array<{ id: string; text: string; proof?: Proof | null }>;
+}
+
+let validator: ValidateFunction<ProofPlanRecord> | undefined;
 let ajv: Ajv2020 | undefined;
 
-function schemaValidator(): { validate: ValidateFunction; ajv: Ajv2020 } {
+interface PlanValidator {
+  validate: ValidateFunction<ProofPlanRecord>;
+  ajv: Ajv2020;
+}
+
+function schemaValidator(): PlanValidator {
   if (!validator || !ajv) {
     ajv = new Ajv2020({ allErrors: true, strict: false });
-    const schema = JSON.parse(
+    const schema: JsonObject = JSON.parse(
       readFileSync(
         new URL("../../schemas/x-proof.schema.json", import.meta.url),
         "utf8",
       ),
-    ) as JsonObject;
-    validator = ajv.compile(schema);
+    );
+    validator = ajv.compile<ProofPlanRecord>(schema);
   }
   return { validate: validator, ajv };
 }
@@ -222,13 +234,11 @@ export function checkPlan(outputs: Json, context: PlanContext): PlanCheck {
       error: `the ${PLAN_KEY} record does not match its schema: ${a.errorsText(validate.errors, { dataVar: PLAN_KEY })}`,
     };
   }
-  const criteria: PlanCriterion[] = (record["criteria"] as JsonObject[]).map(
-    (c) => ({
-      id: c["id"] as string,
-      text: c["text"] as string,
-      proof: (c["proof"] ?? null) as Proof | null,
-    }),
-  );
+  const criteria: PlanCriterion[] = record.criteria.map((c) => ({
+    id: c.id,
+    text: c.text,
+    proof: c.proof ?? null,
+  }));
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const c of criteria) {
@@ -374,13 +384,6 @@ export function renderPlanText(
 // Plan state from the log
 // ---------------------------------------------------------------------------
 
-/** Proof events are read by type string, so readers also accept logs written by other versions. */
-interface LooseEvent {
-  type: string;
-  stage?: string;
-  payload: unknown;
-}
-
 export interface PlanState {
   /** The latest recorded plan, with the stage that recorded it. */
   recorded?: ProofPlanRecordedPayload & { stage: string };
@@ -389,19 +392,17 @@ export interface PlanState {
 }
 
 /** The latest recorded plan of a task and whether it is approved. A newer recorded plan voids an earlier approval. */
-export function planState(
-  events: readonly OfsEvent[] | readonly LooseEvent[],
-): PlanState {
+export function planState(events: readonly OfsEvent[]): PlanState {
   const state: PlanState = {};
-  for (const e of events as readonly LooseEvent[]) {
+  for (const e of events) {
     if (e.type === "proof.plan.recorded") {
       state.recorded = {
-        ...(e.payload as ProofPlanRecordedPayload),
+        ...e.payload,
         stage: e.stage ?? "",
       };
       delete state.approved;
     } else if (e.type === "proof.plan.approved") {
-      const p = e.payload as ProofPlanApprovedPayload;
+      const p = e.payload;
       if (state.recorded && p.planDigest === state.recorded.planDigest)
         state.approved = p;
     }

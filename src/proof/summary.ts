@@ -3,6 +3,7 @@
  * task's events alone. Pure: no store, no file system. Events are read loosely by their `type`
  * string, so logs with event types this version does not know (for example review events) work.
  */
+import { z } from "zod";
 import type {
   CriterionStatus,
   ProofAgentEvidenceIgnoredPayload,
@@ -86,6 +87,42 @@ function short(sha: string | null | undefined): string {
   return sha ? sha.slice(0, 12) : "unknown";
 }
 
+/** The fields this module reads from events it does not own; any other value of them is ignored. */
+const TaskCreated = z.object({ request: z.string() });
+const StepCommitted = z.object({ status: z.string() });
+const StageEnded = z.object({ headCommit: z.string() });
+const WorkspaceCommitted = z
+  .object({
+    visit: z.unknown(),
+    repository: z.unknown(),
+    commit: z.unknown(),
+    pathCount: z.unknown(),
+  })
+  .catch({
+    visit: undefined,
+    repository: undefined,
+    commit: undefined,
+    pathCount: undefined,
+  });
+
+/** `value` with the event's stage as its first key, when the event has one. */
+function stageFirst<T extends object>(
+  stage: string | undefined,
+  value: T,
+): T & { stage?: string } {
+  if (stage === undefined) return value;
+  return { stage, ...value };
+}
+
+/** A copy of `value` with the event's stage as its last key, when the event has one. */
+function stageLast<T extends object>(
+  value: T,
+  stage: string | undefined,
+): T & { stage?: string } {
+  if (stage === undefined) return { ...value };
+  return { ...value, stage };
+}
+
 /** The criteria of a task with status and evidence, from its events (in log order). */
 export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
   const summary: ProofSummary = {
@@ -112,37 +149,41 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
     | undefined;
 
   for (const e of events) {
-    const p = e.payload as Record<string, unknown>;
+    const p = e.payload;
     switch (e.type) {
       case "task.created":
-        summary.request =
-          typeof p["request"] === "string" ? p["request"] : null;
+        summary.request = TaskCreated.safeParse(p).data?.request ?? null;
         break;
-      case "step.committed":
-        if (typeof p["status"] === "string") summary.status = p["status"];
+      case "step.committed": {
+        const step = StepCommitted.safeParse(p);
+        if (step.success) summary.status = step.data.status;
         break;
+      }
       case "task.cancelled":
         summary.status = "cancelled";
         break;
       case "task.retried":
         summary.status = "queued";
         break;
-      case "workspace.committed":
-        summary.commits.runtime.push({
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-          visit: Number(p["visit"]),
-          repository: String(p["repository"]),
-          commit: String(p["commit"]),
-          pathCount: Number(p["pathCount"]),
-        });
+      case "workspace.committed": {
+        const w = WorkspaceCommitted.parse(p);
+        summary.commits.runtime.push(
+          stageFirst(e.stage, {
+            visit: Number(w.visit),
+            repository: String(w.repository),
+            commit: String(w.commit),
+            pathCount: Number(w.pathCount),
+          }),
+        );
         break;
+      }
       case "stage.ended":
         summary.commits.finalHead =
-          typeof p["headCommit"] === "string" ? p["headCommit"] : null;
+          StageEnded.safeParse(p).data?.headCommit ?? null;
         break;
       case "proof.plan.recorded":
         recorded = {
-          ...(p as unknown as ProofPlanRecordedPayload),
+          ...(p as ProofPlanRecordedPayload),
           stage: e.stage ?? "",
         };
         approved = undefined;
@@ -150,28 +191,24 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
         tamper = [];
         lastCollection = undefined;
         break;
-      case "proof.plan.approved":
-        if (
-          recorded &&
-          (p as unknown as ProofPlanApprovedPayload).planDigest ===
-            recorded.planDigest
-        )
-          approved = p as unknown as ProofPlanApprovedPayload;
+      case "proof.plan.approved": {
+        const payload = p as ProofPlanApprovedPayload;
+        if (recorded && payload.planDigest === recorded.planDigest)
+          approved = payload;
         break;
+      }
       case "proof.agent_evidence.ignored":
-        summary.agentEvidenceIgnored.push({
-          ...(p as unknown as ProofAgentEvidenceIgnoredPayload),
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
+        summary.agentEvidenceIgnored.push(
+          stageLast(p as ProofAgentEvidenceIgnoredPayload, e.stage),
+        );
         break;
       case "proof.evidence.collected": {
-        const payload = p as unknown as ProofEvidenceCollectedPayload;
+        const payload = p as ProofEvidenceCollectedPayload;
         if (!recorded || payload.planDigest !== recorded.planDigest) break;
-        const key = {
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
+        const key = stageFirst(e.stage, {
           visit: payload.visit,
           attempt: payload.attempt,
-        };
+        });
         if (
           !lastCollection ||
           lastCollection.stage !== key.stage ||
@@ -183,17 +220,11 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
           tamper = [];
           lastCollection = key;
         }
-        evidence.set(payload.criterion, {
-          ...payload,
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
+        evidence.set(payload.criterion, stageLast(payload, e.stage));
         break;
       }
       case "proof.tamper.flagged":
-        tamper.push({
-          ...(p as unknown as ProofTamperFlaggedPayload),
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
+        tamper.push(stageLast(p as ProofTamperFlaggedPayload, e.stage));
         break;
       default:
         break;
