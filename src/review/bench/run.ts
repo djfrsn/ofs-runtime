@@ -190,12 +190,17 @@ export function readReviewReply(
   return { ok: true, value: reply.value.outputs };
 }
 
+/** A case of the run with the review prompt built for it. */
+interface PromptedCase {
+  benchCase: BenchCase;
+  prompt: string;
+}
+
 async function reviewOne(
   input: ReviewerBenchInput,
   driver: AgentDriver,
   config: ReviewerConfig,
-  benchCase: BenchCase,
-  prompt: string,
+  { benchCase, prompt }: PromptedCase,
   runId: string,
 ): Promise<ReviewRecord> {
   const workDir = mkdtempSync(join(tmpdir(), "ofs-review-bench-"));
@@ -287,7 +292,7 @@ export async function runReviewerBench(
 ): Promise<ReviewerBenchReport> {
   const startedAt = (input.now ?? (() => new Date()))();
   const runId = startedAt.getTime().toString(36);
-  const prompted: Array<{ benchCase: BenchCase; prompt: string }> = [];
+  const prompted: PromptedCase[] = [];
   for (const c of input.cases)
     prompted.push({
       benchCase: c,
@@ -299,15 +304,8 @@ export async function runReviewerBench(
     const driver = input.driverFor(config);
     const mine: ReviewRecord[] = [];
     try {
-      for (const { benchCase, prompt } of prompted) {
-        const record = await reviewOne(
-          input,
-          driver,
-          config,
-          benchCase,
-          prompt,
-          runId,
-        );
+      for (const item of prompted) {
+        const record = await reviewOne(input, driver, config, item, runId);
         mine.push(record);
         input.onReview?.(record);
       }

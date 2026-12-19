@@ -630,7 +630,6 @@
     },
     "src/proof/collect.ts": {
       "anti-slop(no-runtime-typeof)": 3,
-      "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
       "eslint(max-params)": 1
     },
@@ -744,8 +743,7 @@
       "unicorn(no-array-sort)": 1
     },
     "src/review/bench/run.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-params)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1

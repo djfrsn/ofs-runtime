@@ -365,14 +365,8 @@ class CriterionCollector {
       return { passed: false, reason: head, extra: { metric } };
     metric.head = head;
     const problems: string[] = [];
-    if (proof.bound !== undefined) {
-      const ok =
-        proof.direction === "lower" ? head <= proof.bound : head >= proof.bound;
-      if (!ok)
-        problems.push(
-          `${head} is ${proof.direction === "lower" ? "above" : "below"} the bound ${proof.bound}`,
-        );
-    }
+    const outOfBound = boundProblem(proof, head);
+    if (outOfBound !== undefined) problems.push(outOfBound);
     // The base value is always measured, for the record; it decides the verdict only with minChange.
     const base = await measure("base");
     metric.base = typeof base === "string" ? null : base;
@@ -650,6 +644,18 @@ function exitText(run: { exitCode: number | null; timedOut: boolean }): string {
   return run.timedOut
     ? "timed out"
     : `exited with code ${run.exitCode ?? "none"}`;
+}
+
+/** How the head value misses the metric's bound, or undefined when it has none or meets it. */
+function boundProblem(
+  proof: Extract<Proof, { type: "metric" }>,
+  head: number,
+): string | undefined {
+  if (proof.bound === undefined) return undefined;
+  const ok =
+    proof.direction === "lower" ? head <= proof.bound : head >= proof.bound;
+  if (ok) return undefined;
+  return `${head} is ${proof.direction === "lower" ? "above" : "below"} the bound ${proof.bound}`;
 }
 
 function round(n: number): number {
