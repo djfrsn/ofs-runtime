@@ -5,7 +5,7 @@
 import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
-import { indexedObjects, isObject, pointer } from "./json.js";
+import { indexedObjects, isObject, isString, pointer } from "./json.js";
 import { checkJsonSchema, validateXOfsShape } from "./schemas.js";
 
 const KEY = "x-ofs";
@@ -19,23 +19,9 @@ export function checkStageXOfs(
   const value = stage[KEY];
   if (value === undefined) return [];
   const at = pointer(stagePointer, KEY);
-  const shape = validateXOfsShape("stage", value, file, at);
-  if (shape.length > 0 || !isObject(value)) return shape;
-  const out: Diagnostic[] = [];
-  const seen = new Set<string>();
-  for (const [check, i] of indexedObjects(value["checks"])) {
-    const name = check["name"];
-    if (typeof name !== "string") continue;
-    if (seen.has(name))
-      out.push(
-        diag(
-          "x-ofs/duplicate-check-name",
-          `check name ${JSON.stringify(name)} is used twice in this stage`,
-          { file, pointer: pointer(at, "checks", i, "name") },
-        ),
-      );
-    seen.add(name);
-  }
+  const schemaProblems = validateXOfsShape("stage", value, file, at);
+  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
+  const out = duplicateCheckNames(value, file, at, "stage");
   if (value["outputSchema"] !== undefined) {
     const problem = checkJsonSchema(value["outputSchema"]);
     if (problem !== undefined)
@@ -75,7 +61,7 @@ function duplicateCheckNames(
   const seen = new Set<string>();
   for (const [check, i] of indexedObjects(value["checks"])) {
     const name = check["name"];
-    if (typeof name !== "string") continue;
+    if (!isString(name)) continue;
     if (seen.has(name))
       out.push(
         diag(
@@ -104,8 +90,8 @@ export function checkBenchmarkTaskXOfs(
   const value = data[KEY];
   if (value === undefined) return [];
   const at = pointer("", KEY);
-  const shape = validateXOfsShape("benchmarkTask", value, file, at);
-  if (shape.length > 0 || !isObject(value)) return shape;
+  const schemaProblems = validateXOfsShape("benchmarkTask", value, file, at);
+  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   return duplicateCheckNames(value, file, at, "task");
 }
 

@@ -49,7 +49,7 @@ function source(
 const makerVersions = (s: GitSource): string[] =>
   s.listVersions("worker", "crew/maker").map((v) => v.version);
 
-function codeOf(fn: () => unknown): string {
+function codeOf(fn: () => void): string {
   try {
     fn();
     return "ok";

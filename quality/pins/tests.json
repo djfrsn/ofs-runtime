@@ -282,10 +282,6 @@
       "unicorn(no-array-sort)": 2
     },
     "test/load/rules.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unknown-returns)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-lines)": 1
     },
@@ -404,26 +400,18 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/resolve/effective.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/resolve/expand.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },
     "test/resolve/git-source.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
     "test/resolve/params.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/resolve/versions.test.ts": {
-      "anti-slop(no-unknown-returns)": 1
     },
     "test/review/bench.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,

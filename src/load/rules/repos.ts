@@ -6,6 +6,7 @@ import type { Diagnostic, JsonObject, RepoRef } from "../../model/types.js";
 import { diag } from "../codes.js";
 import {
   indexedObjects,
+  isObject,
   isString,
   objectList,
   pointer,
@@ -88,7 +89,7 @@ export function checkFactoryRepositories(
     ? factory["repositories"]
     : []
   ).forEach((r, i) => {
-    if (typeof r !== "object" || r === null || Array.isArray(r)) return;
+    if (!isObject(r)) return;
     const at = pointer("/repositories", i);
     if (forges.length > 1 && !isString(r["codeForge"])) {
       out.push(

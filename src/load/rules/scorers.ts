@@ -44,7 +44,8 @@ export function checkScorer(
   // `x-improve` (docs/improve.md) is this runtime's key outside `x-ofs`, so no schema checks it.
   if (
     data["x-improve"] !== undefined &&
-    typeof data["x-improve"] !== "boolean"
+    data["x-improve"] !== true &&
+    data["x-improve"] !== false
   ) {
     out.push(
       diag(

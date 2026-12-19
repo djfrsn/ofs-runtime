@@ -9,7 +9,11 @@ import { CODES, type Code } from "../../src/load/codes.js";
 import { type ValidateOptions, validateFactory } from "../../src/load/index.js";
 import { GitSource } from "../../src/resolve/sources/index.js";
 import { checkEffective } from "../../src/resolve/check.js";
-import type { EffectiveFactory, Stage } from "../../src/model/types.js";
+import type {
+  EffectiveFactory,
+  JsonObject,
+  Stage,
+} from "../../src/model/types.js";
 import { type Base, Fixture } from "../helpers/fixture.js";
 import { commitAll, writeTestRegistry } from "../helpers/registry.js";
 
@@ -30,10 +34,7 @@ function shared(
 }
 
 /** foreman -> work (an import of `ref` with `wrapper` customisations) -> end. */
-function importing(
-  ref: string,
-  wrapper: Record<string, unknown> = {},
-): unknown {
+function importing(ref: string, wrapper: JsonObject = {}): JsonObject {
   return {
     worker: "foreman",
     start: { to: "work" },
@@ -90,7 +91,7 @@ type Expected = [Code, string];
 interface Case {
   name: string;
   base: Base;
-  mutate?: (f: Fixture) => unknown;
+  mutate?: (f: Fixture) => void;
   /** Exact set of diagnostics as [code, file]; `.` for diagnostics without a file. */
   expect: Expected[];
   /** The factory is still valid: every expected diagnostic is a warning. */
@@ -100,7 +101,7 @@ interface Case {
   options?: (f: Fixture) => ValidateOptions;
 }
 
-const isRoot = typeof process.getuid === "function" && process.getuid() === 0;
+const isRoot = process.getuid?.() === 0;
 
 const cases: Case[] = [
   // ----- valid factories -----------------------------------------------------

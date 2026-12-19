@@ -4,6 +4,7 @@
  * `EffectiveFactory.components`.
  */
 import type { JsonObject, ResolvedComponent } from "../model/types.js";
+import { isObject } from "../load/json.js";
 import { ResolveError } from "./errors.js";
 import { type ParsedPrompt, parsePrompt, PromptSyntaxError } from "./params.js";
 import {
@@ -130,7 +131,7 @@ export class ComponentResolver {
       where,
     );
     const graph = data["blueprint"];
-    if (typeof graph !== "object" || graph === null || Array.isArray(graph)) {
+    if (!isObject(graph)) {
       throw new ResolveError(
         "extends/invalid-component",
         `${where}: has no \`blueprint\` mapping`,

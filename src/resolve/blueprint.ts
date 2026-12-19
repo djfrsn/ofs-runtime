@@ -7,6 +7,7 @@ import type {
   Gate,
   Json,
   JsonObject,
+  LeafStage,
   Scope,
   Stage,
 } from "../model/types.js";
@@ -58,21 +59,18 @@ function normaliseStage(
       `stage ${name} is an imported scope; expand shared blueprints before normalising`,
     );
   }
-  const base = {
+  /** The fields every kind of stage has. */
+  const base: Omit<LeafStage, "kind" | "prompt"> = {
     name,
     worker: String(raw["worker"]),
     gates: normaliseGates(raw["gates"]),
     to: normaliseEdges(raw["to"]),
     ext: extensionFields(raw),
-    ...(isString(raw["displayName"])
-      ? { displayName: raw["displayName"] }
-      : {}),
-    ...(isString(raw["description"])
-      ? { description: raw["description"] }
-      : {}),
-    ...(isString(raw["inputs"]) ? { inputs: raw["inputs"] } : {}),
-    ...(isString(raw["outputs"]) ? { outputs: raw["outputs"] } : {}),
   };
+  if (isString(raw["displayName"])) base.displayName = raw["displayName"];
+  if (isString(raw["description"])) base.description = raw["description"];
+  if (isString(raw["inputs"])) base.inputs = raw["inputs"];
+  if (isString(raw["outputs"])) base.outputs = raw["outputs"];
   if (isObject(raw["stages"])) {
     return {
       ...base,

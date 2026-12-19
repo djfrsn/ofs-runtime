@@ -10,7 +10,7 @@ import type { LoadedFactory } from "../../model/types.js";
 import { isObject, isString, objectList } from "../../load/json.js";
 import { ResolveError } from "../errors.js";
 import type { ComponentKind } from "../refs.js";
-import { GitSource, type GitSourceSpec } from "./git.js";
+import { type GitOptions, GitSource, type GitSourceSpec } from "./git.js";
 import { RegistrySource } from "./registry.js";
 import type { ComponentSource, ComponentVersion } from "./types.js";
 
@@ -63,11 +63,9 @@ function gitSource(
   options: SourceOptions,
 ): ComponentSource {
   const cacheDir = options.cacheDir ?? defaultCacheDir();
-  const opts = {
-    cacheDir,
-    ...(options.refresh ? { refresh: true } : {}),
-    ...(options.offline ? { offline: true } : {}),
-  };
+  const opts: GitOptions = { cacheDir };
+  if (options.refresh) opts.refresh = true;
+  if (options.offline) opts.offline = true;
   try {
     return new GitSource(spec, opts);
   } catch (err) {

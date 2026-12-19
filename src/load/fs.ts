@@ -26,7 +26,7 @@ function abs(root: string, rel: string): string {
 
 function errorCode(err: unknown): string {
   return typeof err === "object" && err !== null && "code" in err
-    ? String((err as { code: unknown }).code)
+    ? String(err.code)
     : "unknown error";
 }
 
@@ -44,14 +44,18 @@ export function entryKind(root: string, rel: string): EntryKind {
   }
 }
 
+/** Where a walk down a relative path stopped, and the kind of entry found there. */
+interface PathWalk {
+  kind: EntryKind;
+  /** The path walked so far, relative to the root. */
+  at: string;
+}
+
 /**
  * Checks every component of `rel` (relative to `root`, `/` separators) and returns the
  * first that is a symlink, or the kind of the final component.
  */
-export function walkPath(
-  root: string,
-  rel: string,
-): { kind: EntryKind; at: string } {
+export function walkPath(root: string, rel: string): PathWalk {
   const parts = rel.split("/");
   for (let i = 1; i <= parts.length; i++) {
     const at = parts.slice(0, i).join("/");

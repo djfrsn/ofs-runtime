@@ -21,10 +21,15 @@ export function sortDiagnostics(
   );
 }
 
-export function countBySeverity(diagnostics: readonly Diagnostic[]): {
+/** How many diagnostics are errors and how many are warnings. */
+interface SeverityCounts {
   errors: number;
   warnings: number;
-} {
+}
+
+export function countBySeverity(
+  diagnostics: readonly Diagnostic[],
+): SeverityCounts {
   const errors = diagnostics.filter((d) => d.severity === "error").length;
   return { errors, warnings: diagnostics.length - errors };
 }

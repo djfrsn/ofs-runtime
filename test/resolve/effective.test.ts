@@ -13,7 +13,7 @@ afterAll(() => created.forEach((f) => f.cleanup()));
 
 async function effective(
   base: Base,
-  mutate?: (f: Fixture) => unknown,
+  mutate?: (f: Fixture) => void,
   defaultHarnessType?: string,
 ): Promise<EffectiveFactory> {
   const fixture = Fixture.copy(base);

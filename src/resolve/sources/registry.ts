@@ -29,12 +29,19 @@ function firstProblem(diagnostics: Diagnostic[]): string {
     : "unknown problem";
 }
 
+/** A component definition as read: its mapping, and the Markdown body of a worker. */
+interface ComponentDefinition {
+  data: JsonObject;
+  /** Empty for a blueprint. */
+  body: string;
+}
+
 /** Parses a component definition leniently: YAML or frontmatter, no schema. */
 export function parseDefinition(
   kind: ComponentKind,
   text: string,
   where: string,
-): { data: JsonObject; body: string } {
+): ComponentDefinition {
   const diagnostics: Diagnostic[] = [];
   if (kind === "blueprint") {
     const data = parseYamlMapping(

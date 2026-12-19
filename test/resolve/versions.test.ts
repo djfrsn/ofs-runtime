@@ -4,7 +4,7 @@ import { admits, selectVersion } from "../../src/resolve/versions.js";
 
 const AVAILABLE = ["1.0.0", "1.4.2", "2.0.0", "2.3.1", "3.0.0-beta.1"];
 
-function codeOf(fn: () => unknown): string {
+function codeOf(fn: () => void): string {
   try {
     fn();
     return "ok";

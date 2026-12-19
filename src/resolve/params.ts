@@ -48,16 +48,22 @@ interface ChoiceNode {
   arms: ChoiceArm[];
 }
 
-type ParamDeclaration =
-  | { kind: "slot"; name: string; description?: string }
-  | {
-      kind: "choice";
-      name: string;
-      description?: string;
-      /** Choice values in declaration order. */
-      values: string[];
-      default: string;
-    };
+interface SlotDeclaration {
+  kind: "slot";
+  name: string;
+  description?: string;
+}
+
+interface ChoiceDeclaration {
+  kind: "choice";
+  name: string;
+  description?: string;
+  /** Choice values in declaration order. */
+  values: string[];
+  default: string;
+}
+
+type ParamDeclaration = SlotDeclaration | ChoiceDeclaration;
 
 export interface ParsedPrompt {
   nodes: PromptNode[];
@@ -80,9 +86,10 @@ function decodeEntities(value: string): string {
   );
 }
 
-function attributes(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const m of raw.matchAll(ATTR)) out[m[1]!] = decodeEntities(m[2]!);
+/** A tag's attributes by name; a repeated attribute keeps its last value. */
+function attributes(raw: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of raw.matchAll(ATTR)) out.set(m[1]!, decodeEntities(m[2]!));
   return out;
 }
 
@@ -90,7 +97,7 @@ interface Tag {
   indent: string;
   closing: boolean;
   name: "slot" | "choice" | "when" | "default";
-  attrs: Record<string, string>;
+  attrs: ReadonlyMap<string, string>;
   selfClosing: boolean;
 }
 
@@ -166,7 +173,7 @@ export function parsePrompt(text: string): ParsedPrompt {
         );
       }
       if (tag.name === "slot") {
-        const name = tag.attrs["name"];
+        const name = tag.attrs.get("name");
         if (!name)
           throw new PromptSyntaxError(`line ${lineNo}: <slot> needs a name`);
         const slot: SlotNode = {
@@ -175,18 +182,12 @@ export function parsePrompt(text: string): ParsedPrompt {
           indent: tag.indent,
           default: [],
         };
-        if (tag.attrs["description"] !== undefined)
-          slot.description = tag.attrs["description"];
-        declare(
-          {
-            kind: "slot",
-            name,
-            ...(slot.description !== undefined
-              ? { description: slot.description }
-              : {}),
-          },
-          lineNo,
-        );
+        const description = tag.attrs.get("description");
+        if (description !== undefined) slot.description = description;
+        const declaration: SlotDeclaration = { kind: "slot", name };
+        if (slot.description !== undefined)
+          declaration.description = slot.description;
+        declare(declaration, lineNo);
         if (!tag.selfClosing) slot.default = slotBody(lineNo);
         nodes.push(slot);
         continue;
@@ -229,7 +230,7 @@ export function parsePrompt(text: string): ParsedPrompt {
     openedAt: number,
     add: typeof declare,
   ): ChoiceNode => {
-    const name = tag.attrs["name"];
+    const name = tag.attrs.get("name");
     if (!name)
       throw new PromptSyntaxError(`line ${openedAt}: <choice> needs a name`);
     if (tag.selfClosing)
@@ -239,11 +240,11 @@ export function parsePrompt(text: string): ParsedPrompt {
     const node: ChoiceNode = {
       kind: "choice",
       name,
-      default: tag.attrs["default"] ?? "",
+      default: tag.attrs.get("default") ?? "",
       arms: [],
     };
-    if (tag.attrs["description"] !== undefined)
-      node.description = tag.attrs["description"];
+    const description = tag.attrs.get("description");
+    if (description !== undefined) node.description = description;
     for (let line = lines[i]; line !== undefined; line = lines[i]) {
       const lineNo = i + 1;
       i++;
@@ -263,30 +264,27 @@ export function parsePrompt(text: string): ParsedPrompt {
           throw new PromptSyntaxError(
             `line ${openedAt}: the default "${node.default}" of choice "${name}" is not one of its values`,
           );
-        add(
-          {
-            kind: "choice",
-            name,
-            values,
-            default: node.default,
-            ...(node.description !== undefined
-              ? { description: node.description }
-              : {}),
-          },
-          openedAt,
-        );
+        const declaration: ChoiceDeclaration = {
+          kind: "choice",
+          name,
+          values,
+          default: node.default,
+        };
+        if (node.description !== undefined)
+          declaration.description = node.description;
+        add(declaration, openedAt);
         return node;
       }
       if (inner?.name === "when" && !inner.closing) {
-        const value = inner.attrs["value"];
+        const value = inner.attrs.get("value");
         if (value === undefined)
           throw new PromptSyntaxError(`line ${lineNo}: <when> needs a value`);
         const arm: ChoiceArm = {
           value,
           body: inner.selfClosing ? [] : block("when", lineNo),
         };
-        if (inner.attrs["description"] !== undefined)
-          arm.description = inner.attrs["description"];
+        const armDescription = inner.attrs.get("description");
+        if (armDescription !== undefined) arm.description = armDescription;
         node.arms.push(arm);
         continue;
       }

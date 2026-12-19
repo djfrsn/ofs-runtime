@@ -8,6 +8,7 @@ import { validateFactory } from "../../src/load/index.js";
 import type {
   EffectiveFactory,
   Json,
+  JsonObject,
   LeafStage,
   ScopeStage,
 } from "../../src/model/types.js";
@@ -35,7 +36,7 @@ function factory(
 }
 
 /** Wraps an import into a local graph: foreman -> work (the import) -> end. */
-function imported(wrapper: Record<string, unknown>): unknown {
+function imported(wrapper: JsonObject): JsonObject {
   return {
     worker: "foreman",
     start: { to: "work" },

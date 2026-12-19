@@ -8,7 +8,7 @@
 import type { ErrorObject } from "ajv/dist/2020.js";
 import type { Diagnostic } from "../model/types.js";
 import { type Code, diag } from "./codes.js";
-import { escapeToken, isObject } from "./json.js";
+import { escapeToken, isObject, isString } from "./json.js";
 
 /** `JSON.stringify(oneOf/anyOf branch array)` -> message. */
 export type MessageOverrides = Map<string, string>;
@@ -120,7 +120,7 @@ function messageFor(e: ErrorObject, overrides: MessageOverrides): string {
       const description = isObject(e.parentSchema)
         ? e.parentSchema["description"]
         : undefined;
-      return typeof description === "string"
+      return isString(description)
         ? `does not match the expected form: ${description}`
         : `must match the pattern ${String(p["pattern"])}`;
     }
@@ -243,16 +243,15 @@ export function ajvErrorsToDiagnostics(
   const result: Diagnostic[] = [];
   for (const e of prune(errors)) {
     let pointer = options.basePointer + e.instancePath;
-    const params = e.params as Record<string, unknown>;
     let message = messageFor(e, options.overrides);
     if (e.propertyName !== undefined) {
       pointer += "/" + escapeToken(e.propertyName);
       message = `invalid name ${JSON.stringify(e.propertyName)}: ${message}`;
     } else if (
       e.keyword === "additionalProperties" &&
-      typeof params["additionalProperty"] === "string"
+      isString(e.params["additionalProperty"])
     ) {
-      pointer += "/" + escapeToken(params["additionalProperty"]);
+      pointer += "/" + escapeToken(e.params["additionalProperty"]);
     }
     const d = diag(codeFor(e), message, { file: options.file, pointer });
     const key = `${d.code}\u0000${pointer}\u0000${message}`;

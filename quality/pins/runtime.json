@@ -70,10 +70,7 @@
       "type assertion": 4
     },
     "src/load/ajv-errors.ts": {
-      "type assertion": 3
-    },
-    "src/load/fs.ts": {
-      "type assertion": 1
+      "type assertion": 2
     },
     "src/load/schemas.ts": {
       "type assertion": 3
@@ -448,21 +445,16 @@
       "unicorn(no-array-sort)": 1
     },
     "src/load/ajv-errors.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "anti-slop(no-runtime-typeof)": 1,
+      "anti-slop(no-unsafe-dictionary-type)": 1,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 2
     },
     "src/load/codes.ts": {
       "eslint(max-lines)": 1
     },
-    "src/load/diagnostics.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
     "src/load/fs.ts": {
-      "anti-slop(no-known-value-widening)": 4,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/load/json.ts": {
       "anti-slop(no-runtime-typeof)": 2
@@ -470,19 +462,15 @@
     "src/load/rules/index.ts": {
       "eslint(complexity)": 1
     },
-    "src/load/rules/repos.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
     "src/load/rules/scorers.ts": {
-      "anti-slop(no-runtime-typeof)": 3
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/load/schemas.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/load/xofs.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-shape-in-symbol-names)": 14
+      "anti-slop(no-shape-in-symbol-names)": 8
     },
     "src/load/yaml.ts": {
       "anti-slop(no-runtime-typeof)": 4,
@@ -714,19 +702,14 @@
       "eslint(max-params)": 1,
       "unicorn(consistent-function-scoping)": 2
     },
-    "src/resolve/blueprint.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4
-    },
     "src/resolve/check.ts": {
       "eslint(complexity)": 1,
       "eslint(max-params)": 1
     },
     "src/resolve/components.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "typescript(no-non-null-assertion)": 1
     },
     "src/resolve/expand.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 5,
       "anti-slop(require-safety-comment-for-type-assertion)": 10,
       "eslint(complexity)": 2,
       "eslint(max-depth)": 1,
@@ -736,8 +719,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/resolve/params.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 2,
       "eslint(max-depth)": 1,
@@ -757,11 +738,7 @@
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
     },
-    "src/resolve/sources/index.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
     "src/resolve/sources/registry.ts": {
-      "anti-slop(no-known-value-widening)": 1,
       "eslint(complexity)": 1
     },
     "src/review/bench/run.ts": {

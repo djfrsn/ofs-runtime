@@ -185,9 +185,7 @@ function containmentCycles(
   const cycles: { workers: string[]; pointer: string }[] = [];
   for (const component of components) {
     const members = new Set(component);
-    const [first] = edges.filter(
-      (e) => members.has(e.from) && members.has(e.to),
-    );
+    const first = edges.find((e) => members.has(e.from) && members.has(e.to));
     if (first === undefined) continue; // single node without a self-loop
     cycles.push({
       workers: component.toSorted(),

@@ -52,7 +52,7 @@ interface ImportedLeaf {
   values: Map<string, ParamValue>;
 }
 
-/** A raw scope object whose shape `checkScopeShape` has checked. */
+/** A raw scope object whose shape `checkImportedScope` has checked. */
 type ScopeGraph = JsonObject & {
   worker: string;
   start: JsonObject;
@@ -111,7 +111,7 @@ function stagesOf(
 }
 
 /** Lenient shape check of an imported scope (the component is not an OFS document). */
-function checkScopeShape(
+function checkImportedScope(
   scope: JsonObject,
   where: string,
   isRoot: boolean,
@@ -129,7 +129,7 @@ function checkScopeShape(
     fail(`${where}: needs \`stages\``);
 }
 
-function checkStageShape(
+function checkImportedStage(
   name: string,
   stage: Json,
   where: string,
@@ -156,7 +156,7 @@ function checkStageShape(
   }
   if (isString(stage["extends"])) return;
   if (isObject(stage["stages"]))
-    return checkScopeShape(
+    return checkImportedScope(
       stage,
       `${where}: stage ${JSON.stringify(name)}`,
       false,
@@ -361,7 +361,7 @@ export class BlueprintExpander {
     chain: string[],
     where: string,
   ): Expansion {
-    checkScopeShape(graph, where, true);
+    checkImportedScope(graph, where, true);
     const leaves = new Map<string, ImportedLeaf>();
     const origin = new Map<string, string>();
     for (const { name } of stagesOf(graph)) origin.set(name, def.resolved);
@@ -369,7 +369,7 @@ export class BlueprintExpander {
       for (const [name, stage] of Object.entries(
         scope["stages"] as JsonObject,
       )) {
-        checkStageShape(name, stage, scopeWhere);
+        checkImportedStage(name, stage, scopeWhere);
         checkImportedXOfs(name, stage, where);
         if (isString(stage["extends"])) {
           const nestedRef = stage["extends"];
