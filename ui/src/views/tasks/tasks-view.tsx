@@ -16,7 +16,11 @@ import {
 import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
-import { parseRoute, type Route } from "../../shell/routes.ts";
+import {
+  onAddressChange,
+  replaceAddress,
+  type Route,
+} from "../../shell/routes.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
 import {
@@ -61,14 +65,6 @@ function useSlashFocus(input: RefObject<HTMLInputElement | null>): void {
   }, [input]);
 }
 
-/** Writes the address of these filters in place of the current one, without a new history entry. */
-function writeAddress(filters: Filters): void {
-  const address = tasksAddress(filters);
-  if (window.location.hash !== address) {
-    window.history.replaceState(null, "", address);
-  }
-}
-
 /**
  * The filters: read from the address when the view opens and again whenever the address changes
  * from outside (a link, the back button). A change of a filter writes the address at once, in the
@@ -82,21 +78,20 @@ function useFilters(route: Route) {
   const change = useCallback((next: Filters) => {
     current.current = next;
     setFilters(next);
-    writeAddress(next);
+    replaceAddress("tasks", tasksAddress(next));
   }, []);
 
-  useEffect(() => {
-    const onHash = () => {
-      const now = parseRoute(window.location.hash);
-      if (now.view !== "tasks") return;
-      const next = readFilters(now.query);
-      current.current = next;
-      setFilters(next);
-      setText(next.q);
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, []);
+  useEffect(
+    () =>
+      onAddressChange((now) => {
+        if (now.view !== "tasks") return;
+        const next = readFilters(now.query);
+        current.current = next;
+        setFilters(next);
+        setText(next.q);
+      }),
+    [],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {

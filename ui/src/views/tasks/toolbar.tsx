@@ -5,14 +5,21 @@
 import type { RefObject } from "react";
 import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
 import { statusLabel, TASK_STATUSES } from "../../format.ts";
+import {
+  type FieldOption,
+  SearchField,
+  SelectField,
+} from "../../kit/fields.tsx";
 import { SegmentedControl } from "../../kit/segmented.tsx";
-import { type Option, SearchField, SelectField } from "./fields.tsx";
 import type { Filters, Layout } from "./filters.ts";
 
 type Key = "factory" | "status" | "stage";
 
 /** The options of a select; a value the address names that the list does not know is kept. */
-function withCurrent(options: readonly Option[], value: string): Option[] {
+function withCurrent(
+  options: readonly FieldOption[],
+  value: string,
+): FieldOption[] {
   if (value === "" || options.some((option) => option.value === value)) {
     return [...options];
   }
@@ -57,6 +64,7 @@ export function Toolbar(props: {
         value={props.text}
         onChange={props.onText}
         inputRef={props.input}
+        data-filter="tasks"
       />
       <SelectField
         id="f-factory"
@@ -64,6 +72,7 @@ export function Toolbar(props: {
         value={filters.factory}
         options={withCurrent(factories, filters.factory)}
         onChange={set("factory")}
+        basis="narrow"
       />
       <SelectField
         id="f-status"
@@ -71,6 +80,7 @@ export function Toolbar(props: {
         value={filters.status}
         options={withCurrent(statuses, filters.status)}
         onChange={set("status")}
+        basis="narrow"
       />
       <SelectField
         id="f-stage"
@@ -78,6 +88,7 @@ export function Toolbar(props: {
         value={filters.stage}
         options={withCurrent(stages, filters.stage)}
         onChange={set("stage")}
+        basis="narrow"
       />
       <SegmentedControl<Layout>
         label="Layout"
