@@ -362,10 +362,10 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.2.9.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.2.8.
-- **O15. A second identity for posting a factory's review on its own pull request** (see
-  0.2.5): a GitHub App or a second account with a narrow token, which only the owner can create.
-  Optional: without it such a review is a comment and cannot request changes, and a factory that
-  reviews other people's pull requests does not need it. Nothing waits for it.
+- **O15. The GitHub identities a factory acts as** (see 0.2.5): which identity posts reviews and
+  which opens pull requests, and the App or account behind each, which only the owner or the
+  team can create. The shape of the setting is proposed in 0.2.5 and not confirmed. Needed for a
+  factory that posts its reviews; nothing before 0.2.5 waits for it.
 
 ### The patches
 
@@ -466,12 +466,12 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
   request's review state, a fix plan approved at a gate, edges on `validation` and on the review
   state, an update push to the same pull request. Little new runtime code if 0.2.2 to 0.2.4 hold.
-- **The factory's own review, on the pull request: optional (a draft: the owner is still
-  deciding how reviews should work and wants it flexible; nothing is built from this entry until
-  then).** What the owner has said so far: the default stays as it is today, the findings stay
-  in the task and the runtime gives them back to the implementer; a factory can declare that its
-  review is also posted on the pull request as a GitHub review; the ability is wanted mainly for
-  a later factory that only reviews pull requests.
+- **The factory's own review, on the pull request: optional.** Confirmed by the owner: the
+  default stays as it is today, the findings stay in the task and the runtime gives them back to
+  the implementer; a factory can declare that each review is also posted on the pull request as
+  a GitHub review; and a review can be posted under an identity that is not the user's own
+  sign-in, because a factory used by a team acts as a tool of the team and not as one person.
+  The parts below marked "proposed" are not confirmed.
   - Two modes, as a setting in `x-ofs` on the review stage: the review stays in the task (the
     default, and all that exists today), or each review is posted ("request changes" with one
     comment per finding on its file and line, or an approval). A third mode, posting only the
@@ -491,26 +491,37 @@ items are pulled into the patch; the rest stays in 0.3.
   - The posting is a step the runtime runs, not a script each factory copies: a finding on a
     line that is not in the diff makes GitHub refuse the whole review, so the runtime has to
     place such a finding in the review's body, and that belongs in tested code.
-  - Who posts. GitHub refuses "request changes" and "approve" from the account that opened the
-    pull request. That only bites when the same sign-in opened the pull request and posts the
-    review, which is the case of a factory reviewing its own work: there the review is posted as
-    a comment review, whose first line says so, unless the machine config names a second
-    identity (a GitHub App, or a second account with a narrow token, handed to that one command
-    only and never logged or stored). A factory that reviews other people's pull requests posts
-    under the owner's own sign-in and needs nothing more. So the second identity (O15) is an
-    option, and nothing waits for it.
+  - Named GitHub identities (the need is confirmed, this shape is proposed). A step that posts
+    a review or opens a pull request names the identity it acts as; the factory holds the name
+    only. The machine config says where the token of each name comes from: the user's own `gh`
+    sign-in (the default, and all that exists today), an environment variable, a command that
+    prints a token, or a GitHub App (app id, installation id, path of the key file), for which
+    the runtime makes a short-lived installation token. The token goes to that one command as
+    its `GH_TOKEN` and is never logged, stored, or given to an agent or to another command.
+    - The "command that prints a token" source comes first: the runtime hands a value through
+      and reads no key. Reading an App's private key would be the first time the runtime handles
+      a credential itself, so that source is a step of its own, after the first works.
+    - GitHub refuses "request changes" and "approve" from the identity that opened the pull
+      request. A factory that opens a pull request and reviews it therefore needs two
+      identities; with one, its review is posted as a comment review whose first line says so. A
+      factory that only reviews needs one.
+    - `ofs doctor` names each identity a registered factory uses and whether its source answers,
+      without printing a token.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
 - **Pulled forward.** Nothing.
 - **Eval.** The loop end to end with the fake agent and a fake `gh`: changes requested, fixed,
   pushed, approved; no stage after the plan gate re-decides the validation level. For the
-  factory's own review, if the owner keeps it in this patch: a factory that declares nothing
+  factory's own review: a factory that declares nothing
   posts nothing; the call the runtime makes for a verdict with findings; a finding outside the diff
-  moved to the body; the comment review on one's own pull request. One real run on a scratch
+  moved to the body; the comment review on one's own pull request; the token of a named
+  identity reaches the one command that acts as it and appears in no event and no log. One real run on a scratch
   repository with a review that requests changes.
-- **Size.** Small to medium without the posting step, medium with it.
-- **Depends on.** 0.2.2, 0.2.3, 0.2.4.
+- **Size.** Medium: the posting step, the changed order for a factory that posts, and named
+  identities are new runtime code.
+- **Depends on.** 0.2.2, 0.2.3, 0.2.4; O15 for a real run under an identity other than the
+  user's.
 
 #### 0.2.6: tasks that meet on the same files
 
