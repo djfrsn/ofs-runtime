@@ -125,36 +125,26 @@ export function currentRoute(): Route {
   return parseRoute(window.location.hash);
 }
 
-type AddressListener = (route: Route) => void;
-
-const inPlaceListeners = new Set<AddressListener>();
-
 /**
  * Writes an address in place of the current one (`#/numbers?range=30d`): no history entry, so
  * Back leaves the view rather than stepping through its controls, and no `hashchange`, so the
- * view stays as it is. Those who follow the address (`onAddressChange`) are told. Nothing happens
+ * view stays as it is and nobody is told (the view that writes already knows). Nothing happens
  * when the address is already this one.
  */
 export function replaceAddress(hash: string): void {
   if (window.location.hash === hash) return;
   window.history.replaceState(null, "", hash);
-  const route = currentRoute();
-  for (const listener of inPlaceListeners) listener(route);
 }
 
 /**
- * Follows the address: called with its route on every change, whether from outside (a link,
- * Back, Forward: a `hashchange`) or written in place by `replaceAddress`. A view's own route
- * (from `app.tsx`) follows `hashchange` only. Returns the function that stops following.
+ * Follows changes of the address from outside the view (a link, Back, Forward: a `hashchange`),
+ * with the route of the address as it is then, so a view whose route did not change (it wrote
+ * the address itself, and a link leads back to the route's own address) still hears it. A write
+ * by `replaceAddress` is not heard: the field a person is typing in is not set again under them.
+ * Returns the function that stops following.
  */
-export function onAddressChange(listener: AddressListener): () => void {
-  // One entry per call, so following twice and stopping once leaves the other following.
+export function onAddressChange(listener: (route: Route) => void): () => void {
   const onHash = () => listener(currentRoute());
-  const inPlace: AddressListener = (route) => listener(route);
   window.addEventListener("hashchange", onHash);
-  inPlaceListeners.add(inPlace);
-  return () => {
-    window.removeEventListener("hashchange", onHash);
-    inPlaceListeners.delete(inPlace);
-  };
+  return () => window.removeEventListener("hashchange", onHash);
 }

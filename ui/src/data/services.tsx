@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { z } from "zod";
@@ -127,22 +128,28 @@ export function useResource<T>(
   const [resource, setResource] = useState<Resource<T>>({ kind: "loading" });
   const follow = options.follow ?? true;
   const debounceMs = options.debounceMs ?? 0;
-  // The filter is compared by its values, so a literal written in the view's body does not load
-  // the resource again on every render.
   const taskId = options.filter?.taskId;
   const factoryId = options.filter?.factoryId;
   const typesKey = options.filter?.types?.join("\n");
+  // Which events reload it, and how long it waits, are read when events come: a new filter (a
+  // factory's id known once its report is in) neither reloads the resource nor shows it loading.
+  const reloadOn = useRef({ matches: feedMatcher({}), debounceMs });
+  useEffect(() => {
+    reloadOn.current = {
+      matches: feedMatcher({
+        taskId,
+        factoryId,
+        types: typesKey?.split("\n"),
+      }),
+      debounceMs,
+    };
+  }, [taskId, factoryId, typesKey, debounceMs]);
 
   useEffect(() => {
     let active = true;
     let pending = false;
     let shown = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const matches = feedMatcher({
-      taskId,
-      factoryId,
-      types: typesKey?.split("\n"),
-    });
     const load = () => {
       if (pending) return;
       pending = true;
@@ -161,8 +168,9 @@ export function useResource<T>(
         });
     };
     const onEvents = (messages: readonly LiveAppend[]) => {
+      const { matches, debounceMs: wait } = reloadOn.current;
       if (!matches(messages)) return;
-      if (debounceMs <= 0) {
+      if (wait <= 0) {
         load();
         return;
       }
@@ -170,7 +178,7 @@ export function useResource<T>(
       timer = setTimeout(() => {
         timer = null;
         load();
-      }, debounceMs);
+      }, wait);
     };
     setResource({ kind: "loading" });
     load();
@@ -180,17 +188,7 @@ export function useResource<T>(
       unsubscribe();
       if (timer !== null) clearTimeout(timer);
     };
-  }, [
-    fetcher,
-    feed,
-    path,
-    schema,
-    follow,
-    debounceMs,
-    taskId,
-    factoryId,
-    typesKey,
-  ]);
+  }, [fetcher, feed, path, schema, follow]);
 
   return resource;
 }

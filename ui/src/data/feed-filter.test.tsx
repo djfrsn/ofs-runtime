@@ -109,8 +109,8 @@ test("a filtered resource reloads on its own events and on an empty batch only",
   expect(fetcher.asked).toEqual([PATH, PATH, PATH]);
 });
 
-test("a filter written as a new literal on each render does not reload by itself", async () => {
-  const { fetcher, hook } = mount({
+test("a new filter, or the same one written again, does not reload by itself; it applies to the next events", async () => {
+  const { source, fetcher, hook } = mount({
     filter: { factoryId: "f-1", types: ["gate."] },
   });
   await waitFor(() => expect(hook.result.current.kind).toBe("ready"));
@@ -125,7 +125,15 @@ test("a filter written as a new literal on each render does not reload by itself
   });
   expect(fetcher.asked).toEqual([PATH]);
   hook.rerender({ options: { filter: { factoryId: "f-2" } } });
-  await waitFor(() => expect(fetcher.asked).toEqual([PATH, PATH]));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10);
+  });
+  expect(fetcher.asked).toEqual([PATH]);
+  expect(hook.result.current.kind).toBe("ready");
+  await send(source, [message({ factoryId: "f-1", type: "gate.opened" })]);
+  expect(fetcher.asked).toEqual([PATH]);
+  await send(source, [message({ factoryId: "f-2" })]);
+  expect(fetcher.asked).toEqual([PATH, PATH]);
 });
 
 test("a debounced resource reloads once for the events of its wait, and never waits to start", async () => {

@@ -184,7 +184,8 @@ against the API's types. A view composes them into its own `schema.ts`
   `{ types: ["task.created", "gate."] }` (a type ending in `.` is every type that starts with
   it), or several at once (all must hold). An empty batch (a factory became readable) reloads
   every resource. `options.debounceMs` waits that long after the first event and reloads once
-  for all the events of the wait. `options.follow: false` loads once for its path and never
+  for all the events of the wait. A change of the filter or the wait applies to the next events
+  and does not reload by itself. `options.follow: false` loads once for its path and never
   again. With no options it reloads on every event, as before.
 - `useOnDemand()` gives `json(path, schema)` and `text(path)` for requests a view makes when it
   chooses (a press, a further page). Both go through the page's services (tests use the fakes),
@@ -208,7 +209,7 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
 | Map | the blueprint, `/api/factory` and `/api/factory/<id>` | `{ follow: false }`: the current page drew it once and refreshed only the live layer |
 | Map | `/api/factory/<id>/live`, and the open stage's `/live?stage=` | `{ filter: { factoryId }, debounceMs: 250 }` |
 | Numbers | `/api/numbers?…` | none |
-| Measure | `/api/measure?…` | `{ follow: false }`: the current page did not follow the feed |
+| Measure | `/api/measure?…` | none: a new score in any factory shows |
 | Improve | `/api/improve?factory=` | `{ filter: { factoryId } }`, with the id of the factory the report is of (`data.factory.id` once known) |
 | Improve | `/api/improve/proposal/<id>` | `{ follow: false }`: loaded once when opened |
 
@@ -225,8 +226,9 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
   the Map uses `"<factory name> · map"` once its factory is known.
 - **The address in place** (`src/shell/routes.ts`). `replaceAddress(hash)` writes the view's
   query without a history entry and without a `hashchange` (Back leaves the view, the view stays
-  as it is). `onAddressChange(listener)` calls back with the route on every change: a
-  `hashchange` (a link, Back, Forward) or a `replaceAddress`. `currentRoute()` is the route of
-  the address as it is now. Tasks (`filters.ts`, `tasks-view.tsx`), Numbers, Improve
+  as it is). `onAddressChange(listener)` calls back with the route of the address on every change
+  from outside (a link, Back, Forward), even when the view's route did not change; a write by
+  `replaceAddress` is not heard, so a field a person types in is never set again under them.
+  `currentRoute()` is the route of the address as it is now. Tasks (`filters.ts`, `tasks-view.tsx`), Numbers, Improve
   (`address.ts`) and the Map (`factory-map.tsx`) each wrote their query with `replaceState` and
   two of them followed `hashchange` themselves; they use these instead.
