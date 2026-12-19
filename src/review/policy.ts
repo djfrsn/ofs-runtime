@@ -103,8 +103,7 @@ function findAuthor(
 ): string {
   if (settings.author !== undefined) return settings.author;
   const pick = (type: OfsEvent["type"]): string | undefined => {
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const e = events[i] as OfsEvent;
+    for (const e of events.toReversed()) {
       if (
         e.type !== type ||
         e.worker === undefined ||
@@ -265,8 +264,7 @@ export class ReviewPolicy {
     visit: number,
   ): ReviewAssignment | undefined {
     const events = store.events(taskId);
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const e = events[i] as OfsEvent;
+    for (const e of events.toReversed()) {
       if (
         e.type === "review.assigned" &&
         e.stage === stage &&

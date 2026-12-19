@@ -66,14 +66,14 @@ export function proofPlanSettings(stage: Stage): ProofPlanSettings | undefined {
       !Array.isArray(value["approve"]) ||
       value["approve"].length === 0 ||
       !value["approve"].every(
-        (a) => typeof a === "string" && answers.includes(a),
+        (a): a is string => typeof a === "string" && answers.includes(a),
       )
     ) {
       throw new ConfigError(
         `${where}.approve must be a non-empty list of answers of gate ${value["gate"]}`,
       );
     }
-    approve = value["approve"] as string[];
+    approve = value["approve"];
   }
   return { gate: value["gate"], approve };
 }

@@ -19,7 +19,7 @@ function globToRegExp(pattern: string): RegExp {
   let out = "";
   let braces = 0;
   for (let i = 0; i < p.length; i += 1) {
-    const ch = p[i] as string;
+    const ch = p.charAt(i);
     if (ch === "*") {
       if (p[i + 1] === "*") {
         // `**/` at the start of a segment: zero or more whole segments. Elsewhere: anything.

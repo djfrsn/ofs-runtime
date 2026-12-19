@@ -59,9 +59,7 @@ export interface ModelTier {
 }
 
 export function isTier(value: unknown): value is RiskTier {
-  return (
-    typeof value === "string" && (TIERS as readonly string[]).includes(value)
-  );
+  return TIERS.some((tier) => tier === value);
 }
 
 function tierRank(tier: RiskTier): number {
