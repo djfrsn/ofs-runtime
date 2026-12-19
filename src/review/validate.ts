@@ -5,7 +5,7 @@
  */
 import { diag } from "../load/codes.js";
 import { isObject, pointer } from "../load/json.js";
-import { validateXOfsShape } from "../load/schemas.js";
+import { validateXOfs } from "../load/schemas.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -31,12 +31,7 @@ function checkWorker(worker: EffectiveWorker): Diagnostic[] {
   const x = worker.ext["x-ofs"];
   if (x !== undefined && worker.local)
     out.push(
-      ...validateXOfsShape(
-        "worker",
-        x,
-        `workers/${worker.id}/worker.md`,
-        "/x-ofs",
-      ),
+      ...validateXOfs("worker", x, `workers/${worker.id}/worker.md`, "/x-ofs"),
     );
   const direct = worker.ext["x-role"];
   if (

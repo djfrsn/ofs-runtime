@@ -10,13 +10,13 @@ choice the spec does not make is marked **Choice**.
 | --- | --- |
 | `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
 | `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
-| `events.ts`, `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers. See [`events.md`](events.md) |
+| `events.ts`, `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
 | `interventions.ts` | `cancelTask`, `retryTask` |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
-| `trace.ts` | `renderTrace`: the deterministic text view of a task's log |
+| `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
 
 ## Tasks and the state store
 

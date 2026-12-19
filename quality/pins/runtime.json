@@ -45,9 +45,6 @@
     "src/resolve/params.ts": {
       "type assertion": 1
     },
-    "src/resolve/render.ts": {
-      "type assertion": 4
-    },
     "src/review/bench/run.ts": {
       "type assertion": 1
     },
@@ -121,11 +118,7 @@
       "anti-slop(no-runtime-typeof)": 2
     },
     "src/load/schemas.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/load/xofs.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 8
     },
     "src/load/yaml.ts": {
       "anti-slop(no-runtime-typeof)": 4
@@ -191,10 +184,6 @@
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
-    "src/resolve/render.ts": {
-      "anti-slop(no-chained-type-assertions)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
-    },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
     },
@@ -220,8 +209,7 @@
       "anti-slop(no-runtime-typeof)": 3
     },
     "src/review/validate.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-shape-in-symbol-names)": 3
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/runtime/human.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4,
@@ -238,11 +226,6 @@
     },
     "src/runtime/runtime.ts": {
       "eslint(max-params)": 1
-    }
-  },
-  "unused": {
-    "src/improve/signals.ts": {
-      "export": 2
     }
   }
 }
