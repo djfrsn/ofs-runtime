@@ -103,6 +103,35 @@ export function Structure() {
         <StatTile value="1" label="at a gate" attention />
         <StatTile value="0" label="cancelled" zero />
       </StatGrid>
+      <StatGrid label="Stat tiles whose columns follow the space" columns="fit">
+        <StatTile
+          labelFirst
+          label="Rework rate"
+          value="12%"
+          href="#/kit"
+          link="value"
+          linkLabel="Rework rate: 12%. Show the tasks behind it."
+          note="0.4 rework per task"
+          sample="of 7 tasks that finished"
+          definition="A task is reworked when a stage runs again after a check failed."
+        />
+        <StatTile
+          labelFirst
+          label="Cost per task"
+          value="not reported"
+          missing
+          why="No agent turn in this range reported a cost."
+          sample="of 0 tasks with a reported cost"
+          definition="The reported cost of the finished tasks, over their number."
+        />
+        <StatTile
+          labelFirst
+          label="Failed"
+          value="0"
+          zero
+          sample="of 7 tasks that finished"
+        />
+      </StatGrid>
     </Group>
   );
 }

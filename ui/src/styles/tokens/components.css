@@ -66,6 +66,8 @@
     /* Stat tile: one number and what it counts */
     --ofs-stat-value-size: var(--ofs-text-lg);
     --ofs-stat-radius: var(--ofs-radius-sm);
+    /* In a grid whose columns follow the space: the least width of one tile */
+    --ofs-stat-min-width: 14rem;
 
     /* Empty state, error box, callout */
     --ofs-empty-border-style: dashed;
