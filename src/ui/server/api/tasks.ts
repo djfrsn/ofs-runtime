@@ -10,11 +10,7 @@ import {
 } from "../../../numbers/index.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
-import type {
-  TaskRowView,
-  TasksResponse,
-  TaskStatus,
-} from "../../web/api-types.js";
+import type { TaskRowView, TasksResponse } from "../../web/api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";
@@ -29,7 +25,7 @@ export function taskRow(
     factory: { id: entry.id, name: entry.name },
     id: task.id,
     title: titleOf(task.request),
-    status: task.status as TaskStatus,
+    status: task.status,
     createdAt: new Date(task.createdAt).toISOString(),
     cost: { ...facts.cost },
     rework: reworkCount(facts),
@@ -45,7 +41,8 @@ export function taskRow(
 function tasks(ctx: UiContext, url: URL): TasksResponse {
   const factoryId = url.searchParams.get("factory");
   const status = url.searchParams.get("status");
-  if (status !== null && !(TASK_STATUSES as readonly string[]).includes(status))
+  const wanted = TASK_STATUSES.find((s) => s === status);
+  if (status !== null && wanted === undefined)
     throw new HttpError(400, `unknown status ${JSON.stringify(status)}`);
   const entries = ctx.home.factories();
   // A factory registered but never run has no store yet: its list is empty, not an error.
@@ -59,8 +56,8 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
   for (const entry of entries) {
     if (factoryId !== null && entry.id !== factoryId) continue;
     const store = ctx.home.store(entry);
-    for (const task of status !== null
-      ? store.listTasks({ status: status as TaskStatus })
+    for (const task of wanted !== undefined
+      ? store.listTasks({ status: wanted })
       : store.listTasks()) {
       const row = taskRow(ctx, entry, task);
       if (row.stage !== undefined) stages.add(row.stage);

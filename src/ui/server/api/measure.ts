@@ -51,7 +51,7 @@ import {
 } from "../bench-report.js";
 import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
-import type { JsonValue } from "../json.js";
+import type { Json } from "../../../model/types.js";
 import type { Route } from "../routes.js";
 
 // ---------------------------------------------------------------------------
@@ -87,10 +87,10 @@ function factoryDirs(ctx: UiContext): FactoryDir[] {
 }
 
 /** A JSON file, or undefined when it is not there or holds nothing this version can parse. */
-function readJsonFile(file: string): JsonValue | undefined {
+function readJsonFile(file: string): Json | undefined {
   if (!existsSync(file)) return undefined;
   try {
-    const json: JsonValue = JSON.parse(readFileSync(file, "utf8"));
+    const json: Json = JSON.parse(readFileSync(file, "utf8"));
     return json;
   } catch {
     return undefined;
@@ -198,7 +198,7 @@ function readRunFile(dir: FactoryDir, runId: string): RunFile {
       problem: "the report file of this run (report.json) cannot be opened",
     };
   }
-  let raw: JsonValue;
+  let raw: Json;
   try {
     raw = JSON.parse(text);
   } catch (error) {

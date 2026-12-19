@@ -3,21 +3,6 @@
     "src/ui/fixture/make-fixture-home.ts": {
       "type assertion": 18
     },
-    "src/ui/server/api/factory.ts": {
-      "type assertion": 3
-    },
-    "src/ui/server/api/improve.ts": {
-      "type assertion": 1
-    },
-    "src/ui/server/api/overview.ts": {
-      "type assertion": 2
-    },
-    "src/ui/server/api/tasks.ts": {
-      "type assertion": 3
-    },
-    "src/ui/server/server.ts": {
-      "type assertion": 3
-    },
     "src/ui/web/api.ts": {
       "type assertion": 2
     },
@@ -109,51 +94,16 @@
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 4
     },
-    "src/ui/server/api/blobs.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "src/ui/server/api/factory.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/ui/server/api/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3,
-      "anti-slop(no-runtime-typeof)": 13,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
     "src/ui/server/api/inbox.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "eslint(complexity)": 1
     },
     "src/ui/server/api/numbers.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
       "eslint(complexity)": 1
     },
-    "src/ui/server/api/overview.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/ui/server/api/tasks.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
     "src/ui/server/factory-map.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
       "eslint(complexity)": 2,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 1
-    },
-    "src/ui/server/http.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/ui/server/routes.ts": {
-      "anti-slop(no-unknown-returns)": 1
-    },
-    "src/ui/server/server.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/ui/web/api-types.ts": {
       "eslint(max-lines)": 1

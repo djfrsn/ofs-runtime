@@ -71,6 +71,7 @@ import type {
   MapWorkerView,
 } from "../web/api-types.js";
 import type { UiContext } from "./context.js";
+import { isJsonObject } from "./json.js";
 
 /** The factory folder is gone: nothing can be loaded from it. */
 function missingRoot(entry: RegisteredFactory): DiagnosticView {
@@ -316,9 +317,15 @@ function ruleView(
 /** The factory's `x-ofs.permissions`, or undefined. */
 function factoryPermissionOverride(ext: JsonObject): Json | undefined {
   const xofs = ext["x-ofs"];
-  return typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
+  return xofs !== undefined && isJsonObject(xofs)
     ? xofs["permissions"]
     : undefined;
+}
+
+/** The permissions of the map, and what building them found wrong. */
+interface PermissionsWithDiagnostics {
+  permissions: MapPermissionsView;
+  diagnostics: Diagnostic[];
 }
 
 /**
@@ -330,7 +337,7 @@ function factoryPermissionOverride(ext: JsonObject): Json | undefined {
 function permissionsView(
   factory: EffectiveFactory,
   config: MachineConfig,
-): { permissions: MapPermissionsView; diagnostics: Diagnostic[] } {
+): PermissionsWithDiagnostics {
   const base = defaultPermissionPolicy();
   const machine = applyPolicyOverride(
     base,
@@ -549,15 +556,13 @@ export async function factoryMap(
     ...renameDiagnostics,
     ...settingDiagnostics,
   ]).map(diagnosticView);
+  const factoryView: FactoryMapResponse["factory"] = { ...base.factory };
+  if (mapped.description !== undefined)
+    factoryView.description = mapped.description;
+  factoryView.repositories = mapped.repositories.map(repoLabel);
   const response: FactoryMapResponse = {
     ...base,
-    factory: {
-      ...base.factory,
-      ...(mapped.description !== undefined
-        ? { description: mapped.description }
-        : {}),
-      repositories: mapped.repositories.map(repoLabel),
-    },
+    factory: factoryView,
     workers: workerViews(mapped, blueprint, mappedRoles),
     components: mapped.components.map((c) => ({
       kind: c.kind,

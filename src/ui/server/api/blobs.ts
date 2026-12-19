@@ -18,13 +18,19 @@ const MAX_PAGE = 1024 * 1024;
 const isContinuation = (b: number | undefined) =>
   b !== undefined && (b & 0xc0) === 0x80;
 
+/** A page of bytes, and the offset of the next page when there is one. */
+interface BytesPage {
+  body: Buffer;
+  next?: number;
+}
+
 /** One page of `bytes` (a whole text) or of the file, cut on character boundaries. */
 function page(
   read: (start: number, length: number) => Buffer,
   size: number,
   offset: number,
   limit: number,
-): { body: Buffer; next?: number } {
+): BytesPage {
   if (offset >= size) return { body: Buffer.alloc(0) };
   // Look 3 bytes either side to move the cut points off the middle of a character.
   const start0 = offset;
@@ -52,10 +58,9 @@ export function sendPage(
   const offset = intParam(url, "offset", 0);
   const limit = Math.max(1, intParam(url, "limit", DEFAULT_PAGE, MAX_PAGE));
   const { body, next } = page(read, size, offset, limit);
-  sendText(res, 200, body, {
-    "X-Total-Size": String(size),
-    ...(next !== undefined ? { "X-Next-Offset": String(next) } : {}),
-  });
+  const headers = new Map([["X-Total-Size", String(size)]]);
+  if (next !== undefined) headers.set("X-Next-Offset", String(next));
+  sendText(res, 200, body, Object.fromEntries(headers));
 }
 
 /** Reads a blob of a registered factory by SHA-256; 404 when the factory or the file is not there. */

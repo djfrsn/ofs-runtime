@@ -23,6 +23,9 @@ interface RouteRequest {
   res: ServerResponse;
 }
 
+/** A response body to send as JSON, or `undefined` when the route wrote the response itself. */
+type RouteAnswer = object | undefined;
+
 export interface Route {
   /**
    * Matched against the URL path (anchored). Named groups become `params`.
@@ -32,7 +35,7 @@ export interface Route {
    * Returns a value to send as JSON, or `undefined` when it wrote the response itself. A promise
    * is awaited (the factory map reads and resolves the factory's files).
    */
-  handle(request: RouteRequest): unknown;
+  handle(request: RouteRequest): RouteAnswer | Promise<RouteAnswer>;
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */

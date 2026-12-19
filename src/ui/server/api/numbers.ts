@@ -105,16 +105,17 @@ function numbers(ctx: UiContext, url: URL): NumbersResponse {
   }
   const report = numbersReport(tasks, { range, split });
 
+  const rangeView: NumbersResponse["range"] = {
+    kind,
+    label: RANGE_LABEL[kind],
+    from: new Date(range.from).toISOString(),
+    to: new Date(range.to - 1).toISOString(),
+  };
+  // `all` starts at the epoch, which is no date a reader should be shown.
+  if (kind === "all") rangeView.allTime = true;
   const response: NumbersResponse = {
     now: ctx.nowIso(),
-    range: {
-      kind,
-      label: RANGE_LABEL[kind],
-      from: new Date(range.from).toISOString(),
-      to: new Date(range.to - 1).toISOString(),
-      // `all` starts at the epoch, which is no date a reader should be shown.
-      ...(kind === "all" ? { allTime: true } : {}),
-    },
+    range: rangeView,
     split,
     // Every **registered** factory, readable or not, so the scope control offers all of them.
     factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),

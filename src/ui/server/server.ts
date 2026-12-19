@@ -65,12 +65,12 @@ export interface UiServer {
   close(): Promise<void>;
 }
 
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-};
+const TYPES = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".svg", "image/svg+xml"],
+]);
 
 /** Paths of the page's own files: lowercase names, no dots but the extension, no `..`. */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
@@ -90,9 +90,23 @@ function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
   } catch {
     throw new HttpError(404, "not found");
   }
-  const type = TYPES[extname(file)];
+  const type = TYPES.get(extname(file));
   if (type === undefined) throw new HttpError(404, "not found");
   sendBytes(res, type, readFileSync(file));
+}
+
+/** The address a server listens on, while it listens on one; a closed server is on none. */
+function listeningAddress(server: Server): AddressInfo[] {
+  const address = server.address();
+  // Not a string: this server listens on TCP, never on a pipe or a socket file.
+  return address instanceof Object ? [address] : [];
+}
+
+/** The address of a server that has just started listening on TCP. */
+function boundAddress(server: Server): AddressInfo {
+  const [address] = listeningAddress(server);
+  if (address === undefined) throw new Error("the server is not listening");
+  return address;
 }
 
 function listen(server: Server, port: number, host: string): Promise<void> {
@@ -185,11 +199,15 @@ export async function startUiServer(
   try {
     await listen(v4, options.port ?? DEFAULT_UI_PORT, "127.0.0.1");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "EADDRINUSE"
+    )
       throw new UiPortBusyError(options.port ?? DEFAULT_UI_PORT);
     throw error;
   }
-  port = (v4.address() as AddressInfo).port;
+  port = boundAddress(v4).port;
   const servers: Server[] = [v4];
   // IPv6 loopback on the same port, when the machine has one; nothing else.
   const v6 = createServer(handler);
@@ -203,7 +221,7 @@ export async function startUiServer(
   return {
     port,
     url: `http://127.0.0.1:${port}/`,
-    addresses: () => servers.map((s) => s.address() as AddressInfo),
+    addresses: () => servers.flatMap(listeningAddress),
     close: async () => {
       hub.closeAll();
       await Promise.all(

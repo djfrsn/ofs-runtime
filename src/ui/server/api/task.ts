@@ -29,7 +29,7 @@ import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
-import type { JsonValue } from "../json.js";
+import type { Json } from "../../../model/types.js";
 import { slimEvent, valueAt } from "../slim.js";
 import { taskRow } from "./tasks.js";
 
@@ -190,7 +190,7 @@ export const routes: Route[] = [
       );
       // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
       try {
-        const event: JsonValue = JSON.parse(row.body);
+        const event: Json = JSON.parse(row.body);
         return { seq: row.seq, event };
       } catch {
         return { seq: row.seq, event: row.body };
@@ -211,7 +211,7 @@ export const routes: Route[] = [
           400,
           "path must name a text of the payload, such as payload.reply",
         );
-      let ref: JsonValue | undefined;
+      let ref: Json | undefined;
       try {
         ref = valueAt(JSON.parse(row.body), path);
       } catch {

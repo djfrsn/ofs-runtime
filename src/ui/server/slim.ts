@@ -5,7 +5,9 @@
  */
 import { z } from "zod";
 import type { EventView, TextRefView } from "../web/api-types.js";
-import { isJsonObject, type JsonObject, type JsonValue } from "./json.js";
+import type { Json, JsonObject } from "../../model/types.js";
+import { isJsonObject } from "./json.js";
+import { jsonNumber, optionalText } from "./lenient.js";
 
 const PREVIEW = 160;
 
@@ -22,9 +24,6 @@ interface SlimObject {
   [key: string]: SlimValue;
 }
 
-/** A text that may be absent, or hold something that is not a text: either way, no text. */
-const optionalText = z.string().optional().catch(undefined);
-
 /**
  * A `TextRef`: a SHA-256 of 64 lowercase hex characters, a size, and the text inline or the name
  * of the blob that holds it. `JSON.parse` reads a size too large for a double as Infinity; it is
@@ -33,7 +32,7 @@ const optionalText = z.string().optional().catch(undefined);
 const textRef = z
   .object({
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    size: z.union([z.number(), z.literal(Infinity), z.literal(-Infinity)]),
+    size: jsonNumber,
     text: optionalText,
     blob: optionalText,
     excerpt: z.object({ head: optionalText }).optional().catch(undefined),
@@ -65,7 +64,7 @@ function slimObject(obj: JsonObject): SlimObject | TextRefView {
   return out;
 }
 
-function slimValue(value: JsonValue): SlimValue {
+function slimValue(value: Json): SlimValue {
   if (Array.isArray(value)) return value.map(slimValue);
   return isJsonObject(value) ? slimObject(value) : value;
 }
@@ -75,7 +74,7 @@ const eventId = z.object({ id: z.string() });
 
 /** Parses a stored event body and slims it. A body that is not a JSON object becomes an `unreadable` event. */
 export function slimEvent(seq: number, type: string, body: string): EventView {
-  let parsed: JsonValue | undefined;
+  let parsed: Json | undefined;
   try {
     parsed = JSON.parse(body);
   } catch {
@@ -96,8 +95,8 @@ export function slimEvent(seq: number, type: string, body: string): EventView {
 }
 
 /** The value at a dotted path (`payload.reply`, `payload.runs.0.output`) of a parsed event. */
-export function valueAt(root: JsonValue, path: string): JsonValue | undefined {
-  let at: JsonValue = root;
+export function valueAt(root: Json, path: string): Json | undefined {
+  let at: Json = root;
   for (const key of path.split(".")) {
     if (Array.isArray(at)) {
       if (key === "length") at = at.length;

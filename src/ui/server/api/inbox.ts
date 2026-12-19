@@ -29,6 +29,7 @@ import type {
 } from "../../web/api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
+import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
 import { findTask } from "./task.js";
@@ -63,7 +64,9 @@ function commitsOf(events: readonly OfsEvent[]): CommitView[] {
       pathCount: p.pathCount,
     };
     if (e.stage !== undefined) commit.stage = e.stage;
-    if (typeof p.visit === "number") commit.visit = p.visit;
+    // An event of an older version may lack the visit, or hold something else there.
+    const visit = jsonNumber.safeParse(p.visit);
+    if (visit.success) commit.visit = visit.data;
     if (e.time !== undefined) commit.at = e.time;
     out.push(commit);
   }

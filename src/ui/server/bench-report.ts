@@ -6,26 +6,18 @@
  * Only a file that is not a JSON object at all is not a report.
  */
 import { z } from "zod";
-import type { JsonValue } from "./json.js";
+import type { Json } from "../../model/types.js";
+import {
+  flag,
+  lenientList,
+  lenientObject,
+  optionalText as text,
+} from "./lenient.js";
 
-/** A text, or absent. */
-const text = z.string().optional().catch(undefined);
 /** A finite number, or null. */
 const measure = z.number().nullable().catch(null);
 /** A finite number, or 0. */
 const count = z.number().catch(0);
-/** True only when the file says `true`. */
-const flag = z.boolean().catch(false);
-
-/** An object whose fields are each read on their own; anything that is not an object reads as `{}`. */
-function lenientObject<Fields extends z.ZodObject>(fields: Fields) {
-  return fields.catch(() => fields.parse({}));
-}
-
-/** A list; anything that is not a list reads as empty. Every item counts, whatever it holds. */
-function lenientList<Item extends z.ZodType>(item: Item) {
-  return z.array(item).catch([]);
-}
 
 const usage = lenientObject(z.object({ costUsd: measure }));
 
@@ -95,7 +87,7 @@ export type BenchReportOverride = z.infer<typeof override>;
 export type BenchReportTarget = BenchReport["suite"]["target"];
 
 /** The report in a parsed `report.json`, or undefined when the file holds no JSON object. */
-export function readBenchReport(json: JsonValue): BenchReport | undefined {
+export function readBenchReport(json: Json): BenchReport | undefined {
   const parsed = benchReport.safeParse(json);
   return parsed.success ? parsed.data : undefined;
 }

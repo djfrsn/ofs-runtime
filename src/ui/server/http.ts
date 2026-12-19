@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  * style), connects only to its own origin, frames only its own documents (the evidence sheet),
  * and cannot be framed itself.
  */
-const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
@@ -18,7 +18,7 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /**
  * The policy of the evidence sheet (`src/proof/sheet.ts`), which is HTML of its own served into a
@@ -79,7 +79,7 @@ export function sendText(
   text: string | Buffer,
   extra: Record<string, string> = {},
 ): void {
-  const body = typeof text === "string" ? Buffer.from(text, "utf8") : text;
+  const body = Buffer.isBuffer(text) ? text : Buffer.from(text, "utf8");
   base(res, status, "text/plain; charset=utf-8", {
     "Content-Length": String(body.length),
     ...extra,

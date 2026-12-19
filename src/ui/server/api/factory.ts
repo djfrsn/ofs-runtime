@@ -86,18 +86,15 @@ function factoryLive(
   for (const task of store.listTasks()) {
     titles.set(task.id, {
       title: titleOf(task.request),
-      status: task.status as TaskStatus,
+      status: task.status,
     });
     const facts = index.task(task.id);
-    if (
-      facts.stage === undefined ||
-      !UNFINISHED.includes(task.status as TaskStatusName)
-    )
+    if (facts.stage === undefined || !UNFINISHED.includes(task.status))
       continue;
     const position: MapTaskPositionView = {
       id: task.id,
       title: titleOf(task.request),
-      status: task.status as TaskStatus,
+      status: task.status,
       stage: facts.stage,
     };
     if (facts.statusSince !== undefined) position.since = facts.statusSince;
