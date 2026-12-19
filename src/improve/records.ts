@@ -16,7 +16,7 @@ export const PROPOSAL_FILE = "proposal.json";
 export const PROPOSAL_ID = /^p-[0-9a-f]{8}-\d{1,4}$/;
 
 /** State on disk. `merged` is never stored: it is read from git. */
-export type StoredState = "open" | "dismissed" | "refused";
+type StoredState = "open" | "dismissed" | "refused";
 /** State as shown: `merged` when the proposal's commit is in the factory repository's current branch. */
 export type ProposalState = "open" | "merged" | "dismissed" | "refused";
 
@@ -105,7 +105,7 @@ export interface ProposalView extends ProposalRecord {
 }
 
 /** `factories/<id>/improve` under the given factory state directory. */
-export function improveDir(factoryStateDir: string): string {
+function improveDir(factoryStateDir: string): string {
   return join(factoryStateDir, "improve");
 }
 
@@ -170,7 +170,7 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
  * Whether a git proposal was merged: its commit is an ancestor of the current branch (`HEAD`)
  * of the factory's repository. A squash or rebase merge makes a new commit and is not seen.
  */
-export function isMerged(record: ProposalRecord): boolean {
+function isMerged(record: ProposalRecord): boolean {
   const g = record.git;
   if (record.mode !== "git" || !g?.commit) return false;
   // The merge base of a commit and HEAD is the commit itself exactly when it is an ancestor of HEAD.

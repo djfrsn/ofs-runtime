@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SignalEvent } from "../../src/improve/signals.js";
 
-export const FACTORY_YAML = `schemaVersion: "0.2.0"
+const FACTORY_YAML = `schemaVersion: "0.2.0"
 name: improve-factory
 repositories: []
 workerDefaults:

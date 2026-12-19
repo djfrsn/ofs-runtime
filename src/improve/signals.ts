@@ -18,14 +18,7 @@ import {
   toolName,
 } from "../model/commands.js";
 
-export {
-  commandClass,
-  deniedRequestClass,
-  firstCommandWords,
-  scrubPaths,
-  toolLocation,
-  toolName,
-};
+export { commandClass, firstCommandWords, scrubPaths, toolLocation, toolName };
 
 /** The fields of an event the signals read. `OfsEvent` fits it. */
 export interface SignalEvent {
@@ -71,22 +64,6 @@ export type SignalKind =
   | "error"
   /** `score.recorded` with `passed: false` from a scorer with `x-improve: true`. */
   | "judge-failed";
-
-export const SIGNAL_KINDS: readonly SignalKind[] = [
-  "kickback",
-  "retried",
-  "cancelled",
-  "check-failed",
-  "output-rejected",
-  "edge-rejected",
-  "gate-rejected",
-  "rework",
-  "visit-limit",
-  "permission-denied",
-  "task-failed",
-  "error",
-  "judge-failed",
-];
 
 /** Event types the signals read (a reader may fetch only these). */
 export const SIGNAL_EVENT_TYPES: readonly string[] = [
@@ -167,7 +144,7 @@ interface AcceptedOutput {
 
 const EXCERPT_LIMIT = 500;
 /** Characters of the sending stage's accepted output given with a loop or a kickback. */
-export const OUTPUT_LIMIT = 1500;
+const OUTPUT_LIMIT = 1500;
 
 function field(payload: unknown, key: string): unknown {
   return typeof payload === "object" && payload !== null

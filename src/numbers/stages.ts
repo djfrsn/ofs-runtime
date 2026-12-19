@@ -14,7 +14,7 @@ export const STAGE_EVENT_TYPES: readonly string[] = ["stage.started"];
 export const RECENT_ENTRIES = 10;
 
 /** One entry into a stage, as `stage.started` records it. */
-export interface StageEntry {
+interface StageEntry {
   taskId: string;
   /** Which visit of the stage this was (1 the first time). */
   visit: number;

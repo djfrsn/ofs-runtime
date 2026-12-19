@@ -50,11 +50,11 @@ export const REPORT_EVENT_TYPES: readonly string[] = [
 ];
 
 /** How many example requests a denial group keeps, and how long each one may be. */
-export const DENIAL_EXAMPLES = 3;
-export const DENIAL_EXAMPLE_CHARS = 300;
+const DENIAL_EXAMPLES = 3;
+const DENIAL_EXAMPLE_CHARS = 300;
 
 /** Refused requests of one class: how many, and up to `DENIAL_EXAMPLES` of them as they were asked. */
-export interface DenialGroup {
+interface DenialGroup {
   count: number;
   /** The request as the log holds it (a command line, or a tool call's title), each cut at `DENIAL_EXAMPLE_CHARS`. */
   examples: string[];
@@ -309,7 +309,7 @@ export function terminalAt(t: TaskNumbers): number | undefined {
 // ---------------------------------------------------------------------------
 
 /** What the numbers of 4 to 9 may be split by. */
-export const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
+const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
 export type SplitKind = (typeof SPLIT_KINDS)[number];
 
 /** The group of a task whose log does not say which worker, model or adapter ran it. */
@@ -320,26 +320,26 @@ export function isSplitKind(value: string): value is SplitKind {
 }
 
 /** One number and the tasks behind it. `value` is null when the log reported none (never 0). */
-export interface Measure {
+interface Measure {
   value: number | null;
   /** Task ids behind the number, sorted; the view links to the task list filtered to them. */
   tasks: string[];
 }
 
 /** A count of human interventions, with its mean over the tasks in the range. */
-export interface Intervention {
+interface Intervention {
   count: Measure;
   /** The count divided by the tasks in the range; null when there is no task. */
   mean: number | null;
 }
 
 /** A number about one named thing: a stage, a check or a class of refused request. */
-export interface NamedMeasure extends Measure {
+interface NamedMeasure extends Measure {
   name: string;
 }
 
 /** Refused requests of one class, with examples of what was actually asked. */
-export interface DenialMeasure extends NamedMeasure {
+interface DenialMeasure extends NamedMeasure {
   /** At most `DENIAL_EXAMPLES` requests as the log holds them, each cut at `DENIAL_EXAMPLE_CHARS`. */
   examples: string[];
 }
@@ -728,5 +728,3 @@ export const NUMBER_DEFINITIONS = {
   denials:
     "permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked.",
 } as const satisfies Record<string, string>;
-
-export type NumberKey = keyof typeof NUMBER_DEFINITIONS;

@@ -655,12 +655,6 @@
     "test/exec/helpers.ts": {
       "exported type": 2
     },
-    "test/improve/helpers.ts": {
-      "export": 1
-    },
-    "test/improve/loop-helpers.ts": {
-      "export": 1
-    },
     "test/measure/helpers.ts": {
       "export": 4
     }

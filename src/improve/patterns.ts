@@ -107,7 +107,7 @@ const KIND_WORDS: Record<SignalKind, string> = {
   "judge-failed": "judge failed the run",
 };
 
-export function patternLabel(key: PatternKey): string {
+function patternLabel(key: PatternKey): string {
   let label = KIND_WORDS[key.kind];
   if (key.kind === "rework" && key.detail === undefined)
     label = "stage entered again";
@@ -135,10 +135,7 @@ function keyOf(signal: Signal, task?: string): PatternKey {
 }
 
 /** Groups signals into patterns (in first-seen order; not yet sorted or marked). */
-export function groupSignals(
-  signals: readonly Signal[],
-  task?: string,
-): Pattern[] {
+function groupSignals(signals: readonly Signal[], task?: string): Pattern[] {
   const groups = new Map<string, Pattern>();
   for (const s of signals) {
     const key = keyOf(s, task);
@@ -171,7 +168,7 @@ export function groupSignals(
   return [...groups.values()];
 }
 
-export function isCandidate(
+function isCandidate(
   p: Pick<Pattern, "count" | "taskCount">,
   settings: Pick<ImproveSettings, "minSignals" | "minTasks">,
 ): boolean {
@@ -232,7 +229,7 @@ export function buildReport(
  * of them together reach the thresholds, one more candidate that holds them all. A command
  * denied 15 times as 13 different commands is one problem of the stage's permissions.
  */
-export function rollups(
+function rollups(
   patterns: readonly Pattern[],
   settings: Pick<ImproveSettings, "minSignals" | "minTasks">,
 ): Pattern[] {

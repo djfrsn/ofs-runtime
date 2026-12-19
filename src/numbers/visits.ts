@@ -30,7 +30,7 @@ export const VISIT_EVENT_TYPES: readonly string[] = [
 ];
 
 /** One check of a stage visit, with the result that stood in the end. */
-export interface VisitCheck {
+interface VisitCheck {
   name: string;
   /** The result of its last run in this visit. */
   passed: boolean;
@@ -41,7 +41,7 @@ export interface VisitCheck {
 }
 
 /** The reviewer the review policy chose for a visit of a review stage (`review.assigned`). */
-export interface VisitReviewer {
+interface VisitReviewer {
   adapter: string;
   model: string;
   role?: string;

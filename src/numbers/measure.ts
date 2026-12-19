@@ -22,7 +22,7 @@ export const SCORE_EVENT_TYPES: readonly string[] = ["score.recorded"];
 export const LAST_VERDICTS = 10;
 
 /** One verdict a scorer's judge recorded, as the log holds it. */
-export interface ScoreVerdict {
+interface ScoreVerdict {
   taskId: string;
   /** `worker <id>`, `stage <name>` or `task`. */
   target: string;
@@ -255,7 +255,7 @@ export interface CostPassRow {
   ran: number;
 }
 
-export interface CostPassPoint {
+interface CostPassPoint {
   configuration: string;
   costUsd: number;
   passRate: number;

@@ -72,14 +72,14 @@ export interface ProposeInput {
 }
 
 /** Quotes a word for a POSIX shell when needed. */
-export function shellQuote(s: string): string {
+function shellQuote(s: string): string {
   return /^[A-Za-z0-9_./:@=+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
 const posix = (p: string) => p.split(sep).join("/");
 
 /** Files of a folder, factory-relative with `/`, without `.git` and `node_modules`, at most `limit`. */
-export function listFiles(root: string, limit = 300): string[] {
+function listFiles(root: string, limit = 300): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
     for (const name of readdirSync(dir).sort()) {

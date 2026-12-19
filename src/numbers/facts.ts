@@ -28,7 +28,7 @@ export const TASK_STATUSES = [
 export type TaskStatusName = (typeof TASK_STATUSES)[number];
 
 /** The statuses a task does not leave on its own: it finished, one way or another. */
-export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
+const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 export type TerminalStatus = (typeof TERMINAL_STATUSES)[number];
 
 export function isTerminalStatus(

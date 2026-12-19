@@ -1173,28 +1173,8 @@
     "src/harness/session-setup.ts": {
       "export": 2
     },
-    "src/improve/loosen.ts": {
-      "export": 1
-    },
-    "src/improve/patterns.ts": {
-      "export": 4
-    },
-    "src/improve/prompt.ts": {
-      "export": 1
-    },
-    "src/improve/propose.ts": {
-      "export": 2
-    },
-    "src/improve/read.ts": {
-      "export": 3,
-      "exported type": 1
-    },
-    "src/improve/records.ts": {
-      "export": 2,
-      "exported type": 1
-    },
     "src/improve/signals.ts": {
-      "export": 5
+      "export": 2
     },
     "src/load/codes.ts": {
       "exported type": 1
@@ -1257,22 +1237,6 @@
     },
     "src/measure/trial.ts": {
       "export": 3
-    },
-    "src/numbers/facts.ts": {
-      "export": 1
-    },
-    "src/numbers/measure.ts": {
-      "exported type": 2
-    },
-    "src/numbers/report.ts": {
-      "export": 3,
-      "exported type": 6
-    },
-    "src/numbers/stages.ts": {
-      "exported type": 1
-    },
-    "src/numbers/visits.ts": {
-      "exported type": 2
     },
     "src/proof/blobs.ts": {
       "export": 1

@@ -134,7 +134,7 @@ function isObject(v: unknown): v is JsonObject {
 }
 
 /** JSON with sorted keys, `undefined` dropped: for equality of plain data. */
-export function canonical(value: unknown): string {
+function canonical(value: unknown): string {
   const norm = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(norm);
     if (isObject(v)) {

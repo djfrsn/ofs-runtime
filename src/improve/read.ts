@@ -28,7 +28,7 @@ import {
   type SignalEvent,
 } from "./signals.js";
 
-export interface ImproveConfig {
+interface ImproveConfig {
   settings: ImproveSettings;
   /** Slugs of the scorers that declare `x-improve: true`. */
   improveScorers: string[];
@@ -37,7 +37,7 @@ export interface ImproveConfig {
 }
 
 /** The improve settings and the opted-in scorers, from the factory's files (no resolution, no network). */
-export async function readImproveConfig(root: string): Promise<ImproveConfig> {
+async function readImproveConfig(root: string): Promise<ImproveConfig> {
   const { loaded } = await loadFactory(root);
   if (!loaded)
     return {
@@ -53,7 +53,7 @@ export async function readImproveConfig(root: string): Promise<ImproveConfig> {
 }
 
 /** The events the signals read, of one factory's whole log, in order. Empty when the factory has no store yet. */
-export function signalEvents(
+function signalEvents(
   source: StoreSource,
   entry: RegisteredFactory,
 ): SignalEvent[] {
@@ -130,10 +130,7 @@ export async function improveReport(
 }
 
 /** `$OFS_HOME/factories/<id>` of a registered factory. */
-export function stateDir(
-  entry: RegisteredFactory,
-  env: NodeJS.ProcessEnv,
-): string {
+function stateDir(entry: RegisteredFactory, env: NodeJS.ProcessEnv): string {
   return factoryPaths({ name: entry.name, root: entry.path }, env).dir;
 }
 

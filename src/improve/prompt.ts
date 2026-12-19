@@ -78,7 +78,7 @@ export interface PromptInput {
   maxTurns: number;
 }
 
-export const RESULT_EXAMPLE = {
+const RESULT_EXAMPLE = {
   status: "done",
   outputs: {
     summary: "<one paragraph: what you changed and why>",
