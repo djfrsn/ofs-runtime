@@ -9,7 +9,12 @@ import { cx } from "../kit/cx.ts";
 import { Icon, Mark } from "../kit/icons.tsx";
 import { VisuallyHidden } from "../kit/text.tsx";
 import type { FeedState } from "../data/feed.ts";
-import { THEMES, type ThemeId, themeById } from "../theme/themes.ts";
+import {
+  type ThemeId,
+  type ThemeList,
+  themeDescription,
+  themeIn,
+} from "../theme/themes.ts";
 import { NAV, navGroup, type ViewId } from "./routes.ts";
 
 export const PRODUCT = "ofs control room";
@@ -102,11 +107,12 @@ function FeedBadge(props: { readonly state: FeedState }) {
 }
 
 function ThemeSwitcher(props: {
+  readonly themes: ThemeList;
   readonly theme: ThemeId;
   readonly onTheme: (theme: ThemeId) => void;
 }) {
   const onChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    const chosen = themeById(event.target.value);
+    const chosen = themeIn(props.themes, event.target.value);
     if (chosen !== null) props.onTheme(chosen.id);
   };
   return (
@@ -121,8 +127,12 @@ function ThemeSwitcher(props: {
         data-slot="theme-select"
         className="focus-ring cursor-pointer rounded-button frame-button border-line-strong bg-button px-2xs text-sm text-ink"
       >
-        {THEMES.map((theme) => (
-          <option key={theme.id} value={theme.id} title={theme.description}>
+        {props.themes.themes.map((theme) => (
+          <option
+            key={theme.id}
+            value={theme.id}
+            title={themeDescription(theme.id)}
+          >
             {theme.label}
           </option>
         ))}
@@ -135,6 +145,7 @@ export function Header(props: {
   readonly current: ViewId | null;
   readonly openGates: number | null;
   readonly feed: FeedState;
+  readonly themes: ThemeList;
   readonly theme: ThemeId;
   readonly onTheme: (theme: ThemeId) => void;
 }) {
@@ -160,7 +171,11 @@ export function Header(props: {
       </a>
       <NavLinks current={props.current} openGates={props.openGates} />
       <div className="flex-1" />
-      <ThemeSwitcher theme={props.theme} onTheme={props.onTheme} />
+      <ThemeSwitcher
+        themes={props.themes}
+        theme={props.theme}
+        onTheme={props.onTheme}
+      />
       <span
         data-slot="readonly-note"
         title="This page cannot change anything: answers, cancels and retries happen in your terminal"

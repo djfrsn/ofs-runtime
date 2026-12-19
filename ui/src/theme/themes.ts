@@ -1,14 +1,32 @@
 /**
- * The built-in themes and how one is chosen. A theme is a CSS file under `src/styles/themes/`
- * that sets the token variables again for `:root[data-theme="<id>"]`; choosing one is setting
- * that attribute on the root element. Order of choice: the `theme` query parameter of the
- * address, then the choice stored in this browser, then the default.
+ * The themes and how one is chosen. A built-in theme is a CSS file under `src/styles/themes/`
+ * that sets the token variables again for `:root[data-theme="<id>"]`; the person's own theme
+ * (`ofs ui --theme <file.css>`, id `custom`) is the stylesheet the server serves at `/theme.css`,
+ * linked after the page's own. Choosing one is setting that attribute on the root element.
+ *
+ * Order of choice: the `theme` query parameter of the address, then a theme given on the command
+ * line, then the choice stored in this browser, then the default. The list of themes comes from
+ * the server (`/api/themes`), and is the built-in one until it has answered or when it cannot.
  */
+import type {
+  BuiltInThemeId,
+  ThemesResponse,
+} from "../../../src/ui/web/api-types.ts";
 
-export type ThemeId = "default" | "terminal" | "soft";
+/** A theme the page can show: a built-in one, or `custom`. */
+export type ThemeId = ThemesResponse["default"];
+
+/** A theme as the switcher offers it. */
+export type ThemeChoice = ThemesResponse["themes"][number];
+
+/** The themes to offer, and the one to show when nothing else chooses. */
+export interface ThemeList {
+  readonly themes: readonly ThemeChoice[];
+  readonly default: ThemeId;
+}
 
 export interface ThemeInfo {
-  readonly id: ThemeId;
+  readonly id: BuiltInThemeId;
   readonly label: string;
   readonly description: string;
   /** Tokens the theme's file sets again. A test holds the file to this list. */
@@ -63,18 +81,36 @@ export const THEMES: readonly ThemeInfo[] = [
   },
 ];
 
-const DEFAULT_THEME: ThemeId = "default";
+/** The built-in themes as a list, until (or unless) the server gives its own. */
+export const BUILT_IN_LIST: ThemeList = {
+  themes: THEMES.map(({ id, label }) => ({ id, label })),
+  default: "default",
+};
 
 const STORAGE_KEY = "ofs-ui-theme";
 
-/** The theme of this id, or nothing for a word that names none. */
-export function themeById(id: string | null): ThemeInfo | null {
-  return THEMES.find((theme) => theme.id === id) ?? null;
+/** The theme of this id in the list, or nothing for a word that names none. */
+export function themeIn(
+  list: ThemeList,
+  id: string | null,
+): ThemeChoice | null {
+  return list.themes.find((theme) => theme.id === id) ?? null;
 }
 
-/** The theme the address asks for (`?theme=soft`), if it names one. */
-export function themeFromAddress(search: string): ThemeInfo | null {
-  return themeById(new URLSearchParams(search).get("theme"));
+/** What a theme is, in a few words, for the switcher's tooltip. */
+export function themeDescription(id: ThemeId): string {
+  return (
+    THEMES.find((theme) => theme.id === id)?.description ??
+    "Your own theme: the file given to ofs ui --theme."
+  );
+}
+
+/** The theme the address asks for (`?theme=soft`), if it names one of the list. */
+export function themeFromAddress(
+  search: string,
+  list: ThemeList = BUILT_IN_LIST,
+): ThemeChoice | null {
+  return themeIn(list, new URLSearchParams(search).get("theme"));
 }
 
 /** Storage that may be missing or refuse (a private window): reading and writing never throw. */
@@ -105,10 +141,27 @@ export function browserThemeStore(storage: ThemeStorage): ThemeStore {
   };
 }
 
-/** The theme to show: the address's, else the stored one, else the default. */
+/**
+ * The theme to show: the address's, else a theme given on the command line (the server's
+ * default, when it is not the built-in one), else the stored one, else the list's default.
+ */
+export function chooseTheme(
+  search: string,
+  store: ThemeStore,
+  list: ThemeList,
+): ThemeId {
+  const given = list.default === "default" ? null : list.default;
+  return (
+    themeFromAddress(search, list)?.id ??
+    given ??
+    themeIn(list, store.read())?.id ??
+    list.default
+  );
+}
+
+/** The theme to show before the server has said which themes there are. */
 export function initialTheme(search: string, store: ThemeStore): ThemeId {
-  const asked = themeFromAddress(search) ?? themeById(store.read());
-  return asked?.id ?? DEFAULT_THEME;
+  return chooseTheme(search, store, BUILT_IN_LIST);
 }
 
 /** Puts the theme on the root element: `data-theme="default"` included, so it can be targeted. */

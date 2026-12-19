@@ -20,7 +20,13 @@ import {
 import { Header, PRODUCT } from "./shell/header.tsx";
 import { NotFound } from "./shell/placeholders.tsx";
 import { parseRoute, type Route, viewTitle } from "./shell/routes.ts";
-import { applyTheme, type ThemeId, type ThemeStore } from "./theme/themes.ts";
+import {
+  applyTheme,
+  BUILT_IN_LIST,
+  type ThemeId,
+  type ThemeList,
+  type ThemeStore,
+} from "./theme/themes.ts";
 import { FactoryView } from "./views/factory/factory-view.tsx";
 import { ImproveView } from "./views/improve/improve-view.tsx";
 import { InboxView } from "./views/inbox/inbox-view.tsx";
@@ -85,6 +91,7 @@ function ViewFor(props: { readonly route: Route }) {
 }
 
 function Page(props: {
+  readonly themes: ThemeList;
   readonly theme: ThemeId;
   readonly onTheme: (theme: ThemeId) => void;
 }) {
@@ -128,6 +135,7 @@ function Page(props: {
         current={route.view}
         openGates={ready?.open ?? null}
         feed={feed}
+        themes={props.themes}
         theme={props.theme}
         onTheme={props.onTheme}
       />
@@ -147,11 +155,17 @@ export function App(props: {
   readonly services: Services;
   readonly initialTheme: ThemeId;
   readonly themeStore: ThemeStore;
+  /** The themes the server offers (`/api/themes`); the built-in ones when not given. */
+  readonly themes?: ThemeList;
 }) {
   const [theme, setTheme] = useTheme(props.initialTheme, props.themeStore);
   return (
     <ServicesProvider services={props.services}>
-      <Page theme={theme} onTheme={setTheme} />
+      <Page
+        themes={props.themes ?? BUILT_IN_LIST}
+        theme={theme}
+        onTheme={setTheme}
+      />
     </ServicesProvider>
   );
 }
