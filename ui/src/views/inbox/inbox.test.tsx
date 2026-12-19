@@ -175,7 +175,9 @@ test("every open gate, oldest first, with its question, answers, commands and wh
   expect(within(first).getByText("ofs answer g-1 approve")).toBeTruthy();
   expect(within(first).getByText("ofs answer g-1 reject")).toBeTruthy();
   expect(
-    within(first).getByRole("button", { name: "Copy: ofs answer g-1 approve" }),
+    within(first).getByRole("button", {
+      name: "Copy: ofs answer g-1 approve (answers gate ship of task t-1)",
+    }),
   ).toBeTruthy();
   expect(
     within(first).getByText(

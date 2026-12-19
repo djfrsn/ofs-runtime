@@ -172,6 +172,16 @@
   }
 }
 
+/*
+ * Text from the data that is never transformed: an id, a command, a path, a name. A theme that
+ * sets headings or badges in capitals does not reach it, because `verbatim` sets the case back
+ * (the kit's titles wrap such text in `Verbatim`, which carries `data-verbatim`).
+ */
+@utility verbatim {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
 /* A heading the base styles do not reach (an `h4`) takes the theme's heading case this way. */
 @utility heading-case {
   text-transform: var(--ofs-heading-transform);

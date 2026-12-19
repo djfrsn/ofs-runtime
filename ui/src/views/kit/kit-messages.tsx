@@ -66,6 +66,12 @@ export function Compositions() {
     <Group id="kit-compositions" title="Compositions from the views">
       <GateCard gate={SAMPLE_GATE} now={SAMPLE_NOW} />
       <GateCard gate={SAMPLE_FREE_GATE} now={SAMPLE_NOW} />
+      <GateCard gate={SAMPLE_GATE} now={SAMPLE_NOW} showStage level={3}>
+        <p className="m-0 mt-sm frame-t border-line pt-sm text-sm text-muted">
+          With the stage in its meta line, the question as a heading, and
+          children under the card: what the inbox shows beside a gate.
+        </p>
+      </GateCard>
       <RetryCommand taskId="t-c3" />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-md">
         {SAMPLE_FACTORIES.map((factory) => (
