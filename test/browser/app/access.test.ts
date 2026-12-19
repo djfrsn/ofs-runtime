@@ -91,7 +91,7 @@ const VIEWS: readonly View[] = [
     ready: "Who reviews",
   },
   { name: "numbers", route: () => "#/numbers", ready: "Tasks that finished" },
-  { name: "measure", route: () => "#/measure", ready: "Scorers" },
+  { name: "measure", route: () => "#/measure", ready: "Docs quality" },
   {
     name: "improve",
     route: () => `#/improve?factory=${f("docs")}`,

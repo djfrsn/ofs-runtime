@@ -22,7 +22,8 @@ afterAll(async () => {
 async function scorers(): Promise<void> {
   const w = await watchedPage(s);
   try {
-    await open(s, w, "#/measure", "Scorers");
+    // A scorer's own name: the view's opening words say "scorers" before any record has loaded.
+    await open(s, w, "#/measure", "Docs quality");
     const text = await mainText(w);
     expect(text).toContain("Docs quality");
     expect(text).toContain("Clarity");
