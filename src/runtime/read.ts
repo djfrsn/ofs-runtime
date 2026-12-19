@@ -9,6 +9,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { parse } from "yaml";
+import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import { Store, StoreSchemaError, type RawEventRow } from "../exec/store.js";
@@ -34,7 +35,6 @@ import {
 } from "./records.js";
 
 export type {
-  FactoryRef,
   GateSummary,
   StoreSource,
   TaskDetail,
@@ -117,11 +117,27 @@ export function listOpenGates(runtime: StoreSource): GateSummary[] {
   return out.toSorted((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
 
+/** A task's event log and the factory it belongs to. */
+interface TaskLog {
+  factory: FactoryRef;
+  events: OfsEvent[];
+}
+
+/** A page of a task's stored events, and how many it has in all. */
+interface TaskEventsPage {
+  factory: FactoryRef;
+  rows: RawEventRow[];
+  total: number;
+}
+
+/** factory.yaml's `repositories`, as a list (entries are checked one by one). */
+const repositoriesSchema = z.object({ repositories: z.array(z.unknown()) });
+
+/** A `repositories` entry with an owner and a name. */
+const repoNameSchema = z.object({ owner: z.string(), name: z.string() });
+
 /** The task's event log, in order. */
-export function readTaskLog(
-  runtime: StoreSource,
-  taskId: string,
-): { factory: FactoryRef; events: OfsEvent[] } {
+export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
   const { entry, store } = locateTask(runtime, taskId);
   return { factory: factoryRef(entry), events: store.events(taskId) };
 }
@@ -131,7 +147,7 @@ export function readTaskEventsPage(
   runtime: StoreSource,
   taskId: string,
   options: { afterSeq?: number; limit?: number } = {},
-): { factory: FactoryRef; rows: RawEventRow[]; total: number } {
+): TaskEventsPage {
   const { entry, store } = locateTask(runtime, taskId);
   return {
     factory: factoryRef(entry),
@@ -274,19 +290,14 @@ export class ReadHome implements StoreSource {
     if (cached && cached.mtimeMs === mtimeMs) return cached.repos;
     let repos: string[] = [];
     try {
-      const data = parse(readFileSync(file, "utf8")) as {
-        repositories?: unknown;
-      };
-      if (Array.isArray(data?.repositories)) {
-        repos = data.repositories
-          .filter(
-            (r): r is { owner: string; name: string } =>
-              typeof r === "object" &&
-              r !== null &&
-              typeof r.owner === "string" &&
-              typeof r.name === "string",
-          )
-          .map((r) => `${r.owner}/${r.name}`);
+      const data = repositoriesSchema.safeParse(
+        parse(readFileSync(file, "utf8")),
+      );
+      if (data.success) {
+        repos = data.data.repositories.flatMap((r) => {
+          const repo = repoNameSchema.safeParse(r);
+          return repo.success ? [`${repo.data.owner}/${repo.data.name}`] : [];
+        });
       }
     } catch {
       repos = [];

@@ -218,7 +218,10 @@ export function locateAdapter(
 // Machine-config overrides
 // ---------------------------------------------------------------------------
 
-const jsonObject = z.record(z.string(), z.unknown());
+const jsonObject = z.record(z.string(), z.json());
+
+/** The machine config's `adapters`: a mapping from harness type to adapter settings. */
+const adapterOverridesSchema = z.record(z.string(), z.unknown());
 
 const settingRouteSchema = z
   .object({
@@ -319,8 +322,7 @@ function mergeAdapter(
     modelVia: mergeRoute(base.modelVia, over.modelVia),
     reasoningVia: mergeRoute(base.reasoningVia, over.reasoningVia),
     systemPrompt: over.systemPrompt ?? base.systemPrompt,
-    sessionMeta:
-      (over.sessionMeta as JsonObject | undefined) ?? base.sessionMeta,
+    sessionMeta: over.sessionMeta ?? base.sessionMeta,
   };
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
@@ -339,7 +341,8 @@ export function resolveAdapters(overrides: unknown = undefined): {
   const diagnostics: Diagnostic[] = [];
   if (overrides === undefined || overrides === null)
     return { adapters, diagnostics };
-  if (typeof overrides !== "object" || Array.isArray(overrides)) {
+  const entries = adapterOverridesSchema.safeParse(overrides);
+  if (!entries.success) {
     diagnostics.push({
       code: "adapters/invalid",
       severity: "error",
@@ -348,9 +351,7 @@ export function resolveAdapters(overrides: unknown = undefined): {
     });
     return { adapters, diagnostics };
   }
-  for (const [name, raw] of Object.entries(
-    overrides as Record<string, unknown>,
-  )) {
+  for (const [name, raw] of Object.entries(entries.data)) {
     const parsed = adapterOverrideSchema.safeParse(raw ?? {});
     if (!parsed.success) {
       const issues = parsed.error.issues

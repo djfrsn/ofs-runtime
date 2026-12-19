@@ -42,9 +42,6 @@
     "src/harness/acp-client.ts": {
       "type assertion": 2
     },
-    "src/harness/adapters.ts": {
-      "type assertion": 2
-    },
     "src/improve/loosen.ts": {
       "type assertion": 11
     },
@@ -157,7 +154,7 @@
       "type assertion": 13
     },
     "src/registry/config.ts": {
-      "type assertion": 3
+      "type assertion": 2
     },
     "src/registry/worktrees.ts": {
       "type assertion": 1
@@ -191,12 +188,6 @@
     },
     "src/review/risk.ts": {
       "type assertion": 1
-    },
-    "src/runtime/read.ts": {
-      "type assertion": 1
-    },
-    "src/runtime/start.ts": {
-      "type assertion": 2
     }
   },
   "lint": {
@@ -320,9 +311,6 @@
     },
     "src/harness/adapters.ts": {
       "anti-slop(no-known-value-widening)": 6,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1
     },
     "src/harness/capabilities.ts": {
@@ -339,8 +327,7 @@
       "anti-slop(no-runtime-typeof)": 2
     },
     "src/harness/models.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 1
+      "anti-slop(no-conditional-empty-object-spread)": 1
     },
     "src/harness/permissions.ts": {
       "anti-slop(no-known-value-widening)": 4,
@@ -666,7 +653,7 @@
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/registry/git.ts": {
       "anti-slop(no-runtime-typeof)": 1
@@ -805,23 +792,13 @@
     "src/runtime/measure.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/runtime/read.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/runtime/run.ts": {
       "eslint(complexity)": 1
     },
     "src/runtime/runtime.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "eslint(max-params)": 1
     },
-    "src/runtime/sleep.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
     "src/runtime/start.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1,
       "eslint(max-depth)": 2
     }

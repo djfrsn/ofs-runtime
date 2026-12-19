@@ -199,7 +199,7 @@ export function readConfig(
     raw = parse(readFileSync(file, "utf8"));
   } catch (error) {
     throw new MachineConfigError(
-      `config.yaml cannot be parsed: ${(error as Error).message}`,
+      `config.yaml cannot be parsed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   return parseConfig(raw);

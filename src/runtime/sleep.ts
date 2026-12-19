@@ -1,8 +1,11 @@
+/** A pause: `done` settles when it ends; `wake` ends it early. */
+interface Pause {
+  done: Promise<void>;
+  wake: () => void;
+}
+
 /** Waits `ms`, or less when `signal` aborts or `wake` is called. Leaves no listener behind. */
-export function sleep(
-  ms: number,
-  signal?: AbortSignal,
-): { done: Promise<void>; wake: () => void } {
+export function sleep(ms: number, signal?: AbortSignal): Pause {
   let finish: (() => void) | undefined;
   const done = new Promise<void>((resolve) => {
     const end = () => {

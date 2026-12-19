@@ -116,10 +116,7 @@ function modelList(
   const option = findOption(configOptions, adapter.modelVia);
   if (!option) return result;
   result.option = option.id;
-  const current =
-    typeof option.currentValue === "string"
-      ? option.currentValue
-      : String(option.currentValue);
+  const current = String(option.currentValue);
   const choices = optionChoices(option);
   if (choices.length === 0) return result;
   result.default = current;

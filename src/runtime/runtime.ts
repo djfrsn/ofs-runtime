@@ -3,6 +3,7 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
+import { z } from "zod";
 import {
   Executor,
   type ExecutorOptions,
@@ -91,6 +92,9 @@ export class FactoryNotRunnableError extends Error {
     this.diagnostics = diagnostics;
   }
 }
+
+/** The `permissions` of a factory's `x-ofs` block (checked by `applyPolicyOverride`). */
+const xofsPermissionsSchema = z.object({ permissions: z.unknown() });
 
 /** Options of a `FactoryRuntime`, passed on to its executor. */
 interface FactoryRuntimeOptions {
@@ -282,11 +286,8 @@ export class Runtime {
       config.permissions,
       "config.yaml permissions",
     );
-    const xofs = effective.ext["x-ofs"];
-    const factoryOverride =
-      typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
-        ? xofs["permissions"]
-        : undefined;
+    const xofs = xofsPermissionsSchema.safeParse(effective.ext["x-ofs"]);
+    const factoryOverride = xofs.success ? xofs.data.permissions : undefined;
     const factoryPolicy = applyPolicyOverride(
       machinePolicy.policy,
       factoryOverride,

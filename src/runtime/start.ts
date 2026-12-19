@@ -109,7 +109,7 @@ export async function runStartLoop(
               : Date.now() + retryDelayMs,
           );
           log(
-            `${describeTask(entry, task)} stopped with an error: ${(error as Error).message}`,
+            `${describeTask(entry, task)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
       } finally {
@@ -136,7 +136,7 @@ export async function runStartLoop(
         } catch (error) {
           brokenFactories.add(entry.id);
           log(
-            `skipping factory ${entry.name} (${entry.id}): ${(error as Error).message}`,
+            `skipping factory ${entry.name} (${entry.id}): ${error instanceof Error ? error.message : String(error)}`,
           );
           continue;
         }
