@@ -60,12 +60,11 @@ export function NoNumbers(props: { readonly data: NumbersResponse }) {
     );
   }
   return (
-    <>
-      <EmptyState
-        title={`No task finished in this range (${data.range.label.toLowerCase()})`}
-        text={`Nothing finished ${rangeWhere(data)}, so there is nothing to count. ${plural(data.finishedEver, "task")} finished in this scope in all.`}
-      />
+    <EmptyState
+      title={`No task finished in this range (${data.range.label.toLowerCase()})`}
+      text={`Nothing finished ${rangeWhere(data)}, so there is nothing to count. ${plural(data.finishedEver, "task")} finished in this scope in all.`}
+    >
       <Wider data={data} />
-    </>
+    </EmptyState>
   );
 }

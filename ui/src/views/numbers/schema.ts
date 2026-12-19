@@ -5,7 +5,6 @@
 import { z } from "zod";
 import type {
   DenialMeasureView,
-  FactoryRefView,
   InterventionView,
   MeasureView,
   NamedMeasureView,
@@ -14,6 +13,7 @@ import type {
   RangeKindView,
   SplitKindView,
 } from "../../../../src/ui/web/api-types.ts";
+import { factoryRefSchema } from "../../data/schemas.ts";
 
 const rangeKind: z.ZodType<RangeKindView> = z.enum([
   "today",
@@ -81,11 +81,6 @@ const group: z.ZodType<NumbersGroupView> = z.object({
   }),
 });
 
-const factoryRef: z.ZodType<FactoryRefView> = z.object({
-  id: z.string(),
-  name: z.string(),
-});
-
 export const numbersSchema: z.ZodType<NumbersResponse> = z.object({
   now: z.string(),
   range: z.object({
@@ -100,7 +95,7 @@ export const numbersSchema: z.ZodType<NumbersResponse> = z.object({
     .object({ kind: rangeKind, label: z.string(), tasks: z.number() })
     .exactOptional(),
   split: splitKind,
-  factories: z.array(factoryRef),
+  factories: z.array(factoryRefSchema),
   factory: z.string().exactOptional(),
   unreadable: z
     .object({

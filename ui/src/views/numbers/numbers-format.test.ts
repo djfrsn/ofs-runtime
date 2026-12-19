@@ -1,32 +1,15 @@
 import { expect, test } from "vitest";
 import { sampleNumbers } from "./numbers-sample.ts";
+import { turnsWithNoCost } from "../../format.ts";
 import {
   costValue,
   countText,
-  duration,
   durationValue,
   meanText,
-  money,
   rangeWhere,
   rangeWords,
   shareValue,
-  turnsWithNoCost,
 } from "./numbers-format.ts";
-
-test("money is said as the current page says it", () => {
-  expect(money(0)).toBe("$0.00");
-  expect(money(0.0042)).toBe("$0.0042");
-  expect(money(0.7313)).toBe("$0.73");
-  expect(money(1234.4)).toBe("$1,234");
-});
-
-test("a duration is said in its two largest units", () => {
-  expect(duration(-5)).toBe("0s");
-  expect(duration(45_000)).toBe("45s");
-  expect(duration(12 * 60_000)).toBe("12m");
-  expect(duration(16_230_000)).toBe("4h 30m");
-  expect(duration((52 * 60 + 5) * 60_000)).toBe("2d 4h");
-});
 
 test("a value the log did not report is said so, never as a zero", () => {
   const none = { value: null, tasks: [] };

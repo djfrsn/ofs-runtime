@@ -10,8 +10,8 @@ import type {
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
 import { type Column, Table } from "../../kit/table.tsx";
-import { Disclosure } from "../../kit/text.tsx";
-import { BarChart } from "./charts.tsx";
+import { Disclosure, Verbatim } from "../../kit/text.tsx";
+import { BarChart } from "../../kit/charts.tsx";
 import { tasksHref } from "./controls.ts";
 import { countText } from "./numbers-format.ts";
 
@@ -60,7 +60,12 @@ function namedColumns(nameHead: string): readonly Column<NamedMeasureView>[] {
     {
       key: "name",
       header: nameHead,
-      cell: (row) => <span className="font-mono break-all">{row.name}</span>,
+      rowHeader: true,
+      cell: (row) => (
+        <span className="font-mono font-normal break-all">
+          <Verbatim>{row.name}</Verbatim>
+        </span>
+      ),
     },
     countColumn(),
   ];
@@ -84,6 +89,7 @@ export function NamedNumbers(props: {
       <BarChart title={props.caption} data={bars(props.rows)} />
       <Table
         caption={props.caption}
+        captionHidden
         columns={columns}
         rows={props.rows}
         rowKey={(row) => row.name}
@@ -102,7 +108,7 @@ function DenialName(props: { readonly row: DenialMeasureView }) {
         data-slot="denial-name"
         className="block max-w-120 truncate font-mono"
       >
-        {row.name}
+        <Verbatim>{row.name}</Verbatim>
       </span>
       {row.examples.length > 0 ? (
         <Disclosure summary={plural(row.examples.length, "example")}>
@@ -112,7 +118,7 @@ function DenialName(props: { readonly row: DenialMeasureView }) {
           >
             {row.examples.map((example) => (
               <li key={example} className="break-all">
-                {example}
+                <Verbatim>{example}</Verbatim>
               </li>
             ))}
           </ul>
@@ -140,6 +146,7 @@ export function DenialNumbers(props: {
       <BarChart title={DENIAL_CAPTION} data={bars(props.rows)} />
       <Table
         caption={DENIAL_CAPTION}
+        captionHidden
         columns={DENIAL_COLUMNS}
         rows={props.rows}
         rowKey={(row) => row.name}
