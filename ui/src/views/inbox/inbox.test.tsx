@@ -283,6 +283,29 @@ test("a commit lists twelve paths and counts the rest, and what the log did not 
   expect(screen.getByText("example-org/storefront · 20 files")).toBeTruthy();
 });
 
+test("a commit with a stage and no visit names the stage alone", async () => {
+  show(
+    json(
+      inbox({
+        open: [
+          gate({
+            commits: [
+              {
+                repository: "example-org/storefront",
+                commit: "abcdef0123456789",
+                stage: "review",
+                paths: [],
+                pathCount: 0,
+              },
+            ],
+          }),
+        ],
+      }),
+    ),
+  );
+  await screen.findByText("example-org/storefront · stage review · 0 files");
+});
+
 test("the failed tasks carry their retry command and that only a person runs it", async () => {
   show();
   const list = await screen.findByRole("list", { name: /Failed tasks/ });
