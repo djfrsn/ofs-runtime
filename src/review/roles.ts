@@ -19,14 +19,6 @@ export type { RoleMapping };
 /** Role names: what workers declare with `x-role`, and the keys of the machine config's `roles`. */
 export const ROLE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
-/** Diagnostic codes of the machine-dependent role checks (documented in docs/review.md). */
-export const ROLE_CODES = {
-  "roles/unmapped":
-    "A worker declares a role that this machine config does not map.",
-  "roles/unknown-adapter":
-    "A role mapping (or its escalation or a candidate) names an adapter this machine does not have.",
-} as const;
-
 function isObject(v: Json | undefined): v is JsonObject {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
@@ -41,7 +33,8 @@ export function workerRole(
   const direct = worker.ext["x-role"];
   if (typeof direct === "string" && direct !== "") return direct;
   const x = worker.ext["x-ofs"];
-  if (isObject(x) && typeof x.role === "string" && x.role !== "") return x.role;
+  if (isObject(x) && typeof x["role"] === "string" && x["role"] !== "")
+    return x["role"];
   return undefined;
 }
 
@@ -143,7 +136,7 @@ export function applyRoles(
   const diagnostics: Diagnostic[] = [];
   const workers: Record<string, EffectiveWorker> = {};
   const checked = new Set<string>();
-  const known = Object.keys(adapters).sort().join(", ");
+  const known = Object.keys(adapters).toSorted().join(", ");
   for (const [id, worker] of Object.entries(effective.workers)) {
     const role = workerRole(worker);
     if (role === undefined) {
@@ -181,17 +174,4 @@ export function applyRoles(
     };
   }
   return { effective: { ...effective, workers }, diagnostics };
-}
-
-/** Roles declared by the factory's workers, with the workers that declare each. */
-export function declaredRoles(
-  effective: Pick<EffectiveFactory, "workers">,
-): Map<string, string[]> {
-  const out = new Map<string, string[]>();
-  for (const worker of Object.values(effective.workers)) {
-    const role = workerRole(worker);
-    if (role !== undefined)
-      out.set(role, [...(out.get(role) ?? []), worker.id]);
-  }
-  return out;
 }

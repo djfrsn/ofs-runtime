@@ -64,7 +64,7 @@ export type ReviewPlan =
 export type ReviewAssignment = PayloadMap["review.assigned"];
 
 /** A stage of the blueprint by name, at any depth. */
-export function findStage(
+function findStage(
   factory: Pick<EffectiveFactory, "blueprint">,
   name: string,
 ): Stage | undefined {
@@ -81,7 +81,7 @@ export function findStage(
   return factory.blueprint ? walk(factory.blueprint.root) : undefined;
 }
 
-export function isReviewStage(
+function isReviewStage(
   factory: Pick<EffectiveFactory, "blueprint">,
   name: string | undefined,
 ): boolean {
@@ -96,15 +96,14 @@ export function isReviewStage(
  * the worker of the latest non-review stage with a `workspace.committed` event in the task; else
  * the worker of the latest non-review leaf stage that ended; else the foreman.
  */
-export function findAuthor(
+function findAuthor(
   events: readonly OfsEvent[],
   factory: EffectiveFactory,
   settings: ReviewSettings,
 ): string {
   if (settings.author !== undefined) return settings.author;
   const pick = (type: OfsEvent["type"]): string | undefined => {
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const e = events[i] as OfsEvent;
+    for (const e of events.toReversed()) {
       if (
         e.type !== type ||
         e.worker === undefined ||
@@ -124,7 +123,7 @@ export function findAuthor(
 }
 
 /** Every `x-risk` a model wrote in the task's accepted outputs, in log order. */
-export function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
+function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
   const out: ModelTier[] = [];
   for (const e of events) {
     if (e.type !== "output.accepted") continue;
@@ -265,8 +264,7 @@ export class ReviewPolicy {
     visit: number,
   ): ReviewAssignment | undefined {
     const events = store.events(taskId);
-    for (let i = events.length - 1; i >= 0; i -= 1) {
-      const e = events[i] as OfsEvent;
+    for (const e of events.toReversed()) {
       if (
         e.type === "review.assigned" &&
         e.stage === stage &&

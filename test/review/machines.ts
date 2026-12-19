@@ -7,7 +7,7 @@ import type { RoleMapping } from "../../src/review/roles.js";
 
 export type Roles = Record<string, RoleMapping>;
 
-export const ANTHROPIC_ONLY: Roles = {
+export const ANTHROPIC_ONLY = {
   foreman: { adapter: "claude-code", model: "sonnet" },
   worker: { adapter: "claude-code", model: "opus" },
   reviewer: {
@@ -15,9 +15,9 @@ export const ANTHROPIC_ONLY: Roles = {
     model: "sonnet",
     escalation: { model: "claude-fable-5" },
   },
-};
+} satisfies Roles;
 
-export const OPENAI_ONLY: Roles = {
+export const OPENAI_ONLY = {
   foreman: { adapter: "codex", model: "gpt-5.6-luna" },
   worker: { adapter: "codex", model: "gpt-6.1-sol" },
   reviewer: {
@@ -25,9 +25,9 @@ export const OPENAI_ONLY: Roles = {
     model: "gpt-5.6-luna",
     escalation: { model: "gpt-6.1-sol" },
   },
-};
+} satisfies Roles;
 
-export const MIXED: Roles = {
+export const MIXED = {
   foreman: { adapter: "claude-code", model: "sonnet" },
   worker: { adapter: "claude-code", model: "opus" },
   reviewer: {
@@ -36,10 +36,10 @@ export const MIXED: Roles = {
     escalation: { model: "claude-fable-5" },
     candidates: [{ adapter: "codex", model: "gpt-6.1-sol" }],
   },
-};
+} satisfies Roles;
 
-export const MACHINES: Record<string, Roles> = {
+export const MACHINES = {
   "anthropic-only": ANTHROPIC_ONLY,
   "openai-only": OPENAI_ONLY,
   mixed: MIXED,
-};
+} satisfies Record<string, Roles>;

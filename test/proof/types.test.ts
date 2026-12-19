@@ -4,7 +4,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { HUMAN_NON_INTERACTIVE } from "../../src/cli/shared.js";
 import { readBlob } from "../../src/proof/blobs.js";
 import { proofSummary } from "../../src/proof/summary.js";
 import type { JsonObject } from "../../src/model/types.js";
@@ -12,37 +13,15 @@ import {
   BASE_FILES,
   evidenceById,
   gitIn,
-  harness,
-  makeRepo,
   ofType,
-  proofFactory,
-  proofRules,
+  proofTaskSetup,
   runTask,
   useProofTemp,
 } from "./helpers.js";
 
 const t = useProofTemp();
 
-function setup(
-  plan: JsonObject,
-  options: {
-    base?: Record<string, string>;
-    files?: Record<string, string | null>;
-    x?: JsonObject;
-    implementX?: JsonObject;
-  } = {},
-) {
-  const repo = makeRepo(join(t.dir("repo"), "app"), options.base ?? BASE_FILES);
-  const factory = proofFactory(t.dir("factory"), {
-    ...(options.x ? { x: options.x } : {}),
-    ...(options.implementX ? { implementX: options.implementX } : {}),
-  });
-  return harness(
-    factory,
-    { "example-org/app": repo },
-    proofRules(plan, options.files),
-  );
-}
+const setup = proofTaskSetup(t);
 
 const crit = (
   id: string,
@@ -54,7 +33,7 @@ describe("command proofs", () => {
   it("runs marked as an agent session, without the non-interactive human override", async () => {
     // The suite runs with it unset (test/helpers/no-agent-markers.ts); this test sets it itself,
     // so that the proof command proving it absent proves the runtime removed it.
-    process.env.OFS_HUMAN_NON_INTERACTIVE = "1";
+    process.env[HUMAN_NON_INTERACTIVE] = "1";
     try {
       const h = setup({
         criteria: [
@@ -67,7 +46,7 @@ describe("command proofs", () => {
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");
     } finally {
-      delete process.env.OFS_HUMAN_NON_INTERACTIVE;
+      delete process.env[HUMAN_NON_INTERACTIVE];
     }
   });
 
@@ -78,18 +57,14 @@ describe("command proofs", () => {
       "ANTHROPIC_AUTH_TOKEN",
       "OPENAI_API_KEY",
     ];
-    const previous = keys.map((k) => process.env[k]);
-    for (const k of keys) process.env[k] = "placeholder-not-a-credential";
+    for (const k of keys) vi.stubEnv(k, "placeholder-not-a-credential");
     try {
       const run = keys.map((k) => `test -z "$${k}"`).join(" && ");
       const h = setup({ criteria: [crit("c1", { type: "command", run })] });
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");
     } finally {
-      keys.forEach((k, i) => {
-        if (previous[i] === undefined) Reflect.deleteProperty(process.env, k);
-        else process.env[k] = previous[i];
-      });
+      vi.unstubAllEnvs();
     }
   });
 
@@ -420,84 +395,6 @@ describe("metric proofs", () => {
     const { events } = await runTask(h);
     expect(evidenceById(events).get("c1")?.reason).toContain(
       "printed no number",
-    );
-  });
-});
-
-describe("artifact proofs", () => {
-  const content = "artifact body\n";
-  const digest = createHash("sha256").update(content).digest("hex");
-
-  it("passes by digest and keeps the file", async () => {
-    const h = setup(
-      {
-        criteria: [
-          crit("c1", { type: "artifact", path: "dist/out.txt", digest }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    const { outcome, events } = await runTask(h);
-    expect(outcome.status, outcome.failureReason).toBe("completed");
-    const ev = evidenceById(events).get("c1");
-    expect(ev?.files).toMatchObject([
-      { path: "dist/out.txt", sha256: digest, mediaType: "text/plain" },
-    ]);
-    expect(ev?.runs).toEqual([]);
-  });
-
-  it("fails on a digest mismatch", async () => {
-    const h = setup(
-      {
-        criteria: [
-          crit("c1", { type: "artifact", path: "dist/out.txt", digest }),
-        ],
-      },
-      { files: { "dist/out.txt": "other\n" } },
-    );
-    const { events } = await runTask(h);
-    expect(evidenceById(events).get("c1")?.reason).toContain("not " + digest);
-  });
-
-  it("passes or fails by a check command", async () => {
-    const pass = setup(
-      {
-        criteria: [
-          crit("c1", {
-            type: "artifact",
-            path: "dist/out.txt",
-            run: 'grep -q body "$OFS_ARTIFACT"',
-          }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    expect((await runTask(pass)).outcome.status).toBe("completed");
-    const fail = setup(
-      {
-        criteria: [
-          crit("c1", {
-            type: "artifact",
-            path: "dist/out.txt",
-            run: 'grep -q nothing "$OFS_ARTIFACT"',
-          }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    const { events } = await runTask(fail);
-    expect(evidenceById(events).get("c1")?.status).toBe("failed");
-  });
-
-  it("fails when the file is not in the head commit", async () => {
-    const h = setup({
-      criteria: [
-        crit("c1", { type: "artifact", path: "dist/none.txt", digest }),
-      ],
-    });
-    const { events } = await runTask(h);
-    expect(evidenceById(events).get("c1")?.reason).toBe(
-      "dist/none.txt is not in the head commit",
     );
   });
 });

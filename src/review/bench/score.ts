@@ -20,18 +20,21 @@ export type ReviewOutcome =
   /** No valid review result (after the one retry). Counts as not caught, or as a false alarm on a clean case. */
   | "error";
 
+function normalizePath(p: string): string {
+  return p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
+}
+
 /** A path as a reviewer may write it: `./x`, `b/x`, `a/x`, or with a workspace prefix ending in the path. */
 export function sameFile(found: string, expected: string): boolean {
-  const norm = (p: string) => p.trim().replace(/\\/g, "/").replace(/^\.\//, "");
-  const f = norm(found);
-  const e = norm(expected);
+  const f = normalizePath(found);
+  const e = normalizePath(expected);
   if (f === e) return true;
   if (/^[ab]\/./.test(f) && f.slice(2) === e) return true;
   // An absolute or longer path that ends in the expected one at a path boundary.
   return f.endsWith(`/${e}`);
 }
 
-export function isCatch(
+function isCatch(
   result: ReviewResult,
   bug: NonNullable<BenchCase["bug"]>,
   tolerance: number,

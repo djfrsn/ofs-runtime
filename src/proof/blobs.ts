@@ -14,33 +14,39 @@ import { extname, join } from "node:path";
 import { sha256 } from "./plan.js";
 
 /** Files over this size are hashed but not stored. */
-export const MAX_STORED_BYTES = 50 * 1024 * 1024;
+const MAX_STORED_BYTES = 50 * 1024 * 1024;
 
-const MEDIA_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".gif": "image/gif",
-  ".webp": "image/webp",
-  ".svg": "image/svg+xml",
-  ".mp4": "video/mp4",
-  ".webm": "video/webm",
-  ".mov": "video/quicktime",
-  ".txt": "text/plain",
-  ".json": "application/json",
-  ".html": "text/html",
-};
+const MEDIA_TYPES = new Map([
+  [".png", "image/png"],
+  [".jpg", "image/jpeg"],
+  [".jpeg", "image/jpeg"],
+  [".gif", "image/gif"],
+  [".webp", "image/webp"],
+  [".svg", "image/svg+xml"],
+  [".mp4", "video/mp4"],
+  [".webm", "video/webm"],
+  [".mov", "video/quicktime"],
+  [".txt", "text/plain"],
+  [".json", "application/json"],
+  [".html", "text/html"],
+]);
 
 /** Media type from a file name's extension (a fixed list); `application/octet-stream` otherwise. */
 export function mediaType(path: string): string {
-  return MEDIA_TYPES[extname(path).toLowerCase()] ?? "application/octet-stream";
+  return (
+    MEDIA_TYPES.get(extname(path).toLowerCase()) ?? "application/octet-stream"
+  );
+}
+
+/** A file's digest and size, and its blob reference (null when it was too large to store). */
+interface StoredFile {
+  sha256: string;
+  size: number;
+  blob: string | null;
 }
 
 /** Hashes a file and stores it as a blob when it is at most `MAX_STORED_BYTES`. */
-export function storeFile(
-  factoryDir: string,
-  file: string,
-): { sha256: string; size: number; blob: string | null } {
+export function storeFile(factoryDir: string, file: string): StoredFile {
   const size = statSync(file).size;
   const bytes = readFileSync(file);
   const digest = sha256(bytes);
@@ -61,7 +67,7 @@ export function readBlob(
   factoryDir: string,
   ref: string | null | undefined,
 ): Buffer | undefined {
-  if (typeof ref !== "string" || !/^blobs\/[0-9a-f]{64}$/.test(ref))
+  if (ref === null || ref === undefined || !/^blobs\/[0-9a-f]{64}$/.test(ref))
     return undefined;
   try {
     return readFileSync(join(factoryDir, ref));

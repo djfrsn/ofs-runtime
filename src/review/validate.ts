@@ -51,7 +51,7 @@ function checkWorker(worker: EffectiveWorker): Diagnostic[] {
       ),
     );
   }
-  const nested = isObject(x) ? x.role : undefined;
+  const nested = isObject(x) ? x["role"] : undefined;
   if (
     typeof direct === "string" &&
     typeof nested === "string" &&
@@ -89,7 +89,7 @@ function checkStages(
         );
       }
       const x = stage.ext["x-ofs"];
-      if (isObject(x) && x.outputSchema !== undefined) {
+      if (isObject(x) && x["outputSchema"] !== undefined) {
         out.push(
           diag(
             "x-ofs/invalid-review",
@@ -100,13 +100,13 @@ function checkStages(
       }
       if (
         isObject(review) &&
-        typeof review.author === "string" &&
-        !(review.author in factory.workers)
+        typeof review["author"] === "string" &&
+        !(review["author"] in factory.workers)
       ) {
         out.push(
           diag(
             "x-ofs/invalid-review",
-            `x-ofs.review.author ${JSON.stringify(review.author)} is not a worker of the factory`,
+            `x-ofs.review.author ${JSON.stringify(review["author"])} is not a worker of the factory`,
             { file: F, pointer: pointer(reviewAt, "author") },
           ),
         );
@@ -133,7 +133,7 @@ function checkStages(
  * run on, because a factory meant to run on any provider must give every worker a role.
  */
 function checkPartialRoles(factory: EffectiveFactory): Diagnostic[] {
-  const workers = Object.values(factory.workers).sort((a, b) =>
+  const workers = Object.values(factory.workers).toSorted((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
   const withRole = workers.filter((w) => workerRole(w) !== undefined);

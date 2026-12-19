@@ -66,20 +66,14 @@
     "src/proof/checkout.ts": {
       "type assertion": 2
     },
-    "src/proof/hooks.ts": {
-      "type assertion": 1
-    },
     "src/proof/plan.ts": {
-      "type assertion": 16
-    },
-    "src/proof/settings.ts": {
       "type assertion": 2
     },
-    "src/proof/sheet.ts": {
-      "type assertion": 4
+    "src/proof/settings.ts": {
+      "type assertion": 1
     },
     "src/proof/summary.ts": {
-      "type assertion": 13
+      "type assertion": 5
     },
     "src/registry/config.ts": {
       "type assertion": 2
@@ -91,21 +85,9 @@
       "type assertion": 4
     },
     "src/review/bench/run.ts": {
-      "type assertion": 4
+      "type assertion": 1
     },
     "src/review/diff.ts": {
-      "type assertion": 1
-    },
-    "src/review/evidence.ts": {
-      "type assertion": 1
-    },
-    "src/review/glob.ts": {
-      "type assertion": 1
-    },
-    "src/review/policy.ts": {
-      "type assertion": 2
-    },
-    "src/review/risk.ts": {
       "type assertion": 1
     }
   },
@@ -307,61 +289,28 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
-    "src/proof/blobs.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 1
-    },
     "src/proof/checkout.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/proof/collect.ts": {
       "anti-slop(no-runtime-typeof)": 3,
-      "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
-      "eslint(max-params)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/proof/hooks.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/proof/open.ts": {
-      "anti-slop(no-known-value-widening)": 3
+      "eslint(max-params)": 1
     },
     "src/proof/plan.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 16,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/proof/settings.ts": {
       "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/proof/sheet.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-reverse)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/proof/summary.ts": {
-      "anti-slop(no-chained-type-assertions)": 6,
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 13,
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 5
     },
     "src/proof/validate.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
@@ -391,53 +340,29 @@
       "typescript(no-non-null-assertion)": 1
     },
     "src/review/bench/run.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/review/bench/score.ts": {
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "src/review/evidence.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/review/glob.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/review/policy.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/review/prompt.ts": {
       "unicorn(no-thenable)": 1
     },
     "src/review/risk.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/roles.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/review/select.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(no-shadow)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/settings.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
     "src/review/validate.ts": {
       "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-shape-in-symbol-names)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-shape-in-symbol-names)": 3
     },
     "src/runtime/human.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4,
@@ -474,43 +399,6 @@
     },
     "src/numbers/measure.ts": {
       "TS4111": 19
-    },
-    "src/proof/collect.ts": {
-      "TS1294": 3,
-      "TS4111": 5
-    },
-    "src/proof/open.ts": {
-      "TS4111": 1
-    },
-    "src/proof/plan.ts": {
-      "TS4111": 9
-    },
-    "src/proof/settings.ts": {
-      "TS4111": 22
-    },
-    "src/proof/sheet.ts": {
-      "TS4111": 28
-    },
-    "src/proof/summary.ts": {
-      "TS4111": 10
-    },
-    "src/proof/validate.ts": {
-      "TS4111": 14
-    },
-    "src/review/evidence.ts": {
-      "TS4111": 8
-    },
-    "src/review/risk.ts": {
-      "TS4111": 14
-    },
-    "src/review/roles.ts": {
-      "TS4111": 3
-    },
-    "src/review/settings.ts": {
-      "TS4111": 6
-    },
-    "src/review/validate.ts": {
-      "TS4111": 5
     }
   },
   "unused": {
@@ -552,65 +440,6 @@
     },
     "src/numbers/visits.ts": {
       "exported type": 2
-    },
-    "src/proof/blobs.ts": {
-      "export": 1
-    },
-    "src/proof/checkout.ts": {
-      "export": 1
-    },
-    "src/proof/collect.ts": {
-      "export": 3
-    },
-    "src/proof/hooks.ts": {
-      "export": 1
-    },
-    "src/proof/open.ts": {
-      "export": 1
-    },
-    "src/proof/plan.ts": {
-      "export": 5
-    },
-    "src/proof/settings.ts": {
-      "export": 1
-    },
-    "src/proof/sheet.ts": {
-      "export": 2
-    },
-    "src/proof/summary.ts": {
-      "exported type": 1
-    },
-    "src/proof/types.ts": {
-      "export": 1,
-      "exported type": 7
-    },
-    "src/review/bench/run.ts": {
-      "exported type": 2
-    },
-    "src/review/bench/score.ts": {
-      "export": 1
-    },
-    "src/review/diff.ts": {
-      "exported type": 1
-    },
-    "src/review/evidence.ts": {
-      "exported type": 3
-    },
-    "src/review/glob.ts": {
-      "export": 1
-    },
-    "src/review/policy.ts": {
-      "export": 4
-    },
-    "src/review/prompt.ts": {
-      "exported type": 1
-    },
-    "src/review/risk.ts": {
-      "export": 4,
-      "exported type": 1
-    },
-    "src/review/roles.ts": {
-      "export": 2
     }
   }
 }

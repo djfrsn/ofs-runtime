@@ -49,6 +49,32 @@ const check = (stage: string, name: string, passed: boolean): LooseEvent => ({
   },
 });
 
+const evidence = (
+  criterion: string,
+  type: string,
+  status: string,
+  reason: string,
+  attempt: number,
+): LooseEvent => ({
+  type: "proof.evidence.collected",
+  stage: "implement",
+  payload: {
+    visit: 1,
+    attempt,
+    planDigest: "d1",
+    criterion,
+    text: "",
+    type,
+    status,
+    reason,
+    repository: null,
+    baseCommit: null,
+    headCommit: null,
+    runs: [],
+    files: [],
+  },
+});
+
 describe("criteria and evidence", () => {
   it("without proof events: the request is the criterion and the runtime collected no proof evidence", () => {
     const ctx = readReviewContext(
@@ -109,31 +135,6 @@ describe("criteria and evidence", () => {
         commands: ["node --test"],
       },
     };
-    const evidence = (
-      criterion: string,
-      type: string,
-      status: string,
-      reason: string,
-      attempt: number,
-    ): LooseEvent => ({
-      type: "proof.evidence.collected",
-      stage: "implement",
-      payload: {
-        visit: 1,
-        attempt,
-        planDigest: "d1",
-        criterion,
-        text: "",
-        type,
-        status,
-        reason,
-        repository: null,
-        baseCommit: null,
-        headCommit: null,
-        runs: [],
-        files: [],
-      },
-    });
     const collected = [
       evidence("c1", "test", "failed", "first run", 1),
       evidence("c1", "test", "passed", "fails on base, passes on head", 2),
@@ -216,7 +217,7 @@ describe("criteria and evidence", () => {
       "## Your result",
       "PROTOCOL",
     ];
-    expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b));
+    expect(order.map(at)).toEqual(order.map(at).toSorted((a, b) => a - b));
     expect(order.every((s) => at(s) >= 0)).toBe(true);
   });
 });

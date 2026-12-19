@@ -28,6 +28,15 @@ export interface ReviewFactorySpec {
   foremanRole?: string | null;
 }
 
+/** The `x-role` frontmatter line of a worker: the given role, else the fallback; none for null. */
+function roleLine(
+  r: string | null | undefined,
+  fallback: string | null,
+): string {
+  const value = r === undefined ? fallback : r;
+  return value === null ? "" : `x-role: ${value}\n`;
+}
+
 export function writeReviewFactory(
   dir: string,
   spec: ReviewFactorySpec = {},
@@ -65,21 +74,17 @@ export function writeReviewFactory(
     },
   };
   write("factory.yaml", stringify(factory));
-  const role = (r: string | null | undefined, fallback: string | null) => {
-    const value = r === undefined ? fallback : r;
-    return value === null ? "" : `x-role: ${value}\n`;
-  };
   write(
     "workers/foreman/worker.md",
-    `---\nworkerRole: foreman\n${role(spec.foremanRole, null)}---\nYou run the factory.\n`,
+    `---\nworkerRole: foreman\n${roleLine(spec.foremanRole, null)}---\nYou run the factory.\n`,
   );
   write(
     "workers/implementer/worker.md",
-    `---\ndescription: Implements.\n${role(spec.implementerRole, "worker")}---\nYou implement changes.\n`,
+    `---\ndescription: Implements.\n${roleLine(spec.implementerRole, "worker")}---\nYou implement changes.\n`,
   );
   write(
     "workers/reviewer/worker.md",
-    `---\ndescription: Reviews.\n${role(spec.reviewerRole, "reviewer")}---\nYou review changes.\n`,
+    `---\ndescription: Reviews.\n${roleLine(spec.reviewerRole, "reviewer")}---\nYou review changes.\n`,
   );
   return dir;
 }

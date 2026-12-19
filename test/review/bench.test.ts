@@ -102,17 +102,21 @@ describe("the benchmark cases", () => {
   });
 });
 
+const block = (v: unknown) =>
+  `ok\n\`\`\`ofs-result\n${JSON.stringify(v)}\n\`\`\``;
+
+const finding = (file: string, line: number) => ({
+  file,
+  line,
+  severity: "high" as const,
+  description: "x",
+});
+
 describe("scoring", () => {
   const planted = suite.cases.find(
     (c) => c.id === "paginate-offset",
   ) as BenchCase;
   const clean = suite.cases.find((c) => c.id === "clean-clamp") as BenchCase;
-  const finding = (file: string, line: number) => ({
-    file,
-    line,
-    severity: "high" as const,
-    description: "x",
-  });
 
   it("a catch needs changes_requested and a finding at the file, within the tolerance of the range", () => {
     expect(
@@ -202,8 +206,6 @@ describe("scoring", () => {
   });
 
   it("reads a review reply against the review schema", () => {
-    const block = (v: unknown) =>
-      `ok\n\`\`\`ofs-result\n${JSON.stringify(v)}\n\`\`\``;
     expect(
       readReviewReply(
         block({
@@ -229,79 +231,79 @@ describe("scoring", () => {
   });
 });
 
+const caseOf = (t: TurnRequest) =>
+  suite.cases.find((c) => t.prompt.includes(`case \`${c.id}\``))?.id;
+const done = (
+  outputs: unknown,
+  usage = { inputTokens: 100, outputTokens: 10, costUsd: 0.001 },
+): FakeReply => ({ result: { status: "done", outputs } as never, usage });
+const f = (file: string, line: number) => ({
+  file,
+  line,
+  severity: "high",
+  description: "planted?",
+});
+
+/** Catches paginate, misses escape-order, the wrong file on retry-swallow, a false alarm on clean-clamp; a bad first answer on clean-slugify. */
+function script(turn: TurnRequest): FakeReply {
+  switch (caseOf(turn)) {
+    case "paginate-offset":
+      return done({
+        verdict: "changes_requested",
+        findings: [f("src/list.mjs", 18)],
+      });
+    case "escape-order":
+      return done({ verdict: "approved", findings: [] });
+    case "retry-swallow":
+      return done({
+        verdict: "changes_requested",
+        findings: [f("src/other.mjs", 23)],
+      });
+    case "clean-clamp":
+      return done({
+        verdict: "changes_requested",
+        findings: [f("src/math.mjs", 10)],
+      });
+    case "clean-slugify":
+      return done({ verdict: "approved", findings: [] });
+    default:
+      // The re-ask after an invalid answer does not repeat the case title.
+      return done({ verdict: "approved", findings: [] });
+  }
+}
+
+async function run(
+  args: string[],
+  agents: FakeAgent[],
+  scriptFor: (t: TurnRequest) => FakeReply = script,
+) {
+  let out = "";
+  let err = "";
+  let code = 0;
+  const program = new Command("ofs").exitOverride();
+  const ctx = {
+    io: {
+      stdout: (t: string) => void (out += t),
+      stderr: (t: string) => void (err += t),
+    },
+    setExitCode: (c: number) => void (code = c),
+    options: {},
+  };
+  createBenchCommand().register(program, ctx);
+  const { adapters } = resolveAdapters(undefined);
+  createBenchReviewersCommand({
+    adapters: () => adapters,
+    driverFor: () => {
+      const agent = new FakeAgent(scriptFor);
+      agents.push(agent);
+      return agent;
+    },
+  }).register(program, ctx);
+  await program.parseAsync(["bench", "reviewers", ...args], { from: "user" });
+  return { code, out, err };
+}
+
 describe("ofs bench reviewers with the fake agent", () => {
-  const caseOf = (t: TurnRequest) =>
-    suite.cases.find((c) => t.prompt.includes(`case \`${c.id}\``))?.id;
-  const done = (
-    outputs: unknown,
-    usage = { inputTokens: 100, outputTokens: 10, costUsd: 0.001 },
-  ): FakeReply => ({ result: { status: "done", outputs } as never, usage });
-  const f = (file: string, line: number) => ({
-    file,
-    line,
-    severity: "high",
-    description: "planted?",
-  });
-
-  /** Catches paginate, misses escape-order, the wrong file on retry-swallow, a false alarm on clean-clamp; a bad first answer on clean-slugify. */
-  function script(turn: TurnRequest): FakeReply {
-    switch (caseOf(turn)) {
-      case "paginate-offset":
-        return done({
-          verdict: "changes_requested",
-          findings: [f("src/list.mjs", 18)],
-        });
-      case "escape-order":
-        return done({ verdict: "approved", findings: [] });
-      case "retry-swallow":
-        return done({
-          verdict: "changes_requested",
-          findings: [f("src/other.mjs", 23)],
-        });
-      case "clean-clamp":
-        return done({
-          verdict: "changes_requested",
-          findings: [f("src/math.mjs", 10)],
-        });
-      case "clean-slugify":
-        return done({ verdict: "approved", findings: [] });
-      default:
-        // The re-ask after an invalid answer does not repeat the case title.
-        return done({ verdict: "approved", findings: [] });
-    }
-  }
-
-  async function run(
-    args: string[],
-    agents: FakeAgent[],
-    scriptFor: (t: TurnRequest) => FakeReply = script,
-  ) {
-    let out = "";
-    let err = "";
-    let code = 0;
-    const program = new Command("ofs").exitOverride();
-    const ctx = {
-      io: {
-        stdout: (t: string) => void (out += t),
-        stderr: (t: string) => void (err += t),
-      },
-      setExitCode: (c: number) => void (code = c),
-      options: {},
-    };
-    createBenchCommand().register(program, ctx);
-    const { adapters } = resolveAdapters(undefined);
-    createBenchReviewersCommand({
-      adapters: () => adapters,
-      driverFor: () => {
-        const agent = new FakeAgent(scriptFor);
-        agents.push(agent);
-        return agent;
-      },
-    }).register(program, ctx);
-    await program.parseAsync(["bench", "reviewers", ...args], { from: "user" });
-    return { code, out, err };
-  }
-
   it("counts catches, misses, wrong locations and false alarms per configuration, with time, tokens and cost", async () => {
     const agents: FakeAgent[] = [];
     const outFile = join(root, "report.md");
