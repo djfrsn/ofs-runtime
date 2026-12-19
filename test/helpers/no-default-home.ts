@@ -3,7 +3,7 @@
  * real record and tests never touch it: each test file gets a throwaway home directory, so a test
  * that forgets to set `OFS_HOME` lands there, and then fails here.
  */
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect } from "vitest";
@@ -29,6 +29,10 @@ if (!process.env["PLAYWRIGHT_BROWSERS_PATH"]) {
 const fakeHome = mkdtempSync(join(tmpdir(), "ofs-test-userhome-"));
 process.env["HOME"] = fakeHome;
 process.env["USERPROFILE"] = fakeHome;
+// The fake home hides the person's git configuration, but not the machine's: Git for Windows
+// sets core.autocrlf=true there, and checkouts would then hold CRLF where the tests wrote LF.
+// The tests keep line endings as committed on every machine.
+writeFileSync(join(fakeHome, ".gitconfig"), "[core]\n\tautocrlf = false\n");
 
 afterAll(() => {
   const used = existsSync(join(fakeHome, ".ofs"));
