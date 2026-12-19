@@ -362,10 +362,10 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.2.9.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.2.8.
-- **O15. The GitHub identities a factory acts as** (see 0.2.5): which identity posts reviews and
-  which opens pull requests, and the App or account behind each, which only the owner or the
-  team can create. The shape of the setting is proposed in 0.2.5 and not confirmed. Needed for a
-  factory that posts its reviews; nothing before 0.2.5 waits for it.
+- **O15. The GitHub identities a factory acts as** (see 0.2.5). Decided for this repository:
+  the owner's account opens the pull requests and a GitHub App on the owner's account posts the
+  reviews. Open: the shape of the setting, proposed in 0.2.5. To do, by the owner only: create
+  the App and its key. Needed for the first real run of 0.2.5, not before.
 
 ### The patches
 
@@ -527,9 +527,12 @@ items are pulled into the patch; the rest stays in 0.3.
     prints a token, or a GitHub App (app id, installation id, path of the key file), for which
     the runtime makes a short-lived installation token. The token goes to that one command as
     its `GH_TOKEN` and is never logged, stored, or given to an agent or to another command.
-    - The "command that prints a token" source comes first: the runtime hands a value through
-      and reads no key. Reading an App's private key would be the first time the runtime handles
-      a credential itself, so that source is a step of its own, after the first works.
+    - The "command that prints a token" source is built first: the runtime hands a value through
+      and reads no key. The App source follows in the same patch, since the first factory to
+      post reviews uses an App. It is the first time the runtime reads a credential itself: the
+      key is read only to sign the request for an installation token, the token is asked for
+      with the least permissions the step needs and for one repository, and neither the key nor
+      the token is logged, stored or passed to anything but the one command.
     - GitHub refuses "request changes" and "approve" from the identity that opened the pull
       request. A factory that opens a pull request and reviews it therefore needs two
       identities; with one, its review is posted as a comment review whose first line says so. A
@@ -537,11 +540,12 @@ items are pulled into the patch; the rest stays in 0.3.
     - `ofs doctor` names each identity a registered factory uses and whether its source answers,
       without printing a token.
   - This repository's own factory is the first to use it (the owner's direction). Its tasks end
-    on a branch today, so it first has to deliver a pull request (0.2.4); then it posts each
-    review on that pull request under the owner's account. With that one account the reviews are
-    comment reviews, since the same account opens the pull requests. A GitHub App on the owner's
-    account would let them request changes; it is suggested and not decided, and only the owner
-    can create it.
+    on a branch today, so it first has to deliver a pull request (0.2.4). Then the owner's
+    account opens the pull requests and a GitHub App posts the reviews, so "request changes" and
+    "approve" work. The owner creates the App on their own account and installs it on this
+    repository and on the scratch repository: pull requests read and write, contents read, no
+    webhook; the key file stays outside every repository, and the machine config holds the App's
+    id, the installation's id and the path of the key file.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
