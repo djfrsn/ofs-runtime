@@ -21,6 +21,7 @@ import {
   serve,
   type Fixture,
   type Running,
+  FIXTURE_HOOK_MS,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -62,7 +63,7 @@ beforeAll(async () => {
   other = idOf(fixture.manifest.tasks, "waiting");
   attachMarkdown(task, "notes.md", "# Open questions\n\nNone yet.\n");
   running = await serve(fixture);
-}, 120_000);
+}, FIXTURE_HOOK_MS);
 
 afterAll(async () => {
   await running?.close();

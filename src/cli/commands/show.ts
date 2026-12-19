@@ -28,12 +28,24 @@ function documentLines(documents: TaskDetail["documents"]): string {
   return `  documents:\n${lines.join("")}`;
 }
 
-/** The pull request the runtime delivered, or nothing when it delivered none (docs/delivery.md). */
+/**
+ * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
+ * none. The task a task is on top of is its own line, whether it has delivered yet or not
+ * (docs/delivery.md).
+ */
 function deliveryLine(t: TaskDetail): string {
+  const onto =
+    t.onto === undefined
+      ? ""
+      : `  on top of: task ${t.onto.task} (branch ${t.onto.branch})\n`;
   const d = t.delivery;
-  if (d === undefined) return "";
+  if (d === undefined) return onto;
   const draft = d.draft ? "draft" : "ready";
-  return `  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n`;
+  const stack =
+    t.stack === undefined
+      ? "  stack: none\n"
+      : `  stack: ${t.stack.urls.length} pull requests, bottom to top${t.stack.stack === undefined ? "" : ` (${t.stack.stack})`}\n${t.stack.urls.map((url) => `    ${url}\n`).join("")}`;
+  return `${onto}  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n${stack}`;
 }
 
 export const showCommand: CliCommand = {

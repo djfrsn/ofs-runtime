@@ -62,6 +62,8 @@ import {
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
 import { deliverPrompt } from "../deliver/prompt.js";
+import { taskOnto } from "../deliver/state.js";
+import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByOutput } from "./edge-output.js";
 import {
@@ -121,6 +123,7 @@ import {
   headCommit,
   type PreparedWorkspace,
   type WorkspaceProvider,
+  type WorkspaceRequest,
 } from "./workspace.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
@@ -454,6 +457,11 @@ export class Executor {
       risk?: RiskTier;
       /** The ticket key of the task; checked against the pattern before this is called. */
       ticket?: string;
+      /**
+       * The task this one starts on top of, with that task's branch: checked and resolved from
+       * the parent's own log before this is called (docs/delivery.md).
+       */
+      onto?: TaskOnto;
       documents?: readonly DocumentCandidate[];
     } = {},
   ): TaskRecord {
@@ -493,6 +501,7 @@ export class Executor {
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
+      if (options.onto !== undefined) created.onto = options.onto;
       this.store.append(
         taskId,
         [
@@ -599,12 +608,16 @@ export class Executor {
     signal: AbortSignal,
     at: { during: string },
   ): Promise<void> {
-    const workspace = await prepareWorkspace(this.store, this.workspaces, {
+    const ask: WorkspaceRequest = {
       paths: this.store.paths,
       repositories: this.factory.repositories,
       taskId,
       request: this.taskRecord(taskId).request,
-    });
+    };
+    // A task started on top of another one is prepared from that task's branch (docs/delivery.md).
+    const onto = taskOnto(this.store.eventsOf(taskId, ["task.created"]));
+    if (onto !== undefined) ask.onto = onto;
+    const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
     for (;;) {
       const task = this.taskRecord(taskId);
       if (TERMINAL_STATUSES.includes(task.status)) return;
@@ -2483,6 +2496,8 @@ export class Executor {
         pending: at.pending,
         tracker: factoryTracker(this.factory),
         commands: this.commands,
+        // The log of a parent task, for the stack of a task started on top of another one.
+        logOf: (taskId) => this.store.events(taskId),
         // On its own, before anything is pushed: a start with no end says the runtime died
         // mid-delivery, and the next process delivers again (docs/delivery.md).
         start: (payload) =>

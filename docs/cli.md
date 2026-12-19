@@ -108,7 +108,10 @@ A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<facto
 whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
 remote a delivery would push to (`origin`, else the checkout's only remote — the rule the delivery
 itself uses), with the `gh auth login` command when it is not
-([`delivery.md`](delivery.md)). No credential is read or printed.
+([`delivery.md`](delivery.md)). No credential is read or printed. A factory whose log holds a task
+started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
+extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
+command when it is not ([`delivery.md`](delivery.md#the-stack)).
 A factory's own diagnostics are printed under it, one line each: the warnings of a factory that
 is fine, and the errors **and** warnings of one that cannot run here. Among them `roles/partial`,
 which names the workers that run on the factory's own adapter and model instead of a role
@@ -174,7 +177,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--ticket K] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -192,6 +195,18 @@ the runtime opens carries one line with it, as a link when the factory names its
 (`x-ofs.tracker`) and as text when it does not ([`delivery.md`](delivery.md#the-description)). A
 key is letters, digits, `-`, `_` and `#`, at most 64 characters; anything else is a usage error
 (exit 2) before the task is created.
+
+**`--onto <task>`** starts the task **on top of** another task of the same factory, named by task
+id: its workspace is prepared from that task's branch instead of the default branch, that branch's
+tip is its base, and its pull request is opened against that branch and put into a stack with its
+parents' ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not
+exist, one of another factory, one with no single git worktree, one that failed or was cancelled,
+and `--onto` together with `--stage` are usage errors (exit 2) before the task is created, each
+with its own message.
+
+```console
+$ ofs run "Add the gift message to the order form" --onto t-k3m9qa
+```
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
 given more than once ([`execution.md`](execution.md#documents-of-a-task)). The task page of the
@@ -325,7 +340,9 @@ branch, the worktree path, the base and head commits and a
 checkout; the **pull request** the runtime delivered, when it delivered one
 (`pull request: <url> (#<number>, <head> into <base>, draft|ready, opened|updated at <time>)`;
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
-the control room's API — see [`delivery.md`](delivery.md)); then open gates, the **documents**
+the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**
+(`on top of: task <id> (branch <branch>)`, field `onto`) and the **stack** its pull request is in,
+the URLs bottom to top or `stack: none` (field `stack`); then open gates, the **documents**
 attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
 and the cost the agents reported.
 

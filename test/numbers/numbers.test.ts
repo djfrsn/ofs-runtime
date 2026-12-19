@@ -19,7 +19,7 @@ import {
 } from "../../src/numbers/index.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
-import { makeFixture, type Fixture } from "../ui/helpers.js";
+import { FIXTURE_HOOK_MS, makeFixture, type Fixture } from "../ui/helpers.js";
 
 const ev = (
   type: string,
@@ -246,7 +246,7 @@ describe("numbers: exact values on the fixture home", () => {
   beforeAll(async () => {
     fixture = await makeFixture();
     home = new ReadHome({ env: fixture.env, now: () => FIXTURE_NOW });
-  }, 60_000);
+  }, FIXTURE_HOOK_MS);
   afterAll(() => {
     home?.close();
     fixture?.cleanup();

@@ -1,5 +1,6 @@
 import type { Json, TurnKind } from "../model/types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
+import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
@@ -50,12 +51,14 @@ export type TaskStatusValue =
 /**
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
  * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
- * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`.
+ * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`,
+ * and the stack of a delivery in `StackPayloadMap`.
  */
 type ModulePayloads = HoldPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
-  DeliverPayloadMap;
+  DeliverPayloadMap &
+  StackPayloadMap;
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
@@ -65,6 +68,11 @@ export interface PayloadMap extends ModulePayloads {
     risk?: RiskTier;
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
+    /**
+     * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
+     * that task's branch as its own log records it: docs/delivery.md.
+     */
+    onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;
   };

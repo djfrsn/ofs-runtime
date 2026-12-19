@@ -15,6 +15,7 @@ import {
   type Fixture,
   type Running,
   idOf,
+  FIXTURE_HOOK_MS,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -25,7 +26,7 @@ beforeAll(async () => {
   fixture = await makeFixture();
   ui = await serve(fixture);
   port = ui.server.port;
-}, 60_000);
+}, FIXTURE_HOOK_MS);
 
 afterAll(async () => {
   await ui?.close();
@@ -230,50 +231,54 @@ describe("GET /api/numbers", () => {
 });
 
 describe("a factory whose state cannot be read", () => {
-  it("is still offered as a scope, and says why it has no numbers", async () => {
-    // Its own fixture: the store is made unreadable, so the shared one stays as it is.
-    const own = await makeFixture();
-    const docsDb = join(
-      own.manifest.home,
-      "factories",
-      own.manifest.factories.docs.id,
-      "state.db",
-    );
-    const writer = new DatabaseSync(docsDb);
-    writer.exec("UPDATE schema_version SET version = 99");
-    writer.close();
-    const server = await serve(own);
-    try {
-      const all = await json<NumbersResponse>(
-        server.server.port,
-        "/api/numbers?range=all",
+  it(
+    "is still offered as a scope, and says why it has no numbers",
+    async () => {
+      // Its own fixture: the store is made unreadable, so the shared one stays as it is.
+      const own = await makeFixture();
+      const docsDb = join(
+        own.manifest.home,
+        "factories",
+        own.manifest.factories.docs.id,
+        "state.db",
       );
-      // Every registered factory is in the scope control, the unreadable one included.
-      expect(all.factories.map((f) => f.name)).toEqual([
-        "storefront",
-        "docs-site",
-        "release-train",
-      ]);
-      expect(all.unreadable).toBeUndefined();
-      // Its tasks are not counted in "all factories together": its log cannot be read at all.
-      expect(all.tasks).toBe(5);
-      const docs = await json<NumbersResponse>(
-        server.server.port,
-        `/api/numbers?range=all&factory=${own.manifest.factories.docs.id}`,
-      );
-      expect(docs.tasks).toBe(0);
-      expect(docs.unreadable?.kind).toBe("schema");
-      expect(docs.unreadable?.message).toMatch(/newer/);
-      // A factory registered but never run is not "unreadable": it simply has nothing yet.
-      const release = await json<NumbersResponse>(
-        server.server.port,
-        `/api/numbers?range=all&factory=${own.manifest.factories.release.id}`,
-      );
-      expect(release.unreadable).toBeUndefined();
-      expect(release.finishedEver).toBe(0);
-    } finally {
-      await server.close();
-      own.cleanup();
-    }
-  }, 60_000);
+      const writer = new DatabaseSync(docsDb);
+      writer.exec("UPDATE schema_version SET version = 99");
+      writer.close();
+      const server = await serve(own);
+      try {
+        const all = await json<NumbersResponse>(
+          server.server.port,
+          "/api/numbers?range=all",
+        );
+        // Every registered factory is in the scope control, the unreadable one included.
+        expect(all.factories.map((f) => f.name)).toEqual([
+          "storefront",
+          "docs-site",
+          "release-train",
+        ]);
+        expect(all.unreadable).toBeUndefined();
+        // Its tasks are not counted in "all factories together": its log cannot be read at all.
+        expect(all.tasks).toBe(5);
+        const docs = await json<NumbersResponse>(
+          server.server.port,
+          `/api/numbers?range=all&factory=${own.manifest.factories.docs.id}`,
+        );
+        expect(docs.tasks).toBe(0);
+        expect(docs.unreadable?.kind).toBe("schema");
+        expect(docs.unreadable?.message).toMatch(/newer/);
+        // A factory registered but never run is not "unreadable": it simply has nothing yet.
+        const release = await json<NumbersResponse>(
+          server.server.port,
+          `/api/numbers?range=all&factory=${own.manifest.factories.release.id}`,
+        );
+        expect(release.unreadable).toBeUndefined();
+        expect(release.finishedEver).toBe(0);
+      } finally {
+        await server.close();
+        own.cleanup();
+      }
+    },
+    FIXTURE_HOOK_MS,
+  );
 });

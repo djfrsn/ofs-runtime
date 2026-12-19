@@ -69,7 +69,7 @@ and a head and tail excerpt.
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
+| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
@@ -247,6 +247,13 @@ these events, so `rebuildTaskState` and `ofs verify` have nothing more to compar
 | `deliver.pushed` | `visit`, `attempt`, `repository`, `remote`, `host?`, `branch`, `commit` (what the remote now holds) | the task's branch, and only it, reached the remote |
 | `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft` | `gh` opened the pull request, or updated the one that was open |
 | `deliver.failed` | `visit`, `attempt`, `cause` (`gh-missing`, `not-signed-in`, `remote-moved`, `bad-key-functions`, … — the table in [delivery.md](delivery.md#when-it-cannot-be-done)), `reason` (one sentence for a person, with no credential) | the delivery could not be finished; the stage's attempt fails with `reason` |
+| `deliver.stack_linked` | `visit`, `attempt`, `onto` (the task this one is on top of), `urls` (the pull requests of the stack, bottom to top; the last one is this task's), `result` (`created` or `added`), `stack?` (the stack's own URL or number, when `gh stack link` printed one) | `gh stack link` made the stack, or added this pull request to the one that exists |
+| `deliver.stack_skipped` | `visit`, `attempt`, `onto`, `base` (the target branch it was opened against instead), `reason` (the parent has not been delivered, or its pull request is merged or closed) | the task is on top of another one and was delivered as an ordinary pull request |
+| `deliver.stack_failed` | `visit`, `attempt`, `cause` (`stack-extension-missing`, `stack-failed`), `reason`, `urls` (what the command was given, bottom to top) | the stack could not be made; the attempt fails and the pull request stays open |
+
+The stack events come **after** `deliver.pull_request` and only for a task started on top of
+another one ([delivery.md](delivery.md#a-task-on-top-of-another-task)). A task's pull request is in
+a stack when the last of the three in its log is `deliver.stack_linked`.
 
 `deliver.started` is written before the push for the same reason as `command.started`: a log that
 holds it with no end says the runtime died mid-delivery. Unlike a command stage, the delivery

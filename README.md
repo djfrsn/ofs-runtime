@@ -405,9 +405,11 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   runtime push the task's branch and open or update its pull request with `gh`
   ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or
   changes a pull request stay denied to agents, while reading one is allowed.
-  A factory that declares no delivery leaves its result as commits on a local branch. Not yet:
-  stacked pull requests, a force push (never in this version), reviews posted on a pull request,
-  any forge but GitHub, and a task whose change spans several repositories.
+  A factory that declares no delivery leaves its result as commits on a local branch. A task
+  started on top of another one (`ofs run --onto <task>`) is delivered against its parent's branch
+  and put into a GitHub stack with `gh stack link` (the `github/gh-stack` extension); that has not
+  been run against GitHub yet. Not yet: a force push (never in this version), reviews posted on a
+  pull request, any forge but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.

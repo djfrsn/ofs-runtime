@@ -3,8 +3,9 @@
  * there is one place that decides what a reader of a pull request sees (decision 251,
  * docs/delivery.md). The same form at creation and at every update.
  *
- * Summary; the ticket line, only when the task has a ticket; Approach, with Key functions; Test
- * plan; and, only when the factory asks for it, a last section Review. The summary, the approach
+ * Summary; the ticket line, only when the task has a ticket; the stacked-on line, only when the
+ * pull request is in a stack; Approach, with Key functions; Test plan; and, only when the factory
+ * asks for it, a last section Review. The summary, the approach
  * and the key functions' reasons are the delivering stage's own words, escaped (`escape.ts`).
  * Everything else — the boxes of the test plan, every link, the review — is the runtime's own,
  * from what it ran, read or checked itself.
@@ -33,6 +34,11 @@ export interface DeliveryDescription {
   repo?: string;
   /** The ticket line, built by `ticketLine`; absent when the task has no ticket. */
   ticket?: string;
+  /**
+   * The one line that says which pull request this one is stacked on, built from the log;
+   * absent when it is in no stack (docs/delivery.md).
+   */
+  stackedOn?: string;
   /** One line per check and per criterion, from the runtime's log. */
   testPlan: readonly PlanLine[];
   /** The review section's lines; absent when the factory did not ask for one. */
@@ -101,6 +107,7 @@ export function deliveryBody(description: DeliveryDescription): string {
       escapeForDescription(description.summary, DELIVER_SUMMARY_MAX),
     ],
     description.ticket === undefined ? [] : [description.ticket],
+    description.stackedOn === undefined ? [] : [description.stackedOn],
     approachSection(description),
     testPlanSection(description),
     description.review === undefined

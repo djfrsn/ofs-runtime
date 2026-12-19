@@ -57,8 +57,39 @@ describe("the review section", () => {
     ];
     expect(reviewSection(events, true)).toEqual([
       "Verdict: approved, after 2 review(s).",
+      "What the reviews before the last found (1):",
+      "- raised in review 1: high, greet.js:2: no test — fixed (review 2 did not list it again)",
       "What the last review found (1):",
       "- low, greet.js:3: a &lt;b&gt;nit&lt;/b&gt; octocat",
+    ]);
+  });
+
+  /**
+   * What was found and what was fixed, over three reviews: a finding the next review lists again
+   * is never called fixed, and one it drops is (decision 312).
+   */
+  it("says of each earlier finding whether the log shows it fixed", () => {
+    const stays = {
+      file: "greet.js",
+      line: 9,
+      severity: "low",
+      description: "a name of its own would read better",
+    };
+    const events = [
+      ...review(1, "changes_requested", [
+        { file: "greet.js", line: 2, severity: "high", description: "no test" },
+        stays,
+      ]),
+      ...review(2, "changes_requested", [stays]),
+      ...review(3, "approved", []),
+    ];
+    expect(reviewSection(events, true)).toEqual([
+      "Verdict: approved, after 3 review(s).",
+      "What the reviews before the last found (3):",
+      "- raised in review 1: high, greet.js:2: no test — fixed (review 2 did not list it again)",
+      "- raised in review 1: low, greet.js:9: a name of its own would read better — raised again in review 2",
+      "- raised in review 2: low, greet.js:9: a name of its own would read better — fixed (review 3 did not list it again)",
+      "The last review found nothing to report.",
     ]);
   });
 

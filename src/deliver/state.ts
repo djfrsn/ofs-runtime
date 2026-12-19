@@ -6,14 +6,21 @@
  * (decision 295), so nothing can say a task has a pull request that its events do not.
  */
 import type { OfsEvent } from "../exec/events.js";
+import type { TaskOnto, TaskStack } from "./stack-types.js";
 import type { TaskDelivery } from "./types.js";
 
 /** The event types this module reads. */
 export const DELIVER_LOG_TYPES = [
+  // The task a task is on top of is recorded with `task.created`, so one read of the log by type
+  // answers everything a reader shows about a delivery (docs/delivery.md).
+  "task.created",
   "deliver.started",
   "deliver.pushed",
   "deliver.pull_request",
   "deliver.failed",
+  "deliver.stack_linked",
+  "deliver.stack_skipped",
+  "deliver.stack_failed",
 ] as const;
 
 /**
@@ -25,6 +32,38 @@ export function taskTicket(events: readonly OfsEvent[]): string | undefined {
   for (const event of events)
     if (event.type === "task.created") return event.payload.ticket;
   return undefined;
+}
+
+/**
+ * The task this task was started on top of, from its `task.created`: the parent's task id and
+ * the branch the parent's own log records. Undefined for a task that stands on its own.
+ */
+export function taskOnto(events: readonly OfsEvent[]): TaskOnto | undefined {
+  for (const event of events)
+    if (event.type === "task.created") return event.payload.onto;
+  return undefined;
+}
+
+/**
+ * The stack this task's pull request is in, from the last stack event of its log: a
+ * `deliver.stack_linked` says it is in one, and a later `deliver.stack_skipped` or
+ * `deliver.stack_failed` says the newest delivery made none.
+ */
+export function taskStack(events: readonly OfsEvent[]): TaskStack | undefined {
+  let found: TaskStack | undefined;
+  for (const event of events) {
+    if (
+      event.type === "deliver.stack_skipped" ||
+      event.type === "deliver.stack_failed"
+    )
+      found = undefined;
+    else if (event.type === "deliver.stack_linked") {
+      const p = event.payload;
+      found = { urls: p.urls, result: p.result, at: event.time };
+      if (p.stack !== undefined) found.stack = p.stack;
+    }
+  }
+  return found;
 }
 
 /** The pull request the task delivered, from the last `deliver.pull_request` of its log. */

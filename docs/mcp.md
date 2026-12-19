@@ -64,8 +64,8 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
-| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft) when the runtime delivered one ([`delivery.md`](delivery.md)). |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
 | `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |
@@ -87,6 +87,13 @@ description of the pull request the runtime opens carries one line with it, as a
 factory names its tracker ([`delivery.md`](delivery.md#the-description)). A key is letters,
 digits, `-`, `_` and `#`, at most 64 characters; anything else is a tool error before the task is
 created.
+
+**On top of another task** (`start_task`): `onto` is the task id of a task of the same factory
+this one starts on top of — its workspace is prepared from that task's branch and its pull request
+is opened against it and stacked on it
+([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not exist, one of
+another factory, one with no single git worktree, one that failed or was cancelled, and `onto`
+together with `stage` are tool errors before the task is created, each with its own message.
 
 **Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
 mock-up to the task, the same way `ofs run --attach <file>` does

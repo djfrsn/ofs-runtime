@@ -113,6 +113,8 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
+  if (detail.onto !== undefined)
+    view.onto = { task: detail.onto.task, branch: detail.onto.branch };
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {
@@ -123,6 +125,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
       draft: d.draft,
       action: d.action,
     };
+    if (detail.stack !== undefined) view.delivery.stack = detail.stack.urls;
   }
   const inFlight = turnInProgress(
     task.status,

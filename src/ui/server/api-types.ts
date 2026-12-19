@@ -317,6 +317,11 @@ export interface TaskDeliveryView {
   draft: boolean;
   /** Whether the last delivery opened the pull request or updated it. */
   action: string;
+  /**
+   * The pull requests of the stack it is in, bottom to top (the last one is this task's);
+   * absent when it is in no stack (docs/delivery.md).
+   */
+  stack?: string[];
 }
 
 export interface TaskDetailView extends TaskRowView {
@@ -340,6 +345,11 @@ export interface TaskDetailView extends TaskRowView {
   turnInProgress?: TurnInProgressView;
   /** The pull request the task delivered; absent until it has one. */
   delivery?: TaskDeliveryView;
+  /**
+   * The task this one was started on top of (`ofs run --onto`) and that task's branch; absent
+   * for a task that stands on its own.
+   */
+  onto?: { task: string; branch: string };
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
 }

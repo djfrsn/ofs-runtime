@@ -31,6 +31,15 @@ export interface Fixture {
   cleanup(): void;
 }
 
+/**
+ * How long a hook that builds a whole fixture home may take. Building it runs several factories
+ * task by task, and a dozen test files build their own at the same time, so the limit is a
+ * hang-detector and not a measure of speed — the same reason `hookTimeout` in `vitest.config.ts`
+ * gives a slow runner 180 s. A loaded machine (another runtime process beside the suite) takes
+ * longer than 60 s for this one hook while every assertion still passes.
+ */
+export const FIXTURE_HOOK_MS = 180_000;
+
 export async function makeFixture(
   options: { large?: boolean } = {},
 ): Promise<Fixture> {

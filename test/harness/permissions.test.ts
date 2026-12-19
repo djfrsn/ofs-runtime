@@ -326,4 +326,12 @@ describe("gh api through the agents' policy", () => {
     expect(exec("gh api repos/o/r/pulls --input body.json")).toBe("deny");
     expect(exec("gh api graphql -f query='mutation { x }'")).toBe("deny");
   });
+
+  // The extension pushes a branch it is given by name and opens pull requests by itself.
+  it("denies every gh stack subcommand", () => {
+    expect(exec("gh stack link ofs/t-abc123 other")).toBe("deny");
+    expect(exec("gh stack submit")).toBe("deny");
+    expect(exec("gh stack push")).toBe("deny");
+    expect(exec("gh -R o/r stack sync")).toBe("deny");
+  });
 });

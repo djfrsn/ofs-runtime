@@ -148,6 +148,7 @@ describe("ofs MCP server: tool list", () => {
         "cwd",
         "documents",
         "factory",
+        "onto",
         "request",
         "stage",
         "ticket",

@@ -15,6 +15,7 @@ interface RunOptions {
   stage?: string;
   risk?: string;
   ticket?: string;
+  onto?: string;
   attach?: string[];
   detach?: boolean;
   json?: boolean;
@@ -27,11 +28,12 @@ function startOptions(request: string, opts: RunOptions): StartOptions {
   if (opts.stage !== undefined) start.entryStage = opts.stage;
   if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
   if (opts.ticket !== undefined) start.ticket = opts.ticket;
+  if (opts.onto !== undefined) start.onto = opts.onto;
   if (opts.detach) start.detach = true;
   return start;
 }
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--ticket K] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -56,6 +58,10 @@ export const runCommand: CliCommand = {
       .option(
         "--ticket <key>",
         "the key of the ticket this task belongs to; the pull request's description links it through the factory's tracker (docs/delivery.md)",
+      )
+      .option(
+        "--onto <task>",
+        "start this task on top of another task of the same factory: its workspace is prepared from that task's branch and its pull request is opened against it (docs/delivery.md)",
       )
       .option(
         "--attach <file>",

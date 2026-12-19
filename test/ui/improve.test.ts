@@ -18,6 +18,7 @@ import {
   serve,
   type Fixture,
   type Running,
+  FIXTURE_HOOK_MS,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -28,7 +29,7 @@ beforeAll(async () => {
   fixture = await makeFixture();
   ui = await serve(fixture);
   port = ui.server.port;
-}, 60_000);
+}, FIXTURE_HOOK_MS);
 
 afterAll(async () => {
   await ui?.close();

@@ -456,7 +456,10 @@ cost* — the same words the Numbers view uses for its *Turns that reported no c
 the note that only a person runs it. An open gate shows its answer commands right there. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
-delivery; the header is where a reader already looks for the task's facts (decision 295).
+delivery; the header is where a reader already looks for the task's facts (decision 295). The
+task's response also carries `onto` — the task it was started on top of and that task's branch —
+and, on the delivery, `stack`, the pull requests of its stack bottom to top
+([delivery.md](delivery.md#a-task-on-top-of-another-task)); the page does not show either yet.
 
 Above the timeline stands the **stage summary**: one row per stage visit, in the order the task
 made them (`src/numbers/visits.ts`). Each row holds the stage and its visit number (a second visit

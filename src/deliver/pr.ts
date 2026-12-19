@@ -70,7 +70,7 @@ function ghProblem<T extends object>(
  * The repository `gh` works on, named outright when the remote is a forge's: without it `gh`
  * chooses one from the checkout's git configuration, which an agent can write.
  */
-function repoArgs(target: DeliveryTarget): string[] {
+export function repoArgs(target: DeliveryTarget): string[] {
   return target.repo === undefined ? [] : ["--repo", target.repo];
 }
 
@@ -190,8 +190,12 @@ export async function createPullRequest(input: {
 }
 
 /**
- * Updates the title and the description of the pull request that is already open. The draft
- * state is not touched: `x-ofs.deliver.draft` says how a pull request is opened.
+ * Updates the title, the description and the target branch of the pull request that is already
+ * open. The draft state is not touched: `x-ofs.deliver.draft` says how a pull request is opened.
+ *
+ * `--base` is given at every update, not only at creation: the target branch of a task on top of
+ * another one changes when that task's own pull request is merged or closed, and the base the
+ * runtime logs has to be the base the pull request has (decision 316).
  */
 export async function editPullRequest(input: {
   gh: string;
@@ -209,6 +213,8 @@ export async function editPullRequest(input: {
       "edit",
       ...repoArgs(target),
       String(found.number),
+      "--base",
+      target.base,
       "--title",
       title,
       "--body-file",

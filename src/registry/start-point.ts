@@ -1,0 +1,59 @@
+/**
+ * Where a task's branch starts: the tip of the default branch of the checkout, or, for a task
+ * started on top of another task (`ofs run --onto`), the tip of that task's branch
+ * (docs/delivery.md). Kept out of `worktrees.ts` so both files stay small.
+ */
+import type { TaskOnto } from "../deliver/stack-types.js";
+import { git, gitOk } from "./git.js";
+import { WorkspaceError } from "./manifest.js";
+
+/** The commit a ref points at, or undefined when the checkout does not have it. */
+async function commitOf(
+  checkout: string,
+  ref: string,
+): Promise<string | undefined> {
+  const result = await git(checkout, ["rev-parse", "--verify", "--quiet", ref]);
+  const sha = result.stdout.trim();
+  return result.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
+}
+
+/**
+ * The commit a new task branch starts from: the tip of the branch of the task it is started on
+ * top of, else the tip of `origin/HEAD` and, without one, of `HEAD`. The parent's branch is the
+ * one its own log records, so a parent whose branch the checkout no longer has is an error that
+ * names it rather than a task silently cut from the default branch.
+ */
+export async function startPoint(
+  checkout: string,
+  onto?: TaskOnto,
+): Promise<string> {
+  if (onto !== undefined) {
+    const tip = await commitOf(checkout, `refs/heads/${onto.branch}^{commit}`);
+    if (tip !== undefined) return tip;
+    throw new WorkspaceError(
+      `the checkout at ${checkout} has no branch ${onto.branch} of task ${onto.task}, so this task cannot start on top of it`,
+    );
+  }
+  for (const ref of ["refs/remotes/origin/HEAD^{commit}", "HEAD^{commit}"]) {
+    const tip = await commitOf(checkout, ref);
+    if (tip !== undefined) return tip;
+  }
+  throw new WorkspaceError(
+    `the checkout at ${checkout} has no commit to start a task branch from`,
+  );
+}
+
+/**
+ * The base of a task branch whose record is lost: where it left the branch it was cut from (the
+ * parent's branch for a task on top of another, else the default branch tip).
+ */
+export async function branchBase(
+  checkout: string,
+  branch: string,
+  onto?: TaskOnto,
+): Promise<string> {
+  const tip = await startPoint(checkout, onto);
+  const base = await git(checkout, ["merge-base", tip, `refs/heads/${branch}`]);
+  if (base.code === 0 && base.stdout.trim() !== "") return base.stdout.trim();
+  return (await gitOk(checkout, ["rev-parse", `refs/heads/${branch}`])).trim();
+}

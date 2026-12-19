@@ -1,7 +1,8 @@
 /**
  * Git worktree workspaces. Each non-deferred repository of the factory gets a worktree of its
  * mapped checkout under the task's workspace folder, on a new branch `ofs/<task>` cut from the
- * checkout's default branch tip (`origin/HEAD`, else `HEAD`). The user's checkout keeps its
+ * checkout's default branch tip (`origin/HEAD`, else `HEAD`), or from the branch of the task this
+ * one is started on top of (`request.onto`, docs/delivery.md). The user's checkout keeps its
  * working tree and current branch: only a worktree and a branch are added to it.
  *
  * One repository: the agent works in that worktree. Several: in the workspace folder, with the
@@ -9,6 +10,7 @@
  */
 import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import type { TaskOnto } from "../deliver/stack-types.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import type {
   CommitRequest,
@@ -19,6 +21,7 @@ import type {
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
 import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
+import { branchBase, startPoint } from "./start-point.js";
 import {
   checkManifest,
   readManifest,
@@ -122,34 +125,28 @@ function folderNames(repos: readonly RepoRef[]): string[] {
   );
 }
 
-/** The commit a new task branch starts from: the tip of `origin/HEAD`, else `HEAD`. */
-async function defaultTip(checkout: string): Promise<string> {
-  for (const ref of ["refs/remotes/origin/HEAD^{commit}", "HEAD^{commit}"]) {
-    const result = await git(checkout, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      ref,
-    ]);
-    const sha = result.stdout.trim();
-    if (result.code === 0 && /^[0-9a-f]{40,64}$/.test(sha)) return sha;
-  }
-  throw new WorkspaceError(
-    `the checkout at ${checkout} has no commit to start a task branch from`,
-  );
-}
-
-/** The base of a task branch whose record is lost: where it left the default branch tip. */
-async function branchBase(checkout: string, branch: string): Promise<string> {
-  const tip = await defaultTip(checkout);
-  const base = await git(checkout, ["merge-base", tip, `refs/heads/${branch}`]);
-  if (base.code === 0 && base.stdout.trim() !== "") return base.stdout.trim();
-  return (await gitOk(checkout, ["rev-parse", `refs/heads/${branch}`])).trim();
-}
-
 export interface GitWorktreeOptions {
   /** The checkout of a repository on this machine (from the machine config). */
   checkoutFor: (repo: RepoRef) => string | undefined;
+}
+
+/** One worktree `prepare` makes or reuses for a task. */
+interface NewWorktree {
+  /** The user's checkout the worktree is added to. */
+  checkout: string;
+  /** Absolute path of the worktree. */
+  path: string;
+  /** The task's branch. */
+  branch: string;
+  /** `owner/name` (with the forge when declared) of the repository. */
+  label: string;
+  /** The task's workspace folder. */
+  dir: string;
+  manifest: Manifest;
+  /** What the manifest already holds for this repository (a resumed task). */
+  recorded?: ManifestEntry;
+  /** The task this one is on top of: its branch is where this branch starts. */
+  onto?: TaskOnto;
 }
 
 export class GitWorktreeWorkspaces implements WorkspaceProvider {
@@ -202,18 +199,18 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     for (const { repo, checkout, name } of named) {
       const label = repoLabel(repo);
       const path = join(dir, name);
+      const made: NewWorktree = {
+        checkout,
+        path,
+        branch,
+        label,
+        dir,
+        manifest,
+      };
       const recorded = manifest.repos.find((e) => e.repo === label);
-      prepared.push(
-        await this.worktree(
-          checkout,
-          path,
-          branch,
-          label,
-          recorded,
-          dir,
-          manifest,
-        ),
-      );
+      if (recorded !== undefined) made.recorded = recorded;
+      if (request.onto !== undefined) made.onto = request.onto;
+      prepared.push(await this.worktree(made));
     }
 
     this.prepared.set(dir, prepared);
@@ -336,15 +333,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       .filter((w) => existsSync(w.path));
   }
 
-  private async worktree(
-    checkout: string,
-    path: string,
-    branch: string,
-    label: string,
-    recorded: ManifestEntry | undefined,
-    dir: string,
-    manifest: Manifest,
-  ): Promise<ManifestEntry> {
+  private async worktree(made: NewWorktree): Promise<ManifestEntry> {
+    const { checkout, path, branch, label, dir, manifest, recorded, onto } =
+      made;
     const folder = path.slice(dir.length + 1);
     // Reuse: the folder is already the top of a work tree (a resumed task).
     if (existsSync(path) && (await workTreeRoot(path)) === realPath(path)) {
@@ -373,8 +364,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const baseCommit =
       recorded?.baseCommit ??
       (branchExists
-        ? await branchBase(checkout, branch)
-        : await defaultTip(checkout));
+        ? await branchBase(checkout, branch, onto)
+        : await startPoint(checkout, onto));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);

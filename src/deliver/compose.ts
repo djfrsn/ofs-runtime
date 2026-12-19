@@ -42,6 +42,11 @@ export interface ComposeInput {
   ticket?: string | undefined;
   /** The tracker the factory names, when it names one. */
   tracker?: Tracker | undefined;
+  /**
+   * The pull request this one is stacked on, from the parent's `deliver.pull_request` event;
+   * absent for a task that is on top of none, or whose parent has no open pull request.
+   */
+  stackedOn?: { url: string; number: number } | undefined;
   /** Close the description with the outcome of the factory's own review. */
   review: boolean;
   /** The worktree of the task, `host/owner/name` of the remote, and the commit being delivered. */
@@ -82,6 +87,9 @@ export async function composeDescription(
   if (input.repo !== undefined) description.repo = input.repo;
   const ticket = ticketLine(input.ticket, input.tracker);
   if (ticket !== undefined) description.ticket = ticket;
+  // The runtime's own line, from the log: no agent supplies which pull request this one is on.
+  if (input.stackedOn !== undefined)
+    description.stackedOn = `Stacked on [#${input.stackedOn.number}](${input.stackedOn.url}).`;
   const review = reviewSection(input.events, input.review);
   if (review !== undefined) description.review = review;
   return { body: deliveryBody(description) };

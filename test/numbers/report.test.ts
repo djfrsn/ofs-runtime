@@ -24,7 +24,7 @@ import {
 } from "../../src/numbers/index.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { FIXTURE_NOW } from "../../src/ui/fixture/make-fixture-home.js";
-import { makeFixture, type Fixture } from "../ui/helpers.js";
+import { FIXTURE_HOOK_MS, makeFixture, type Fixture } from "../ui/helpers.js";
 
 const ev = (
   type: string,
@@ -413,7 +413,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
       byFactory.set(entry.name, of);
       all.push(...of);
     }
-  }, 60_000);
+  }, FIXTURE_HOOK_MS);
   afterAll(() => {
     home?.close();
     fixture?.cleanup();

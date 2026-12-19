@@ -2,8 +2,10 @@ import { existsSync } from "node:fs";
 import { buildCommandEnv, commandEnvNames } from "../../exec/command-env.js";
 import {
   checkGhSignIn,
+  checkGhStack,
   declaresDelivery,
   deliveryHost,
+  usesStacks,
 } from "../../deliver/doctor.js";
 import {
   locateAdapter,
@@ -127,8 +129,9 @@ async function checkRepositories(
  * A factory that declares a delivery (`x-ofs.deliver`) needs `gh`, signed in for the host of the
  * remote a delivery would push to. That remote is chosen by the same rule the delivery uses
  * (`origin`, else the checkout's only remote), so the host checked here is the host used there;
- * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. No
- * credential is read or printed (docs/delivery.md).
+ * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. A
+ * factory whose log holds a task started on top of another one needs the `gh stack` extension
+ * too. No credential is read or printed (docs/delivery.md).
  */
 async function checkDelivery(
   runtime: Runtime,
@@ -152,6 +155,11 @@ async function checkDelivery(
   }
   const result = await checkGhSignIn(env, host, runtime.cwd);
   add(result.status, `${name} delivery`, result.detail);
+  // The extension is needed only where stacks are: a factory that has never started a task on
+  // top of another one needs nothing of it, and nothing of it is run (docs/delivery.md).
+  if (!usesStacks(prepared.store)) return;
+  const stack = await checkGhStack(env, runtime.cwd);
+  add(stack.status, `${name} stacks`, stack.detail);
 }
 
 /** One registered factory: its folder, whether it is valid, and its repositories. Notes the harness types its workers use. */

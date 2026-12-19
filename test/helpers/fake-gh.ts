@@ -12,6 +12,7 @@
  * `commands.env.pass`, so they reach the environment of the commands the runtime runs.
  */
 import {
+  appendFileSync,
   chmodSync,
   copyFileSync,
   existsSync,
@@ -101,6 +102,14 @@ export interface FakeGh {
   script: (replies: readonly GhReply[]) => void;
 }
 
+/**
+ * The log line `script()` writes when a test replaces the replies. A one-shot reply is counted as
+ * used only from the newest script on, so re-scripting between the phases of a test ("the
+ * extension is missing, and installed on the next attempt") does not read the indices of the
+ * script before it as used.
+ */
+const SCRIPT_MARK = -2;
+
 const PRELOAD = `
 const { appendFileSync, existsSync, readFileSync } = require("node:fs");
 // node resolves the subcommand as its entry point, so argv[1] is an absolute path ending in it.
@@ -112,7 +121,9 @@ const args = process.argv.slice(1).map((a, i) => (i === 0 ? a.split(/[\\\\/]/).p
 const log = process.env.OFS_FAKE_GH_LOG;
 const replies = JSON.parse(readFileSync(process.env.OFS_FAKE_GH_SCRIPT, "utf8"));
 // Which one-shot replies were used already: the log says, so the fake keeps no other state.
-const used = readFileSync(log, "utf8").split("\\n").filter(Boolean).map((l) => JSON.parse(l).reply);
+// Only the calls since the newest script count (the ${SCRIPT_MARK} line a test writes).
+const logged = readFileSync(log, "utf8").split("\\n").filter(Boolean).map((l) => JSON.parse(l).reply);
+const used = logged.slice(logged.lastIndexOf(${SCRIPT_MARK}) + 1);
 const index = replies.findIndex(
   (r, i) => r.match.every((word, k) => args[k] === word) && !(r.once && used.includes(i)),
 );
@@ -177,8 +188,15 @@ export function fakeGh(
       readFileSync(log, "utf8")
         .split("\n")
         .filter((line) => line.trim() !== "")
-        .map((line) => GhCallLine.parse(JSON.parse(line))),
-    script: (next) => writeFileSync(script, JSON.stringify(next)),
+        .map((line) => GhCallLine.parse(JSON.parse(line)))
+        .filter((call) => call.reply !== SCRIPT_MARK),
+    script: (next) => {
+      writeFileSync(script, JSON.stringify(next));
+      appendFileSync(
+        log,
+        `${JSON.stringify({ args: [], cwd: "", reply: SCRIPT_MARK })}\n`,
+      );
+    },
   };
 }
 
@@ -219,4 +237,51 @@ export function openPr(number: number, url: string, draft = false): GhReply {
 /** The scripted answer of `gh pr edit`: it prints the pull request's URL. */
 export function editsPr(url: string): GhReply {
   return { match: ["pr", "edit"], stdout: `${url}\n` };
+}
+
+/** The scripted answer of `gh pr view --json number,state,url` of a parent's pull request. */
+export function viewsPr(
+  state: "OPEN" | "MERGED" | "CLOSED",
+  url = "https://github.com/example/demo-app/pull/1",
+  number = 1,
+): GhReply {
+  return {
+    match: ["pr", "view"],
+    stdout: `${JSON.stringify({ number, state, url })}\n`,
+  };
+}
+
+/** The scripted answer of `gh extension list`, with or without the stack extension. */
+export function extensionList(withStack: boolean): GhReply {
+  const rows = withStack
+    ? "gh stack\tgithub/gh-stack\tv0.2.1\n"
+    : "gh dash\tdlvhdr/gh-dash\tv4.0.0\n";
+  return {
+    match: ["extension", "list"],
+    stdout: `NAME\tREPO\tVERSION\n${rows}`,
+  };
+}
+
+/** The scripted answer of `gh stack link`: the stack it printed. */
+export function linksStack(
+  stack = "https://github.com/example/demo-app/stacks/3",
+): GhReply {
+  return { match: ["stack", "link"], stdout: `stack: ${stack}\n` };
+}
+
+/**
+ * Fails any `gh stack` subcommand but `link`. The runtime uses `gh stack link` and nothing else
+ * (decision 250): `submit`, `sync`, `push` and `rebase` push every branch of a stack. Put this
+ * after `linksStack` so `link` is matched first.
+ */
+export const NO_OTHER_STACK: GhReply = {
+  match: ["stack"],
+  stderr:
+    "fake gh: the runtime must never run any gh stack subcommand but link\n",
+  exitCode: 97,
+};
+
+/** Every `gh stack` subcommand the fake was asked for, in order. */
+export function stackSubcommands(calls: readonly GhCall[]): string[] {
+  return calls.filter((c) => c.args[0] === "stack").map((c) => c.args[1] ?? "");
 }

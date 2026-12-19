@@ -2,7 +2,13 @@
  * Plain records the runtime API returns (no store or executor handles), and finding a task or
  * gate id across every registered factory.
  */
-import { DELIVER_LOG_TYPES, taskDelivery } from "../deliver/state.js";
+import {
+  DELIVER_LOG_TYPES,
+  taskDelivery,
+  taskOnto,
+  taskStack,
+} from "../deliver/state.js";
+import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
@@ -66,6 +72,15 @@ export interface TaskSummary {
    * whose factory delivers nothing, or that has not delivered yet.
    */
   delivery?: TaskDelivery;
+  /**
+   * The task this one was started on top of (`ofs run --onto`), with that task's branch. Absent
+   * for a task that stands on its own (docs/delivery.md).
+   */
+  onto?: TaskOnto;
+  /**
+   * The stack the task's pull request is in, read from its log. Absent when it is in none.
+   */
+  stack?: TaskStack;
   createdAt: string;
   updatedAt: string;
 }
@@ -162,9 +177,15 @@ export function taskSummary(
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) out.factoryDigest = digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
-  // From the log, not from a column: there is no cache of a delivery (decision 295).
-  const delivery = taskDelivery(store.eventsOf(task.id, DELIVER_LOG_TYPES));
+  // From the log, not from a column: there is no cache of a delivery (decision 295). One read
+  // answers all three: the pull request, the task this one is on top of, and its stack.
+  const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
+  const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
+  const onto = taskOnto(events);
+  if (onto !== undefined) out.onto = onto;
+  const stack = taskStack(events);
+  if (stack !== undefined) out.stack = stack;
   return out;
 }
 

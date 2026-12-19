@@ -10,11 +10,12 @@ the commit, the evidence and the documents: a push is the one step of a stage th
 outside this machine, so everything that can still reject the attempt happens before it. Nothing
 else of the delivery is an agent's: the agents' permission policy denies `git push` and every
 `gh pr` (and `glab mr`) subcommand that opens or changes a pull request, `gh api` with a writing
-method included, while reading one stays allowed ([`harness.md`](harness.md)); a test says so.
+method and every `gh stack` subcommand included, while reading one stays allowed ([`harness.md`](harness.md)); a test says so.
 
-This is patch 0.2.4 ([`roadmap.md`](roadmap.md)) without its stacks. It delivers **one repository
-per task** and writes the description of decision 251 (the ticket, the approach, the key functions
-and the test plan built from the log). Stacked pull requests are the part after it.
+This is patch 0.2.4 ([`roadmap.md`](roadmap.md)). It delivers **one repository per task**, writes
+the description of decision 251 (the ticket, the approach, the key functions and the test plan
+built from the log), and puts the pull request of a task that was started on top of another task
+into a stack with its parents' ([below](#a-task-on-top-of-another-task)).
 
 ## What a factory declares
 
@@ -87,6 +88,9 @@ factory that declares none still takes a task's ticket — it is then shown as t
   for every registered factory that declares a delivery, and prints no credential. It reads the
   host from the remote a delivery would choose — the same rule as below, `origin` or the
   checkout's only remote — so the host it checks is the host the push would use.
+- **The `gh stack` extension** (`gh extension install github/gh-stack`), only for a factory that
+  has stacks: `ofs doctor` checks for it for each registered factory whose log holds a task
+  started with `--onto` ([below](#the-stack)). A factory without stacks needs nothing of it.
 - **The environment.** `gh` and `git` run with the cleaned environment of a command the runtime
   runs ([`config.md`](config.md)): the fixed list and the names of `commands.env.pass`. `HOME`
   (`USERPROFILE` and `APPDATA` on Windows) is in the fixed list, so a `gh auth login` on this
@@ -140,11 +144,13 @@ remote the push used.
 1. `gh pr list --head <branch> --state open --limit 1 --json number,url,isDraft` — is one open?
 2. If none: `gh pr create --head <branch> --base <base> --title <title> --body-file <file>`, and
    `--draft` when the stage asks for one.
-3. If one: `gh pr edit <number> --title <title> --body-file <file>`.
+3. If one: `gh pr edit <number> --base <base> --title <title> --body-file <file>`.
 
 So a stage visited again, a retried task and a process restarted after a crash never open a second
 pull request. An update does not change the draft state of a pull request that exists:
-`x-ofs.deliver.draft` says only how one is opened.
+`x-ofs.deliver.draft` says only how one is opened. It does set the **target branch**, because the
+base of a task on top of another one changes when that task's pull request is merged or closed: the
+base the log records is the base the pull request has (decision 316).
 
 The description is written to a file under `$OFS_HOME/factories/<id>/deliver/<task>/`, which only
 the runtime and `gh` read, so no text an agent wrote is ever part of a command line.
@@ -161,6 +167,8 @@ place that decides what a reader of a pull request sees.
 Adds greet() and its test.
 
 Jira: [OFS-13](https://example.atlassian.net/browse/OFS-13)
+
+Stacked on [#41](https://github.com/example/demo-app/pull/41).
 
 ## Approach
 
@@ -192,6 +200,7 @@ Where each part comes from:
 | --- | --- |
 | **Summary** | The stage's `summary` output, escaped |
 | **The ticket line** | The task's key and the factory's `x-ofs.tracker`; absent when the task has no key |
+| **The stacked-on line** | The pull request of the task this one is on top of, as a link built from that task's `deliver.pull_request`; absent when the pull request is in no stack |
 | **Approach** | The stage's `approach` output, escaped |
 | **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
 | **Test plan** | The runtime's log: the checks it ran on the delivered commit and the criteria of the approved proof plan |
@@ -224,9 +233,26 @@ is, so whoever merges sees what is still theirs to check. A factory without a pr
 lines of its checks only, and one that ran neither gets one sentence saying so. A check that ran
 on an earlier commit gets no line at all (decision 300).
 
-**Review**, optional and last: the verdict, how many reviews there were and what the last one
-found, each finding on one line, read from the log of the task's review stage
-([`review.md`](review.md)). Off by default; `x-ofs.deliver.review: true` asks for it.
+**Review**, optional and last: **what was found and what was fixed**, read from the log of the
+task's review stage ([`review.md`](review.md)) — the verdict, how many reviews there were, the
+findings of every review before the last one line each, marked as raised in that review, and then
+what the last review found. Off by default; `x-ofs.deliver.review: true` asks for it.
+
+A finding of an earlier review is **not called fixed unless the log shows it**: the rule is that
+the next review by the same stage does not list it again — the same file, the same line and the
+same severity, which is all the log carries about a finding's identity. So an approving later
+review that drops a finding, and a later review that no longer lists it, both read as fixed; a
+finding the next review lists again is marked with that review's number and never as fixed
+(decision 312):
+
+```markdown
+Verdict: approved, after 3 review(s).
+What the reviews before the last found (3):
+- raised in review 1: high, src/greet.js:2: no test — fixed (review 2 did not list it again)
+- raised in review 1: low, src/greet.js:9: a name of its own — raised again in review 2
+- raised in review 2: low, src/greet.js:9: a name of its own — fixed (review 3 did not list it again)
+The last review found nothing to report.
+```
 
 **Text of an agent is escaped** before it goes into the description (decision 302), so
 it cannot
@@ -265,6 +291,15 @@ The push happens before `gh`, so a delivery that fails at the pull request has a
 work on the remote: nothing is lost. Everything that can still reject the attempt happens before
 the push, the whole description included: a `bad-key-functions` attempt never reaches the remote.
 
+The stack is made **after** the pull request, so a failure there is its own event,
+`deliver.stack_failed`, and not `deliver.failed`: the log keeps the `deliver.pull_request` of the
+pull request that is open (decision 314). Its causes:
+
+| Cause | What happened |
+| --- | --- |
+| `stack-extension-missing` | The `gh stack` extension is not installed; the message gives `gh extension install github/gh-stack` |
+| `stack-failed` | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service |
+
 ## The crash rule
 
 `deliver.started` is written on its own, in its own transaction, right before anything is pushed.
@@ -273,6 +308,107 @@ says the runtime died mid-delivery. **The next process does the delivery again**
 (`deliver.started.again: true`): pushing the same branch again changes nothing, and "find, then
 create or edit" finds the pull request the dead process opened and updates it. The log shows
 both deliveries.
+
+## A task on top of another task
+
+Work that builds on a task whose pull request is not merged yet starts **on top of** it:
+
+```sh
+ofs run "Add the gift message to the order form" --onto t-k3m9qa
+```
+
+and the `onto` field of the MCP tool `start_task` does the same. The parent is named by **task
+id**, never by a branch name a caller types: the runtime reads the branch from the parent's own
+`workspace.prepared` event, which no agent can write (decision 307, the rule of
+decision 235). It is recorded with `task.created` (`onto: { task, branch }`).
+
+- **The workspace** of the child is prepared from the parent's branch instead of the repository's
+  default branch, and the tip of that branch is the child's **base commit** — in
+  `workspace.prepared` and so everywhere the base is read from the log: the red/green proof, the
+  review diff and the risk tier ([`proof.md`](proof.md), [`review.md`](review.md)). A child's diff
+  is its own change, not its parent's.
+- **A parent that has not been delivered yet** (no `deliver.pull_request` in its log) is allowed:
+  the child works on the parent's branch as it is now.
+- **What a child does not get: later commits of the parent.** Its branch is cut once, when its
+  workspace is prepared. A commit the parent makes after that is not in the child, and the
+  runtime does not fetch, rebase or merge it in — taking a target's commits in by a merge is
+  patch 0.2.6.
+
+**Refused** as a usage error (exit 2, an error result for `start_task`), before the task exists,
+each with its own message:
+
+| What | Why |
+| --- | --- |
+| No task of that id on this machine | `--onto` names a task, and that one is not one |
+| A task of another factory | A stack is built from this factory's own log |
+| A task whose log holds no single git worktree (a queued task, a plain-folder workspace, several repositories) | A child is prepared from the one branch of its parent |
+| A task that failed or was cancelled | Its branch is not work to build on |
+| `--onto` together with `--stage` | A child's workspace is prepared from the parent's branch before any stage runs, so it starts at the blueprint's start (decision 308) |
+
+### The pull request of a child
+
+- **Its base is the parent's branch** (`--base <the parent's branch>`), not the default branch,
+  while the parent's own pull request is open. `x-ofs.deliver.base` on the stage still wins when
+  it is set, and then the pull request is not stacked at all — it does not sit on the parent's
+  branch, so nothing is linked and `deliver.stack_skipped` says the base was declared
+  (decision 309).
+- **When the parent has no open pull request** at that moment — never delivered, or merged or
+  closed since — the child is delivered against the stage's or the remote's default base as an
+  **ordinary** pull request, `deliver.stack_skipped` says why, and nothing is linked. A pull
+  request that is already open and was on the parent's branch is **retargeted** to that base by
+  the same update that writes the description (`gh pr edit --base`, decision 316), so the
+  log and the forge say the same thing.
+- Whether a parent's pull request is open is asked of `gh pr view <number> --json
+  number,state,url`, with the number from that task's own `deliver.pull_request`. A `gh pr view`
+  that fails **fails the attempt**: the answer decides which branch the change goes against, and
+  a pull request opened against the wrong branch is worse than an attempt that is asked again
+  (decision 310).
+- **The parent's branch is never pushed by the child's delivery.** The push stays exactly the
+  task's own branch, as decision 234 says, whether the task is in a stack or not.
+
+### The stack
+
+After the child's pull request is opened or updated, the runtime runs **one** command of the
+`gh stack` extension (`github/gh-stack`, decision 250):
+
+```sh
+gh stack link <url of the bottom pull request> … <url of this task's pull request>
+```
+
+- **URLs only, bottom to top.** The chain is the parents the log says are delivered and `gh` says
+  are still open, read upwards from the direct parent and stopped at the first one that has none,
+  then the child. Every URL comes from a `deliver.pull_request` event of this factory's log. A
+  number, a branch name or anything else is never given: the extension reads a bare number that
+  matches no pull request as a branch, and a branch name makes it push that branch and open a
+  pull request by itself. The chain is walked whole, however long it is, and the walk ends at a
+  task it has already seen: a stack is never cut short without saying so (decision 317).
+- **It never runs `gh stack submit`, `sync`, `push` or `rebase`** (decision 250): they push every
+  branch of the stack, and `sync` rebases and force-pushes them.
+- **Making a stack and adding to one are the same command.** The runtime tells the two apart from
+  its own log, not by asking GitHub: every child links its own pull request when it is delivered,
+  so a chain whose open parents number more than one is already a stack and this command adds the
+  new pull request to it. `deliver.stack_linked` says which it was (`result: created` or `added`)
+  and carries the stack's own URL or number when the command printed one (decision 311).
+
+**The extension** is looked for only when a delivery needs it, with `gh extension list`, which
+names `github/gh-stack` whatever the command is called. A delivery that needs it and does not
+find it **fails the attempt after the pull request is open**, with a message that gives
+
+```sh
+gh extension install github/gh-stack
+```
+
+and the next attempt links the stack without opening anything again (it finds the pull request it
+opened and updates it). `ofs doctor` checks for the extension for each registered factory whose
+log holds a task started with `--onto` — one row of the log answers that, so the check costs the
+same on a log of any size (decision 313). Without stacks nothing needs the extension, and a
+plain delivery calls neither `gh stack` nor `gh extension`.
+
+**A failed `gh stack link`** — not installed, not signed in, stacks turned off for the repository,
+an error of the service — never takes the pull request back and is never followed by another
+`gh stack` command. `deliver.stack_failed` says what failed, the attempt fails, and the message
+says the pull request is open and what to do. The pull request stays in the log, so the next
+attempt updates it instead of opening a second one (decision 314).
 
 ## Where a task may start
 
@@ -303,10 +439,14 @@ passes that gate, and what follows it is guarded.
 ## What a reader sees
 
 - `ofs show <task>` prints the pull request: its URL, number, head, base and whether it is a
-  draft. `ofs tasks --json`, the MCP task record and the control room's API for a task carry the
-  same record, read from the log; the task page shows it as a link.
+  draft. It prints the task this one is on top of (`on top of: task t-… (branch ofs/t-…)`) and,
+  under the pull request, the stack it is in — the URLs bottom to top, or `stack: none`.
+  `ofs tasks --json`, the MCP task record and the control room's API for a task carry the same
+  record, read from the log (`onto` and the stack's URLs); the task page shows the pull request as
+  a link, and there is no view of its own for a stack.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
-  `deliver.pushed`, `deliver.pull_request` and `deliver.failed`.
+  `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
+  `deliver.stack_skipped` and `deliver.stack_failed`.
 - There is no cache column for a delivery (decision 295), so `rebuildTaskState` and
   `ofs verify` have nothing new to compare: the log is the only place it is written.

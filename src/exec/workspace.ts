@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import type { TaskOnto } from "../deliver/stack-types.js";
 import type { RepoRef } from "../model/types.js";
 import type { PreparedRepo } from "./events.js";
 import { runCommand } from "./commands.js";
@@ -19,6 +20,12 @@ export interface WorkspaceRequest {
    * (decision 235).
    */
   recorded?: PreparedRepo[];
+  /**
+   * The task this task was started on top of (`ofs run --onto`, from its own `task.created`):
+   * its workspace is prepared from that task's branch instead of the default branch, and that
+   * branch's tip is this task's base (docs/delivery.md).
+   */
+  onto?: TaskOnto;
 }
 
 export interface PreparedWorkspace {

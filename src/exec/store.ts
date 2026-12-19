@@ -579,6 +579,20 @@ export class Store {
     );
   }
 
+  /**
+   * Whether this factory's log holds an event of `type` whose stored JSON holds `text`. One row
+   * at most is read, so a check over a whole factory costs the same on a log of any size
+   * (`ofs doctor` asks whether any task of the factory was started with `--onto`).
+   */
+  anyEventWith(type: EventType, text: string): boolean {
+    const row = this.db
+      .prepare(
+        "SELECT 1 AS hit FROM events WHERE type = ? AND body LIKE ? LIMIT 1",
+      )
+      .get(type, `%${text}%`);
+    return row !== undefined;
+  }
+
   /** The sequence number of the task's last event of `type` (0 when it has none). */
   lastSeqOf(taskId: string, type: EventType): number {
     return num(

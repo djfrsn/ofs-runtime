@@ -284,7 +284,8 @@ that look like paths (absolute, `~`, `..`). The default policy:
   glab's `update`, `approve`, `unapprove`, `note`) — and `gh api` with a method that is not a
   read (`-X POST`, `--method=PATCH`, …) or with a field or a body (`-f`, `-F`, `--field`,
   `--raw-field`, `--input`: `gh api` then sends a POST by itself, a GraphQL call included),
-  which is the same write one level down. The runtime
+  which is the same write one level down; and every `gh stack` subcommand, because that
+  extension pushes a branch it is given by name and opens pull requests by itself (decision 318). The runtime
   opens and updates the pull request of a task ([`delivery.md`](delivery.md)); reading one
   (`gh pr list`, `view`, `diff`, `checks`, `gh api` without a method, `gh run view`) stays
   allowed, because a reviewer and an implementer have reason to look (decision 298). A read

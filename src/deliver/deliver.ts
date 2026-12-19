@@ -22,6 +22,13 @@ import type { Json, Stage } from "../model/types.js";
 import { composeDescription, DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
+import {
+  linkStack,
+  planStack,
+  type StackOutcome,
+  type StackPlan,
+  type StackPullRequest,
+} from "./stack.js";
 import { programPath } from "./programs.js";
 import { branchCommit, pushTaskBranch } from "./push.js";
 import { deliveryStartedWithoutEnd, taskTicket } from "./state.js";
@@ -83,6 +90,11 @@ export interface DeliveryAsk {
   commands?: CommandEnvRule | undefined;
   /** Appends `deliver.started` in its own transaction, before anything is pushed. */
   start: (payload: DeliverStartedPayload) => void;
+  /**
+   * The log of another task of this factory, by id: the pull requests of the parents of a task
+   * started on top of another one are read from their own `deliver.pull_request` events.
+   */
+  logOf: (taskId: string) => readonly OfsEvent[];
 }
 
 /** The description of this delivery, written where only the runtime and `gh` read it. */
@@ -110,9 +122,18 @@ async function describe(
   ask: DeliveryAsk,
   outputs: DeliverOutputs,
   target: DeliveryTarget,
-  input: { commit: string; git: string; run: RunTool },
+  input: {
+    commit: string;
+    git: string;
+    run: RunTool;
+    /** The pull request this one is stacked on, when it is stacked on one. */
+    stackedOn: StackPullRequest | undefined;
+  },
 ): Promise<Step<{ body: string }>> {
+  const on = input.stackedOn;
   return composeDescription({
+    stackedOn:
+      on === undefined ? undefined : { url: on.url, number: on.number },
     taskId: ask.taskId,
     stage: ask.stage.name,
     outputs,
@@ -170,19 +191,38 @@ async function pullRequest(input: {
   };
 }
 
+/**
+ * The branch the pull request is opened against: the parent's branch while the parent's own pull
+ * request is open, else the stage's `x-ofs.deliver.base` or the remote's default branch, which
+ * `deliveryTarget` already chose. A declared base wins, and `planStack` has then left the chain
+ * empty (decision 309).
+ */
+function stackBase(
+  target: DeliveryTarget,
+  plan: StackPlan | undefined,
+): string {
+  if (plan === undefined || plan.open.length === 0) return target.base;
+  return plan.onto.branch;
+}
+
 /** The remote of a payload, as the log names it (never a URL). */
 function remoteOf(target: DeliveryTarget): DeliverRemote {
   const remote = { repository: target.repository, remote: target.remote };
   return target.host === undefined ? remote : { ...remote, host: target.host };
 }
 
-/** The push and the pull request of one delivery. */
+/** What one delivery produced: the push, the pull request and the stack step. */
+interface Delivered {
+  pushed: DeliverPushedPayload;
+  pr: DeliverPullRequestPayload;
+  stack: StackOutcome;
+}
+
+/** The push, the pull request and the stack of one delivery. */
 async function deliver(
   ask: DeliveryAsk,
   tools: { git: string; gh: string; run: RunTool },
-): Promise<
-  Step<{ pushed: DeliverPushedPayload; pr: DeliverPullRequestPayload }>
-> {
+): Promise<Step<Delivered>> {
   const parsed = DeliverOutputs.safeParse(ask.outputs);
   if (!parsed.success) {
     return {
@@ -192,14 +232,31 @@ async function deliver(
       },
     };
   }
-  const target = await deliveryTarget({
+  const found = await deliveryTarget({
     record: workspaceRecord(ask.events),
     taskDir: taskWorkspacePath(ask.paths, ask.taskId),
     spec: ask.spec,
     git: tools.git,
     run: tools.run,
   });
-  if (stopped(target)) return target;
+  if (stopped(found)) return found;
+  // A task on top of another task: which branch this pull request goes against depends on
+  // whether the parent's own pull request is open, so the chain is read before anything is
+  // pushed (docs/delivery.md).
+  const planned = await planStack({
+    events: ask.events,
+    logOf: ask.logOf,
+    declaredBase: ask.spec.base,
+    gh: tools.gh,
+    target: found,
+    run: tools.run,
+  });
+  if (stopped(planned)) return planned;
+  const { plan } = planned;
+  const target: DeliveryTarget = {
+    ...found,
+    base: stackBase(found, plan),
+  };
   // The commit and the description come before the push: a key function the delivered commit
   // does not hold still fails the attempt, and nothing has reached the remote yet.
   const head = await branchCommit(tools.git, target, tools.run);
@@ -208,6 +265,7 @@ async function deliver(
     commit: head.commit,
     git: tools.git,
     run: tools.run,
+    stackedOn: plan?.open.at(-1),
   });
   if (stopped(described)) return described;
   const started: DeliverStartedPayload = {
@@ -236,6 +294,17 @@ async function deliver(
     run: tools.run,
   });
   if (stopped(pr)) return pr;
+  // Last of all, and only for a task on top of another: the pull request exists by now, so a
+  // stack that cannot be made fails the attempt without taking it back (docs/delivery.md).
+  const stack = await linkStack({
+    plan,
+    at: { visit: ask.visit, attempt: ask.attempt },
+    pr: { url: pr.url, number: pr.number },
+    base: target.base,
+    gh: tools.gh,
+    target,
+    run: tools.run,
+  });
   return {
     pushed: {
       visit: ask.visit,
@@ -245,6 +314,7 @@ async function deliver(
       commit: pushed.commit,
     },
     pr,
+    stack,
   };
 }
 
@@ -313,10 +383,29 @@ export async function stageDelivery(
   if (stopped(found)) return failure(ask, found.problem, context);
   const result = await deliver(ask, found);
   if (stopped(result)) return failure(ask, result.problem, context);
-  return {
-    events: [
-      newEvent("deliver.pushed", result.pushed, context),
-      newEvent("deliver.pull_request", result.pr, context),
-    ],
-  };
+  return stackedOutcome(result, context);
+}
+
+/**
+ * The events of a finished delivery: the push, the pull request and what the stack step did. A
+ * stack that could not be made fails the stage's attempt **after** the pull request, so these
+ * events are kept: the log says the pull request is open, and nothing takes it back.
+ */
+function stackedOutcome(
+  result: Delivered,
+  context: Partial<EventContext>,
+): DeliveryOutcome {
+  const events: NewEvent[] = [
+    newEvent("deliver.pushed", result.pushed, context),
+    newEvent("deliver.pull_request", result.pr, context),
+  ];
+  const { linked, skipped, failed, problem } = result.stack;
+  if (skipped !== undefined)
+    events.push(newEvent("deliver.stack_skipped", skipped, context));
+  if (linked !== undefined)
+    events.push(newEvent("deliver.stack_linked", linked, context));
+  if (failed !== undefined)
+    events.push(newEvent("deliver.stack_failed", failed, context));
+  if (problem === undefined) return { events };
+  return { events, failed: { reason: problem } };
 }

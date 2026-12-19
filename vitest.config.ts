@@ -1,4 +1,15 @@
+import { availableParallelism } from "node:os";
 import { defineConfig } from "vitest/config";
+
+/**
+ * How many test files run at the same time (one worker process each). The default is one per
+ * core, and the files of this suite run git, the built CLI and whole fixture homes: on a machine
+ * with many cores that also runs a runtime process beside the suite, a few dozen of them at once
+ * only fight for the machine — the wall time is decided by a handful of long files — and a worker
+ * the pool kills while it starts fails the whole run. A runner with fewer cores than the cap keeps
+ * one worker per core, so CI runs as it did.
+ */
+const MAX_WORKERS = Math.max(2, Math.min(availableParallelism(), 10));
 
 // Deterministic tests only. Tests that call a real model live in test/real and
 // run with `npm run test:real` (never in CI). Browser tests live in test/browser and run
@@ -27,6 +38,7 @@ export default defineConfig({
     // A hook that builds a git repository commit by commit takes over the default 10 s on a
     // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
     hookTimeout: process.platform === "win32" ? 180_000 : 60_000,
+    maxWorkers: MAX_WORKERS,
     // The floor of `npm run test:coverage` (docs/quality.md). The page has its own floor in ui/.
     coverage: {
       provider: "v8",

@@ -1,15 +1,20 @@
 /**
  * `ofs doctor`'s check of a factory that declares a delivery: `gh` is on the PATH of the
  * commands the runtime runs, and it is signed in for the host of the remote the task's branch
- * would be pushed to. No credential is read or printed: the check reports only whether `gh`
- * answered, never its output, and never asks it for a token.
+ * would be pushed to. A factory that uses stacks needs the `gh stack` extension as well. No
+ * credential is read or printed: the check reports only whether `gh` answered, never its output,
+ * and never asks it for a token.
  */
 import { git } from "../registry/git.js";
 import { parseRemoteUrl } from "../registry/remote.js";
 import type { EffectiveFactory, Scope, Stage } from "../model/types.js";
 import { PROGRAM_TIMEOUT_MS, programPath, runProgram } from "./programs.js";
 import { rawDeliver, deliverSettings } from "./settings.js";
+import { ghStackInList, INSTALL_GH_STACK } from "./stack.js";
 import { chooseRemoteName, remoteNames } from "./target.js";
+
+/** The extension a stack is made with, as a check names it. */
+const GH_STACK_EXTENSION = "the gh stack extension (github/gh-stack)";
 
 /** One line of `ofs doctor`. */
 export interface DeliveryCheck {
@@ -54,6 +59,49 @@ export async function deliveryHost(
   const url = await git(checkout, ["remote", "get-url", chosen]);
   if (url.code !== 0) return undefined;
   return parseRemoteUrl(url.stdout.trim())?.host;
+}
+
+/**
+ * Whether the factory uses stacks: its log holds a task that was started on top of another one
+ * (`task.created` with `onto`). That is the one rule `ofs doctor` uses, and one row of the log
+ * answers it, so the check costs the same on a log of any size (decision 313).
+ */
+export function usesStacks(store: FactoryLog): boolean {
+  return store.anyEventWith("task.created", '"onto"');
+}
+
+/** What `usesStacks` needs of a factory's state store. */
+interface FactoryLog {
+  anyEventWith: (type: "task.created", text: string) => boolean;
+}
+
+/**
+ * Whether the `gh stack` extension a delivery of a stack needs is installed: `gh extension list`
+ * is the only command run, and its output is not printed.
+ */
+export async function checkGhStack(
+  env: NodeJS.ProcessEnv,
+  cwd: string,
+): Promise<DeliveryCheck> {
+  const gh = programPath("gh", env);
+  if (gh === undefined) {
+    return {
+      status: "fail",
+      detail:
+        "the GitHub CLI (gh) is not on the PATH of the commands the runtime runs, so the gh stack extension cannot be there either; install it from cli.github.com",
+    };
+  }
+  const result = await runProgram(gh, ["extension", "list"], {
+    cwd,
+    env,
+    timeoutMs: PROGRAM_TIMEOUT_MS,
+  });
+  if (result.code === 0 && ghStackInList(result.stdout))
+    return { status: "ok", detail: `${GH_STACK_EXTENSION} is installed` };
+  return {
+    status: "fail",
+    detail: `${GH_STACK_EXTENSION} is not installed, and a task of this factory was started on top of another one, so its delivery needs it; install it with: ${INSTALL_GH_STACK}`,
+  };
 }
 
 /**

@@ -191,6 +191,9 @@ export function defaultPermissionPolicy(
           // `gh api` sends a POST as soon as it is given a field or a body, with no method named
           // (a GraphQL mutation included). A read with a field (`-X GET -f q=…`) is refused too.
           "\\bgh\\b[^;&|\\n]*\\bapi\\b[^;&|\\n]*\\s(?:-[fF]|--field|--raw-field|--input)",
+          // `gh stack` (github/gh-stack) pushes branches and opens pull requests by itself
+          // (`link` with a branch name, `submit`, `push`, `sync`), so no subcommand is an agent's.
+          "\\bgh\\b[^;&|\\n]*\\bstack\\s+\\w",
         ],
         reason:
           "a pull request is the runtime’s to open and to change, not the agent’s",

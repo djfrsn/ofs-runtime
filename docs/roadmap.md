@@ -538,7 +538,9 @@ delivered commit, a test plan of one ticked check, and the review section. Not r
 update of an open pull request, a remote that moved, a restart mid-delivery, a proof plan's
 criteria in the test plan, a key function that does not check out. Seen in that run and open:
 the review section gives the last review's findings and the number of reviews, not what the
-earlier reviews found. Part 3 (stacks) is not built.
+earlier reviews found — **part 3 fixes that**. Part 3 (stacks, with `ofs run --onto` and the
+review section's earlier findings) is built and not run for real yet: the foreman runs it on a
+scratch repository after it is merged.
 
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
   request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and

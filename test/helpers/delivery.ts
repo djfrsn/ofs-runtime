@@ -85,6 +85,15 @@ const REVIEW_STAGE = `    review:
       to: deliver
 `;
 
+/** A gate on `implement`, so a task waits for a person before anything is delivered. */
+const GATE = `      gates:
+        ship:
+          prompt: Ship the change?
+          outputs: approve or reject
+          x-ofs:
+            answers: [approve, reject]
+`;
+
 /**
  * A factory that delivers: implement -> deliver -> verify, and `verify` can send the task back to
  * `deliver` once, which is how a second visit of a delivering stage is tested. Without
@@ -102,8 +111,20 @@ export function writeDeliverFactory(
     tracker?: { name: string; url: string };
     /** Close the description with the outcome of the factory's own review. */
     deliverReview?: boolean;
+    /**
+     * Leave `x-ofs.deliver.base` out, so the target branch is the remote's default one — or, for
+     * a task on top of another, the parent's branch (docs/delivery.md).
+     */
+    noBase?: boolean;
     /** Have the change reviewed between `implement` and `deliver`. */
     reviewStage?: boolean;
+    /**
+     * A gate on `implement`, so a task stops before it delivers: how a task that has not been
+     * delivered yet is tested (docs/delivery.md).
+     */
+    gate?: boolean;
+    /** `x-ofs.maxAttempts` of the delivering stage (default: the factory's). */
+    maxAttempts?: number;
   },
 ): string {
   const write = (rel: string, text: string) => {
@@ -139,15 +160,14 @@ ${tracker}blueprint:
       worker: implementer
       prompt: Make the change.
       outputs: A summary of the change.
-      to: ${options.reviewStage === true ? "review" : "deliver"}
+${options.gate === true ? GATE : ""}      to: ${options.reviewStage === true ? "review" : "deliver"}
 ${options.reviewStage === true ? REVIEW_STAGE : ""}    deliver:
       worker: implementer
       prompt: Write the pull request's description.
       outputs: The parts of the description the runtime asks for.
       x-ofs:
-        deliver:
-          base: main
-          draft: ${options.draft === true ? "true" : "false"}
+${options.maxAttempts === undefined ? "" : `        maxAttempts: ${options.maxAttempts}\n`}        deliver:
+${options.noBase === true ? "" : "          base: main\n"}          draft: ${options.draft === true ? "true" : "false"}
           review: ${options.deliverReview === true ? "true" : "false"}
       to: verify
     verify:

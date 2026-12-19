@@ -171,9 +171,6 @@
     "src/registry/git.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
-    "src/registry/worktrees.ts": {
-      "eslint(max-params)": 1
-    },
     "src/resolve/components.ts": {
       "typescript(no-non-null-assertion)": 1
     },

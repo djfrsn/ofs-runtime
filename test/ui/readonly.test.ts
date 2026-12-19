@@ -34,6 +34,7 @@ import {
   serve,
   type Fixture,
   idOf,
+  FIXTURE_HOOK_MS,
 } from "./helpers.js";
 
 /** Every file under `dir` with its SHA-256. */
@@ -74,7 +75,7 @@ function textRefs(
 let fixture: Fixture;
 beforeAll(async () => {
   fixture = await makeFixture();
-}, 60_000);
+}, FIXTURE_HOOK_MS);
 afterAll(() => fixture?.cleanup());
 
 describe("the control room writes nothing", () => {

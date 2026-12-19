@@ -12,7 +12,7 @@ function where(payload: { repository: string; host?: string }): string {
     : `${payload.repository} on ${payload.host}`;
 }
 
-/** The push and the pull request of a delivery. */
+/** The push, the pull request and the stack of a delivery. */
 export function describeDeliverEvent(e: OfsEvent): string | undefined {
   switch (e.type) {
     case "deliver.started":
@@ -23,6 +23,12 @@ export function describeDeliverEvent(e: OfsEvent): string | undefined {
       return `pull request #${e.payload.number} ${e.payload.action}${e.payload.draft ? " as a draft" : ""}: ${e.payload.head} into ${e.payload.base} (${e.payload.url})`;
     case "deliver.failed":
       return `delivery failed (${e.payload.cause}): ${e.payload.reason}`;
+    case "deliver.stack_linked":
+      return `stack ${e.payload.result} with ${e.payload.urls.length} pull requests, bottom to top: ${e.payload.urls.join(" ")}${e.payload.stack === undefined ? "" : ` (stack ${e.payload.stack})`}`;
+    case "deliver.stack_skipped":
+      return `no stack (on top of task ${e.payload.onto}): ${e.payload.reason}`;
+    case "deliver.stack_failed":
+      return `stack failed (${e.payload.cause}): ${e.payload.reason}`;
     default:
       return undefined;
   }

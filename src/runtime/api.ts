@@ -8,10 +8,13 @@
  * reach them.
  */
 import { deliveryEntryRefusal } from "../deliver/entry.js";
+import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
+import type { TaskOnto } from "../deliver/stack-types.js";
 import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
@@ -115,6 +118,12 @@ export interface StartOptions extends RunHooks {
    */
   ticket?: string;
   /**
+   * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
+   * field of `start_task`): its workspace is prepared from that task's branch, and its pull
+   * request is opened against it (docs/delivery.md). The parent is named by task id.
+   */
+  onto?: string;
+  /**
    * Documents the person attaches to the task (`ofs run --attach`, the MCP tool `start_task`).
    * A batch that breaks a rule of docs/execution.md throws before the task is created.
    */
@@ -144,6 +153,43 @@ export async function startTask(
   } finally {
     await use.done();
   }
+}
+
+/**
+ * The task `--onto` names, as the runtime records it, or a usage error that says why it cannot be
+ * started on top of that one (docs/delivery.md). The parent's branch comes from the parent's own
+ * `workspace.prepared`, never from a caller.
+ */
+function ontoFor(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+  parent: string,
+): TaskOnto {
+  let located: ReturnType<typeof locateTask> | undefined;
+  try {
+    located = locateTask(runtime, parent);
+  } catch (error) {
+    // An unknown or malformed id is "no such task": `resolveOnto` says it in the words of `--onto`.
+    if (!(error instanceof LookupError)) throw error;
+  }
+  const ask: OntoAsk = {
+    parent,
+    factory: { id: prepared.entry.id, name: prepared.entry.name },
+  };
+  if (options.entryStage !== undefined) ask.entryStage = options.entryStage;
+  if (located !== undefined) {
+    ask.parentFactory = { id: located.entry.id, name: located.entry.name };
+    ask.status = located.task.status;
+    if (located.entry.id === prepared.entry.id) {
+      ask.repos = workspaceRecord(
+        prepared.store.eventsOf(parent, ["workspace.prepared"]),
+      )?.repos;
+    }
+  }
+  const resolved = resolveOnto(ask);
+  if ("refused" in resolved) throw new LookupError(resolved.refused);
+  return resolved.onto;
 }
 
 async function startOn(
@@ -182,6 +228,8 @@ async function startOn(
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
+  if (options.onto !== undefined)
+    createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   const task = prepared.executor.createTask(options.request, createOptions);

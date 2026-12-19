@@ -29,6 +29,7 @@ import {
   makeFixture,
   type Fixture,
   type Reply,
+  FIXTURE_HOOK_MS,
 } from "./helpers.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -70,7 +71,7 @@ beforeAll(async () => {
   secret = join(scratch, "secret.css");
   writeFileSync(secret, "/* secret */ body { color: red; }\n");
   home = new ReadHome({ env: fixture.env });
-}, 60_000);
+}, FIXTURE_HOOK_MS);
 
 afterAll(() => {
   home?.close();
