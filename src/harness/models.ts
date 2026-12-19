@@ -10,7 +10,7 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
-import { AcpAgentProcess } from "./acp-client.js";
+import { AcpAgentProcess, type AcpProcessOptions } from "./acp-client.js";
 import { locateAdapter, type AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { HarnessError } from "./errors.js";
@@ -70,7 +70,7 @@ export async function listAdapterModels(
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "ofs-models-")));
   let agent: AcpAgentProcess | undefined;
   try {
-    agent = await AcpAgentProcess.start({
+    const processOptions: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
@@ -80,10 +80,10 @@ export async function listAdapterModels(
       }),
       cwd,
       declared: adapter.capabilities,
-      ...(options.requestTimeoutMs !== undefined
-        ? { requestTimeoutMs: options.requestTimeoutMs }
-        : {}),
-    });
+    };
+    if (options.requestTimeoutMs !== undefined)
+      processOptions.requestTimeoutMs = options.requestTimeoutMs;
+    agent = await AcpAgentProcess.start(processOptions);
     // Nothing of this session may run a tool or ask a person; it only answers session/new.
     const meta =
       Object.keys(adapter.sessionMeta).length > 0

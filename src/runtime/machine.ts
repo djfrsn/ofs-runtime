@@ -54,6 +54,26 @@ export interface Held {
   release(): void;
 }
 
+/** A request for a run slot: the task, the machine's limit and the factory's share of it. */
+export interface SlotRequest {
+  factoryId: string;
+  taskId: string;
+  limit: number;
+  share?: number;
+}
+
+/** A slot request; `share` is left out when the factory has none. */
+export function slotRequest(
+  factoryId: string,
+  taskId: string,
+  limit: number,
+  share: number | undefined,
+): SlotRequest {
+  const request: SlotRequest = { factoryId, taskId, limit };
+  if (share !== undefined) request.share = share;
+  return request;
+}
+
 export class MachineState {
   readonly staleMs: number;
   readonly heartbeatMs: number;
@@ -141,12 +161,7 @@ export class MachineState {
   }
 
   /** Takes a slot if one is free (and the factory is under its share). Stale slots are freed first. */
-  tryAcquireSlot(request: {
-    factoryId: string;
-    taskId: string;
-    limit: number;
-    share?: number;
-  }): (Held & { owner: string }) | undefined {
+  tryAcquireSlot(request: SlotRequest): (Held & { owner: string }) | undefined {
     const owner = randomUUID();
     const taken = this.tx(() => {
       for (const s of this.db

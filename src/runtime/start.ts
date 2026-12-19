@@ -7,6 +7,7 @@
 import { TaskBusyError } from "../exec/errors.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { slotRequest } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
@@ -147,12 +148,9 @@ export async function runStartLoop(
           if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
             continue;
           pending += 1;
-          const slot = runtime.machine.tryAcquireSlot({
-            factoryId: entry.id,
-            taskId: task.id,
-            limit: config.limits.parallelRuns,
-            ...(share !== undefined ? { share } : {}),
-          });
+          const slot = runtime.machine.tryAcquireSlot(
+            slotRequest(entry.id, task.id, config.limits.parallelRuns, share),
+          );
           if (!slot) continue;
           pending -= 1;
           launch(entry, task, () => slot.release());

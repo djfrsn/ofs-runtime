@@ -346,7 +346,7 @@
       "eslint(complexity)": 1
     },
     "src/harness/driver.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
+      "anti-slop(no-conditional-empty-object-spread)": 3,
       "eslint(complexity)": 2
     },
     "src/harness/env.ts": {
@@ -357,7 +357,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/harness/models.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
+      "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/harness/permissions.ts": {
@@ -820,15 +820,11 @@
       "anti-slop(no-shape-in-symbol-names)": 3,
       "unicorn(no-array-sort)": 1
     },
-    "src/runtime/api.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
-    },
     "src/runtime/human.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4,
       "anti-slop(no-known-value-widening)": 1
     },
     "src/runtime/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/runtime/machine.ts": {
@@ -845,11 +841,9 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/runtime/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
       "eslint(complexity)": 1
     },
     "src/runtime/runtime.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
       "anti-slop(no-runtime-typeof)": 1,
       "eslint(max-params)": 1
     },
@@ -857,7 +851,6 @@
       "anti-slop(no-known-value-widening)": 1
     },
     "src/runtime/start.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1,
       "eslint(max-depth)": 2

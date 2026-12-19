@@ -10,7 +10,7 @@ import {
   type FactoryImproveReport,
   type ReportRequest,
 } from "../improve/read.js";
-import { propose } from "../improve/propose.js";
+import { propose, type ProposeInput } from "../improve/propose.js";
 import { ImproveError, dismissProposal } from "../improve/record-write.js";
 import type { ProposalRecord } from "../improve/records.js";
 import { IMPROVE_SYSTEM_PROMPT } from "../improve/prompt.js";
@@ -73,11 +73,11 @@ export async function runImprove(
   options: ImproveOptions,
 ): Promise<ImproveOutcome> {
   const entry = await chooseFactory(runtime, options.factory);
-  const report = await improveReport(runtime, entry, runtime.env, {
-    ...(options.since !== undefined ? { since: options.since } : {}),
-    ...(options.task !== undefined ? { task: options.task } : {}),
-    ...(options.includeUnvalidated ? { includeUnvalidated: true } : {}),
-  });
+  const request: ReportRequest = {};
+  if (options.since !== undefined) request.since = options.since;
+  if (options.task !== undefined) request.task = options.task;
+  if (options.includeUnvalidated) request.includeUnvalidated = true;
+  const report = await improveReport(runtime, entry, runtime.env, request);
   const chosen = pick(report, options.pattern);
   const candidates = report.patterns.filter((p) => p.candidate);
   if (options.onProgress && candidates.length > 0) {
@@ -120,7 +120,7 @@ export async function runImprove(
   const config = runtime.config();
   const driver = createDriver(new MemorySessionTable());
   try {
-    const record = await propose({
+    const input: ProposeInput = {
       entry,
       stateDir: runtime.store(entry).paths.dir,
       pattern: chosen,
@@ -135,8 +135,9 @@ export async function runImprove(
         }),
       who: options.who,
       now: () => new Date(runtime.store(entry).now()),
-      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
-    });
+    };
+    if (options.onProgress) input.onProgress = options.onProgress;
+    const record = await propose(input);
     return { kind: "proposal", report, pattern: chosen, record };
   } finally {
     await driver.close();
@@ -150,9 +151,10 @@ export async function dismissImprovement(
   options: { factory?: string; by: string; reason?: string },
 ): Promise<ProposalRecord> {
   const entry = await chooseFactory(runtime, options.factory);
-  return dismissProposal(runtime.store(entry).paths.dir, id, {
+  const who: Parameters<typeof dismissProposal>[2] = {
     by: options.by,
     at: new Date(runtime.store(entry).now()).toISOString(),
-    ...(options.reason !== undefined ? { reason: options.reason } : {}),
-  });
+  };
+  if (options.reason !== undefined) who.reason = options.reason;
+  return dismissProposal(runtime.store(entry).paths.dir, id, who);
 }

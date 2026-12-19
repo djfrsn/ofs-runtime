@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach } from "vitest";
+import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import {
   FakeAgent,
@@ -250,22 +251,20 @@ export async function cli(
   let out = "";
   let err = "";
   const env = personEnv({ ...options.env, OFS_HOME: options.home });
+  const runtime: NonNullable<CliOptions["runtime"]> = {
+    pollMs: 20,
+    ...options.runtime,
+  };
+  if (options.driverFactory) runtime.driverFactory = options.driverFactory;
+  const cliOptions: CliOptions = { env };
+  if (options.cwd) cliOptions.cwd = options.cwd;
+  cliOptions.runtime = runtime;
+  // A person at a terminal, unless the test says otherwise.
+  cliOptions.interactive = options.interactive ?? true;
   const code = await runCli(
     args,
     { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
-    {
-      env,
-      ...(options.cwd ? { cwd: options.cwd } : {}),
-      runtime: {
-        pollMs: 20,
-        ...options.runtime,
-        ...(options.driverFactory
-          ? { driverFactory: options.driverFactory }
-          : {}),
-      },
-      // A person at a terminal, unless the test says otherwise.
-      interactive: options.interactive ?? true,
-    },
+    cliOptions,
   );
   return { code, out, err };
 }

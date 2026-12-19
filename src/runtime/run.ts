@@ -12,7 +12,7 @@ import {
   type TaskStatus,
 } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import type { Held } from "./machine.js";
+import { slotRequest, type Held } from "./machine.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
 
@@ -134,12 +134,9 @@ async function acquireSlot(
     const share =
       config.limits.factories[factory.id] ??
       config.limits.factories[factory.name];
-    const held = runtime.machine.tryAcquireSlot({
-      factoryId: factory.id,
-      taskId,
-      limit: config.limits.parallelRuns,
-      ...(share !== undefined ? { share } : {}),
-    });
+    const held = runtime.machine.tryAcquireSlot(
+      slotRequest(factory.id, taskId, config.limits.parallelRuns, share),
+    );
     if (held) return held;
     if (hooks.signal?.aborted) return undefined;
     if (!told) {

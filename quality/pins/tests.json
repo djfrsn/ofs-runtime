@@ -487,7 +487,6 @@
       "eslint(max-lines-per-function)": 2
     },
     "test/runtime/helpers.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
       "anti-slop(no-known-value-widening)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },

@@ -17,21 +17,29 @@ import type {
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
-import { AcpAgentProcess, authError, isAuthText } from "./acp-client.js";
+import {
+  AcpAgentProcess,
+  authError,
+  isAuthText,
+  type AcpProcessOptions,
+  type PromptOptions,
+} from "./acp-client.js";
 import type { AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
-import type { HarnessEventListener } from "./events.js";
+import type { HarnessEvent, HarnessEventListener } from "./events.js";
 import {
   canonicalPath,
   defaultPermissionPolicy,
   evaluatePermission,
   type PermissionPolicy,
+  type PermissionQuery,
 } from "./permissions.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
   configureSession,
+  type ConfigureContext,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
@@ -166,7 +174,7 @@ export class AcpAgentDriver implements AgentDriver {
       if (existing && !existing.exited) return [key, existing];
       if (this.processes.get(key) === pending) this.processes.delete(key);
     }
-    pending = AcpAgentProcess.start({
+    const options: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
@@ -176,13 +184,12 @@ export class AcpAgentDriver implements AgentDriver {
       }),
       cwd,
       declared: adapter.capabilities,
-      ...(this.requestTimeoutMs !== undefined
-        ? { requestTimeoutMs: this.requestTimeoutMs }
-        : {}),
-      ...(this.cancelGraceMs !== undefined
-        ? { cancelGraceMs: this.cancelGraceMs }
-        : {}),
-    });
+    };
+    if (this.requestTimeoutMs !== undefined)
+      options.requestTimeoutMs = this.requestTimeoutMs;
+    if (this.cancelGraceMs !== undefined)
+      options.cancelGraceMs = this.cancelGraceMs;
+    pending = AcpAgentProcess.start(options);
     this.processes.set(key, pending);
     try {
       return [key, await pending];
@@ -231,8 +238,8 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: string,
       configOptions: SessionConfigOption[] | null | undefined,
       modes: SessionModeState | null | undefined,
-    ) =>
-      configureSession({
+    ) => {
+      const context: ConfigureContext = {
         process: proc,
         adapterName: name,
         adapter,
@@ -242,8 +249,10 @@ export class AcpAgentDriver implements AgentDriver {
         configOptions: configOptions ?? [],
         modes: modes ?? null,
         modelInEnv: Object.keys(modelEnv).length > 0,
-        ...(this.emit ? { emit: this.emit } : {}),
-      });
+      };
+      if (this.emit) context.emit = this.emit;
+      return configureSession(context);
+    };
 
     const record = this.table.get(request.sessionKey);
     if (
@@ -343,14 +352,15 @@ export class AcpAgentDriver implements AgentDriver {
     const title = tool.title ?? "";
     const command = toolCommand(tool);
     const name = toolName(tool);
-    const decision = evaluatePermission(this.policy, {
+    const query: PermissionQuery = {
       kind,
       title,
-      ...(name !== undefined ? { toolName: name } : {}),
-      ...(command !== undefined ? { command } : {}),
       paths: toolPaths(tool),
       workspace: cwd,
-    });
+    };
+    if (name !== undefined) query.toolName = name;
+    if (command !== undefined) query.command = command;
+    const decision = evaluatePermission(this.policy, query);
     // Answer with a one-time option only: an "always" answer would let later calls skip the policy.
     const wanted =
       decision.action === "allow"
@@ -417,10 +427,13 @@ export class AcpAgentDriver implements AgentDriver {
       : request.prompt;
     let response;
     try {
-      response = await proc.prompt(live.sessionId, [{ type: "text", text }], {
-        timeoutMs: this.turnTimeoutMs,
-        ...(request.signal ? { signal: request.signal } : {}),
-      });
+      const promptOptions: PromptOptions = { timeoutMs: this.turnTimeoutMs };
+      if (request.signal) promptOptions.signal = request.signal;
+      response = await proc.prompt(
+        live.sessionId,
+        [{ type: "text", text }],
+        promptOptions,
+      );
     } catch (error) {
       if (proc.exited) this.live.delete(request.sessionKey);
       throw error;
@@ -470,19 +483,17 @@ export class AcpAgentDriver implements AgentDriver {
     }
     if (Object.keys(usage).length > 0) {
       result.usage = usage;
-      this.emit?.({
+      const event: Extract<HarnessEvent, { type: "usage" }> = {
         type: "usage",
         sessionKey: request.sessionKey,
-        ...(usage.inputTokens !== undefined
-          ? { inputTokens: usage.inputTokens }
-          : {}),
-        ...(usage.outputTokens !== undefined
-          ? { outputTokens: usage.outputTokens }
-          : {}),
-        ...(collected.reportedCostUsd !== undefined
-          ? { reportedCostUsd: collected.reportedCostUsd }
-          : {}),
-      });
+      };
+      if (usage.inputTokens !== undefined)
+        event.inputTokens = usage.inputTokens;
+      if (usage.outputTokens !== undefined)
+        event.outputTokens = usage.outputTokens;
+      if (collected.reportedCostUsd !== undefined)
+        event.reportedCostUsd = collected.reportedCostUsd;
+      this.emit?.(event);
     }
     return result;
   }
