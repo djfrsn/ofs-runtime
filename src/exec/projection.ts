@@ -1,12 +1,10 @@
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
-import type { OfsEvent } from "./events.js";
+import type { EventOf, OfsEvent } from "./events.js";
 
 /**
  * The cache tables of the state store, updated from one event at a time inside the store's
  * `append` transaction. The log is the truth; these tables are what reads use.
  */
-
-type EventOf<T extends OfsEvent["type"]> = Extract<OfsEvent, { type: T }>;
 
 /** Updates the cache tables from one event (called inside `append`'s transaction). */
 export function projectEvent(

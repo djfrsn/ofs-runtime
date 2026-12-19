@@ -379,3 +379,6 @@ export function newEvent<T extends EventType>(
 ): NewEvent {
   return (context ? { type, payload, context } : { type, payload }) as NewEvent;
 }
+
+/** The event of one type, with its own payload. */
+export type EventOf<T extends EventType> = Extract<OfsEvent, { type: T }>;
