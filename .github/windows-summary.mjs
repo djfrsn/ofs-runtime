@@ -1,5 +1,5 @@
-// Discovery only: summarises a vitest JSON report by file, for the Windows job's log and its
-// step summary. Usage: node .github/windows-summary.mjs <report.json> <title>
+// Summarises a vitest JSON report by file, for the Windows job's log and its step summary.
+// Usage: node .github/windows-summary.mjs <report.json> <title>
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 

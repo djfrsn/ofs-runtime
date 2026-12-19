@@ -29,8 +29,9 @@ jobs:
         env:
           OFS_UI_BROWSER: chromium
 
-  # Discovery: the deterministic gate on Windows, each part as its own step so that one failure
-  # does not hide the next. No browser tests.
+  # The deterministic gate on Windows, each part as its own step so that one failure does not
+  # hide the next. No browser tests. The tests run with the runner's TEMP, an 8.3 short name
+  # (RUNNER~1): paths the runtime compares must come out in the long form git prints.
   test-windows:
     runs-on: windows-latest
     steps:
@@ -47,43 +48,21 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: ui
-      - name: Which POSIX tools a command finds through cmd.exe
-        if: always()
-        shell: cmd
-        run: |
-          where sh test grep touch cat yes head
-          echo %PATH%
-          git config --show-origin --get-all core.autocrlf
-          exit /b 0
       - name: Type check
         if: always()
         run: npm run typecheck
       - name: Format check
         if: always()
         run: npm run format:check
-      - name: Unit tests
-        if: always()
-        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-short-temp.json
-      - name: Failures by file
-        if: always()
-        run: node .github/windows-summary.mjs vitest-short-temp.json "Unit tests (the runner's TEMP)"
-      # The same tests with TEMP on a long path: the runner's TEMP is an 8.3 short name
-      # (RUNNER~1), which hides what lies behind it.
-      - name: Unit tests, TEMP on a long path
-        if: always()
-        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-long-temp.json
-        env:
-          TEMP: ${{ runner.temp }}
-          TMP: ${{ runner.temp }}
-      - name: Failures by file, TEMP on a long path
-        if: always()
-        run: node .github/windows-summary.mjs vitest-long-temp.json "Unit tests (TEMP on a long path)"
       - name: Lint pins
         if: always()
         run: npm run pins
-      - name: The first lines of the strict type check, as the pins read them
+      - name: Unit tests
         if: always()
-        run: node -e "const r=require('child_process').spawnSync(process.execPath,['node_modules/typescript/bin/tsc','--project','tsconfig.strict.json','--noEmit','--pretty','false'],{encoding:'utf8'});console.log(JSON.stringify(r.stdout.split('\n').slice(0,3)));console.log(JSON.stringify(r.stderr.slice(0,400)))"
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json
+      - name: Failures by file
+        if: failure()
+        run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows"
       - name: The gate rejects what it exists to reject
         if: always()
         run: npm run test:floor
