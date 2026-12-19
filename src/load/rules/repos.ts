@@ -6,6 +6,7 @@ import type { Diagnostic, JsonObject, RepoRef } from "../../model/types.js";
 import { diag } from "../codes.js";
 import {
   indexedObjects,
+  isObject,
   isString,
   objectList,
   pointer,
@@ -21,18 +22,18 @@ function effectiveForge(
   entry: JsonObject,
   forges: string[],
 ): string | undefined {
-  if (isString(entry.codeForge)) return entry.codeForge;
+  if (isString(entry["codeForge"])) return entry["codeForge"];
   return forges.length === 1 ? forges[0] : undefined;
 }
 
 export function repoIndex(factory: JsonObject): RepoIndex {
-  const forges = stringList(factory.codeForges);
-  const repos = objectList(factory.repositories).flatMap((r): RepoRef[] => {
-    if (!isString(r.owner) || !isString(r.name)) return [];
-    const ref: RepoRef = { owner: r.owner, name: r.name };
+  const forges = stringList(factory["codeForges"]);
+  const repos = objectList(factory["repositories"]).flatMap((r): RepoRef[] => {
+    if (!isString(r["owner"]) || !isString(r["name"])) return [];
+    const ref: RepoRef = { owner: r["owner"], name: r["name"] };
     const forge = effectiveForge(r, forges);
     if (forge !== undefined) ref.codeForge = forge;
-    if (r.deferred === true) ref.deferred = true;
+    if (r["deferred"] === true) ref.deferred = true;
     return [ref];
   });
   return { repos };
@@ -45,32 +46,34 @@ export type RepoMatch =
 
 /** Matches `{ owner, name, codeForge? }` against the factory's repositories. */
 export function matchRepo(index: RepoIndex, ref: JsonObject): RepoMatch {
-  if (!isString(ref.owner) || !isString(ref.name)) return { kind: "unknown" };
+  if (!isString(ref["owner"]) || !isString(ref["name"]))
+    return { kind: "unknown" };
   let candidates = index.repos.filter(
-    (r) => r.owner === ref.owner && r.name === ref.name,
+    (r) => r.owner === ref["owner"] && r.name === ref["name"],
   );
-  if (isString(ref.codeForge)) {
+  if (isString(ref["codeForge"])) {
     // A repository without a known forge matches any requested forge.
     candidates = candidates.filter(
-      (r) => r.codeForge === undefined || r.codeForge === ref.codeForge,
+      (r) => r.codeForge === undefined || r.codeForge === ref["codeForge"],
     );
   }
   // Entries repeated with the same forge are one repository (reported as duplicates elsewhere).
   candidates = candidates.filter(
     (r, i) => candidates.findIndex((c) => c.codeForge === r.codeForge) === i,
   );
-  if (candidates.length === 0) return { kind: "unknown" };
-  if (candidates.length > 1)
+  const [repo, ...others] = candidates;
+  if (repo === undefined) return { kind: "unknown" };
+  if (others.length > 0)
     return {
       kind: "ambiguous",
       forges: candidates.map((r) => r.codeForge ?? "(none)"),
     };
-  return { kind: "ok", repo: candidates[0]! };
+  return { kind: "ok", repo };
 }
 
 function label(ref: JsonObject): string {
-  const forge = isString(ref.codeForge) ? ` on ${ref.codeForge}` : "";
-  return `${String(ref.owner)}/${String(ref.name)}${forge}`;
+  const forge = isString(ref["codeForge"]) ? ` on ${ref["codeForge"]}` : "";
+  return `${String(ref["owner"])}/${String(ref["name"])}${forge}`;
 }
 
 /** §5.1: repository entries against `codeForges`. */
@@ -79,46 +82,51 @@ export function checkFactoryRepositories(
   file: string,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const declared = Array.isArray(factory.codeForges);
-  const forges = stringList(factory.codeForges);
+  const declared = Array.isArray(factory["codeForges"]);
+  const forges = stringList(factory["codeForges"]);
   const seen = new Map<string, number>();
-  (Array.isArray(factory.repositories) ? factory.repositories : []).forEach(
-    (r, i) => {
-      if (typeof r !== "object" || r === null || Array.isArray(r)) return;
-      const at = pointer("/repositories", i);
-      if (forges.length > 1 && !isString(r.codeForge)) {
-        out.push(
-          diag(
-            "factory/repository-missing-forge",
-            `codeForges lists ${forges.length} forges, so this repository must declare codeForge`,
-            { file, pointer: at },
-          ),
-        );
-      }
-      if (declared && isString(r.codeForge) && !forges.includes(r.codeForge)) {
-        out.push(
-          diag(
-            "factory/unknown-forge",
-            `codeForge ${JSON.stringify(r.codeForge)} is not listed in codeForges`,
-            { file, pointer: pointer(at, "codeForge") },
-          ),
-        );
-      }
-      const key = `${String(r.owner)}\u0000${String(r.name)}\u0000${effectiveForge(r, forges) ?? ""}`;
-      const first = seen.get(key);
-      if (first !== undefined) {
-        out.push(
-          diag(
-            "factory/duplicate-repository",
-            `repository ${label(r)} is already declared at /repositories/${first}`,
-            { file, pointer: at },
-          ),
-        );
-      } else {
-        seen.set(key, i);
-      }
-    },
-  );
+  (Array.isArray(factory["repositories"])
+    ? factory["repositories"]
+    : []
+  ).forEach((r, i) => {
+    if (!isObject(r)) return;
+    const at = pointer("/repositories", i);
+    if (forges.length > 1 && !isString(r["codeForge"])) {
+      out.push(
+        diag(
+          "factory/repository-missing-forge",
+          `codeForges lists ${forges.length} forges, so this repository must declare codeForge`,
+          { file, pointer: at },
+        ),
+      );
+    }
+    if (
+      declared &&
+      isString(r["codeForge"]) &&
+      !forges.includes(r["codeForge"])
+    ) {
+      out.push(
+        diag(
+          "factory/unknown-forge",
+          `codeForge ${JSON.stringify(r["codeForge"])} is not listed in codeForges`,
+          { file, pointer: pointer(at, "codeForge") },
+        ),
+      );
+    }
+    const key = `${String(r["owner"])}\u0000${String(r["name"])}\u0000${effectiveForge(r, forges) ?? ""}`;
+    const first = seen.get(key);
+    if (first !== undefined) {
+      out.push(
+        diag(
+          "factory/duplicate-repository",
+          `repository ${label(r)} is already declared at /repositories/${first}`,
+          { file, pointer: at },
+        ),
+      );
+    } else {
+      seen.set(key, i);
+    }
+  });
   return out;
 }
 
@@ -129,7 +137,7 @@ export function checkRequiredRepos(
   file: string,
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
-  for (const [ref, i] of indexedObjects(doc.requiredRepos)) {
+  for (const [ref, i] of indexedObjects(doc["requiredRepos"])) {
     const at = pointer("/requiredRepos", i);
     const match = matchRepo(index, ref);
     if (match.kind === "unknown") {

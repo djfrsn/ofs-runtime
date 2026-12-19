@@ -24,12 +24,17 @@ import { Store, StoreSchemaError } from "../../src/exec/store.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import type {
   EventsPageResponse,
-  EventView,
   OverviewResponse,
   TasksResponse,
-  TextRefView,
 } from "../../src/ui/web/api-types.js";
-import { http, json, makeFixture, serve, type Fixture } from "./helpers.js";
+import {
+  http,
+  json,
+  makeFixture,
+  serve,
+  type Fixture,
+  idOf,
+} from "./helpers.js";
 
 /** Every file under `dir` with its SHA-256. */
 function snapshot(dir: string): Map<string, string> {
@@ -56,8 +61,8 @@ function textRefs(
   at = "payload",
   out: string[] = [],
 ): string[] {
-  if (typeof value !== "object" || value === null) return out;
-  if ((value as TextRefView).$text === true) {
+  if (!(value instanceof Object)) return out;
+  if ("$text" in value && value.$text === true) {
     out.push(at);
     return out;
   }
@@ -88,7 +93,7 @@ describe("the control room writes nothing", () => {
           port,
           `/api/task/${t.id}/events`,
         );
-        for (const e of page.events as EventView[]) {
+        for (const e of page.events) {
           await json(port, `/api/task/${t.id}/event/${e.id}`);
           for (const path of textRefs(e.payload)) {
             const r = await http(
@@ -147,7 +152,7 @@ describe("the control room writes nothing", () => {
       expect(() => store.putText("x")).toThrow();
       expect(() =>
         store.append(
-          fixture.manifest.tasks.queued as string,
+          idOf(fixture.manifest.tasks, "queued"),
           [{ type: "deploy.announced", payload: {} } as never],
           { runId: "r" },
         ),
@@ -168,7 +173,9 @@ describe("the control room writes nothing", () => {
       rmSync(empty, { recursive: true, force: true });
     }
   });
+});
 
+describe("the control room writes nothing", () => {
   it("reports a store with a newer schema and does not migrate it; the other factories still show", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "ofs-ui-schema-"));
     try {
@@ -221,11 +228,7 @@ describe("the control room writes nothing", () => {
       }
       const check = new DatabaseSync(docsDb, { readOnly: true });
       expect(
-        (
-          check.prepare("SELECT version FROM schema_version").get() as {
-            version: number;
-          }
-        ).version,
+        check.prepare("SELECT version FROM schema_version").get()?.["version"],
       ).toBe(1);
       check.close();
     } finally {
@@ -237,7 +240,7 @@ describe("the control room writes nothing", () => {
     const ui = await serve(fixture);
     const entry = ui.home.factories().find((f) => f.name === "storefront");
     if (!entry) throw new Error("storefront");
-    const taskId = fixture.manifest.tasks.queued as string;
+    const taskId = idOf(fixture.manifest.tasks, "queued");
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },

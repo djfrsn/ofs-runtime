@@ -36,20 +36,20 @@ export function checkHooks(
   const out: Diagnostic[] = [];
   for (const [hook, i] of indexedObjects(hooks)) {
     const at = pointer(listPointer, i);
-    if (!isString(hook.path)) continue;
-    if (isObject(hook.repository)) {
-      const problem = repositoryPathProblem(hook.path);
+    if (!isString(hook["path"])) continue;
+    if (isObject(hook["repository"])) {
+      const problem = repositoryPathProblem(hook["path"]);
       if (problem)
         out.push(
           diag(
             "hooks/invalid-repository-path",
-            `path ${JSON.stringify(hook.path)} ${problem}`,
+            `path ${JSON.stringify(hook["path"])} ${problem}`,
             { file, pointer: pointer(at, "path") },
           ),
         );
       if (repos) {
-        const match = matchRepo(repos, hook.repository);
-        const ref = `${String(hook.repository.owner)}/${String(hook.repository.name)}`;
+        const match = matchRepo(repos, hook["repository"]);
+        const ref = `${String(hook["repository"]["owner"])}/${String(hook["repository"]["name"])}`;
         if (match.kind === "unknown") {
           out.push(
             diag(
@@ -68,11 +68,11 @@ export function checkHooks(
           );
         }
       }
-    } else if (!isAbsoluteForAnyOs(hook.path)) {
+    } else if (!isAbsoluteForAnyOs(hook["path"])) {
       out.push(
         diag(
           "hooks/path-not-absolute",
-          `without repository, path ${JSON.stringify(hook.path)} must be an absolute path on the runner`,
+          `without repository, path ${JSON.stringify(hook["path"])} must be an absolute path on the runner`,
           { file, pointer: pointer(at, "path") },
         ),
       );

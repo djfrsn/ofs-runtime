@@ -22,12 +22,12 @@ function reach(entries: string[]): string[] {
       ),
       ...text.matchAll(/^\s*import\s+['"](\.[^'"]+)['"]/gm),
       ...text.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g),
-    ].map((m) => m[1] as string);
+    ].map((m) => m[1]!);
     for (const spec of specs)
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };
   for (const entry of entries) visit(entry);
-  return [...seen].map((f) => f.slice(SRC.length + 1)).sort();
+  return [...seen].map((f) => f.slice(SRC.length + 1)).toSorted();
 }
 
 describe("import graph of the improve module", () => {

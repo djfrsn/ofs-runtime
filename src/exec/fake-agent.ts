@@ -56,11 +56,13 @@ export class FakeAgent implements AgentDriver {
   readonly calls: TurnRequest[] = [];
   private readonly memory = new Map<string, number>();
   private closed = false;
+  private readonly script: FakeScript;
+  private readonly options: FakeAgentOptions;
 
-  constructor(
-    private readonly script: FakeScript,
-    private readonly options: FakeAgentOptions = {},
-  ) {}
+  constructor(script: FakeScript, options: FakeAgentOptions = {}) {
+    this.script = script;
+    this.options = options;
+  }
 
   async runTurn(request: TurnRequest): Promise<TurnResult> {
     if (this.closed) throw new Error("fake agent is closed");
@@ -77,34 +79,9 @@ export class FakeAgent implements AgentDriver {
       throw new SimulatedCrash(`fake agent crashed in ${describe(request)}`);
 
     const sessionId = `fake-${createHash("sha256").update(request.sessionKey).digest("hex").slice(0, 12)}`;
-    const adapter = this.options.adapter ?? "fake";
-    let resumed: boolean;
-    if (this.options.sessions) {
-      const existing = this.options.sessions.get(request.sessionKey);
-      resumed = existing !== undefined;
-      this.options.sessions.put({
-        sessionKey: request.sessionKey,
-        adapter,
-        sessionId,
-        cwd: request.cwd,
-        turns: (existing?.turns ?? 0) + 1,
-      });
-    } else {
-      const turns = this.memory.get(request.sessionKey) ?? 0;
-      resumed = turns > 0;
-      this.memory.set(request.sessionKey, turns + 1);
-    }
-
-    const text =
-      reply.raw ??
-      [
-        reply.text,
-        reply.result !== undefined ? resultBlock(reply.result) : undefined,
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+    const resumed = this.countTurn(request, sessionId);
     const result: TurnResult = {
-      text,
+      text: replyText(reply),
       resumed,
       toolCalls: reply.toolCalls ?? [],
       sessionId,
@@ -117,6 +94,38 @@ export class FakeAgent implements AgentDriver {
   async close(): Promise<void> {
     this.closed = true;
   }
+
+  /** Counts a turn of the request's session; true when the session had turns before (resumed). */
+  private countTurn(request: TurnRequest, sessionId: string): boolean {
+    const sessions = this.options.sessions;
+    if (!sessions) {
+      const turns = this.memory.get(request.sessionKey) ?? 0;
+      this.memory.set(request.sessionKey, turns + 1);
+      return turns > 0;
+    }
+    const existing = sessions.get(request.sessionKey);
+    sessions.put({
+      sessionKey: request.sessionKey,
+      adapter: this.options.adapter ?? "fake",
+      sessionId,
+      cwd: request.cwd,
+      turns: (existing?.turns ?? 0) + 1,
+    });
+    return existing !== undefined;
+  }
+}
+
+/** The reply's text: `raw` verbatim, else the prose and the `ofs-result` block. */
+function replyText(reply: FakeReply): string {
+  return (
+    reply.raw ??
+    [
+      reply.text,
+      reply.result !== undefined ? resultBlock(reply.result) : undefined,
+    ]
+      .filter(Boolean)
+      .join("\n\n")
+  );
 }
 
 function applyFiles(cwd: string, files: Record<string, string | null>): void {
@@ -193,22 +202,25 @@ export interface FakeRule {
   reply: FakeReply | ((turn: TurnRequest) => FakeReply);
 }
 
+/** Whether every condition the rule sets holds for the turn. */
+function ruleMatches(rule: FakeRule, turn: TurnRequest): boolean {
+  if (rule.kind !== undefined && rule.kind !== turn.kind) return false;
+  if (rule.stage !== undefined && rule.stage !== turn.meta.stage) return false;
+  if (rule.gate !== undefined && rule.gate !== turn.meta.gate) return false;
+  if (rule.visit !== undefined && rule.visit !== turn.meta.visit) return false;
+  if (rule.attempt !== undefined && rule.attempt !== turn.meta.attempt)
+    return false;
+  if (rule.worker !== undefined && rule.worker !== turn.worker.id) return false;
+  return (
+    rule.start === undefined || rule.start === (turn.meta.stage === undefined)
+  );
+}
+
 /** A script from rules; the first rule that matches wins. An unmatched turn is an error. */
 export function scriptTable(rules: FakeRule[]): FakeScript {
   return (turn) => {
     for (const rule of rules) {
-      if (rule.kind !== undefined && rule.kind !== turn.kind) continue;
-      if (rule.stage !== undefined && rule.stage !== turn.meta.stage) continue;
-      if (rule.gate !== undefined && rule.gate !== turn.meta.gate) continue;
-      if (rule.visit !== undefined && rule.visit !== turn.meta.visit) continue;
-      if (rule.attempt !== undefined && rule.attempt !== turn.meta.attempt)
-        continue;
-      if (rule.worker !== undefined && rule.worker !== turn.worker.id) continue;
-      if (
-        rule.start !== undefined &&
-        rule.start !== (turn.meta.stage === undefined)
-      )
-        continue;
+      if (!ruleMatches(rule, turn)) continue;
       return typeof rule.reply === "function" ? rule.reply(turn) : rule.reply;
     }
     throw new Error(

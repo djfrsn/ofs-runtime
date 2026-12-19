@@ -1,0 +1,167 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import { EventBody } from "./bodies.tsx";
+import type { BodyContext } from "./event-parts.tsx";
+import { eventFlag } from "./event-flags.ts";
+import { isUnknown, kindOf } from "./kinds.ts";
+import { KNOWN } from "./known-events.ts";
+import { ev, REPLY_REF, TASK } from "./test-data.ts";
+
+const CONTEXT: BodyContext = {
+  taskId: TASK,
+  openGates: new Map([["g-1", ["ofs answer g-1 approve"]]]),
+};
+
+function shown(event: EventView): string {
+  const { container } = render(<EventBody event={event} context={CONTEXT} />);
+  return container.textContent ?? "";
+}
+
+describe("each event type the page knows says what happened in words", () => {
+  for (const [type, payload, words] of KNOWN) {
+    test(type, () => {
+      const event = ev(type, payload);
+      expect(isUnknown(event)).toBe(false);
+      const text = shown(event);
+      for (const word of words) expect(text).toContain(word);
+    });
+  }
+});
+
+describe("a payload that is missing or of another form never hides the event", () => {
+  for (const [type] of KNOWN) {
+    test(type, () => {
+      const text = shown(ev(type, "not an object"));
+      expect(text.length).toBeGreaterThan(0);
+      expect(kindOf(ev(type, null))).not.toBe("other");
+    });
+  }
+});
+
+test("an unknown type and a newer schema are shown as stored, with every field", () => {
+  const unknown = ev(
+    "deploy.announced",
+    { note: "to staging" },
+    {
+      runId: "t-1/root",
+    },
+  );
+  const text = shown(unknown);
+  expect(text).toContain("Unknown event type deploy.announced");
+  expect(text).toContain("this page does not know it; shown as stored");
+  expect(text).toContain('"note": "to staging"');
+  expect(text).toContain('"runId": "t-1/root"');
+  expect(kindOf(unknown)).toBe("other");
+  const newer = ev("stage.ended", { visit: 1 }, { schemaVersion: 2 });
+  expect(shown(newer)).toContain(
+    "Event stage.ended of schema version 2 · this page reads version 1; shown as stored",
+  );
+  const odd = ev("stage.ended", {}, { schemaVersion: "two" });
+  expect(isUnknown(odd)).toBe(true);
+  expect(shown(odd)).toContain("Unknown event type stage.ended");
+  expect(isUnknown(ev("stage.ended", {}, { schemaVersion: 1 }))).toBe(false);
+});
+
+test("a turn with no reported cost says so, never $0.00", () => {
+  const text = shown(
+    ev("turn.completed", {
+      kind: "stage",
+      attempt: 1,
+      usage: { inputTokens: 10 },
+    }),
+  );
+  expect(text).toContain("10 in / not reported out · cost not reported");
+  expect(text).toContain("0 tool calls");
+  expect(text).not.toContain("$0.00");
+  expect(text).toContain("stage plan");
+});
+
+test("a reply's preview the server cut is marked as cut, with the way to read the rest", () => {
+  const text = shown(
+    ev("turn.completed", { kind: "judge", attempt: 1, reply: REPLY_REF }),
+  );
+  expect(text).toContain("Agent turn · judges");
+  expect(text).toContain("<script>alert(1)</script> is shown as text");
+  expect(text).toContain("… cut here; “Show reply” reads all 2.0 KB");
+  const whole = shown(
+    ev("turn.completed", {
+      reply: { ...REPLY_REF, preview: "short", size: 5 },
+    }),
+  );
+  expect(whole).toContain("short");
+  expect(whole).not.toContain("cut here");
+});
+
+test("a check whose command printed nothing says no output, not a button", () => {
+  render(
+    <EventBody
+      event={ev("check.ran", {
+        name: "x",
+        passed: true,
+        exitCode: 0,
+        output: { ...REPLY_REF, size: 0, preview: "" },
+      })}
+      context={CONTEXT}
+    />,
+  );
+  expect(screen.getByText("no output")).toBeTruthy();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("a gate opened that is no longer open shows no commands", () => {
+  const text = shown(
+    ev("gate.opened", {
+      gateId: "g-closed",
+      gate: "ship",
+      answers: ["approve"],
+    }),
+  );
+  expect(text).toContain("Permitted answers");
+  expect(text).toContain("at the end of the stage");
+  expect(text).not.toContain("Open now");
+});
+
+test("an edge by code and a model gate need no worker", () => {
+  expect(
+    shown(
+      ev("edge.chosen", {
+        from: "a",
+        to: "b",
+        how: "code",
+        options: [{ to: "b" }],
+      }),
+    ),
+  ).toContain("Edge a → b · by code (the only edge)");
+  expect(
+    shown(
+      ev("gate.evaluated", { gate: "g", open: true, how: "model" }, {}, [
+        "worker",
+      ]),
+    ),
+  ).toContain("Gate g opens · decided by the worker");
+  expect(
+    shown(ev("gate.evaluated", { gate: "g", how: "openIf", exitCode: null })),
+  ).toContain("exited without a code");
+  expect(shown(ev("edge.chosen", {}, {}, ["worker"]))).toContain(
+    "by the scope worker: option ? of 0",
+  );
+});
+
+test("the rail marks what went wrong, a kickback and a gate", () => {
+  expect(eventFlag(ev("permission.decided", { decision: "denied" }))).toBe(
+    "bad",
+  );
+  expect(
+    eventFlag(ev("permission.decided", { decision: "allowed" })),
+  ).toBeNull();
+  expect(eventFlag(ev("check.ran", { passed: false }))).toBe("bad");
+  expect(eventFlag(ev("bench.check.ran", { passed: true }))).toBeNull();
+  expect(eventFlag(ev("output.rejected", {}))).toBe("bad");
+  expect(eventFlag(ev("proof.evidence.collected", { status: "failed" }))).toBe(
+    "bad",
+  );
+  expect(eventFlag(ev("edge.chosen", { kickback: true }))).toBe("kickback");
+  expect(eventFlag(ev("gate.opened", {}))).toBe("gate");
+  expect(eventFlag(ev("task.created", {}))).toBeNull();
+});

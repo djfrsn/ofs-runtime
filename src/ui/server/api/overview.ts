@@ -39,7 +39,7 @@ export function gateView(gate: GateSummary, request: string): GateView {
   return view;
 }
 
-export function overview(ctx: UiContext): OverviewResponse {
+function overview(ctx: UiContext): OverviewResponse {
   const { home } = ctx;
   const now = ctx.now();
   const ranges = standardRanges(now, ctx.offsetMinutes());
@@ -51,9 +51,10 @@ export function overview(ctx: UiContext): OverviewResponse {
     const store = home.store(entry);
     const index = ctx.index(entry);
     const counts = countByStatus([]);
-    for (const [status, n] of Object.entries(store.countTasksByStatus())) {
-      if ((TASK_STATUSES as readonly string[]).includes(status))
-        counts[status as keyof typeof counts] = n;
+    const byStatus = store.countTasksByStatus();
+    for (const status of TASK_STATUSES) {
+      const n = byStatus[status];
+      if (n !== undefined) counts[status] = n;
     }
     queued += counts.queued;
     const open = answerableGates(store);

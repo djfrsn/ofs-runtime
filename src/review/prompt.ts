@@ -32,7 +32,7 @@ export const REVIEW_RESULT_SCHEMA: JsonObject = {
   then: { properties: { findings: { minItems: 1 } } },
 };
 
-export interface ReviewFinding {
+interface ReviewFinding {
   file: string;
   line: number;
   severity: "high" | "medium" | "low";

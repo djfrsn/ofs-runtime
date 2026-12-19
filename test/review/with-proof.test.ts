@@ -85,9 +85,10 @@ function factory(root: string) {
     },
   });
   f.repositories = [{ owner: "example-org", name: "app" }];
-  (f.workers.implementer as NonNullable<typeof f.workers.implementer>).harness =
-    { type: "claude-code", model: "opus" };
-  (f.workers.reviewer as NonNullable<typeof f.workers.reviewer>).ext = {
+  (
+    f.workers["implementer"] as NonNullable<typeof f.workers.implementer>
+  ).harness = { type: "claude-code", model: "opus" };
+  (f.workers["reviewer"] as NonNullable<typeof f.workers.reviewer>).ext = {
     "x-role": "reviewer",
   };
   return f;

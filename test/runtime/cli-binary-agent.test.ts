@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { MOCK_AGENT } from "../harness/helpers.js";
-import { gitIn, makeRepo, personEnv, useTemp } from "./helpers.js";
+import { gitIn, makeRepo, personEnv, useTemp, present } from "./helpers.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 /** A build of its own (see cli-binary.test.ts). */
@@ -64,7 +64,7 @@ function writeFactory(
     to: "report",
   };
   if (withGate)
-    implement.gates = {
+    implement["gates"] = {
       ship: {
         prompt: "Ship it?",
         outputs: "approve or reject",
@@ -102,10 +102,13 @@ function writeFactory(
   return dir;
 }
 
-function setup(
-  implementPrompt: string,
-  withGate: boolean,
-): { home: string; repo: string } {
+/** An OFS home with the factory registered, and the repository it drives. */
+interface Setup {
+  home: string;
+  repo: string;
+}
+
+function setup(implementPrompt: string, withGate: boolean): Setup {
   const home = temp("home");
   const state = temp("mock-state");
   const adapter = {
@@ -145,7 +148,8 @@ function setup(
   return { home, repo };
 }
 
-const taskIdOf = (out: string) => /task (t-[a-z0-9]+)/.exec(out)?.[1] as string;
+const taskIdOf = (out: string) =>
+  present(/task (t-[a-z0-9]+)/.exec(out)?.[1], "a task id");
 
 describe("ofs (built CLI, real ACP child process)", () => {
   beforeAll(() => {
@@ -190,9 +194,10 @@ describe("ofs (built CLI, real ACP child process)", () => {
     const run = bin(["run", "gate it"], home, repo);
     expect(run.stderr).toBe("");
     expect(run.status).toBe(0);
-    const gateId = /answer with: ofs answer (g-[a-z0-9]+)/.exec(
-      run.stdout,
-    )?.[1] as string;
+    const gateId = present(
+      /answer with: ofs answer (g-[a-z0-9]+)/.exec(run.stdout)?.[1],
+      "the gate id",
+    );
     const taskId = taskIdOf(run.stdout);
     // spawnSync gives the child a pipe, not a terminal: without the override, the human commands refuse.
     for (const args of [

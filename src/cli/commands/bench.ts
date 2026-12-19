@@ -1,7 +1,11 @@
 import { writeFileSync } from "node:fs";
 import type { Command } from "commander";
 import type { AgentDriver } from "../../model/types.js";
-import type { CliCommand, CliIO } from "../context.js";
+import {
+  invocationRuntimeOptions,
+  type CliCommand,
+  type CliIO,
+} from "../context.js";
 import {
   benchPaths,
   isBenchRunId,
@@ -13,6 +17,7 @@ import {
   type BenchReport,
   type MeasureDeps,
   type MeasureFactory,
+  type RunBenchmarkOptions,
   type TrialRecord,
 } from "../../measure/index.js";
 import { runtimeMeasureDeps } from "../../runtime/measure.js";
@@ -49,7 +54,7 @@ async function withFactory(
     opened = await deps.openFactory(selector);
     await fn(opened);
   } catch (error) {
-    io.stderr(`${(error as Error).message}\n`);
+    io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
     setExitCode(1);
   } finally {
     await opened?.close();
@@ -85,14 +90,9 @@ export function createBenchCommand(
           "--configuration <name>",
           "only this configuration (repeatable)",
           collect,
-          [] as string[],
+          [],
         )
-        .option(
-          "--task <slug>",
-          "only this task (repeatable)",
-          collect,
-          [] as string[],
-        )
+        .option("--task <slug>", "only this task (repeatable)", collect, [])
         .option("--trials <n>", "trials per configuration and task (default 1)")
         .option("--json", "print the report as JSON")
         .option(
@@ -119,7 +119,7 @@ export function createBenchCommand(
             );
             const judge: AgentDriver = f.createDriver({ kind: "judge" });
             try {
-              const { report, files } = await runBenchmark({
+              const run: RunBenchmarkOptions = {
                 factory: f.factory,
                 suite,
                 store,
@@ -128,17 +128,16 @@ export function createBenchCommand(
                 judgeDriver: judge,
                 checkouts: f.checkouts,
                 trials,
-                ...(opts.configuration.length > 0
-                  ? { configurations: opts.configuration }
-                  : {}),
-                ...(opts.task.length > 0 ? { tasks: opts.task } : {}),
-                ...(f.defaultHarnessType !== undefined
-                  ? { defaultHarnessType: f.defaultHarnessType }
-                  : {}),
-                ...(f.env ? { env: f.env } : {}),
-                ...(opts.keepWorkspaces ? { keepWorkspaces: true } : {}),
                 onTrial: (t) => io.stderr(trialLine(t)),
-              });
+              };
+              if (opts.configuration.length > 0)
+                run.configurations = opts.configuration;
+              if (opts.task.length > 0) run.tasks = opts.task;
+              if (f.defaultHarnessType !== undefined)
+                run.defaultHarnessType = f.defaultHarnessType;
+              if (f.env) run.env = f.env;
+              if (opts.keepWorkspaces) run.keepWorkspaces = true;
+              const { report, files } = await runBenchmark(run);
               print(io, report, opts);
               if (files) io.stderr(`report: ${files.markdown}\n`);
               // A configuration that did not run is a run that stopped with an error: exit 1.
@@ -199,13 +198,8 @@ export function createBenchCommand(
 /** The command as the CLI registers it: connected to the runtime assembly of this invocation. */
 export const benchCommand: CliCommand = {
   register(program, context) {
-    const { env, cwd, runtime } = context.options;
     createBenchCommand(
-      runtimeMeasureDeps({
-        ...runtime,
-        ...(env ? { env } : {}),
-        ...(cwd ? { cwd } : {}),
-      }),
+      runtimeMeasureDeps(invocationRuntimeOptions(context.options)),
     ).register(program, context);
   },
 };

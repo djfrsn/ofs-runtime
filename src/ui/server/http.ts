@@ -9,7 +9,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
  * style), connects only to its own origin, frames only its own documents (the evidence sheet),
  * and cannot be framed itself.
  */
-export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
+const SECURITY_HEADERS = {
   "Content-Security-Policy":
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
@@ -18,7 +18,7 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "X-Frame-Options": "DENY",
   "Cache-Control": "no-store",
-};
+} as const satisfies Readonly<Record<string, string>>;
 
 /**
  * The policy of the evidence sheet (`src/proof/sheet.ts`), which is HTML of its own served into a
@@ -30,17 +30,22 @@ export const SHEET_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
-export function allowedHosts(port: number): Set<string> {
+function allowedHosts(port: number): Set<string> {
   return new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
 }
 
 export class HttpError extends Error {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+
   constructor(
-    readonly status: number,
+    status: number,
     message: string,
-    readonly headers: Record<string, string> = {},
+    headers: Record<string, string> = {},
   ) {
     super(message);
+    this.status = status;
+    this.headers = headers;
   }
 }
 
@@ -74,7 +79,7 @@ export function sendText(
   text: string | Buffer,
   extra: Record<string, string> = {},
 ): void {
-  const body = typeof text === "string" ? Buffer.from(text, "utf8") : text;
+  const body = Buffer.isBuffer(text) ? text : Buffer.from(text, "utf8");
   base(res, status, "text/plain; charset=utf-8", {
     "Content-Length": String(body.length),
     ...extra,

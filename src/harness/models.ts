@@ -10,13 +10,13 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
-import { AcpAgentProcess } from "./acp-client.js";
+import { AcpAgentProcess, type AcpProcessOptions } from "./acp-client.js";
 import { locateAdapter, type AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { HarnessError } from "./errors.js";
 import { findOption, optionChoices } from "./session-setup.js";
 
-export interface AdapterModel {
+interface AdapterModel {
   /** The value to put in a worker's `model` / `harness.model`. */
   id: string;
   /** The label the agent shows for it, when it differs from the id. */
@@ -46,11 +46,7 @@ export interface ListModelsOptions {
 }
 
 /** The agent's command is missing: an error that says what to do about it. */
-function notInstalled(
-  name: string,
-  adapter: AdapterConfig,
-  what: string,
-): HarnessError {
+function notInstalled(name: string, what: string): HarnessError {
   return new HarnessError(
     "spawn-failed",
     name,
@@ -69,12 +65,12 @@ export async function listAdapterModels(
   options: ListModelsOptions,
 ): Promise<AdapterModels> {
   const located = locateAdapter(adapter, options.env);
-  if (!located.found) throw notInstalled(name, adapter, located.what);
+  if (!located.found) throw notInstalled(name, located.what);
 
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "ofs-models-")));
   let agent: AcpAgentProcess | undefined;
   try {
-    agent = await AcpAgentProcess.start({
+    const processOptions: AcpProcessOptions = {
       name,
       command: adapter.command,
       args: adapter.args,
@@ -84,10 +80,10 @@ export async function listAdapterModels(
       }),
       cwd,
       declared: adapter.capabilities,
-      ...(options.requestTimeoutMs !== undefined
-        ? { requestTimeoutMs: options.requestTimeoutMs }
-        : {}),
-    });
+    };
+    if (options.requestTimeoutMs !== undefined)
+      processOptions.requestTimeoutMs = options.requestTimeoutMs;
+    agent = await AcpAgentProcess.start(processOptions);
     // Nothing of this session may run a tool or ask a person; it only answers session/new.
     const meta =
       Object.keys(adapter.sessionMeta).length > 0
@@ -120,10 +116,7 @@ function modelList(
   const option = findOption(configOptions, adapter.modelVia);
   if (!option) return result;
   result.option = option.id;
-  const current =
-    typeof option.currentValue === "string"
-      ? option.currentValue
-      : String(option.currentValue);
+  const current = String(option.currentValue);
   const choices = optionChoices(option);
   if (choices.length === 0) return result;
   result.default = current;

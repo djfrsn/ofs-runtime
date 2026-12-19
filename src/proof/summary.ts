@@ -3,8 +3,11 @@
  * task's events alone. Pure: no store, no file system. Events are read loosely by their `type`
  * string, so logs with event types this version does not know (for example review events) work.
  */
+import { z } from "zod";
 import type {
   CriterionStatus,
+  PlanCriterion,
+  Proof,
   ProofAgentEvidenceIgnoredPayload,
   ProofEvidenceCollectedPayload,
   ProofPlanApprovedPayload,
@@ -34,7 +37,7 @@ export interface CriterionSummary {
   evidence?: ProofEvidenceCollectedPayload & { stage?: string };
 }
 
-export interface RuntimeCommit {
+interface RuntimeCommit {
   stage?: string;
   visit: number;
   repository: string;
@@ -86,6 +89,300 @@ function short(sha: string | null | undefined): string {
   return sha ? sha.slice(0, 12) : "unknown";
 }
 
+/** The fields this module reads from events it does not own; any other value of them is ignored. */
+const TaskCreated = z.object({ request: z.string() });
+const StepCommitted = z.object({ status: z.string() });
+const StageEnded = z.object({ headCommit: z.string() });
+const WorkspaceCommitted = z
+  .object({
+    visit: z.unknown().optional(),
+    repository: z.unknown().optional(),
+    commit: z.unknown().optional(),
+    pathCount: z.unknown().optional(),
+  })
+  .catch({
+    visit: undefined,
+    repository: undefined,
+    commit: undefined,
+    pathCount: undefined,
+  });
+
+/** `value` with the event's stage as its first key, when the event has one. */
+function stageFirst<T extends object>(
+  stage: string | undefined,
+  value: T,
+): T & { stage?: string } {
+  if (stage === undefined) return value;
+  return { stage, ...value };
+}
+
+/** A copy of `value` with the event's stage as its last key, when the event has one. */
+function stageLast<T extends object>(
+  value: T,
+  stage: string | undefined,
+): T & { stage?: string } {
+  if (stage === undefined) return { ...value };
+  return { ...value, stage };
+}
+
+type StagedEvidence = ProofEvidenceCollectedPayload & { stage?: string };
+type StagedTamper = ProofTamperFlaggedPayload & { stage?: string };
+
+/** One evidence collection: a visit and attempt of a stage. */
+interface Collection {
+  stage?: string;
+  visit: number;
+  attempt: number;
+}
+
+/** What the proof events read so far say: the current plan, its approval, and the latest collection. */
+interface ProofLog {
+  recorded: (ProofPlanRecordedPayload & { stage: string }) | undefined;
+  approved: ProofPlanApprovedPayload | undefined;
+  evidence: Map<string, StagedEvidence>;
+  tamper: StagedTamper[];
+  lastCollection: Collection | undefined;
+}
+
+function sameCollection(a: Collection | undefined, b: Collection): boolean {
+  return (
+    a !== undefined &&
+    a.stage === b.stage &&
+    a.visit === b.visit &&
+    a.attempt === b.attempt
+  );
+}
+
+/** Reads the task's own events: its request, status and the runtime's commits. */
+function readTaskEvent(summary: ProofSummary, e: LooseEvent): void {
+  const p = e.payload;
+  switch (e.type) {
+    case "task.created":
+      summary.request = TaskCreated.safeParse(p).data?.request ?? null;
+      break;
+    case "step.committed": {
+      const step = StepCommitted.safeParse(p);
+      if (step.success) summary.status = step.data.status;
+      break;
+    }
+    case "task.cancelled":
+      summary.status = "cancelled";
+      break;
+    case "task.retried":
+      summary.status = "queued";
+      break;
+    case "workspace.committed": {
+      const w = WorkspaceCommitted.parse(p);
+      summary.commits.runtime.push(
+        stageFirst(e.stage, {
+          visit: Number(w.visit),
+          repository: String(w.repository),
+          commit: String(w.commit),
+          pathCount: Number(w.pathCount),
+        }),
+      );
+      break;
+    }
+    case "stage.ended":
+      summary.commits.finalHead =
+        StageEnded.safeParse(p).data?.headCommit ?? null;
+      break;
+    default:
+      break;
+  }
+}
+
+/** Evidence of the current plan: a new collection replaces the evidence and tamper flags of the previous one. */
+function readEvidence(
+  log: ProofLog,
+  payload: ProofEvidenceCollectedPayload,
+  stage: string | undefined,
+): void {
+  if (!log.recorded || payload.planDigest !== log.recorded.planDigest) return;
+  const key = stageFirst(stage, {
+    visit: payload.visit,
+    attempt: payload.attempt,
+  });
+  if (!sameCollection(log.lastCollection, key)) {
+    log.evidence.clear();
+    log.tamper = [];
+    log.lastCollection = key;
+  }
+  log.evidence.set(payload.criterion, stageLast(payload, stage));
+}
+
+/** Reads the proof events: the plan, its approval, evidence, tamper flags and ignored agent evidence. */
+function readProofEvent(
+  summary: ProofSummary,
+  log: ProofLog,
+  e: LooseEvent,
+): void {
+  const p = e.payload;
+  switch (e.type) {
+    case "proof.plan.recorded":
+      log.recorded = {
+        ...(p as ProofPlanRecordedPayload),
+        stage: e.stage ?? "",
+      };
+      log.approved = undefined;
+      log.evidence.clear();
+      log.tamper = [];
+      log.lastCollection = undefined;
+      break;
+    case "proof.plan.approved": {
+      const payload = p as ProofPlanApprovedPayload;
+      if (log.recorded && payload.planDigest === log.recorded.planDigest)
+        log.approved = payload;
+      break;
+    }
+    case "proof.agent_evidence.ignored":
+      summary.agentEvidenceIgnored.push(
+        stageLast(p as ProofAgentEvidenceIgnoredPayload, e.stage),
+      );
+      break;
+    case "proof.evidence.collected":
+      readEvidence(log, p as ProofEvidenceCollectedPayload, e.stage);
+      break;
+    case "proof.tamper.flagged":
+      log.tamper.push(stageLast(p as ProofTamperFlaggedPayload, e.stage));
+      break;
+    default:
+      break;
+  }
+}
+
+/** The tamper flags of the latest evidence collection. */
+function latestTamper(log: ProofLog): ProofTamperFlaggedPayload[] {
+  const last = log.lastCollection;
+  return last
+    ? log.tamper.filter(
+        (t) =>
+          t.stage === last.stage &&
+          t.visit === last.visit &&
+          t.attempt === last.attempt,
+      )
+    : [];
+}
+
+function planSummary(
+  recorded: ProofPlanRecordedPayload & { stage: string },
+  approved: ProofPlanApprovedPayload | undefined,
+): NonNullable<ProofSummary["plan"]> {
+  const plan: NonNullable<ProofSummary["plan"]> = {
+    digest: recorded.planDigest,
+    stage: recorded.stage,
+    visit: recorded.visit,
+    gate: recorded.gate,
+    approved: approved !== undefined,
+    commands: recorded.commands,
+    unproven: recorded.unproven,
+  };
+  if (approved) {
+    plan.approvedBy = approved.by;
+    plan.approvedChoice = approved.choice;
+  }
+  return plan;
+}
+
+/** The status and reason of a criterion without evidence, from its proof method. */
+function withoutEvidence(
+  proof: Proof | null,
+): Pick<CriterionSummary, "status" | "reason"> {
+  if (proof === null)
+    return {
+      status: "unproven",
+      reason: "the plan gives no proof method for this criterion",
+    };
+  if (proof.type === "human")
+    return {
+      status: "needs_human",
+      reason: "a person must check this criterion",
+    };
+  return {
+    status: "not_collected",
+    reason: "no evidence was collected for it",
+  };
+}
+
+function criterionSummary(
+  c: PlanCriterion,
+  ev: StagedEvidence | undefined,
+): CriterionSummary {
+  const head = { id: c.id, text: c.text, type: c.proof?.type ?? null };
+  return ev
+    ? { ...head, status: ev.status, reason: ev.reason, evidence: ev }
+    : { ...head, ...withoutEvidence(c.proof) };
+}
+
+/** Base and head of the latest evidence, per repository (first seen first). */
+function evidenceRepositories(
+  evidence: ReadonlyMap<string, StagedEvidence>,
+): ProofSummary["commits"]["repositories"] {
+  const repos = new Map<
+    string,
+    { repository: string; baseCommit: string | null; headCommit: string | null }
+  >();
+  for (const ev of evidence.values()) {
+    if (ev.repository !== null && !repos.has(ev.repository))
+      repos.set(ev.repository, {
+        repository: ev.repository,
+        baseCommit: ev.baseCommit,
+        headCommit: ev.headCommit,
+      });
+  }
+  return [...repos.values()];
+}
+
+/** Why a criterion is not proven, or undefined when it passed. */
+function criterionNotProven(c: CriterionSummary): string | undefined {
+  switch (c.status) {
+    case "passed":
+      return undefined;
+    case "failed":
+      return `${c.id}: the runtime's proof failed: ${c.reason}`;
+    case "unproven":
+      return `${c.id}: no proof method; carried as unproven.`;
+    case "needs_human":
+      return `${c.id}: needs a human${c.evidence?.instructions ? ` (${c.evidence.instructions})` : ""}; the runtime does not prove it.`;
+    case "not_collected":
+      return `${c.id}: no evidence was collected (no evidence stage ran on this plan).`;
+  }
+}
+
+/** Plain statements of what was not proven, in the order the sheet prints them. */
+function notProven(
+  summary: ProofSummary,
+  plan: NonNullable<ProofSummary["plan"]>,
+): string[] {
+  const out: string[] = [];
+  if (!plan.approved)
+    out.push(
+      `The proof plan (sha256 ${short(plan.digest)}) was not approved by a person.`,
+    );
+  for (const c of summary.criteria) {
+    const line = criterionNotProven(c);
+    if (line !== undefined) out.push(line);
+  }
+  const { repositories, finalHead } = summary.commits;
+  const single = repositories.length === 1 ? repositories[0] : undefined;
+  if (
+    single &&
+    finalHead !== null &&
+    single.headCommit !== null &&
+    single.headCommit !== finalHead
+  ) {
+    out.push(
+      `The task's last commit ${short(finalHead)} is later than the commit ${short(single.headCommit)} the evidence was collected on; the later changes were not proven.`,
+    );
+  }
+  for (const t of summary.tamper) {
+    out.push(
+      `${t.criterion}: the task ${t.change} the existing test file ${t.file}; check that the test still tests what it did.`,
+    );
+  }
+  return out;
+}
+
 /** The criteria of a task with status and evidence, from its events (in log order). */
 export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
   const summary: ProofSummary = {
@@ -100,222 +397,30 @@ export function proofSummary(events: readonly LooseEvent[]): ProofSummary {
     notProven: [],
     allProven: false,
   };
-  let recorded: (ProofPlanRecordedPayload & { stage: string }) | undefined;
-  let approved: ProofPlanApprovedPayload | undefined;
-  const evidence = new Map<
-    string,
-    ProofEvidenceCollectedPayload & { stage?: string }
-  >();
-  let tamper: Array<ProofTamperFlaggedPayload & { stage?: string }> = [];
-  let lastCollection:
-    | { stage?: string; visit: number; attempt: number }
-    | undefined;
-
-  for (const e of events) {
-    const p = e.payload as Record<string, unknown>;
-    switch (e.type) {
-      case "task.created":
-        summary.request = typeof p.request === "string" ? p.request : null;
-        break;
-      case "step.committed":
-        if (typeof p.status === "string") summary.status = p.status;
-        break;
-      case "task.cancelled":
-        summary.status = "cancelled";
-        break;
-      case "task.retried":
-        summary.status = "queued";
-        break;
-      case "workspace.committed":
-        summary.commits.runtime.push({
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-          visit: Number(p.visit),
-          repository: String(p.repository),
-          commit: String(p.commit),
-          pathCount: Number(p.pathCount),
-        });
-        break;
-      case "stage.ended":
-        summary.commits.finalHead =
-          typeof p.headCommit === "string" ? p.headCommit : null;
-        break;
-      case "proof.plan.recorded":
-        recorded = {
-          ...(p as unknown as ProofPlanRecordedPayload),
-          stage: e.stage ?? "",
-        };
-        approved = undefined;
-        evidence.clear();
-        tamper = [];
-        lastCollection = undefined;
-        break;
-      case "proof.plan.approved":
-        if (
-          recorded &&
-          (p as unknown as ProofPlanApprovedPayload).planDigest ===
-            recorded.planDigest
-        )
-          approved = p as unknown as ProofPlanApprovedPayload;
-        break;
-      case "proof.agent_evidence.ignored":
-        summary.agentEvidenceIgnored.push({
-          ...(p as unknown as ProofAgentEvidenceIgnoredPayload),
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
-        break;
-      case "proof.evidence.collected": {
-        const payload = p as unknown as ProofEvidenceCollectedPayload;
-        if (!recorded || payload.planDigest !== recorded.planDigest) break;
-        const key = {
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-          visit: payload.visit,
-          attempt: payload.attempt,
-        };
-        if (
-          !lastCollection ||
-          lastCollection.stage !== key.stage ||
-          lastCollection.visit !== key.visit ||
-          lastCollection.attempt !== key.attempt
-        ) {
-          // A new collection replaces the evidence and tamper flags of the previous one.
-          evidence.clear();
-          tamper = [];
-          lastCollection = key;
-        }
-        evidence.set(payload.criterion, {
-          ...payload,
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
-        break;
-      }
-      case "proof.tamper.flagged":
-        tamper.push({
-          ...(p as unknown as ProofTamperFlaggedPayload),
-          ...(e.stage !== undefined ? { stage: e.stage } : {}),
-        });
-        break;
-      default:
-        break;
-    }
-  }
-  summary.tamper = lastCollection
-    ? tamper.filter(
-        (t) =>
-          t.stage === lastCollection?.stage &&
-          t.visit === lastCollection.visit &&
-          t.attempt === lastCollection.attempt,
-      )
-    : [];
-
-  if (!recorded) return summary;
-  summary.plan = {
-    digest: recorded.planDigest,
-    stage: recorded.stage,
-    visit: recorded.visit,
-    gate: recorded.gate,
-    approved: approved !== undefined,
-    commands: recorded.commands,
-    unproven: recorded.unproven,
+  const log: ProofLog = {
+    recorded: undefined,
+    approved: undefined,
+    evidence: new Map(),
+    tamper: [],
+    lastCollection: undefined,
   };
-  if (approved) {
-    summary.plan.approvedBy = approved.by;
-    summary.plan.approvedChoice = approved.choice;
+  for (const e of events) {
+    readTaskEvent(summary, e);
+    readProofEvent(summary, log, e);
   }
-  for (const c of recorded.plan.criteria) {
-    const ev = evidence.get(c.id);
-    const item: CriterionSummary = ev
-      ? {
-          id: c.id,
-          text: c.text,
-          type: c.proof?.type ?? null,
-          status: ev.status,
-          reason: ev.reason,
-          evidence: ev,
-        }
-      : {
-          id: c.id,
-          text: c.text,
-          type: c.proof?.type ?? null,
-          status:
-            c.proof === null
-              ? "unproven"
-              : c.proof.type === "human"
-                ? "needs_human"
-                : "not_collected",
-          reason:
-            c.proof === null
-              ? "the plan gives no proof method for this criterion"
-              : c.proof.type === "human"
-                ? "a person must check this criterion"
-                : "no evidence was collected for it",
-        };
-    summary.criteria.push(item);
-  }
-  const repos = new Map<
-    string,
-    { repository: string; baseCommit: string | null; headCommit: string | null }
-  >();
-  for (const ev of evidence.values()) {
-    if (ev.repository !== null && !repos.has(ev.repository))
-      repos.set(ev.repository, {
-        repository: ev.repository,
-        baseCommit: ev.baseCommit,
-        headCommit: ev.headCommit,
-      });
-  }
-  summary.commits.repositories = [...repos.values()];
+  summary.tamper = latestTamper(log);
 
-  if (!summary.plan.approved)
-    summary.notProven.push(
-      `The proof plan (sha256 ${short(recorded.planDigest)}) was not approved by a person.`,
-    );
-  for (const c of summary.criteria) {
-    switch (c.status) {
-      case "passed":
-        break;
-      case "failed":
-        summary.notProven.push(
-          `${c.id}: the runtime's proof failed: ${c.reason}`,
-        );
-        break;
-      case "unproven":
-        summary.notProven.push(
-          `${c.id}: no proof method; carried as unproven.`,
-        );
-        break;
-      case "needs_human":
-        summary.notProven.push(
-          `${c.id}: needs a human${c.evidence?.instructions ? ` (${c.evidence.instructions})` : ""}; the runtime does not prove it.`,
-        );
-        break;
-      case "not_collected":
-        summary.notProven.push(
-          `${c.id}: no evidence was collected (no evidence stage ran on this plan).`,
-        );
-        break;
-    }
-  }
-  const single =
-    summary.commits.repositories.length === 1
-      ? summary.commits.repositories[0]
-      : undefined;
-  if (
-    single &&
-    summary.commits.finalHead !== null &&
-    single.headCommit !== null &&
-    single.headCommit !== summary.commits.finalHead
-  ) {
-    summary.notProven.push(
-      `The task's last commit ${short(summary.commits.finalHead)} is later than the commit ${short(single.headCommit)} the evidence was collected on; the later changes were not proven.`,
-    );
-  }
-  for (const t of summary.tamper) {
-    summary.notProven.push(
-      `${t.criterion}: the task ${t.change} the existing test file ${t.file}; check that the test still tests what it did.`,
-    );
-  }
+  const { recorded } = log;
+  if (!recorded) return summary;
+  const plan = planSummary(recorded, log.approved);
+  summary.plan = plan;
+  summary.criteria = recorded.plan.criteria.map((c) =>
+    criterionSummary(c, log.evidence.get(c.id)),
+  );
+  summary.commits.repositories = evidenceRepositories(log.evidence);
+  summary.notProven = notProven(summary, plan);
   summary.allProven =
-    summary.plan.approved &&
+    plan.approved &&
     summary.criteria.length > 0 &&
     summary.criteria.every((c) => c.status === "passed");
   return summary;

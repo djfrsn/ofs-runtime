@@ -1,5 +1,10 @@
 import type { EffectiveFactory, Stage } from "../model/types.js";
-import type { OfsEvent, ScoreTarget, TextRef } from "../exec/events.js";
+import type {
+  EventOf,
+  OfsEvent,
+  ScoreTarget,
+  TextRef,
+} from "../exec/events.js";
 import { BlueprintIndex } from "../exec/graph.js";
 import type { Store, TaskRecord } from "../exec/store.js";
 
@@ -10,9 +15,9 @@ import type { Store, TaskRecord } from "../exec/store.js";
  */
 
 /** Per text: keep the head and tail of anything longer. */
-export const EVIDENCE_TEXT_LIMIT = 6000;
+const EVIDENCE_TEXT_LIMIT = 6000;
 /** The whole evidence is cut at this many characters. */
-export const EVIDENCE_TOTAL_LIMIT = 80_000;
+const EVIDENCE_TOTAL_LIMIT = 80_000;
 
 export function clip(text: string, limit: number): string {
   if (text.length <= limit) return text;
@@ -95,6 +100,89 @@ export function targetApplies(
   );
 }
 
+/** The lines of one agent turn of the target: what the runtime asked and what the agent replied. */
+function turnLines(
+  store: Store,
+  e: EventOf<"turn.completed">,
+  turn: number,
+): string[] {
+  const about = [
+    e.payload.kind,
+    e.stage && `stage \`${e.stage}\``,
+    e.payload.gate && `gate \`${e.payload.gate}\``,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return [
+    `### Turn ${turn}: ${about} by worker \`${e.worker ?? "?"}\` (attempt ${e.payload.attempt})`,
+    "Runtime to agent:",
+    ...fence(clip(read(store, e.payload.prompt), EVIDENCE_TEXT_LIMIT / 2)),
+    "Agent reply:",
+    ...fence(clip(read(store, e.payload.reply), EVIDENCE_TEXT_LIMIT)),
+    "",
+  ];
+}
+
+function checkLines(store: Store, e: EventOf<"check.ran">): string[] {
+  const p = e.payload;
+  return [
+    `### Check \`${p.name}\` of stage \`${e.stage ?? "?"}\`: ${p.passed ? "passed" : `failed (exit ${p.exitCode ?? "none"}${p.timedOut ? ", timed out" : ""})`}`,
+    `Command: \`${p.command}\``,
+    ...fence(clip(read(store, p.output), EVIDENCE_TEXT_LIMIT / 2)),
+    "",
+  ];
+}
+
+function benchCheckLines(
+  store: Store,
+  e: EventOf<"bench.check.ran">,
+): string[] {
+  const p = e.payload;
+  return [
+    `### Benchmark check \`${p.name}\`: ${p.passed ? "passed" : `failed (exit ${p.exitCode ?? "none"})`}`,
+    ...fence(clip(read(store, p.output), EVIDENCE_TEXT_LIMIT / 2)),
+    "",
+  ];
+}
+
+function gateAnsweredLine(e: EventOf<"gate.answered">): string {
+  const answer = [
+    e.payload.choice && `choice "${e.payload.choice}"`,
+    e.payload.text !== undefined && `text ${JSON.stringify(e.payload.text)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return `- Gate \`${e.payload.gate}\` answered by ${e.payload.by} (${e.payload.channel}): ${answer}`;
+}
+
+/** The lines of an event of the target other than an agent turn; none for the events judges do not read. */
+function eventLines(store: Store, e: OfsEvent): string[] {
+  switch (e.type) {
+    case "output.rejected":
+      return [
+        `- Result of stage \`${e.stage ?? "?"}\` rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`,
+      ];
+    case "output.accepted":
+      return [
+        `### Outputs accepted for stage \`${e.stage ?? "?"}\` (visit ${e.payload.visit})`,
+        ...fence(JSON.stringify(e.payload.outputs, null, 2), "json"),
+        "",
+      ];
+    case "check.ran":
+      return checkLines(store, e);
+    case "bench.check.ran":
+      return benchCheckLines(store, e);
+    case "gate.opened":
+      return [
+        `- Gate \`${e.payload.gate}\` of stage \`${e.stage ?? "?"}\` opened: ${e.payload.question ?? e.payload.prompt}`,
+      ];
+    case "gate.answered":
+      return [gateAnsweredLine(e)];
+    default:
+      return [];
+  }
+}
+
 export function buildEvidence(input: {
   factory: EffectiveFactory;
   store: Store;
@@ -118,84 +206,13 @@ export function buildEvidence(input: {
   let turn = 0;
   for (const e of events) {
     if (!belongs(e)) continue;
-    switch (e.type) {
-      case "turn.completed": {
-        if (e.payload.kind === "judge") break;
-        turn += 1;
-        const about = [
-          e.payload.kind,
-          e.stage && `stage \`${e.stage}\``,
-          e.payload.gate && `gate \`${e.payload.gate}\``,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        lines.push(
-          `### Turn ${turn}: ${about} by worker \`${e.worker ?? "?"}\` (attempt ${e.payload.attempt})`,
-        );
-        lines.push(
-          "Runtime to agent:",
-          ...fence(
-            clip(read(store, e.payload.prompt), EVIDENCE_TEXT_LIMIT / 2),
-          ),
-        );
-        lines.push(
-          "Agent reply:",
-          ...fence(clip(read(store, e.payload.reply), EVIDENCE_TEXT_LIMIT)),
-          "",
-        );
-        break;
-      }
-      case "output.rejected":
-        lines.push(
-          `- Result of stage \`${e.stage ?? "?"}\` rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`,
-        );
-        break;
-      case "output.accepted":
-        lines.push(
-          `### Outputs accepted for stage \`${e.stage ?? "?"}\` (visit ${e.payload.visit})`,
-          ...fence(JSON.stringify(e.payload.outputs, null, 2), "json"),
-          "",
-        );
-        break;
-      case "check.ran":
-        lines.push(
-          `### Check \`${e.payload.name}\` of stage \`${e.stage ?? "?"}\`: ${e.payload.passed ? "passed" : `failed (exit ${e.payload.exitCode ?? "none"}${e.payload.timedOut ? ", timed out" : ""})`}`,
-          `Command: \`${e.payload.command}\``,
-          ...fence(
-            clip(read(store, e.payload.output), EVIDENCE_TEXT_LIMIT / 2),
-          ),
-          "",
-        );
-        break;
-      case "bench.check.ran":
-        lines.push(
-          `### Benchmark check \`${e.payload.name}\`: ${e.payload.passed ? "passed" : `failed (exit ${e.payload.exitCode ?? "none"})`}`,
-          ...fence(
-            clip(read(store, e.payload.output), EVIDENCE_TEXT_LIMIT / 2),
-          ),
-          "",
-        );
-        break;
-      case "gate.opened":
-        lines.push(
-          `- Gate \`${e.payload.gate}\` of stage \`${e.stage ?? "?"}\` opened: ${e.payload.question ?? e.payload.prompt}`,
-        );
-        break;
-      case "gate.answered": {
-        const answer = [
-          e.payload.choice && `choice "${e.payload.choice}"`,
-          e.payload.text !== undefined &&
-            `text ${JSON.stringify(e.payload.text)}`,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        lines.push(
-          `- Gate \`${e.payload.gate}\` answered by ${e.payload.by} (${e.payload.channel}): ${answer}`,
-        );
-        break;
-      }
-      default:
-        break;
+    if (e.type === "turn.completed") {
+      // Judge turns are never evidence.
+      if (e.payload.kind === "judge") continue;
+      turn += 1;
+      lines.push(...turnLines(store, e, turn));
+    } else {
+      lines.push(...eventLines(store, e));
     }
   }
   if (turn === 0)

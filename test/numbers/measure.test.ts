@@ -3,6 +3,7 @@
  * record gives it, and the cost-against-pass-rate points of a benchmark run.
  */
 import { describe, expect, it } from "vitest";
+import type { Json } from "../../src/model/types.js";
 import {
   COST_NOT_REPORTED,
   costAgainstPassRate,
@@ -19,15 +20,16 @@ import {
   type ScorerTally,
 } from "../../src/numbers/index.js";
 
+/** A payload as a test writes it: a field set to undefined is a field the log leaves out. */
+type Fields = { [key: string]: Json | undefined };
+
 const recorded = (
   at: string,
-  payload: Record<string, unknown>,
+  payload: Fields,
   taskId = "t-aaaa11",
 ): NumbersEvent => ({ type: "score.recorded", time: at, taskId, payload });
 
-const verdict = (
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> => ({
+const verdict = (overrides: Fields = {}) => ({
   scorer: "Docs quality",
   slug: "docs-quality",
   target: { kind: "worker", name: "implementer" },
@@ -56,7 +58,7 @@ describe("a scorer’s verdicts", () => {
       ),
       recorded("2026-03-03T09:00:00.000Z", verdict(), "t-cccc33"),
     ]);
-    const tally = tallies.get("docs-quality") as ScorerTally;
+    const tally = tallies.get("docs-quality")!;
     expect(tally.name).toBe("Docs quality");
     expect(tally.verdicts).toBe(3);
     expect(tally.passed).toBe(2);
@@ -106,7 +108,7 @@ describe("a scorer’s verdicts", () => {
         `t-${i}`,
       ),
     );
-    const tally = tallyScores(events).get("docs-quality") as ScorerTally;
+    const tally = tallyScores(events).get("docs-quality")!;
     expect(tally.verdicts).toBe(14);
     expect(tally.last).toHaveLength(LAST_VERDICTS);
     expect(tally.last[0]?.label).toBe("l13");
@@ -130,11 +132,13 @@ describe("a scorer’s verdicts", () => {
         verdict({ rubricDigest: "digest-2" }),
       ),
     ]);
-    expect([...tallies.keys()].sort()).toEqual(["clarity", "docs-quality"]);
+    expect([...tallies.keys()].toSorted()).toEqual(["clarity", "docs-quality"]);
     expect(tallies.get("docs-quality")?.rubricDigest).toBe("digest-2");
     expect(tallies.get("clarity")?.rubricDigest).toBe("digest-c");
   });
+});
 
+describe("a scorer’s verdicts", () => {
   it("a verdict that records no rubric clears the digest: an earlier one never stands in for it", () => {
     const tally = tallyScores([
       recorded("2026-03-01T09:00:00.000Z", verdict()),
@@ -142,7 +146,7 @@ describe("a scorer’s verdicts", () => {
         "2026-03-02T09:00:00.000Z",
         verdict({ rubricDigest: undefined }),
       ),
-    ]).get("docs-quality") as ScorerTally;
+    ]).get("docs-quality")!;
     expect(tally.verdicts).toBe(2);
     expect(tally.rubricDigest).toBeUndefined();
     expect("rubricDigest" in tally).toBe(false);
@@ -174,7 +178,7 @@ describe("a scorer’s verdicts", () => {
         passed: "yes",
         reason: null,
       }),
-    ]).get("x") as ScorerTally;
+    ]).get("x")!;
     expect(tally.name).toBe("x");
     expect(tally.passed).toBe(0);
     expect(tally.passRate).toBe(0);
@@ -217,19 +221,24 @@ describe("a scorer’s verdicts", () => {
   });
 });
 
-describe("the agreement record", () => {
-  const record = {
-    schemaVersion: 1,
-    slug: "docs-quality",
-    rubricDigest: "digest-1",
-    n: 20,
-    agreement: 0.9,
-    kappa: 0.78,
-    thresholds: { minSamples: 20, minAgreement: 0.8 },
-    validated: true,
-    computedAt: "2026-03-02T09:00:00.000Z",
-  };
+/** What the log's latest verdict of the scorer says, as `scorerState` takes it. */
+const latest = (rubricDigest?: string, verdicts = 2) =>
+  rubricDigest === undefined ? { verdicts } : { verdicts, rubricDigest };
 
+/** The agreement record the tests of the record start from. */
+const record = {
+  schemaVersion: 1,
+  slug: "docs-quality",
+  rubricDigest: "digest-1",
+  n: 20,
+  agreement: 0.9,
+  kappa: 0.78,
+  thresholds: { minSamples: 20, minAgreement: 0.8 },
+  validated: true,
+  computedAt: "2026-03-02T09:00:00.000Z",
+};
+
+describe("the agreement record", () => {
   it("reads the numbers it holds", () => {
     expect(readAgreementNumbers(record)).toEqual({
       n: 20,
@@ -255,10 +264,6 @@ describe("the agreement record", () => {
       validated: false,
     });
   });
-
-  /** What the log's latest verdict of the scorer says, as `scorerState` takes it. */
-  const latest = (rubricDigest?: string, verdicts = 2) =>
-    rubricDigest === undefined ? { verdicts } : { verdicts, rubricDigest };
 
   it("validates a scorer only with a record that passes under the rubric its verdicts were made with", () => {
     expect(
@@ -286,7 +291,9 @@ describe("the agreement record", () => {
         "agreement 50% on n=4 does not meet the thresholds (needs n >= 20, agreement >= 80%)",
     });
   });
+});
 
+describe("the agreement record", () => {
   it("checks the numbers against the thresholds again, whatever the record claims", () => {
     // A record that claims to be validated without the numbers behind it validates nothing: not
     // an agreement of none, not too few samples, not an agreement under the threshold.

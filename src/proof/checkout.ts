@@ -22,10 +22,7 @@ export async function headOf(dir: string): Promise<string> {
 }
 
 /** Removes a proof checkout (registered or not). */
-export async function removeCheckout(
-  repoDir: string,
-  path: string,
-): Promise<void> {
+async function removeCheckout(repoDir: string, path: string): Promise<void> {
   if (existsSync(path))
     await git(repoDir, ["worktree", "remove", "--force", path]);
   rmSync(path, { recursive: true, force: true });

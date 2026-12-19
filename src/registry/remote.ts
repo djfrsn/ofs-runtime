@@ -16,17 +16,18 @@ export interface RemoteRepo {
   name: string;
 }
 
-const KNOWN_FORGES: Record<string, string> = {
-  "github.com": "github",
-  "ssh.github.com": "github",
-  "gitlab.com": "gitlab",
-  "bitbucket.org": "bitbucket",
-  "codeberg.org": "codeberg",
-};
+/** Host name -> forge name, for the forges known by name. */
+const KNOWN_FORGES = new Map([
+  ["github.com", "github"],
+  ["ssh.github.com", "github"],
+  ["gitlab.com", "gitlab"],
+  ["bitbucket.org", "bitbucket"],
+  ["codeberg.org", "codeberg"],
+]);
 
-export function forgeForHost(host: string): string {
+function forgeForHost(host: string): string {
   const h = host.toLowerCase().replace(/^www\./, "");
-  return KNOWN_FORGES[h] ?? h;
+  return KNOWN_FORGES.get(h) ?? h;
 }
 
 function fromPath(host: string, path: string): RemoteRepo | undefined {
@@ -35,8 +36,8 @@ function fromPath(host: string, path: string): RemoteRepo | undefined {
     .replace(/\.git$/, "")
     .split("/")
     .filter((s) => s !== "");
-  if (segments.length < 2) return undefined;
-  const name = segments[segments.length - 1] as string;
+  const name = segments.at(-1);
+  if (segments.length < 2 || name === undefined) return undefined;
   const owner = segments.slice(0, -1).join("/");
   const h = host.toLowerCase().replace(/^www\./, "");
   if (h === "") return undefined;
@@ -68,8 +69,10 @@ export function parseRemoteUrl(url: string): RemoteRepo | undefined {
   }
   // scp-like: [user@]host:path (no scheme; a single colon before the path; not a Windows drive).
   const scp = /^(?:[^@\s/]+@)?([^:\s/]+):(?!\/\/)(.+)$/.exec(text);
-  if (scp && !/^[A-Za-z]$/.test(scp[1] as string))
-    return fromPath(scp[1] as string, scp[2] as string);
+  const host = scp?.[1];
+  const path = scp?.[2];
+  if (host !== undefined && path !== undefined && !/^[A-Za-z]$/.test(host))
+    return fromPath(host, path);
   return undefined;
 }
 
@@ -103,9 +106,11 @@ export interface CheckoutKey {
 
 export function parseCheckoutKey(key: string): CheckoutKey | undefined {
   const m = CHECKOUT_KEY.exec(key.trim());
-  if (!m) return undefined;
-  const out: CheckoutKey = { owner: m[2] as string, name: m[3] as string };
-  if (m[1] !== undefined) out.forge = m[1];
+  const owner = m?.[2];
+  const name = m?.[3];
+  if (owner === undefined || name === undefined) return undefined;
+  const out: CheckoutKey = { owner, name };
+  if (m?.[1] !== undefined) out.forge = m[1];
   return out;
 }
 

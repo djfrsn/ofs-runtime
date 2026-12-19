@@ -1,0 +1,93 @@
+/*
+ * Theme "soft": large radii, tinted surfaces, no hard lines. Surfaces carry a violet tint, cards
+ * float on a shadow instead of a border, controls and badges are pills, and there is more air
+ * between things. The accent stays the one colour for what needs a person, in rose.
+ */
+@layer themes {
+  :root[data-theme="soft"] {
+    --ofs-page: light-dark(#f3f1fa, #13111a);
+    --ofs-surface: light-dark(#fdfcff, #1c1926);
+    --ofs-surface-alt: light-dark(#ebe7f7, #272236);
+    --ofs-line: light-dark(#e2ddf2, #2f2a40);
+    --ofs-line-strong: light-dark(#cfc7ea, #443c5c);
+    --ofs-ink: light-dark(#221d33, #eeebf8);
+    --ofs-ink-2: light-dark(#3e3754, #d3cde6);
+    --ofs-muted: light-dark(#625a7a, #a69fbf);
+    --ofs-faint: light-dark(#8a83a3, #7d7696);
+    --ofs-focus: light-dark(#6d4fd8, #b9a6ff);
+    --ofs-accent: light-dark(#be185d, #f48fb8);
+    --ofs-on-accent: light-dark(#ffffff, #2a0d1a);
+    --ofs-accent-ink: light-dark(#9d174d, #f9a8cb);
+    --ofs-accent-tint: light-dark(#fcedf4, #2c1622);
+    --ofs-accent-line: light-dark(#f3c4d9, #5a2a40);
+
+    --ofs-weight-strong: 650;
+    --ofs-density: 1.15;
+
+    --ofs-radius-sm: 10px;
+    --ofs-radius-md: 16px;
+    --ofs-radius-lg: 22px;
+    --ofs-shadow-raised:
+      0 1px 2px light-dark(rgb(60 40 120 / 0.06), rgb(0 0 0 / 0.3)),
+      0 8px 24px light-dark(rgb(60 40 120 / 0.08), rgb(0 0 0 / 0.35));
+    --ofs-focus-width: 3px;
+    --ofs-focus-offset: 3px;
+
+    --ofs-card-border-color: transparent;
+    --ofs-card-padding: var(--ofs-space-lg) var(--ofs-space-xl);
+    --ofs-button-radius: var(--ofs-radius-round);
+    --ofs-segment-radius: var(--ofs-radius-round);
+    --ofs-nav-radius: var(--ofs-radius-round);
+    --ofs-command-radius: var(--ofs-radius-md);
+    --ofs-command-prompt: "›";
+    --ofs-status-padding: 0 var(--ofs-space-sm) 0 var(--ofs-space-xs);
+    --ofs-status-radius: var(--ofs-radius-round);
+    --ofs-status-bg: var(--ofs-surface-alt);
+    --ofs-empty-border-style: solid;
+    --ofs-header-bg: var(--ofs-page);
+  }
+
+  /*
+   * The heavy left rule of what needs a person would bend round the large corners. In this theme
+   * the frame keeps its thin line all round, and the rule is a straight bar inside it, clear of
+   * the corners.
+   */
+  :root[data-theme="soft"] [data-slot="card"][data-tone="attention"],
+  :root[data-theme="soft"] [data-slot="callout"],
+  :root[data-theme="soft"] [data-slot="error"] {
+    position: relative;
+    border-left-width: var(--ofs-border-width);
+    border-left-color: var(--ofs-accent-line);
+  }
+
+  :root[data-theme="soft"] [data-slot="callout"][data-tone="plain"],
+  :root[data-theme="soft"] [data-slot="error"] {
+    border-left-color: var(--ofs-line-strong);
+  }
+
+  :root[data-theme="soft"] [data-slot="card"][data-tone="attention"]::before,
+  :root[data-theme="soft"] [data-slot="callout"]::before,
+  :root[data-theme="soft"] [data-slot="error"]::before {
+    content: "";
+    position: absolute;
+    left: var(--ofs-space-2xs);
+    top: var(--ofs-space-md);
+    bottom: var(--ofs-space-md);
+    width: var(--ofs-border-width-rule);
+    border-radius: var(--ofs-radius-round);
+    background: var(--ofs-accent);
+  }
+
+  :root[data-theme="soft"] [data-slot="callout"][data-tone="plain"]::before {
+    background: var(--ofs-ink-2);
+  }
+
+  :root[data-theme="soft"] [data-slot="error"]::before {
+    background: var(--ofs-ink);
+  }
+
+  /* The header floats over the page instead of being ruled off from it. */
+  :root[data-theme="soft"] [data-slot="header"] {
+    border-bottom-color: transparent;
+  }
+}

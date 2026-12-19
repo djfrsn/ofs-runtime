@@ -22,7 +22,6 @@ import type { Pattern } from "../../../improve/patterns.js";
 import { PROPOSAL_ID, type ProposalView } from "../../../improve/records.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
-  ImproveChangeView,
   ImproveEventRefView,
   ImproveProposalResponse,
   ImproveProposalRowView,
@@ -32,6 +31,10 @@ import type {
 } from "../../web/api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
+import {
+  readProposalRecord,
+  type ProposalRecordFields,
+} from "../proposal-record.js";
 import type { Route } from "../routes.js";
 
 /** Quotes a word for a POSIX shell when it needs it, so a copied command is the command. */
@@ -39,7 +42,6 @@ function quote(s: string): string {
   return /^[A-Za-z0-9_./:@=+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
 
-const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const firstLine = (s: string): string => {
   const line = s.trim().split("\n")[0] ?? "";
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
@@ -91,34 +93,32 @@ function patternView(
   return view;
 }
 
-function whereOf(record: ProposalView): ImproveWhereView {
-  const g = record.git;
-  if (record.mode === "git" && g && typeof g.branch === "string") {
-    return {
+function whereOf(fields: ProposalRecordFields): ImproveWhereView {
+  const { git, patch } = fields;
+  if (fields.mode === "git" && git.branch !== undefined) {
+    const where: ImproveWhereView = {
       kind: "branch",
-      repository: text(g.repository),
-      branch: g.branch,
-      base: text(g.base),
-      ...(typeof g.commit === "string" ? { commit: g.commit } : {}),
+      repository: git.repository,
+      branch: git.branch,
+      base: git.base,
     };
+    if (git.commit !== undefined) where.commit = git.commit;
+    return where;
   }
-  if (record.patch && typeof record.patch.file === "string")
-    return { kind: "patch", file: record.patch.file };
+  if (patch.file !== undefined) return { kind: "patch", file: patch.file };
   return { kind: "none" };
 }
 
 function rowOf(record: ProposalView): ImproveProposalRowView {
+  const fields = readProposalRecord(record);
   return {
-    id: text(record.id),
+    id: fields.id,
     state: record.current,
-    pattern: {
-      id: text(record.pattern?.id),
-      label: text(record.pattern?.label),
-    },
-    createdAt: text(record.createdAt),
-    where: whereOf(record),
-    cost: text(record.cost?.text) || "not reported",
-    summary: firstLine(text(record.summary)),
+    pattern: { id: fields.pattern.id, label: fields.pattern.label },
+    createdAt: fields.createdAt,
+    where: whereOf(fields),
+    cost: fields.cost.text || "not reported",
+    summary: firstLine(fields.summary),
   };
 }
 
@@ -130,10 +130,7 @@ function candidateRule(report: FactoryImproveReport): string {
   return `A pattern is a candidate with at least ${minSignals} signal${minSignals === 1 ? "" : "s"} from ${minTasks} different task${minTasks === 1 ? "" : "s"} (x-ofs.improve).`;
 }
 
-export async function improve(
-  ctx: UiContext,
-  url: URL,
-): Promise<ImproveResponse> {
+async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
   const entry = pick(ctx, url);
   const factories = ctx.home
     .registered()
@@ -162,7 +159,7 @@ export async function improve(
     signals: report.signals,
     excluded: report.excluded,
     patterns: report.patterns.map((p) => patternView(p, report, entry.name)),
-    proposals: listProposals(entry, ctx.home.env).map(rowOf).reverse(),
+    proposals: listProposals(entry, ctx.home.env).map(rowOf).toReversed(),
   };
   if (report.problem !== undefined) response.problem = report.problem;
   // A factory with no store *yet* is simply one nothing has run in; the empty report says that in
@@ -175,7 +172,38 @@ export async function improve(
   return response;
 }
 
-export function improveProposal(
+/** The events behind the proposal's pattern, each with the task it happened in when the record says. */
+function eventsOf(fields: ProposalRecordFields): ImproveEventRefView[] {
+  const taskOf = new Map<string, string>();
+  for (const signal of fields.pattern.signals)
+    if (signal.eventId !== undefined) taskOf.set(signal.eventId, signal.taskId);
+  return fields.pattern.eventIds.map((eventId) => ({
+    eventId,
+    taskId: taskOf.get(eventId) ?? "",
+  }));
+}
+
+/** Where to read the proposal's change: the diff the record holds, or the command that shows it. */
+function setDiff(
+  response: ImproveProposalResponse,
+  fields: ProposalRecordFields,
+  where: ImproveWhereView,
+): void {
+  // The diff as the record holds it; no version of the runtime writes one yet, so the page gets
+  // the command to read it instead. The server never runs git for a diff.
+  // A refused proposal kept no commit: its branch and worktree are gone, so there is no diff to
+  // read and no command that would read one.
+  if (fields.diff !== undefined && fields.diff !== "")
+    response.diff = fields.diff;
+  else if (where.kind === "branch" && where.commit !== undefined) {
+    response.diffCommand = `git diff ${where.base}...${where.branch}`;
+    response.diffIn = where.repository;
+  } else if (where.kind === "patch") {
+    response.diffCommand = `cat ${quote(where.file)}`;
+  }
+}
+
+function improveProposal(
   ctx: UiContext,
   url: URL,
   id: string,
@@ -186,87 +214,43 @@ export function improveProposal(
   const record = listProposals(entry, ctx.home.env).find((p) => p.id === id);
   if (!record) throw new HttpError(404, "no such proposal");
   const row = rowOf(record);
-  const changes: ImproveChangeView[] = (
-    Array.isArray(record.changes) ? record.changes : []
-  ).map((c) => ({
-    file: text(c?.file),
-    why: text(c?.why),
-    prevents: text(c?.prevents),
-  }));
-  const taskOf = new Map<string, string>();
-  for (const s of Array.isArray(record.pattern?.signals)
-    ? record.pattern.signals
-    : []) {
-    if (typeof s?.eventId === "string") taskOf.set(s.eventId, text(s.taskId));
-  }
-  const events: ImproveEventRefView[] = (
-    Array.isArray(record.pattern?.eventIds) ? record.pattern.eventIds : []
-  )
-    .filter((e): e is string => typeof e === "string")
-    .map((eventId) => ({ eventId, taskId: taskOf.get(eventId) ?? "" }));
-  const refusals = (Array.isArray(record.turns) ? record.turns : []).flatMap(
-    (t) =>
-      (Array.isArray(t?.refused) ? t.refused : []).map((r) => ({
-        turn: typeof t.turn === "number" ? t.turn : 0,
-        rule: text(r?.rule),
-        message: text(r?.message),
-      })),
-  );
+  const fields = readProposalRecord(record);
+  const bench: ImproveProposalResponse["bench"] = {
+    commands: fields.bench.commands,
+  };
+  if (fields.bench.note !== undefined) bench.note = fields.bench.note;
   const response: ImproveProposalResponse = {
     now: ctx.nowIso(),
     factory: { id: entry.id, name: entry.name },
     proposal: row,
-    summary: text(record.summary),
-    by: text(record.by),
-    channel: text(record.channel),
-    interactive: record.interactive === true,
-    session: {
-      worker: text(record.session?.worker),
-      adapter: text(record.session?.adapter),
-      model: text(record.session?.model),
-      maxTurns:
-        typeof record.session?.maxTurns === "number"
-          ? record.session.maxTurns
-          : 0,
-    },
-    changes,
-    files: (Array.isArray(record.files) ? record.files : []).filter(
-      (f): f is string => typeof f === "string",
+    summary: fields.summary,
+    by: fields.by,
+    channel: fields.channel,
+    interactive: fields.interactive,
+    session: fields.session,
+    changes: fields.changes,
+    files: fields.files,
+    events: eventsOf(fields),
+    bench,
+    refusals: fields.turns.flatMap((t) =>
+      t.refused.map((r) => ({
+        turn: t.turn,
+        rule: r.rule,
+        message: r.message,
+      })),
     ),
-    events,
-    bench: {
-      commands: (Array.isArray(record.bench?.commands)
-        ? record.bench.commands
-        : []
-      ).filter((c): c is string => typeof c === "string"),
-      ...(typeof record.bench?.note === "string"
-        ? { note: record.bench.note }
-        : {}),
-    },
-    refusals,
   };
-  // The diff as the record holds it; no version of the runtime writes one yet, so the page gets
-  // the command to read it instead. The server never runs git for a diff.
-  // A refused proposal kept no commit: its branch and worktree are gone, so there is no diff to
-  // read and no command that would read one.
-  const diff = (record as { diff?: unknown }).diff;
-  if (typeof diff === "string" && diff !== "") response.diff = diff;
-  else if (row.where.kind === "branch" && row.where.commit !== undefined) {
-    response.diffCommand = `git diff ${row.where.base}...${row.where.branch}`;
-    response.diffIn = row.where.repository;
-  } else if (row.where.kind === "patch") {
-    response.diffCommand = `cat ${quote(row.where.file)}`;
-  }
+  setDiff(response, fields, row.where);
   if (row.state === "open")
     response.dismissCommand = `ofs improve dismiss ${row.id} --factory ${quote(entry.name)}`;
-  if (record.dismissed) {
-    response.dismissed = {
-      at: text(record.dismissed.at),
-      by: text(record.dismissed.by),
-      ...(typeof record.dismissed.reason === "string"
-        ? { reason: record.dismissed.reason }
-        : {}),
+  if (fields.dismissed !== undefined) {
+    const dismissed: NonNullable<ImproveProposalResponse["dismissed"]> = {
+      at: fields.dismissed.at,
+      by: fields.dismissed.by,
     };
+    if (fields.dismissed.reason !== undefined)
+      dismissed.reason = fields.dismissed.reason;
+    response.dismissed = dismissed;
   }
   return response;
 }
@@ -276,6 +260,6 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)$/,
     handle: ({ ctx, url, params }) =>
-      improveProposal(ctx, url, params.id ?? ""),
+      improveProposal(ctx, url, params["id"] ?? ""),
   },
 ];

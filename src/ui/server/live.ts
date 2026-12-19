@@ -15,10 +15,13 @@ export class LiveHub {
   private timer: NodeJS.Timeout | undefined;
   private ping: NodeJS.Timeout | undefined;
 
-  constructor(
-    private readonly ctx: UiContext,
-    private readonly pollMs: number,
-  ) {}
+  private readonly ctx: UiContext;
+  private readonly pollMs: number;
+
+  constructor(ctx: UiContext, pollMs: number) {
+    this.ctx = ctx;
+    this.pollMs = pollMs;
+  }
 
   connect(res: ServerResponse): void {
     startStream(res);

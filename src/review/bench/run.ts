@@ -11,6 +11,7 @@ import { stageProtocol } from "../../exec/prompts.js";
 import { parseStageReply } from "../../exec/protocol.js";
 import type {
   AgentDriver,
+  EffectiveHarness,
   EffectiveWorker,
   TurnResult,
 } from "../../model/types.js";
@@ -27,7 +28,7 @@ import { DEFAULT_MAX_DIFF_BYTES } from "../settings.js";
 import { scoreReview, type ReviewOutcome } from "./score.js";
 import type { BenchCase, ReviewerConfig, ReviewerSuite } from "./suite.js";
 
-export interface Usage {
+interface Usage {
   inputTokens: number | null;
   outputTokens: number | null;
   costUsd: number | null;
@@ -49,7 +50,7 @@ export interface ReviewRecord {
   usage: Usage;
 }
 
-export interface ConfigSummary {
+interface ConfigSummary {
   config: string;
   adapter: string;
   model: string;
@@ -84,16 +85,27 @@ export interface ReviewerBenchInput {
 }
 
 const ajv = new Ajv({ allErrors: true, strict: false });
-const validateResult = ajv.compile(REVIEW_RESULT_SCHEMA);
+const validateResult = ajv.compile<ReviewResult>(REVIEW_RESULT_SCHEMA);
 const PROTOCOL = stageProtocol({ name: "review" }, REVIEW_RESULT_SCHEMA, []);
 
+function addCount(a: number | null, b: number | undefined): number | null {
+  return b === undefined ? a : (a ?? 0) + b;
+}
+
 function addUsage(total: Usage, turn: TurnResult["usage"]): Usage {
-  const add = (a: number | null, b: number | undefined) =>
-    b === undefined ? a : (a ?? 0) + b;
   return {
-    inputTokens: add(total.inputTokens, turn?.inputTokens),
-    outputTokens: add(total.outputTokens, turn?.outputTokens),
-    costUsd: add(total.costUsd, turn?.costUsd),
+    inputTokens: addCount(total.inputTokens, turn?.inputTokens),
+    outputTokens: addCount(total.outputTokens, turn?.outputTokens),
+    costUsd: addCount(total.costUsd, turn?.costUsd),
+  };
+}
+
+/** Adds a review's totals; a count the review does not know (null) leaves the total as it is. */
+function addUsageTotals(total: Usage, more: Usage): Usage {
+  return {
+    inputTokens: addCount(total.inputTokens, more.inputTokens ?? undefined),
+    outputTokens: addCount(total.outputTokens, more.outputTokens ?? undefined),
+    costUsd: addCount(total.costUsd, more.costUsd ?? undefined),
   };
 }
 
@@ -139,18 +151,18 @@ export async function casePrompt(
 }
 
 function reviewerWorker(config: ReviewerConfig): EffectiveWorker {
+  const harness: EffectiveHarness = {
+    type: config.adapter,
+    model: config.model,
+  };
+  if (config.reasoningLevel !== undefined)
+    harness.reasoningLevel = config.reasoningLevel;
   return {
     id: "reviewer",
     local: true,
     role: "custom",
     prompt: REVIEWER_SYSTEM_PROMPT,
-    harness: {
-      type: config.adapter,
-      model: config.model,
-      ...(config.reasoningLevel !== undefined
-        ? { reasoningLevel: config.reasoningLevel }
-        : {}),
-    },
+    harness,
     secrets: [],
     mcpServers: {},
     requiredRepos: [],
@@ -175,15 +187,20 @@ export function readReviewReply(
       ok: false,
       error: `outputs do not match the output schema: ${ajv.errorsText(validateResult.errors, { dataVar: "outputs" })}`,
     };
-  return { ok: true, value: reply.value.outputs as unknown as ReviewResult };
+  return { ok: true, value: reply.value.outputs };
+}
+
+/** A case of the run with the review prompt built for it. */
+interface PromptedCase {
+  benchCase: BenchCase;
+  prompt: string;
 }
 
 async function reviewOne(
   input: ReviewerBenchInput,
   driver: AgentDriver,
   config: ReviewerConfig,
-  benchCase: BenchCase,
-  prompt: string,
+  { benchCase, prompt }: PromptedCase,
   runId: string,
 ): Promise<ReviewRecord> {
   const workDir = mkdtempSync(join(tmpdir(), "ofs-review-bench-"));
@@ -231,7 +248,7 @@ async function reviewOne(
     await git(input.repoDir, ["worktree", "remove", "--force", cwd]);
     rmSync(workDir, { recursive: true, force: true });
   }
-  return {
+  const scored = {
     config: config.name,
     adapter: config.adapter,
     model: config.model,
@@ -240,11 +257,12 @@ async function reviewOne(
     outcome: scoreReview(benchCase, result, input.suite.tolerance),
     verdict: result?.verdict ?? null,
     findings: result?.findings ?? [],
-    ...(result === undefined && error !== undefined ? { error } : {}),
-    turns,
-    durationMs: Date.now() - started,
-    usage,
   };
+  const spent = { turns, durationMs: Date.now() - started, usage };
+  // `error` sits between the result and the cost, as the report has always printed it.
+  return result === undefined && error !== undefined
+    ? { ...scored, error, ...spent }
+    : { ...scored, ...spent };
 }
 
 function summarize(
@@ -252,17 +270,7 @@ function summarize(
   reviews: ReviewRecord[],
 ): ConfigSummary {
   let usage = NO_USAGE;
-  for (const r of reviews) {
-    usage = addUsage(usage, {
-      ...(r.usage.inputTokens !== null
-        ? { inputTokens: r.usage.inputTokens }
-        : {}),
-      ...(r.usage.outputTokens !== null
-        ? { outputTokens: r.usage.outputTokens }
-        : {}),
-      ...(r.usage.costUsd !== null ? { costUsd: r.usage.costUsd } : {}),
-    });
-  }
+  for (const r of reviews) usage = addUsageTotals(usage, r.usage);
   const planted = reviews.filter((r) => r.planted);
   const clean = reviews.filter((r) => !r.planted);
   return {
@@ -284,24 +292,20 @@ export async function runReviewerBench(
 ): Promise<ReviewerBenchReport> {
   const startedAt = (input.now ?? (() => new Date()))();
   const runId = startedAt.getTime().toString(36);
-  const prompts = new Map<string, string>();
+  const prompted: PromptedCase[] = [];
   for (const c of input.cases)
-    prompts.set(c.id, await casePrompt(input.repoDir, c, input.maxDiffBytes));
+    prompted.push({
+      benchCase: c,
+      prompt: await casePrompt(input.repoDir, c, input.maxDiffBytes),
+    });
   const reviews: ReviewRecord[] = [];
   const configs: ConfigSummary[] = [];
   for (const config of input.configs) {
     const driver = input.driverFor(config);
     const mine: ReviewRecord[] = [];
     try {
-      for (const c of input.cases) {
-        const record = await reviewOne(
-          input,
-          driver,
-          config,
-          c,
-          prompts.get(c.id) as string,
-          runId,
-        );
+      for (const item of prompted) {
+        const record = await reviewOne(input, driver, config, item, runId);
         mine.push(record);
         input.onReview?.(record);
       }

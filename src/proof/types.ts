@@ -4,7 +4,7 @@
  */
 import type { TextRef } from "../exec/events.js";
 
-export const PROOF_TYPES = [
+const PROOF_TYPES = [
   "command",
   "test",
   "screenshot",
@@ -28,13 +28,13 @@ interface ProofBase {
   timeoutSeconds?: number;
 }
 
-export interface CommandProof extends ProofBase {
+interface CommandProof extends ProofBase {
   type: "command";
   /** Shell command; exit code 0 passes. */
   run: string;
 }
 
-export interface TestProof extends ProofBase {
+interface TestProof extends ProofBase {
   type: "test";
   /** Shell command that runs the named tests. Must fail on the base commit and pass on the head commit. */
   run: string;
@@ -42,7 +42,7 @@ export interface TestProof extends ProofBase {
   files: string[];
 }
 
-export interface ScreenshotProof extends ProofBase {
+interface ScreenshotProof extends ProofBase {
   type: "screenshot";
   /** The factory's own browser script; run once per viewport. Its exit code is the assertion. */
   run: string;
@@ -51,7 +51,7 @@ export interface ScreenshotProof extends ProofBase {
   files: string[];
 }
 
-export interface VideoProof extends ProofBase {
+interface VideoProof extends ProofBase {
   type: "video";
   run: string;
   /** Optional: run once per viewport; without, once with no viewport variables. */
@@ -60,7 +60,7 @@ export interface VideoProof extends ProofBase {
   files: string[];
 }
 
-export interface MetricProof extends ProofBase {
+interface MetricProof extends ProofBase {
   type: "metric";
   /** Prints the metric: the last non-empty line of its output must be a number. */
   run: string;
@@ -72,7 +72,7 @@ export interface MetricProof extends ProofBase {
   minChange?: number;
 }
 
-export interface ArtifactProof extends ProofBase {
+interface ArtifactProof extends ProofBase {
   type: "artifact";
   /** File in the head commit (relative path). */
   path: string;
@@ -82,7 +82,7 @@ export interface ArtifactProof extends ProofBase {
   run?: string;
 }
 
-export interface HumanProof extends ProofBase {
+interface HumanProof extends ProofBase {
   type: "human";
   /** What the person checks. */
   instructions?: string;

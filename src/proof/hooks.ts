@@ -25,7 +25,9 @@ import {
   planState,
   renderPlanText,
   type PlanContext,
+  type PlanTextOptions,
 } from "./plan.js";
+import type { ProofPlanRecordedPayload } from "./types.js";
 import {
   collectsEvidence,
   factoryProofSettings,
@@ -61,6 +63,26 @@ export function refuseGateRequest(
   return `gate ${gate} approves the proof plan; it opens by itself when you finish the stage with the plan in "${PLAN_KEY}". Finish the stage instead of asking for it`;
 }
 
+/** How the plan text names the approving answers, the plan digest and the factory's setup command. */
+function planTextOptions(
+  factory: EffectiveFactory,
+  recorded: ProofPlanRecordedPayload,
+): PlanTextOptions {
+  const options: PlanTextOptions = {
+    approve: recorded.approve,
+    digest: recorded.planDigest,
+  };
+  const setup = factoryProofSettings(factory).setup;
+  if (setup !== undefined) options.setup = setup;
+  return options;
+}
+
+/** The events to log for a stage's outputs, and why the outputs are rejected (when they are). */
+interface StageOutputCheck {
+  reject?: string;
+  events: NewEvent[];
+}
+
 /**
  * After a stage turn's outputs passed the output schema: records agent-supplied evidence as
  * ignored (on stages with a proof setting), and validates the plan of a plan stage.
@@ -71,7 +93,7 @@ export function checkStageOutputs(
   outputs: Json,
   at: { visit: number; attempt: number },
   context: Partial<EventContext>,
-): { reject?: string; events: NewEvent[] } {
+): StageOutputCheck {
   if (!hasProofSetting(stage)) return { events: [] };
   const events: NewEvent[] = [];
   const agent = findAgentEvidence(outputs);
@@ -138,12 +160,10 @@ export function planGatePrompt(
   const { recorded } = planState(events());
   if (!recorded || recorded.stage !== stage.name || recorded.visit !== visit)
     return undefined;
-  const setup = factoryProofSettings(factory).setup;
-  const text = renderPlanText(recorded.plan, {
-    approve: recorded.approve,
-    digest: recorded.planDigest,
-    ...(setup !== undefined ? { setup } : {}),
-  });
+  const text = renderPlanText(
+    recorded.plan,
+    planTextOptions(factory, recorded),
+  );
   return `${gate.prompt.trim()}\n\n${text}`;
 }
 
@@ -216,18 +236,13 @@ export function proofPrompt(
   if (collectsEvidence(stage)) {
     const { recorded } = planState(events());
     if (!recorded) return "";
-    const setup = factoryProofSettings(factory).setup;
     return [
       "",
       "",
       "## Proof",
       "When your turn ends and the checks pass, the runtime commits your work and then proves each criterion of the approved plan itself, in a clean checkout of the final commit (untracked and ignored files, such as installed dependencies, are not there). Results or evidence you report are ignored.",
       "",
-      renderPlanText(recorded.plan, {
-        approve: recorded.approve,
-        digest: recorded.planDigest,
-        ...(setup !== undefined ? { setup } : {}),
-      }),
+      renderPlanText(recorded.plan, planTextOptions(factory, recorded)),
     ].join("\n");
   }
   return "";
@@ -281,7 +296,7 @@ function planInstructions(factory: EffectiveFactory, gate: string): string {
 }
 
 /** The task's git worktrees with their base and current head commits. */
-export async function taskRepos(
+async function taskRepos(
   factory: EffectiveFactory,
   store: Store,
   taskId: string,
@@ -299,8 +314,9 @@ export async function taskRepos(
   }
   if (out.length === 0 && workspace.git && workspace.baseCommit !== null) {
     const only = repositories(factory);
+    const single = only.length === 1 ? only[0] : undefined;
     out.push({
-      repository: only.length === 1 ? (only[0] as string) : "workspace",
+      repository: single ?? "workspace",
       dir: workspace.cwd,
       baseCommit: workspace.baseCommit,
       headCommit: await headOf(workspace.cwd),

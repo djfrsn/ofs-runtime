@@ -5,6 +5,7 @@
  * an adapter's declared capabilities with what the agent's `initialize` reports.
  */
 import type { AgentCapabilities } from "@agentclientprotocol/sdk";
+import { z } from "zod";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -24,21 +25,28 @@ export interface CapabilityCheckOptions {
 
 export type McpTransport = "stdio" | "http" | "sse";
 
+/** The fields of an `mcpServers` entry that select its transport; a field of another form is read as absent. */
+const mcpEntrySchema = z.object({
+  command: z.string().optional().catch(undefined),
+  url: z.string().optional().catch(undefined),
+  "x-ofs": z
+    .object({ transport: z.json().optional() })
+    .optional()
+    .catch(undefined),
+});
+
+/** A hook's `format`, or `?` when it names none. */
+const hookFormatSchema = z.string().catch("?");
+
 /** The transport an OFS `mcpServers` entry selects (`command`: stdio; `url`: http, or sse with `x-ofs.transport: sse`). */
 export function mcpTransport(
   entry: Json | undefined,
 ): McpTransport | undefined {
-  if (typeof entry !== "object" || entry === null || Array.isArray(entry))
-    return undefined;
-  if (typeof entry.command === "string") return "stdio";
-  if (typeof entry.url === "string") {
-    const ext = entry["x-ofs"];
-    const transport =
-      typeof ext === "object" && ext !== null && !Array.isArray(ext)
-        ? ext.transport
-        : undefined;
-    return transport === "sse" ? "sse" : "http";
-  }
+  const parsed = mcpEntrySchema.safeParse(entry);
+  if (!parsed.success) return undefined;
+  if (parsed.data.command !== undefined) return "stdio";
+  if (parsed.data.url !== undefined)
+    return parsed.data["x-ofs"]?.transport === "sse" ? "sse" : "http";
   return undefined;
 }
 
@@ -62,7 +70,61 @@ function diag(
 function isNonEmptyObject(
   value: JsonObject | null | undefined,
 ): value is JsonObject {
-  return typeof value === "object" && value !== null;
+  return value !== null && value !== undefined;
+}
+
+/** Hooks of the worker in formats the adapter cannot enforce. */
+function hookDiagnostics(
+  worker: EffectiveWorker,
+  caps: AdapterCapabilities,
+  type: string,
+): Diagnostic[] {
+  if (worker.hooks.length === 0) return [];
+  const formats = [
+    ...new Set(worker.hooks.map((h) => hookFormatSchema.parse(h["format"]))),
+  ];
+  const unsupported = formats.filter((f) => !caps.hooks.includes(f));
+  if (unsupported.length === 0) return [];
+  return [
+    diag(
+      "harness/hooks-unsupported",
+      `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
+      worker,
+      "/hooks",
+    ),
+  ];
+}
+
+/** MCP servers of the worker that have no transport, or one the adapter does not support. */
+function mcpDiagnostics(
+  worker: EffectiveWorker,
+  caps: AdapterCapabilities,
+  type: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const [name, entry] of Object.entries(worker.mcpServers)) {
+    const transport = mcpTransport(entry);
+    if (!transport) {
+      out.push(
+        diag(
+          "harness/mcp-invalid",
+          `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`,
+          worker,
+          `/mcpServers/${name}`,
+        ),
+      );
+    } else if (!caps.mcp[transport]) {
+      out.push(
+        diag(
+          "harness/mcp-unsupported",
+          `Worker \`${worker.id}\`: MCP server \`${name}\` uses the ${transport} transport, which adapter \`${type}\` does not support.`,
+          worker,
+          `/mcpServers/${name}`,
+        ),
+      );
+    }
+  }
+  return out;
 }
 
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */
@@ -76,7 +138,7 @@ export function checkCapabilities(
     const type = worker.harness.type;
     const adapter = adapters[type];
     if (!adapter) {
-      const known = Object.keys(adapters).sort().join(", ");
+      const known = Object.keys(adapters).toSorted().join(", ");
       out.push(
         diag(
           "harness/unknown-type",
@@ -89,49 +151,8 @@ export function checkCapabilities(
     }
     const caps: AdapterCapabilities = adapter.capabilities;
 
-    if (worker.hooks.length > 0) {
-      const formats = [
-        ...new Set(
-          worker.hooks.map((h) =>
-            typeof h.format === "string" ? h.format : "?",
-          ),
-        ),
-      ];
-      const unsupported = formats.filter((f) => !caps.hooks.includes(f));
-      if (unsupported.length > 0) {
-        out.push(
-          diag(
-            "harness/hooks-unsupported",
-            `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
-            worker,
-            "/hooks",
-          ),
-        );
-      }
-    }
-
-    for (const [name, entry] of Object.entries(worker.mcpServers)) {
-      const transport = mcpTransport(entry);
-      if (!transport) {
-        out.push(
-          diag(
-            "harness/mcp-invalid",
-            `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`,
-            worker,
-            `/mcpServers/${name}`,
-          ),
-        );
-      } else if (!caps.mcp[transport]) {
-        out.push(
-          diag(
-            "harness/mcp-unsupported",
-            `Worker \`${worker.id}\`: MCP server \`${name}\` uses the ${transport} transport, which adapter \`${type}\` does not support.`,
-            worker,
-            `/mcpServers/${name}`,
-          ),
-        );
-      }
-    }
+    out.push(...hookDiagnostics(worker, caps, type));
+    out.push(...mcpDiagnostics(worker, caps, type));
 
     if (worker.harness.reasoningLevel && !caps.reasoningLevel) {
       out.push(
@@ -178,7 +199,7 @@ export function checkCapabilities(
     }
 
     const auth = worker.harness.auth;
-    if (auth && auth.source === "secret") {
+    if (auth && auth["source"] === "secret") {
       out.push(
         diag(
           "harness/auth-secret-unsupported",

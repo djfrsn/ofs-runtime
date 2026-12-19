@@ -2,6 +2,7 @@
  * Per factory, the numbers of every task, folded from the log and kept up to date by reading only
  * the events appended since the last read (the log is append-only, so nothing read changes).
  */
+import { z } from "zod";
 import type { Store } from "../../exec/store.js";
 import {
   emptyFacts,
@@ -18,6 +19,10 @@ import {
   type TaskFacts,
   type TurnCost,
 } from "../../numbers/index.js";
+import { readEventBody } from "./event-body.js";
+
+/** What the index reads of a `turn.completed` payload: the usage, whatever its shape. */
+const turnPayload = z.object({ usage: z.unknown().optional() }).catch({});
 
 /** Every event type the index folds (the numbers of each task and stage, and who answered each gate). */
 const INDEX_EVENT_TYPES: readonly string[] = [
@@ -37,7 +42,11 @@ export class FactoryIndex {
   /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
   readonly gateAnswers = new Map<string, GateAnswerFact>();
 
-  constructor(private readonly store: Store) {}
+  private readonly store: Store;
+
+  constructor(store: Store) {
+    this.store = store;
+  }
 
   /** Reads the events appended since the last call. Returns the new highest sequence number. */
   refresh(): number {
@@ -48,46 +57,40 @@ export class FactoryIndex {
       types: INDEX_EVENT_TYPES,
     })) {
       if (row.seq > max) break;
-      let event: NumbersEvent;
-      try {
-        event = JSON.parse(row.body) as NumbersEvent;
-      } catch {
-        continue;
-      }
-      if (
-        typeof event !== "object" ||
-        event === null ||
-        typeof event.time !== "string"
-      )
-        continue;
-      if (row.type === "gate.answered") {
-        foldGateAnswer(this.gateAnswers, {
-          ...event,
-          taskId: event.taskId ?? row.taskId,
-        });
-        continue;
-      }
-      let facts = this.facts.get(row.taskId);
-      if (!facts) {
-        facts = emptyFacts(row.taskId);
-        this.facts.set(row.taskId, facts);
-      }
-      foldTaskFacts(facts, event);
-      if (row.type === "stage.started")
-        foldStageEntry(this.stages, {
-          ...event,
-          taskId: event.taskId ?? row.taskId,
-        });
-      if (row.type === "turn.completed") {
-        const payload =
-          typeof event.payload === "object" && event.payload !== null
-            ? (event.payload as Record<string, unknown>)
-            : {};
-        this.turns.push({ at: Date.parse(event.time), usage: payload.usage });
-      }
+      const event = readEventBody(row.body);
+      if (event === undefined) continue;
+      this.fold(row.type, row.taskId, event);
     }
     this.lastSeq = max;
     return max;
+  }
+
+  /** Folds one event of the log, of type `type` and task `taskId` as the store records them. */
+  private fold(type: string, taskId: string, event: NumbersEvent): void {
+    if (type === "gate.answered") {
+      foldGateAnswer(this.gateAnswers, {
+        ...event,
+        taskId: event.taskId ?? taskId,
+      });
+      return;
+    }
+    let facts = this.facts.get(taskId);
+    if (!facts) {
+      facts = emptyFacts(taskId);
+      this.facts.set(taskId, facts);
+    }
+    foldTaskFacts(facts, event);
+    if (type === "stage.started")
+      foldStageEntry(this.stages, {
+        ...event,
+        taskId: event.taskId ?? taskId,
+      });
+    if (type === "turn.completed") {
+      this.turns.push({
+        at: Date.parse(event.time),
+        usage: turnPayload.parse(event.payload).usage,
+      });
+    }
   }
 
   get seq(): number {

@@ -72,8 +72,8 @@ export interface ImproveReport {
 
 /** Canonical JSON of a key: fixed field order, absent fields left out. */
 function canonicalKey(key: PatternKey): string {
-  const ordered: Record<string, unknown> = {};
-  for (const k of [
+  // The listed fields in this order; a field that is absent (undefined) is left out.
+  return JSON.stringify(key, [
     "kind",
     "stage",
     "worker",
@@ -81,17 +81,14 @@ function canonicalKey(key: PatternKey): string {
     "unvalidated",
     "task",
     "rollup",
-  ] as const) {
-    if (key[k] !== undefined) ordered[k] = key[k];
-  }
-  return JSON.stringify(ordered);
+  ]);
 }
 
 export function patternId(key: PatternKey): string {
   return `p-${createHash("sha256").update(canonicalKey(key)).digest("hex").slice(0, 8)}`;
 }
 
-const KIND_WORDS: Record<SignalKind, string> = {
+const KIND_WORDS = {
   kickback: "a person sent the work back",
   retried: "a person retried the task",
   cancelled: "a person cancelled the task",
@@ -105,9 +102,9 @@ const KIND_WORDS: Record<SignalKind, string> = {
   "task-failed": "task failed",
   error: "error",
   "judge-failed": "judge failed the run",
-};
+} satisfies Record<SignalKind, string>;
 
-export function patternLabel(key: PatternKey): string {
+function patternLabel(key: PatternKey): string {
   let label = KIND_WORDS[key.kind];
   if (key.kind === "rework" && key.detail === undefined)
     label = "stage entered again";
@@ -135,10 +132,7 @@ function keyOf(signal: Signal, task?: string): PatternKey {
 }
 
 /** Groups signals into patterns (in first-seen order; not yet sorted or marked). */
-export function groupSignals(
-  signals: readonly Signal[],
-  task?: string,
-): Pattern[] {
+function groupSignals(signals: readonly Signal[], task?: string): Pattern[] {
   const groups = new Map<string, Pattern>();
   for (const s of signals) {
     const key = keyOf(s, task);
@@ -171,7 +165,7 @@ export function groupSignals(
   return [...groups.values()];
 }
 
-export function isCandidate(
+function isCandidate(
   p: Pick<Pattern, "count" | "taskCount">,
   settings: Pick<ImproveSettings, "minSignals" | "minTasks">,
 ): boolean {
@@ -232,7 +226,7 @@ export function buildReport(
  * of them together reach the thresholds, one more candidate that holds them all. A command
  * denied 15 times as 13 different commands is one problem of the stage's permissions.
  */
-export function rollups(
+function rollups(
   patterns: readonly Pattern[],
   settings: Pick<ImproveSettings, "minSignals" | "minTasks">,
 ): Pattern[] {
@@ -250,20 +244,20 @@ export function rollups(
   }
   const out: Pattern[] = [];
   for (const members of groups.values()) {
-    if (members.length < 2) continue;
-    const first = members[0] as Pattern;
+    const first = members[0];
+    if (first === undefined || members.length < 2) continue;
     const key: PatternKey = { kind: first.key.kind, rollup: true };
     if (first.key.stage !== undefined) key.stage = first.key.stage;
     if (first.key.unvalidated) key.unvalidated = true;
     const signals = members
       .flatMap((m) => m.signals)
-      .sort((a, b) => a.seq - b.seq);
+      .toSorted((a, b) => a.seq - b.seq);
     const taskIds: string[] = [];
     for (const s of signals)
       if (!taskIds.includes(s.taskId)) taskIds.push(s.taskId);
     const total = { count: signals.length, taskCount: taskIds.length };
     if (!isCandidate(total, settings)) continue;
-    const ranked = [...members].sort(
+    const ranked = [...members].toSorted(
       (a, b) => b.count - a.count || a.id.localeCompare(b.id),
     );
     out.push({
@@ -275,11 +269,13 @@ export function rollups(
       taskIds,
       eventIds: signals.map((s) => s.eventId),
       signals,
-      firstAt: members.map((m) => m.firstAt).sort()[0] as string,
-      lastAt: members
-        .map((m) => m.lastAt)
-        .sort()
-        .at(-1) as string,
+      // `members` is not empty, so neither falls back to the first member.
+      firstAt: members.map((m) => m.firstAt).toSorted()[0] ?? first.firstAt,
+      lastAt:
+        members
+          .map((m) => m.lastAt)
+          .toSorted()
+          .at(-1) ?? first.lastAt,
       candidate: true,
       why: "rollup",
       rollup: {
@@ -297,12 +293,18 @@ export function rollups(
  * `--since`: an ISO 8601 date or time, or a duration back from `now`: `<n>m`, `<n>h`, `<n>d`,
  * `<n>w`. Returns ms, or undefined when the text is neither.
  */
+const UNIT_MS = new Map([
+  ["m", 60_000],
+  ["h", 3_600_000],
+  ["d", 86_400_000],
+  ["w", 604_800_000],
+]);
+
 export function parseSince(text: string, now: number): number | undefined {
   const rel = /^(\d+)([mhdw])$/.exec(text.trim());
   if (rel) {
-    const unit = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[
-      rel[2] as "m" | "h" | "d" | "w"
-    ];
+    // The pattern allows only these four units.
+    const unit = UNIT_MS.get(rel[2] ?? "") ?? Number.NaN;
     return now - Number(rel[1]) * unit;
   }
   if (!/^\d{4}-\d{2}-\d{2}/.test(text.trim())) return undefined;

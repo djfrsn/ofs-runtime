@@ -1,5 +1,5 @@
 import { parseAllDocuments, type YAMLError } from "yaml";
-import type { Diagnostic, Json, JsonObject } from "../model/types.js";
+import type { Diagnostic, JsonObject } from "../model/types.js";
 import { diag } from "./codes.js";
 import { isObject } from "./json.js";
 
@@ -52,23 +52,17 @@ function findNonJson(value: unknown, at: string): string | undefined {
 }
 
 /**
- * Parses YAML text that must hold exactly one mapping. Never throws for malformed input.
+ * Reports the errors and warnings of parsed YAML documents; returns whether any of them
+ * had an error.
  */
-export function parseYamlMapping(
-  text: string,
-  options: ParseYamlOptions,
+function reportDocumentProblems(
+  docs: readonly { errors: YAMLError[]; warnings: YAMLError[] }[],
+  file: string,
+  lineOffset: number,
   diagnostics: Diagnostic[],
-): JsonObject | undefined {
-  const { file, emptyIsObject } = options;
-  const lineOffset = options.lineOffset ?? 0;
-  const docs = parseAllDocuments(text, {
-    uniqueKeys: true,
-    prettyErrors: true,
-    version: "1.2",
-  });
-  const list = Array.isArray(docs) ? docs : [];
+): boolean {
   let failed = false;
-  for (const doc of list) {
+  for (const doc of docs) {
     for (const err of doc.errors) {
       const code =
         err.code === "DUPLICATE_KEY" ? "yaml/duplicate-key" : "yaml/syntax";
@@ -87,7 +81,27 @@ export function parseYamlMapping(
       );
     }
   }
-  if (failed) return undefined;
+  return failed;
+}
+
+/**
+ * Parses YAML text that must hold exactly one mapping. Never throws for malformed input.
+ */
+export function parseYamlMapping(
+  text: string,
+  options: ParseYamlOptions,
+  diagnostics: Diagnostic[],
+): JsonObject | undefined {
+  const { file, emptyIsObject } = options;
+  const lineOffset = options.lineOffset ?? 0;
+  const docs = parseAllDocuments(text, {
+    uniqueKeys: true,
+    prettyErrors: true,
+    version: "1.2",
+  });
+  const list = Array.isArray(docs) ? docs : [];
+  if (reportDocumentProblems(list, file, lineOffset, diagnostics))
+    return undefined;
   if (list.length > 1) {
     diagnostics.push(
       diag(
@@ -139,5 +153,5 @@ export function parseYamlMapping(
     );
     return undefined;
   }
-  return value as { [key: string]: Json };
+  return value;
 }

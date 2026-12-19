@@ -34,9 +34,9 @@ import type {
   Viewport,
 } from "./types.js";
 
-export const DEFAULT_PROOF_TIMEOUT_SECONDS = 600;
+const DEFAULT_PROOF_TIMEOUT_SECONDS = 600;
 /** At most this many changed source files are reverted by the mutation check. */
-export const MUTATION_LIMIT = 20;
+const MUTATION_LIMIT = 20;
 
 const SETUP_FAILED = Symbol("setup failed");
 const SETUP_REASON = (where: string): string =>
@@ -95,12 +95,15 @@ class CriterionCollector {
   readonly tamper: ProofTamperFlaggedPayload[] = [];
   private readonly runs: ProofRun[] = [];
   private readonly files: EvidenceFile[] = [];
+  private readonly input: CollectInput;
+  private readonly criterion: PlanCriterion;
+  private readonly scratch: string;
 
-  constructor(
-    private readonly input: CollectInput,
-    private readonly criterion: PlanCriterion,
-    private readonly scratch: string,
-  ) {}
+  constructor(input: CollectInput, criterion: PlanCriterion, scratch: string) {
+    this.input = input;
+    this.criterion = criterion;
+    this.scratch = scratch;
+  }
 
   async collect(): Promise<ProofEvidenceCollectedPayload> {
     const { criterion } = this;
@@ -288,8 +291,8 @@ class CriterionCollector {
           mkdirSync(evidenceDir, { recursive: true });
           const env: NodeJS.ProcessEnv = { OFS_EVIDENCE_DIR: evidenceDir };
           if (viewport) {
-            env.OFS_VIEWPORT_WIDTH = String(viewport.width);
-            env.OFS_VIEWPORT_HEIGHT = String(viewport.height);
+            env["OFS_VIEWPORT_WIDTH"] = String(viewport.width);
+            env["OFS_VIEWPORT_HEIGHT"] = String(viewport.height);
           }
           const label = viewport
             ? `viewport ${viewport.width}x${viewport.height}`
@@ -362,14 +365,8 @@ class CriterionCollector {
       return { passed: false, reason: head, extra: { metric } };
     metric.head = head;
     const problems: string[] = [];
-    if (proof.bound !== undefined) {
-      const ok =
-        proof.direction === "lower" ? head <= proof.bound : head >= proof.bound;
-      if (!ok)
-        problems.push(
-          `${head} is ${proof.direction === "lower" ? "above" : "below"} the bound ${proof.bound}`,
-        );
-    }
+    const outOfBound = boundProblem(proof, head);
+    if (outOfBound !== undefined) problems.push(outOfBound);
     // The base value is always measured, for the record; it decides the verdict only with minChange.
     const base = await measure("base");
     metric.base = typeof base === "string" ? null : base;
@@ -493,7 +490,7 @@ class CriterionCollector {
       await changedFiles(repo.dir, repo.baseCommit, repo.headCommit)
     )
       .filter((f) => !named.has(f.path))
-      .sort((a, b) => a.path.localeCompare(b.path));
+      .toSorted((a, b) => a.path.localeCompare(b.path));
     const tried: ChangedFile[] = changed.slice(0, MUTATION_LIMIT);
     const mutation: MutationResult = {
       reverted: tried.map((f) => f.path),
@@ -590,8 +587,8 @@ class CriterionCollector {
     const timeoutSeconds =
       proof?.timeoutSeconds ?? DEFAULT_PROOF_TIMEOUT_SECONDS;
     const evidenceDir =
-      extraEnv.OFS_EVIDENCE_DIR ?? join(this.scratch, "evidence");
-    if (extraEnv.OFS_EVIDENCE_DIR === undefined)
+      extraEnv["OFS_EVIDENCE_DIR"] ?? join(this.scratch, "evidence");
+    if (extraEnv["OFS_EVIDENCE_DIR"] === undefined)
       mkdirSync(evidenceDir, { recursive: true });
     const env: NodeJS.ProcessEnv = {
       ...this.input.env,
@@ -605,7 +602,7 @@ class CriterionCollector {
       // commands they reach (for example `ofs answer`) treat them as one.
       [AGENT_SESSION_MARKER]: "1",
     };
-    delete env.OFS_HUMAN_NON_INTERACTIVE;
+    delete env["OFS_HUMAN_NON_INTERACTIVE"];
     // Their output is stored and shown on the sheet: they never see the agents' model credentials.
     for (const key of MODEL_CREDENTIALS) delete env[key];
     const started = Date.now();
@@ -649,12 +646,24 @@ function exitText(run: { exitCode: number | null; timedOut: boolean }): string {
     : `exited with code ${run.exitCode ?? "none"}`;
 }
 
+/** How the head value misses the metric's bound, or undefined when it has none or meets it. */
+function boundProblem(
+  proof: Extract<Proof, { type: "metric" }>,
+  head: number,
+): string | undefined {
+  if (proof.bound === undefined) return undefined;
+  const ok =
+    proof.direction === "lower" ? head <= proof.bound : head >= proof.bound;
+  if (ok) return undefined;
+  return `${head} is ${proof.direction === "lower" ? "above" : "below"} the bound ${proof.bound}`;
+}
+
 function round(n: number): number {
   return Math.round(n * 1e9) / 1e9;
 }
 
 /** The metric: the last non-empty line of the output, trimmed, must be a decimal number. */
-export function readMetric(text: string): number | undefined {
+function readMetric(text: string): number | undefined {
   const lines = text
     .split(/\r?\n/)
     .map((l) => l.trim())

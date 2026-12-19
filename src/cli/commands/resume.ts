@@ -30,7 +30,7 @@ export const resumeCommand: CliCommand = {
               `task ${task.id} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,
             );
             if (task.status === "completed")
-              io.stdout(formatRepositories(task.id, task.repositories));
+              io.stdout(formatRepositories(task.repositories));
             return task.status === "completed" ? EXIT.ok : EXIT.failed;
           }
           if (!opts.json && task.openGates.length > 0) {

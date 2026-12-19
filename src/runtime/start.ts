@@ -6,14 +6,18 @@
  */
 import { TaskBusyError } from "../exec/errors.js";
 import type { Store, TaskRecord } from "../exec/store.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { slotRequest } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
 
 export class RuntimeBusyError extends Error {
-  constructor(readonly pid: number) {
+  readonly pid: number;
+
+  constructor(pid: number) {
     super(`another runtime process (pid ${pid}) is running on this OFS_HOME`);
+    this.pid = pid;
   }
 }
 
@@ -41,7 +45,7 @@ function leased(store: Store, taskId: string): boolean {
 }
 
 /** Tasks a runtime process should run now, in creation order. */
-export function runnableTasks(store: Store): TaskRecord[] {
+function runnableTasks(store: Store): TaskRecord[] {
   return store
     .listTasks()
     .filter(
@@ -69,7 +73,34 @@ export async function runStartLoop(
   const brokenFactories = new Set<string>();
   const result: StartLoopResult = { runs: 0, errors: 0 };
   const retryDelayMs = options.retryDelayMs ?? 60_000;
-  let wake: () => void = () => undefined;
+  let wake: (() => void) | undefined;
+
+  /** Logs why a run stopped; a broken factory is skipped from now on, a failed task waits before it is retried. */
+  const reportFailure = (
+    entry: RegisteredFactory,
+    task: TaskRecord,
+    key: string,
+    error: unknown,
+  ) => {
+    if (error instanceof TaskBusyError) {
+      log(`${describeTask(entry, task)} is run by another process`);
+    } else if (error instanceof FactoryNotRunnableError) {
+      brokenFactories.add(entry.id);
+      // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
+      log(
+        `skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
+      );
+    } else {
+      result.errors += 1;
+      blockedUntil.set(
+        key,
+        options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
+      );
+      log(
+        `${describeTask(entry, task)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  };
 
   const launch = (
     entry: RegisteredFactory,
@@ -88,36 +119,50 @@ export async function runStartLoop(
           `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
         );
       } catch (error) {
-        if (error instanceof TaskBusyError) {
-          log(`${describeTask(entry, task)} is run by another process`);
-        } else if (error instanceof FactoryNotRunnableError) {
-          brokenFactories.add(entry.id);
-          // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
-          log(
-            `skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
-          );
-        } else {
-          result.errors += 1;
-          blockedUntil.set(
-            key,
-            options.drain
-              ? Number.POSITIVE_INFINITY
-              : Date.now() + retryDelayMs,
-          );
-          log(
-            `${describeTask(entry, task)} stopped with an error: ${(error as Error).message}`,
-          );
-        }
+        reportFailure(entry, task, key, error);
       } finally {
         release();
         inFlight.delete(key);
         // Close the factory's agents when none of its tasks runs any more.
         if (![...inFlight.keys()].some((k) => k.startsWith(`${entry.id}/`)))
           await runtime.release(entry).catch(() => undefined);
-        wake();
+        wake?.();
       }
     })();
     inFlight.set(key, run);
+  };
+
+  /** Starts each runnable task of the factory that gets a slot. Returns how many still wait for one. */
+  const scheduleFactory = (
+    config: MachineConfig,
+    entry: RegisteredFactory,
+  ): number => {
+    let store: Store;
+    try {
+      store = runtime.store(entry);
+    } catch (error) {
+      brokenFactories.add(entry.id);
+      log(
+        `skipping factory ${entry.name} (${entry.id}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return 0;
+    }
+    const share =
+      config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
+    let pending = 0;
+    for (const task of runnableTasks(store)) {
+      const key = `${entry.id}/${task.id}`;
+      if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
+        continue;
+      pending += 1;
+      const slot = runtime.machine.tryAcquireSlot(
+        slotRequest(entry.id, task.id, config.limits.parallelRuns, share),
+      );
+      if (!slot) continue;
+      pending -= 1;
+      launch(entry, task, () => slot.release());
+    }
+    return pending;
   };
 
   try {
@@ -126,41 +171,14 @@ export async function runStartLoop(
       let pending = 0;
       for (const entry of config.factories) {
         if (brokenFactories.has(entry.id)) continue;
-        let store: Store;
-        try {
-          store = runtime.store(entry);
-        } catch (error) {
-          brokenFactories.add(entry.id);
-          log(
-            `skipping factory ${entry.name} (${entry.id}): ${(error as Error).message}`,
-          );
-          continue;
-        }
-        const share =
-          config.limits.factories[entry.id] ??
-          config.limits.factories[entry.name];
-        for (const task of runnableTasks(store)) {
-          const key = `${entry.id}/${task.id}`;
-          if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
-            continue;
-          pending += 1;
-          const slot = runtime.machine.tryAcquireSlot({
-            factoryId: entry.id,
-            taskId: task.id,
-            limit: config.limits.parallelRuns,
-            ...(share !== undefined ? { share } : {}),
-          });
-          if (!slot) continue;
-          pending -= 1;
-          launch(entry, task, () => slot.release());
-        }
+        pending += scheduleFactory(config, entry);
       }
       if (options.drain && inFlight.size === 0 && pending === 0) break;
       const pause = sleep(runtime.pollMs, options.signal);
       wake = pause.wake;
       await pause.done;
     }
-    await Promise.allSettled([...inFlight.values()]);
+    await Promise.allSettled(inFlight.values());
   } finally {
     lock.held.release();
   }

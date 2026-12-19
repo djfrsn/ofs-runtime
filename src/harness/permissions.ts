@@ -13,28 +13,28 @@ import path from "node:path";
 import { z } from "zod";
 import type { Diagnostic } from "../model/types.js";
 
-export type PermissionAction = "allow" | "deny";
+type PermissionAction = "allow" | "deny";
 
 /** Where a request's paths are relative to the task workspace. */
-export type PathLocation = "inside" | "outside";
+type PathLocation = "inside" | "outside";
 
 export interface PermissionRule {
   action: PermissionAction;
   /** ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). Omitted: any kind. */
-  kinds?: string[];
+  kinds?: string[] | undefined;
   /**
    * `inside`: every path the request names is inside the workspace (a request that names
    * no path counts as inside). `outside`: at least one path is outside. Omitted: anywhere.
    */
-  location?: PathLocation;
+  location?: PathLocation | undefined;
   /** Regular expressions (JavaScript syntax) searched in the command line. Rules with `commands` match only requests that carry a command. */
-  commands?: string[];
+  commands?: string[] | undefined;
   /** Regular expressions searched in the tool name (or the title when the agent reports no name). */
-  tools?: string[];
+  tools?: string[] | undefined;
   /** Regular expressions searched in the request's paths (relative to the workspace when inside it). Matches when any path matches. */
-  paths?: string[];
+  paths?: string[] | undefined;
   /** Shown in transcripts and returned with the decision. */
-  reason?: string;
+  reason?: string | undefined;
 }
 
 export interface PermissionPolicy {
@@ -217,7 +217,7 @@ export function commandPaths(command: string): string[] {
   return found;
 }
 
-export function locate(query: PermissionQuery): PathLocation {
+function locate(query: PermissionQuery): PathLocation {
   return query.paths.every((p) => isInside(p, query.workspace))
     ? "inside"
     : "outside";
@@ -300,7 +300,11 @@ const overrideSchema = z
   })
   .strict();
 
-export type PermissionPolicyOverride = z.input<typeof overrideSchema>;
+/** The policy after an override, and what was wrong with the override. */
+interface PolicyOverrideResult {
+  policy: PermissionPolicy;
+  diagnostics: Diagnostic[];
+}
 
 /**
  * Applies a policy override (the shape of `x-ofs.permissions` and of the machine config's
@@ -311,7 +315,7 @@ export function applyPolicyOverride(
   base: PermissionPolicy,
   override: unknown,
   source = "permissions",
-): { policy: PermissionPolicy; diagnostics: Diagnostic[] } {
+): PolicyOverrideResult {
   if (override === undefined || override === null)
     return { policy: base, diagnostics: [] };
   const parsed = overrideSchema.safeParse(override);

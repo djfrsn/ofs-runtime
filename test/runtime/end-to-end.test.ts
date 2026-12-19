@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { Store } from "../../src/exec/store.js";
 import { readConfig } from "../../src/registry/config.js";
 import {
@@ -18,9 +19,17 @@ import {
   taskIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
+
+/** The fields of a logged event the test reads. */
+const loggedEventSchema = z.looseObject({
+  type: z.string(),
+  payload: z.looseObject({}),
+});
 
 describe("eval (a): one factory driving a repository elsewhere", () => {
   it("registers, runs from the checkout, waits at a gate, answers, completes", async () => {
@@ -82,7 +91,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
 
     // The agent worked in a worktree of the repository on branch ofs/<task>.
     const calls = drivers.calls();
-    const cwd = calls[0]?.cwd as string;
+    const cwd = present(calls[0]?.cwd, "the first call's workspace");
     expect(cwd.startsWith(join(home, "factories"))).toBe(true);
     expect(gitIn(cwd, "rev-parse", "--abbrev-ref", "HEAD")).toBe(
       `ofs/${taskId}`,
@@ -108,9 +117,16 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     expect(inbox.out).toContain(
       `gate ${gateId}  widget-factory / task ${taskId} / stage implement / gate ship`,
     );
-    const inboxJson = JSON.parse(
+    const inboxJson = parseJson(
+      z.array(
+        z.looseObject({
+          id: z.string(),
+          factory: z.looseObject({ name: z.string() }),
+          answers: z.array(z.string()),
+        }),
+      ),
       (await cli(["inbox", "--json"], opts)).out,
-    ) as Array<{ id: string; factory: { name: string }; answers: string[] }>;
+    );
     expect(inboxJson.map((g) => [g.id, g.factory.name, g.answers])).toEqual([
       [gateId, "widget-factory", ["approve", "reject"]],
     ]);
@@ -152,19 +168,23 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     const jsonl = (await cli(["log", taskId, "--json"], opts)).out
       .trim()
       .split("\n")
-      .map((l) => JSON.parse(l) as { type: string });
+      .map((l) => parseJson(z.looseObject({ type: z.string() }), l));
     expect(jsonl[0]?.type).toBe("task.created");
     expect(jsonl.at(-1)?.type).toBe("runner.stopped");
 
-    const show = JSON.parse(
+    const show = parseJson(
+      z.looseObject({
+        status: z.string(),
+        outputs: z.looseObject({}),
+        workspace: z.string(),
+      }),
       (await cli(["show", taskId, "--json"], opts)).out,
-    ) as {
-      status: string;
-      outputs: Record<string, unknown>;
-      workspace: string;
-    };
+    );
     expect(show.status).toBe("completed");
-    expect(Object.keys(show.outputs).sort()).toEqual(["implement", "report"]);
+    expect(Object.keys(show.outputs).toSorted()).toEqual([
+      "implement",
+      "report",
+    ]);
     expect(readdirSync(show.workspace)).toContain("widget");
 
     // Sessions were recorded in the factory's store.
@@ -179,7 +199,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
         store
           .listSessions()
           .map((s) => s.sessionKey)
-          .sort(),
+          .toSorted(),
       ).toEqual([`${taskId}:foreman`, `${taskId}:implementer`]);
     } finally {
       store.close();
@@ -223,11 +243,14 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     // A new commit on main after the task was queued: the task still starts from the tip at its first run.
     const run = await cli(["resume", taskId], opts);
     expect(run.code).toBe(0);
-    const cwd = drivers.calls()[0]?.cwd as string;
+    const cwd = present(drivers.calls()[0]?.cwd, "the first call's workspace");
     const base = gitIn(cwd, "merge-base", "HEAD", "main");
-    const manifest = JSON.parse(
+    const manifest = parseJson(
+      z.looseObject({
+        repos: z.array(z.looseObject({ baseCommit: z.string() })),
+      }),
       readFileSync(join(cwd, "..", ".ofs-workspace.json"), "utf8"),
-    ) as { repos: Array<{ baseCommit: string }> };
+    );
     expect(manifest.repos[0]?.baseCommit).toBe(base);
     gitIn(repo, "commit", "-q", "--allow-empty", "-m", "later");
     const gateId = gateIdFrom(run.out);
@@ -237,16 +260,10 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     const events = (await cli(["log", taskId, "--json"], opts)).out
       .trim()
       .split("\n")
-      .map(
-        (l) =>
-          JSON.parse(l) as {
-            type: string;
-            payload: { baseCommit?: string | null };
-          },
-      );
+      .map((l) => parseJson(loggedEventSchema, l));
     const bases = events
       .filter((e) => e.type === "stage.started")
-      .map((e) => e.payload.baseCommit);
+      .map((e) => e.payload["baseCommit"]);
     expect(new Set(bases).size).toBe(1);
   });
 

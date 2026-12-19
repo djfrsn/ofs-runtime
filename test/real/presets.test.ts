@@ -13,8 +13,8 @@ import type { EffectiveWorker } from "../../src/model/types.js";
 import { buggyRepo, cleanHostEnv, logEvent } from "./support.js";
 
 const cases: [string, string][] = [
-  ["codex", process.env.OFS_REAL_CODEX_MODEL ?? ""],
-  ["opencode", process.env.OFS_REAL_OPENCODE_MODEL ?? ""],
+  ["codex", process.env["OFS_REAL_CODEX_MODEL"] ?? ""],
+  ["opencode", process.env["OFS_REAL_OPENCODE_MODEL"] ?? ""],
 ];
 
 let cleanup: (() => void) | undefined;
@@ -64,7 +64,7 @@ describe.each(cases)("%s preset, real model", (type, model) => {
       expect(result.text).toMatch(/OK/i);
     } catch (error) {
       console.log(
-        `[${type}] FAILED ${error instanceof HarnessError ? error.code : "unexpected"}: ${(error as Error).message}`,
+        `[${type}] FAILED ${error instanceof HarnessError ? error.code : "unexpected"}: ${error instanceof Error ? error.message : String(error)}`,
       );
       expect(error).toBeInstanceOf(HarnessError);
     }

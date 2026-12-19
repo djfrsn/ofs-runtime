@@ -78,46 +78,50 @@ describe("GET /api/improve", () => {
 
   it("says of each pattern what it is: counts, tasks, roll-up, open proposal, and the command for a candidate", async () => {
     const r = await report(`?factory=${docsId()}`);
-    const by = (id: string) => r.patterns.find((p) => p.id === id);
+    const by = (id: string) => {
+      const pattern = r.patterns.find((p) => p.id === id);
+      if (pattern === undefined) throw new Error(`no pattern ${id}`);
+      return pattern;
+    };
 
     const candidate = by(fx().patterns.candidate);
-    expect(candidate?.signals).toBe(3);
-    expect(candidate?.tasks).toBe(3);
-    expect(candidate?.taskIds).toHaveLength(3);
-    expect(candidate?.label).toContain("there is no stage rewrite");
-    expect(candidate?.stage).toBe("review");
-    expect(candidate?.worker).toBe("foreman");
-    expect(candidate?.why).toBe("threshold");
-    expect(candidate?.openProposals).toEqual([]);
+    expect(candidate.signals).toBe(3);
+    expect(candidate.tasks).toBe(3);
+    expect(candidate.taskIds).toHaveLength(3);
+    expect(candidate.label).toContain("there is no stage rewrite");
+    expect(candidate.stage).toBe("review");
+    expect(candidate.worker).toBe("foreman");
+    expect(candidate.why).toBe("threshold");
+    expect(candidate.openProposals).toEqual([]);
     // The exact command, for a candidate nobody has an open proposal on.
-    expect(candidate?.proposeCommand).toBe(
+    expect(candidate.proposeCommand).toBe(
       `ofs improve --pattern ${fx().patterns.candidate} --factory docs-site`,
     );
 
     const under = by(fx().patterns.underThreshold);
-    expect(under?.candidate).toBe(false);
-    expect(under?.signals).toBe(2);
-    expect(under?.tasks).toBe(2);
-    expect(under?.proposeCommand).toBeUndefined();
+    expect(under.candidate).toBe(false);
+    expect(under.signals).toBe(2);
+    expect(under.tasks).toBe(2);
+    expect(under.proposeCommand).toBeUndefined();
 
     const rollup = by(fx().patterns.rollup);
-    expect(rollup?.why).toBe("rollup");
-    expect(rollup?.signals).toBe(5);
-    expect(rollup?.tasks).toBe(4);
-    expect(rollup?.rollup?.members).toBe(2);
-    expect(rollup?.rollup?.top.map((t) => t.count)).toEqual([3, 2]);
-    expect(rollup?.rollup?.top.map((t) => t.id)).toEqual([
+    expect(rollup.why).toBe("rollup");
+    expect(rollup.signals).toBe(5);
+    expect(rollup.tasks).toBe(4);
+    expect(rollup.rollup?.members).toBe(2);
+    expect(rollup.rollup?.top.map((t) => t.count)).toEqual([3, 2]);
+    expect(rollup.rollup?.top.map((t) => t.id)).toEqual([
       fx().patterns.candidate,
       fx().patterns.underThreshold,
     ]);
-    expect(rollup?.label).toContain("roll-up of 2 patterns");
+    expect(rollup.label).toContain("roll-up of 2 patterns");
 
     // The pattern a person already proposed on carries the proposal and no command.
     const proposed = by(fx().patterns.proposed);
-    expect(proposed?.openProposals).toEqual([fx().proposals.open]);
-    expect(proposed?.proposeCommand).toBeUndefined();
-    expect(proposed?.signals).toBe(3);
-    expect(proposed?.tasks).toBe(2);
+    expect(proposed.openProposals).toEqual([fx().proposals.open]);
+    expect(proposed.proposeCommand).toBeUndefined();
+    expect(proposed.signals).toBe(3);
+    expect(proposed.tasks).toBe(2);
   });
 
   it("lists the proposals newest first, with their state, where they are, their cost and their time", async () => {
@@ -193,12 +197,9 @@ describe("GET /api/improve/proposal/<id>", () => {
     }
     // The record holds no diff, so the page gets the command; the server runs no git for it.
     expect(p.diff).toBeUndefined();
-    const where = p.proposal.where as {
-      kind: "branch";
-      base: string;
-      branch: string;
-      repository: string;
-    };
+    const where = p.proposal.where;
+    if (where.kind !== "branch")
+      throw new Error(`the open proposal is on a ${where.kind}, not a branch`);
     expect(p.diffCommand).toBe(`git diff ${where.base}...${where.branch}`);
     expect(p.diffIn).toBe(where.repository);
     // The exact bench commands of the record, and the dismiss command only a person runs.
@@ -223,7 +224,8 @@ describe("GET /api/improve/proposal/<id>", () => {
     expect(p.refusals.map((r) => r.turn)).toEqual([1, 2, 3]);
     expect(p.refusals[0]?.message).toContain("maxVisits");
     // Its branch and worktree are gone, so there is no diff and no command that would read one.
-    expect((p.proposal.where as { commit?: string }).commit).toBeUndefined();
+    const where = p.proposal.where;
+    expect(where.kind === "branch" ? where.commit : undefined).toBeUndefined();
     expect(p.diff).toBeUndefined();
     expect(p.diffCommand).toBeUndefined();
     expect(p.dismissCommand).toBeUndefined();
@@ -269,7 +271,7 @@ describe("both routes", () => {
       for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
         const r = await http(port, path, { method });
         expect(r.status, `${method} ${path}`).toBe(405);
-        expect(r.headers.allow).toBe("GET");
+        expect(r.headers["allow"]).toBe("GET");
       }
       for (const host of [
         "evil.example",

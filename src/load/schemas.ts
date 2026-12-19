@@ -3,11 +3,7 @@
  * `x-ofs` schema. The schemas are the source of truth for field shapes.
  */
 import { readFileSync } from "node:fs";
-import {
-  Ajv2020,
-  type ErrorObject,
-  type ValidateFunction,
-} from "ajv/dist/2020.js";
+import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { ajvErrorsToDiagnostics, type MessageOverrides } from "./ajv-errors.js";
 import { isObject } from "./json.js";
@@ -89,20 +85,27 @@ class SchemaRegistry {
         this.overrides.set(JSON.stringify(schema), message);
     };
     add(
-      at(s.factory, "$defs", "blueprintStage", "else", "oneOf"),
+      at(s["factory"], "$defs", "blueprintStage", "else", "oneOf"),
       "a stage needs either `prompt` (leaf stage) or both `start` and `stages` (nested scope), not both",
     );
     add(
-      at(s.factory, "$defs", "blueprintEdges", "oneOf"),
+      at(s["factory"], "$defs", "blueprintEdges", "oneOf"),
       "must be a stage name or a list of `{ stage, when }` entries",
     );
     add(
-      at(s.factory, "$defs", "blueprintStage", "properties", "prompt", "oneOf"),
+      at(
+        s["factory"],
+        "$defs",
+        "blueprintStage",
+        "properties",
+        "prompt",
+        "oneOf",
+      ),
       "must be non-empty text or `{ file: <path> }`",
     );
     add(
       at(
-        s.factory,
+        s["factory"],
         "$defs",
         "blueprintImportParams",
         "additionalProperties",
@@ -112,23 +115,23 @@ class SchemaRegistry {
       "must be a non-empty string or `{ text: <string> }`",
     );
     add(
-      at(s.common, "$defs", "promptParam", "oneOf"),
+      at(s["common"], "$defs", "promptParam", "oneOf"),
       "must be a non-empty string or `{ text: <string> }`",
     );
     add(
-      at(s.common, "$defs", "mcpServerEntry", "oneOf"),
+      at(s["common"], "$defs", "mcpServerEntry", "oneOf"),
       "must declare exactly one of `command` (stdio) or `url` (HTTP)",
     );
     add(
-      at(s.common, "$defs", "modelXorHarnessRequired", "oneOf"),
+      at(s["common"], "$defs", "modelXorHarnessRequired", "oneOf"),
       "must declare exactly one of `model` or `harness`",
     );
     add(
-      at(s.common, "$defs", "harnessOverride", "allOf", "1", "anyOf"),
+      at(s["common"], "$defs", "harnessOverride", "allOf", "1", "anyOf"),
       "must declare at least one of `type`, `model`, `reasoningLevel` or `auth`",
     );
     add(
-      at(s.scorer, "oneOf"),
+      at(s["scorer"], "oneOf"),
       "must target exactly one of `workers`, `stages` or `scopeMode`",
     );
     add(
@@ -169,7 +172,7 @@ class SchemaRegistry {
   ): Diagnostic[] {
     const v = this.validator(id);
     if (v(data)) return [];
-    return ajvErrorsToDiagnostics((v.errors ?? []) as ErrorObject[], {
+    return ajvErrorsToDiagnostics(v.errors ?? [], {
       file,
       basePointer,
       overrides: this.overrides,
@@ -197,7 +200,7 @@ export function validateDocument(
  * Validates an `x-ofs` value found at `pointer` (the pointer of the `x-ofs` key itself)
  * against `schemas/x-ofs.schema.json`. Exported for reuse on imported graphs.
  */
-export function validateXOfsShape(
+export function validateXOfs(
   kind: XOfsKind,
   value: Json,
   file: string,

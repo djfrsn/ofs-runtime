@@ -1,0 +1,303 @@
+/**
+ * The work of a stage: agent turns (asked and answered, with tokens and cost, the reply's first
+ * line, and the prompt and reply on demand), permission decisions, checks with their output on
+ * demand, outputs accepted or rejected, and commits with their paths. A cost no turn reported says
+ * "cost not reported", never $0.00.
+ */
+import { z } from "zod";
+import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import { plural } from "../../format.ts";
+import {
+  Aside,
+  type BodyProps,
+  Code,
+  PathList,
+  Reason,
+  Title,
+} from "./event-parts.tsx";
+import { LazyText, Preview } from "./lazy-text.tsx";
+import {
+  count,
+  lenient,
+  named,
+  numbered,
+  pretty,
+  strings,
+  text,
+  textRef,
+  yes,
+} from "./payload.ts";
+import { duration, money, shortSha, tokens } from "./task-format.ts";
+
+const usage = lenient(
+  z.object({ inputTokens: count, outputTokens: count, costUsd: count }),
+);
+const turn = lenient(
+  z.object({
+    kind: z.string().catch("stage"),
+    gate: named,
+    attempt: numbered,
+    afterGate: text,
+    toolCalls: z.number().catch(0),
+    usage,
+    prompt: textRef,
+    reply: textRef,
+  }),
+);
+const permission = lenient(
+  z.object({ decision: text, toolKind: named, command: text, tool: text }),
+);
+const check = lenient(
+  z.object({
+    name: named,
+    passed: yes,
+    timedOut: yes,
+    exitCode: z.number().nullable().optional().catch(undefined),
+    durationMs: z.number().catch(0),
+    attempt: count,
+    command: z.string().catch(""),
+    output: textRef,
+  }),
+);
+const outputs = lenient(
+  z.object({
+    attempt: numbered,
+    outputs: z.unknown().optional(),
+    reason: text,
+  }),
+);
+const committed = lenient(
+  z.object({
+    repository: named,
+    commit: text,
+    paths: strings,
+    pathCount: count,
+  }),
+);
+
+/** What a turn is about: the gate it decides, the edge it picks, the judgement, or its stage. */
+function turnAbout(kind: string, gate: string, stage: string | undefined) {
+  if (kind === "gate") return `decides gate ${gate}`;
+  if (kind === "edge") return "picks an edge";
+  if (kind === "judge") return "judges";
+  return `stage ${stage ?? "?"}`;
+}
+
+/** The worker, adapter and model of a turn, as the envelope records them. */
+function turnWho(event: EventView): string {
+  const on =
+    event.adapter !== undefined && event.model !== undefined
+      ? `${event.adapter} / ${event.model}`
+      : (event.model ?? event.adapter);
+  return [event.worker ?? "?", on]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+function Usage(props: { readonly usage: z.infer<typeof usage> }) {
+  const u = props.usage;
+  const counted =
+    u.inputTokens !== undefined || u.outputTokens !== undefined
+      ? `${tokens(u.inputTokens ?? null)} in / ${tokens(u.outputTokens ?? null)} out · `
+      : "";
+  return (
+    <>
+      {counted}
+      {u.costUsd === undefined ? (
+        <span data-slot="cost-value" data-missing="true" className="italic">
+          cost not reported
+        </span>
+      ) : (
+        <span data-slot="cost-value" className="font-semibold text-ink-2">
+          {money(u.costUsd)}
+        </span>
+      )}
+    </>
+  );
+}
+
+function TurnStarted(props: BodyProps) {
+  const p = turn.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Agent turn asked · {turnAbout(p.kind, p.gate, props.event.stage)}
+        <Aside> · attempt {p.attempt}</Aside>
+      </Title>
+      <p className="m-0 mt-3xs text-sm text-muted">
+        {turnWho(props.event)} · the reply is logged when the turn returns
+      </p>
+    </>
+  );
+}
+
+function TurnCompleted(props: BodyProps) {
+  const { event, context } = props;
+  const p = turn.parse(event.payload);
+  return (
+    <>
+      <Title>
+        Agent turn · {turnAbout(p.kind, p.gate, event.stage)}
+        <Aside> · attempt {p.attempt}</Aside>
+        {p.afterGate === undefined ? null : (
+          <Aside> · after gate {p.afterGate}</Aside>
+        )}
+      </Title>
+      <p className="m-0 mt-3xs text-sm text-muted">
+        {turnWho(event)} · {plural(p.toolCalls, "tool call")} ·{" "}
+        <Usage usage={p.usage} />
+      </p>
+      {p.reply === undefined ? null : <Preview textRef={p.reply} />}
+      <div className="mt-3xs flex flex-wrap items-center gap-x-sm">
+        <LazyText
+          taskId={context.taskId}
+          eventId={event.id}
+          at="payload.prompt"
+          label="prompt"
+          textRef={p.prompt}
+        />
+        <LazyText
+          taskId={context.taskId}
+          eventId={event.id}
+          at="payload.reply"
+          label="reply"
+          textRef={p.reply}
+        />
+      </div>
+    </>
+  );
+}
+
+function PermissionDecided(props: BodyProps) {
+  const p = permission.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        {p.decision === "denied" ? "Permission denied" : "Permission allowed"}
+        <Aside> · {p.toolKind}</Aside>
+      </Title>
+      <Code>{p.command ?? p.tool ?? ""}</Code>
+    </>
+  );
+}
+
+function checkResult(p: z.infer<typeof check>): string {
+  if (p.passed) return "passed";
+  return p.timedOut ? "timed out" : "failed";
+}
+
+function CheckRan(props: BodyProps) {
+  const { event, context } = props;
+  const p = check.parse(event.payload);
+  const what = event.type === "bench.check.ran" ? "Benchmark check" : "Check";
+  const exit =
+    p.exitCode === null
+      ? "no exit code"
+      : `exit code ${p.exitCode ?? "undefined"}`;
+  const attempt = p.attempt === undefined ? "" : ` · attempt ${p.attempt}`;
+  return (
+    <>
+      <Title>
+        {what} {p.name} {checkResult(p)}
+        <Aside>
+          {" "}
+          · {exit} · {duration(p.durationMs)}
+          {attempt}
+        </Aside>
+      </Title>
+      <Code>{p.command}</Code>
+      {p.output === undefined ? null : (
+        <div className="mt-3xs flex flex-wrap items-center gap-x-sm">
+          <LazyText
+            taskId={context.taskId}
+            eventId={event.id}
+            at="payload.output"
+            label="output"
+            textRef={p.output}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function OutputAccepted(props: BodyProps) {
+  const p = outputs.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Outputs accepted<Aside> · attempt {p.attempt}</Aside>
+      </Title>
+      <details data-slot="disclosure" className="mt-3xs">
+        <summary
+          data-slot="disclosure-summary"
+          className="w-fit cursor-pointer text-sm text-ink-2"
+        >
+          Outputs
+        </summary>
+        <pre
+          data-slot="text-block"
+          className="m-0 mt-2xs max-h-80 overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
+        >
+          {pretty(p.outputs)}
+        </pre>
+      </details>
+    </>
+  );
+}
+
+function OutputRejected(props: BodyProps) {
+  const p = outputs.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Output rejected<Aside> · attempt {p.attempt}</Aside>
+      </Title>
+      <Reason>{p.reason}</Reason>
+    </>
+  );
+}
+
+/** At most this many paths of a commit are listed; the raw event has the rest. */
+const PATHS_SHOWN = 12;
+
+function WorkspaceCommitted(props: BodyProps) {
+  const p = committed.parse(props.event.payload);
+  const total = p.pathCount ?? p.paths.length;
+  const listed = p.paths.slice(0, PATHS_SHOWN);
+  return (
+    <>
+      <Title>
+        Committed {plural(total, "file")} in {p.repository}
+        <Aside> as </Aside>
+        <span className="font-mono">{shortSha(p.commit)}</span>
+      </Title>
+      <PathList>
+        {listed.map((path) => (
+          <li key={path}>{path}</li>
+        ))}
+        {p.paths.length > PATHS_SHOWN ? (
+          <li className="text-muted">
+            … {p.paths.length - PATHS_SHOWN} more listed in the raw event
+          </li>
+        ) : null}
+        {total > p.paths.length ? (
+          <li data-slot="cut-mark" className="text-muted">
+            {total - p.paths.length} more not listed in the log
+          </li>
+        ) : null}
+      </PathList>
+    </>
+  );
+}
+
+export const WORK_BODIES = [
+  ["turn.started", TurnStarted],
+  ["turn.completed", TurnCompleted],
+  ["permission.decided", PermissionDecided],
+  ["check.ran", CheckRan],
+  ["bench.check.ran", CheckRan],
+  ["output.accepted", OutputAccepted],
+  ["output.rejected", OutputRejected],
+  ["workspace.committed", WorkspaceCommitted],
+] as const;

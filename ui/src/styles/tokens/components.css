@@ -1,0 +1,133 @@
+/*
+ * Layer 3: component tokens. Where a theme may want one component to differ from the rest, the
+ * component reads a token of its own, which defaults to a semantic one. Setting
+ * `--ofs-card-radius` changes cards and nothing else; setting `--ofs-radius-md` changes every
+ * component that has not been given a value of its own.
+ */
+@layer theme {
+  :root {
+    /* The page and its header */
+    --ofs-header-bg: var(--ofs-surface);
+    --ofs-header-height: calc(var(--ofs-space-unit) * 11.5);
+    --ofs-nav-radius: var(--ofs-radius-sm);
+    --ofs-nav-active-bg: var(--ofs-surface-alt);
+
+    /* Card: a framed block (a factory, a gate) */
+    --ofs-card-bg: var(--ofs-surface);
+    --ofs-card-radius: var(--ofs-radius-md);
+    --ofs-card-border-width: var(--ofs-border-width);
+    --ofs-card-border-color: var(--ofs-line);
+    --ofs-card-shadow: var(--ofs-shadow-raised);
+    --ofs-card-padding: var(--ofs-space-md) var(--ofs-space-lg);
+    --ofs-card-title-size: var(--ofs-text-md);
+
+    /* Panel: a region that holds cards (the "Needs you" block) */
+    --ofs-panel-radius: var(--ofs-radius-lg);
+    --ofs-panel-padding: var(--ofs-space-2xs) var(--ofs-space-lg)
+      var(--ofs-space-lg);
+
+    /* Badge: a short word in a frame (a count, "gate", "not a person") */
+    --ofs-badge-radius: var(--ofs-radius-round);
+    --ofs-badge-border-width: var(--ofs-border-width);
+    --ofs-badge-padding: 0 var(--ofs-space-xs);
+    --ofs-badge-size: var(--ofs-text-sm);
+    --ofs-badge-transform: none;
+
+    /* Status badge: a status's symbol and label. Unframed by default; a theme may frame it. */
+    --ofs-status-padding: 0;
+    --ofs-status-radius: 0;
+    --ofs-status-border-width: 0;
+    --ofs-status-bg: transparent;
+
+    /* Button and the copyable command box */
+    --ofs-button-radius: var(--ofs-radius-sm);
+    --ofs-button-border-width: var(--ofs-border-width);
+    --ofs-button-bg: var(--ofs-surface);
+    --ofs-button-padding: calc(var(--ofs-space-unit) * 0.75) var(--ofs-space-sm);
+    --ofs-command-radius: var(--ofs-radius-sm);
+    --ofs-command-bg: var(--ofs-surface-alt);
+    --ofs-command-prompt: "$";
+
+    /* Text block: text kept as written; how tall it may grow before it scrolls */
+    --ofs-text-block-height-short: calc(var(--ofs-space-unit) * 55);
+    --ofs-text-block-height: calc(var(--ofs-space-unit) * 80);
+    --ofs-text-block-height-tall: calc(var(--ofs-space-unit) * 120);
+
+    /* Form field: a labelled select or search */
+    --ofs-field-bg: var(--ofs-button-bg);
+    --ofs-field-radius: var(--ofs-button-radius);
+
+    /* Segmented control (tabs) */
+    --ofs-segment-radius: var(--ofs-radius-sm);
+    --ofs-segment-selected-bg: var(--ofs-surface);
+    --ofs-segment-track-bg: var(--ofs-surface-alt);
+
+    /* Table and key-value list */
+    --ofs-table-head-bg: var(--ofs-surface-alt);
+    --ofs-table-cell-padding: var(--ofs-space-xs) var(--ofs-space-md);
+    --ofs-table-radius: var(--ofs-radius-md);
+
+    /* Stat tile: one number and what it counts */
+    --ofs-stat-value-size: var(--ofs-text-lg);
+    --ofs-stat-radius: var(--ofs-radius-sm);
+    /* In a grid whose columns follow the space: the least width of one tile */
+    --ofs-stat-min-width: 14rem;
+
+    /* Diff: added lines in the accent's tint, removed lines on a band of the ink mixed into the
+       block's ground (so it shows in every theme, light and dark), context lines in plain ink. */
+    --ofs-diff-add-bg: var(--ofs-accent-tint);
+    --ofs-diff-add-ink: var(--ofs-accent-ink);
+    --ofs-diff-remove-bg: color-mix(
+      in srgb,
+      var(--ofs-ink) 13%,
+      var(--ofs-command-bg)
+    );
+    --ofs-diff-remove-ink: var(--ofs-muted);
+    --ofs-diff-context-ink: var(--ofs-ink);
+    --ofs-diff-meta-ink: var(--ofs-faint);
+
+    /* Chart: bars, stacks and points. Series 0 solid, 1 hatched, 2 a dashed outline. */
+    --ofs-chart-text-size: var(--ofs-text-xs);
+    --ofs-chart-label: var(--ofs-ink-2);
+    --ofs-chart-value: var(--ofs-ink);
+    --ofs-chart-tick: var(--ofs-muted);
+    --ofs-chart-grid: var(--ofs-line);
+    --ofs-chart-axis: var(--ofs-line-strong);
+    --ofs-chart-series-0: var(--ofs-ink-2);
+    --ofs-chart-series-1: var(--ofs-accent);
+    --ofs-chart-series-1-ground: var(--ofs-accent-tint);
+    --ofs-chart-series-2: var(--ofs-muted);
+    --ofs-chart-series-2-ground: var(--ofs-surface);
+    --ofs-chart-point: var(--ofs-ink);
+    --ofs-chart-point-ring: var(--ofs-surface);
+    /* Stroke widths in the drawing's own units (one unit is one CSS pixel at full width). */
+    --ofs-chart-line-width: 1;
+    --ofs-chart-outline-width: 1.5;
+    --ofs-chart-hatch-width: 2.5;
+
+    /*
+     * Diagram: the factory map. Text sizes and corners follow the type scale and the radii; line
+     * widths are in the drawing's own units (one unit is one CSS pixel at 100%), defaults stated.
+     */
+    --ofs-diagram-name-size: calc(var(--ofs-text-xs) * 0.98);
+    --ofs-diagram-line-size: calc(var(--ofs-text-xs) * 0.84);
+    --ofs-diagram-term-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-count-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-box-radius: var(--ofs-radius-lg);
+    --ofs-diagram-label-radius: var(--ofs-radius-sm);
+    --ofs-diagram-edge-width: 1.4;
+    --ofs-diagram-box-width: var(--ofs-border-width);
+    --ofs-diagram-busy-width: 1.8;
+    --ofs-diagram-selected-width: 2.2;
+    --ofs-diagram-focus-width: 2.6;
+    /* The column beside the diagram, and how tall the diagram may grow before it scrolls. */
+    --ofs-diagram-side-width: calc(var(--ofs-space-unit) * 95);
+    --ofs-diagram-height: 72vh;
+    --ofs-diagram-height-narrow: 60vh;
+
+    /* Empty state, error box, callout */
+    --ofs-empty-border-style: dashed;
+    --ofs-empty-radius: var(--ofs-radius-md);
+    --ofs-alert-radius: var(--ofs-radius-md);
+  }
+}

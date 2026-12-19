@@ -81,20 +81,20 @@ export interface LoadedFactory {
 // Effective (resolved) factory
 // ---------------------------------------------------------------------------
 
-export interface RepoRef {
+export type RepoRef = {
   owner: string;
   name: string;
   codeForge?: string;
   deferred?: boolean;
-}
+};
 
-export interface EffectiveHarness {
+export type EffectiveHarness = {
   /** Adapter name, e.g. `claude-code`. `model: <id>` shorthand resolves to the runtime's default harness type. */
   type: string;
   model: string;
   reasoningLevel?: string;
   auth?: JsonObject;
-}
+};
 
 export interface EffectiveWorker {
   /**

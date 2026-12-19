@@ -28,7 +28,7 @@ const CREDENTIAL_PATTERN =
   /(^|[-_])(api-?key|token|secret|password|passwd|credential|auth|signature)([-_]|$)/i;
 
 export function checkWebhook(webhook: JsonObject, file: string): Diagnostic[] {
-  const header = webhook.deliveryIdHeader;
+  const header = webhook["deliveryIdHeader"];
   if (!isString(header)) return [];
   const at = { file, pointer: "/deliveryIdHeader" };
   if (!HEADER_TOKEN.test(header)) {

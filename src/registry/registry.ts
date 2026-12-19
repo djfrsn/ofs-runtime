@@ -4,6 +4,7 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
+import { z } from "zod";
 import { factoryId } from "../exec/home.js";
 import { loadFactory, validateFactory } from "../load/index.js";
 import type { Diagnostic, Json, RepoRef } from "../model/types.js";
@@ -29,17 +30,17 @@ import {
 
 /** A usage or configuration problem in choosing or registering a factory. */
 export class RegistryError extends Error {
-  constructor(
-    message: string,
-    readonly diagnostics: Diagnostic[] = [],
-  ) {
+  readonly diagnostics: Diagnostic[];
+
+  constructor(message: string, diagnostics: Diagnostic[] = []) {
     super(message);
+    this.diagnostics = diagnostics;
   }
 }
 
 export type { RegisteredFactory };
 
-export function describeFactory(f: RegisteredFactory): string {
+function describeFactory(f: RegisteredFactory): string {
   return `${f.name} (${f.id}) at ${f.path}`;
 }
 
@@ -53,29 +54,36 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
 // Repositories of a registered factory
 // ---------------------------------------------------------------------------
 
+/** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
+const declaredRepoSchema = z.object({
+  owner: z.string(),
+  name: z.string(),
+  codeForge: z.string().optional().catch(undefined),
+  deferred: z.literal(true).optional().catch(undefined),
+});
+
+/** `codeForges` naming exactly one forge. */
+const singleForgeSchema = z.tuple([z.string()]);
+
 function asRepo(value: Json): RepoRef | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    return undefined;
-  if (typeof value.owner !== "string" || typeof value.name !== "string")
-    return undefined;
-  const repo: RepoRef = { owner: value.owner, name: value.name };
-  if (typeof value.codeForge === "string") repo.codeForge = value.codeForge;
-  if (value.deferred === true) repo.deferred = true;
+  const parsed = declaredRepoSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { owner, name, codeForge, deferred } = parsed.data;
+  const repo: RepoRef = { owner, name };
+  if (codeForge !== undefined) repo.codeForge = codeForge;
+  if (deferred === true) repo.deferred = true;
   return repo;
 }
 
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
 export async function declaredRepositories(root: string): Promise<RepoRef[]> {
   const { loaded } = await loadFactory(root);
-  const list = loaded?.factory.data.repositories;
+  const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
-  const forges = loaded?.factory.data.codeForges;
-  const onlyForge =
-    Array.isArray(forges) &&
-    forges.length === 1 &&
-    typeof forges[0] === "string"
-      ? forges[0]
-      : undefined;
+  const forges = singleForgeSchema.safeParse(
+    loaded?.factory.data["codeForges"],
+  );
+  const onlyForge = forges.success ? forges.data[0] : undefined;
   return list
     .map(asRepo)
     .filter((r): r is RepoRef => r !== undefined)
@@ -94,6 +102,44 @@ export interface CheckoutResult {
   key: string;
   path: string;
   warnings: string[];
+}
+
+/** Throws when registered factories declare the repository of a key without forge on several forges. */
+async function refuseSeveralForges(
+  key: CheckoutKey,
+  config: MachineConfig,
+): Promise<void> {
+  const forges = new Set<string>();
+  for (const f of config.factories) {
+    for (const repo of await declaredRepositories(f.path)) {
+      if (keyMatches(key, repo) && repo.codeForge !== undefined)
+        forges.add(repo.codeForge.toLowerCase());
+    }
+  }
+  if (forges.size > 1) {
+    throw new RegistryError(
+      `${formatCheckoutKey(key)} is declared on several forges (${[...forges].toSorted().join(", ")}); name one: ${[
+        ...forges,
+      ]
+        .toSorted()
+        .map((f) => `${f}:${key.owner}/${key.name}`)
+        .join(" or ")}`,
+    );
+  }
+}
+
+/** The warning for a checkout none of whose remotes is the key's repository; undefined when one is. */
+function checkoutRemoteWarning(
+  key: CheckoutKey,
+  found: Awaited<ReturnType<typeof remotes>>,
+): string | undefined {
+  const probe: RepoRef = { owner: key.owner, name: key.name };
+  if (key.forge !== undefined) probe.codeForge = key.forge;
+  if (found.length === 0)
+    return "the checkout has no remote of a known form; it cannot be matched by its remote";
+  if (!found.some((r) => remoteMatches(probe, r.repo)))
+    return `no remote of the checkout is ${formatCheckoutKey(key)} (remotes: ${found.map((r) => `${r.remote} = ${describeRemote(r.repo)}`).join(", ")})`;
+  return undefined;
 }
 
 /**
@@ -121,41 +167,10 @@ export async function mapCheckout(
     warnings.push(`using the work tree's top level ${top}`);
 
   const config = readConfig(env);
-  if (key.forge === undefined) {
-    const forges = new Set<string>();
-    for (const f of config.factories) {
-      for (const repo of await declaredRepositories(f.path)) {
-        if (keyMatches(key, repo) && repo.codeForge !== undefined)
-          forges.add(repo.codeForge.toLowerCase());
-      }
-    }
-    if (forges.size > 1) {
-      throw new RegistryError(
-        `${formatCheckoutKey(key)} is declared on several forges (${[...forges].sort().join(", ")}); name one: ${[
-          ...forges,
-        ]
-          .sort()
-          .map((f) => `${f}:${key.owner}/${key.name}`)
-          .join(" or ")}`,
-      );
-    }
-  }
+  if (key.forge === undefined) await refuseSeveralForges(key, config);
 
-  const found = await remotes(top);
-  const probe: RepoRef = {
-    owner: key.owner,
-    name: key.name,
-    ...(key.forge !== undefined ? { codeForge: key.forge } : {}),
-  };
-  if (found.length === 0)
-    warnings.push(
-      "the checkout has no remote of a known form; it cannot be matched by its remote",
-    );
-  else if (!found.some((r) => remoteMatches(probe, r.repo))) {
-    warnings.push(
-      `no remote of the checkout is ${formatCheckoutKey(key)} (remotes: ${found.map((r) => `${r.remote} = ${describeRemote(r.repo)}`).join(", ")})`,
-    );
-  }
+  const remoteWarning = checkoutRemoteWarning(key, await remotes(top));
+  if (remoteWarning !== undefined) warnings.push(remoteWarning);
 
   const keyText = formatCheckoutKey(key);
   updateConfig(env, (c) => {
@@ -297,7 +312,8 @@ export function findFactory(
   const byId = factories.find((f) => f.id === selector);
   if (byId) return byId;
   const byName = factories.filter((f) => f.name === selector);
-  if (byName.length === 1) return byName[0] as RegisteredFactory;
+  const [onlyByName] = byName;
+  if (byName.length === 1 && onlyByName !== undefined) return onlyByName;
   if (byName.length > 1) {
     throw new RegistryError(
       `several registered factories are named ${selector}; use the id or the path.\n${candidatesText(byName)}`,
@@ -338,8 +354,9 @@ export async function selectFactory(
 
   const roots = factories
     .filter((f) => inside(cwd, f.path))
-    .sort((a, b) => b.path.length - a.path.length);
-  if (roots.length > 0) return roots[0] as RegisteredFactory;
+    .toSorted((a, b) => b.path.length - a.path.length);
+  const [innermost] = roots;
+  if (innermost !== undefined) return innermost;
 
   const top = await workTreeRoot(cwd);
   if (top === undefined) {
@@ -364,7 +381,8 @@ export async function selectFactory(
     );
     if (hit) matches.push(f);
   }
-  if (matches.length === 1) return matches[0] as RegisteredFactory;
+  const [onlyMatch] = matches;
+  if (matches.length === 1 && onlyMatch !== undefined) return onlyMatch;
   const what =
     found.length > 0
       ? found.map((r) => describeRemote(r.repo)).join(", ")

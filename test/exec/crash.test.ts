@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
@@ -67,6 +68,9 @@ interface Scenario {
   afterTurn?: number;
 }
 
+/** An event as `normalizeEvents` gives it: numbered, its other fields kept as they are. */
+const NumberedEvent = z.looseObject({ n: z.number() });
+
 /**
  * What must survive a crash: everything except runner bookkeeping, error records and
  * `turn.started`. A crash mid-turn leaves a `turn.started` without its `turn.completed`; the turn
@@ -81,7 +85,7 @@ function comparable(events: OfsEvent[]): unknown[] {
         e.type !== "turn.started",
     ),
   ).map((e) => {
-    const { n: _n, ...rest } = e as { n: number };
+    const { n: _n, ...rest } = NumberedEvent.parse(e);
     return rest;
   });
 }

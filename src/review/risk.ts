@@ -13,10 +13,10 @@ import type { PayloadMap, RiskTier } from "../exec/events.js";
 import type { EffectiveFactory, Json, JsonObject } from "../model/types.js";
 import { matchesAny } from "./glob.js";
 
-export const TIERS: readonly RiskTier[] = ["low", "medium", "high"];
+const TIERS: readonly RiskTier[] = ["low", "medium", "high"];
 
 /** Test files, unless the factory lists its own in `x-ofs.risk.testFiles`. */
-export const DEFAULT_TEST_FILES = [
+const DEFAULT_TEST_FILES = [
   "*.test.*",
   "*.spec.*",
   "test/**",
@@ -24,7 +24,7 @@ export const DEFAULT_TEST_FILES = [
   "**/__tests__/**",
 ];
 
-export interface RiskRule {
+interface RiskRule {
   tier: RiskTier;
   /** Matches when any changed path matches any of these globs. */
   paths?: string[];
@@ -59,16 +59,14 @@ export interface ModelTier {
 }
 
 export function isTier(value: unknown): value is RiskTier {
-  return (
-    typeof value === "string" && (TIERS as readonly string[]).includes(value)
-  );
+  return TIERS.some((tier) => tier === value);
 }
 
-export function tierRank(tier: RiskTier): number {
+function tierRank(tier: RiskTier): number {
   return TIERS.indexOf(tier);
 }
 
-export function maxTier(...tiers: RiskTier[]): RiskTier {
+function maxTier(...tiers: RiskTier[]): RiskTier {
   return tiers.reduce<RiskTier>(
     (a, b) => (tierRank(b) > tierRank(a) ? b : a),
     "low",
@@ -88,23 +86,23 @@ function strings(v: Json | undefined): string[] | undefined {
 /** The factory's `x-ofs.risk`, with defaults. The shape is validated by the loader. */
 export function riskConfig(factory: Pick<EffectiveFactory, "ext">): RiskConfig {
   const x = factory.ext["x-ofs"];
-  const risk = isObject(x) && isObject(x.risk) ? x.risk : {};
+  const risk = isObject(x) && isObject(x["risk"]) ? x["risk"] : {};
   const rules: RiskRule[] = [];
-  for (const raw of Array.isArray(risk.rules) ? risk.rules : []) {
-    if (!isObject(raw) || !isTier(raw.tier)) continue;
-    const rule: RiskRule = { tier: raw.tier };
-    const paths = strings(raw.paths);
+  for (const raw of Array.isArray(risk["rules"]) ? risk["rules"] : []) {
+    if (!isObject(raw) || !isTier(raw["tier"])) continue;
+    const rule: RiskRule = { tier: raw["tier"] };
+    const paths = strings(raw["paths"]);
     if (paths) rule.paths = paths;
-    if (typeof raw.minDiffLines === "number")
-      rule.minDiffLines = raw.minDiffLines;
-    if (typeof raw.testFilesChanged === "boolean")
-      rule.testFilesChanged = raw.testFilesChanged;
+    if (typeof raw["minDiffLines"] === "number")
+      rule.minDiffLines = raw["minDiffLines"];
+    if (typeof raw["testFilesChanged"] === "boolean")
+      rule.testFilesChanged = raw["testFilesChanged"];
     rules.push(rule);
   }
   return {
-    default: isTier(risk.default) ? risk.default : "medium",
+    default: isTier(risk["default"]) ? risk["default"] : "medium",
     rules,
-    testFiles: strings(risk.testFiles) ?? DEFAULT_TEST_FILES,
+    testFiles: strings(risk["testFiles"]) ?? DEFAULT_TEST_FILES,
   };
 }
 
@@ -155,48 +153,51 @@ export interface RiskInput {
 
 export type RiskResult = Omit<PayloadMap["risk.computed"], "visit">;
 
-export function computeRisk(input: RiskInput): RiskResult {
-  const reasons: string[] = [];
-  const { config, diff } = input;
-  if (!diff.available)
-    reasons.push(
-      "no git diff is available (the task has no git worktree): rules see no changed file",
-    );
-  let mechanical: RiskTier = config.default;
-  let matched = false;
-  config.rules.forEach((rule, i) => {
-    const why = ruleMatch(rule, diff, config.testFiles);
-    if (why === undefined) return;
-    matched = true;
-    reasons.push(`rule ${i + 1} (${rule.tier}) matched: ${why}`);
-    mechanical = maxTier(mechanical, rule.tier);
-  });
-  if (!matched)
-    reasons.push(`no rule matched: the factory default is ${config.default}`);
-  else if (tierRank(config.default) > 0)
-    reasons.push(`the factory default is ${config.default}`);
+/** The tier after the task's declared tier, and the declared value as given. */
+interface DeclaredTier {
+  tier: RiskTier;
+  declaredTier: string | null;
+}
 
+/** The tier after the models' tiers, and the highest valid model tier (else the last one given). */
+interface ModelTiers {
+  tier: RiskTier;
+  modelTier: string | null;
+}
+
+/** The tier declared on the task raises the tier, never lowers it. Adds its reason to `reasons`. */
+function applyDeclaredTier(
+  declared: string | undefined,
+  mechanical: RiskTier,
+  reasons: string[],
+): DeclaredTier {
   let tier: RiskTier = mechanical;
   let declaredTier: string | null = null;
-  if (input.declared !== undefined) {
-    declaredTier = input.declared;
-    if (!isTier(input.declared))
+  if (declared !== undefined) {
+    declaredTier = declared;
+    if (!isTier(declared))
       reasons.push(
-        `declared tier ${JSON.stringify(input.declared)} is not low, medium or high: ignored`,
+        `declared tier ${JSON.stringify(declared)} is not low, medium or high: ignored`,
       );
-    else if (tierRank(input.declared) > tierRank(tier)) {
-      reasons.push(
-        `declared tier ${input.declared} raises the tier from ${tier}`,
-      );
-      tier = input.declared;
+    else if (tierRank(declared) > tierRank(tier)) {
+      reasons.push(`declared tier ${declared} raises the tier from ${tier}`);
+      tier = declared;
     } else
-      reasons.push(
-        `declared tier ${input.declared} does not raise the tier ${tier}`,
-      );
+      reasons.push(`declared tier ${declared} does not raise the tier ${tier}`);
   }
+  return { tier, declaredTier };
+}
 
+/** Each model tier, in log order, raises the tier, never lowers it. Adds its reasons to `reasons`. */
+function applyModelTiers(
+  model: readonly ModelTier[],
+  mechanical: RiskTier,
+  current: RiskTier,
+  reasons: string[],
+): ModelTiers {
+  let tier = current;
   let modelTier: string | null = null;
-  for (const m of input.model) {
+  for (const m of model) {
     if (!isTier(m.value)) {
       reasons.push(
         `model tier ${JSON.stringify(m.value)} from stage ${m.stage} is not low, medium or high: ignored`,
@@ -220,7 +221,44 @@ export function computeRisk(input: RiskInput): RiskResult {
       tier = m.value;
     }
   }
-  if (modelTier === null && input.model.length > 0)
-    modelTier = input.model[input.model.length - 1]?.value ?? null;
-  return { tier, mechanicalTier: mechanical, declaredTier, modelTier, reasons };
+  if (modelTier === null && model.length > 0)
+    modelTier = model[model.length - 1]?.value ?? null;
+  return { tier, modelTier };
+}
+
+export function computeRisk(input: RiskInput): RiskResult {
+  const reasons: string[] = [];
+  const { config, diff } = input;
+  if (!diff.available)
+    reasons.push(
+      "no git diff is available (the task has no git worktree): rules see no changed file",
+    );
+  let mechanical: RiskTier = config.default;
+  let matched = false;
+  config.rules.forEach((rule, i) => {
+    const why = ruleMatch(rule, diff, config.testFiles);
+    if (why === undefined) return;
+    matched = true;
+    reasons.push(`rule ${i + 1} (${rule.tier}) matched: ${why}`);
+    mechanical = maxTier(mechanical, rule.tier);
+  });
+  if (!matched)
+    reasons.push(`no rule matched: the factory default is ${config.default}`);
+  else if (tierRank(config.default) > 0)
+    reasons.push(`the factory default is ${config.default}`);
+
+  const declared = applyDeclaredTier(input.declared, mechanical, reasons);
+  const model = applyModelTiers(
+    input.model,
+    mechanical,
+    declared.tier,
+    reasons,
+  );
+  return {
+    tier: model.tier,
+    mechanicalTier: mechanical,
+    declaredTier: declared.declaredTier,
+    modelTier: model.modelTier,
+    reasons,
+  };
 }

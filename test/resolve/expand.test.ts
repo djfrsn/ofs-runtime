@@ -4,103 +4,23 @@
  * customisation alone and combined, worker extension, and version selection.
  */
 import { afterAll, describe, expect, it } from "vitest";
-import { validateFactory } from "../../src/load/index.js";
-import type {
-  EffectiveFactory,
-  Json,
-  LeafStage,
-  ScopeStage,
-} from "../../src/model/types.js";
 import { renderEffective } from "../../src/resolve/render.js";
-import { Fixture } from "../helpers/fixture.js";
-import { writeTestRegistry } from "../helpers/registry.js";
+import {
+  cleanupFixtures,
+  F,
+  factory,
+  imported,
+  leaf,
+  MAKER_LOCAL,
+  resolveOk,
+  scopeOf,
+  snapshot,
+} from "./expand-helpers.js";
 
-const F = "factory.yaml";
-const created: Fixture[] = [];
-afterAll(() => created.forEach((f) => f.cleanup()));
+afterAll(cleanupFixtures);
 
-/** A minimal factory (local foreman) with the test registry at `../registry`. */
-function factory(
-  blueprint: unknown,
-  workers: Record<string, string> = {},
-): Fixture {
-  const f = Fixture.copy("minimal");
-  created.push(f);
-  writeTestRegistry(f.path("../registry"));
-  f.set(F, ["x-ofs"], { sources: [{ path: "../registry" }] });
-  if (blueprint !== undefined) f.set(F, ["blueprint"], blueprint);
-  for (const [name, text] of Object.entries(workers))
-    f.write(`workers/${name}/worker.md`, text);
-  return f;
-}
-
-/** Wraps an import into a local graph: foreman -> work (the import) -> end. */
-function imported(wrapper: Record<string, unknown>): unknown {
-  return {
-    worker: "foreman",
-    start: { to: "work" },
-    stages: { work: { extends: "warp/loop@^2", ...wrapper, to: "end" } },
-  };
-}
-
-async function resolveOk(f: Fixture): Promise<EffectiveFactory> {
-  const result = await validateFactory(f.root);
-  expect(result.diagnostics).toEqual([]);
-  if (!result.effective) throw new Error("no effective factory");
-  return result.effective;
-}
-
-async function snapshot(f: Fixture): Promise<Json> {
-  const e = await resolveOk(f);
-  const json = renderEffective(e);
-  const text = JSON.stringify(json);
-  expect(text).not.toContain(f.root);
-  expect(text).not.toMatch(/\/Users\/|\/home\/|\/private\/|\/tmp\/|[A-Z]:\\/);
-  return json;
-}
-
-function scopeOf(e: EffectiveFactory, name: string): ScopeStage {
-  const find = (
-    stages: Record<string, ScopeStage | LeafStage>,
-  ): ScopeStage | undefined => {
-    for (const s of Object.values(stages)) {
-      if (s.name === name && s.kind === "scope") return s;
-      if (s.kind === "scope") {
-        const inner = find(s.scope.stages);
-        if (inner) return inner;
-      }
-    }
-    return undefined;
-  };
-  const found = find(e.blueprint!.root.stages);
-  if (!found) throw new Error(`no scope stage ${name}`);
-  return found;
-}
-
-function leaf(e: EffectiveFactory, name: string): LeafStage {
-  const walk = (
-    stages: Record<string, ScopeStage | LeafStage>,
-  ): LeafStage | undefined => {
-    for (const s of Object.values(stages)) {
-      if (s.name === name && s.kind === "leaf") return s;
-      if (s.kind === "scope") {
-        const inner = walk(s.scope.stages);
-        if (inner) return inner;
-      }
-    }
-    return undefined;
-  };
-  const found = walk(e.blueprint!.root.stages);
-  if (!found) throw new Error(`no leaf stage ${name}`);
-  return found;
-}
-
-const MAKER_LOCAL = `---
-extends: warp/crew/maker@^1
----
-`;
-
-describe("shared blueprints (§5.3)", () => {
+/** Imports at the root, as a scope stage, nested, and from a component's root. */
+function importForms(): void {
   it("root extends: the shared blueprint supplies the whole root graph", async () => {
     const f = factory({ extends: "warp/loop@^2" }).remove("workers/foreman");
     expect(await snapshot(f)).toMatchSnapshot();
@@ -144,7 +64,7 @@ describe("shared blueprints (§5.3)", () => {
     });
     expect(await snapshot(f)).toMatchSnapshot();
     const e = await resolveOk(f);
-    expect(scopeOf(e, "inner").scope.stages.plan!.importedFrom).toBe(
+    expect(scopeOf(e, "inner").scope.stages["plan"]!.importedFrom).toBe(
       "warp/loop@2.0.0",
     );
     expect(leaf(e, "prep").importedFrom).toBe("warp/outer@1.0.0");
@@ -191,168 +111,179 @@ describe("shared blueprints (§5.3)", () => {
     expect(leaf(e, "check").gates.map((g) => g.name)).toEqual(["review"]);
     expect(leaf(e, "check").importedFrom).toBe("warp/loop@1.3.0");
   });
+}
 
-  describe("customisations", () => {
-    it("params: a choice value, explicit text, cleared text, defaults elsewhere", async () => {
-      const f = factory(
-        imported({
-          params: {
-            plan: {
-              depth: "deep",
-              focus: { text: "Focus on tests." },
-              additional_instructions: "Keep it short.",
-            },
-            build: { extra: { text: "" } },
+/** The `params`, `staffing` and `workers` customisations. */
+function paramsStaffingAndWorkers(): void {
+  it("params: a choice value, explicit text, cleared text, defaults elsewhere", async () => {
+    const f = factory(
+      imported({
+        params: {
+          plan: {
+            depth: "deep",
+            focus: { text: "Focus on tests." },
+            additional_instructions: "Keep it short.",
           },
-        }),
-      );
-      expect(await snapshot(f)).toMatchSnapshot();
-      const e = await resolveOk(f);
-      expect(leaf(e, "plan").prompt).toBe(
-        "Write a plan for the request.\n\nFocus on tests.\n\n- Every step with its risks.\n\nKeep it short.\n",
-      );
-      expect(leaf(e, "build").prompt).toBe("Build what the plan says.\n");
-    });
-
-    it("params omitted: every imported prompt is rendered with its defaults and no tags remain", async () => {
-      const e = await resolveOk(factory(imported({})));
-      expect(leaf(e, "plan").prompt).toBe(
-        "Write a plan for the request.\n\nConcentrate on the files that change.\n\n- One line per step.\n",
-      );
-      for (const name of ["plan", "build", "check"])
-        expect(leaf(e, name).prompt).not.toMatch(
-          /^\s*<\/?(slot|choice|when|default)\b/m,
-        );
-    });
-
-    it("staffing: one stage, and staffing.foreman for the scope worker", async () => {
-      const f = factory(
-        imported({ staffing: { check: "checker", foreman: "lead" } }),
-        {
-          checker: "---\ndescription: Checks.\n---\nYou check.\n",
-          lead: "---\ndescription: Leads the import.\n---\nYou lead.\n",
+          build: { extra: { text: "" } },
         },
+      }),
+    );
+    expect(await snapshot(f)).toMatchSnapshot();
+    const e = await resolveOk(f);
+    expect(leaf(e, "plan").prompt).toBe(
+      "Write a plan for the request.\n\nFocus on tests.\n\n- Every step with its risks.\n\nKeep it short.\n",
+    );
+    expect(leaf(e, "build").prompt).toBe("Build what the plan says.\n");
+  });
+
+  it("params omitted: every imported prompt is rendered with its defaults and no tags remain", async () => {
+    const e = await resolveOk(factory(imported({})));
+    expect(leaf(e, "plan").prompt).toBe(
+      "Write a plan for the request.\n\nConcentrate on the files that change.\n\n- One line per step.\n",
+    );
+    for (const name of ["plan", "build", "check"])
+      expect(leaf(e, name).prompt).not.toMatch(
+        /^\s*<\/?(slot|choice|when|default)\b/m,
       );
-      expect(await snapshot(f)).toMatchSnapshot();
-      const e = await resolveOk(f);
-      expect(scopeOf(e, "work").worker).toBe("lead");
-      expect(scopeOf(e, "work").scope.worker).toBe("lead");
-      expect(leaf(e, "check").worker).toBe("checker");
-      expect(leaf(e, "plan").worker).toBe("warp/crew/maker");
-    });
+  });
 
-    it("staffing with a shared worker reference", async () => {
-      const e = await resolveOk(
-        factory(imported({ staffing: { check: "warp/crew/helper@1.0.0" } })),
-      );
-      expect(leaf(e, "check").worker).toBe("warp/crew/helper");
-      expect(e.workers["warp/crew/helper"]!.local).toBe(false);
-    });
+  it("staffing: one stage, and staffing.foreman for the scope worker", async () => {
+    const f = factory(
+      imported({ staffing: { check: "checker", foreman: "lead" } }),
+      {
+        checker: "---\ndescription: Checks.\n---\nYou check.\n",
+        lead: "---\ndescription: Leads the import.\n---\nYou lead.\n",
+      },
+    );
+    expect(await snapshot(f)).toMatchSnapshot();
+    const e = await resolveOk(f);
+    expect(scopeOf(e, "work").worker).toBe("lead");
+    expect(scopeOf(e, "work").scope.worker).toBe("lead");
+    expect(leaf(e, "check").worker).toBe("checker");
+    expect(leaf(e, "plan").worker).toBe("warp/crew/maker");
+  });
 
-    it("workers: replaces a shared worker throughout the import with a local extension", async () => {
-      const f = factory(imported({ workers: { "warp/crew/maker": "maker" } }), {
-        maker: MAKER_LOCAL,
-      });
-      expect(await snapshot(f)).toMatchSnapshot();
-      const e = await resolveOk(f);
-      for (const name of ["plan", "build", "check"])
-        expect(leaf(e, name).worker).toBe("maker");
-      expect(e.workers["warp/crew/maker"]).toBeUndefined();
-    });
+  it("staffing with a shared worker reference", async () => {
+    const e = await resolveOk(
+      factory(imported({ staffing: { check: "warp/crew/helper@1.0.0" } })),
+    );
+    expect(leaf(e, "check").worker).toBe("warp/crew/helper");
+    expect(e.workers["warp/crew/helper"]!.local).toBe(false);
+  });
 
-    it("staffing applies before workers replacement", async () => {
-      const f = factory(
-        imported({
-          staffing: { check: "warp/crew/helper@^1" },
-          workers: { "warp/crew/helper": "helper" },
-        }),
-        { helper: "---\nextends: warp/crew/helper@^1\n---\n" },
-      );
-      const e = await resolveOk(f);
-      expect(leaf(e, "check").worker).toBe("helper");
-      expect(leaf(e, "build").worker).toBe("warp/crew/maker");
+  it("workers: replaces a shared worker throughout the import with a local extension", async () => {
+    const f = factory(imported({ workers: { "warp/crew/maker": "maker" } }), {
+      maker: MAKER_LOCAL,
     });
+    expect(await snapshot(f)).toMatchSnapshot();
+    const e = await resolveOk(f);
+    for (const name of ["plan", "build", "check"])
+      expect(leaf(e, name).worker).toBe("maker");
+    expect(e.workers["warp/crew/maker"]).toBeUndefined();
+  });
 
-    it("gateOverrides: patch, unconditional, remove and add", async () => {
-      const f = factory(
+  it("staffing applies before workers replacement", async () => {
+    const f = factory(
+      imported({
+        staffing: { check: "warp/crew/helper@^1" },
+        workers: { "warp/crew/helper": "helper" },
+      }),
+      { helper: "---\nextends: warp/crew/helper@^1\n---\n" },
+    );
+    const e = await resolveOk(f);
+    expect(leaf(e, "check").worker).toBe("helper");
+    expect(leaf(e, "build").worker).toBe("warp/crew/maker");
+  });
+}
+
+/** The `gateOverrides` customisation, and every customisation combined. */
+function gateOverridesAndCombined(): void {
+  it("gateOverrides: patch, unconditional, remove and add", async () => {
+    const f = factory(
+      imported({
+        gateOverrides: {
+          build: { approve: { when: "" } },
+          check: {
+            qa: null,
+            signoff: {
+              when: "The change touches billing.",
+              prompt: "Sign off?",
+              outputs: "yes or no",
+            },
+          },
+          plan: {
+            scope: { prompt: "Is the scope right?", outputs: "yes or no" },
+          },
+        },
+      }),
+    );
+    expect(await snapshot(f)).toMatchSnapshot();
+    const e = await resolveOk(f);
+    expect(leaf(e, "build").gates).toEqual([
+      {
+        name: "approve",
+        prompt: "Approve the big change?",
+        outputs: "yes or no",
+        ext: {},
+      },
+    ]);
+    expect(leaf(e, "check").gates).toEqual([
+      {
+        name: "signoff",
+        when: "The change touches billing.",
+        prompt: "Sign off?",
+        outputs: "yes or no",
+        ext: {},
+      },
+    ]);
+    expect(leaf(e, "plan").gates.map((g) => g.name)).toEqual(["scope"]);
+  });
+
+  it("gateOverrides: patch prompt and outputs only", async () => {
+    const e = await resolveOk(
+      factory(
         imported({
           gateOverrides: {
-            build: { approve: { when: "" } },
-            check: {
-              qa: null,
-              signoff: {
-                when: "The change touches billing.",
-                prompt: "Sign off?",
-                outputs: "yes or no",
-              },
-            },
-            plan: {
-              scope: { prompt: "Is the scope right?", outputs: "yes or no" },
-            },
+            build: { approve: { prompt: "Approve?", outputs: "y/n" } },
           },
         }),
-      );
-      expect(await snapshot(f)).toMatchSnapshot();
-      const e = await resolveOk(f);
-      expect(leaf(e, "build").gates).toEqual([
-        {
-          name: "approve",
-          prompt: "Approve the big change?",
-          outputs: "yes or no",
-          ext: {},
-        },
-      ]);
-      expect(leaf(e, "check").gates).toEqual([
-        {
-          name: "signoff",
-          when: "The change touches billing.",
-          prompt: "Sign off?",
-          outputs: "yes or no",
-          ext: {},
-        },
-      ]);
-      expect(leaf(e, "plan").gates.map((g) => g.name)).toEqual(["scope"]);
-    });
+      ),
+    );
+    expect(leaf(e, "build").gates).toEqual([
+      {
+        name: "approve",
+        when: "The change is big.",
+        prompt: "Approve?",
+        outputs: "y/n",
+        ext: {},
+      },
+    ]);
+  });
 
-    it("gateOverrides: patch prompt and outputs only", async () => {
-      const e = await resolveOk(
-        factory(
-          imported({
-            gateOverrides: {
-              build: { approve: { prompt: "Approve?", outputs: "y/n" } },
-            },
-          }),
-        ),
-      );
-      expect(leaf(e, "build").gates).toEqual([
-        {
-          name: "approve",
-          when: "The change is big.",
-          prompt: "Approve?",
-          outputs: "y/n",
-          ext: {},
-        },
-      ]);
-    });
+  it("all customisations combined", async () => {
+    const f = factory(
+      imported({
+        params: { plan: { depth: "deep" } },
+        staffing: { foreman: "lead", check: "warp/crew/maker@^1" },
+        workers: { "warp/crew/maker": "maker" },
+        gateOverrides: { check: { qa: { when: "Always on Fridays." } } },
+      }),
+      {
+        maker: MAKER_LOCAL,
+        lead: "---\ndescription: Leads.\n---\nYou lead.\n",
+      },
+    );
+    expect(await snapshot(f)).toMatchSnapshot();
+  });
+}
 
-    it("all customisations combined", async () => {
-      const f = factory(
-        imported({
-          params: { plan: { depth: "deep" } },
-          staffing: { foreman: "lead", check: "warp/crew/maker@^1" },
-          workers: { "warp/crew/maker": "maker" },
-          gateOverrides: { check: { qa: { when: "Always on Fridays." } } },
-        }),
-        {
-          maker: MAKER_LOCAL,
-          lead: "---\ndescription: Leads.\n---\nYou lead.\n",
-        },
-      );
-      expect(await snapshot(f)).toMatchSnapshot();
-    });
+describe("shared blueprints (§5.3)", () => {
+  importForms();
+  describe("customisations", () => {
+    paramsStaffingAndWorkers();
+    gateOverridesAndCombined();
   });
 });
-
 describe("shared workers (§5.2)", () => {
   const extending = `---
 extends: warp/crew/maker@^1
@@ -372,7 +303,7 @@ Use the project's conventions.
   it("extension: params, body into additional_instructions (body wins), harness merges by field, no access inherited", async () => {
     const f = factory(undefined, { maker: extending });
     expect(await snapshot(f)).toMatchSnapshot();
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.local).toBe(true);
     expect(w.sharedBase).toBe("warp/crew/maker@1.1.0");
     expect(w.role).toBe("custom");
@@ -395,7 +326,7 @@ Use the project's conventions.
     const f = factory(undefined, {
       maker: "---\nextends: warp/crew/maker@^1\nharness:\n  type: codex\n---\n",
     });
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.harness).toEqual({ type: "codex", model: "base-model" });
   });
 
@@ -403,7 +334,7 @@ Use the project's conventions.
     const f = factory(undefined, {
       maker: "---\nextends: warp/crew/maker@^1\nmodel: local-model\n---\n",
     });
-    expect((await resolveOk(f)).workers.maker!.harness).toEqual({
+    expect((await resolveOk(f)).workers["maker"]!.harness).toEqual({
       type: "claude-code",
       model: "local-model",
     });
@@ -414,7 +345,7 @@ Use the project's conventions.
       helper:
         "---\nextends: warp/crew/helper@^1\nharness:\n  reasoningLevel: low\n---\n",
     });
-    expect((await resolveOk(f)).workers.helper!.harness).toEqual({
+    expect((await resolveOk(f)).workers["helper"]!.harness).toEqual({
       type: "claude-code",
       model: "base-model",
       reasoningLevel: "low",
@@ -427,13 +358,13 @@ Use the project's conventions.
       helper: "---\nextends: warp/crew/helper@^1\nworkerRole: null\n---\n",
     }).remove("workers/foreman");
     const e = await resolveOk(f);
-    expect(e.workers.boss!.role).toBe("foreman");
-    expect(e.workers.boss!.harness).toEqual({
+    expect(e.workers["boss"]!.role).toBe("foreman");
+    expect(e.workers["boss"]!.harness).toEqual({
       type: "claude-code",
       model: "boss-model",
     });
-    expect(e.workers.boss!.prompt).toBe("You drive the loop.\n");
-    expect(e.workers.helper!.role).toBe("custom");
+    expect(e.workers["boss"]!.prompt).toBe("You drive the loop.\n");
+    expect(e.workers["helper"]!.role).toBe("custom");
   });
 
   it("access comes from the consuming factory: workerDefaults apply, the base adds nothing", async () => {
@@ -443,7 +374,7 @@ Use the project's conventions.
       ["workerDefaults", "mcpServers"],
       { docs: { url: "https://docs.example.com/mcp" } },
     );
-    const w = (await resolveOk(f)).workers.maker!;
+    const w = (await resolveOk(f)).workers["maker"]!;
     expect(w.secrets).toEqual(["FACTORY_TOKEN"]);
     expect(w.mcpServers).toEqual({
       docs: { url: "https://docs.example.com/mcp" },
@@ -457,7 +388,7 @@ Use the project's conventions.
     });
     const e = await resolveOk(f);
     expect(scopeOf(e, "work").worker).toBe("lead");
-    expect(e.workers.lead!.role).toBe("custom");
+    expect(e.workers["lead"]!.role).toBe("custom");
     expect(e.foreman).toBe("foreman");
   });
 
@@ -522,60 +453,5 @@ describe("version selection (§4.1)", () => {
       "warp/crew/maker@0.9.0",
     );
     expect(e.workers["warp/crew/maker"]!.harness.model).toBe("old-maker-model");
-  });
-
-  it("the first source that holds a component wins; versions are not merged", async () => {
-    const f = factory({
-      worker: "foreman",
-      start: { to: "work" },
-      stages: { work: { extends: "warp/loop@latest", to: "end" } },
-    });
-    writeTestRegistry(f.path("../second"));
-    f.write(
-      "../first/blueprints/loop/blueprint.yaml",
-      'version: "0.1.0"\nblueprint:\n  worker: warp/crew/boss@^1\n  start:\n    to: only\n  stages:\n    only:\n      worker: warp/crew/maker@^1\n      prompt: Only stage.\n      to: end\n',
-    );
-    f.set(F, ["x-ofs"], {
-      sources: [{ path: "../first" }, { path: "../second" }],
-    });
-    const e = await resolveOk(f);
-    expect(e.components.find((c) => c.kind === "blueprint")).toEqual({
-      kind: "blueprint",
-      ref: "warp/loop@latest",
-      version: "0.1.0",
-      source: "path:../first",
-    });
-    // The worker is not in ../first, so the second source supplies it.
-    expect(
-      e.components.find((c) => c.ref === "warp/crew/maker@^1")?.source,
-    ).toBe("path:../second");
-  });
-
-  it("stage references of automations, scorers and suites are checked against imported stages", async () => {
-    const f = factory(imported({}));
-    f.write(
-      "automations/nightly/automation.md",
-      '---\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "0 3 * * *"\nstage: check\n---\nRun the nightly check.\n',
-    );
-    await resolveOk(f);
-    f.set("automations/nightly/automation.md", ["stage"], "deploy");
-    const { diagnostics } = await validateFactory(f.root);
-    expect(diagnostics.map((d) => [d.code, d.file])).toEqual([
-      ["automations/unknown-stage", "automations/nightly/automation.md"],
-    ]);
-  });
-
-  it("caller sources come after the factory sources", async () => {
-    const f = factory({
-      worker: "foreman",
-      start: { to: "work" },
-      stages: { work: { extends: "warp/loop@^2", to: "end" } },
-    });
-    f.del(F, ["x-ofs"]);
-    const result = await validateFactory(f.root, {
-      sources: [{ path: f.path("../registry") }],
-    });
-    expect(result.diagnostics).toEqual([]);
-    expect(result.effective!.components[0]!.source).toBe("path:registry");
   });
 });

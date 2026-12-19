@@ -19,7 +19,6 @@ import {
   FakeAgent,
   reply,
   scriptTable,
-  type FakeReply,
   type FakeRule,
 } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
@@ -28,6 +27,7 @@ import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import {
   drive,
   makeFactory,
+  type FactorySpec,
   type ScriptedAnswer,
   type StageSpec,
 } from "../exec/helpers.js";
@@ -49,12 +49,16 @@ export function gitIn(dir: string, ...args: string[]): string {
   }).trim();
 }
 
-/** A temp home (`OFS_HOME`) and temp folders, removed after each test. */
-export function useProofTemp(): {
+/** The temp home of the running test, and a maker of temp folders. */
+interface ProofTemp {
   readonly home: string;
   dir: (prefix: string) => string;
-} {
-  const state = { home: "", made: [] as string[] };
+}
+
+/** A temp home (`OFS_HOME`) and temp folders, removed after each test. */
+export function useProofTemp(): ProofTemp {
+  const made: string[] = [];
+  const state = { home: "", made };
   let previous: string | undefined;
   const dir = (prefix: string) => {
     const d = realpathSync(mkdtempSync(join(tmpdir(), `ofs-proof-${prefix}-`)));
@@ -62,13 +66,13 @@ export function useProofTemp(): {
     return d;
   };
   beforeEach(() => {
-    previous = process.env.OFS_HOME;
+    previous = process.env["OFS_HOME"];
     state.home = dir("home");
-    process.env.OFS_HOME = state.home;
+    process.env["OFS_HOME"] = state.home;
   });
   afterEach(() => {
-    if (previous === undefined) delete process.env.OFS_HOME;
-    else process.env.OFS_HOME = previous;
+    if (previous === undefined) delete process.env["OFS_HOME"];
+    else process.env["OFS_HOME"] = previous;
     for (const d of state.made.splice(0))
       rmSync(d, { recursive: true, force: true });
   });
@@ -94,16 +98,16 @@ export function makeRepo(dir: string, files: Record<string, string>): string {
 }
 
 /** The base repository: `value.txt` holds 1; a test the task will add checks that it holds 2. */
-export const BASE_FILES: Record<string, string> = {
+export const BASE_FILES = {
   "value.txt": "1\n",
   "README.md": "# example\n",
-};
+} satisfies Record<string, string>;
 
 /** What the implementer writes: value 2 and a red/green test for it. */
-export const IMPLEMENTATION: Record<string, string | null> = {
+export const IMPLEMENTATION = {
   "value.txt": "2\n",
   "tests/value.test.sh": 'test "$(cat value.txt)" = "2"\n',
-};
+} satisfies Record<string, string | null>;
 
 export interface ProofFactoryOptions {
   /** `x-ofs` of the factory. */
@@ -123,7 +127,7 @@ export function proofFactory(
   root: string,
   options: ProofFactoryOptions = {},
 ): EffectiveFactory {
-  const stages: Record<string, StageSpec> = {
+  const stages = {
     plan: {
       worker: "planner",
       outputs: "The acceptance criteria and their proofs.",
@@ -146,18 +150,52 @@ export function proofFactory(
       x: { evidence: "collect", maxAttempts: 0, ...options.implementX },
       to: "end",
     },
-  };
-  const factory = makeFactory({
+  } satisfies Record<string, StageSpec>;
+  const spec: FactorySpec = {
     name: "proof-factory",
     root,
     workers: { foreman: { role: "foreman" }, planner: {}, implementer: {} },
     blueprint: { worker: "foreman", start: "plan", stages },
-    ...(options.x ? { x: options.x } : {}),
-  });
+  };
+  if (options.x) spec.x = options.x;
+  const factory = makeFactory(spec);
   factory.repositories = options.repositories ?? [
     { owner: "example-org", name: "app" },
   ];
   return factory;
+}
+
+/** A one-repository proof task: the factory's settings, its base files, and what the agents do. */
+interface ProofTaskOptions extends ProofFactoryOptions {
+  base?: Record<string, string>;
+  files?: Record<string, string | null>;
+  extra?: FakeRule[];
+  implementOutputs?: JsonObject;
+}
+
+/**
+ * The setup of a test file: for a plan, a repository with the base files, the proof factory, and
+ * the fake agent's rules (the planner returns the plan, the implementer writes the files, after
+ * the `extra` rules).
+ */
+export function proofTaskSetup(t: ProofTemp) {
+  return (plan: JsonObject, options: ProofTaskOptions = {}): Harness => {
+    const repo = makeRepo(
+      join(t.dir("repo"), "app"),
+      options.base ?? BASE_FILES,
+    );
+    const factory = proofFactory(t.dir("factory"), options);
+    return harness(
+      factory,
+      { "example-org/app": repo },
+      proofRules(
+        plan,
+        options.files ?? IMPLEMENTATION,
+        options.extra ?? [],
+        options.implementOutputs,
+      ),
+    );
+  };
 }
 
 /** Fake agent rules: the planner returns `plan`, the implementer writes `files`. */
@@ -173,7 +211,7 @@ export function proofRules(
     {
       kind: "stage",
       stage: "implement",
-      reply: reply.done(implementOutputs, { files }) as FakeReply,
+      reply: reply.done(implementOutputs, { files }),
     },
   ];
 }
@@ -193,6 +231,8 @@ export function harness(
   rules: FakeRule[],
   options: Partial<ExecutorOptions> = {},
 ): Harness {
+  const [first] = Object.values(repos);
+  if (first === undefined) throw new Error("harness needs a repository");
   const store = Store.open(factory);
   const agent = new FakeAgent(scriptTable(rules), { sessions: store.sessions });
   const workspaces = new GitWorktreeWorkspaces({
@@ -210,7 +250,7 @@ export function harness(
     executor,
     agent,
     factory,
-    repo: Object.values(repos)[0] as string,
+    repo: first,
   };
 }
 

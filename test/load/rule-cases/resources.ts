@@ -1,0 +1,217 @@
+/** Rule cases: Automations, webhooks, scorers and benchmarks (§5.4–§5.8). */
+import {
+  NIGHTLY,
+  INTAKE,
+  ALERTS,
+  QUALITY,
+  DEPTH,
+  CORE,
+  STAGE_BENCH,
+  type Case,
+} from "./support.js";
+
+export const RESOURCE_CASES: Case[] = [
+  // ----- §5.4 automations --------------------------------------------------------
+  {
+    name: "automation worker missing",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["worker"], "ghost"),
+    expect: [["automations/unknown-worker", NIGHTLY]],
+  },
+  {
+    name: "automation stage without a blueprint",
+    base: "minimal",
+    mutate: (f) =>
+      f.write(
+        "automations/a/automation.md",
+        "---\nstage: triage\ntriggers:\n  - provider: github\n    event: push\n---\nGo.\n",
+      ),
+    expect: [
+      ["automations/stage-without-blueprint", "automations/a/automation.md"],
+    ],
+  },
+  {
+    name: "automation stage missing",
+    base: "full",
+    mutate: (f) => f.set(INTAKE, ["stage"], "ghost"),
+    expect: [["automations/unknown-stage", INTAKE]],
+  },
+  {
+    name: "automation targets a nested stage",
+    base: "full",
+    mutate: (f) => f.set(INTAKE, ["stage"], "code"),
+    expect: [],
+  },
+  {
+    name: "two unnamed schedules",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["triggers", 3], {
+        provider: "schedule",
+        event: "cron_fired",
+        schedule: { name: null, cron: "@daily" },
+      }),
+    expect: [["automations/multiple-unnamed-schedules", NIGHTLY]],
+  },
+  {
+    name: "two schedules with one name",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["triggers", 3], {
+        provider: "schedule",
+        event: "cron_fired",
+        schedule: { name: "weekly", cron: "@daily" },
+      }),
+    expect: [["automations/duplicate-schedule-name", NIGHTLY]],
+  },
+
+  // ----- §5.6 webhooks -----------------------------------------------------------
+  {
+    name: "delivery id header not a header name",
+    base: "full",
+    mutate: (f) => f.set(ALERTS, ["deliveryIdHeader"], "X Delivery"),
+    expect: [["webhooks/invalid-header-name", ALERTS]],
+  },
+  {
+    name: "delivery id header is Authorization",
+    base: "full",
+    mutate: (f) => f.set(ALERTS, ["deliveryIdHeader"], "Authorization"),
+    expect: [["webhooks/credential-header", ALERTS]],
+  },
+  {
+    name: "delivery id header carries an API key",
+    base: "full",
+    mutate: (f) => f.set(ALERTS, ["deliveryIdHeader"], "X-Api-Key"),
+    expect: [["webhooks/credential-header", ALERTS]],
+  },
+  {
+    name: "delivery id header that looks like a token (warning only)",
+    base: "full",
+    mutate: (f) => f.set(ALERTS, ["deliveryIdHeader"], "X-Idempotency-Token"),
+    expect: [["webhooks/credential-header", ALERTS]],
+    warningsOnly: true,
+  },
+
+  // ----- §5.7 scorers ------------------------------------------------------------
+  {
+    name: "scorer rubric empty",
+    base: "full",
+    mutate: (f) => f.body(QUALITY, "  \n\n"),
+    expect: [["scorers/empty-rubric", QUALITY]],
+  },
+  {
+    name: "scorer names not unique",
+    base: "full",
+    mutate: (f) => f.set(DEPTH, ["name"], "Code quality"),
+    expect: [["scorers/duplicate-name", DEPTH]],
+  },
+  {
+    name: "scorer label values not unique",
+    base: "full",
+    mutate: (f) => f.set(QUALITY, ["labels", 1, "value"], "good"),
+    expect: [["scorers/duplicate-label", QUALITY]],
+  },
+  {
+    name: "no passing label",
+    base: "full",
+    mutate: (f) => f.set(QUALITY, ["labels", 0, "score"], 0.4),
+    expect: [["scorers/no-passing-label", QUALITY]],
+  },
+  {
+    name: "no failing label",
+    base: "full",
+    mutate: (f) => f.set(QUALITY, ["labels", 1, "score"], 0.5),
+    expect: [["scorers/no-failing-label", QUALITY]],
+  },
+  {
+    name: "scorer worker missing",
+    base: "full",
+    mutate: (f) => f.set(QUALITY, ["workers"], ["implementer", "ghost"]),
+    expect: [["scorers/unknown-worker", QUALITY]],
+  },
+  {
+    name: "scorer stages without a blueprint",
+    base: "minimal",
+    mutate: (f) =>
+      f.write(
+        "scorers/s/scorer.md",
+        "---\nname: S\nstages: [x]\nlabels:\n  - {value: a, score: 1}\n  - {value: b, score: 0}\npassingScore: 0.5\n---\nRubric.\n",
+      ),
+    expect: [["scorers/stage-without-blueprint", "scorers/s/scorer.md"]],
+  },
+  {
+    name: "scorer stage missing",
+    base: "full",
+    mutate: (f) => f.set(DEPTH, ["stages"], ["check", "ghost"]),
+    expect: [["scorers/unknown-stage", DEPTH]],
+  },
+
+  // ----- §5.8 benchmarks ---------------------------------------------------------
+  {
+    name: "suite names not unique",
+    base: "full",
+    mutate: (f) => f.set(STAGE_BENCH, ["name"], "Core"),
+    expect: [["benchmarks/duplicate-suite-name", STAGE_BENCH]],
+  },
+  {
+    name: "suite worker missing",
+    base: "full",
+    mutate: (f) => f.set(CORE, ["worker"], "ghost"),
+    expect: [["benchmarks/unknown-worker", CORE]],
+  },
+  {
+    name: "suite stage without a blueprint",
+    base: "minimal",
+    mutate: (f) => f.write("benchmarks/b/suite.yaml", "name: B\nstage: x\n"),
+    expect: [["benchmarks/stage-without-blueprint", "benchmarks/b/suite.yaml"]],
+  },
+  {
+    name: "suite stage missing",
+    base: "full",
+    mutate: (f) => f.set(STAGE_BENCH, ["stage"], "ghost"),
+    expect: [["benchmarks/unknown-stage", STAGE_BENCH]],
+  },
+  {
+    name: "listed task without a file",
+    base: "full",
+    mutate: (f) => f.remove("benchmarks/core/tasks/second.yaml"),
+    expect: [["benchmarks/missing-task-file", CORE]],
+  },
+  {
+    name: "task file not listed",
+    base: "full",
+    mutate: (f) =>
+      f.write(
+        "benchmarks/core/tasks/third.yaml",
+        "title: T\nprompt: P\nsuccessCriteria: S\n",
+      ),
+    expect: [
+      ["benchmarks/unlisted-task-file", "benchmarks/core/tasks/third.yaml"],
+    ],
+  },
+  {
+    name: "task file present but suite has no tasks list",
+    base: "full",
+    mutate: (f) =>
+      f.write(
+        "benchmarks/whole-task/tasks/t.yaml",
+        "title: T\nprompt: P\nsuccessCriteria: S\n",
+      ),
+    expect: [
+      ["benchmarks/unlisted-task-file", "benchmarks/whole-task/tasks/t.yaml"],
+    ],
+  },
+  {
+    name: "configuration overrides a missing worker",
+    base: "full",
+    mutate: (f) =>
+      f.set(CORE, ["configurations", 0, "workers", 0, "worker"], "ghost"),
+    expect: [["benchmarks/unknown-configuration-worker", CORE]],
+  },
+  {
+    name: "configuration names not unique",
+    base: "full",
+    mutate: (f) => f.set(CORE, ["configurations", 1, "name"], "small-model"),
+    expect: [["benchmarks/duplicate-configuration-name", CORE]],
+  },
+];

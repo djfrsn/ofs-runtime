@@ -118,7 +118,9 @@ describe("risk tiers", () => {
       }).tier,
     ).toBe("low");
   });
+});
 
+describe("risk tiers", () => {
   it("a declared tier raises the mechanical tier, never lowers it", () => {
     expect(
       computeRisk({

@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
 
 export interface MachineTiming {
@@ -30,7 +31,7 @@ export function pidAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
+    return error instanceof Error && "code" in error && error.code === "EPERM";
   }
 }
 
@@ -52,6 +53,76 @@ export interface RuntimeProcessInfo {
 
 export interface Held {
   release(): void;
+}
+
+/** The `ofs start` lock: held, or not taken because a live process (the holder) has it. */
+interface RuntimeLock {
+  held?: Held;
+  holder?: RuntimeProcessInfo;
+}
+
+/** A row of `slots` (every column NOT NULL), read as a `SlotHolder`. */
+const slotRowSchema = z
+  .object({
+    owner: z.coerce.string(),
+    pid: z.coerce.number(),
+    factory_id: z.coerce.string(),
+    task_id: z.coerce.string(),
+    acquired_at: z.coerce.number(),
+    heartbeat_at: z.coerce.number(),
+  })
+  .transform(
+    (r): SlotHolder => ({
+      owner: r.owner,
+      pid: r.pid,
+      factoryId: r.factory_id,
+      taskId: r.task_id,
+      acquiredAt: r.acquired_at,
+      heartbeatAt: r.heartbeat_at,
+    }),
+  );
+
+const slotRowsSchema = z.array(slotRowSchema);
+
+/** The columns of `slots` that say whether a slot is stale. */
+const slotLivenessRowsSchema = z.array(
+  z.object({
+    owner: z.coerce.string(),
+    pid: z.coerce.number(),
+    heartbeat_at: z.coerce.number(),
+  }),
+);
+
+/** The `start` row of `processes` (every column NOT NULL), when there is one. */
+const processRowSchema = z
+  .object({
+    pid: z.coerce.number(),
+    started_at: z.coerce.number(),
+    heartbeat_at: z.coerce.number(),
+  })
+  .optional();
+
+/** The result of a `SELECT COUNT(*) AS n`. */
+const countRowSchema = z.object({ n: z.coerce.number() });
+
+/** A request for a run slot: the task, the machine's limit and the factory's share of it. */
+export interface SlotRequest {
+  factoryId: string;
+  taskId: string;
+  limit: number;
+  share?: number;
+}
+
+/** A slot request; `share` is left out when the factory has none. */
+export function slotRequest(
+  factoryId: string,
+  taskId: string,
+  limit: number,
+  share: number | undefined,
+): SlotRequest {
+  const request: SlotRequest = { factoryId, taskId, limit };
+  if (share !== undefined) request.share = share;
+  return request;
 }
 
 export class MachineState {
@@ -125,54 +196,33 @@ export class MachineState {
 
   /** Live slot holders (stale ones are left out). */
   slots(): SlotHolder[] {
-    const rows = this.db
-      .prepare("SELECT * FROM slots ORDER BY acquired_at")
-      .all() as Array<Record<string, unknown>>;
-    return rows
-      .map((r) => ({
-        owner: String(r.owner),
-        pid: Number(r.pid),
-        factoryId: String(r.factory_id),
-        taskId: String(r.task_id),
-        acquiredAt: Number(r.acquired_at),
-        heartbeatAt: Number(r.heartbeat_at),
-      }))
-      .filter((s) => !this.stale(s.pid, s.heartbeatAt));
+    const rows = slotRowsSchema.parse(
+      this.db.prepare("SELECT * FROM slots ORDER BY acquired_at").all(),
+    );
+    return rows.filter((s) => !this.stale(s.pid, s.heartbeatAt));
   }
 
   /** Takes a slot if one is free (and the factory is under its share). Stale slots are freed first. */
-  tryAcquireSlot(request: {
-    factoryId: string;
-    taskId: string;
-    limit: number;
-    share?: number;
-  }): (Held & { owner: string }) | undefined {
+  tryAcquireSlot(request: SlotRequest): (Held & { owner: string }) | undefined {
     const owner = randomUUID();
     const taken = this.tx(() => {
-      for (const s of this.db
-        .prepare("SELECT owner, pid, heartbeat_at FROM slots")
-        .all() as Array<Record<string, unknown>>) {
-        if (this.stale(Number(s.pid), Number(s.heartbeat_at)))
-          this.db
-            .prepare("DELETE FROM slots WHERE owner = ?")
-            .run(String(s.owner));
-      }
-      const total = Number(
-        (
-          this.db.prepare("SELECT COUNT(*) AS n FROM slots").get() as {
-            n: number;
-          }
-        ).n,
+      const held = slotLivenessRowsSchema.parse(
+        this.db.prepare("SELECT owner, pid, heartbeat_at FROM slots").all(),
       );
+      for (const s of held) {
+        if (this.stale(s.pid, s.heartbeat_at))
+          this.db.prepare("DELETE FROM slots WHERE owner = ?").run(s.owner);
+      }
+      const total = countRowSchema.parse(
+        this.db.prepare("SELECT COUNT(*) AS n FROM slots").get(),
+      ).n;
       if (total >= request.limit) return false;
       if (request.share !== undefined) {
-        const mine = Number(
-          (
-            this.db
-              .prepare("SELECT COUNT(*) AS n FROM slots WHERE factory_id = ?")
-              .get(request.factoryId) as { n: number }
-          ).n,
-        );
+        const mine = countRowSchema.parse(
+          this.db
+            .prepare("SELECT COUNT(*) AS n FROM slots WHERE factory_id = ?")
+            .get(request.factoryId),
+        ).n;
         if (mine >= request.share) return false;
       }
       const now = this.now();
@@ -206,22 +256,20 @@ export class MachineState {
   // -------------------------------------------------------------------------
 
   runtimeProcess(): RuntimeProcessInfo | undefined {
-    const r = this.db
-      .prepare("SELECT * FROM processes WHERE name = 'start'")
-      .get() as Record<string, unknown> | undefined;
+    const r = processRowSchema.parse(
+      this.db.prepare("SELECT * FROM processes WHERE name = 'start'").get(),
+    );
     if (!r) return undefined;
-    const pid = Number(r.pid);
-    const heartbeatAt = Number(r.heartbeat_at);
     return {
-      pid,
-      startedAt: Number(r.started_at),
-      heartbeatAt,
-      alive: !this.stale(pid, heartbeatAt),
+      pid: r.pid,
+      startedAt: r.started_at,
+      heartbeatAt: r.heartbeat_at,
+      alive: !this.stale(r.pid, r.heartbeat_at),
     };
   }
 
   /** Takes the `ofs start` lock, or returns undefined (with the holder) when a live process holds it. */
-  acquireRuntimeLock(): { held?: Held; holder?: RuntimeProcessInfo } {
+  acquireRuntimeLock(): RuntimeLock {
     const owner = randomUUID();
     const holder = this.tx(() => {
       const current = this.runtimeProcess();
@@ -292,35 +340,22 @@ export function readMachineStatus(
         )
         .get(name) !== undefined;
     const slots: SlotHolder[] = has("slots")
-      ? (
-          db.prepare("SELECT * FROM slots ORDER BY acquired_at").all() as Array<
-            Record<string, unknown>
-          >
-        )
-          .map((r) => ({
-            owner: String(r.owner),
-            pid: Number(r.pid),
-            factoryId: String(r.factory_id),
-            taskId: String(r.task_id),
-            acquiredAt: Number(r.acquired_at),
-            heartbeatAt: Number(r.heartbeat_at),
-          }))
+      ? slotRowsSchema
+          .parse(db.prepare("SELECT * FROM slots ORDER BY acquired_at").all())
           .filter((s) => !stale(s.pid, s.heartbeatAt))
       : [];
     const out: MachineStatus = { present: true, slots };
     const r = has("processes")
-      ? (db.prepare("SELECT * FROM processes WHERE name = 'start'").get() as
-          | Record<string, unknown>
-          | undefined)
+      ? processRowSchema.parse(
+          db.prepare("SELECT * FROM processes WHERE name = 'start'").get(),
+        )
       : undefined;
     if (r) {
-      const pid = Number(r.pid);
-      const heartbeatAt = Number(r.heartbeat_at);
       out.runtimeProcess = {
-        pid,
-        startedAt: Number(r.started_at),
-        heartbeatAt,
-        alive: !stale(pid, heartbeatAt),
+        pid: r.pid,
+        startedAt: r.started_at,
+        heartbeatAt: r.heartbeat_at,
+        alive: !stale(r.pid, r.heartbeat_at),
       };
     }
     return out;

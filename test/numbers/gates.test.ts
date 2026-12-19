@@ -3,6 +3,7 @@
  * in an interactive terminal (which only the `gate.answered` event records).
  */
 import { describe, expect, it } from "vitest";
+import type { JsonObject } from "../../src/model/types.js";
 import {
   foldGateAnswer,
   gateAnswers,
@@ -12,7 +13,7 @@ import {
 
 const answered = (
   at: string,
-  payload: Record<string, unknown>,
+  payload: JsonObject,
   taskId = "t-aaaa11",
 ): NumbersEvent => ({ type: "gate.answered", time: at, taskId, payload });
 

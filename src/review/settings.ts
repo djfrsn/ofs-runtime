@@ -28,10 +28,10 @@ export function reviewSettings(
   if (!isObject(value))
     throw new Error(`${where}: x-ofs.review must be true or a mapping`);
   const settings: ReviewSettings = { maxDiffBytes: DEFAULT_MAX_DIFF_BYTES };
-  if (typeof value.author === "string" && value.author !== "")
-    settings.author = value.author;
-  if (value.maxDiffBytes !== undefined) {
-    const n = value.maxDiffBytes;
+  if (typeof value["author"] === "string" && value["author"] !== "")
+    settings.author = value["author"];
+  if (value["maxDiffBytes"] !== undefined) {
+    const n = value["maxDiffBytes"];
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1)
       throw new Error(
         `${where}: x-ofs.review.maxDiffBytes must be an integer >= 1`,
@@ -44,5 +44,5 @@ export function reviewSettings(
 /** The raw `x-ofs.review` value of a stage's extension fields. */
 export function rawReview(ext: JsonObject): Json | undefined {
   const x = ext["x-ofs"];
-  return isObject(x) ? x.review : undefined;
+  return isObject(x) ? x["review"] : undefined;
 }

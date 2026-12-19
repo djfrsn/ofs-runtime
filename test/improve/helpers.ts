@@ -2,8 +2,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SignalEvent } from "../../src/improve/signals.js";
+import type { JsonObject } from "../../src/model/types.js";
 
-export const FACTORY_YAML = `schemaVersion: "0.2.0"
+const FACTORY_YAML = `schemaVersion: "0.2.0"
 name: improve-factory
 repositories: []
 workerDefaults:
@@ -124,7 +125,7 @@ let seq = 0;
 export function ev(
   taskId: string,
   type: string,
-  payload: Record<string, unknown>,
+  payload: JsonObject,
   extra: { stage?: string; worker?: string; time?: string; id?: string } = {},
 ): SignalEvent {
   seq += 1;

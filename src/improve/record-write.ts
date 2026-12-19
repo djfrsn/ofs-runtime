@@ -64,11 +64,12 @@ export function dismissProposal(
       `proposal ${id} is ${state}, not open; only an open proposal can be dismissed`,
     );
   record.state = "dismissed";
-  record.dismissed = {
+  const dismissed: NonNullable<ProposalRecord["dismissed"]> = {
     at: who.at,
     by: who.by,
-    ...(who.reason !== undefined ? { reason: who.reason } : {}),
   };
+  if (who.reason !== undefined) dismissed.reason = who.reason;
+  record.dismissed = dismissed;
   writeProposal(factoryStateDir, record);
   return record;
 }

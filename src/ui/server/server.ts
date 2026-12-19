@@ -26,16 +26,20 @@ import { UiContext } from "./context.js";
 import { guard, HttpError, sendBytes, sendError, sendJson } from "./http.js";
 import { LiveHub } from "./live.js";
 import { matchRoute } from "./routes.js";
+import { readThemeFile, themesResponse } from "./theme.js";
 
 /** The default port of `ofs ui`. */
 export const DEFAULT_UI_PORT = 7419;
 
 /** The port is taken on 127.0.0.1. */
 export class UiPortBusyError extends Error {
-  constructor(readonly port: number) {
+  readonly port: number;
+
+  constructor(port: number) {
     super(
       `port ${port} on 127.0.0.1 is in use; choose another with --port <n> (or --port 0 for a free one)`,
     );
+    this.port = port;
   }
 }
 
@@ -43,8 +47,13 @@ export interface UiServerOptions {
   home: ReadHome;
   /** Default `DEFAULT_UI_PORT`; 0 picks a free port. */
   port?: number;
-  /** Folder of the built page (`index.html`, scripts, styles). Default: `dist/ui/web` next to this module. */
+  /** Folder of the built page (`index.html`, scripts, styles). Default: `pageRoot(false)`. */
   webRoot?: string;
+  /**
+   * The person's own theme (`ofs ui --theme`), served at `/theme.css` and read on every request.
+   * Without one, `/theme.css` is an empty stylesheet.
+   */
+  themeFile?: string;
   /** Clock in ms. Default: the home's clock. */
   now?: () => number;
   /** Minutes east of UTC for "today". Default: this machine's zone. */
@@ -62,18 +71,38 @@ export interface UiServer {
   close(): Promise<void>;
 }
 
-const TYPES: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-};
+const TYPES = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".svg", "image/svg+xml"],
+]);
 
-/** Paths of the page's own files: lowercase names, no dots but the extension, no `..`. */
+/**
+ * Paths of the page's own files: lowercase names, no dots but the extension, no `..`. The new
+ * page's build names its files to fit (`ui/vite.config.ts`), and the build checks that it did.
+ */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
 
-export function defaultWebRoot(): string {
-  return resolve(dirname(fileURLToPath(import.meta.url)), "../web");
+/**
+ * The folder of the built page next to this module: the new page (`dist/ui/app`), or the old one
+ * (`dist/ui/web`, `ofs ui --legacy-page`) until it is deleted.
+ */
+export function pageRoot(legacy: boolean): string {
+  return resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    legacy ? "../web" : "../app",
+  );
+}
+
+/** `/theme.css`: the person's theme file as it is on disk now, or an empty stylesheet. */
+function serveTheme(res: ServerResponse, themeFile: string | undefined): void {
+  // A file that cannot be served fails the request with 500 and a reason that names no path.
+  const css =
+    themeFile === undefined
+      ? Buffer.alloc(0)
+      : readThemeFile(themeFile, "the theme file");
+  sendBytes(res, "text/css; charset=utf-8", css);
 }
 
 function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
@@ -87,9 +116,23 @@ function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
   } catch {
     throw new HttpError(404, "not found");
   }
-  const type = TYPES[extname(file)];
+  const type = TYPES.get(extname(file));
   if (type === undefined) throw new HttpError(404, "not found");
   sendBytes(res, type, readFileSync(file));
+}
+
+/** The address a server listens on, while it listens on one; a closed server is on none. */
+function listeningAddress(server: Server): AddressInfo[] {
+  const address = server.address();
+  // Not a string: this server listens on TCP, never on a pipe or a socket file.
+  return address instanceof Object ? [address] : [];
+}
+
+/** The address of a server that has just started listening on TCP. */
+function boundAddress(server: Server): AddressInfo {
+  const [address] = listeningAddress(server);
+  if (address === undefined) throw new Error("the server is not listening");
+  return address;
 }
 
 function listen(server: Server, port: number, host: string): Promise<void> {
@@ -108,32 +151,34 @@ function listen(server: Server, port: number, host: string): Promise<void> {
   });
 }
 
+/** Answers a request that failed: its own status for an `HttpError`, 500 for anything else. */
+function fail(res: ServerResponse, error: unknown): void {
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  sendError(
+    res,
+    error instanceof HttpError
+      ? error
+      : new HttpError(
+          500,
+          error instanceof Error ? error.message : String(error),
+        ),
+  );
+}
+
 export async function startUiServer(
   options: UiServerOptions,
 ): Promise<UiServer> {
-  const webRoot = options.webRoot ?? defaultWebRoot();
+  const webRoot = options.webRoot ?? pageRoot(false);
+  const { themeFile } = options;
   const now = options.now ?? options.home.now;
   const offset =
     options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset());
   const ctx = new UiContext(options.home, now, offset);
   const hub = new LiveHub(ctx, options.pollMs ?? 500);
   let port = 0;
-
-  const fail = (res: ServerResponse, error: unknown) => {
-    if (res.headersSent) {
-      res.end();
-      return;
-    }
-    sendError(
-      res,
-      error instanceof HttpError
-        ? error
-        : new HttpError(
-            500,
-            error instanceof Error ? error.message : String(error),
-          ),
-    );
-  };
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     try {
@@ -142,6 +187,14 @@ export async function startUiServer(
       const path = url.pathname;
       if (path === "/api/live") {
         hub.connect(res);
+        return;
+      }
+      if (path === "/api/themes") {
+        sendJson(res, 200, themesResponse(themeFile));
+        return;
+      }
+      if (path === "/theme.css") {
+        serveTheme(res, themeFile);
         return;
       }
       if (path.startsWith("/api/")) {
@@ -181,11 +234,15 @@ export async function startUiServer(
   try {
     await listen(v4, options.port ?? DEFAULT_UI_PORT, "127.0.0.1");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "EADDRINUSE"
+    )
       throw new UiPortBusyError(options.port ?? DEFAULT_UI_PORT);
     throw error;
   }
-  port = (v4.address() as AddressInfo).port;
+  port = boundAddress(v4).port;
   const servers: Server[] = [v4];
   // IPv6 loopback on the same port, when the machine has one; nothing else.
   const v6 = createServer(handler);
@@ -199,7 +256,7 @@ export async function startUiServer(
   return {
     port,
     url: `http://127.0.0.1:${port}/`,
-    addresses: () => servers.map((s) => s.address() as AddressInfo),
+    addresses: () => servers.flatMap(listeningAddress),
     close: async () => {
       hub.closeAll();
       await Promise.all(

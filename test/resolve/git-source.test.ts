@@ -49,7 +49,7 @@ function source(
 const makerVersions = (s: GitSource): string[] =>
   s.listVersions("worker", "crew/maker").map((v) => v.version);
 
-function codeOf(fn: () => unknown): string {
+function codeOf(fn: () => void): string {
   try {
     fn();
     return "ok";
@@ -62,8 +62,8 @@ beforeAll(() => {
   // Isolate git from the machine's configuration for the source's own git commands too.
   for (const key of ["GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"])
     saved[key] = process.env[key];
-  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
-  process.env.GIT_CONFIG_NOSYSTEM = "1";
+  process.env["GIT_CONFIG_GLOBAL"] = "/dev/null";
+  process.env["GIT_CONFIG_NOSYSTEM"] = "1";
   holder = mkdtempSync(join(tmpdir(), "ofs-m2-git-"));
   repo = join(holder, "git-registry");
   writeTestRegistry(repo);
@@ -82,7 +82,8 @@ afterAll(() => {
   }
 });
 
-describe("git component source", () => {
+/** Fetching refs into the cache, reusing it, and reading a sub-path. */
+function fetching(): void {
   it("fetches a branch shallowly into the cache and reads it as a registry", () => {
     const s = source({ ref: "main" }, "cache-branch");
     expect(makerVersions(s)).toEqual(["1.2.0", "0.9.0"]);
@@ -145,7 +146,10 @@ describe("git component source", () => {
     expect(makerVersions(s)).toEqual(["1.1.0", "0.9.0"]);
     expect(s.description).toBe("git:file:nested-repo#components");
   });
+}
 
+/** Offline use, failures, unsafe options, and use through a factory. */
+function failuresAndFactoryUse(): void {
   it("works offline from the cache; a failed refresh falls back to it with a warning; no cache is an error", () => {
     const gone = join(holder, "gone-repo");
     writeTestRegistry(gone);
@@ -197,11 +201,10 @@ describe("git component source", () => {
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(ResolveError);
-      expect((err as ResolveError).code).toBe("extends/source-unavailable");
-      expect((err as ResolveError).message).toContain(
-        "git:file:git-registry@no-such-branch",
-      );
-      expect((err as ResolveError).message).not.toContain(holder);
+      if (!(err instanceof ResolveError)) throw err;
+      expect(err.code).toBe("extends/source-unavailable");
+      expect(err.message).toContain("git:file:git-registry@no-such-branch");
+      expect(err.message).not.toContain(holder);
     }
   });
 
@@ -256,4 +259,9 @@ describe("git component source", () => {
       f.cleanup();
     }
   });
+}
+
+describe("git component source", () => {
+  fetching();
+  failuresAndFactoryUse();
 });

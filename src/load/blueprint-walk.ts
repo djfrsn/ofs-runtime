@@ -24,7 +24,7 @@ export function walkRawStages(
     scopePointer: string,
     path: string[],
   ): void => {
-    const stages = scope.stages;
+    const stages = scope["stages"];
     if (!isObject(stages)) return;
     for (const [name, stage] of Object.entries(stages)) {
       if (!isObject(stage)) continue;

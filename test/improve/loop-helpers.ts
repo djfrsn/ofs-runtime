@@ -9,7 +9,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { ToolCallRecord } from "../../src/model/types.js";
 
 export const LOOP_NAME = "loop-factory";
-export const LOOP_WHEN = "The reviewer asked for changes.";
+const LOOP_WHEN = "The reviewer asked for changes.";
 
 export function writeLoopFactory(dir: string): string {
   const write = (rel: string, text: string) => {

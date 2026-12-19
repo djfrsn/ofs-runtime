@@ -26,7 +26,7 @@ export function checkSpawnableBy(
   file: string,
   ctx: RuleContext,
 ): Diagnostic[] {
-  const list = worker.spawnableBy;
+  const list = worker["spawnableBy"];
   if (!Array.isArray(list)) return [];
   if (ctx.hasBlueprint) {
     return [
@@ -62,7 +62,9 @@ export function checkFactoryRunners(
   for (const key of ["workerDefaults", "scorerDefaults"]) {
     const section = factory[key];
     if (isObject(section))
-      out.push(...checkRunnerRef(section.runner, file, `/${key}/runner`, ctx));
+      out.push(
+        ...checkRunnerRef(section["runner"], file, `/${key}/runner`, ctx),
+      );
   }
   return out;
 }

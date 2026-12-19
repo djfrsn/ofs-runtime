@@ -5,6 +5,7 @@
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { factoryPaths } from "../../src/exec/home.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import {
@@ -16,9 +17,17 @@ import {
   taskIdFrom,
   useTemp,
   writeFactory,
+  parseJson,
+  present,
 } from "./helpers.js";
 
 const temp = useTemp();
+
+/** The fields of a logged event the test reads. */
+const loggedEventSchema = z.looseObject({
+  type: z.string(),
+  payload: z.looseObject({}),
+});
 
 describe("git worktree workspaces", () => {
   it("cuts the task branch from the default branch tip, not the checkout’s current branch", async () => {
@@ -59,7 +68,7 @@ describe("git worktree workspaces", () => {
     expect(run.err).toBe("");
     expect(run.code).toBe(0);
     const taskId = taskIdFrom(run.out);
-    const cwd = drivers.calls()[0]?.cwd as string;
+    const cwd = present(drivers.calls()[0]?.cwd, "the first call's workspace");
     expect(gitIn(cwd, "merge-base", "HEAD", mainTip)).toBe(mainTip);
     expect(gitIn(cwd, "rev-parse", `ofs/${taskId}~0`)).toBe(
       gitIn(cwd, "rev-parse", "HEAD"),
@@ -112,8 +121,8 @@ describe("git worktree workspaces", () => {
     expect(run.err).toBe("");
     expect(run.code).toBe(0);
     const taskId = taskIdFrom(run.out);
-    const cwd = drivers.calls()[0]?.cwd as string;
-    expect(readdirSync(cwd).sort()).toEqual([
+    const cwd = present(drivers.calls()[0]?.cwd, "the first call's workspace");
+    expect(readdirSync(cwd).toSorted()).toEqual([
       ".ofs-workspace.json",
       "api",
       "change.txt",
@@ -141,17 +150,11 @@ describe("git worktree workspaces", () => {
     const events = (await cli(["log", taskId, "--json"], opts)).out
       .trim()
       .split("\n")
-      .map(
-        (l) =>
-          JSON.parse(l) as {
-            type: string;
-            payload: { baseCommit?: string | null };
-          },
-      );
+      .map((l) => parseJson(loggedEventSchema, l));
     expect(
       events
         .filter((e) => e.type === "stage.started")
-        .map((e) => e.payload.baseCommit),
+        .map((e) => e.payload["baseCommit"]),
     ).toEqual([null]);
     expect(
       (await cli(["answer", gateIdFrom(run.out), "approve"], opts)).out,

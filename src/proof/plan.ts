@@ -24,7 +24,7 @@ import type {
 export const PLAN_KEY = "x-proof";
 
 /** Top-level output keys where an agent might report proof results or evidence. Ignored, never trusted. */
-export const AGENT_EVIDENCE_KEYS = [
+const AGENT_EVIDENCE_KEYS = [
   "x-proof-results",
   "proofResults",
   "proof-results",
@@ -32,8 +32,8 @@ export const AGENT_EVIDENCE_KEYS = [
   "x-evidence",
 ] as const;
 /** Keys of an `x-proof` record, and of its criteria, that would carry results. Removed before validation. */
-export const PLAN_RESULT_KEYS = ["results", "evidence", "status"] as const;
-export const CRITERION_RESULT_KEYS = [
+const PLAN_RESULT_KEYS = ["results", "evidence", "status"] as const;
+const CRITERION_RESULT_KEYS = [
   "status",
   "result",
   "results",
@@ -48,13 +48,13 @@ function isObject(v: Json | undefined): v is JsonObject {
 }
 
 /** JSON with object keys sorted, so equal values have equal digests. */
-export function canonicalJson(value: Json): string {
+function canonicalJson(value: Json): string {
   if (Array.isArray(value))
     return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
   if (isObject(value)) {
-    return `{${Object.keys(value)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k] as Json)}`)
+    return `{${Object.entries(value)
+      .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`)
       .join(",")}}`;
   }
   return JSON.stringify(value);
@@ -84,26 +84,29 @@ export function findAgentEvidence(outputs: Json): AgentEvidence | undefined {
   const keys: string[] = [];
   const values: Json[] = [];
   for (const key of AGENT_EVIDENCE_KEYS) {
-    if (key in outputs) {
+    const value = outputs[key];
+    if (value !== undefined) {
       keys.push(`outputs.${key}`);
-      values.push(outputs[key] as Json);
+      values.push(value);
     }
   }
   const record = outputs[PLAN_KEY];
   if (isObject(record)) {
     for (const key of PLAN_RESULT_KEYS) {
-      if (key in record) {
+      const value = record[key];
+      if (value !== undefined) {
         keys.push(`outputs.${PLAN_KEY}.${key}`);
-        values.push(record[key] as Json);
+        values.push(value);
       }
     }
-    if (Array.isArray(record.criteria)) {
-      record.criteria.forEach((c, i) => {
+    if (Array.isArray(record["criteria"])) {
+      record["criteria"].forEach((c, i) => {
         if (!isObject(c)) return;
         for (const key of CRITERION_RESULT_KEYS) {
-          if (key in c) {
+          const value = c[key];
+          if (value !== undefined) {
             keys.push(`outputs.${PLAN_KEY}.criteria[${i}].${key}`);
-            values.push(c[key] as Json);
+            values.push(value);
           }
         }
       });
@@ -118,14 +121,13 @@ export function findAgentEvidence(outputs: Json): AgentEvidence | undefined {
 function stripResults(record: JsonObject): JsonObject {
   const out: JsonObject = {};
   for (const [k, v] of Object.entries(record))
-    if (!(PLAN_RESULT_KEYS as readonly string[]).includes(k)) out[k] = v;
-  if (Array.isArray(record.criteria)) {
-    out.criteria = record.criteria.map((c) => {
+    if (!PLAN_RESULT_KEYS.some((key) => key === k)) out[k] = v;
+  if (Array.isArray(record["criteria"])) {
+    out["criteria"] = record["criteria"].map((c) => {
       if (!isObject(c)) return c;
       const copy: JsonObject = {};
       for (const [k, v] of Object.entries(c))
-        if (!(CRITERION_RESULT_KEYS as readonly string[]).includes(k))
-          copy[k] = v;
+        if (!CRITERION_RESULT_KEYS.some((key) => key === k)) copy[k] = v;
       return copy;
     });
   }
@@ -136,19 +138,29 @@ function stripResults(record: JsonObject): JsonObject {
 // Validation
 // ---------------------------------------------------------------------------
 
-let validator: ValidateFunction | undefined;
+/** An `x-proof` record that matches `schemas/x-proof.schema.json`. */
+interface ProofPlanRecord {
+  criteria: Array<{ id: string; text: string; proof?: Proof | null }>;
+}
+
+let validator: ValidateFunction<ProofPlanRecord> | undefined;
 let ajv: Ajv2020 | undefined;
 
-function schemaValidator(): { validate: ValidateFunction; ajv: Ajv2020 } {
+interface PlanValidator {
+  validate: ValidateFunction<ProofPlanRecord>;
+  ajv: Ajv2020;
+}
+
+function schemaValidator(): PlanValidator {
   if (!validator || !ajv) {
     ajv = new Ajv2020({ allErrors: true, strict: false });
-    const schema = JSON.parse(
+    const schema: JsonObject = JSON.parse(
       readFileSync(
         new URL("../../schemas/x-proof.schema.json", import.meta.url),
         "utf8",
       ),
-    ) as JsonObject;
-    validator = ajv.compile(schema);
+    );
+    validator = ajv.compile<ProofPlanRecord>(schema);
   }
   return { validate: validator, ajv };
 }
@@ -164,7 +176,7 @@ export type PlanCheck =
   | { ok: false; error: string };
 
 /** The shell commands of a proof (the runtime runs each). */
-export function proofCommands(proof: Proof): string[] {
+function proofCommands(proof: Proof): string[] {
   switch (proof.type) {
     case "human":
       return [];
@@ -203,6 +215,36 @@ export function proofRepository(
   );
 }
 
+/** What is wrong with one criterion's proof: where it runs, and commands the policy refuses. */
+function proofProblems(
+  id: string,
+  proof: Proof,
+  context: PlanContext,
+): string[] {
+  const problems: string[] = [];
+  if (proof.type !== "human") {
+    if (context.repositories.length === 0)
+      problems.push(
+        `criterion ${id}: the factory has no repository to run the proof in`,
+      );
+    else if (proofRepository(proof, context.repositories) === undefined) {
+      problems.push(
+        proof.repository === undefined
+          ? `criterion ${id}: name the repository of the proof ("repository": one of ${context.repositories.join(", ")})`
+          : `criterion ${id}: repository ${proof.repository} is not a repository of the factory (${context.repositories.join(", ")})`,
+      );
+    }
+  }
+  for (const command of proofCommands(proof)) {
+    const denied = deniedReason(command);
+    if (denied !== undefined)
+      problems.push(
+        `criterion ${id}: the command ${JSON.stringify(command)} is not allowed (${denied})`,
+      );
+  }
+  return problems;
+}
+
 /**
  * Checks the stage outputs of a plan stage. Result keys the agent added are removed first (they
  * are logged separately as ignored evidence). Errors read as feedback for the agent.
@@ -222,13 +264,11 @@ export function checkPlan(outputs: Json, context: PlanContext): PlanCheck {
       error: `the ${PLAN_KEY} record does not match its schema: ${a.errorsText(validate.errors, { dataVar: PLAN_KEY })}`,
     };
   }
-  const criteria: PlanCriterion[] = (record.criteria as JsonObject[]).map(
-    (c) => ({
-      id: c.id as string,
-      text: c.text as string,
-      proof: (c.proof ?? null) as Proof | null,
-    }),
-  );
+  const criteria: PlanCriterion[] = record.criteria.map((c) => ({
+    id: c.id,
+    text: c.text,
+    proof: c.proof ?? null,
+  }));
   const problems: string[] = [];
   const seen = new Set<string>();
   for (const c of criteria) {
@@ -243,26 +283,7 @@ export function checkPlan(outputs: Json, context: PlanContext): PlanCheck {
   }
   for (const c of criteria) {
     if (c.proof === null) continue;
-    if (c.proof.type !== "human") {
-      if (context.repositories.length === 0)
-        problems.push(
-          `criterion ${c.id}: the factory has no repository to run the proof in`,
-        );
-      else if (proofRepository(c.proof, context.repositories) === undefined) {
-        problems.push(
-          c.proof.repository === undefined
-            ? `criterion ${c.id}: name the repository of the proof ("repository": one of ${context.repositories.join(", ")})`
-            : `criterion ${c.id}: repository ${c.proof.repository} is not a repository of the factory (${context.repositories.join(", ")})`,
-        );
-      }
-    }
-    for (const command of proofCommands(c.proof)) {
-      const denied = deniedReason(command);
-      if (denied !== undefined)
-        problems.push(
-          `criterion ${c.id}: the command ${JSON.stringify(command)} is not allowed (${denied})`,
-        );
-    }
+    problems.push(...proofProblems(c.id, c.proof, context));
   }
   if (problems.length > 0)
     return {
@@ -316,6 +337,20 @@ export function planCommands(plan: ProofPlan, setup?: string): string[] {
   return out;
 }
 
+/** What a metric must print: its bound and its change from the base commit. */
+function metricBounds(p: Extract<Proof, { type: "metric" }>): string {
+  const parts: string[] = [];
+  if (p.bound !== undefined)
+    parts.push(
+      `${p.direction === "lower" ? "at most" : "at least"} ${p.bound}`,
+    );
+  if (p.minChange !== undefined)
+    parts.push(
+      `${p.direction === "lower" ? "lower" : "higher"} than on the base commit by at least ${p.minChange}`,
+    );
+  return parts.join(" and ");
+}
+
 function proofText(p: Proof | null): string {
   if (p === null) return "no proof method: carried as UNPROVEN";
   const where = p.repository !== undefined ? ` in ${p.repository}` : "";
@@ -328,18 +363,8 @@ function proofText(p: Proof | null): string {
       return `screenshot${where}: \`${p.run}\` at ${p.viewports.map((v) => `${v.width}x${v.height}`).join(", ")} writes ${p.files.join(", ")} and exits 0`;
     case "video":
       return `video${where}: \`${p.run}\` writes ${p.files.join(", ")} and exits 0`;
-    case "metric": {
-      const parts: string[] = [];
-      if (p.bound !== undefined)
-        parts.push(
-          `${p.direction === "lower" ? "at most" : "at least"} ${p.bound}`,
-        );
-      if (p.minChange !== undefined)
-        parts.push(
-          `${p.direction === "lower" ? "lower" : "higher"} than on the base commit by at least ${p.minChange}`,
-        );
-      return `metric${where}: \`${p.run}\` prints a number ${parts.join(" and ")}`;
-    }
+    case "metric":
+      return `metric${where}: \`${p.run}\` prints a number ${metricBounds(p)}`;
     case "artifact":
       return `artifact${where}: ${p.path} ${p.digest !== undefined ? `has sha256 ${p.digest}` : `passes \`${p.run ?? ""}\``}`;
     case "human":
@@ -347,10 +372,17 @@ function proofText(p: Proof | null): string {
   }
 }
 
+/** What the plan text says besides the plan: the approving answers, the setup command and the digest. */
+export interface PlanTextOptions {
+  approve: string[];
+  setup?: string;
+  digest: string;
+}
+
 /** The plan as a person reads it at the approval gate: every criterion and every command. */
 export function renderPlanText(
   plan: ProofPlan,
-  options: { approve: string[]; setup?: string; digest: string },
+  options: PlanTextOptions,
 ): string {
   const lines = ["Proof plan (sha256 " + options.digest + "):"];
   for (const c of plan.criteria)
@@ -374,13 +406,6 @@ export function renderPlanText(
 // Plan state from the log
 // ---------------------------------------------------------------------------
 
-/** Proof events are read by type string, so readers also accept logs written by other versions. */
-interface LooseEvent {
-  type: string;
-  stage?: string;
-  payload: unknown;
-}
-
 export interface PlanState {
   /** The latest recorded plan, with the stage that recorded it. */
   recorded?: ProofPlanRecordedPayload & { stage: string };
@@ -389,19 +414,17 @@ export interface PlanState {
 }
 
 /** The latest recorded plan of a task and whether it is approved. A newer recorded plan voids an earlier approval. */
-export function planState(
-  events: readonly OfsEvent[] | readonly LooseEvent[],
-): PlanState {
+export function planState(events: readonly OfsEvent[]): PlanState {
   const state: PlanState = {};
-  for (const e of events as readonly LooseEvent[]) {
+  for (const e of events) {
     if (e.type === "proof.plan.recorded") {
       state.recorded = {
-        ...(e.payload as ProofPlanRecordedPayload),
+        ...e.payload,
         stage: e.stage ?? "",
       };
       delete state.approved;
     } else if (e.type === "proof.plan.approved") {
-      const p = e.payload as ProofPlanApprovedPayload;
+      const p = e.payload;
       if (state.recorded && p.planDigest === state.recorded.planDigest)
         state.approved = p;
     }

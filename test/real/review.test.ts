@@ -73,8 +73,8 @@ describe("reviewer catch rate on real models", () => {
     });
     const markdown = renderReviewerMarkdown(report);
     console.log(markdown);
-    if (process.env.OFS_REAL_REVIEW_REPORT)
-      writeFileSync(process.env.OFS_REAL_REVIEW_REPORT, markdown);
+    if (process.env["OFS_REAL_REVIEW_REPORT"])
+      writeFileSync(process.env["OFS_REAL_REVIEW_REPORT"], markdown);
 
     // The run itself must work; the catch rate is the measurement, not an assertion.
     expect(report.reviews).toHaveLength(8);

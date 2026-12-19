@@ -1,0 +1,192 @@
+/**
+ * One proposal, opened (`proposal=<id>` in the address): the agent's summary, its facts (state,
+ * pattern, where the change is, cost, when, who started it and the session it ran on), then why
+ * it was refused, its changes, the diff, the bench commands and the dismiss command. It loads
+ * on its own and follows the event feed, as the report above it does.
+ */
+import { useEffect, useRef } from "react";
+import type {
+  ImproveProposalResponse,
+  ImproveWhereView,
+} from "../../../../src/ui/web/api-types.ts";
+import { useResource } from "../../data/services.tsx";
+import { ErrorBox } from "../../kit/alert.tsx";
+import { Button } from "../../kit/button.tsx";
+import { type KeyValue, KeyValueList } from "../../kit/key-value.tsx";
+import { plural } from "../../format.ts";
+import { Bench, Changes, Diff, Dismiss, Refusals } from "./proposal-blocks.tsx";
+import { CostText } from "./proposal-list.tsx";
+import { improveProposalSchema } from "./schema.ts";
+import { ProposalStateBadge } from "./state-badge.tsx";
+import { stamp } from "./words.ts";
+
+function WhereValue(props: { readonly where: ImproveWhereView }) {
+  const { where } = props;
+  switch (where.kind) {
+    case "branch":
+      return (
+        <span className="break-all">
+          <span className="font-mono">{where.branch}</span>
+          <span className="text-muted"> in </span>
+          <span className="font-mono">{where.repository}</span>
+          {where.commit === undefined ? (
+            <span className="text-muted"> — removed: no turn was accepted</span>
+          ) : null}
+        </span>
+      );
+    case "patch":
+      return <span className="font-mono break-all">{where.file}</span>;
+    case "none":
+      return (
+        <span className="text-muted">
+          nothing was kept: the runtime removed the branch and the worktree
+        </span>
+      );
+  }
+}
+
+function facts(data: ImproveProposalResponse): KeyValue[] {
+  const row = data.proposal;
+  const { session } = data;
+  const how = data.interactive
+    ? ", in an interactive terminal"
+    : " — non-interactive";
+  return [
+    { term: "State", value: <ProposalStateBadge state={row.state} /> },
+    {
+      term: "Pattern",
+      value: (
+        <>
+          <span className="font-mono">{row.pattern.id}</span>{" "}
+          {row.pattern.label}
+        </>
+      ),
+    },
+    {
+      term: row.where.kind === "patch" ? "Patch file" : "Branch",
+      value: <WhereValue where={row.where} />,
+    },
+    { term: "Cost", value: <CostText cost={row.cost} /> },
+    { term: "Started", value: stamp(row.createdAt) },
+    { term: "By", value: `${data.by} via ${data.channel}${how}` },
+    {
+      term: "Session",
+      value: (
+        <span className="font-mono">
+          {`${session.worker} · ${session.adapter} · ${session.model} · at most ${plural(session.maxTurns, "turn")}`}
+        </span>
+      ),
+    },
+  ];
+}
+
+function Dismissed(props: { readonly data: ImproveProposalResponse }) {
+  const { dismissed } = props.data;
+  if (dismissed === undefined) return null;
+  return (
+    <p data-slot="proposal-dismissed" className="m-0 mt-md text-sm text-muted">
+      {`Dismissed ${stamp(dismissed.at)} by ${dismissed.by}`}
+      {dismissed.reason === undefined ? "" : `: ${dismissed.reason}`}
+    </p>
+  );
+}
+
+function Detail(props: {
+  readonly data: ImproveProposalResponse;
+  readonly onClose: () => void;
+}) {
+  const { data } = props;
+  const row = data.proposal;
+  return (
+    <>
+      <div
+        data-slot="proposal-head"
+        className="flex flex-wrap items-center justify-between gap-sm"
+      >
+        <h2
+          id="improve-proposal-title"
+          data-slot="proposal-title"
+          className="m-0 font-mono text-md"
+        >
+          Proposal {row.id}
+        </h2>
+        <Button variant="quiet" onPress={props.onClose}>
+          Close
+        </Button>
+      </div>
+      {data.summary === "" ? null : (
+        <p data-slot="proposal-text" className="m-0 my-sm break-words">
+          {data.summary}
+        </p>
+      )}
+      <div className="frame-t border-line pt-sm">
+        <KeyValueList items={facts(data)} />
+      </div>
+      <Refusals data={data} />
+      <Changes data={data} />
+      <Diff data={data} />
+      <Bench data={data} />
+      <Dismiss data={data} />
+      <Dismissed data={data} />
+    </>
+  );
+}
+
+function proposalPath(factory: string, id: string): string {
+  return `/api/improve/proposal/${encodeURIComponent(id)}?factory=${encodeURIComponent(factory)}`;
+}
+
+/**
+ * The opened proposal. `focus` asks for the focus to move to it once it has loaded (it was opened
+ * with a click or a key); a proposal opened from the address leaves the focus where it is.
+ */
+export function ProposalDetail(props: {
+  readonly factory: string;
+  readonly id: string;
+  readonly focus: boolean;
+  readonly onClose: () => void;
+}) {
+  const resource = useResource(
+    proposalPath(props.factory, props.id),
+    improveProposalSchema,
+  );
+  const panel = useRef<HTMLElement>(null);
+  const ready = resource.kind === "ready";
+  useEffect(() => {
+    if (ready && props.focus) panel.current?.focus();
+  }, [ready, props.focus]);
+  return (
+    <section
+      ref={panel}
+      id="improve-proposal"
+      tabIndex={-1}
+      aria-labelledby="improve-proposal-title"
+      data-slot="proposal-detail"
+      data-state={ready ? resource.data.proposal.state : undefined}
+      className="focus-ring mt-lg rounded-panel frame border-line-strong bg-surface p-panel shadow-elevated"
+    >
+      {resource.kind === "loading" ? (
+        <p id="improve-proposal-title" className="m-0 text-muted">
+          Loading proposal {props.id}…
+        </p>
+      ) : null}
+      {resource.kind === "failed" ? (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-sm">
+            <h2 id="improve-proposal-title" className="m-0 font-mono text-md">
+              Proposal {props.id}
+            </h2>
+            <Button variant="quiet" onPress={props.onClose}>
+              Close
+            </Button>
+          </div>
+          <ErrorBox
+            title="The proposal could not be loaded"
+            message={resource.message}
+          />
+        </>
+      ) : null}
+      {ready ? <Detail data={resource.data} onClose={props.onClose} /> : null}
+    </section>
+  );
+}

@@ -6,6 +6,7 @@
  * refuses a duplicate), so the stage name alone is the key.
  */
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, numberOf } from "./payload.js";
 
 /** Event types `foldStageEntry` reads. Readers may fetch only these. */
 export const STAGE_EVENT_TYPES: readonly string[] = ["stage.started"];
@@ -14,7 +15,7 @@ export const STAGE_EVENT_TYPES: readonly string[] = ["stage.started"];
 export const RECENT_ENTRIES = 10;
 
 /** One entry into a stage, as `stage.started` records it. */
-export interface StageEntry {
+interface StageEntry {
   taskId: string;
   /** Which visit of the stage this was (1 the first time). */
   visit: number;
@@ -30,12 +31,6 @@ export interface StageFacts {
 
 export function emptyStageFacts(): StageFacts {
   return { entries: {}, recent: {} };
-}
-
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
 }
 
 /**
@@ -55,10 +50,9 @@ export function foldStageEntry(
     return facts;
   const stage = event.stage;
   facts.entries[stage] = (facts.entries[stage] ?? 0) + 1;
-  const visit = field(event.payload, "visit");
   const entry: StageEntry = {
     taskId: event.taskId ?? "",
-    visit: typeof visit === "number" ? visit : 1,
+    visit: numberOf(fieldsOf(event.payload)["visit"]) ?? 1,
     at: event.time,
   };
   const recent = (facts.recent[stage] ??= []);
@@ -81,9 +75,7 @@ export function stageFacts(
  * How many of `tasks` sit at each stage: one count per stage named by a task. A task with no
  * stage yet (nothing started) is not counted anywhere.
  */
-export function countByStage(
-  tasks: Iterable<{ stage?: string }>,
-): Record<string, number> {
+export function countByStage(tasks: Iterable<{ stage?: string }>) {
   const out: Record<string, number> = {};
   for (const task of tasks) {
     if (task.stage === undefined || task.stage === "") continue;

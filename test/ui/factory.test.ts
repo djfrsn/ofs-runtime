@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Json, JsonObject } from "../../src/model/types.js";
 import type { RegisteredFactory } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer } from "../../src/ui/server/server.js";
@@ -33,6 +34,8 @@ import {
   STATIC_ROOT,
   type Fixture,
   type Running,
+  idOf,
+  objectOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -87,11 +90,12 @@ async function withFile<T>(
 /** Runs `body` with the factory's `factory.yaml` changed by `change`. */
 function withFactoryYaml<T>(
   name: string,
-  change: (data: Record<string, unknown>) => void,
+  change: (data: JsonObject) => void,
   body: () => Promise<T>,
 ): Promise<T> {
   const file = join(entryOf(name).path, "factory.yaml");
-  const data = parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  const parsed: Json = parse(readFileSync(file, "utf8"));
+  const data = objectOf(parsed, file);
   change(data);
   return withFile(file, stringify(data), body);
 }
@@ -208,7 +212,9 @@ describe("GET /api/factory/<id>", () => {
     expect(workers.get("planner")?.runs).toEqual(["plan"]);
     expect(workers.get("planner")?.declaredRole).toBeUndefined();
   });
+});
 
+describe("GET /api/factory/<id>", () => {
   it("gives nested scopes, the gates a command opens, per-stage visit limits and what `extends` resolved to", async () => {
     const m = await map(ids().release.id);
     expect(m.blueprint?.scopes.map((s) => [s.name, s.worker, s.depth])).toEqual(
@@ -391,7 +397,7 @@ describe("readiness refuses what a run refuses", () => {
   it("says the factory was renamed when factory.yaml no longer names what the registry does", async () => {
     const m = await withFactoryYaml(
       "release-train",
-      (data) => (data.name = "release-train-renamed"),
+      (data) => (data["name"] = "release-train-renamed"),
       () => map(ids().release.id),
     );
     expect(m.readiness.canRun).toBe(false);
@@ -413,10 +419,9 @@ describe("readiness refuses what a run refuses", () => {
       "release-train",
       (data) => {
         // The schema allows `outputSchema: true`; the executor's reader wants a mapping.
-        const stages = (
-          data.blueprint as { stages: Record<string, Record<string, unknown>> }
-        ).stages;
-        (stages.triage as Record<string, unknown>)["x-ofs"] = {
+        const blueprint = objectOf(data["blueprint"], "blueprint");
+        const stages = objectOf(blueprint["stages"], "blueprint.stages");
+        objectOf(stages["triage"], "the triage stage")["x-ofs"] = {
           maxVisits: 3,
           outputSchema: true,
         };
@@ -443,16 +448,18 @@ describe("GET /api/factory/<id>/live", () => {
     );
     expect(live.now).toBe("2026-03-08T15:00:00.000Z");
     // The queued task never started a stage, so it is nowhere; the others sit where they stopped.
-    expect(live.positions.map((p) => [p.id, p.stage, p.status]).sort()).toEqual(
+    expect(
+      live.positions.map((p) => [p.id, p.stage, p.status]).toSorted(),
+    ).toEqual(
       [
-        [fixture.manifest.tasks.running as string, "implement", "running"],
-        [fixture.manifest.tasks.waiting as string, "implement", "waiting_gate"],
-      ].sort(),
+        [idOf(fixture.manifest.tasks, "running"), "implement", "running"],
+        [idOf(fixture.manifest.tasks, "waiting"), "implement", "waiting_gate"],
+      ].toSorted(),
     );
-    expect(live.stages.implement?.here).toBe(2);
-    expect(live.stages.implement?.entries).toBeGreaterThanOrEqual(7);
-    expect(live.stages.plan?.here).toBe(0);
-    expect(live.stages.report?.entries).toBeGreaterThanOrEqual(3);
+    expect(live.stages["implement"]?.here).toBe(2);
+    expect(live.stages["implement"]?.entries).toBeGreaterThanOrEqual(7);
+    expect(live.stages["plan"]?.here).toBe(0);
+    expect(live.stages["report"]?.entries).toBeGreaterThanOrEqual(3);
     expect(live.visits).toEqual([]);
   });
 
@@ -463,7 +470,7 @@ describe("GET /api/factory/<id>/live", () => {
     );
     expect(live.visits.length).toBeGreaterThanOrEqual(5);
     const times = live.visits.map((v) => v.at);
-    expect([...times].sort().reverse()).toEqual(times);
+    expect([...times].toSorted().toReversed()).toEqual(times);
     for (const visit of live.visits) {
       expect(visit.taskId).toMatch(/^t-/);
       expect(visit.title).not.toBe("");
@@ -471,9 +478,9 @@ describe("GET /api/factory/<id>/live", () => {
     }
     // The kickback task entered `plan` twice.
     const kickback = live.visits.filter(
-      (v) => v.taskId === fixture.manifest.tasks.kickback,
+      (v) => v.taskId === fixture.manifest.tasks["kickback"],
     );
-    expect(kickback.map((v) => v.visit).sort()).toEqual([1, 2]);
+    expect(kickback.map((v) => v.visit).toSorted()).toEqual([1, 2]);
   });
 
   it("is empty for a factory that has never run, and never fails", async () => {
@@ -491,11 +498,12 @@ describe("the permission policy of a machine that overrides it", () => {
     try {
       cpSync(join(fixture.dir, "fx"), join(dir, "fx"), { recursive: true });
       const home = join(dir, "fx", "home");
-      const config = parse(
+      const parsed: Json = parse(
         readFileSync(join(home, "config.yaml"), "utf8"),
-      ) as Record<string, unknown>;
+      );
+      const config = objectOf(parsed, "config.yaml");
       // `replace` drops the runtime's rules; the one rule left is the machine's.
-      config.permissions = {
+      config["permissions"] = {
         default: "allow",
         mode: "replace",
         rules: [

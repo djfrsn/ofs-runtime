@@ -3,6 +3,9 @@ import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";
 
+/** Which tasks to clean, as `cleanTasks` takes it. */
+type CleanSelection = Parameters<typeof cleanTasks>[1];
+
 /** `ofs clean [<task> | --finished] [--force] [--json]` */
 export const cleanCommand: CliCommand = {
   register(program, context) {
@@ -25,11 +28,11 @@ export const cleanCommand: CliCommand = {
           opts: { finished?: boolean; force?: boolean; json?: boolean },
         ) =>
           withRuntime(context, async (runtime) => {
-            const cleaned = await cleanTasks(runtime, {
-              ...(taskId !== undefined ? { taskId } : {}),
-              ...(opts.finished ? { finished: true } : {}),
-              ...(opts.force ? { force: true } : {}),
-            });
+            const selection: CleanSelection = {};
+            if (taskId !== undefined) selection.taskId = taskId;
+            if (opts.finished) selection.finished = true;
+            if (opts.force) selection.force = true;
+            const cleaned = await cleanTasks(runtime, selection);
             const failed = cleaned.some((c) =>
               c.worktrees.some((w) => w.result === "failed"),
             );

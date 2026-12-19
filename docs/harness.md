@@ -19,7 +19,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `capabilities.ts` | `checkCapabilities` (before a run) and the `initialize` check (at session start). |
 | `session-table.ts` | `MemorySessionTable`, an in-memory `SessionTable` for tests. |
 
-Everything is exported from `src/harness/index.ts`.
+Each file exports its own names; import from the file that defines what you need.
 
 ## Using the driver
 

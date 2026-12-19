@@ -7,25 +7,14 @@
  * The commit message holds ids only (proposal, pattern, tasks, events): a factory folder can be
  * in a public repository and the log's text stays on this machine.
  */
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { ValidateResult } from "../load/index.js";
 import type {
   AgentDriver,
   EffectiveFactory,
   EffectiveWorker,
 } from "../model/types.js";
-import { git, gitOk, realPath, workTreeRoot } from "../registry/git.js";
-import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
 import {
   checkLoosening,
   checkPaths,
@@ -47,11 +36,14 @@ import {
   type ProposalRecord,
   type ProposalTurn,
 } from "./records.js";
+import { listFiles, openWorkspace, type Workspace } from "./workspace.js";
 
-/** Never run the person's git hooks. */
-const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
-/** Most event ids listed in a commit message. */
-const MAX_IDS = 100;
+export { commitMessage } from "./workspace.js";
+
+/** Quotes a word for a POSIX shell when needed. */
+function shellQuote(s: string): string {
+  return /^[A-Za-z0-9_./:@=+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+}
 
 export interface ProposeInput {
   entry: { id: string; name: string; path: string };
@@ -69,275 +61,6 @@ export interface ProposeInput {
   who: { by: string; channel: string; interactive: boolean };
   now?: () => Date;
   onProgress?: (line: string) => void;
-}
-
-/** Quotes a word for a POSIX shell when needed. */
-export function shellQuote(s: string): string {
-  return /^[A-Za-z0-9_./:@=+-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
-}
-
-const posix = (p: string) => p.split(sep).join("/");
-
-/** Files of a folder, factory-relative with `/`, without `.git` and `node_modules`, at most `limit`. */
-export function listFiles(root: string, limit = 300): string[] {
-  const out: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir).sort()) {
-      if (out.length >= limit) return;
-      if (name === ".git" || name === "node_modules") continue;
-      const full = join(dir, name);
-      const st = statSync(full, { throwIfNoEntry: false });
-      if (!st) continue;
-      if (st.isDirectory()) walk(full);
-      else out.push(posix(relative(root, full)));
-    }
-  };
-  walk(root);
-  return out;
-}
-
-/** Paths whose content differs between two folders (added, changed or removed). */
-function diffFolders(a: string, b: string): string[] {
-  const fa = new Set(listFiles(a, Number.MAX_SAFE_INTEGER));
-  const fb = new Set(listFiles(b, Number.MAX_SAFE_INTEGER));
-  const out: string[] = [];
-  for (const p of new Set([...fa, ...fb])) {
-    if (!fa.has(p) || !fb.has(p)) out.push(p);
-    else if (!readFileSync(join(a, p)).equals(readFileSync(join(b, p))))
-      out.push(p);
-  }
-  return out.sort();
-}
-
-interface Workspace {
-  mode: "git" | "patch";
-  /** Where the agent works: the factory folder in the worktree, or the copy. */
-  factoryDir: string;
-  changed(): Promise<ChangedPath[]>;
-  /** Records the change (one commit, or a patch file); returns what to put in the record. */
-  finish(
-    id: string,
-    pattern: Pattern,
-  ): Promise<Pick<ProposalRecord, "git" | "patch">>;
-  /** Removes the worktree and branch (or the copies) after a refusal. */
-  discard(): Promise<void>;
-  record(): Pick<ProposalRecord, "git" | "patch">;
-}
-
-/** The commit message of a proposal: ids and counts only, never text from the log. */
-export function commitMessage(
-  id: string,
-  pattern: Pick<Pattern, "id" | "count" | "taskIds" | "eventIds">,
-): string {
-  const events = pattern.eventIds.slice(0, MAX_IDS);
-  const more = pattern.eventIds.length - events.length;
-  return [
-    `ofs improve: proposal ${id} (pattern ${pattern.id})`,
-    "",
-    `Signals: ${pattern.count} from ${pattern.taskIds.length} tasks`,
-    `Tasks: ${pattern.taskIds.join(", ")}`,
-    `Events: ${events.join(", ")}${more > 0 ? ` and ${more} more` : ""}`,
-    "",
-  ].join("\n");
-}
-
-async function gitWorkspace(
-  repo: string,
-  factoryRel: string,
-  dir: string,
-  id: string,
-): Promise<Workspace> {
-  const base = (await gitOk(repo, ["rev-parse", "HEAD"])).trim();
-  const branch = `ofs/improve-${id}`;
-  if (
-    (
-      await git(repo, [
-        "rev-parse",
-        "--verify",
-        "--quiet",
-        `refs/heads/${branch}`,
-      ])
-    ).code === 0
-  ) {
-    throw new ImproveError(
-      `branch ${branch} already exists in ${repo}; delete it or dismiss the proposal first`,
-    );
-  }
-  const worktree = join(dir, "worktree");
-  mkdirSync(dir, { recursive: true });
-  const added = await git(repo, [
-    ...NO_HOOKS,
-    "worktree",
-    "add",
-    "-q",
-    "-b",
-    branch,
-    worktree,
-    base,
-  ]);
-  if (added.code !== 0)
-    throw new ImproveError(
-      `could not add a worktree for the proposal: ${added.stderr.trim().split("\n").slice(-2).join(" ")}`,
-    );
-  const factoryDir = factoryRel === "" ? worktree : join(worktree, factoryRel);
-  const info = (commit?: string): Pick<ProposalRecord, "git"> => ({
-    git: {
-      repository: repo,
-      factoryDir: factoryRel,
-      branch,
-      base,
-      worktree,
-      proposedFactory: factoryDir,
-      ...(commit !== undefined ? { commit } : {}),
-    },
-  });
-  return {
-    mode: "git",
-    factoryDir,
-    async changed() {
-      // Against the base: the working tree (and any commit the agent made), plus untracked files.
-      const tracked = (
-        await gitOk(worktree, ["diff", "--name-only", "-z", base])
-      ).split("\0");
-      const untracked = (
-        await gitOk(worktree, [
-          "ls-files",
-          "--others",
-          "--exclude-standard",
-          "-z",
-        ])
-      ).split("\0");
-      const all = [
-        ...new Set([...tracked, ...untracked].filter((p) => p !== "")),
-      ].sort();
-      return all.map((p) => {
-        if (factoryRel === "") return { path: p, outside: false };
-        return p.startsWith(`${factoryRel}/`)
-          ? { path: p.slice(factoryRel.length + 1), outside: false }
-          : { path: p, outside: true };
-      });
-    },
-    async finish(pid, pattern) {
-      // One commit on the base, whatever the agent did with git: its tree is the final tree.
-      await gitOk(worktree, ["reset", "-q", "--soft", base]);
-      await gitOk(worktree, ["add", "-A"]);
-      if ((await git(worktree, ["diff", "--cached", "--quiet"])).code === 0)
-        throw new ImproveError(
-          "the change is empty for git (only ignored files changed)",
-        );
-      const identity: string[] = [];
-      const name = (await git(worktree, ["config", "user.name"])).stdout.trim();
-      const email = (
-        await git(worktree, ["config", "user.email"])
-      ).stdout.trim();
-      if (name === "" || email === "")
-        identity.push(
-          "-c",
-          `user.name=${FALLBACK_IDENTITY.name}`,
-          "-c",
-          `user.email=${FALLBACK_IDENTITY.email}`,
-        );
-      const committed = await git(worktree, [
-        ...NO_HOOKS,
-        ...identity,
-        "-c",
-        "commit.gpgsign=false",
-        "commit",
-        "-q",
-        "--no-verify",
-        "-m",
-        commitMessage(pid, pattern),
-      ]);
-      if (committed.code !== 0)
-        throw new ImproveError(
-          `could not commit the proposal: ${committed.stderr.trim().split("\n").slice(-2).join(" ")}`,
-        );
-      const commit = (await gitOk(worktree, ["rev-parse", "HEAD"])).trim();
-      return info(commit);
-    },
-    async discard() {
-      await git(repo, ["worktree", "remove", "--force", worktree]);
-      await git(repo, ["branch", "-D", branch]);
-      rmSync(worktree, { recursive: true, force: true });
-    },
-    record: () => info(),
-  };
-}
-
-function patchWorkspace(root: string, dir: string): Workspace {
-  const base = join(dir, "base");
-  const copy = join(dir, "factory");
-  const file = join(dir, "proposal.patch");
-  mkdirSync(dir, { recursive: true });
-  const filter = (src: string) =>
-    !src.split(sep).some((part) => part === ".git" || part === "node_modules");
-  cpSync(root, base, { recursive: true, filter });
-  cpSync(root, copy, { recursive: true, filter });
-  return {
-    mode: "patch",
-    factoryDir: copy,
-    async changed() {
-      return diffFolders(base, copy).map((path) => ({ path, outside: false }));
-    },
-    async finish() {
-      const diff = await git(dir, [
-        "diff",
-        "--no-index",
-        "--binary",
-        "--no-prefix",
-        "base",
-        "factory",
-      ]);
-      if (diff.code !== 1)
-        throw new ImproveError(
-          `could not write the patch: ${diff.stderr.trim() || `git diff exit ${diff.code}`}`,
-        );
-      // `base/x` -> `a/x`, `factory/x` -> `b/x`: the patch applies with `git apply` (or `patch -p1`) in the factory folder.
-      const text = diff.stdout
-        .split("\n")
-        .map((line) =>
-          line.startsWith("diff --git ")
-            ? line.replace(
-                /^diff --git base\/(.*) factory\/(.*)$/,
-                "diff --git a/$1 b/$2",
-              )
-            : line.startsWith("--- base/")
-              ? `--- a/${line.slice("--- base/".length)}`
-              : line.startsWith("+++ factory/")
-                ? `+++ b/${line.slice("+++ factory/".length)}`
-                : line,
-        )
-        .join("\n");
-      writeFileSync(file, text);
-      rmSync(base, { recursive: true, force: true });
-      return { patch: { file, copy } };
-    },
-    async discard() {
-      rmSync(base, { recursive: true, force: true });
-      rmSync(copy, { recursive: true, force: true });
-    },
-    record: () => ({ patch: { file, copy } }),
-  };
-}
-
-/** The workspace: a worktree when factory.yaml is tracked in the repository's HEAD, else a copy. */
-async function openWorkspace(
-  factoryRoot: string,
-  dir: string,
-  id: string,
-): Promise<Workspace> {
-  const root = realPath(factoryRoot);
-  const repo = await workTreeRoot(root);
-  if (repo !== undefined) {
-    const rel = posix(relative(repo, root));
-    const tracked = await git(repo, [
-      "cat-file",
-      "-e",
-      `HEAD:${rel === "" ? "" : `${rel}/`}factory.yaml`,
-    ]);
-    if (tracked.code === 0) return gitWorkspace(repo, rel, dir, id);
-  }
-  return patchWorkspace(root, dir);
 }
 
 /** The exact commands that compare the current factory with the proposed one on each suite. */
@@ -369,12 +92,7 @@ export function benchCommands(
   return { suites: [...suites], commands };
 }
 
-function addCost(
-  turns: Array<
-    | { costUsd?: number; inputTokens?: number; outputTokens?: number }
-    | undefined
-  >,
-): ProposalCost {
+function addCost(turns: TurnUsage[]): ProposalCost {
   let reported = 0;
   const out: ProposalCost = { reported: false, text: "not reported" };
   for (const u of turns) {
@@ -405,9 +123,211 @@ function diagnosticsText(result: ValidateResult): string[] {
     );
 }
 
+/** The pattern as the record keeps it; the signals come last, after a roll-up's members. */
+function recordedPattern(p: Pattern): ProposalRecord["pattern"] {
+  const pattern: Omit<ProposalRecord["pattern"], "signals"> = {
+    id: p.id,
+    key: p.key,
+    label: p.label,
+    count: p.count,
+    taskIds: p.taskIds,
+    eventIds: p.eventIds,
+    why: p.why ?? "threshold",
+  };
+  if (p.rollup) pattern.rollup = p.rollup;
+  return Object.assign(pattern, { signals: p.signals });
+}
+
+/** What a turn's usage reports, when the driver reports it. */
+type TurnUsage =
+  | { costUsd?: number; inputTokens?: number; outputTokens?: number }
+  | undefined;
+
+/** The reply and the files of the turn whose change passed every check. */
+interface Accepted {
+  result: ProposalResult;
+  files: string[];
+}
+
+/** The turns of a session, what each reported of its use, and the change it ended with. */
+interface Session {
+  suites: string[];
+  turns: ProposalTurn[];
+  usage: TurnUsage[];
+  accepted?: Accepted;
+  /** What the workspace recorded of the accepted change: the commit, or the patch. */
+  finished?: Pick<ProposalRecord, "git" | "patch">;
+}
+
+/** Whether the factory as the turn left it is still valid, and no looser than before. */
+function validityRefusals(
+  beforeFactory: EffectiveFactory,
+  after: ValidateResult,
+): Refusal[] {
+  if (!after.effective)
+    return diagnosticsText(after).map((message) => ({
+      rule: "invalid",
+      message,
+    }));
+  return checkLoosening(beforeFactory, after.effective);
+}
+
+/** What the files a turn changed are refused for; none when the change passes every check. */
+async function changeRefusals(
+  input: ProposeInput,
+  ws: Workspace,
+  beforeFactory: EffectiveFactory,
+  existing: ReadonlySet<string>,
+  changed: ChangedPath[],
+): Promise<Refusal[]> {
+  const reasons: Refusal[] = [];
+  if (changed.length === 0)
+    reasons.push({ rule: "empty", message: "no file changed" });
+  const prompts = new Set(promptFiles(beforeFactory.loaded.factory.data));
+  const after =
+    changed.length > 0 ? await input.validate(ws.factoryDir) : undefined;
+  if (after?.loaded)
+    for (const p of promptFiles(after.loaded.factory.data))
+      if (!existing.has(p)) prompts.add(p);
+  const pathRefusals = checkPaths(changed, prompts);
+  reasons.push(...pathRefusals);
+  if (after && pathRefusals.length === 0)
+    reasons.push(...validityRefusals(beforeFactory, after));
+  return reasons;
+}
+
+/** The session: turns until one change passes every check, or `maxTurns` turns. */
+async function runSession(
+  input: ProposeInput,
+  ws: Workspace,
+  id: string,
+  say: (line: string) => void,
+): Promise<Session> {
+  const before = await input.validate(ws.factoryDir);
+  if (!before.effective)
+    throw new ImproveError(
+      `the factory is not valid now; fix it first (ofs validate ${input.entry.path})`,
+    );
+  const beforeFactory: EffectiveFactory = before.effective;
+  const session: Session = {
+    suites: Object.keys(beforeFactory.loaded.benchmarks).toSorted(),
+    turns: [],
+    usage: [],
+  };
+  // A prompt file the changed blueprint names may change only when it is new: pointing a stage at an
+  // existing file (a script a check runs, say) and then editing it must not pass as a prompt change.
+  const existing = new Set(listFiles(ws.factoryDir, Number.MAX_SAFE_INTEGER));
+  let prompt = firstPrompt({
+    factoryName: input.entry.name,
+    pattern: input.pattern,
+    files: listFiles(ws.factoryDir),
+    factoryYaml: readFileSync(join(ws.factoryDir, "factory.yaml"), "utf8"),
+    maxTurns: input.maxTurns,
+  });
+  const sessionKey = `improve:${id}`;
+  for (
+    let turn = 1;
+    turn <= input.maxTurns && session.accepted === undefined;
+    turn += 1
+  ) {
+    say(`  turn ${turn} of ${input.maxTurns}`);
+    const result = await input.driver.runTurn({
+      taskId: `improve-${id}`,
+      kind: "stage",
+      worker: input.worker,
+      sessionKey,
+      cwd: ws.factoryDir,
+      prompt,
+      meta: { stage: "improve", attempt: turn },
+    });
+    session.usage.push(result.usage);
+    const reasons: Refusal[] = [];
+    const reply = readProposalReply(result.text);
+    if (!reply.ok) reasons.push({ rule: "result", message: reply.error });
+    const changed = await ws.changed();
+    reasons.push(
+      ...(await changeRefusals(input, ws, beforeFactory, existing, changed)),
+    );
+    if (reasons.length === 0 && reply.ok) {
+      session.turns.push({ turn });
+      session.accepted = {
+        result: reply.value,
+        files: changed.map((c) => c.path),
+      };
+    } else {
+      session.turns.push({ turn, refused: reasons });
+      say(`  refused: ${reasons.map((r) => r.message).join("; ")}`);
+      prompt = retryPrompt(
+        reasons.map((r) => r.message),
+        turn + 1,
+        input.maxTurns,
+      );
+    }
+  }
+  return session;
+}
+
+/** How to compare the current factory with the proposed one; nothing after a refusal. */
+function benchOf(
+  input: ProposeInput,
+  dir: string,
+  ws: Workspace,
+  session: Session,
+): ProposalRecord["bench"] {
+  if (!session.accepted)
+    return {
+      suites: session.suites,
+      commands: [],
+      note: "refused: no proposal to compare",
+    };
+  const { finished } = session;
+  const proposedFactory =
+    finished?.git?.proposedFactory ?? finished?.patch?.copy ?? ws.factoryDir;
+  return benchCommands(input.entry.path, proposedFactory, session.suites, dir);
+}
+
+/** The record of a proposal after its session. */
+function proposalRecord(
+  input: ProposeInput,
+  id: string,
+  dir: string,
+  ws: Workspace,
+  session: Session,
+): ProposalRecord {
+  const now = input.now ?? (() => new Date());
+  const { accepted, finished } = session;
+  const p = input.pattern;
+  const record: ProposalRecord = {
+    schemaVersion: 1,
+    id,
+    factory: { id: input.entry.id, name: input.entry.name },
+    createdAt: now().toISOString(),
+    by: input.who.by,
+    channel: input.who.channel,
+    interactive: input.who.interactive,
+    state: accepted ? "open" : "refused",
+    pattern: recordedPattern(p),
+    session: {
+      worker: input.workerId,
+      adapter: input.worker.harness.type,
+      model: input.worker.harness.model,
+      maxTurns: input.maxTurns,
+    },
+    turns: session.turns,
+    cost: addCost(session.usage),
+    mode: ws.mode,
+    ...(finished ?? ws.record()),
+    files: accepted?.files ?? [],
+    summary: accepted?.result.summary ?? "",
+    changes: accepted?.result.changes ?? [],
+    bench: benchOf(input, dir, ws, session),
+  };
+  if (!accepted && record.git) delete record.git.commit;
+  return record;
+}
+
 /** Runs the session and records the proposal (state `open`, or `refused` after the bound). */
 export async function propose(input: ProposeInput): Promise<ProposalRecord> {
-  const now = input.now ?? (() => new Date());
   const say = input.onProgress ?? (() => undefined);
   const id = nextProposalId(input.stateDir, input.pattern.id);
   const dir = proposalDir(input.stateDir, id);
@@ -419,87 +339,10 @@ export async function propose(input: ProposeInput): Promise<ProposalRecord> {
       : `proposal ${id}: the factory is not in git; working on a copy in ${ws.factoryDir}`,
   );
 
-  const turns: ProposalTurn[] = [];
-  const usage: Array<
-    | { costUsd?: number; inputTokens?: number; outputTokens?: number }
-    | undefined
-  > = [];
-  let accepted: { result: ProposalResult; files: string[] } | undefined;
-  let finished: Pick<ProposalRecord, "git" | "patch"> | undefined;
-  let suites: string[] | undefined;
+  let session: Session;
   try {
-    const before = await input.validate(ws.factoryDir);
-    if (!before.effective)
-      throw new ImproveError(
-        `the factory is not valid now; fix it first (ofs validate ${input.entry.path})`,
-      );
-    const beforeFactory: EffectiveFactory = before.effective;
-    suites = Object.keys(beforeFactory.loaded.benchmarks).sort();
-    // A prompt file the changed blueprint names may change only when it is new: pointing a stage at an
-    // existing file (a script a check runs, say) and then editing it must not pass as a prompt change.
-    const existing = new Set(listFiles(ws.factoryDir, Number.MAX_SAFE_INTEGER));
-    let prompt = firstPrompt({
-      factoryName: input.entry.name,
-      pattern: input.pattern,
-      files: listFiles(ws.factoryDir),
-      factoryYaml: readFileSync(join(ws.factoryDir, "factory.yaml"), "utf8"),
-      maxTurns: input.maxTurns,
-    });
-    const sessionKey = `improve:${id}`;
-    for (
-      let turn = 1;
-      turn <= input.maxTurns && accepted === undefined;
-      turn += 1
-    ) {
-      say(`  turn ${turn} of ${input.maxTurns}`);
-      const result = await input.driver.runTurn({
-        taskId: `improve-${id}`,
-        kind: "stage",
-        worker: input.worker,
-        sessionKey,
-        cwd: ws.factoryDir,
-        prompt,
-        meta: { stage: "improve", attempt: turn },
-      });
-      usage.push(result.usage);
-      const reasons: Refusal[] = [];
-      const reply = readProposalReply(result.text);
-      if (!reply.ok) reasons.push({ rule: "result", message: reply.error });
-      const changed = await ws.changed();
-      if (changed.length === 0)
-        reasons.push({ rule: "empty", message: "no file changed" });
-      const prompts = new Set(promptFiles(beforeFactory.loaded.factory.data));
-      const after =
-        changed.length > 0 ? await input.validate(ws.factoryDir) : undefined;
-      if (after?.loaded)
-        for (const p of promptFiles(after.loaded.factory.data))
-          if (!existing.has(p)) prompts.add(p);
-      const pathRefusals = checkPaths(changed, prompts);
-      reasons.push(...pathRefusals);
-      if (after && pathRefusals.length === 0) {
-        if (!after.effective)
-          reasons.push(
-            ...diagnosticsText(after).map((message) => ({
-              rule: "invalid",
-              message,
-            })),
-          );
-        else reasons.push(...checkLoosening(beforeFactory, after.effective));
-      }
-      if (reasons.length === 0 && reply.ok) {
-        turns.push({ turn });
-        accepted = { result: reply.value, files: changed.map((c) => c.path) };
-      } else {
-        turns.push({ turn, refused: reasons });
-        say(`  refused: ${reasons.map((r) => r.message).join("; ")}`);
-        prompt = retryPrompt(
-          reasons.map((r) => r.message),
-          turn + 1,
-          input.maxTurns,
-        );
-      }
-    }
-    if (accepted) finished = await ws.finish(id, input.pattern);
+    session = await runSession(input, ws, id, say);
+    if (session.accepted) session.finished = await ws.finish(id, input.pattern);
     else await ws.discard();
   } catch (error) {
     await ws.discard().catch(() => undefined);
@@ -507,51 +350,7 @@ export async function propose(input: ProposeInput): Promise<ProposalRecord> {
     throw error;
   }
 
-  const proposedFactory =
-    finished?.git?.proposedFactory ?? finished?.patch?.copy ?? ws.factoryDir;
-  const p = input.pattern;
-  const record: ProposalRecord = {
-    schemaVersion: 1,
-    id,
-    factory: { id: input.entry.id, name: input.entry.name },
-    createdAt: now().toISOString(),
-    by: input.who.by,
-    channel: input.who.channel,
-    interactive: input.who.interactive,
-    state: accepted ? "open" : "refused",
-    pattern: {
-      id: p.id,
-      key: p.key,
-      label: p.label,
-      count: p.count,
-      taskIds: p.taskIds,
-      eventIds: p.eventIds,
-      why: p.why ?? "threshold",
-      ...(p.rollup ? { rollup: p.rollup } : {}),
-      signals: p.signals,
-    },
-    session: {
-      worker: input.workerId,
-      adapter: input.worker.harness.type,
-      model: input.worker.harness.model,
-      maxTurns: input.maxTurns,
-    },
-    turns,
-    cost: addCost(usage),
-    mode: ws.mode,
-    ...(finished ?? ws.record()),
-    files: accepted?.files ?? [],
-    summary: accepted?.result.summary ?? "",
-    changes: accepted?.result.changes ?? [],
-    bench: accepted
-      ? benchCommands(input.entry.path, proposedFactory, suites ?? [], dir)
-      : {
-          suites: suites ?? [],
-          commands: [],
-          note: "refused: no proposal to compare",
-        },
-  };
-  if (!accepted && record.git) delete record.git.commit;
+  const record = proposalRecord(input, id, dir, ws, session);
   writeProposal(input.stateDir, record);
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   return record;

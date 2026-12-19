@@ -32,8 +32,8 @@ import { TaskRunError } from "../../src/runtime/run.js";
 import { openRuntime, type Runtime } from "../../src/runtime/runtime.js";
 import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from "./support.js";
 
-const ADAPTER = process.env.OFS_REAL_ADAPTER || "claude-code";
-const MODEL = process.env.OFS_REAL_MODEL || "claude-haiku-4-5";
+const ADAPTER = process.env["OFS_REAL_ADAPTER"] || "claude-code";
+const MODEL = process.env["OFS_REAL_MODEL"] || "claude-haiku-4-5";
 
 function writeFactory(dir: string): void {
   const write = (rel: string, text: string) => {
@@ -201,7 +201,8 @@ describe(`proof plans and runtime evidence, real model (${ADAPTER}, ${MODEL})`, 
     ).toBe(false);
 
     // The person approves.
-    answerGate(runtime, gate?.id as string, { choice: "approve" });
+    if (gate === undefined) throw new Error("the task has no open gate");
+    answerGate(runtime, gate.id, { choice: "approve" });
     const finished = await continueTask(runtime, taskId, { onEvent: print });
     expect(finished.status, finished.failureReason).toBe("completed");
 

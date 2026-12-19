@@ -3,15 +3,41 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 import { validateFactory } from "../../src/load/index.js";
-import { BENCH_FACTORY, FIXTURE_KEY, useFixtureRepo } from "./helpers.js";
+import {
+  BENCH_FACTORY,
+  defined,
+  FIXTURE_KEY,
+  useFixtureRepo,
+} from "./helpers.js";
 
 const SUITE = join(BENCH_FACTORY, "benchmarks", "fixture");
 
+/** The parts of the fixture's files these tests read. */
+const TaskFile = z.object({ startingRepoRefs: z.array(z.string()) });
+const SuiteFile = z.object({ tasks: z.array(z.string()) });
+const AgentsSuiteFile = SuiteFile.extend({
+  configurations: z.array(
+    z.object({
+      name: z.string(),
+      workers: z.array(
+        z.object({ harness: z.object({ type: z.string() }).optional() }),
+      ),
+    }),
+  ),
+});
+const ProviderFile = z.object({
+  provider: z.record(
+    z.string(),
+    z.object({ options: z.record(z.string(), z.string()) }),
+  ),
+});
+
 function pinned(task: string): string {
-  const data = parse(
-    readFileSync(join(SUITE, "tasks", `${task}.yaml`), "utf8"),
-  ) as { startingRepoRefs: string[] };
+  const data = TaskFile.parse(
+    parse(readFileSync(join(SUITE, "tasks", `${task}.yaml`), "utf8")),
+  );
   const ref = data.startingRepoRefs[0] ?? "";
   expect(ref.startsWith(`github.com:${FIXTURE_KEY}@`)).toBe(true);
   return ref.slice(ref.lastIndexOf("@") + 1);
@@ -21,9 +47,9 @@ describe("examples/bench fixture", () => {
   const repo = useFixtureRepo();
 
   it("reproduces the SHAs pinned by the suite on any machine", () => {
-    const suite = parse(readFileSync(join(SUITE, "suite.yaml"), "utf8")) as {
-      tasks: string[];
-    };
+    const suite = SuiteFile.parse(
+      parse(readFileSync(join(SUITE, "suite.yaml"), "utf8")),
+    );
     expect(suite.tasks).toEqual([
       "fix-median",
       "add-word-count",
@@ -45,20 +71,17 @@ describe("examples/bench fixture", () => {
       }).status;
     };
     expect(
-      run(
-        repo.shas["fix-median"] as string,
-        "tasks/fix-median/median.test.mjs",
-      ),
+      run(defined(repo.shas["fix-median"]), "tasks/fix-median/median.test.mjs"),
     ).not.toBe(0);
     expect(
       run(
-        repo.shas["add-word-count"] as string,
+        defined(repo.shas["add-word-count"]),
         "tasks/add-word-count/text.test.mjs",
       ),
     ).not.toBe(0);
     expect(
       run(
-        repo.shas["extract-discount"] as string,
+        defined(repo.shas["extract-discount"]),
         "tasks/extract-discount/cart.test.mjs",
       ),
     ).toBe(0);
@@ -76,16 +99,9 @@ describe("examples/bench fixture", () => {
 
   it("the agents suite runs the same task files as the fixture suite, on several agent and model combinations", () => {
     const agents = join(BENCH_FACTORY, "benchmarks", "agents");
-    const suite = parse(readFileSync(join(agents, "suite.yaml"), "utf8")) as {
-      tasks: string[];
-      configurations: Array<{
-        name: string;
-        workers: Array<{
-          model?: string;
-          harness?: { type: string; model: string };
-        }>;
-      }>;
-    };
+    const suite = AgentsSuiteFile.parse(
+      parse(readFileSync(join(agents, "suite.yaml"), "utf8")),
+    );
     expect(suite.tasks).toEqual([
       "fix-median",
       "add-word-count",
@@ -110,10 +126,12 @@ describe("examples/bench fixture", () => {
       ["openai-luna-codex", "codex"],
     ]);
     // The OpenCode provider file for the local server holds no machine path and no credential.
-    const provider = JSON.parse(
-      readFileSync(join(BENCH_FACTORY, "..", "opencode.splash.json"), "utf8"),
-    ) as { provider: Record<string, { options: Record<string, string> }> };
-    expect(provider.provider.splash?.options).toEqual({
+    const provider = ProviderFile.parse(
+      JSON.parse(
+        readFileSync(join(BENCH_FACTORY, "..", "opencode.splash.json"), "utf8"),
+      ),
+    );
+    expect(provider.provider["splash"]?.options).toEqual({
       baseURL: "http://127.0.0.1:8000/v1",
     });
   });
@@ -121,7 +139,7 @@ describe("examples/bench fixture", () => {
   it("is a valid factory, x-ofs included", async () => {
     const { diagnostics, effective } = await validateFactory(BENCH_FACTORY);
     expect(diagnostics).toEqual([]);
-    expect(effective?.workers.implementer?.harness).toEqual({
+    expect(effective?.workers["implementer"]?.harness).toEqual({
       type: "claude-code",
       model: "claude-haiku-4-5",
     });

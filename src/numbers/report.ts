@@ -17,329 +17,52 @@
  * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
-import { deniedRequestClass } from "../model/commands.js";
-import { addTurnCost, emptyCost, mergeCost, type CostSum } from "./cost.js";
-import {
-  isTerminalStatus,
-  type NumbersEvent,
-  type TaskStatusName,
-  type TerminalStatus,
-} from "./facts.js";
-import { isPersonAction } from "./gates.js";
+import { emptyCost, mergeCost } from "./cost.js";
+import type { TerminalStatus } from "./facts.js";
 import { inRange, type TimeRange } from "./range.js";
 import { median, percentile } from "./stats.js";
-
-// ---------------------------------------------------------------------------
-// One task
-// ---------------------------------------------------------------------------
-
-/** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
-export const REPORT_EVENT_TYPES: readonly string[] = [
-  "task.created",
-  "step.committed",
-  "task.cancelled",
-  "task.retried",
-  "visit.counted",
-  "turn.completed",
-  "gate.opened",
-  "gate.answered",
-  "edge.chosen",
-  "check.ran",
-  "output.rejected",
-  "permission.decided",
-];
-
-/** How many example requests a denial group keeps, and how long each one may be. */
-export const DENIAL_EXAMPLES = 3;
-export const DENIAL_EXAMPLE_CHARS = 300;
-
-/** Refused requests of one class: how many, and up to `DENIAL_EXAMPLES` of them as they were asked. */
-export interface DenialGroup {
-  count: number;
-  /** The request as the log holds it (a command line, or a tool call's title), each cut at `DENIAL_EXAMPLE_CHARS`. */
-  examples: string[];
-}
-
-/** Everything the report needs of one task, folded from its events. */
-export interface TaskNumbers {
-  taskId: string;
-  /** Time of `task.created`. */
-  createdAt?: string;
-  /** Latest status in the log. */
-  status?: TaskStatusName;
-  /** Time of the event that set the current status; for a finished task, its last terminal event. */
-  statusSince?: string;
-  /** Cost over every agent turn of the task (judge turns included). */
-  cost: CostSum;
-  /** Highest visit number per stage. */
-  visits: Record<string, number>;
-  /** Gate answers, by whether a person gave them and whether the worker asked for the gate. */
-  gateAnswers: {
-    total: number;
-    person: number;
-    nonInteractive: number;
-    requested: number;
-  };
-  /** Edges that followed a gate answer back to a stage already visited. */
-  kickbacks: number;
-  retries: number;
-  cancels: number;
-  /** `output.rejected` events: a stage result the runtime sent back. */
-  rejectedOutputs: number;
-  /** Checks that did not pass, by check name. */
-  failedChecks: Record<string, number>;
-  /**
-   * Tool requests refused, by the **class** of the request (`model/commands.ts`, the rule the
-   * improvement report groups by): the first simple command of the line, or the tool and whether
-   * its target was inside the task's workspace. Each group keeps a few requests as they were
-   * asked, as examples.
-   */
-  denials: Record<string, DenialGroup>;
-  /** Worker, adapter and model of the task's last stage turn; absent when the log records none. */
-  worker?: string;
-  adapter?: string;
-  model?: string;
-  /** How each gate of the task opened, by gate id: `completion` or `requested`. */
-  gateModes: Record<string, string>;
-}
-
-export function emptyTaskNumbers(taskId: string): TaskNumbers {
-  return {
-    taskId,
-    cost: emptyCost(),
-    visits: {},
-    gateAnswers: { total: 0, person: 0, nonInteractive: 0, requested: 0 },
-    kickbacks: 0,
-    retries: 0,
-    cancels: 0,
-    rejectedOutputs: 0,
-    failedChecks: {},
-    denials: {},
-    gateModes: {},
-  };
-}
-
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
-
-function text(payload: unknown, key: string): string | undefined {
-  const value = field(payload, key);
-  return typeof value === "string" && value !== "" ? value : undefined;
-}
-
-function bump(counts: Record<string, number>, key: string): void {
-  counts[key] = (counts[key] ?? 0) + 1;
-}
-
-/**
- * Takes the worker, the adapter and the model of one stage turn, all three together: a field the
- * turn does not record is cleared, so the task is grouped under `not recorded` for that split
- * rather than under what some earlier turn happened to say.
- */
-function setStageWho(t: TaskNumbers, event: NumbersEvent): void {
-  for (const key of ["worker", "adapter", "model"] as const) {
-    const value = event[key];
-    if (value === undefined || value === "") delete t[key];
-    else t[key] = value;
-  }
-}
-
-function setStatus(t: TaskNumbers, status: TaskStatusName, time: string): void {
-  if (t.status === status) return;
-  t.status = status;
-  t.statusSince = time;
-}
-
-/**
- * What a reader can tell the fold about the task that the events themselves do not say.
- * `workspaceOf` gives every spelling of a task's workspace folder, so a refused tool call is
- * grouped by whether it aimed **inside** that folder or outside it. Without it the fold falls
- * back to reading `…/workspaces/<task-id>/…` out of the path, which a workspace reached through a
- * link, or a path of that shape somewhere else, would get wrong. The improvement report is given
- * the same function, so both group one request the same way (decision 190).
- */
-export interface NumbersOptions {
-  workspaceOf?: (taskId: string) => readonly string[];
-}
-
-/** Folds one event into `t` (mutates and returns it). Events must come in log order. */
-export function foldTaskNumbers(
-  t: TaskNumbers,
-  event: NumbersEvent,
-  options: NumbersOptions = {},
-): TaskNumbers {
-  switch (event.type) {
-    case "task.created":
-      t.createdAt = event.time;
-      setStatus(t, "queued", event.time);
-      break;
-    case "step.committed": {
-      const status = field(event.payload, "status");
-      if (
-        typeof status === "string" &&
-        (
-          [
-            "queued",
-            "running",
-            "waiting_gate",
-            "completed",
-            "failed",
-            "cancelled",
-          ] as string[]
-        ).includes(status)
-      ) {
-        setStatus(t, status as TaskStatusName, event.time);
-      }
-      break;
-    }
-    case "task.cancelled":
-      t.cancels += 1;
-      setStatus(t, "cancelled", event.time);
-      break;
-    case "task.retried":
-      t.retries += 1;
-      setStatus(t, "queued", event.time);
-      break;
-    case "visit.counted": {
-      const visit = field(event.payload, "visit");
-      if (event.stage !== undefined && typeof visit === "number")
-        t.visits[event.stage] = Math.max(t.visits[event.stage] ?? 0, visit);
-      break;
-    }
-    case "turn.completed":
-      addTurnCost(t.cost, field(event.payload, "usage"));
-      // The split follows the stage turns only: a judge's turn is written after the task
-      // finished and says nothing about who did the work. All three fields come from that one
-      // turn: a field it does not record is not recorded, not whatever an earlier turn said.
-      if (field(event.payload, "kind") === "stage") setStageWho(t, event);
-      break;
-    case "gate.opened": {
-      const gateId = text(event.payload, "gateId");
-      const mode = text(event.payload, "mode");
-      if (gateId !== undefined && mode !== undefined)
-        t.gateModes[gateId] = mode;
-      break;
-    }
-    case "gate.answered": {
-      t.gateAnswers.total += 1;
-      const payload =
-        typeof event.payload === "object" && event.payload !== null
-          ? (event.payload as Record<string, unknown>)
-          : {};
-      if (isPersonAction(payload)) t.gateAnswers.person += 1;
-      else t.gateAnswers.nonInteractive += 1;
-      const gateId = text(payload, "gateId");
-      if (gateId !== undefined && t.gateModes[gateId] === "requested")
-        t.gateAnswers.requested += 1;
-      break;
-    }
-    case "edge.chosen":
-      if (field(event.payload, "kickback") === true) t.kickbacks += 1;
-      break;
-    case "check.ran":
-      if (field(event.payload, "passed") === false)
-        bump(t.failedChecks, text(event.payload, "name") ?? "unnamed check");
-      break;
-    case "output.rejected":
-      t.rejectedOutputs += 1;
-      break;
-    case "permission.decided": {
-      if (field(event.payload, "decision") !== "denied") break;
-      const command = text(event.payload, "command");
-      const tool = text(event.payload, "tool");
-      const toolKind = text(event.payload, "toolKind");
-      // One rule for the whole runtime: the class of the command, or the tool and where it aimed.
-      // The workspace roots are the reader's to supply; the events do not carry them.
-      const key = deniedRequestClass({
-        ...(command !== undefined ? { command } : {}),
-        ...(tool !== undefined ? { tool } : {}),
-        ...(toolKind !== undefined ? { toolKind } : {}),
-        taskId: t.taskId,
-        ...(options.workspaceOf !== undefined
-          ? { workspaceRoots: options.workspaceOf(t.taskId) }
-          : {}),
-      });
-      const group = (t.denials[key] ??= { count: 0, examples: [] });
-      group.count += 1;
-      const asked = command ?? tool;
-      if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES)
-        group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
-      break;
-    }
-    default:
-      break;
-  }
-  return t;
-}
-
-/** The numbers of one task from its events. */
-export function taskNumbers(
-  taskId: string,
-  events: readonly NumbersEvent[],
-  options: NumbersOptions = {},
-): TaskNumbers {
-  const t = emptyTaskNumbers(taskId);
-  for (const event of events) foldTaskNumbers(t, event, options);
-  return t;
-}
-
-/**
- * How many of `tasks` have finished, whatever the range: the number an empty range reports, so a
- * reader knows whether to widen it or to run something.
- */
-export function finishedCount(tasks: Iterable<TaskNumbers>): number {
-  let n = 0;
-  for (const t of tasks) if (terminalAt(t) !== undefined) n += 1;
-  return n;
-}
-
-/** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
-export function terminalAt(t: TaskNumbers): number | undefined {
-  if (!isTerminalStatus(t.status) || t.statusSince === undefined)
-    return undefined;
-  const ms = Date.parse(t.statusSince);
-  return Number.isNaN(ms) ? undefined : ms;
-}
+import {
+  DENIAL_EXAMPLES,
+  terminalAt,
+  type TaskNumbers,
+} from "./task-numbers.js";
 
 // ---------------------------------------------------------------------------
 // The report
 // ---------------------------------------------------------------------------
 
 /** What the numbers of 4 to 9 may be split by. */
-export const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
+const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
 export type SplitKind = (typeof SPLIT_KINDS)[number];
 
 /** The group of a task whose log does not say which worker, model or adapter ran it. */
 export const NOT_RECORDED = "not recorded";
 
 export function isSplitKind(value: string): value is SplitKind {
-  return (SPLIT_KINDS as readonly string[]).includes(value);
+  return SPLIT_KINDS.some((kind) => kind === value);
 }
 
 /** One number and the tasks behind it. `value` is null when the log reported none (never 0). */
-export interface Measure {
+interface Measure {
   value: number | null;
   /** Task ids behind the number, sorted; the view links to the task list filtered to them. */
   tasks: string[];
 }
 
 /** A count of human interventions, with its mean over the tasks in the range. */
-export interface Intervention {
+interface Intervention {
   count: Measure;
   /** The count divided by the tasks in the range; null when there is no task. */
   mean: number | null;
 }
 
 /** A number about one named thing: a stage, a check or a class of refused request. */
-export interface NamedMeasure extends Measure {
+interface NamedMeasure extends Measure {
   name: string;
 }
 
 /** Refused requests of one class, with examples of what was actually asked. */
-export interface DenialMeasure extends NamedMeasure {
+interface DenialMeasure extends NamedMeasure {
   /** At most `DENIAL_EXAMPLES` requests as the log holds them, each cut at `DENIAL_EXAMPLE_CHARS`. */
   examples: string[];
 }
@@ -399,7 +122,7 @@ export interface ReportOptions {
 }
 
 function measure(value: number | null, tasks: Iterable<string>): Measure {
-  return { value, tasks: [...tasks].sort() };
+  return { value, tasks: [...tasks].toSorted() };
 }
 
 function intervention(
@@ -421,11 +144,17 @@ export function splitKeyOf(t: TaskNumbers, split: SplitKind): string {
   return value ?? NOT_RECORDED;
 }
 
+/** A count and the tasks behind it. */
+interface Total {
+  count: number;
+  tasks: string[];
+}
+
 /** Tasks with a count above zero in `pick`, and the total of those counts. */
 function totalOf(
   tasks: readonly TaskNumbers[],
   pick: (t: TaskNumbers) => number,
-): { count: number; tasks: string[] } {
+): Total {
   let count = 0;
   const ids: string[] = [];
   for (const t of tasks) {
@@ -434,7 +163,7 @@ function totalOf(
     count += n;
     ids.push(t.taskId);
   }
-  return { count, tasks: ids.sort() };
+  return { count, tasks: ids.toSorted() };
 }
 
 /** Tasks whose named counts (checks, denials, stages) add up, keyed by name, most first. */
@@ -457,10 +186,10 @@ function byName(
       ([name, entry]): NamedMeasure => ({
         name,
         value: entry.value,
-        tasks: [...entry.tasks].sort(),
+        tasks: [...entry.tasks].toSorted(),
       }),
     )
-    .sort(
+    .toSorted(
       (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
     );
 }
@@ -499,11 +228,11 @@ function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
       ([name, entry]): DenialMeasure => ({
         name,
         value: entry.value,
-        tasks: [...entry.tasks].sort(),
+        tasks: [...entry.tasks].toSorted(),
         examples: entry.examples,
       }),
     )
-    .sort(
+    .toSorted(
       (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
     );
 }
@@ -587,7 +316,9 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
         ),
       ),
       median: measure(
-        median(perTaskCost.map((t) => t.cost.usd as number)),
+        median(
+          perTaskCost.flatMap((t) => (t.cost.usd === null ? [] : [t.cost.usd])),
+        ),
         perTaskCost.map((t) => t.taskId),
       ),
       tasksNotReported: measure(
@@ -728,5 +459,3 @@ export const NUMBER_DEFINITIONS = {
   denials:
     "permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked.",
 } as const satisfies Record<string, string>;
-
-export type NumberKey = keyof typeof NUMBER_DEFINITIONS;

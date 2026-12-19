@@ -10,12 +10,13 @@ import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
-import type { BenchReport, MeasureDeps } from "../../src/measure/index.js";
+import type { MeasureDeps } from "../../src/measure/index.js";
 import { useTempHome } from "../exec/helpers.js";
 import {
   claim,
   FIXTURE_KEY,
   loadBenchFactory,
+  parseReportJson,
   useFixtureRepo,
 } from "./helpers.js";
 
@@ -34,10 +35,10 @@ async function cli(deps: MeasureDeps, argv: string[]): Promise<Ran> {
   const program = new Command("ofs")
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
-  for (const c of [createScoreCommand(deps), createBenchCommand(deps)])
-    c.register(program, {
+  for (const command of [createScoreCommand(deps), createBenchCommand(deps)])
+    command.register(program, {
       io,
-      setExitCode: (c) => void (out.code = c),
+      setExitCode: (code) => void (out.code = code),
       options: {},
     });
   try {
@@ -49,70 +50,78 @@ async function cli(deps: MeasureDeps, argv: string[]): Promise<Ran> {
   return out;
 }
 
-describe("ofs score and ofs bench", () => {
+/** The deps of a test run, and what the commands asked of them. */
+interface CliDeps {
+  deps: MeasureDeps;
+  selectors: Array<string | undefined>;
+  purposes: string[];
+}
+
+/** Deps over the fixture repository in `repoDir`. `refused`: configurations whose agent answers with the provider's error instead of working. */
+function cliDeps(
+  repoDir: string,
+  factory: EffectiveFactory,
+  judgeLabel: string,
+  refused: string[],
+): CliDeps {
+  const selectors: Array<string | undefined> = [];
+  const purposes: string[] = [];
+  return {
+    selectors,
+    purposes,
+    deps: {
+      async openFactory(selector) {
+        selectors.push(selector);
+        const store = Store.open(factory);
+        return {
+          factory,
+          store,
+          checkouts: { [FIXTURE_KEY]: repoDir },
+          createDriver(purpose) {
+            purposes.push(
+              purpose.kind === "judge"
+                ? "judge"
+                : `trial:${purpose.configuration}`,
+            );
+            return new FakeAgent((turn) => {
+              if (turn.kind === "judge")
+                return {
+                  result: {
+                    label:
+                      turn.worker.id === "scorer:correctness"
+                        ? "pass"
+                        : judgeLabel,
+                    reason: "scripted",
+                  },
+                };
+              if (
+                purpose.kind === "trial" &&
+                refused.includes(purpose.configuration)
+              )
+                return { raw: '{"error": {"code": "model_not_found"}}' };
+              return claim(
+                turn,
+                purpose.kind === "trial" && purpose.configuration === "sonnet",
+              );
+            });
+          },
+          async close() {
+            store.close();
+          },
+        };
+      },
+    },
+  };
+}
+
+describe("ofs score", () => {
   const home = useTempHome();
   const repo = useFixtureRepo();
-
-  /** `refused`: configurations whose agent answers with the provider's error instead of working. */
-  function deps(
+  const deps = (
     factory: EffectiveFactory,
     judgeLabel = "solid",
     refused: string[] = [],
-  ): {
-    deps: MeasureDeps;
-    selectors: Array<string | undefined>;
-    purposes: string[];
-  } {
-    const selectors: Array<string | undefined> = [];
-    const purposes: string[] = [];
-    return {
-      selectors,
-      purposes,
-      deps: {
-        async openFactory(selector) {
-          selectors.push(selector);
-          const store = Store.open(factory);
-          return {
-            factory,
-            store,
-            checkouts: { [FIXTURE_KEY]: repo.dir },
-            createDriver(purpose) {
-              purposes.push(
-                purpose.kind === "judge"
-                  ? "judge"
-                  : `trial:${purpose.configuration}`,
-              );
-              return new FakeAgent((turn) => {
-                if (turn.kind === "judge")
-                  return {
-                    result: {
-                      label:
-                        turn.worker.id === "scorer:correctness"
-                          ? "pass"
-                          : judgeLabel,
-                      reason: "scripted",
-                    },
-                  };
-                if (
-                  purpose.kind === "trial" &&
-                  refused.includes(purpose.configuration)
-                )
-                  return { raw: '{"error": {"code": "model_not_found"}}' };
-                return claim(
-                  turn,
-                  purpose.kind === "trial" &&
-                    purpose.configuration === "sonnet",
-                );
-              });
-            },
-            async close() {
-              store.close();
-            },
-          };
-        },
-      },
-    };
-  }
+  ): CliDeps => cliDeps(repo.dir, factory, judgeLabel, refused);
 
   it("is connected to the runtime assembly: with nothing registered it says so, and the other commands still work", async () => {
     const out: string[] = [];
@@ -120,8 +129,11 @@ describe("ofs score and ofs bench", () => {
       stdout: (t: string) => void out.push(t),
       stderr: (t: string) => void out.push(t),
     };
-    const home = mkdtempSync(join(tmpdir(), "ofs-measure-cli-"));
-    const options = { env: { ...process.env, OFS_HOME: home }, cwd: home };
+    const emptyHome = mkdtempSync(join(tmpdir(), "ofs-measure-cli-"));
+    const options = {
+      env: { ...process.env, OFS_HOME: emptyHome },
+      cwd: emptyHome,
+    };
     try {
       expect(await runCli(["score", "t-abcdef"], io, options)).not.toBe(0);
       expect(out.join("")).not.toContain("not wired");
@@ -135,7 +147,7 @@ describe("ofs score and ofs bench", () => {
         /validate[\s\S]*resolve[\s\S]*score[\s\S]*bench/,
       );
     } finally {
-      rmSync(home, { recursive: true, force: true });
+      rmSync(emptyHome, { recursive: true, force: true });
     }
   });
 
@@ -215,6 +227,16 @@ describe("ofs score and ofs bench", () => {
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain('no scorer "nope"');
   });
+});
+
+describe("ofs bench", () => {
+  const home = useTempHome();
+  const repo = useFixtureRepo();
+  const deps = (
+    factory: EffectiveFactory,
+    judgeLabel = "solid",
+    refused: string[] = [],
+  ): CliDeps => cliDeps(repo.dir, factory, judgeLabel, refused);
 
   it("runs a suite, writes the report, and prints it again by run id", async () => {
     const factory = await loadBenchFactory();
@@ -232,7 +254,7 @@ describe("ofs score and ofs bench", () => {
       outFile,
     ]);
     expect(ran.code).toBe(0);
-    const report = JSON.parse(ran.stdout) as BenchReport;
+    const report = parseReportJson(ran.stdout);
     expect(
       report.summary.map((s) => [s.configuration, s.pass, s.fail, s.notRun]),
     ).toEqual([
@@ -261,7 +283,7 @@ describe("ofs score and ofs bench", () => {
       "--factory",
       "the-bench",
     ]);
-    expect((JSON.parse(json.stdout) as BenchReport).runId).toBe(report.runId);
+    expect(parseReportJson(json.stdout).runId).toBe(report.runId);
     expect(readFileSync(outFile2, "utf8")).toBe(again.stdout);
     expect(d.selectors[d.selectors.length - 1]).toBe("the-bench");
     const missing = await cli(d.deps, ["bench", "report", "b-zzzzzz"]);
@@ -297,7 +319,7 @@ describe("ofs score and ofs bench", () => {
     expect(ran.stderr).toContain(
       "haiku / fix-median #1: error, not run (the agent did no work",
     );
-    const report = JSON.parse(ran.stdout) as BenchReport;
+    const report = parseReportJson(ran.stdout);
     expect(
       report.summary.map((s) => [
         s.configuration,

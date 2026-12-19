@@ -16,6 +16,7 @@ import {
   serve,
   type Fixture,
   type Running,
+  idOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -33,8 +34,8 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
-const tasks = (role: string) => fixture.manifest.tasks[role] as string;
-const gates = (role: string) => fixture.manifest.gates[role] as string;
+const tasks = (role: string) => idOf(fixture.manifest.tasks, role);
+const gates = (role: string) => idOf(fixture.manifest.gates, role);
 
 describe("GET /api/inbox", () => {
   it("lists every open gate of every factory, oldest first, with the answer commands", async () => {
@@ -82,16 +83,17 @@ describe("GET /api/inbox", () => {
     });
     // The docs task is waiting at the gate that would approve its plan.
     expect(byId.get(gates("docsWaitingPlan"))?.sheet).toBe(false);
-    expect(
-      (byId.get(gates("docsWaitingPlan")) as { reason: string }).reason,
-    ).toMatch(/nobody has approved it/);
+    const docsPlan = byId.get(gates("docsWaitingPlan"));
+    expect(docsPlan?.sheet === false ? docsPlan.reason : undefined).toMatch(
+      /nobody has approved it/,
+    );
   });
 
   it("lists answered gates most recent first, with the answer, the words, by, channel and interactive", async () => {
     const inbox = await json<InboxResponse>(port, "/api/inbox");
     expect(inbox.answeredTotal).toBe(9);
     const times = inbox.answered.map((a) => a.answeredAt ?? "");
-    expect([...times].sort((a, b) => b.localeCompare(a))).toEqual(times);
+    expect([...times].toSorted((a, b) => b.localeCompare(a))).toEqual(times);
     const reject = inbox.answered.find((a) => a.id === gates("kickbackReject"));
     expect(reject).toMatchObject({
       taskId: tasks("kickback"),

@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import type { HarnessEvent } from "../../src/harness/events.js";
 
 /**
@@ -34,7 +35,13 @@ const GIT_IDENTITY = [
 ];
 
 /** A throwaway git repository with a failing `node --test` test. */
-export function buggyRepo(): { dir: string; cleanup: () => void } {
+/** A temporary repository and the function that removes it. */
+interface TempRepo {
+  dir: string;
+  cleanup: () => void;
+}
+
+export function buggyRepo(): TempRepo {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-")));
   writeFileSync(
     path.join(dir, "math.mjs"),
@@ -95,6 +102,9 @@ export function buggyRepo(): { dir: string; cleanup: () => void } {
 }
 
 /** Exit code of `node --test` in `dir`. */
+/** A failed child process that exited with a status. */
+const exitStatusSchema = z.object({ status: z.number() });
+
 export function nodeTest(dir: string): number {
   try {
     execFileSync(process.execPath, ["--test"], {
@@ -104,7 +114,8 @@ export function nodeTest(dir: string): number {
     });
     return 0;
   } catch (error) {
-    return (error as { status?: number }).status ?? 1;
+    const exited = exitStatusSchema.safeParse(error);
+    return exited.success ? exited.data.status : 1;
   }
 }
 

@@ -1,0 +1,32 @@
+/*
+ * Tokens of the factory map that the token files do not have yet, each derived from a semantic
+ * token, so a theme that changes the type scale, the corners or the density changes the map too.
+ * A theme may set any of them again. Candidates for `src/styles/tokens/components.css`.
+ */
+@layer theme {
+  :root {
+    /* Text drawn in the diagram, in its own user units (one unit is one CSS pixel at 100%). The
+       layout measures text by character count against these sizes. */
+    --factory-map-name-size: calc(var(--ofs-text-xs) * 0.98);
+    --factory-map-line-size: calc(var(--ofs-text-xs) * 0.84);
+    --factory-map-term-size: calc(var(--ofs-text-xs) * 0.92);
+    --factory-map-count-size: calc(var(--ofs-text-xs) * 0.92);
+
+    /* Corners of a stage box and of a condition label. */
+    --factory-map-box-radius: var(--ofs-radius-lg);
+    --factory-map-label-radius: var(--ofs-radius-sm);
+
+    /* The drawing's lines: a transition, a loop's dash, a box. */
+    --factory-map-edge-width: 1.4;
+    --factory-map-box-width: var(--ofs-border-width);
+    --factory-map-busy-width: 1.8;
+    --factory-map-selected-width: 2.2;
+    --factory-map-focus-width: 2.6;
+
+    /* The column beside the diagram, and how tall the diagram may grow before it scrolls. */
+    --factory-side-width: calc(var(--ofs-space-unit) * 95);
+    --factory-canvas-height: 72vh;
+    --factory-canvas-height-narrow: 60vh;
+    --factory-text-height: calc(var(--ofs-space-unit) * 55);
+  }
+}

@@ -25,15 +25,15 @@ describe("adapter presets", () => {
 
   it("names codex and opencode commands", () => {
     const presets = builtinAdapters();
-    expect([presets.codex?.command, presets.codex?.args]).toEqual([
+    expect([presets["codex"]?.command, presets["codex"]?.args]).toEqual([
       "codex-acp",
       [],
     ]);
-    expect([presets.opencode?.command, presets.opencode?.args]).toEqual([
+    expect([presets["opencode"]?.command, presets["opencode"]?.args]).toEqual([
       "opencode",
       ["acp"],
     ]);
-    expect(presets.codex?.stripEnv).toEqual(["OPENAI_API_KEY"]);
+    expect(presets["codex"]?.stripEnv).toEqual(["OPENAI_API_KEY"]);
     expect(presets["claude-code"]?.stripEnv).toEqual([
       "ANTHROPIC_API_KEY",
       "ANTHROPIC_AUTH_TOKEN",
@@ -44,7 +44,7 @@ describe("adapter presets", () => {
 describe("resolveAdapters", () => {
   it("returns the presets without overrides", () => {
     const { adapters, diagnostics } = resolveAdapters(undefined);
-    expect(Object.keys(adapters).sort()).toEqual([
+    expect(Object.keys(adapters).toSorted()).toEqual([
       "claude-code",
       "codex",
       "opencode",
@@ -79,7 +79,7 @@ describe("resolveAdapters", () => {
       },
     });
     expect(diagnostics).toEqual([]);
-    expect(adapters.gemini).toMatchObject({
+    expect(adapters["gemini"]).toMatchObject({
       command: "gemini",
       args: ["--experimental-acp"],
       stripEnv: [...DEFAULT_BILLING_KEYS],
@@ -127,7 +127,7 @@ describe("buildAgentEnv", () => {
       strip: ["ANTHROPIC_API_KEY"],
       extra: { EXTRA: "x" },
     });
-    expect(Object.keys(env).sort()).toEqual(
+    expect(Object.keys(env).toSorted()).toEqual(
       [
         "ANTHROPIC_BASE_URL",
         "AWS_PROFILE",
@@ -136,9 +136,9 @@ describe("buildAgentEnv", () => {
         "EXTRA",
         "OFS_AGENT_SESSION",
         "PATH",
-      ].sort(),
+      ].toSorted(),
     );
-    expect(env.OFS_AGENT_SESSION).toBe("1");
+    expect(env["OFS_AGENT_SESSION"]).toBe("1");
   });
 
   it("keeps billing keys when the strip list is empty", () => {
@@ -159,7 +159,7 @@ describe("buildAgentEnv", () => {
       },
       { strip },
     );
-    expect(env.CLAUDE_CODE_OAUTH_TOKEN).toBe("subscription");
+    expect(env["CLAUDE_CODE_OAUTH_TOKEN"]).toBe("subscription");
     expect(env).not.toHaveProperty("ANTHROPIC_API_KEY");
     expect(env).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
     // The token is not one of the markers of a parent Claude Code session either.

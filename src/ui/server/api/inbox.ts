@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import type { OfsEvent } from "../../../exec/events.js";
+import type { GateAnswerFact } from "../../../numbers/gates.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { GateRecord, Store } from "../../../exec/store.js";
 import {
@@ -29,13 +30,14 @@ import type {
 } from "../../web/api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError, intParam, sendSheet } from "../http.js";
+import { jsonNumber } from "../lenient.js";
 import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
-export const ANSWERED_PAGE = 20;
-export const MAX_ANSWERED_PAGE = 200;
+const ANSWERED_PAGE = 20;
+const MAX_ANSWERED_PAGE = 200;
 
 const BLOB_REF = /^blobs\/([0-9a-f]{64})$/;
 
@@ -63,7 +65,9 @@ function commitsOf(events: readonly OfsEvent[]): CommitView[] {
       pathCount: p.pathCount,
     };
     if (e.stage !== undefined) commit.stage = e.stage;
-    if (typeof p.visit === "number") commit.visit = p.visit;
+    // An event of an older version may lack the visit, or hold something else there.
+    const visit = jsonNumber.safeParse(p.visit);
+    if (visit.success) commit.visit = visit.data;
     if (e.time !== undefined) commit.at = e.time;
     out.push(commit);
   }
@@ -119,6 +123,17 @@ function answeredView(
     expectedOutputs: gate.expectedOutputs,
     openedAt: gate.openedAt,
   };
+  addAnswer(view, gate, record, fact);
+  return view;
+}
+
+/** The answer of `gate` and who gave it, from the gate table first and the log where it has none. */
+function addAnswer(
+  view: AnsweredGateView,
+  gate: GateSummary,
+  record: GateRecord,
+  fact: GateAnswerFact | undefined,
+): void {
   if (gate.answers !== undefined) view.answers = gate.answers;
   const answeredAt = gate.answeredAt ?? fact?.at;
   if (answeredAt !== undefined) view.answeredAt = answeredAt;
@@ -129,10 +144,9 @@ function answeredView(
   const channel = record.channel ?? fact?.channel;
   if (channel !== undefined) view.channel = channel;
   if (fact?.interactive !== undefined) view.interactive = fact.interactive;
-  return view;
 }
 
-export function inbox(ctx: UiContext, url: URL): InboxResponse {
+function inbox(ctx: UiContext, url: URL): InboxResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
   const now = ctx.now();
@@ -167,7 +181,7 @@ export function inbox(ctx: UiContext, url: URL): InboxResponse {
  * tasks. Their sum is the "Needs you" count of the overview, which the page also carries in the
  * document title, so one small request answers both.
  */
-export function inboxCount(ctx: UiContext): InboxCountResponse {
+function inboxCount(ctx: UiContext): InboxCountResponse {
   let open = 0;
   let failed = 0;
   for (const entry of ctx.home.factories()) {
@@ -184,7 +198,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/sheet$/,
     handle: ({ ctx, params, res }) => {
-      const { store, task } = findTask(ctx, params.task ?? "");
+      const { store, task } = findTask(ctx, params["task"] ?? "");
       const events = store.events(task.id);
       if (proofSummary(events).plan?.approved !== true)
         throw new HttpError(

@@ -1,293 +1,58 @@
 {
   "assertions": {
-    "src/cli/commands/bench-reviewers.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/doctor.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "type assertion": 2
-    },
-    "src/cli/commands/score.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "type assertion": 1
-    },
-    "src/exec/config.ts": {
-      "type assertion": 2
-    },
     "src/exec/events.ts": {
       "type assertion": 1
     },
     "src/exec/executor.ts": {
-      "type assertion": 11
-    },
-    "src/exec/gates.ts": {
       "type assertion": 1
-    },
-    "src/exec/log.ts": {
-      "type assertion": 1
-    },
-    "src/exec/protocol.ts": {
-      "type assertion": 2
     },
     "src/exec/store.ts": {
-      "type assertion": 35
+      "type assertion": 6
     },
     "src/harness/acp-client.ts": {
-      "type assertion": 3
-    },
-    "src/harness/adapters.ts": {
       "type assertion": 2
-    },
-    "src/harness/errors.ts": {
-      "type assertion": 1
-    },
-    "src/harness/session-setup.ts": {
-      "type assertion": 2
-    },
-    "src/harness/turn.ts": {
-      "type assertion": 3
-    },
-    "src/improve/loosen.ts": {
-      "type assertion": 11
-    },
-    "src/improve/patterns.ts": {
-      "type assertion": 4
     },
     "src/improve/read.ts": {
       "type assertion": 1
     },
     "src/improve/records.ts": {
-      "type assertion": 2
-    },
-    "src/improve/signals.ts": {
-      "type assertion": 4
-    },
-    "src/load/ajv-errors.ts": {
-      "type assertion": 3
-    },
-    "src/load/fs.ts": {
       "type assertion": 1
     },
     "src/load/schemas.ts": {
-      "type assertion": 3
-    },
-    "src/load/yaml.ts": {
-      "type assertion": 1
-    },
-    "src/mcp/records.ts": {
-      "type assertion": 1
-    },
-    "src/mcp/server.ts": {
       "type assertion": 2
     },
-    "src/mcp/tools.ts": {
-      "type assertion": 1
-    },
     "src/measure/agreement.ts": {
-      "type assertion": 3
-    },
-    "src/measure/benchmarks.ts": {
-      "type assertion": 1
-    },
-    "src/measure/no-work.ts": {
       "type assertion": 1
     },
     "src/measure/report.ts": {
-      "type assertion": 2
-    },
-    "src/measure/score.ts": {
-      "type assertion": 2
-    },
-    "src/measure/scorers.ts": {
-      "type assertion": 1
-    },
-    "src/measure/suite.ts": {
-      "type assertion": 4
-    },
-    "src/measure/trial-workspace.ts": {
-      "type assertion": 3
-    },
-    "src/measure/trial.ts": {
-      "type assertion": 6
-    },
-    "src/model/commands.ts": {
-      "type assertion": 5
-    },
-    "src/numbers/cost.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/facts.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/gates.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/measure.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/range.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/report.ts": {
-      "type assertion": 6
-    },
-    "src/numbers/stages.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/stats.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/visits.ts": {
       "type assertion": 1
     },
     "src/proof/checkout.ts": {
       "type assertion": 2
     },
-    "src/proof/hooks.ts": {
-      "type assertion": 1
-    },
     "src/proof/plan.ts": {
-      "type assertion": 16
+      "type assertion": 2
     },
     "src/proof/settings.ts": {
-      "type assertion": 2
-    },
-    "src/proof/sheet.ts": {
-      "type assertion": 4
+      "type assertion": 1
     },
     "src/proof/summary.ts": {
-      "type assertion": 13
+      "type assertion": 5
     },
     "src/registry/config.ts": {
-      "type assertion": 3
-    },
-    "src/registry/git.ts": {
       "type assertion": 2
-    },
-    "src/registry/registry.ts": {
-      "type assertion": 3
-    },
-    "src/registry/remote.ts": {
-      "type assertion": 6
-    },
-    "src/registry/worktrees.ts": {
-      "type assertion": 4
-    },
-    "src/resolve/expand.ts": {
-      "type assertion": 10
-    },
-    "src/resolve/extends.ts": {
-      "type assertion": 1
     },
     "src/resolve/params.ts": {
       "type assertion": 1
     },
-    "src/resolve/render.ts": {
-      "type assertion": 4
-    },
     "src/review/bench/run.ts": {
-      "type assertion": 4
+      "type assertion": 1
     },
     "src/review/diff.ts": {
       "type assertion": 1
-    },
-    "src/review/evidence.ts": {
-      "type assertion": 1
-    },
-    "src/review/glob.ts": {
-      "type assertion": 1
-    },
-    "src/review/policy.ts": {
-      "type assertion": 2
-    },
-    "src/review/risk.ts": {
-      "type assertion": 1
-    },
-    "src/runtime/machine.ts": {
-      "type assertion": 8
-    },
-    "src/runtime/read.ts": {
-      "type assertion": 1
-    },
-    "src/runtime/records.ts": {
-      "type assertion": 4
-    },
-    "src/runtime/start.ts": {
-      "type assertion": 2
     }
   },
   "lint": {
-    "src/cli/commands/answer.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/bench-reviewers.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/cancel.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/clean.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
-    },
-    "src/cli/commands/doctor.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/cli/commands/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
-      "eslint(complexity)": 2,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cli/commands/mcp.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/models.ts": {
-      "unicorn(no-array-sort)": 1
-    },
-    "src/cli/commands/register.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/cli/commands/retry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5
-    },
-    "src/cli/commands/score.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/program.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/cli/shared.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "src/exec/config.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "src/exec/errors.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
@@ -295,356 +60,85 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/exec/executor.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
-      "eslint(complexity)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2,
-      "eslint(max-params)": 4
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
+      "eslint(max-lines)": 1
     },
     "src/exec/fake-agent.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "eslint(complexity)": 2
-    },
-    "src/exec/gates.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/exec/interventions.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "src/exec/log.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/exec/protocol.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/exec/rebuild.ts": {
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/exec/store.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 35,
-      "eslint(complexity)": 1,
+      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(max-lines)": 1
     },
     "src/harness/acp-client.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(max-lines)": 1
     },
     "src/harness/adapters.ts": {
-      "anti-slop(no-known-value-widening)": 6,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(no-known-value-widening)": 1,
       "eslint(complexity)": 1
     },
-    "src/harness/capabilities.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
-    },
     "src/harness/driver.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-conditional-empty-object-spread)": 3,
+      "eslint(complexity)": 2
     },
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/harness/errors.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/harness/models.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-runtime-typeof)": 1
+      "anti-slop(no-conditional-empty-object-spread)": 1
     },
     "src/harness/permissions.ts": {
-      "anti-slop(no-known-value-widening)": 4,
       "eslint(no-new)": 1
     },
     "src/harness/session-setup.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(no-runtime-typeof)": 3
     },
     "src/harness/turn.ts": {
-      "anti-slop(no-runtime-typeof)": 9,
-      "anti-slop(no-unsafe-dictionary-type)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(no-underscore-dangle)": 1
     },
     "src/improve/loosen.ts": {
-      "anti-slop(no-chained-type-assertions)": 5,
       "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
-      "eslint(complexity)": 3,
-      "eslint(max-lines)": 1,
-      "unicorn(consistent-function-scoping)": 2,
-      "unicorn(no-array-sort)": 3
-    },
-    "src/improve/patterns.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(no-array-sort)": 4
-    },
-    "src/improve/prompt.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/propose.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 4
+      "anti-slop(no-unsafe-dictionary-type)": 1
     },
     "src/improve/read.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/record-write.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/improve/records.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/settings.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/improve/signals.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-conditional-empty-object-spread)": 13,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 2,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/load/ajv-errors.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(complexity)": 2,
-      "typescript(no-non-null-assertion)": 2
-    },
-    "src/load/codes.ts": {
-      "eslint(max-lines)": 1
-    },
-    "src/load/diagnostics.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/load/fs.ts": {
-      "anti-slop(no-known-value-widening)": 4,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/load/json.ts": {
       "anti-slop(no-runtime-typeof)": 2
     },
-    "src/load/loader.ts": {
-      "unicorn(no-array-sort)": 1
-    },
-    "src/load/rules/benchmarks.ts": {
-      "unicorn(no-array-sort)": 2
-    },
-    "src/load/rules/index.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/load/rules/repos.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "typescript(no-non-null-assertion)": 1
-    },
     "src/load/rules/scorers.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/load/schemas.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/load/xofs.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-shape-in-symbol-names)": 14
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/load/yaml.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/mcp/autostart.ts": {
-      "anti-slop(no-known-value-widening)": 2
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/mcp/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/mcp/server.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "unicorn(prefer-add-event-listener)": 1
     },
-    "src/mcp/tools.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 11,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-unknown-returns)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-reverse)": 1
-    },
     "src/measure/agreement.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/measure/benchmarks.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/measure/evidence.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/measure/judge.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3,
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/measure/no-work.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/report.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1
-    },
-    "src/measure/score.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-reverse)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/scorers.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 5
     },
     "src/measure/suite.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/measure/trial-workspace.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/measure/trial.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "eslint(complexity)": 1,
-      "eslint(no-shadow)": 1
-    },
-    "src/model/commands.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/numbers/cost.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/numbers/facts.ts": {
-      "anti-slop(no-runtime-typeof)": 7,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 1
-    },
-    "src/numbers/gates.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/measure.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/numbers/range.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/report.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(no-array-sort)": 6
-    },
-    "src/numbers/stages.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/stats.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/numbers/visits.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/proof/blobs.ts": {
-      "anti-slop(no-known-value-widening)": 3,
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/proof/checkout.ts": {
@@ -652,758 +146,86 @@
     },
     "src/proof/collect.ts": {
       "anti-slop(no-runtime-typeof)": 3,
-      "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
-      "eslint(max-params)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/proof/hooks.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/proof/open.ts": {
-      "anti-slop(no-known-value-widening)": 3
+      "eslint(max-params)": 1
     },
     "src/proof/plan.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 16,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/proof/settings.ts": {
       "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/proof/sheet.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-reverse)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/proof/summary.ts": {
-      "anti-slop(no-chained-type-assertions)": 6,
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 13,
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 5
     },
     "src/proof/validate.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/registry/git.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
-    "src/registry/registry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 3
-    },
-    "src/registry/remote.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6
+    "src/registry/git.ts": {
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/registry/worktrees.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 2
-    },
-    "src/resolve/blueprint.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4
-    },
-    "src/resolve/check.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-params)": 1,
-      "typescript(no-non-null-assertion)": 11,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-params)": 1
     },
     "src/resolve/components.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "typescript(no-non-null-assertion)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/resolve/effective.ts": {
-      "typescript(no-non-null-assertion)": 2,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/resolve/expand.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 10,
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1,
-      "typescript(no-non-null-assertion)": 10
-    },
-    "src/resolve/extends.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(no-shadow)": 2,
-      "typescript(no-non-null-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "typescript(no-non-null-assertion)": 1
     },
     "src/resolve/params.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "typescript(no-non-null-assertion)": 10,
-      "unicorn(no-array-sort)": 1
+      "typescript(no-non-null-assertion)": 4
     },
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
-    "src/resolve/render.ts": {
-      "anti-slop(no-chained-type-assertions)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "typescript(no-non-null-assertion)": 2,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/resolve/shared-worker.ts": {
-      "eslint(max-params)": 1
-    },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
     },
-    "src/resolve/sources/index.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/resolve/sources/registry.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(complexity)": 1,
-      "typescript(no-non-null-assertion)": 1
-    },
-    "src/resolve/versions.ts": {
-      "unicorn(no-array-sort)": 1
-    },
     "src/review/bench/run.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/review/bench/score.ts": {
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "src/review/evidence.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/review/glob.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/review/policy.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/review/prompt.ts": {
       "unicorn(no-thenable)": 1
     },
     "src/review/risk.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/roles.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/review/select.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(no-shadow)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/settings.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
     "src/review/validate.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-shape-in-symbol-names)": 3,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/runtime/api.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/runtime/human.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 4,
       "anti-slop(no-known-value-widening)": 1
     },
     "src/runtime/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
       "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/runtime/machine.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 8
     },
     "src/runtime/measure.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/runtime/read.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/runtime/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(consistent-function-scoping)": 1
-    },
     "src/runtime/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
       "eslint(complexity)": 1
     },
     "src/runtime/runtime.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
-      "anti-slop(no-runtime-typeof)": 1,
       "eslint(max-params)": 1
-    },
-    "src/runtime/sleep.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/runtime/start.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-useless-spread)": 1
-    }
-  },
-  "types": {
-    "src/cli/commands/resolve.ts": {
-      "TS4111": 1
-    },
-    "src/cli/shared.ts": {
-      "TS1294": 2,
-      "TS6133": 1
-    },
-    "src/exec/config.ts": {
-      "TS4111": 33
-    },
-    "src/exec/errors.ts": {
-      "TS1294": 3
-    },
-    "src/exec/executor.ts": {
-      "TS2322": 1,
-      "TS2375": 3,
-      "TS2379": 2
-    },
-    "src/exec/fake-agent.ts": {
-      "TS1294": 2
-    },
-    "src/exec/gates.ts": {
-      "TS1294": 1
-    },
-    "src/exec/home.ts": {
-      "TS4111": 1
-    },
-    "src/exec/log.ts": {
-      "TS4111": 4
-    },
-    "src/exec/protocol.ts": {
-      "TS4111": 16
-    },
-    "src/exec/store.ts": {
-      "TS1294": 1,
-      "TS4111": 77
-    },
-    "src/harness/adapters.ts": {
-      "TS2322": 1,
-      "TS4111": 1
-    },
-    "src/harness/capabilities.ts": {
-      "TS4111": 6
-    },
-    "src/harness/models.ts": {
-      "TS6133": 1
-    },
-    "src/harness/permissions.ts": {
-      "TS2322": 1
-    },
-    "src/harness/session-setup.ts": {
-      "TS4111": 6
-    },
-    "src/harness/turn.ts": {
-      "TS1294": 2,
-      "TS4111": 3
-    },
-    "src/improve/loosen.ts": {
-      "TS4111": 46
-    },
-    "src/improve/prompt.ts": {
-      "TS4111": 7
-    },
-    "src/improve/settings.ts": {
-      "TS4111": 8
-    },
-    "src/improve/signals.ts": {
-      "TS2379": 10
-    },
-    "src/load/ajv-errors.ts": {
-      "TS4111": 32
-    },
-    "src/load/blueprint-walk.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/automations.ts": {
-      "TS4111": 9
-    },
-    "src/load/rules/benchmarks.ts": {
-      "TS4111": 16
-    },
-    "src/load/rules/hooks.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/index.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/repos.ts": {
-      "TS4111": 30
-    },
-    "src/load/rules/scorers.ts": {
-      "TS4111": 12
-    },
-    "src/load/rules/webhooks.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/workers.ts": {
-      "TS4111": 2
-    },
-    "src/load/schema-check.ts": {
-      "TS4111": 1
-    },
-    "src/load/schemas.ts": {
-      "TS4111": 9
-    },
-    "src/load/xofs.ts": {
-      "TS4111": 11
-    },
-    "src/measure/judge.ts": {
-      "TS4111": 5
-    },
-    "src/measure/no-work.ts": {
-      "TS4111": 1
-    },
-    "src/measure/report.ts": {
-      "TS4111": 2
-    },
-    "src/measure/scorers.ts": {
-      "TS4111": 42
-    },
-    "src/measure/suite.ts": {
-      "TS4111": 56
-    },
-    "src/measure/trial-workspace.ts": {
-      "TS1294": 2
-    },
-    "src/measure/trial.ts": {
-      "TS2412": 1
-    },
-    "src/numbers/cost.ts": {
-      "TS4111": 8
-    },
-    "src/numbers/measure.ts": {
-      "TS4111": 19
-    },
-    "src/proof/collect.ts": {
-      "TS1294": 3,
-      "TS4111": 5
-    },
-    "src/proof/open.ts": {
-      "TS4111": 1
-    },
-    "src/proof/plan.ts": {
-      "TS4111": 9
-    },
-    "src/proof/settings.ts": {
-      "TS4111": 22
-    },
-    "src/proof/sheet.ts": {
-      "TS4111": 28
-    },
-    "src/proof/summary.ts": {
-      "TS4111": 10
-    },
-    "src/proof/validate.ts": {
-      "TS4111": 14
-    },
-    "src/registry/config.ts": {
-      "TS4111": 11
-    },
-    "src/registry/git.ts": {
-      "TS4111": 1
-    },
-    "src/registry/registry.ts": {
-      "TS1294": 1,
-      "TS4111": 9
-    },
-    "src/registry/worktrees.ts": {
-      "TS1294": 1
-    },
-    "src/resolve/blueprint.ts": {
-      "TS4111": 33
-    },
-    "src/resolve/check.ts": {
-      "TS4111": 4
-    },
-    "src/resolve/components.ts": {
-      "TS1294": 1,
-      "TS4111": 1
-    },
-    "src/resolve/effective.ts": {
-      "TS4111": 7
-    },
-    "src/resolve/errors.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/expand.ts": {
-      "TS1294": 1,
-      "TS4111": 86
-    },
-    "src/resolve/extends.ts": {
-      "TS4111": 19
-    },
-    "src/resolve/params.ts": {
-      "TS1294": 2,
-      "TS4111": 12
-    },
-    "src/resolve/render.ts": {
-      "TS4111": 32
-    },
-    "src/resolve/shared-worker.ts": {
-      "TS4111": 45
-    },
-    "src/resolve/sources/git.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "TS1294": 2,
-      "TS4111": 13
-    },
-    "src/resolve/sources/registry.ts": {
-      "TS1294": 2,
-      "TS4111": 1
-    },
-    "src/resolve/workers.ts": {
-      "TS4111": 45
-    },
-    "src/review/evidence.ts": {
-      "TS4111": 8
-    },
-    "src/review/risk.ts": {
-      "TS4111": 14
-    },
-    "src/review/roles.ts": {
-      "TS4111": 3
-    },
-    "src/review/settings.ts": {
-      "TS4111": 6
-    },
-    "src/review/validate.ts": {
-      "TS4111": 5
-    },
-    "src/runtime/machine.ts": {
-      "TS4111": 21
-    },
-    "src/runtime/run.ts": {
-      "TS1294": 3
-    },
-    "src/runtime/runtime.ts": {
-      "TS1294": 7,
-      "TS4111": 1
-    },
-    "src/runtime/start.ts": {
-      "TS1294": 1
-    }
-  },
-  "unused": {
-    "package.json": {
-      "dependency": 1
-    },
-    "src/cli/commands/bench-reviewers.ts": {
-      "export": 1
-    },
-    "src/cli/commands/doctor.ts": {
-      "exported type": 1
-    },
-    "src/exec/config.ts": {
-      "export": 1
-    },
-    "src/exec/events.ts": {
-      "export": 1,
-      "exported type": 3
-    },
-    "src/exec/executor.ts": {
-      "export": 1
-    },
-    "src/exec/home.ts": {
-      "export": 1
-    },
-    "src/exec/position.ts": {
-      "exported type": 2
-    },
-    "src/exec/prompts.ts": {
-      "export": 1
-    },
-    "src/exec/store.ts": {
-      "exported type": 1
-    },
-    "src/harness/acp-client.ts": {
-      "export": 1
-    },
-    "src/harness/adapters.ts": {
-      "export": 2,
-      "exported type": 2
-    },
-    "src/harness/models.ts": {
-      "exported type": 1
-    },
-    "src/harness/permissions.ts": {
-      "export": 1,
-      "exported type": 3
-    },
-    "src/harness/session-setup.ts": {
-      "export": 2
-    },
-    "src/improve/loosen.ts": {
-      "export": 1
-    },
-    "src/improve/patterns.ts": {
-      "export": 4
-    },
-    "src/improve/prompt.ts": {
-      "export": 1
-    },
-    "src/improve/propose.ts": {
-      "export": 2
-    },
-    "src/improve/read.ts": {
-      "export": 3,
-      "exported type": 1
-    },
-    "src/improve/records.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/improve/signals.ts": {
-      "export": 5
-    },
-    "src/load/codes.ts": {
-      "exported type": 1
-    },
-    "src/load/index.ts": {
-      "export": 6
-    },
-    "src/load/loader.ts": {
-      "exported type": 1
-    },
-    "src/load/xofs.ts": {
-      "export": 1
-    },
-    "src/mcp/autostart.ts": {
-      "export": 1
-    },
-    "src/mcp/records.ts": {
-      "export": 1
-    },
-    "src/mcp/server.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/mcp/tools.ts": {
-      "export": 2
-    },
-    "src/measure/agreement.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/measure/deps.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/measure/evidence.ts": {
-      "export": 2
-    },
-    "src/measure/judge.ts": {
-      "export": 1,
-      "exported type": 2
-    },
-    "src/measure/no-work.ts": {
-      "export": 2
-    },
-    "src/measure/paths.ts": {
-      "export": 1
-    },
-    "src/measure/report.ts": {
-      "exported type": 1
-    },
-    "src/measure/score.ts": {
-      "exported type": 1
-    },
-    "src/measure/scorers.ts": {
-      "export": 3,
-      "exported type": 1
-    },
-    "src/measure/suite.ts": {
-      "export": 2
-    },
-    "src/measure/trial.ts": {
-      "export": 3
-    },
-    "src/numbers/facts.ts": {
-      "export": 1
-    },
-    "src/numbers/measure.ts": {
-      "exported type": 2
-    },
-    "src/numbers/report.ts": {
-      "export": 3,
-      "exported type": 6
-    },
-    "src/numbers/stages.ts": {
-      "exported type": 1
-    },
-    "src/numbers/visits.ts": {
-      "exported type": 2
-    },
-    "src/proof/blobs.ts": {
-      "export": 1
-    },
-    "src/proof/checkout.ts": {
-      "export": 1
-    },
-    "src/proof/collect.ts": {
-      "export": 3
-    },
-    "src/proof/hooks.ts": {
-      "export": 1
-    },
-    "src/proof/open.ts": {
-      "export": 1
-    },
-    "src/proof/plan.ts": {
-      "export": 5
-    },
-    "src/proof/settings.ts": {
-      "export": 1
-    },
-    "src/proof/sheet.ts": {
-      "export": 2
-    },
-    "src/proof/summary.ts": {
-      "exported type": 1
-    },
-    "src/proof/types.ts": {
-      "export": 1,
-      "exported type": 7
-    },
-    "src/registry/config.ts": {
-      "export": 2
-    },
-    "src/registry/registry.ts": {
-      "export": 1
-    },
-    "src/registry/remote.ts": {
-      "export": 1
-    },
-    "src/registry/worktrees.ts": {
-      "export": 1
-    },
-    "src/resolve/blueprint.ts": {
-      "export": 1
-    },
-    "src/resolve/expand.ts": {
-      "exported type": 1
-    },
-    "src/resolve/extends.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/resolve/params.ts": {
-      "export": 1,
-      "exported type": 5
-    },
-    "src/resolve/prompt-file.ts": {
-      "export": 1
-    },
-    "src/resolve/shared-worker.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/git.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "export": 3
-    },
-    "src/resolve/versions.ts": {
-      "export": 1
-    },
-    "src/review/bench/run.ts": {
-      "exported type": 2
-    },
-    "src/review/bench/score.ts": {
-      "export": 1
-    },
-    "src/review/diff.ts": {
-      "exported type": 1
-    },
-    "src/review/evidence.ts": {
-      "exported type": 3
-    },
-    "src/review/glob.ts": {
-      "export": 1
-    },
-    "src/review/policy.ts": {
-      "export": 4
-    },
-    "src/review/prompt.ts": {
-      "exported type": 1
-    },
-    "src/review/risk.ts": {
-      "export": 4,
-      "exported type": 1
-    },
-    "src/review/roles.ts": {
-      "export": 2
-    },
-    "src/runtime/records.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/runtime/run.ts": {
-      "export": 1
-    },
-    "src/runtime/runtime.ts": {
-      "exported type": 1
-    },
-    "src/runtime/start.ts": {
-      "export": 1
     }
   }
 }

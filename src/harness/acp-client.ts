@@ -9,6 +9,7 @@
  */
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { Readable, Writable } from "node:stream";
+import { z } from "zod";
 import {
   client as acpClient,
   ndJsonStream,
@@ -89,12 +90,12 @@ export interface PromptOptions {
   limits?: TurnLimits;
 }
 
+/** An error object that carries a numeric JSON-RPC `code`. */
+const codedErrorSchema = z.object({ code: z.number() });
+
 function isRequestError(error: unknown): error is RequestError {
   return (
-    error instanceof RequestError ||
-    (typeof error === "object" &&
-      error !== null &&
-      typeof (error as { code?: unknown }).code === "number")
+    error instanceof RequestError || codedErrorSchema.safeParse(error).success
   );
 }
 
@@ -109,7 +110,7 @@ export function isAuthText(text: string): boolean {
   return text.trim().length < 300 && AUTH_TEXT.test(text.trim());
 }
 
-export function isNotFound(error: unknown): boolean {
+function isNotFound(error: unknown): boolean {
   return isRequestError(error) && error.code === RESOURCE_NOT_FOUND;
 }
 

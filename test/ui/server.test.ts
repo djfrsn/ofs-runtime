@@ -8,11 +8,11 @@ import { get } from "node:http";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import { connect } from "node:net";
+import { z } from "zod";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { rootRunId } from "../../src/exec/ids.js";
 import { Store } from "../../src/exec/store.js";
 import type {
-  EventView,
   EventsPageResponse,
   OverviewResponse,
   TaskResponse,
@@ -33,6 +33,8 @@ import {
   STATIC_ROOT,
   type Fixture,
   type Running,
+  idOf,
+  itemAt,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -50,28 +52,23 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
-const tasks = () =>
-  fixture.manifest.tasks as Record<string, string> &
-    Record<
-      "queued" | "waiting" | "failed" | "kickback" | "completed" | "running",
-      string
-    >;
-const gates = () => fixture.manifest.gates as Record<string, string>;
+const task = (role: string) => idOf(fixture.manifest.tasks, role);
+const gate = (role: string) => idOf(fixture.manifest.gates, role);
 
 describe("routes", () => {
   it("overview: the gates that need a person (oldest first), failed tasks, factory cards, slots", async () => {
     const o = await json<OverviewResponse>(port, "/api/overview");
     expect(o.now).toBe("2026-03-08T15:00:00.000Z");
     expect(o.gates.map((g) => g.id)).toEqual([
-      gates().waitingShip,
-      gates().proofWaitingPublish,
-      gates().docsWaitingPlan,
+      gate("waitingShip"),
+      gate("proofWaitingPublish"),
+      gate("docsWaitingPlan"),
     ]);
     expect(o.gates[0]?.answerCommands).toEqual([
-      `ofs answer ${gates().waitingShip} approve`,
-      `ofs answer ${gates().waitingShip} reject`,
+      `ofs answer ${gate("waitingShip")} approve`,
+      `ofs answer ${gate("waitingShip")} reject`,
     ]);
-    expect(o.failed.map((f) => f.id)).toEqual([tasks().failed]);
+    expect(o.failed.map((f) => f.id)).toEqual([task("failed")]);
     expect(
       o.factories.map((f) => [f.name, f.counts, f.openGates, f.repositories]),
     ).toEqual([
@@ -132,13 +129,13 @@ describe("routes", () => {
   it("tasks: every task with its row numbers; filters by factory and status; bad filters are refused", async () => {
     const all = await json<TasksResponse>(port, "/api/tasks");
     expect(all.tasks).toHaveLength(12);
-    const kickback = all.tasks.find((t) => t.id === tasks().kickback);
+    const kickback = all.tasks.find((t) => t.id === task("kickback"));
     expect(kickback).toMatchObject({
       status: "completed",
       rework: 2,
       title: "Show the delivery estimate on the cart page",
     });
-    const queued = all.tasks.find((t) => t.id === tasks().queued);
+    const queued = all.tasks.find((t) => t.id === task("queued"));
     expect(queued?.cost).toEqual({
       usd: null,
       reported: 0,
@@ -149,7 +146,7 @@ describe("routes", () => {
     // The list carries no prompt, reply or check output.
     expect(JSON.stringify(all)).not.toContain("ofs-result");
     const failed = await json<TasksResponse>(port, "/api/tasks?status=failed");
-    expect(failed.tasks.map((t) => t.id)).toEqual([tasks().failed]);
+    expect(failed.tasks.map((t) => t.id)).toEqual([task("failed")]);
     const docs = await json<TasksResponse>(
       port,
       `/api/tasks?factory=${fixture.manifest.factories.docs.id}`,
@@ -160,12 +157,14 @@ describe("routes", () => {
       404,
     );
   });
+});
 
+describe("routes", () => {
   it("task: header, events in pages, one event by id, text on demand; the list payload holds previews only", async () => {
-    const id = tasks().waiting;
+    const id = task("waiting");
     const t = await json<TaskResponse>(port, `/api/task/${id}`);
     expect(t.task.status).toBe("waiting_gate");
-    expect(t.task.openGates.map((g) => g.id)).toEqual([gates().waitingShip]);
+    expect(t.task.openGates.map((g) => g.id)).toEqual([gate("waitingShip")]);
     const page1 = await json<EventsPageResponse>(
       port,
       `/api/task/${id}/events?limit=10`,
@@ -180,12 +179,18 @@ describe("routes", () => {
     expect(page1.events.length + rest.events.length).toBe(t.task.eventCount);
     const turn = rest.events.find(
       (e) => e.type === "turn.completed" && e.stage === "implement",
-    ) as EventView;
-    const reply = (
-      turn.payload as {
-        reply: { $text: true; preview: string; sha256: string; size: number };
-      }
-    ).reply;
+    );
+    if (turn === undefined) throw new Error("no implement turn on the page");
+    const { reply } = z
+      .object({
+        reply: z.object({
+          $text: z.literal(true),
+          preview: z.string(),
+          sha256: z.string(),
+          size: z.number(),
+        }),
+      })
+      .parse(turn.payload);
     expect(reply.$text).toBe(true);
     expect(reply.preview.length).toBeLessThanOrEqual(161);
     expect(JSON.stringify(turn.payload)).not.toContain('"text"');
@@ -210,7 +215,7 @@ describe("routes", () => {
       ).status,
     ).toBe(400);
     expect(
-      (await http(port, `/api/task/${id}/event/${tasks().failed}`)).status,
+      (await http(port, `/api/task/${id}/event/${task("failed")}`)).status,
     ).toBe(400);
     expect((await http(port, `/api/task/t-zzzzzz`)).status).toBe(404);
     expect((await http(port, `/api/task/not-a-task`)).status).toBe(400);
@@ -220,7 +225,7 @@ describe("routes", () => {
     // The fixture's running task died mid-turn: a `turn.started` with no answer after it.
     const running = await json<TaskResponse>(
       port,
-      `/api/task/${tasks().running}`,
+      `/api/task/${task("running")}`,
     );
     expect(running.task.status).toBe("running");
     const turn = running.task.turnInProgress;
@@ -231,9 +236,9 @@ describe("routes", () => {
       attempt: 1,
       visit: 1,
     });
-    expect(turn?.sessionKey).toBe(`${tasks().running}:implementer`);
-    expect(typeof turn?.adapter).toBe("string");
-    expect(typeof turn?.model).toBe("string");
+    expect(turn?.sessionKey).toBe(`${task("running")}:implementer`);
+    expect(turn?.adapter).toEqual(expect.any(String));
+    expect(turn?.model).toEqual(expect.any(String));
     // No `ofs start` process holds the lock on the fixture home: it was started, nothing runs it.
     expect(turn?.runtimeAlive).toBe(false);
     expect(Date.parse(turn?.startedAt ?? "")).toBeLessThanOrEqual(
@@ -241,20 +246,20 @@ describe("routes", () => {
     );
     // A task whose turns all answered, and one that never ran, have none.
     expect(
-      (await json<TaskResponse>(port, `/api/task/${tasks().waiting}`)).task
+      (await json<TaskResponse>(port, `/api/task/${task("waiting")}`)).task
         .turnInProgress,
     ).toBeUndefined();
     expect(
-      (await json<TaskResponse>(port, `/api/task/${tasks().completed}`)).task
+      (await json<TaskResponse>(port, `/api/task/${task("completed")}`)).task
         .turnInProgress,
     ).toBeUndefined();
     expect(
-      (await json<TaskResponse>(port, `/api/task/${tasks().queued}`)).task
+      (await json<TaskResponse>(port, `/api/task/${task("queued")}`)).task
         .turnInProgress,
     ).toBeUndefined();
     // The task list says nothing about it: its "In status" cell is the status change, as before.
     const list = await json<TasksResponse>(port, "/api/tasks");
-    const row = list.tasks.find((t) => t.id === tasks().running);
+    const row = list.tasks.find((t) => t.id === task("running"));
     expect(row).not.toHaveProperty("turnInProgress");
     expect(row?.statusSince).toBe(running.task.statusSince);
   });
@@ -264,7 +269,7 @@ describe("routes", () => {
     // No `ofs start` process holds the lock on the fixture home.
     expect(all.runtimeAlive).toBe(false);
     expect(all.definitions.rework).toContain("stage visits above one");
-    const finished = all.tasks.find((t) => t.id === tasks().completed);
+    const finished = all.tasks.find((t) => t.id === task("completed"));
     // A finished task's terminal event is the one that set its current status.
     expect(finished?.finishedAt).toBe(finished?.statusSince);
     expect(Date.parse(finished?.finishedAt ?? "")).toBeGreaterThan(0);
@@ -275,10 +280,12 @@ describe("routes", () => {
       );
     }
   });
+});
 
+describe("routes", () => {
   it("task: one row per stage visit, with who ran it, its checks, its cost and the event to scroll to", async () => {
     const kickback = (
-      await json<TaskResponse>(port, `/api/task/${tasks().kickback}`)
+      await json<TaskResponse>(port, `/api/task/${task("kickback")}`)
     ).task;
     // The task went round: plan and implement were each entered twice, in the order it made them.
     expect(kickback.stageVisits.map((v) => [v.stage, v.visit])).toEqual([
@@ -290,8 +297,8 @@ describe("routes", () => {
     ]);
     const first = kickback.stageVisits[0];
     expect(first?.worker).toBe("planner");
-    expect(typeof first?.adapter).toBe("string");
-    expect(typeof first?.model).toBe("string");
+    expect(first?.adapter).toEqual(expect.any(String));
+    expect(first?.model).toEqual(expect.any(String));
     // The link target is the `stage.started` event of that visit.
     expect(first?.eventId).toMatch(/^e-/);
     expect(first?.turns).toBeGreaterThan(0);
@@ -303,7 +310,7 @@ describe("routes", () => {
     });
     // A failed task whose check never passed: the final result is the failure.
     const failed = (
-      await json<TaskResponse>(port, `/api/task/${tasks().failed}`)
+      await json<TaskResponse>(port, `/api/task/${task("failed")}`)
     ).task;
     const check = failed.stageVisits
       .flatMap((v) => v.checks)
@@ -312,13 +319,13 @@ describe("routes", () => {
     expect(check?.runs).toBe(3);
     // A task that has entered no stage has no rows at all.
     expect(
-      (await json<TaskResponse>(port, `/api/task/${tasks().queued}`)).task
+      (await json<TaskResponse>(port, `/api/task/${task("queued")}`)).task
         .stageVisits,
     ).toEqual([]);
   });
 
   it("task: a review stage names the reviewer the review policy chose", async () => {
-    const proof = (await json<TaskResponse>(port, `/api/task/${tasks().proof}`))
+    const proof = (await json<TaskResponse>(port, `/api/task/${task("proof")}`))
       .task;
     const review = proof.stageVisits.find((v) => v.stage === "review");
     expect(review?.reviewer).toMatchObject({
@@ -333,7 +340,7 @@ describe("routes", () => {
   it("shows an unknown event type and a newer schemaVersion as they are, never drops them", async () => {
     const page = await json<EventsPageResponse>(
       port,
-      `/api/task/${tasks().completed}/events`,
+      `/api/task/${task("completed")}/events`,
     );
     const unknown = page.events.find(
       (e) => e.id === fixture.manifest.injected.unknownType,
@@ -377,12 +384,12 @@ describe("read-only surface", () => {
       for (const path of [
         "/",
         "/api/overview",
-        `/api/task/${tasks().waiting}`,
+        `/api/task/${task("waiting")}`,
         "/api/live",
       ]) {
         const r = await http(port, path, { method });
         expect(r.status, `${method} ${path}`).toBe(405);
-        expect(r.headers.allow).toBe("GET");
+        expect(r.headers["allow"]).toBe("GET");
       }
     }
   });
@@ -443,7 +450,7 @@ describe("blobs", () => {
 
   it("serves a blob by its SHA-256 as plain text, in pages", async () => {
     const { names } = docsBlobs();
-    const sha = names[0] as string;
+    const sha = itemAt(names, 0);
     const id = fixture.manifest.factories.docs.id;
     const whole = await http(port, `/api/blob/${id}/${sha}`);
     expect(whole.status).toBe(200);
@@ -459,7 +466,7 @@ describe("blobs", () => {
 
   it("refuses ids that are not 64 lowercase hex characters, and paths that leave the blob folder", async () => {
     const id = fixture.manifest.factories.docs.id;
-    const sha = docsBlobs().names[0] as string;
+    const sha = itemAt(docsBlobs().names, 0);
     for (const bad of [
       "..%2f..%2fstate.db",
       "..",
@@ -557,14 +564,14 @@ describe("live stream", () => {
               try {
                 start = Date.now();
                 writer.append(
-                  tasks().queued,
+                  task("queued"),
                   [
                     {
                       type: "deploy.announced",
                       payload: { note: "appended by the test" },
                     } as never,
                   ],
-                  { runId: rootRunId(tasks().queued) },
+                  { runId: rootRunId(task("queued")) },
                 );
               } finally {
                 writer.close();
