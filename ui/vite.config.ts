@@ -19,5 +19,7 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
+    // No asset becomes a `data:` URI: the policy allows images from this origin only.
+    assetsInlineLimit: 0,
   },
 });

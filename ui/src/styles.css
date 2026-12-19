@@ -176,10 +176,6 @@
   text-transform: var(--ofs-badge-transform);
 }
 
-@utility heading-case {
-  text-transform: var(--ofs-heading-transform);
-}
-
 @utility prompt-before {
   &::before {
     content: var(--ofs-command-prompt);
