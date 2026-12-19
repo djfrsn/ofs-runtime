@@ -26,6 +26,7 @@ import { UiContext } from "./context.js";
 import { guard, HttpError, sendBytes, sendError, sendJson } from "./http.js";
 import { LiveHub } from "./live.js";
 import { matchRoute } from "./routes.js";
+import { readThemeFile, themesResponse } from "./theme.js";
 
 /** The default port of `ofs ui`. */
 export const DEFAULT_UI_PORT = 7419;
@@ -46,8 +47,13 @@ export interface UiServerOptions {
   home: ReadHome;
   /** Default `DEFAULT_UI_PORT`; 0 picks a free port. */
   port?: number;
-  /** Folder of the built page (`index.html`, scripts, styles). Default: `dist/ui/web` next to this module. */
+  /** Folder of the built page (`index.html`, scripts, styles). Default: `pageRoot(false)`. */
   webRoot?: string;
+  /**
+   * The person's own theme (`ofs ui --theme`), served at `/theme.css` and read on every request.
+   * Without one, `/theme.css` is an empty stylesheet.
+   */
+  themeFile?: string;
   /** Clock in ms. Default: the home's clock. */
   now?: () => number;
   /** Minutes east of UTC for "today". Default: this machine's zone. */
@@ -72,11 +78,31 @@ const TYPES = new Map([
   [".svg", "image/svg+xml"],
 ]);
 
-/** Paths of the page's own files: lowercase names, no dots but the extension, no `..`. */
+/**
+ * Paths of the page's own files: lowercase names, no dots but the extension, no `..`. The new
+ * page's build names its files to fit (`ui/vite.config.ts`), and the build checks that it did.
+ */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
 
-function defaultWebRoot(): string {
-  return resolve(dirname(fileURLToPath(import.meta.url)), "../web");
+/**
+ * The folder of the built page next to this module: the new page (`dist/ui/app`), or the old one
+ * (`dist/ui/web`, `ofs ui --legacy-page`) until it is deleted.
+ */
+export function pageRoot(legacy: boolean): string {
+  return resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    legacy ? "../web" : "../app",
+  );
+}
+
+/** `/theme.css`: the person's theme file as it is on disk now, or an empty stylesheet. */
+function serveTheme(res: ServerResponse, themeFile: string | undefined): void {
+  // A file that cannot be served fails the request with 500 and a reason that names no path.
+  const css =
+    themeFile === undefined
+      ? Buffer.alloc(0)
+      : readThemeFile(themeFile, "the theme file");
+  sendBytes(res, "text/css; charset=utf-8", css);
 }
 
 function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
@@ -145,7 +171,8 @@ function fail(res: ServerResponse, error: unknown): void {
 export async function startUiServer(
   options: UiServerOptions,
 ): Promise<UiServer> {
-  const webRoot = options.webRoot ?? defaultWebRoot();
+  const webRoot = options.webRoot ?? pageRoot(false);
+  const { themeFile } = options;
   const now = options.now ?? options.home.now;
   const offset =
     options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset());
@@ -160,6 +187,14 @@ export async function startUiServer(
       const path = url.pathname;
       if (path === "/api/live") {
         hub.connect(res);
+        return;
+      }
+      if (path === "/api/themes") {
+        sendJson(res, 200, themesResponse(themeFile));
+        return;
+      }
+      if (path === "/theme.css") {
+        serveTheme(res, themeFile);
         return;
       }
       if (path.startsWith("/api/")) {

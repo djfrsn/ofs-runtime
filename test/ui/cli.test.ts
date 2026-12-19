@@ -2,7 +2,7 @@
  * `ofs ui`: prints the address, serves until stopped, and exits 2 naming `--port` on a busy or
  * bad port. Opening the browser is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,6 +89,51 @@ describe("ofs ui", () => {
       const result = await ui(["--port", bad], scratchEnv());
       expect(result.code, bad).toBe(2);
       expect(result.err, bad).toMatch(/--port|option/);
+    }
+  });
+});
+
+describe("ofs ui --theme and --legacy-page", () => {
+  function scratchDir(): string {
+    const dir = mkdtempSync(join(tmpdir(), "ofs-ui-theme-"));
+    dirs.push(dir);
+    return dir;
+  }
+
+  it("serves the theme file at /theme.css and the themes with it as the default", async () => {
+    const theme = join(scratchDir(), "mine.css");
+    writeFileSync(theme, "/* theme: Mine */\n:root { --ofs-radius-md: 0; }\n");
+    const result = await ui(
+      ["--port", "0", "--theme", theme, "--legacy-page"],
+      scratchEnv(),
+      async (url) => {
+        const port = Number(new URL(url).port);
+        const css = await http(port, "/theme.css");
+        expect(css.status).toBe(200);
+        expect(css.body).toContain("--ofs-radius-md: 0");
+        const themes = await http(port, "/api/themes");
+        expect(JSON.parse(themes.body)).toMatchObject({ default: "custom" });
+      },
+    );
+    expect(result.code).toBe(0);
+  });
+
+  it("exits 2 with a message naming --theme when the file is missing, a folder or too large", async () => {
+    const dir = scratchDir();
+    const big = join(dir, "big.css");
+    writeFileSync(big, "x".repeat(256 * 1024 + 1));
+    const folder = join(dir, "folder.css");
+    mkdirSync(folder);
+    const cases: [string, string][] = [
+      [join(dir, "missing.css"), "cannot be read"],
+      [folder, "is not a regular file"],
+      [big, "is larger than 256 KiB (262145 bytes)"],
+    ];
+    for (const [path, reason] of cases) {
+      const result = await ui(["--port", "0", "--theme", path], scratchEnv());
+      expect(result.code, path).toBe(2);
+      expect(result.err, path).toBe(`error: --theme ${path}: ${reason}\n`);
+      expect(result.out, path).toBe("");
     }
   });
 });
