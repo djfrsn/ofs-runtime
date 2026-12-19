@@ -204,9 +204,11 @@ After the stage turn, in this order:
 3. Validate `outputs` against `x-ofs.outputSchema` (Ajv, all errors). Invalid:
    rejected with the errors. **Choice:** formats (`format: uri`, ...) are not
    checked.
-4. Run each `x-ofs.checks` command in the task workspace (`sh` via
-   `spawn(shell)`, async, own process group, killed at `timeoutSeconds`,
-   default 600, with the cleaned environment of [`config.md`](config.md)). Only
+4. Run each `x-ofs.checks` command in the task workspace (this machine's
+   shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
+   written for `sh` does not run; async, killed with what it started at
+   `timeoutSeconds` as a command stage is (below), default 600, with the cleaned
+   environment of [`config.md`](config.md)). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
    is a rejection; the output tail goes back to the stage. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
@@ -273,18 +275,47 @@ measure:
 **What runs.** `shell` is required and is one of `sh`, `bash`, `pwsh`,
 `powershell`, `cmd`; there is no default, so a factory says which shell its
 command is written for. The named program is started with the command as one
-argument — `sh -c`, `bash -c`, `pwsh -NoProfile -NonInteractive -Command`,
-`powershell -NoProfile -NonInteractive -Command`, `cmd /d /s /c` — never through
-`spawn(..., { shell: true })`, so the shell cannot be the machine's default
-instead of the factory's. It runs in its own process group and is killed at
-`timeoutSeconds` (default 600, the checks' default) exactly as a check is. `cwd`
+argument, never through `spawn(..., { shell: true })`, so the shell cannot be the
+machine's default instead of the factory's:
+
+| `shell` | Started as | A variable in the command |
+| --- | --- | --- |
+| `sh`, `bash` | `sh -c <command>` | `"$OFS_OUTPUTS_FILE"` |
+| `pwsh`, `powershell` | `pwsh -NoProfile -NonInteractive -EncodedCommand <base64>` | `$env:OFS_OUTPUTS_FILE` |
+| `cmd` | `cmd.exe /d /s /c "<command>"`, passed as written | `"%OFS_OUTPUTS_FILE%"` |
+
+PowerShell gets the command as `-EncodedCommand` (base64 of UTF-16LE), because
+`-Command <text>` passes through two quoting rules on Windows and loses double
+quotes. A few lines follow the command so the exit code is the command's:
+`-Command` exits 1 for a native program's non-zero code whatever the code was;
+here a native program's code is kept, a last statement that succeeded exits 0,
+and a failed cmdlet exits 1. `cmd` gets the command in one pair of quotes that
+`/s` strips, without Node's quoting (`windowsVerbatimArguments`), as Node starts
+`cmd` for a check. A command for `cmd` is one line: a new line ends it, so join
+commands with `&`.
+
+On Windows `sh` and `bash` mean Git for Windows': they are looked for on `PATH`
+outside `System32` and `WindowsApps`, whose `bash.exe` starts WSL, a Linux
+machine of its own, and then in Git's install folders (`Git\bin`,
+`Git\usr\bin` under `ProgramFiles` and `LOCALAPPDATA\Programs`). When only
+WSL's is there, the shell counts as not found.
+
+**Stopping a command.** At `timeoutSeconds` (default 600, the checks' default)
+the command is killed with what it started, as a check is. On macOS and Linux it
+has a process group of its own, and the group is killed. Windows has no process
+groups: the runtime runs `taskkill /pid <pid> /t /f`, which ends the shell and
+every process whose chain of parents leads to it, and kills the shell alone when
+`taskkill` cannot run. A process whose parent had already exited is not in that
+chain and keeps running; only a job object (which kills every process started in
+it when it closes) would catch it, and Node has no way to make one without native
+code. `cwd`
 is a path relative to the folder a check of that stage would run in (an absolute
 one is allowed); without it, that folder. A shell this machine does not have is
 reported **before the task starts** — by the check the runtime runs before every
 run, and so by `ofs doctor` for a registered factory — with the stage and the
-shell named (`commands/shell-missing`). `pwsh`, `powershell` and `cmd` are
-covered by tests of how the argument list is built, not by running them: nothing
-of this runtime has run on Windows.
+shell named (`commands/shell-missing`). Each of the five runs in the tests on
+every machine that has it: the Windows job of CI has all five, and macOS and
+Linux run `sh`, `bash` and `pwsh` where it is installed.
 
 **The environment.** Values of the task never become part of the command's text.
 An earlier stage's output is written by an agent, and text spliced into a command
