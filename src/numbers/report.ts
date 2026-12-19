@@ -399,7 +399,7 @@ export interface ReportOptions {
 }
 
 function measure(value: number | null, tasks: Iterable<string>): Measure {
-  return { value, tasks: [...tasks].sort() };
+  return { value, tasks: [...tasks].toSorted() };
 }
 
 function intervention(
@@ -434,7 +434,7 @@ function totalOf(
     count += n;
     ids.push(t.taskId);
   }
-  return { count, tasks: ids.sort() };
+  return { count, tasks: ids.toSorted() };
 }
 
 /** Tasks whose named counts (checks, denials, stages) add up, keyed by name, most first. */
@@ -457,10 +457,10 @@ function byName(
       ([name, entry]): NamedMeasure => ({
         name,
         value: entry.value,
-        tasks: [...entry.tasks].sort(),
+        tasks: [...entry.tasks].toSorted(),
       }),
     )
-    .sort(
+    .toSorted(
       (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
     );
 }
@@ -499,11 +499,11 @@ function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
       ([name, entry]): DenialMeasure => ({
         name,
         value: entry.value,
-        tasks: [...entry.tasks].sort(),
+        tasks: [...entry.tasks].toSorted(),
         examples: entry.examples,
       }),
     )
-    .sort(
+    .toSorted(
       (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
     );
 }

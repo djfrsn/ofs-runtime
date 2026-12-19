@@ -186,9 +186,9 @@ export function reasonClass(text: string): string {
   t = t.replace(/\b[0-9a-f]{7,64}\b/g, "#").replace(/\d+(\.\d+)?/g, "#");
   t = t.replace(/\s+/g, " ").trim();
   if (t.length > 80) {
-    const cut = t.slice(0, 80);
-    const space = cut.lastIndexOf(" ");
-    t = `${space > 40 ? cut.slice(0, space) : cut}…`;
+    const first80 = t.slice(0, 80);
+    const space = first80.lastIndexOf(" ");
+    t = `${space > 40 ? first80.slice(0, space) : first80}…`;
   }
   return t === "" ? "(no reason)" : t;
 }
@@ -264,7 +264,7 @@ export function extractSignals(
   };
   // The output.rejected that follows a failed check in the same attempt is the same problem.
   const failedCheck = new Set<string>();
-  const sorted = [...events].sort((a, b) => a.seq - b.seq);
+  const sorted = [...events].toSorted((a, b) => a.seq - b.seq);
   for (const e of sorted) {
     const p = e.payload;
     const stage = e.stage ?? stageOf.get(e.taskId);
@@ -311,9 +311,9 @@ export function extractSignals(
         const to = str(field(p, "to"));
         const kickback = field(p, "kickback") === true;
         if (from !== undefined && to !== undefined) {
-          const options = field(p, "options");
-          const chosen = Array.isArray(options)
-            ? options.find((o) => str(field(o, "to")) === to)
+          const edgeOptions = field(p, "options");
+          const chosen = Array.isArray(edgeOptions)
+            ? edgeOptions.find((o) => str(field(o, "to")) === to)
             : undefined;
           const when = str(field(chosen, "when"));
           const reason = str(field(p, "reason"));

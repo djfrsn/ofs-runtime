@@ -160,7 +160,7 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
       // a half-written or foreign file: not a proposal
     }
   }
-  return out.sort(
+  return out.toSorted(
     (a, b) =>
       a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
   );

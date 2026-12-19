@@ -34,6 +34,14 @@ const ev = (
 const committed = (status: string, time: string) =>
   ev("step.committed", time, { payload: { status } });
 
+const iso = (n: number) => new Date(n).toISOString();
+
+const shareOf = (t: TaskNumbers) =>
+  numbersReport([t], {}).total.clean.share.value;
+
+const sums = (groups: NumbersGroup[]) =>
+  groups.reduce((n, g) => n + g.tasks, 0);
+
 describe("numbers of the report: unit", () => {
   it("the middle value and the 90th percentile by nearest rank; an empty list has neither", () => {
     expect(median([])).toBeNull();
@@ -78,7 +86,6 @@ describe("numbers of the report: unit", () => {
 
   it("the ranges: today from local midnight, 7 and 30 calendar days back, all from the epoch", () => {
     const now = Date.parse("2026-03-08T15:00:00Z");
-    const iso = (n: number) => new Date(n).toISOString();
     expect(iso(rangeOf("today", now, 0).from)).toBe("2026-03-08T00:00:00.000Z");
     expect(iso(rangeOf("7d", now, 0).from)).toBe("2026-03-02T00:00:00.000Z");
     expect(iso(rangeOf("30d", now, 0).from)).toBe("2026-02-07T00:00:00.000Z");
@@ -199,8 +206,6 @@ describe("numbers of the report: unit", () => {
         ...extra,
         committed("completed", "2026-03-01T12:00:00Z"),
       ]);
-    const shareOf = (t: TaskNumbers) =>
-      numbersReport([t], {}).total.clean.share.value;
     const gateOpened = (mode: string) =>
       ev("gate.opened", "2026-03-01T11:00:00Z", {
         payload: { gateId: "g-1", gate: "ship", mode },
@@ -425,7 +430,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     const byId = new Map(
       Object.entries(fixture.manifest.tasks).map(([role, id]) => [id, role]),
     );
-    return ids.map((id) => byId.get(id) ?? id).sort();
+    return ids.map((id) => byId.get(id) ?? id).toSorted();
   };
 
   it("says how many tasks have finished, in each scope, whatever the range", () => {
@@ -549,7 +554,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
       {
         name: "change-file",
         value: 6,
-        tasks: [t("failed"), t("retried")].sort(),
+        tasks: [t("failed"), t("retried")].toSorted(),
       },
     ]);
   });
@@ -574,8 +579,6 @@ describe("numbers of the report: exact values on the fixture home", () => {
   });
 
   it("splits by worker, by model and by adapter; the groups add up to the whole", () => {
-    const sums = (groups: NumbersGroup[]) =>
-      groups.reduce((n, g) => n + g.tasks, 0);
     const worker = report("all", "worker");
     expect(worker.groups.map((g) => [g.key, g.tasks])).toEqual([
       ["foreman", 3],

@@ -830,7 +830,7 @@ describe("ofs improve: who may run it", () => {
     gitIn(repo, "init", "-q", "-b", "main");
     const factory = writeE2EFactory(join(repo, "factory"));
     expect((await cli(["register", factory], { home })).code).toBe(0);
-    const before = readdirSync(home).sort();
+    const before = readdirSync(home).toSorted();
     const r = await cli(["improve", "--report", "--factory", NAME], {
       home,
       env: { OFS_AGENT_SESSION: "1" },
@@ -841,7 +841,7 @@ describe("ofs improve: who may run it", () => {
     expect(
       (await cli(["improve", "list", "--factory", NAME], { home })).out,
     ).toBe(`no proposals for ${NAME}\n`);
-    expect(readdirSync(home).sort()).toEqual(before);
+    expect(readdirSync(home).toSorted()).toEqual(before);
     expect(existsSync(join(home, "factories"))).toBe(false);
   });
 });

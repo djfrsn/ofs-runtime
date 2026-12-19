@@ -6,7 +6,7 @@
 /** The middle value of a list; the mean of the two middle ones when their number is even. */
 export function median(values: readonly number[]): number | null {
   if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...values].toSorted((a, b) => a - b);
   const half = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 1) return sorted[half] as number;
   return ((sorted[half - 1] as number) + (sorted[half] as number)) / 2;
@@ -21,7 +21,7 @@ export function percentile(
   p: number,
 ): number | null {
   if (values.length === 0) return null;
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...values].toSorted((a, b) => a - b);
   const rank = Math.min(
     sorted.length,
     Math.max(1, Math.ceil(p * sorted.length)),

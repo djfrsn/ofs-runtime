@@ -24,7 +24,7 @@ const TARGET_LIMIT = 1000;
  * member (by worker and detail), so every member is shown.
  */
 export function promptSignals(p: Pattern): Signal[] {
-  const recent = [...p.signals].sort((a, b) => b.seq - a.seq);
+  const recent = [...p.signals].toSorted((a, b) => b.seq - a.seq);
   if (!p.rollup) return recent.slice(0, MAX_SIGNALS);
   const lanes = new Map<string, Signal[]>();
   for (const s of recent) {

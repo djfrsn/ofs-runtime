@@ -68,7 +68,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     const sorted = report.patterns
       .filter((p) => !p.rollup)
       .map((p) => [p.label, p.count, p.taskIds]);
-    expect([sorted[0], ...sorted.slice(1).sort()]).toEqual([
+    expect([sorted[0], ...sorted.slice(1).toSorted()]).toEqual([
       [
         "permission denied: tool Read, outside the workspace (stage implement, worker implementer)",
         3,
@@ -348,7 +348,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
         t.label.replace(" (stage implement, worker implementer)", ""),
         t.count,
       ]) ?? [];
-    expect(top.slice(0, 3).sort()).toEqual([
+    expect(top.slice(0, 3).toSorted()).toEqual([
       ["permission denied: cat", 2],
       ["permission denied: rm", 2],
       ["permission denied: sed", 2],
@@ -358,7 +358,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
       report.patterns
         .filter((p) => !p.rollup)
         .map((p) => p.key.detail)
-        .sort(),
+        .toSorted(),
     ).toEqual([
       "cat",
       "cd",

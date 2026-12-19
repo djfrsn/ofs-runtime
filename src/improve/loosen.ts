@@ -139,7 +139,7 @@ function canonical(value: unknown): string {
     if (Array.isArray(v)) return v.map(norm);
     if (isObject(v)) {
       const out: Record<string, unknown> = {};
-      for (const k of Object.keys(v).sort())
+      for (const k of Object.keys(v).toSorted())
         if (v[k] !== undefined) out[k] = norm(v[k]);
       return out;
     }
@@ -179,7 +179,9 @@ function stagesByName(f: EffectiveFactory): Map<string, Stage> {
 function diffPointers(a: unknown, b: unknown, at = ""): string[] {
   if (same(a, b)) return [];
   if (isObject(a) && isObject(b)) {
-    const keys = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort();
+    const keys = [
+      ...new Set([...Object.keys(a), ...Object.keys(b)]),
+    ].toSorted();
     return keys.flatMap((k) =>
       diffPointers(
         a[k],
@@ -256,13 +258,15 @@ function workerView(w: EffectiveFactory["workers"][string]): JsonObject {
   };
 }
 
+/** Loaded documents by name: each one's data and body. */
+function docs(r: Record<string, { data: JsonObject; body?: string }>) {
+  const out: JsonObject = {};
+  for (const [k, v] of Object.entries(r))
+    out[k] = { data: v.data, body: v.body ?? null };
+  return out;
+}
+
 function loadedView(f: EffectiveFactory): JsonObject {
-  const docs = (r: Record<string, { data: JsonObject; body?: string }>) => {
-    const out: JsonObject = {};
-    for (const [k, v] of Object.entries(r))
-      out[k] = { data: v.data, body: v.body ?? null };
-    return out;
-  };
   const benchmarks: JsonObject = {};
   for (const [slug, b] of Object.entries(f.loaded.benchmarks)) {
     const tasks: JsonObject = {};
@@ -570,6 +574,9 @@ function compareChecks(
 
 const ruleKey = (r: unknown) => canonical(r);
 
+/** The `rules` list of a permissions mapping; none when it is not a list. */
+const rules = (o: JsonObject) => (Array.isArray(o["rules"]) ? o["rules"] : []);
+
 /**
  * Permissions (`x-ofs.permissions`). Deny rules win over allow rules whatever their order, so a
  * change is no wider when: the mode is the same (absent = `extend`); every allow rule after was
@@ -637,8 +644,6 @@ export function comparePermissions(
       rule: "permission",
       message: `sets an unknown permission default ${JSON.stringify(ad)}`,
     });
-  const rules = (o: JsonObject) =>
-    Array.isArray(o["rules"]) ? o["rules"] : [];
   const allowBefore = new Set(
     rules(b)
       .filter((r) => isObject(r) && r["action"] === "allow")
@@ -734,7 +739,7 @@ export function checkLoosening(
       });
   const common = Object.keys(before.workers)
     .filter((id) => id in after.workers)
-    .sort();
+    .toSorted();
   const vb = controlView(before, before, common);
   const va = controlView(after, before, common);
   // Gates are compared above; the views leave them out.

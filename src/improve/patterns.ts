@@ -254,13 +254,13 @@ function rollups(
     if (first.key.unvalidated) key.unvalidated = true;
     const signals = members
       .flatMap((m) => m.signals)
-      .sort((a, b) => a.seq - b.seq);
+      .toSorted((a, b) => a.seq - b.seq);
     const taskIds: string[] = [];
     for (const s of signals)
       if (!taskIds.includes(s.taskId)) taskIds.push(s.taskId);
     const total = { count: signals.length, taskCount: taskIds.length };
     if (!isCandidate(total, settings)) continue;
-    const ranked = [...members].sort(
+    const ranked = [...members].toSorted(
       (a, b) => b.count - a.count || a.id.localeCompare(b.id),
     );
     out.push({
@@ -272,10 +272,10 @@ function rollups(
       taskIds,
       eventIds: signals.map((s) => s.eventId),
       signals,
-      firstAt: members.map((m) => m.firstAt).sort()[0] as string,
+      firstAt: members.map((m) => m.firstAt).toSorted()[0] as string,
       lastAt: members
         .map((m) => m.lastAt)
-        .sort()
+        .toSorted()
         .at(-1) as string,
       candidate: true,
       why: "rollup",

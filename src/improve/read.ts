@@ -48,7 +48,7 @@ async function readImproveConfig(root: string): Promise<ImproveConfig> {
   const improveScorers = Object.entries(loaded.scorers)
     .filter(([, s]) => scorerOptsIn(s.data))
     .map(([slug]) => slug)
-    .sort();
+    .toSorted();
   return { settings: improveSettings(loaded.factory.data), improveScorers };
 }
 

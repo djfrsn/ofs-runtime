@@ -82,7 +82,7 @@ const posix = (p: string) => p.split(sep).join("/");
 function listFiles(root: string, limit = 300): string[] {
   const out: string[] = [];
   const walk = (dir: string) => {
-    for (const name of readdirSync(dir).sort()) {
+    for (const name of readdirSync(dir).toSorted()) {
       if (out.length >= limit) return;
       if (name === ".git" || name === "node_modules") continue;
       const full = join(dir, name);
@@ -106,7 +106,7 @@ function diffFolders(a: string, b: string): string[] {
     else if (!readFileSync(join(a, p)).equals(readFileSync(join(b, p))))
       out.push(p);
   }
-  return out.sort();
+  return out.toSorted();
 }
 
 interface Workspace {
@@ -209,7 +209,7 @@ async function gitWorkspace(
       ).split("\0");
       const all = [
         ...new Set([...tracked, ...untracked].filter((p) => p !== "")),
-      ].sort();
+      ].toSorted();
       return all.map((p) => {
         if (factoryRel === "") return { path: p, outside: false };
         return p.startsWith(`${factoryRel}/`)
@@ -264,15 +264,17 @@ async function gitWorkspace(
   };
 }
 
+/** Whether a path copied into a patch workspace is outside `.git` and `node_modules`. */
+const notGitOrModules = (src: string) =>
+  !src.split(sep).some((part) => part === ".git" || part === "node_modules");
+
 function patchWorkspace(root: string, dir: string): Workspace {
   const base = join(dir, "base");
   const copy = join(dir, "factory");
   const file = join(dir, "proposal.patch");
   mkdirSync(dir, { recursive: true });
-  const filter = (src: string) =>
-    !src.split(sep).some((part) => part === ".git" || part === "node_modules");
-  cpSync(root, base, { recursive: true, filter });
-  cpSync(root, copy, { recursive: true, filter });
+  cpSync(root, base, { recursive: true, filter: notGitOrModules });
+  cpSync(root, copy, { recursive: true, filter: notGitOrModules });
   return {
     mode: "patch",
     factoryDir: copy,
@@ -434,7 +436,7 @@ export async function propose(input: ProposeInput): Promise<ProposalRecord> {
         `the factory is not valid now; fix it first (ofs validate ${input.entry.path})`,
       );
     const beforeFactory: EffectiveFactory = before.effective;
-    suites = Object.keys(beforeFactory.loaded.benchmarks).sort();
+    suites = Object.keys(beforeFactory.loaded.benchmarks).toSorted();
     // A prompt file the changed blueprint names may change only when it is new: pointing a stage at an
     // existing file (a script a check runs, say) and then editing it must not pass as a prompt change.
     const existing = new Set(listFiles(ws.factoryDir, Number.MAX_SAFE_INTEGER));

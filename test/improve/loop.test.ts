@@ -135,7 +135,7 @@ describe("improve on a real loop log", () => {
       ],
     ]);
     // Ties are ordered by id. A read in the task's own workspace (its real path) is inside.
-    expect(rows.slice(2, 4).sort()).toEqual([
+    expect(rows.slice(2, 4).toSorted()).toEqual([
       [
         "permission denied: tool Read, inside the workspace (stage implement, worker implementer)",
         3,
@@ -151,7 +151,7 @@ describe("improve on a real loop log", () => {
         "threshold",
       ],
     ]);
-    expect(rows.slice(4).sort()).toEqual([
+    expect(rows.slice(4).toSorted()).toEqual([
       [
         "permission denied: cat (stage implement, worker implementer)",
         1,

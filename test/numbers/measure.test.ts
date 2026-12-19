@@ -130,7 +130,7 @@ describe("a scorer’s verdicts", () => {
         verdict({ rubricDigest: "digest-2" }),
       ),
     ]);
-    expect([...tallies.keys()].sort()).toEqual(["clarity", "docs-quality"]);
+    expect([...tallies.keys()].toSorted()).toEqual(["clarity", "docs-quality"]);
     expect(tallies.get("docs-quality")?.rubricDigest).toBe("digest-2");
     expect(tallies.get("clarity")?.rubricDigest).toBe("digest-c");
   });
@@ -217,6 +217,10 @@ describe("a scorer’s verdicts", () => {
   });
 });
 
+/** What the log's latest verdict of the scorer says, as `scorerState` takes it. */
+const latest = (rubricDigest?: string, verdicts = 2) =>
+  rubricDigest === undefined ? { verdicts } : { verdicts, rubricDigest };
+
 describe("the agreement record", () => {
   const record = {
     schemaVersion: 1,
@@ -255,10 +259,6 @@ describe("the agreement record", () => {
       validated: false,
     });
   });
-
-  /** What the log's latest verdict of the scorer says, as `scorerState` takes it. */
-  const latest = (rubricDigest?: string, verdicts = 2) =>
-    rubricDigest === undefined ? { verdicts } : { verdicts, rubricDigest };
 
   it("validates a scorer only with a record that passes under the rubric its verdicts were made with", () => {
     expect(
