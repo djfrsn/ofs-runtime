@@ -17,7 +17,9 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
@@ -38,14 +40,38 @@ const GhCallLine: z.ZodType<GhCall> = z.object({
   reply: z.number(),
 });
 
-/** The parts of `PATH` that hold no `gh`, so a test can run the runtime without one. */
-function pathWithoutGh(): string {
-  const names =
-    process.platform === "win32" ? ["gh.exe", "gh.cmd", "gh.bat"] : ["gh"];
-  return (process.env["PATH"] ?? "")
-    .split(delimiter)
-    .filter((dir) => dir !== "" && !names.some((n) => existsSync(join(dir, n))))
-    .join(delimiter);
+/**
+ * A folder with a link to everything `dir` holds except `gh`. On Linux `gh` lives in `/usr/bin`
+ * beside `git` and `sh`, so leaving that folder out of `PATH` would take them away too.
+ */
+function shadowWithoutGh(dir: string, into: string): string {
+  mkdirSync(into, { recursive: true });
+  for (const name of readdirSync(dir)) {
+    if (name === "gh") continue;
+    try {
+      symlinkSync(join(dir, name), join(into, name));
+    } catch {
+      // A name that cannot be linked is one the test does not run.
+    }
+  }
+  return into;
+}
+
+/**
+ * `PATH` without a `gh`, so a test can run the runtime without one: a folder that holds one is
+ * left out on Windows and replaced by its shadow elsewhere.
+ */
+function pathWithoutGh(shadows: string): string {
+  const windows = process.platform === "win32";
+  const names = windows ? ["gh.exe", "gh.cmd", "gh.bat"] : ["gh"];
+  const out: string[] = [];
+  for (const dir of (process.env["PATH"] ?? "").split(delimiter)) {
+    if (dir === "") continue;
+    if (!names.some((n) => existsSync(join(dir, n)))) out.push(dir);
+    else if (!windows)
+      out.push(shadowWithoutGh(dir, join(shadows, String(out.length))));
+  }
+  return out.join(delimiter);
 }
 
 /** What the fake answers one subcommand with. */
@@ -136,7 +162,7 @@ export function fakeGh(
   // one are left out, so the test is the same on a machine that has the GitHub CLI installed.
   const path = found
     ? `${bin}${delimiter}${process.env["PATH"] ?? ""}`
-    : `${bin}${delimiter}${pathWithoutGh()}`;
+    : `${bin}${delimiter}${pathWithoutGh(join(dir, "path"))}`;
   return {
     bin,
     passNames: ["NODE_OPTIONS", "OFS_FAKE_GH_LOG", "OFS_FAKE_GH_SCRIPT"],
