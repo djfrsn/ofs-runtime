@@ -118,6 +118,22 @@ describe("default permission policy", () => {
     expect(exec("sudo ls")).toBe("deny");
   });
 
+  it("does not take a redirect that writes nothing for a write", () => {
+    // A command substitution counts as a path outside the workspace, so only the redirect decides.
+    const top = 'cd "$(git rev-parse --show-toplevel)" && git log -1';
+    expect(exec(`${top} 2>/dev/null | head -100`)).toBe("allow");
+    expect(exec(`${top} 2>&1 | head`)).toBe("allow");
+    expect(exec(`${top} > /dev/null 2>&1`)).toBe("allow");
+    expect(exec(`${top} >> /dev/null`)).toBe("allow");
+    expect(exec("ls $HOME 2>/dev/null")).toBe("allow");
+    // A redirect that does write is still a write.
+    expect(exec(`${top} > out.txt`)).toBe("deny");
+    expect(exec(`${top} 2>/dev/null > out.txt`)).toBe("deny");
+    expect(exec("echo hi >> $HOME/.profile")).toBe("deny");
+    expect(exec("echo hi > /dev/null/../motd")).toBe("deny");
+    expect(exec("echo hi > /dev/nullified")).toBe("deny");
+  });
+
   it("denies unknown requests and allows declared MCP tools", () => {
     expect(decide({ kind: "other", title: "mystery" })).toBe("deny");
     expect(decide({ kind: "switch_mode", title: "Exit plan mode" })).toBe(
