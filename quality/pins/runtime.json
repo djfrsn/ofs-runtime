@@ -514,16 +514,6 @@
       "eslint(complexity)": 2,
       "unicorn(consistent-function-scoping)": 1
     },
-    "src/numbers/facts.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/numbers/report.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1
-    },
-    "src/numbers/visits.ts": {
-      "eslint(complexity)": 1
-    },
     "src/proof/blobs.ts": {
       "anti-slop(no-known-value-widening)": 3,
       "anti-slop(no-runtime-typeof)": 1

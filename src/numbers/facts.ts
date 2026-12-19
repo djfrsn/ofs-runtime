@@ -116,6 +116,42 @@ function setStatus(
   }
 }
 
+/** `visit.counted`: the highest visit number of the stage. */
+function foldVisitCounted(facts: TaskFacts, event: NumbersEvent): void {
+  const visit = numberOf(fieldsOf(event.payload)["visit"]);
+  if (event.stage !== undefined && visit !== undefined)
+    facts.visits[event.stage] = Math.max(facts.visits[event.stage] ?? 0, visit);
+}
+
+/** The turn a `turn.started` announces. */
+function openTurnOf(event: NumbersEvent): OpenTurn {
+  const payload = fieldsOf(event.payload);
+  const visit = numberOf(payload["visit"]);
+  const open: OpenTurn = {
+    kind: textOf(payload["kind"]) ?? "stage",
+    sessionKey: textOf(payload["sessionKey"]) ?? "",
+    attempt: numberOf(payload["attempt"]) ?? 1,
+    startedAt: event.time,
+  };
+  if (visit !== undefined) open.visit = visit;
+  for (const key of ["stage", "worker", "adapter", "model"] as const) {
+    if (event[key] !== undefined) open[key] = event[key];
+  }
+  return open;
+}
+
+/** `turn.completed`: its cost, and the answer to the turn in flight. */
+function foldTurnCompleted(facts: TaskFacts, event: NumbersEvent): void {
+  const payload = fieldsOf(event.payload);
+  addTurnCost(facts.cost, payload["usage"]);
+  // The answer to the turn in flight: nothing is running on that conversation any more.
+  if (
+    facts.openTurn !== undefined &&
+    facts.openTurn.sessionKey === payload["sessionKey"]
+  )
+    delete facts.openTurn;
+}
+
 /** Folds one event into `facts` (mutates and returns it). Events must come in log order. */
 export function foldTaskFacts(
   facts: TaskFacts,
@@ -141,44 +177,17 @@ export function foldTaskFacts(
     case "stage.started":
       if (event.stage !== undefined) facts.stage = event.stage;
       break;
-    case "visit.counted": {
-      const visit = numberOf(fieldsOf(event.payload)["visit"]);
-      if (event.stage !== undefined && visit !== undefined)
-        facts.visits[event.stage] = Math.max(
-          facts.visits[event.stage] ?? 0,
-          visit,
-        );
+    case "visit.counted":
+      foldVisitCounted(facts, event);
       break;
-    }
-    case "turn.started": {
-      const payload = fieldsOf(event.payload);
-      const visit = numberOf(payload["visit"]);
-      const open: OpenTurn = {
-        kind: textOf(payload["kind"]) ?? "stage",
-        sessionKey: textOf(payload["sessionKey"]) ?? "",
-        attempt: numberOf(payload["attempt"]) ?? 1,
-        startedAt: event.time,
-      };
-      if (visit !== undefined) open.visit = visit;
-      for (const key of ["stage", "worker", "adapter", "model"] as const) {
-        if (event[key] !== undefined) open[key] = event[key];
-      }
+    case "turn.started":
       // The latest announcement replaces any earlier one: an earlier turn without an answer is a
       // turn that died, because a task's turns are asked one at a time (see `OpenTurn`).
-      facts.openTurn = open;
+      facts.openTurn = openTurnOf(event);
       break;
-    }
-    case "turn.completed": {
-      const payload = fieldsOf(event.payload);
-      addTurnCost(facts.cost, payload["usage"]);
-      // The answer to the turn in flight: nothing is running on that conversation any more.
-      if (
-        facts.openTurn !== undefined &&
-        facts.openTurn.sessionKey === payload["sessionKey"]
-      )
-        delete facts.openTurn;
+    case "turn.completed":
+      foldTurnCompleted(facts, event);
       break;
-    }
     default:
       break;
   }
