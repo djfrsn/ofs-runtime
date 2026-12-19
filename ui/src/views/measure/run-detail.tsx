@@ -18,11 +18,10 @@ import {
 } from "../../format.ts";
 import { CommandBox } from "../../kit/command.tsx";
 import { type Column, Table } from "../../kit/table.tsx";
-import { Note } from "../../kit/text.tsx";
+import { Note, SectionTitle } from "../../kit/text.tsx";
 import { CellGrid } from "./cell-grid.tsx";
 import { CostChart } from "./cost-chart.tsx";
 import { OutcomeMark } from "./marks.tsx";
-import { SubTitle } from "./sub-title.tsx";
 
 /**
  * What the judge did: the verdicts it gave and what it cost, apart from the configurations' cost.
@@ -119,10 +118,12 @@ function RunHead(props: { readonly run: BenchRunView }) {
     (run.endedAt === undefined ? "" : ` to ${stamp(run.endedAt)}`);
   return (
     <div data-slot="bench-head">
-      <h3 id="bench-run-title" className="m-0 mb-3xs text-base">
-        {`${run.suite.name} · `}
-        <span className="font-mono">{run.runId}</span>
-      </h3>
+      <SectionTitle id="bench-run-title" level={3} verbatim>
+        <span>
+          {`${run.suite.name} · `}
+          <span className="font-mono">{run.runId}</span>
+        </span>
+      </SectionTitle>
       <p className="m-0 mb-3xs max-w-180 text-sm break-words text-muted">
         {`Suite ${run.suite.slug} of ${run.factory.name}, target ${run.target}, ${plural(run.trialsPerTask, "trial")} per task${span}`}
       </p>
@@ -146,7 +147,9 @@ export function RunDetail(props: { readonly run: BenchRunView }) {
       className="mt-md"
     >
       <RunHead run={run} />
-      <SubTitle>Configurations</SubTitle>
+      <SectionTitle level={4} slot="sub-title">
+        Configurations
+      </SectionTitle>
       <div data-bench="configurations">
         <Table
           caption={`Configurations of benchmark run ${run.runId}`}
@@ -156,11 +159,17 @@ export function RunDetail(props: { readonly run: BenchRunView }) {
           empty="The report names no configuration."
         />
       </div>
-      <SubTitle>Cost against pass rate</SubTitle>
+      <SectionTitle level={4} slot="sub-title">
+        Cost against pass rate
+      </SectionTitle>
       <CostChart run={run} />
-      <SubTitle>Every trial, by configuration and task</SubTitle>
+      <SectionTitle level={4} slot="sub-title">
+        Every trial, by configuration and task
+      </SectionTitle>
       <CellGrid run={run} />
-      <SubTitle>The judge</SubTitle>
+      <SectionTitle level={4} slot="sub-title">
+        The judge
+      </SectionTitle>
       <p
         data-slot="judge"
         data-bench="judge"
@@ -168,7 +177,9 @@ export function RunDetail(props: { readonly run: BenchRunView }) {
       >
         {judgeText(run)}
       </p>
-      <SubTitle>The report on disk</SubTitle>
+      <SectionTitle level={4} slot="sub-title">
+        The report on disk
+      </SectionTitle>
       <div data-slot="report-command" className="max-w-180">
         <p className="m-0 text-sm text-muted">
           {`The run's files are under factories/${run.factory.id}/bench/runs/${run.runId}/ in $OFS_HOME. Print its report in a terminal:`}
