@@ -1827,7 +1827,7 @@ const cases: Case[] = [
   },
 ];
 
-function key([code, file]: Expected): string {
+function key([code, file]: [string, string]): string {
   return `${code} @ ${file}`;
 }
 
@@ -1845,9 +1845,7 @@ describe("validateFactory fixture cases", () => {
         c.options?.(fixture) ?? {},
       );
       const actual = [
-        ...new Set(
-          diagnostics.map((d) => key([d.code as Code, d.file ?? ROOT])),
-        ),
+        ...new Set(diagnostics.map((d) => key([d.code, d.file ?? ROOT]))),
       ].toSorted();
       expect(actual, JSON.stringify(diagnostics, null, 2)).toEqual(
         [...new Set(c.expect.map(key))].toSorted(),

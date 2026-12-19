@@ -83,13 +83,16 @@ export function createResolver(
   return new ComponentResolver(openSources(loaded, options));
 }
 
-/** A local worker that declares `extends`: its effective worker, or `undefined` after an error. */
+/**
+ * A local worker that declares `extends: <ref>`: its effective worker, or `undefined` after
+ * an error.
+ */
 export function buildExtendingWorker(
   id: string,
+  ref: string,
   file: LoadedMarkdownFile,
   ctx: SharedContext,
 ): EffectiveWorker | undefined {
-  const ref = file.data["extends"] as string;
   return ctx.log.attempt({ file: file.file, pointer: "" }, () => {
     const def = below(["extends"], () => ctx.resolver.worker(ref));
     return buildSharedWorker(

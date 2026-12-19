@@ -5,6 +5,7 @@ import type {
   EffectiveFactory,
   LeafStage,
   ScopeStage,
+  Stage,
 } from "../../src/model/types.js";
 import { type Base, Fixture } from "../helpers/fixture.js";
 
@@ -26,6 +27,16 @@ async function effective(
   expect(result.diagnostics).toEqual([]);
   if (!result.effective) throw new Error("no effective factory");
   return result.effective;
+}
+
+function leafStage(stage: Stage | undefined): LeafStage {
+  if (stage?.kind !== "leaf") throw new Error("not a leaf stage");
+  return stage;
+}
+
+function scopeStage(stage: Stage | undefined): ScopeStage {
+  if (stage?.kind !== "scope") throw new Error("not a scope stage");
+  return stage;
 }
 
 describe("worker inheritance cascade (§4)", () => {
@@ -177,7 +188,7 @@ describe("blueprint normalisation (§5.3)", () => {
       "hotfix",
     ]);
 
-    const triage = root.stages["triage"] as LeafStage;
+    const triage = leafStage(root.stages["triage"]);
     expect(triage.kind).toBe("leaf");
     expect(triage.prompt).toBe(
       "Decide whether the request needs work.\nSay why in one sentence.\n",
@@ -188,7 +199,7 @@ describe("blueprint normalisation (§5.3)", () => {
       { to: "end", when: "Nothing to do.", ext: {} },
     ]);
 
-    const deliver = root.stages["deliver"] as ScopeStage;
+    const deliver = scopeStage(root.stages["deliver"]);
     expect(deliver.kind).toBe("scope");
     expect(deliver.scope.worker).toBe("implementer");
     expect(deliver.scope.name).toBe("deliver");
@@ -196,7 +207,7 @@ describe("blueprint normalisation (§5.3)", () => {
     expect(deliver.to).toEqual([{ to: "wrapup", ext: {} }]);
     expect(deliver.inputs).toBe("The triage result.");
 
-    const code = deliver.scope.stages["code"] as LeafStage;
+    const code = deliver.scope.stages["code"]!;
     expect(code.ext["x-ofs"]).toMatchObject({
       maxAttempts: 2,
       session: "worker",

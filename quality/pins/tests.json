@@ -45,9 +45,6 @@
     "test/improve/report.test.ts": {
       "type assertion": 2
     },
-    "test/load/rules.test.ts": {
-      "type assertion": 1
-    },
     "test/mcp/binary.test.ts": {
       "type assertion": 2
     },
@@ -109,15 +106,6 @@
       "type assertion": 1
     },
     "test/real/support.ts": {
-      "type assertion": 1
-    },
-    "test/resolve/effective.test.ts": {
-      "type assertion": 3
-    },
-    "test/resolve/git-source.test.ts": {
-      "type assertion": 3
-    },
-    "test/resolve/params.test.ts": {
       "type assertion": 1
     },
     "test/review/bench.test.ts": {
@@ -282,7 +270,6 @@
       "unicorn(no-array-sort)": 2
     },
     "test/load/rules.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-lines)": 1
     },
     "test/mcp/binary.test.ts": {
@@ -399,19 +386,12 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "test/resolve/effective.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
     "test/resolve/expand.test.ts": {
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },
     "test/resolve/git-source.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
-    },
-    "test/resolve/params.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/review/bench.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,

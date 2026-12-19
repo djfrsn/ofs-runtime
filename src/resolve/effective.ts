@@ -66,8 +66,9 @@ export function buildEffective(
 
   const workers: Record<string, EffectiveWorker> = {};
   for (const [id, file] of entriesByKey(loaded.workers)) {
-    const worker = isString(file.data["extends"])
-      ? buildExtendingWorker(id, file, ctx)
+    const ref = file.data["extends"];
+    const worker = isString(ref)
+      ? buildExtendingWorker(id, ref, file, ctx)
       : buildWorker(id, file, factory, repos, cascade);
     if (worker) workers[id] = worker;
   }

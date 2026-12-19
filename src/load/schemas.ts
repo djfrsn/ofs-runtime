@@ -3,11 +3,7 @@
  * `x-ofs` schema. The schemas are the source of truth for field shapes.
  */
 import { readFileSync } from "node:fs";
-import {
-  Ajv2020,
-  type ErrorObject,
-  type ValidateFunction,
-} from "ajv/dist/2020.js";
+import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { ajvErrorsToDiagnostics, type MessageOverrides } from "./ajv-errors.js";
 import { isObject } from "./json.js";
@@ -176,7 +172,7 @@ class SchemaRegistry {
   ): Diagnostic[] {
     const v = this.validator(id);
     if (v(data)) return [];
-    return ajvErrorsToDiagnostics((v.errors ?? []) as ErrorObject[], {
+    return ajvErrorsToDiagnostics(v.errors ?? [], {
       file,
       basePointer,
       overrides: this.overrides,

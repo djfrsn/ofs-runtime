@@ -197,11 +197,10 @@ describe("git component source", () => {
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(ResolveError);
-      expect((err as ResolveError).code).toBe("extends/source-unavailable");
-      expect((err as ResolveError).message).toContain(
-        "git:file:git-registry@no-such-branch",
-      );
-      expect((err as ResolveError).message).not.toContain(holder);
+      if (!(err instanceof ResolveError)) throw err;
+      expect(err.code).toBe("extends/source-unavailable");
+      expect(err.message).toContain("git:file:git-registry@no-such-branch");
+      expect(err.message).not.toContain(holder);
     }
   });
 

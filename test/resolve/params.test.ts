@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Json } from "../../src/model/types.js";
 import {
   checkParam,
   checkParams,
@@ -81,9 +82,9 @@ describe("prompt parameters", () => {
   });
 
   it("rejects unknown parameters and unsupported values", () => {
-    const codeOf = (name: string, value: unknown): string => {
+    const codeOf = (name: string, value: Json): string => {
       try {
-        checkParam(parsed, name, value as never);
+        checkParam(parsed, name, value);
         return "ok";
       } catch (err) {
         return err instanceof ParamError ? err.code : "other";
