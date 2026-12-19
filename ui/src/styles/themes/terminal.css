@@ -1,0 +1,64 @@
+/*
+ * Theme "terminal": square, heavy-bordered, monospace. Every corner is square, every frame is
+ * two pixels of ink, the type is one monospace family, and headings and badges are in capitals.
+ * The page is built the same way as in the default theme; only the variables differ, and three
+ * rules on `data-slot` names do what a variable cannot.
+ */
+@layer themes {
+  :root[data-theme="terminal"] {
+    --ofs-page: light-dark(#f7f7f2, #0b0b0a);
+    --ofs-surface: light-dark(#ffffff, #121211);
+    --ofs-surface-alt: light-dark(#ecece4, #1c1c1a);
+    --ofs-line: light-dark(#1b1b19, #d8d8d2);
+    --ofs-line-strong: light-dark(#1b1b19, #ececea);
+    --ofs-ink: light-dark(#111110, #f2f2ee);
+    --ofs-ink-2: light-dark(#2b2b28, #d8d8d2);
+    --ofs-muted: light-dark(#4f4f49, #a9a9a2);
+    --ofs-faint: light-dark(#6f6f68, #85857e);
+    --ofs-accent: light-dark(#c2410c, #ff9a3c);
+    --ofs-on-accent: light-dark(#ffffff, #120800);
+    --ofs-accent-ink: light-dark(#9a3412, #ffb46b);
+    --ofs-accent-tint: light-dark(#fff1e0, #2a1606);
+    --ofs-accent-line: light-dark(#c2410c, #ff9a3c);
+
+    --ofs-font-body: var(--ofs-font-monospace);
+    --ofs-font-code: var(--ofs-font-monospace);
+    --ofs-text-root: 12.5px;
+    --ofs-heading-transform: uppercase;
+    --ofs-tracking-tight: 0.02em;
+    --ofs-density: 0.9;
+
+    --ofs-radius-sm: 0;
+    --ofs-radius-md: 0;
+    --ofs-radius-lg: 0;
+    --ofs-radius-round: 0;
+    --ofs-border-width: 2px;
+    --ofs-border-width-rule: 6px;
+    --ofs-shadow-raised: 4px 4px 0 var(--ofs-line);
+
+    --ofs-badge-transform: uppercase;
+    --ofs-status-padding: 0 var(--ofs-space-2xs);
+    --ofs-status-border-width: 2px;
+    --ofs-command-prompt: ">";
+    --ofs-empty-border-style: dashed;
+    --ofs-focus-width: 3px;
+  }
+
+  /* A section heading reads like a comment line. The marker is decoration: it has no spoken text. */
+  :root[data-theme="terminal"] [data-slot="section-title"]::before {
+    content: "##" / "";
+    color: var(--ofs-faint);
+  }
+
+  /* The product name in reverse video. */
+  :root[data-theme="terminal"] [data-slot="brand"] {
+    background: var(--ofs-ink);
+    color: var(--ofs-page);
+    padding: 0 var(--ofs-space-xs);
+  }
+
+  /* The header is ruled off from the page with the heavy rule. */
+  :root[data-theme="terminal"] [data-slot="header"] {
+    border-bottom-width: var(--ofs-border-width-rule);
+  }
+}

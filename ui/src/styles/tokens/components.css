@@ -1,0 +1,70 @@
+/*
+ * Layer 3: component tokens. Where a theme may want one component to differ from the rest, the
+ * component reads a token of its own, which defaults to a semantic one. Setting
+ * `--ofs-card-radius` changes cards and nothing else; setting `--ofs-radius-md` changes every
+ * component that has not been given a value of its own.
+ */
+@layer theme {
+  :root {
+    /* The page and its header */
+    --ofs-header-bg: var(--ofs-surface);
+    --ofs-header-height: calc(var(--ofs-space-unit) * 11.5);
+    --ofs-nav-radius: var(--ofs-radius-sm);
+    --ofs-nav-active-bg: var(--ofs-surface-alt);
+
+    /* Card: a framed block (a factory, a gate) */
+    --ofs-card-bg: var(--ofs-surface);
+    --ofs-card-radius: var(--ofs-radius-md);
+    --ofs-card-border-width: var(--ofs-border-width);
+    --ofs-card-border-color: var(--ofs-line);
+    --ofs-card-shadow: var(--ofs-shadow-raised);
+    --ofs-card-padding: var(--ofs-space-md) var(--ofs-space-lg);
+    --ofs-card-title-size: var(--ofs-text-md);
+
+    /* Panel: a region that holds cards (the "Needs you" block) */
+    --ofs-panel-radius: var(--ofs-radius-lg);
+    --ofs-panel-padding: var(--ofs-space-2xs) var(--ofs-space-lg)
+      var(--ofs-space-lg);
+
+    /* Badge: a short word in a frame (a count, "gate", "not a person") */
+    --ofs-badge-radius: var(--ofs-radius-round);
+    --ofs-badge-border-width: var(--ofs-border-width);
+    --ofs-badge-padding: 0 var(--ofs-space-xs);
+    --ofs-badge-size: var(--ofs-text-sm);
+    --ofs-badge-transform: none;
+
+    /* Status badge: a status's symbol and label. Unframed by default; a theme may frame it. */
+    --ofs-status-padding: 0;
+    --ofs-status-radius: 0;
+    --ofs-status-border-width: 0;
+    --ofs-status-bg: transparent;
+
+    /* Button and the copyable command box */
+    --ofs-button-radius: var(--ofs-radius-sm);
+    --ofs-button-border-width: var(--ofs-border-width);
+    --ofs-button-bg: var(--ofs-surface);
+    --ofs-button-padding: calc(var(--ofs-space-unit) * 0.75) var(--ofs-space-sm);
+    --ofs-command-radius: var(--ofs-radius-sm);
+    --ofs-command-bg: var(--ofs-surface-alt);
+    --ofs-command-prompt: "$";
+
+    /* Segmented control (tabs) */
+    --ofs-segment-radius: var(--ofs-radius-sm);
+    --ofs-segment-selected-bg: var(--ofs-surface);
+    --ofs-segment-track-bg: var(--ofs-surface-alt);
+
+    /* Table and key-value list */
+    --ofs-table-head-bg: var(--ofs-surface-alt);
+    --ofs-table-cell-padding: var(--ofs-space-xs) var(--ofs-space-md);
+    --ofs-table-radius: var(--ofs-radius-md);
+
+    /* Stat tile: one number and what it counts */
+    --ofs-stat-value-size: var(--ofs-text-lg);
+    --ofs-stat-radius: var(--ofs-radius-sm);
+
+    /* Empty state, error box, callout */
+    --ofs-empty-border-style: dashed;
+    --ofs-empty-radius: var(--ofs-radius-md);
+    --ofs-alert-radius: var(--ofs-radius-md);
+  }
+}
