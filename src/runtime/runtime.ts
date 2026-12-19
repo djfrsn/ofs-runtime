@@ -70,13 +70,18 @@ export interface RuntimeOptions {
 
 /** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
 export class FactoryNotRunnableError extends Error {
+  readonly factory: RegisteredFactory;
+  /** What was found: the errors that stop the factory, and the warnings found along the way. */
+  readonly diagnostics: Diagnostic[];
+
   constructor(
-    readonly factory: RegisteredFactory,
-    /** What was found: the errors that stop the factory, and the warnings found along the way. */
-    readonly diagnostics: Diagnostic[],
+    factory: RegisteredFactory,
+    diagnostics: Diagnostic[],
     message?: string,
   ) {
     super(message ?? `factory ${factory.name} (${factory.id}) cannot run`);
+    this.factory = factory;
+    this.diagnostics = diagnostics;
   }
 }
 
@@ -90,14 +95,19 @@ export class FactoryRuntime {
    * sessions). The caller closes it. Set by the runtime.
    */
   createDriver?: (sessions: SessionTable) => AgentDriver;
+  readonly entry: RegisteredFactory;
+  readonly effective: EffectiveFactory;
+  readonly store: Store;
+  readonly driver: AgentDriver;
+  /** Warnings from validation and the capability check. */
+  readonly warnings: Diagnostic[];
 
   constructor(
-    readonly entry: RegisteredFactory,
-    readonly effective: EffectiveFactory,
-    readonly store: Store,
-    readonly driver: AgentDriver,
-    /** Warnings from validation and the capability check. */
-    readonly warnings: Diagnostic[],
+    entry: RegisteredFactory,
+    effective: EffectiveFactory,
+    store: Store,
+    driver: AgentDriver,
+    warnings: Diagnostic[],
     workspaces: GitWorktreeWorkspaces,
     options: {
       leaseTtlMs?: number;
@@ -105,6 +115,11 @@ export class FactoryRuntime {
       review?: ReviewPolicy;
     },
   ) {
+    this.entry = entry;
+    this.effective = effective;
+    this.store = store;
+    this.driver = driver;
+    this.warnings = warnings;
     this.executor = new Executor({
       factory: effective,
       store,
@@ -264,7 +279,7 @@ export class Runtime {
     const xofs = effective.ext["x-ofs"];
     const factoryOverride =
       typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
-        ? xofs.permissions
+        ? xofs["permissions"]
         : undefined;
     const factoryPolicy = applyPolicyOverride(
       machinePolicy.policy,

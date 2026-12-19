@@ -26,22 +26,22 @@ import {
 } from "../measure/helpers.js";
 import { cleanHostEnv, logEvent } from "./support.js";
 
-const TASK = process.env.OFS_REAL_BENCH_TASK ?? "fix-median";
+const TASK = process.env["OFS_REAL_BENCH_TASK"] ?? "fix-median";
 
 let home: string;
 let previousHome: string | undefined;
 let repo: ReturnType<typeof makeFixtureRepo>;
 
 beforeAll(() => {
-  previousHome = process.env.OFS_HOME;
+  previousHome = process.env["OFS_HOME"];
   home = mkdtempSync(path.join(os.tmpdir(), "ofs-real-bench-"));
-  process.env.OFS_HOME = home;
+  process.env["OFS_HOME"] = home;
   repo = makeFixtureRepo();
 });
 
 afterAll(() => {
-  if (previousHome === undefined) delete process.env.OFS_HOME;
-  else process.env.OFS_HOME = previousHome;
+  if (previousHome === undefined) delete process.env["OFS_HOME"];
+  else process.env["OFS_HOME"] = previousHome;
   rmSync(home, { recursive: true, force: true });
   repo.cleanup();
 });
@@ -51,9 +51,9 @@ describe("benchmark on real models", () => {
     const factory = await loadBenchFactory();
     // The `sonnet` configuration pins `claude-sonnet-4-5`, which not every account can use. The
     // claude-code adapter offers the `sonnet` alias (its latest Sonnet); use that unless told otherwise.
-    const second = process.env.OFS_REAL_BENCH_SECOND_MODEL ?? "sonnet";
+    const second = process.env["OFS_REAL_BENCH_SECOND_MODEL"] ?? "sonnet";
     const configurations =
-      factory.loaded.benchmarks.fixture?.suite.data.configurations;
+      factory.loaded.benchmarks["fixture"]?.suite.data["configurations"];
     if (Array.isArray(configurations))
       configurations[1] = {
         name: "sonnet",
@@ -89,8 +89,8 @@ describe("benchmark on real models", () => {
       });
       const markdown = renderMarkdown(report);
       console.log(markdown);
-      if (process.env.OFS_REAL_BENCH_REPORT)
-        writeFileSync(process.env.OFS_REAL_BENCH_REPORT, markdown);
+      if (process.env["OFS_REAL_BENCH_REPORT"])
+        writeFileSync(process.env["OFS_REAL_BENCH_REPORT"], markdown);
 
       const ran = report.trials.filter((t) => t.task === TASK);
       expect(ran.map((t) => t.configuration)).toEqual(["haiku", "sonnet"]);

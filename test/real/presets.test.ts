@@ -13,8 +13,8 @@ import type { EffectiveWorker } from "../../src/model/types.js";
 import { buggyRepo, cleanHostEnv, logEvent } from "./support.js";
 
 const cases: [string, string][] = [
-  ["codex", process.env.OFS_REAL_CODEX_MODEL ?? ""],
-  ["opencode", process.env.OFS_REAL_OPENCODE_MODEL ?? ""],
+  ["codex", process.env["OFS_REAL_CODEX_MODEL"] ?? ""],
+  ["opencode", process.env["OFS_REAL_OPENCODE_MODEL"] ?? ""],
 ];
 
 let cleanup: (() => void) | undefined;

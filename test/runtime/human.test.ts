@@ -101,14 +101,14 @@ describe("eval (d): human-only functions", () => {
     ).toEqual([gateId]);
 
     // The refusal also holds when the variable is set in this process, not only in the runtime's env.
-    process.env.OFS_AGENT_SESSION = "1";
+    process.env["OFS_AGENT_SESSION"] = "1";
     const plain = openRuntime({ env });
     try {
       expect(() => answerGate(plain, gateId, { choice: "approve" })).toThrow(
         HumanOnlyError,
       );
     } finally {
-      delete process.env.OFS_AGENT_SESSION;
+      delete process.env["OFS_AGENT_SESSION"];
       await plain.close();
     }
   });

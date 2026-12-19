@@ -97,10 +97,10 @@ describe("the runtime commits the work of a stage", () => {
       paths: ["change.txt"],
       pathCount: 1,
     });
-    const commit = committed.payload.commit as string;
+    const commit = committed.payload["commit"] as string;
     expect(
       log.find((e) => e.type === "stage.ended" && e.stage === "implement")
-        ?.payload.headCommit,
+        ?.payload["headCommit"],
     ).toBe(commit);
 
     expect(gitIn(repo, "rev-parse", `ofs/${taskId}`)).toBe(commit);
@@ -141,15 +141,15 @@ describe("the runtime commits the work of a stage", () => {
 
   it("uses ofs-runtime as the author when the checkout has no identity", async () => {
     const saved = {
-      global: process.env.GIT_CONFIG_GLOBAL,
-      system: process.env.GIT_CONFIG_NOSYSTEM,
+      global: process.env["GIT_CONFIG_GLOBAL"],
+      system: process.env["GIT_CONFIG_NOSYSTEM"],
     };
     const { checkouts, opts } = await setup({
       repositories: [{ owner: "acme-test", name: "anon" }],
     });
     const repo = checkouts[0] as string;
-    process.env.GIT_CONFIG_GLOBAL = join(temp("gitconfig"), "none");
-    process.env.GIT_CONFIG_NOSYSTEM = "1";
+    process.env["GIT_CONFIG_GLOBAL"] = join(temp("gitconfig"), "none");
+    process.env["GIT_CONFIG_NOSYSTEM"] = "1";
     try {
       const run = await cli(["run", "anonymous change"], {
         ...opts,
@@ -259,19 +259,19 @@ describe("the runtime commits the work of a stage", () => {
     );
     expect(
       committed.map((e) => [
-        e.payload.repository,
-        e.payload.dir,
-        e.payload.paths,
+        e.payload["repository"],
+        e.payload["dir"],
+        e.payload["paths"],
       ]),
     ).toEqual([
       ["acme-test/api", "api", ["a.txt", "b/c.txt"]],
       ["acme-test/web", "web", ["w.txt"]],
     ]);
     expect(gitIn(api, "rev-parse", `ofs/${taskId}`)).toBe(
-      committed[0]?.payload.commit,
+      committed[0]?.payload["commit"],
     );
     expect(gitIn(web, "rev-parse", `ofs/${taskId}`)).toBe(
-      committed[1]?.payload.commit,
+      committed[1]?.payload["commit"],
     );
     // change.txt sits in the workspace folder, outside both worktrees: not committed anywhere.
     expect(
@@ -280,7 +280,7 @@ describe("the runtime commits the work of a stage", () => {
     // `stage.ended` has no single head commit for several repositories.
     expect(
       (await events(home, taskId)).find((e) => e.type === "stage.ended")
-        ?.payload.headCommit,
+        ?.payload["headCommit"],
     ).toBeNull();
   });
 
@@ -319,7 +319,7 @@ describe("the runtime commits the work of a stage", () => {
     );
     expect(
       log.find((e) => e.type === "stage.ended" && e.stage === "implement")
-        ?.payload.headCommit,
+        ?.payload["headCommit"],
     ).toBe(gitIn(repo, "rev-parse", `ofs/${taskId}`));
   });
 });

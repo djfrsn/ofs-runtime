@@ -21,7 +21,7 @@ import type {
 } from "../../src/model/types.js";
 import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from "./support.js";
 
-const MODEL = process.env.OFS_REAL_CLAUDE_MODEL ?? "claude-haiku-4-5";
+const MODEL = process.env["OFS_REAL_CLAUDE_MODEL"] ?? "claude-haiku-4-5";
 const CODEWORD = "PERIWINKLE-42";
 
 const worker: EffectiveWorker = {

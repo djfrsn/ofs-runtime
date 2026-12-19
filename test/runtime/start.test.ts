@@ -221,7 +221,7 @@ describe("ofs start with a live runtime process", () => {
   it("leaves an answered gate to the running process, which completes the task", async () => {
     const home = temp("home");
     const env: NodeJS.ProcessEnv = { ...process.env, OFS_HOME: home };
-    delete env.OFS_AGENT_SESSION;
+    delete env["OFS_AGENT_SESSION"];
     const factory = writeFactory(temp("factory"), {
       name: "live-factory",
       repositories: [],

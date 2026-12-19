@@ -125,9 +125,9 @@ describe("checkCapabilities", () => {
   it("warns when the adapter does not ask for permission", () => {
     const quiet = {
       q: {
-        ...adapters.codex!,
+        ...adapters["codex"]!,
         capabilities: {
-          ...adapters.codex!.capabilities,
+          ...adapters["codex"]!.capabilities,
           permissionRequests: false,
         },
       },

@@ -46,11 +46,7 @@ export interface ListModelsOptions {
 }
 
 /** The agent's command is missing: an error that says what to do about it. */
-function notInstalled(
-  name: string,
-  adapter: AdapterConfig,
-  what: string,
-): HarnessError {
+function notInstalled(name: string, what: string): HarnessError {
   return new HarnessError(
     "spawn-failed",
     name,
@@ -69,7 +65,7 @@ export async function listAdapterModels(
   options: ListModelsOptions,
 ): Promise<AdapterModels> {
   const located = locateAdapter(adapter, options.env);
-  if (!located.found) throw notInstalled(name, adapter, located.what);
+  if (!located.found) throw notInstalled(name, located.what);
 
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), "ofs-models-")));
   let agent: AcpAgentProcess | undefined;

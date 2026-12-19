@@ -701,8 +701,6 @@
     },
     "src/registry/config.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/registry/git.ts": {
@@ -933,26 +931,6 @@
       "TS1294": 1,
       "TS4111": 77
     },
-    "src/harness/adapters.ts": {
-      "TS2322": 1,
-      "TS4111": 1
-    },
-    "src/harness/capabilities.ts": {
-      "TS4111": 6
-    },
-    "src/harness/models.ts": {
-      "TS6133": 1
-    },
-    "src/harness/permissions.ts": {
-      "TS2322": 1
-    },
-    "src/harness/session-setup.ts": {
-      "TS4111": 6
-    },
-    "src/harness/turn.ts": {
-      "TS1294": 2,
-      "TS4111": 3
-    },
     "src/improve/loosen.ts": {
       "TS4111": 46
     },
@@ -1053,19 +1031,6 @@
     "src/proof/validate.ts": {
       "TS4111": 14
     },
-    "src/registry/config.ts": {
-      "TS4111": 11
-    },
-    "src/registry/git.ts": {
-      "TS4111": 1
-    },
-    "src/registry/registry.ts": {
-      "TS1294": 1,
-      "TS4111": 9
-    },
-    "src/registry/worktrees.ts": {
-      "TS1294": 1
-    },
     "src/resolve/blueprint.ts": {
       "TS4111": 33
     },
@@ -1127,19 +1092,6 @@
     },
     "src/review/validate.ts": {
       "TS4111": 5
-    },
-    "src/runtime/machine.ts": {
-      "TS4111": 21
-    },
-    "src/runtime/run.ts": {
-      "TS1294": 3
-    },
-    "src/runtime/runtime.ts": {
-      "TS1294": 7,
-      "TS4111": 1
-    },
-    "src/runtime/start.ts": {
-      "TS1294": 1
     }
   },
   "unused": {

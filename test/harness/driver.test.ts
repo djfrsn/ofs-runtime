@@ -10,8 +10,8 @@ import { MemorySessionTable } from "../../src/harness/session-table.js";
 import { alive, mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 const PARENT_ENV = {
-  PATH: process.env.PATH ?? "",
-  HOME: process.env.HOME ?? "",
+  PATH: process.env["PATH"] ?? "",
+  HOME: process.env["HOME"] ?? "",
   ANTHROPIC_API_KEY: "test-not-a-key",
   ANTHROPIC_AUTH_TOKEN: "test-not-a-token",
   OPENAI_API_KEY: "test-not-a-key",

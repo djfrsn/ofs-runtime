@@ -64,7 +64,7 @@ function writeFactory(
     to: "report",
   };
   if (withGate)
-    implement.gates = {
+    implement["gates"] = {
       ship: {
         prompt: "Ship it?",
         outputs: "approve or reject",

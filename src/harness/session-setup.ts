@@ -58,21 +58,21 @@ export function toAcpMcpServers(servers: JsonObject): McpServer[] {
     if (!isObject(entry)) continue;
     const transport = mcpTransport(entry);
     if (transport === "stdio") {
-      const args = Array.isArray(entry.args)
-        ? entry.args.filter((a): a is string => typeof a === "string")
+      const args = Array.isArray(entry["args"])
+        ? entry["args"].filter((a): a is string => typeof a === "string")
         : [];
       out.push({
         name,
-        command: String(entry.command),
+        command: String(entry["command"]),
         args,
-        env: stringMap(entry.env as Json),
+        env: stringMap(entry["env"] as Json),
       });
     } else if (transport === "http" || transport === "sse") {
       out.push({
         type: transport,
         name,
-        url: String(entry.url).trim(),
-        headers: stringMap(entry.headers as Json),
+        url: String(entry["url"]).trim(),
+        headers: stringMap(entry["headers"] as Json),
       });
     }
   }

@@ -30,12 +30,12 @@ export function mcpTransport(
 ): McpTransport | undefined {
   if (typeof entry !== "object" || entry === null || Array.isArray(entry))
     return undefined;
-  if (typeof entry.command === "string") return "stdio";
-  if (typeof entry.url === "string") {
+  if (typeof entry["command"] === "string") return "stdio";
+  if (typeof entry["url"] === "string") {
     const ext = entry["x-ofs"];
     const transport =
       typeof ext === "object" && ext !== null && !Array.isArray(ext)
-        ? ext.transport
+        ? ext["transport"]
         : undefined;
     return transport === "sse" ? "sse" : "http";
   }
@@ -93,7 +93,7 @@ export function checkCapabilities(
       const formats = [
         ...new Set(
           worker.hooks.map((h) =>
-            typeof h.format === "string" ? h.format : "?",
+            typeof h["format"] === "string" ? h["format"] : "?",
           ),
         ),
       ];
@@ -178,7 +178,7 @@ export function checkCapabilities(
     }
 
     const auth = worker.harness.auth;
-    if (auth && auth.source === "secret") {
+    if (auth && auth["source"] === "secret") {
       out.push(
         diag(
           "harness/auth-secret-unsupported",

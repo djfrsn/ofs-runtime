@@ -205,15 +205,27 @@ export function readConfig(
   return parseConfig(raw);
 }
 
+/** The limits as written: an empty per-factory share is left out. */
+interface WrittenLimits {
+  parallelRuns: number;
+  factories?: MachineConfig["limits"]["factories"];
+}
+
+/** The config as written to config.yaml; keys are added in the order they appear in the file. */
+type WrittenConfig = Partial<Omit<MachineConfig, "limits" | "mcp">> & {
+  limits?: WrittenLimits;
+  mcp?: { autoStart: false };
+};
+
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
-function serializable(config: MachineConfig): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
+function serializable(config: MachineConfig): WrittenConfig {
+  const out: WrittenConfig = {};
   out.factories = config.factories;
   out.checkouts = config.checkouts;
   if (config.adapters !== undefined) out.adapters = config.adapters;
   out.defaultHarness = config.defaultHarness;
   if (config.sources.length > 0) out.sources = config.sources;
-  const limits: Record<string, unknown> = {
+  const limits: WrittenLimits = {
     parallelRuns: config.limits.parallelRuns,
   };
   if (Object.keys(config.limits.factories).length > 0)

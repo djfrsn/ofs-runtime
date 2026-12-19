@@ -22,13 +22,20 @@ import { sleep } from "./sleep.js";
  * state and workspace; `status` is what it is now.
  */
 export class TaskRunError extends Error {
+  readonly factory: RegisteredFactory;
+  readonly taskId: string;
+  readonly status: TaskStatus;
+
   constructor(
-    readonly factory: RegisteredFactory,
-    readonly taskId: string,
-    readonly status: TaskStatus,
+    factory: RegisteredFactory,
+    taskId: string,
+    status: TaskStatus,
     cause: unknown,
   ) {
     super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.factory = factory;
+    this.taskId = taskId;
+    this.status = status;
     this.name = "TaskRunError";
   }
 

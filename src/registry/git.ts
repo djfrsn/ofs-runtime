@@ -26,7 +26,7 @@ const SCRUB = [
 function gitEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   for (const name of SCRUB) delete env[name];
-  env.GIT_TERMINAL_PROMPT = "0";
+  env["GIT_TERMINAL_PROMPT"] = "0";
   return env;
 }
 

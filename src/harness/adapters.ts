@@ -179,7 +179,7 @@ export function commandPath(
   env: NodeJS.ProcessEnv,
 ): string | undefined {
   if (isAbsolute(command)) return existsSync(command) ? command : undefined;
-  for (const dir of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
+  for (const dir of (env["PATH"] ?? "").split(delimiter).filter(Boolean)) {
     const candidate = join(dir, command);
     try {
       accessSync(candidate, constants.X_OK);
@@ -308,7 +308,11 @@ function mergeAdapter(
             : over.stripEnv,
     capabilities: {
       loadSession: caps?.loadSession ?? base.capabilities.loadSession,
-      mcp: { ...base.capabilities.mcp, ...caps?.mcp },
+      mcp: {
+        stdio: caps?.mcp?.stdio ?? base.capabilities.mcp.stdio,
+        http: caps?.mcp?.http ?? base.capabilities.mcp.http,
+        sse: caps?.mcp?.sse ?? base.capabilities.mcp.sse,
+      },
       modelSelection: caps?.modelSelection ?? base.capabilities.modelSelection,
       reasoningLevel: caps?.reasoningLevel ?? base.capabilities.reasoningLevel,
       permissionRequests:

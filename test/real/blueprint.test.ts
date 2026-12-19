@@ -36,8 +36,8 @@ import { TaskRunError } from "../../src/runtime/run.js";
 import { openRuntime, type Runtime } from "../../src/runtime/runtime.js";
 import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from "./support.js";
 
-const ADAPTER = process.env.OFS_REAL_ADAPTER || "claude-code";
-const MODEL = process.env.OFS_REAL_MODEL || "claude-haiku-4-5";
+const ADAPTER = process.env["OFS_REAL_ADAPTER"] || "claude-code";
+const MODEL = process.env["OFS_REAL_MODEL"] || "claude-haiku-4-5";
 
 function writeFactory(dir: string): void {
   const write = (rel: string, text: string) => {

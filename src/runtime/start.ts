@@ -12,8 +12,11 @@ import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
 
 export class RuntimeBusyError extends Error {
-  constructor(readonly pid: number) {
+  readonly pid: number;
+
+  constructor(pid: number) {
     super(`another runtime process (pid ${pid}) is running on this OFS_HOME`);
+    this.pid = pid;
   }
 }
 

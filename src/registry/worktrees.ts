@@ -173,7 +173,11 @@ export interface GitWorktreeOptions {
 }
 
 export class GitWorktreeWorkspaces implements WorkspaceProvider {
-  constructor(private readonly options: GitWorktreeOptions) {}
+  private readonly options: GitWorktreeOptions;
+
+  constructor(options: GitWorktreeOptions) {
+    this.options = options;
+  }
 
   async prepare(request: WorkspaceRequest): Promise<PreparedWorkspace> {
     const dir = taskWorkspacePath(request.paths, request.taskId);

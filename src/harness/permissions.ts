@@ -21,20 +21,20 @@ export type PathLocation = "inside" | "outside";
 export interface PermissionRule {
   action: PermissionAction;
   /** ACP tool kinds (`read`, `edit`, `delete`, `move`, `search`, `execute`, `think`, `fetch`, `switch_mode`, `other`). Omitted: any kind. */
-  kinds?: string[];
+  kinds?: string[] | undefined;
   /**
    * `inside`: every path the request names is inside the workspace (a request that names
    * no path counts as inside). `outside`: at least one path is outside. Omitted: anywhere.
    */
-  location?: PathLocation;
+  location?: PathLocation | undefined;
   /** Regular expressions (JavaScript syntax) searched in the command line. Rules with `commands` match only requests that carry a command. */
-  commands?: string[];
+  commands?: string[] | undefined;
   /** Regular expressions searched in the tool name (or the title when the agent reports no name). */
-  tools?: string[];
+  tools?: string[] | undefined;
   /** Regular expressions searched in the request's paths (relative to the workspace when inside it). Matches when any path matches. */
-  paths?: string[];
+  paths?: string[] | undefined;
   /** Shown in transcripts and returned with the decision. */
-  reason?: string;
+  reason?: string | undefined;
 }
 
 export interface PermissionPolicy {

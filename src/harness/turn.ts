@@ -22,7 +22,7 @@ function rawInput(tool: ToolInfo): Record<string, unknown> | undefined {
 
 /** The command line of an `execute` tool call: `rawInput.command` (string or argv), else the title. */
 export function toolCommand(tool: ToolInfo): string | undefined {
-  const command = rawInput(tool)?.command;
+  const command = rawInput(tool)?.["command"];
   if (typeof command === "string") return command;
   if (Array.isArray(command) && command.every((c) => typeof c === "string"))
     return command.join(" ");
@@ -35,10 +35,10 @@ export function toolName(tool: ToolInfo): string | undefined {
   const meta = tool._meta;
   const claude =
     meta && typeof meta === "object"
-      ? (meta as Record<string, unknown>).claudeCode
+      ? (meta as Record<string, unknown>)["claudeCode"]
       : undefined;
   if (claude && typeof claude === "object") {
-    const name = (claude as Record<string, unknown>).toolName;
+    const name = (claude as Record<string, unknown>)["toolName"];
     if (typeof name === "string") return name;
   }
   return typeof tool.name === "string" ? tool.name : undefined;
@@ -71,11 +71,13 @@ export class TurnCollector {
   private lastMessageId: string | undefined;
   private readonly calls = new Map<string, ToolCallRecord>();
   private reportedCost: number | undefined;
+  private readonly sessionKey: string;
+  private readonly emit: HarnessEventListener | undefined;
 
-  constructor(
-    private readonly sessionKey: string,
-    private readonly emit?: HarnessEventListener,
-  ) {}
+  constructor(sessionKey: string, emit?: HarnessEventListener) {
+    this.sessionKey = sessionKey;
+    this.emit = emit;
+  }
 
   private closeSegment(): void {
     if (this.current.trim()) this.segments.push(this.current);

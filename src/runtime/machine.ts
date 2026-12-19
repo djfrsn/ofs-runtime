@@ -130,12 +130,12 @@ export class MachineState {
       .all() as Array<Record<string, unknown>>;
     return rows
       .map((r) => ({
-        owner: String(r.owner),
-        pid: Number(r.pid),
-        factoryId: String(r.factory_id),
-        taskId: String(r.task_id),
-        acquiredAt: Number(r.acquired_at),
-        heartbeatAt: Number(r.heartbeat_at),
+        owner: String(r["owner"]),
+        pid: Number(r["pid"]),
+        factoryId: String(r["factory_id"]),
+        taskId: String(r["task_id"]),
+        acquiredAt: Number(r["acquired_at"]),
+        heartbeatAt: Number(r["heartbeat_at"]),
       }))
       .filter((s) => !this.stale(s.pid, s.heartbeatAt));
   }
@@ -152,10 +152,10 @@ export class MachineState {
       for (const s of this.db
         .prepare("SELECT owner, pid, heartbeat_at FROM slots")
         .all() as Array<Record<string, unknown>>) {
-        if (this.stale(Number(s.pid), Number(s.heartbeat_at)))
+        if (this.stale(Number(s["pid"]), Number(s["heartbeat_at"])))
           this.db
             .prepare("DELETE FROM slots WHERE owner = ?")
-            .run(String(s.owner));
+            .run(String(s["owner"]));
       }
       const total = Number(
         (
@@ -210,11 +210,11 @@ export class MachineState {
       .prepare("SELECT * FROM processes WHERE name = 'start'")
       .get() as Record<string, unknown> | undefined;
     if (!r) return undefined;
-    const pid = Number(r.pid);
-    const heartbeatAt = Number(r.heartbeat_at);
+    const pid = Number(r["pid"]);
+    const heartbeatAt = Number(r["heartbeat_at"]);
     return {
       pid,
-      startedAt: Number(r.started_at),
+      startedAt: Number(r["started_at"]),
       heartbeatAt,
       alive: !this.stale(pid, heartbeatAt),
     };
@@ -298,12 +298,12 @@ export function readMachineStatus(
           >
         )
           .map((r) => ({
-            owner: String(r.owner),
-            pid: Number(r.pid),
-            factoryId: String(r.factory_id),
-            taskId: String(r.task_id),
-            acquiredAt: Number(r.acquired_at),
-            heartbeatAt: Number(r.heartbeat_at),
+            owner: String(r["owner"]),
+            pid: Number(r["pid"]),
+            factoryId: String(r["factory_id"]),
+            taskId: String(r["task_id"]),
+            acquiredAt: Number(r["acquired_at"]),
+            heartbeatAt: Number(r["heartbeat_at"]),
           }))
           .filter((s) => !stale(s.pid, s.heartbeatAt))
       : [];
@@ -314,11 +314,11 @@ export function readMachineStatus(
           | undefined)
       : undefined;
     if (r) {
-      const pid = Number(r.pid);
-      const heartbeatAt = Number(r.heartbeat_at);
+      const pid = Number(r["pid"]);
+      const heartbeatAt = Number(r["heartbeat_at"]);
       out.runtimeProcess = {
         pid,
-        startedAt: Number(r.started_at),
+        startedAt: Number(r["started_at"]),
         heartbeatAt,
         alive: !stale(pid, heartbeatAt),
       };

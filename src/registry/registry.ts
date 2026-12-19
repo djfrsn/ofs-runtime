@@ -29,11 +29,11 @@ import {
 
 /** A usage or configuration problem in choosing or registering a factory. */
 export class RegistryError extends Error {
-  constructor(
-    message: string,
-    readonly diagnostics: Diagnostic[] = [],
-  ) {
+  readonly diagnostics: Diagnostic[];
+
+  constructor(message: string, diagnostics: Diagnostic[] = []) {
     super(message);
+    this.diagnostics = diagnostics;
   }
 }
 
@@ -56,20 +56,21 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
 function asRepo(value: Json): RepoRef | undefined {
   if (typeof value !== "object" || value === null || Array.isArray(value))
     return undefined;
-  if (typeof value.owner !== "string" || typeof value.name !== "string")
+  if (typeof value["owner"] !== "string" || typeof value["name"] !== "string")
     return undefined;
-  const repo: RepoRef = { owner: value.owner, name: value.name };
-  if (typeof value.codeForge === "string") repo.codeForge = value.codeForge;
-  if (value.deferred === true) repo.deferred = true;
+  const repo: RepoRef = { owner: value["owner"], name: value["name"] };
+  if (typeof value["codeForge"] === "string")
+    repo.codeForge = value["codeForge"];
+  if (value["deferred"] === true) repo.deferred = true;
   return repo;
 }
 
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
 export async function declaredRepositories(root: string): Promise<RepoRef[]> {
   const { loaded } = await loadFactory(root);
-  const list = loaded?.factory.data.repositories;
+  const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
-  const forges = loaded?.factory.data.codeForges;
+  const forges = loaded?.factory.data["codeForges"];
   const onlyForge =
     Array.isArray(forges) &&
     forges.length === 1 &&

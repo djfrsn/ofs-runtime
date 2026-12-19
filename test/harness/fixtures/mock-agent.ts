@@ -52,12 +52,12 @@ interface MockSession {
   cost: number;
 }
 
-if (process.env.MOCK_EXIT !== undefined)
-  process.exit(Number(process.env.MOCK_EXIT));
+if (process.env["MOCK_EXIT"] !== undefined)
+  process.exit(Number(process.env["MOCK_EXIT"]));
 
-const stateDir = process.env.MOCK_STATE_DIR ?? "";
+const stateDir = process.env["MOCK_STATE_DIR"] ?? "";
 const sessions = new Map<string, MockSession>();
-if (process.env.MOCK_CHILD === "1") {
+if (process.env["MOCK_CHILD"] === "1") {
   spawn(process.execPath, ["-e", "setInterval(() => undefined, 1000)"], {
     stdio: "ignore",
   }).unref();
@@ -101,7 +101,7 @@ function configOptions(session: MockSession): SessionConfigOption[] {
     name: "Model",
     category: "model",
     type: "select",
-    currentValue: session.config.model ?? "mock-small",
+    currentValue: session.config["model"] ?? "mock-small",
     options: [
       { value: "mock-small", name: "Mock Small" },
       { value: "mock-large", name: "Mock Large" },
@@ -109,7 +109,7 @@ function configOptions(session: MockSession): SessionConfigOption[] {
   };
   return [
     select("mode", "mode", ["auto", "ask"]),
-    ...(process.env.MOCK_MODELS === "0" ? [] : [models]),
+    ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
     select("effort", "thought_level", ["low", "high"]),
   ];
 }
@@ -137,13 +137,17 @@ const app = agent({ name: "mock-agent" })
   .onRequest("initialize", () => ({
     protocolVersion: 1,
     agentCapabilities: {
-      loadSession: process.env.MOCK_LOAD !== "0",
-      mcpCapabilities: { http: process.env.MOCK_HTTP_MCP !== "0", sse: false },
+      loadSession: process.env["MOCK_LOAD"] !== "0",
+      mcpCapabilities: {
+        http: process.env["MOCK_HTTP_MCP"] !== "0",
+        sse: false,
+      },
     },
     authMethods: [],
   }))
   .onRequest("session/new", ({ params }) => {
-    if (process.env.MOCK_AUTH === "required") throw RequestError.authRequired();
+    if (process.env["MOCK_AUTH"] === "required")
+      throw RequestError.authRequired();
     const session: MockSession = {
       id: randomUUID(),
       cwd: params.cwd,
@@ -158,7 +162,7 @@ const app = agent({ name: "mock-agent" })
     return { sessionId: session.id, configOptions: configOptions(session) };
   })
   .onRequest("session/load", async ({ params, client }) => {
-    if (process.env.MOCK_LOAD === "0")
+    if (process.env["MOCK_LOAD"] === "0")
       throw RequestError.methodNotFound("session/load");
     const session = restore(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
@@ -300,7 +304,6 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@crash":
         process.exit(3);
-        break;
       case "@result":
         await say(
           client,
@@ -310,7 +313,7 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@model-error":
         throw RequestError.invalidParams(
-          { model: session.config.model ?? "" },
+          { model: session.config["model"] ?? "" },
           "model not found: there is no such model, or you do not have access to it",
         );
       case "@auth":
