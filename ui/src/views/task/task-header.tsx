@@ -226,7 +226,7 @@ export function TaskHeader(props: {
       >
         <h1
           id="task-title"
-          data-slot="view-title"
+          data-slot="task-id"
           className="m-0 font-mono text-xl"
         >
           {task.id}
