@@ -319,6 +319,26 @@ describe("linkStack", () => {
     expect(gh.calls.some((args) => args[0] === "stack")).toBe(false);
   });
 
+  it("runs no gh stack command when an address is not a pull request's", async () => {
+    const gh = fakeRun({
+      "pr view": OPEN,
+      "extension list": { stdout: INSTALLED },
+    });
+    const outcome = await linkStack({
+      plan: await planOnA(gh),
+      at: AT,
+      // The extension would read this as a branch name and push it.
+      pr: { url: "ofs/t-other", number: 12 },
+      base: "ofs/t-a",
+      gh: "gh",
+      target: TARGET,
+      run: gh.run,
+    });
+    expect(outcome.failed).toMatchObject({ cause: "stack-failed" });
+    expect(outcome.problem).toContain("is not the address of a pull request");
+    expect(gh.calls.some((args) => args[0] === "stack")).toBe(false);
+  });
+
   it("fails the attempt and leaves the pull request when the link fails", async () => {
     const gh = fakeRun({
       "pr view": OPEN,

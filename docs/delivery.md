@@ -298,7 +298,7 @@ pull request that is open (decision 314). Its causes:
 | Cause | What happened |
 | --- | --- |
 | `stack-extension-missing` | The `gh stack` extension is not installed; the message gives `gh extension install github/gh-stack` |
-| `stack-failed` | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service |
+| `stack-failed` | `gh stack link` failed: not signed in, stacks turned off for the repository, or an error of the service; or an address the log holds is not a pull request's, and the command was not run (decision 319) |
 
 ## The crash rule
 

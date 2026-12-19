@@ -30,6 +30,12 @@ import {
 /** The command that installs the extension, as every message that needs it gives it. */
 export const INSTALL_GH_STACK = "gh extension install github/gh-stack";
 
+/**
+ * The only form `gh stack link` is given: the address of one pull request. Anything else the
+ * extension reads as a number or as a branch name, and a branch name it pushes (decision 319).
+ */
+const PULL_REQUEST_URL = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
+
 /** How `gh extension list` names the extension: its repository, whatever the command is called. */
 const GH_STACK_REPO = "github/gh-stack";
 
@@ -269,6 +275,12 @@ export async function linkStack(input: {
     };
   }
   const urls = [...plan.open.map((parent) => parent.url), pr.url];
+  if (!urls.every((url) => PULL_REQUEST_URL.test(url))) {
+    return stackFailure(at, urls, {
+      cause: "stack-failed",
+      reason: `the pull request ${pr.url} is open and was not put into a stack: an address the log holds for it or for a pull request below it is not the address of a pull request (https://<host>/<owner>/<name>/pull/<number>), and gh stack link is given nothing else. Link the stack by hand`,
+    });
+  }
   if (!(await ghStackInstalled(input))) {
     return stackFailure(at, urls, {
       cause: "stack-extension-missing",
