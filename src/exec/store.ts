@@ -7,7 +7,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import {
+  DatabaseSync,
+  type SQLInputValue,
+  type SQLOutputValue,
+} from "node:sqlite";
 import type {
   Json,
   SessionRecord,
@@ -116,9 +120,9 @@ export interface StoreOptions {
 export const INLINE_TEXT_LIMIT = 2048;
 const EXCERPT = 400;
 
-type Row = Record<string, unknown>;
+type Row = Record<string, SQLOutputValue>;
 
-const str = (v: unknown): string => (typeof v === "string" ? v : String(v));
+const str = (v: unknown): string => String(v);
 const optStr = (v: unknown): string | undefined =>
   v === null || v === undefined ? undefined : str(v);
 const num = (v: unknown): number => Number(v);
@@ -330,9 +334,7 @@ export class Store {
         )
         .get();
       const row = table
-        ? (db.prepare("SELECT version FROM schema_version").get() as
-            | Row
-            | undefined)
+        ? db.prepare("SELECT version FROM schema_version").get()
         : undefined;
       const version = row ? num(row["version"]) : 0;
       if (version > SCHEMA_VERSION) {
@@ -375,9 +377,7 @@ export class Store {
       "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL)",
     );
     this.transaction(() => {
-      const row = this.db.prepare("SELECT version FROM schema_version").get() as
-        | Row
-        | undefined;
+      const row = this.db.prepare("SELECT version FROM schema_version").get();
       let version = row ? num(row["version"]) : 0;
       if (!row)
         this.db
@@ -397,9 +397,7 @@ export class Store {
   }
 
   schemaVersion(): number {
-    const row = this.db.prepare("SELECT version FROM schema_version").get() as
-      | Row
-      | undefined;
+    const row = this.db.prepare("SELECT version FROM schema_version").get();
     return row ? num(row["version"]) : 0;
   }
 
@@ -407,7 +405,7 @@ export class Store {
     this.transaction(() => {
       const row = this.db
         .prepare("SELECT value FROM meta WHERE key = 'factory_id'")
-        .get() as Row | undefined;
+        .get();
       if (!row) {
         this.db
           .prepare(
@@ -522,9 +520,15 @@ export class Store {
       const written: OfsEvent[] = [];
       for (const e of events) {
         // Safe: BEGIN IMMEDIATE holds the write lock, and rows are never deleted.
-        const seq = num((last.get() as Row)["seq"]) + 1;
+        const seq = num(last.get()?.["seq"]) + 1;
         const context = { ...base, ...e.context };
-        const envelope: Record<string, unknown> = {
+        const about: Partial<Omit<EventContext, "runId">> = {};
+        for (const key of ["stage", "worker", "adapter", "model"] as const) {
+          if (context[key] !== undefined) about[key] = context[key];
+        }
+        // SAFETY: `e` is a NewEvent, so its type and payload belong together; the envelope
+        // around them is the one every OfsEvent has.
+        const event = {
           schemaVersion: EVENT_SCHEMA_VERSION,
           id: shortId("e", 10),
           seq,
@@ -532,13 +536,10 @@ export class Store {
           factoryId: this.factoryId,
           taskId,
           runId: context.runId,
-        };
-        for (const key of ["stage", "worker", "adapter", "model"] as const) {
-          if (context[key] !== undefined) envelope[key] = context[key];
-        }
-        envelope["type"] = e.type;
-        envelope["payload"] = e.payload;
-        const event = envelope as unknown as OfsEvent;
+          ...about,
+          type: e.type,
+          payload: e.payload,
+        } as OfsEvent;
         insert.run(seq, event.id, taskId, e.type, JSON.stringify(event));
         this.project(event, at);
         written.push(event);
@@ -551,26 +552,22 @@ export class Store {
   events(taskId: string): OfsEvent[] {
     const rows = this.db
       .prepare("SELECT seq, body FROM events WHERE task_id = ? ORDER BY seq")
-      .all(taskId) as Row[];
+      .all(taskId);
     return rows.map((r) => parse<OfsEvent>(r["body"]));
   }
 
   /** The whole log of this factory, in order. */
   allEvents(): OfsEvent[] {
-    const rows = this.db
-      .prepare("SELECT body FROM events ORDER BY seq")
-      .all() as Row[];
+    const rows = this.db.prepare("SELECT body FROM events ORDER BY seq").all();
     return rows.map((r) => parse<OfsEvent>(r["body"]));
   }
 
   /** The highest sequence number of this factory's log (0 when empty). */
   maxSeq(): number {
     return num(
-      (
-        this.db
-          .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM events")
-          .get() as Row
-      )["seq"],
+      this.db
+        .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM events")
+        .get()?.["seq"],
     );
   }
 
@@ -596,12 +593,7 @@ export class Store {
       .prepare(
         `SELECT seq, task_id, type, body FROM events WHERE task_id = ? AND seq > ?${where} ORDER BY seq LIMIT ?`,
       )
-      .all(
-        taskId,
-        options.afterSeq ?? 0,
-        ...types,
-        options.limit ?? -1,
-      ) as Row[];
+      .all(taskId, options.afterSeq ?? 0, ...types, options.limit ?? -1);
     return rows.map(rawRow);
   }
 
@@ -622,7 +614,7 @@ export class Store {
       .prepare(
         `SELECT seq, task_id, type, body FROM events WHERE seq > ?${where} ORDER BY seq LIMIT ?`,
       )
-      .all(options.afterSeq ?? 0, ...types, options.limit ?? -1) as Row[];
+      .all(options.afterSeq ?? 0, ...types, options.limit ?? -1);
     return rows.map(rawRow);
   }
 
@@ -630,18 +622,16 @@ export class Store {
   rawEvent(id: string): RawEventRow | undefined {
     const row = this.db
       .prepare("SELECT seq, task_id, type, body FROM events WHERE id = ?")
-      .get(id) as Row | undefined;
+      .get(id);
     return row ? rawRow(row) : undefined;
   }
 
   /** Number of events of one task. */
   countTaskEvents(taskId: string): number {
     return num(
-      (
-        this.db
-          .prepare("SELECT COUNT(*) AS n FROM events WHERE task_id = ?")
-          .get(taskId) as Row
-      )["n"],
+      this.db
+        .prepare("SELECT COUNT(*) AS n FROM events WHERE task_id = ?")
+        .get(taskId)?.["n"],
     );
   }
 
@@ -649,7 +639,7 @@ export class Store {
   countTasksByStatus(): Record<string, number> {
     const rows = this.db
       .prepare("SELECT status, COUNT(*) AS n FROM tasks GROUP BY status")
-      .all() as Row[];
+      .all();
     return Object.fromEntries(rows.map((r) => [str(r["status"]), num(r["n"])]));
   }
 
@@ -781,11 +771,11 @@ export class Store {
     fields: Record<string, SQLInputValue>,
     at: number,
   ): void {
-    const keys = Object.keys(fields);
-    const sql = `UPDATE tasks SET ${keys.map((k) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
+    const entries = Object.entries(fields);
+    const sql = `UPDATE tasks SET ${entries.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
     const info = this.db
       .prepare(sql)
-      .run(...keys.map((k) => fields[k] as SQLInputValue), at, taskId);
+      .run(...entries.map(([, value]) => value), at, taskId);
     if (num(info.changes) !== 1) throw new Error(`unknown task ${taskId}`);
   }
 
@@ -794,28 +784,24 @@ export class Store {
   // -------------------------------------------------------------------------
 
   getTask(id: string): TaskRecord | undefined {
-    const row = this.db.prepare("SELECT * FROM tasks WHERE id = ?").get(id) as
-      | Row
-      | undefined;
+    const row = this.db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
     return row ? taskFromRow(row) : undefined;
   }
 
   /** Tasks in creation order. */
   listTasks(filter: { status?: TaskStatus } = {}): TaskRecord[] {
-    const rows = (
-      filter.status
-        ? this.db
-            .prepare("SELECT * FROM tasks WHERE status = ? ORDER BY rowid")
-            .all(filter.status)
-        : this.db.prepare("SELECT * FROM tasks ORDER BY rowid").all()
-    ) as Row[];
+    const rows = filter.status
+      ? this.db
+          .prepare("SELECT * FROM tasks WHERE status = ? ORDER BY rowid")
+          .all(filter.status)
+      : this.db.prepare("SELECT * FROM tasks ORDER BY rowid").all();
     return rows.map(taskFromRow);
   }
 
   getPosition(taskId: string): Position {
     const row = this.db
       .prepare("SELECT position FROM tasks WHERE id = ?")
-      .get(taskId) as Row | undefined;
+      .get(taskId);
     if (!row) throw new Error(`unknown task ${taskId}`);
     return parse<Position>(row["position"]);
   }
@@ -823,7 +809,7 @@ export class Store {
   visitCount(taskId: string, stage: string): number {
     const row = this.db
       .prepare("SELECT count FROM visits WHERE task_id = ? AND stage = ?")
-      .get(taskId, stage) as Row | undefined;
+      .get(taskId, stage);
     return row ? num(row["count"]) : 0;
   }
 
@@ -832,7 +818,7 @@ export class Store {
       .prepare(
         "SELECT stage, count FROM visits WHERE task_id = ? ORDER BY stage",
       )
-      .all(taskId) as Row[];
+      .all(taskId);
     return Object.fromEntries(
       rows.map((r) => [str(r["stage"]), num(r["count"])]),
     );
@@ -843,7 +829,7 @@ export class Store {
       .prepare(
         "SELECT stage, visit, outputs FROM stage_outputs WHERE task_id = ? ORDER BY stage",
       )
-      .all(taskId) as Row[];
+      .all(taskId);
     return Object.fromEntries(
       rows.map((r) => [
         str(r["stage"]),
@@ -853,9 +839,7 @@ export class Store {
   }
 
   getGate(id: string): GateRecord | undefined {
-    const row = this.db.prepare("SELECT * FROM gates WHERE id = ?").get(id) as
-      | Row
-      | undefined;
+    const row = this.db.prepare("SELECT * FROM gates WHERE id = ?").get(id);
     return row ? gateFromRow(row) : undefined;
   }
 
@@ -874,7 +858,10 @@ export class Store {
       values.push(filter.status);
     }
     const sql = `SELECT * FROM gates ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY rowid`;
-    return (this.db.prepare(sql).all(...values) as Row[]).map(gateFromRow);
+    return this.db
+      .prepare(sql)
+      .all(...values)
+      .map(gateFromRow);
   }
 
   /** The task's state as cached in the tables (compare with `rebuildTaskState(store.events(id))`). */
@@ -944,7 +931,7 @@ export class Store {
 
   /** Completed turns of a task, oldest first; only those of `sessionKey` when given. */
   turns(taskId: string, sessionKey?: string): TurnRecord[] {
-    const rows = (
+    const rows =
       sessionKey === undefined
         ? this.db
             .prepare("SELECT * FROM turns WHERE task_id = ? ORDER BY id")
@@ -953,8 +940,7 @@ export class Store {
             .prepare(
               "SELECT * FROM turns WHERE task_id = ? AND session_key = ? ORDER BY id",
             )
-            .all(taskId, sessionKey)
-    ) as Row[];
+            .all(taskId, sessionKey);
     return rows.map(turnFromRow);
   }
 
@@ -965,15 +951,8 @@ export class Store {
   private getSession(sessionKey: string): SessionRecord | undefined {
     const row = this.db
       .prepare("SELECT * FROM sessions WHERE session_key = ?")
-      .get(sessionKey) as Row | undefined;
-    if (!row) return undefined;
-    return {
-      sessionKey: str(row["session_key"]),
-      adapter: str(row["adapter"]),
-      sessionId: str(row["session_id"]),
-      cwd: str(row["cwd"]),
-      turns: num(row["turns"]),
-    };
+      .get(sessionKey);
+    return row ? sessionFromRow(row) : undefined;
   }
 
   private putSession(record: SessionRecord): void {
@@ -996,11 +975,9 @@ export class Store {
   /** Every session record of this factory, by key. */
   listSessions(): SessionRecord[] {
     const rows = this.db
-      .prepare("SELECT session_key FROM sessions ORDER BY session_key")
-      .all() as Row[];
-    return rows.map(
-      (r) => this.getSession(str(r["session_key"])) as SessionRecord,
-    );
+      .prepare("SELECT * FROM sessions ORDER BY session_key")
+      .all();
+    return rows.map(sessionFromRow);
   }
 
   // -------------------------------------------------------------------------
@@ -1020,7 +997,7 @@ export class Store {
       const now = this.now();
       const row = this.db
         .prepare("SELECT owner, expires_at FROM leases WHERE task_id = ?")
-        .get(taskId) as Row | undefined;
+        .get(taskId);
       if (row && str(row["owner"]) !== owner && num(row["expires_at"]) > now)
         return { ok: false };
       this.db
@@ -1056,7 +1033,7 @@ export class Store {
   leaseOwner(taskId: string): { owner: string; expiresAt: number } | undefined {
     const row = this.db
       .prepare("SELECT owner, expires_at FROM leases WHERE task_id = ?")
-      .get(taskId) as Row | undefined;
+      .get(taskId);
     return row
       ? { owner: str(row["owner"]), expiresAt: num(row["expires_at"]) }
       : undefined;
@@ -1098,6 +1075,16 @@ function rawRow(r: Row): RawEventRow {
     taskId: str(r["task_id"]),
     type: str(r["type"]),
     body: str(r["body"]),
+  };
+}
+
+function sessionFromRow(r: Row): SessionRecord {
+  return {
+    sessionKey: str(r["session_key"]),
+    adapter: str(r["adapter"]),
+    sessionId: str(r["session_id"]),
+    cwd: str(r["cwd"]),
+    turns: num(r["turns"]),
   };
 }
 

@@ -5,7 +5,6 @@ import type {
   Edge,
   EffectiveFactory,
   EffectiveWorker,
-  Gate,
   Json,
   JsonObject,
   LeafStage,
@@ -154,6 +153,22 @@ function withPhase(pos: Position, phase: Phase): Position {
   return next;
 }
 
+/** The `number`th (1-based) of the edges listed after `from`. */
+function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
+  const edge = edges[number - 1];
+  if (!edge) throw new Error(`edge ${number} of ${from} is not listed`);
+  return edge;
+}
+
+/** This process's hold on a task while it runs it. */
+interface RunnerState {
+  owner: string;
+  /** The runner whose lease this one took over. */
+  takeover?: string;
+  /** Whether `runner.started` is in the log. */
+  started: boolean;
+}
+
 /** `T` with every key whose value may be undefined made optional and its undefined removed. */
 type Defined<T> = {
   [K in keyof T as undefined extends T[K] ? never : K]: T[K];
@@ -227,7 +242,9 @@ export class Executor {
         );
       }
       const [first, ...rest] = this.graph.pathTo(options.entryStage);
-      phase = { kind: "enter", stage: first as string, path: rest };
+      if (first === undefined)
+        throw new Error(`entry stage ${options.entryStage} has no path`);
+      phase = { kind: "enter", stage: first, path: rest };
     }
     return this.store.transaction(() => {
       const taskId = this.store.newTaskId();
@@ -252,7 +269,7 @@ export class Executor {
         ],
         this.workerContext(runId, root.worker),
       );
-      return this.store.getTask(taskId) as TaskRecord;
+      return this.taskRecord(taskId);
     });
   }
 
@@ -262,8 +279,7 @@ export class Executor {
    * that was in flight is issued again).
    */
   async run(taskId: string): Promise<RunOutcome> {
-    const initial = this.store.getTask(taskId);
-    if (!initial) throw new UnknownTaskError(taskId);
+    const initial = this.taskRecord(taskId);
     if (TERMINAL_STATUSES.includes(initial.status)) return this.outcome(taskId);
 
     this.runs += 1;
@@ -284,7 +300,7 @@ export class Executor {
     );
     heartbeat.unref();
 
-    const runner: { owner: string; takeover?: string; started: boolean } = {
+    const runner: RunnerState = {
       owner,
       started: false,
     };
@@ -305,7 +321,7 @@ export class Executor {
         request: initial.request,
       });
       for (;;) {
-        const task = this.store.getTask(taskId) as TaskRecord;
+        const task = this.taskRecord(taskId);
         if (TERMINAL_STATUSES.includes(task.status)) break;
         const pos = this.store.getPosition(taskId);
         during = pos.phase.kind;
@@ -334,8 +350,7 @@ export class Executor {
   }
 
   outcome(taskId: string): RunOutcome {
-    const task = this.store.getTask(taskId);
-    if (!task) throw new UnknownTaskError(taskId);
+    const task = this.taskRecord(taskId);
     const outcome: RunOutcome = {
       taskId,
       status: task.status,
@@ -353,7 +368,7 @@ export class Executor {
   /** Appends the step's events and checkpoint. Returns false when the task was closed meanwhile. */
   private commit(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     before: Position,
     commit: Commit,
   ): boolean {
@@ -361,7 +376,7 @@ export class Executor {
       const lease = this.store.leaseOwner(taskId);
       if (!lease || lease.owner !== runner.owner)
         throw new LeaseLostError(taskId);
-      const task = this.store.getTask(taskId) as TaskRecord;
+      const task = this.taskRecord(taskId);
       // Cancelled while this step ran: drop the step, the loop stops.
       if (TERMINAL_STATUSES.includes(task.status)) return false;
       this.store.renewLease(taskId, runner.owner, this.leaseTtlMs);
@@ -386,7 +401,7 @@ export class Executor {
 
   private appendRunnerEvent(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     what: "started" | "stopped",
   ): void {
     const context = { runId: rootRunId(taskId) };
@@ -397,7 +412,7 @@ export class Executor {
         payload.takeover = { previousRunner: runner.takeover };
       this.store.append(taskId, [newEvent("runner.started", payload)], context);
     } else {
-      const status = (this.store.getTask(taskId) as TaskRecord).status;
+      const status = this.taskRecord(taskId).status;
       this.store.append(
         taskId,
         [newEvent("runner.stopped", { runner: runner.owner, status })],
@@ -408,7 +423,7 @@ export class Executor {
 
   private recordError(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     during: string,
     error: unknown,
   ): void {
@@ -522,11 +537,10 @@ export class Executor {
     const ctx = this.scopeContext(pos, from?.name);
 
     if (edges.length === 1) {
-      const edge = edges[0] as Edge;
       return this.follow(
         rs,
         pos,
-        edge.to,
+        edgeAt(edges, 1, fromName).to,
         { how: "code" },
         options,
         [],
@@ -601,7 +615,7 @@ export class Executor {
         turn: asked.turn,
       };
     }
-    const edge = edges[parsed.value.index - 1] as Edge;
+    const edge = edgeAt(edges, parsed.value.index, fromName);
     const choice = defined({
       how: "model" as const,
       choice: parsed.value.index,
@@ -1225,11 +1239,10 @@ export class Executor {
   /** Skips gates already answered in this visit; past the last gate, moves on to the edges. */
   private normalizeGates(stage: Stage, phase: GatesPhase): Phase {
     let index = phase.index;
-    while (
-      index < stage.gates.length &&
-      phase.skip.includes((stage.gates[index] as Gate).name)
-    )
+    for (const gate of stage.gates.slice(index)) {
+      if (!phase.skip.includes(gate.name)) break;
       index += 1;
+    }
     if (index >= stage.gates.length)
       return { kind: "edges", from: stage.name, attempt: 1 };
     return { ...phase, index };
@@ -1519,7 +1532,7 @@ export class Executor {
       gate?: string | undefined;
     },
   ): Promise<{ result: TurnResult; turn: NewTurn; events: NewEvent[] }> {
-    const cleanMeta = defined(meta) as TurnRequest["meta"];
+    const cleanMeta: TurnRequest["meta"] = defined(meta);
     const request: TurnRequest = {
       taskId: rs.task.id,
       kind,
@@ -1702,6 +1715,13 @@ export class Executor {
     return worker;
   }
 
+  /** The task's record; a task this store does not hold is an `UnknownTaskError`. */
+  private taskRecord(taskId: string): TaskRecord {
+    const task = this.store.getTask(taskId);
+    if (!task) throw new UnknownTaskError(taskId);
+    return task;
+  }
+
   private validator(stage: string, schema: JsonObject): ValidateFunction {
     let validate = this.validators.get(stage);
     if (!validate) {
@@ -1709,7 +1729,7 @@ export class Executor {
         validate = this.ajv.compile(schema);
       } catch (error) {
         throw new ConfigError(
-          `stage ${stage}: x-ofs.outputSchema is not a valid JSON Schema (${(error as Error).message})`,
+          `stage ${stage}: x-ofs.outputSchema is not a valid JSON Schema (${error instanceof Error ? error.message : String(error)})`,
         );
       }
       this.validators.set(stage, validate);
