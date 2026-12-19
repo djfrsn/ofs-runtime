@@ -573,12 +573,21 @@ items are pulled into the patch; the rest stays in 0.3.
       delivery and a preview may be off for the repository or the account.
     - An artifact is a document and not a review, so the rule against reviewing one's own pull
       request should not apply: a factory with one identity would get its whole review on the
-      pull request this way. Not tested.
-    - Read from the extension's README on 2026-12-19 and not from a run: access to the preview
-      is granted per user, and a person sees the tab only after turning the preview on for
-      their account. Not found anywhere: limits of size and number, the permission a GitHub App
-      needs, how the HTML is sandboxed, GitHub Enterprise Server. The first step of the work is
-      one publish by hand on the scratch repository, which answers what a real run answers.
+      pull request this way. A person's own sign-in can publish to a pull request it opened: tried.
+    - Tried by hand on 2026-12-19, on a draft pull request of the private scratch repository,
+      under a person's `gh` sign-in and with no extension: `PUT
+      /repos/{owner}/{repo}/pulls/{number}/artifacts/{name}` with `type` (`embedded_html` or
+      `generic` for Markdown), `body` and optionally `commit_oid`. The first publish of a name
+      answers 201 and a later one 200 with the same artifact number; without `commit_oid` the
+      artifact is tied to no commit, so the runtime always sends the delivered commit. A body of
+      4 MiB was accepted and one of 16 MiB refused ("body exceeds the size limit", 422), so an
+      evidence sheet with large embedded images can be refused: the runtime checks the size
+      first and says so. Since the call is one request with a known shape, the runtime can make
+      it with `gh api` and need no extension; decide that when it is built.
+    - Still open: how GitHub shows the HTML (whether a script in it runs), the permission a
+      GitHub App needs and whether an installation token is accepted (the extension's README
+      says it is), and GitHub Enterprise Server. A person sees the tab only after turning the
+      preview on for their own account.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
