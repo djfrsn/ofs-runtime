@@ -301,9 +301,9 @@ describe("ofs improve: a proposal", () => {
     // The bench commands compare the current and the proposed factory; they run as written.
     expect(record.bench.suites).toEqual(["core"]);
     expect(record.bench.commands).toEqual([
-      `ofs bench core --factory ${s.factory} --out ${join(s.home, "factories")}/${r.factory.id}/improve/${record.id}/bench-current-core.md`,
+      `ofs bench core --factory ${s.factory} --out ${join(s.home, "factories", r.factory.id, "improve", record.id, "bench-current-core.md")}`,
       `ofs register ${g.proposedFactory}`,
-      `ofs bench core --factory ${g.proposedFactory} --out ${join(s.home, "factories")}/${r.factory.id}/improve/${record.id}/bench-proposed-core.md`,
+      `ofs bench core --factory ${g.proposedFactory} --out ${join(s.home, "factories", r.factory.id, "improve", record.id, "bench-proposed-core.md")}`,
       `ofs unregister ${g.proposedFactory}`,
     ]);
     for (const command of record.bench.commands) {

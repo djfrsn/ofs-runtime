@@ -115,7 +115,10 @@ describe("the environment of a check command", () => {
   it("holds the variables a shell and the common tools need", async () => {
     const { names } = await run([]);
     expect(names).toContain("PATH");
-    expect(names).toContain("HOME");
+    // Windows names the user's folder USERPROFILE and has no HOME of its own.
+    expect(names).toContain(
+      process.platform === "win32" ? "USERPROFILE" : "HOME",
+    );
   });
 
   it("holds a name on the pass list, and one a prefix matches", async () => {
