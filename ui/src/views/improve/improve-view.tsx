@@ -6,20 +6,19 @@
  * computes nothing of its own: the patterns, the thresholds and every command come from
  * `/api/improve`. Every text comes from the event log or a proposal record and is written as text.
  */
-import "./improve.css";
 import { useCallback, useEffect, useState } from "react";
 import type { ImproveResponse } from "../../../../src/ui/web/api-types.ts";
 import { type Resource, useResource } from "../../data/services.tsx";
 import type { Route } from "../../shell/routes.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";
+import { SelectField } from "../../kit/fields.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
-import { type Controls, useControls } from "./address.ts";
+import { type Controls, useControls } from "./controls.ts";
 import { Patterns } from "./patterns.tsx";
 import { ProposalDetail } from "./proposal-detail.tsx";
 import { ProposalList } from "./proposal-list.tsx";
 import { improveSchema } from "./schema.ts";
-import { SelectField } from "./select-field.tsx";
 import { countsLine, leftOut } from "./words.ts";
 
 function improvePath(factory: string): string {
@@ -109,6 +108,7 @@ function Report(props: {
     <>
       <SelectField
         id="improve-factory"
+        slot="field-select"
         label="Factory"
         options={data.factories.map((f) => ({ value: f.id, label: f.name }))}
         value={controls.factory === "" ? factory : controls.factory}
@@ -179,8 +179,13 @@ interface ReportState {
 }
 
 function useReport(factory: string): ReportState {
-  const report = useResource(improvePath(factory), improveSchema);
   const [kept, setKept] = useState<ImproveResponse | null>(null);
+  // Only the events of the factory the report is of reload it; until one is in, every event.
+  const report = useResource(
+    improvePath(factory),
+    improveSchema,
+    kept === null ? {} : { filter: { factoryId: kept.factory.id } },
+  );
   useEffect(() => {
     if (report.kind === "ready") setKept(report.data);
   }, [report]);

@@ -5,13 +5,13 @@
  * open on — the exact command that starts one, with the note that only a person runs it.
  */
 import type { ImprovePatternView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { Button } from "../../kit/button.tsx";
 import { Card } from "../../kit/card.tsx";
 import { CommandBox } from "../../kit/command.tsx";
-import { Note } from "../../kit/text.tsx";
-import { stamp, tasksLink } from "./words.ts";
+import { Note, Verbatim } from "../../kit/text.tsx";
+import { tasksLink } from "./words.ts";
 
 const PERSON_STARTS =
   "Only a person starts a proposal, in their own terminal, and it runs one agent session. This page cannot start it.";
@@ -35,7 +35,9 @@ function Head(props: { readonly pattern: ImprovePatternView }) {
         <Badge>{`roll-up of ${plural(p.rollup.members, "pattern")}`}</Badge>
       )}
       {p.openProposals.length > 0 ? (
-        <Badge tone="accent">{`open proposal ${p.openProposals.join(", ")}`}</Badge>
+        <Badge tone="accent">
+          <Verbatim>{`open proposal ${p.openProposals.join(", ")}`}</Verbatim>
+        </Badge>
       ) : null}
     </div>
   );

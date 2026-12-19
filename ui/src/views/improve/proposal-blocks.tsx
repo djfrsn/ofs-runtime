@@ -11,8 +11,8 @@ import type {
 } from "../../../../src/ui/web/api-types.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { CommandBox } from "../../kit/command.tsx";
-import { Note } from "../../kit/text.tsx";
-import { DiffText } from "./diff.tsx";
+import { DiffText } from "../../kit/diff.tsx";
+import { Note, SectionTitle } from "../../kit/text.tsx";
 import { eventLink } from "./words.ts";
 
 const PERSON_DISMISSES =
@@ -25,18 +25,10 @@ function Block(props: {
   readonly children: ReactNode;
 }) {
   return (
-    <section
-      aria-labelledby={props.id}
-      data-slot="proposal-block"
-      className="mt-lg"
-    >
-      <h3
-        id={props.id}
-        data-slot="proposal-block-title"
-        className="m-0 mb-xs text-sm font-semibold text-ink-2"
-      >
+    <section aria-labelledby={props.id} data-slot="proposal-block">
+      <SectionTitle id={props.id} level={3} slot="proposal-block-title">
         {props.title}
-      </h3>
+      </SectionTitle>
       {props.children}
     </section>
   );
