@@ -64,6 +64,9 @@ export function FactoryMap(props: {
   // The address says which factory and which stage are shown, in the factory's own id.
   const address = mapAddress(id, open === undefined ? null : open.name);
   useEffect(() => {
+    // The map loads after its address was typed. A person who has gone to another view by then
+    // has an address that is no longer the map's, and it is theirs: never write over it.
+    if (!window.location.hash.startsWith("#/factory")) return;
     if (window.location.hash !== address)
       window.history.replaceState(null, "", address);
   }, [address, route]);

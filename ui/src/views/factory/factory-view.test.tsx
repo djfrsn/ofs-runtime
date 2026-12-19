@@ -208,6 +208,19 @@ test("a review stage names who reviews: the candidates in order, never one model
   expect(p.getByText(/a fresh conversation on every visit/)).toBeTruthy();
 });
 
+test("a person who left for another view before the map loaded keeps the address they went to", async () => {
+  const fake = fakeServices(answers());
+  render(
+    <ServicesProvider services={fake.services}>
+      <FactoryView route={parseRoute("#/factory")} />
+    </ServicesProvider>,
+  );
+  // The address moved on while the map was still loading; the view has not been told yet.
+  window.history.replaceState(null, "", "#/numbers");
+  await screen.findByRole("group", { name: /^Blueprint of storefront/ });
+  expect(window.location.hash).toBe("#/numbers");
+});
+
 test("#/factory is the first factory: its address is written, and Map again closes the stage and keeps the diagram", async () => {
   const { again, fetcher } = show("#/factory");
   await screen.findByRole("group", { name: /^Blueprint of storefront/ });
