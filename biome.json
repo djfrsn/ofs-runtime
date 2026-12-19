@@ -15,7 +15,8 @@
       "quality/**/*.mjs",
       "*.ts",
       "*.mjs",
-      "!quality/fixtures/format/**"
+      "!quality/fixtures/format/**",
+      "!!.claude"
     ]
   },
   "formatter": {
