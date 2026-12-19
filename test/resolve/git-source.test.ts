@@ -82,7 +82,8 @@ afterAll(() => {
   }
 });
 
-describe("git component source", () => {
+/** Fetching refs into the cache, reusing it, and reading a sub-path. */
+function fetching(): void {
   it("fetches a branch shallowly into the cache and reads it as a registry", () => {
     const s = source({ ref: "main" }, "cache-branch");
     expect(makerVersions(s)).toEqual(["1.2.0", "0.9.0"]);
@@ -145,7 +146,10 @@ describe("git component source", () => {
     expect(makerVersions(s)).toEqual(["1.1.0", "0.9.0"]);
     expect(s.description).toBe("git:file:nested-repo#components");
   });
+}
 
+/** Offline use, failures, unsafe options, and use through a factory. */
+function failuresAndFactoryUse(): void {
   it("works offline from the cache; a failed refresh falls back to it with a warning; no cache is an error", () => {
     const gone = join(holder, "gone-repo");
     writeTestRegistry(gone);
@@ -255,4 +259,9 @@ describe("git component source", () => {
       f.cleanup();
     }
   });
+}
+
+describe("git component source", () => {
+  fetching();
+  failuresAndFactoryUse();
 });

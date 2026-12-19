@@ -386,13 +386,6 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "test/resolve/expand.test.ts": {
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "test/resolve/git-source.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "test/review/bench.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,
       "eslint(max-lines-per-function)": 1,
