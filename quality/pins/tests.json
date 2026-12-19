@@ -42,21 +42,6 @@
     "test/load/rules.test.ts": {
       "type assertion": 1
     },
-    "test/measure/benchmarks.test.ts": {
-      "type assertion": 10
-    },
-    "test/measure/cli.test.ts": {
-      "type assertion": 3
-    },
-    "test/measure/fixture.test.ts": {
-      "type assertion": 7
-    },
-    "test/measure/helpers.ts": {
-      "type assertion": 2
-    },
-    "test/measure/scorers.test.ts": {
-      "type assertion": 13
-    },
     "test/numbers/measure.test.ts": {
       "type assertion": 4
     },
@@ -264,30 +249,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-lines)": 1,
       "unicorn(no-array-sort)": 4
-    },
-    "test/measure/benchmarks.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 10,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 3,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "test/measure/cli.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 2
-    },
-    "test/measure/fixture.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 7
-    },
-    "test/measure/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "test/measure/scorers.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 13,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
     },
     "test/numbers/gates.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
@@ -510,19 +471,6 @@
     "test/load/parse.test.ts": {
       "TS4111": 3
     },
-    "test/measure/benchmarks.test.ts": {
-      "TS2375": 1,
-      "TS4111": 1
-    },
-    "test/measure/fixture.test.ts": {
-      "TS4111": 2
-    },
-    "test/measure/helpers.ts": {
-      "TS2412": 1
-    },
-    "test/measure/scorers.test.ts": {
-      "TS4111": 3
-    },
     "test/numbers/numbers.test.ts": {
       "TS2379": 1
     },
@@ -599,9 +547,6 @@
     },
     "test/improve/loop-helpers.ts": {
       "export": 1
-    },
-    "test/measure/helpers.ts": {
-      "export": 4
     }
   }
 }

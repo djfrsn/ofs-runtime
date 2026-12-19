@@ -7,7 +7,9 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { z } from "zod";
 import type { FactoryPaths } from "../exec/home.js";
+import { describeError } from "../harness/errors.js";
 import type { Store } from "../exec/store.js";
 import { agreementFile } from "./paths.js";
 import {
@@ -22,7 +24,7 @@ import {
  * and stores the result next to the factory's state.
  */
 
-export interface AgreementPair {
+interface AgreementPair {
   /** `<task>` or `<task>/<target>` as written in the labels file. */
   key: string;
   human: string;
@@ -52,26 +54,32 @@ export type ValidationStatus =
   | { validated: true; record: AgreementRecord }
   | { validated: false; reason: string; record?: AgreementRecord };
 
+/** A labels file: a mapping of keys to values; each value must be a non-empty label. */
+const LabelsFile = z.record(z.string(), z.unknown());
+const Label = z.string().trim().min(1);
+
 /** Reads a human labels file: a YAML or JSON mapping of task ids (or `<task>/<target>`) to labels. */
-export function readHumanLabels(file: string): Record<string, string> {
+export function readHumanLabels(file: string) {
   let data: unknown;
   try {
     data = parseYaml(readFileSync(file, "utf8"));
   } catch (error) {
     throw new MeasureError(
-      `cannot read the labels file: ${(error as Error).message}`,
+      `cannot read the labels file: ${describeError(error)}`,
     );
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+  const mapping = LabelsFile.safeParse(data);
+  if (!mapping.success) {
     throw new MeasureError(
       "the labels file must be a mapping of task ids to labels",
     );
   }
   const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(data)) {
-    if (typeof value !== "string" || value.trim() === "")
+  for (const [key, value] of Object.entries(mapping.data)) {
+    const label = Label.safeParse(value);
+    if (!label.success)
       throw new MeasureError(`label of ${key} must be a non-empty string`);
-    out[key] = value.trim();
+    out[key] = label.data;
   }
   return out;
 }
@@ -98,7 +106,7 @@ export function cohensKappa(
  * The judge's latest label per `<task>/<target>` for this scorer, counting only scores made under
  * the scorer's current rubric.
  */
-export function judgeLabels(
+function judgeLabels(
   store: Store,
   scorer: EffectiveScorer,
 ): Map<string, Map<string, string>> {
@@ -136,7 +144,11 @@ export function computeAgreement(input: {
   const judged = judgeLabels(input.store, scorer);
   const pairs: AgreementPair[] = [];
   const unmatched: string[] = [];
-  for (const key of Object.keys(human).sort()) {
+  // Code unit order, as `sort()` without a comparator.
+  const entries = Object.entries(human).toSorted(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  for (const [key, label] of entries) {
     const slash = key.indexOf("/");
     const task = slash >= 0 ? key.slice(0, slash) : key;
     const targets = judged.get(task);
@@ -151,7 +163,7 @@ export function computeAgreement(input: {
       judge = [...targets.values()][0];
     }
     if (judge === undefined) unmatched.push(key);
-    else pairs.push({ key, human: human[key] as string, judge });
+    else pairs.push({ key, human: label, judge });
   }
   const n = pairs.length;
   const agreement =
@@ -193,7 +205,7 @@ export function writeAgreement(
   return file;
 }
 
-export function readAgreement(
+function readAgreement(
   paths: FactoryPaths,
   slug: string,
 ): AgreementRecord | undefined {

@@ -74,37 +74,42 @@ export interface BenchSuite {
 
 const SHORTHAND = /^([^\s/:@]+):([^\s:@]+)@([0-9a-fA-F]{40})$/;
 
-export function parseStartingRef(value: Json): StartingRef {
+function parseStartingRef(value: Json): StartingRef {
   if (isString(value)) {
-    const m = SHORTHAND.exec(value);
-    const path = m?.[2]?.split("/") ?? [];
-    if (!m || path.length < 2)
+    const [, forge, repoPath, commit] = SHORTHAND.exec(value) ?? [];
+    const path = repoPath?.split("/") ?? [];
+    const name = path.at(-1);
+    if (
+      forge === undefined ||
+      commit === undefined ||
+      name === undefined ||
+      path.length < 2
+    )
       throw new MeasureError(
         `startingRepoRefs entry ${JSON.stringify(value)} is not <host>:<owner>/<repo>@<sha>`,
       );
-    const name = path[path.length - 1] as string;
     const owner = path.slice(0, -1).join("/");
     return {
-      codeForge: m[1] as string,
+      codeForge: forge,
       owner,
       name,
-      commit: (m[3] as string).toLowerCase(),
+      commit: commit.toLowerCase(),
       key: `${owner}/${name}`,
     };
   }
   if (
     isObject(value) &&
-    isString(value.owner) &&
-    isString(value.repo) &&
-    isString(value.ref)
+    isString(value["owner"]) &&
+    isString(value["repo"]) &&
+    isString(value["ref"])
   ) {
-    const forge = isString(value.codeForge) ? value.codeForge : "";
+    const forge = isString(value["codeForge"]) ? value["codeForge"] : "";
     return {
       codeForge: forge,
-      owner: value.owner,
-      name: value.repo,
-      commit: value.ref.toLowerCase(),
-      key: `${value.owner}/${value.repo}`,
+      owner: value["owner"],
+      name: value["repo"],
+      commit: value["ref"].toLowerCase(),
+      key: `${value["owner"]}/${value["repo"]}`,
     };
   }
   throw new MeasureError(
@@ -112,33 +117,34 @@ export function parseStartingRef(value: Json): StartingRef {
   );
 }
 
-function taskXOfs(
-  data: JsonObject,
-  file: string,
-): { checks: CheckSpec[]; gateAnswers: Record<string, GateScript | string> } {
+/** The parts of a task that come from its `x-ofs`. */
+type TaskXOfs = Pick<BenchTask, "checks" | "gateAnswers">;
+
+function taskXOfs(data: JsonObject, file: string): TaskXOfs {
   const x = data["x-ofs"];
   if (x === undefined || x === null) return { checks: [], gateAnswers: {} };
   if (!isObject(x)) throw new MeasureError(`${file}: x-ofs must be a mapping`);
-  const checks = objectList(x.checks).map((c, i): CheckSpec => {
-    if (!isString(c.run) || c.run.trim() === "")
+  const checks = objectList(x["checks"]).map((c, i): CheckSpec => {
+    if (!isString(c["run"]) || c["run"].trim() === "")
       throw new MeasureError(`${file}: x-ofs.checks[${i}] needs a run command`);
     return {
-      name: isString(c.name) && c.name !== "" ? c.name : `check-${i + 1}`,
-      run: c.run,
+      name:
+        isString(c["name"]) && c["name"] !== "" ? c["name"] : `check-${i + 1}`,
+      run: c["run"],
       timeoutSeconds:
-        typeof c.timeoutSeconds === "number" && c.timeoutSeconds > 0
-          ? c.timeoutSeconds
+        typeof c["timeoutSeconds"] === "number" && c["timeoutSeconds"] > 0
+          ? c["timeoutSeconds"]
           : DEFAULT_CHECK_TIMEOUT_SECONDS,
     };
   });
-  const gateAnswers: Record<string, GateScript | string> = {};
-  if (isObject(x.gateAnswers)) {
-    for (const [gate, answer] of Object.entries(x.gateAnswers)) {
+  const gateAnswers: BenchTask["gateAnswers"] = {};
+  if (isObject(x["gateAnswers"])) {
+    for (const [gate, answer] of Object.entries(x["gateAnswers"])) {
       if (isString(answer)) gateAnswers[gate] = answer;
       else if (isObject(answer)) {
         const script: GateScript = {};
-        if (isString(answer.choice)) script.choice = answer.choice;
-        if (isString(answer.text)) script.text = answer.text;
+        if (isString(answer["choice"])) script.choice = answer["choice"];
+        if (isString(answer["text"])) script.text = answer["text"];
         gateAnswers[gate] = script;
       }
     }
@@ -153,13 +159,14 @@ function buildTask(
   const d = file.data;
   return {
     slug,
-    title: isString(d.title) ? d.title : slug,
-    prompt: isString(d.prompt) ? d.prompt : "",
-    successCriteria: isString(d.successCriteria) ? d.successCriteria : "",
-    tags: stringList(d.tags),
-    refs: (Array.isArray(d.startingRepoRefs) ? d.startingRepoRefs : []).map(
-      parseStartingRef,
-    ),
+    title: isString(d["title"]) ? d["title"] : slug,
+    prompt: isString(d["prompt"]) ? d["prompt"] : "",
+    successCriteria: isString(d["successCriteria"]) ? d["successCriteria"] : "",
+    tags: stringList(d["tags"]),
+    refs: (Array.isArray(d["startingRepoRefs"])
+      ? d["startingRepoRefs"]
+      : []
+    ).map(parseStartingRef),
     ...taskXOfs(d, file.file),
     file: file.file,
   };
@@ -173,11 +180,11 @@ export function loadSuite(
   const suites = Object.values(factory.loaded.benchmarks);
   const loaded: LoadedBenchmarkSuite | undefined =
     suites.find((s) => s.slug === selector) ??
-    suites.find((s) => s.suite.data.name === selector);
+    suites.find((s) => s.suite.data["name"] === selector);
   if (!loaded) {
     const known = suites
       .map((s) => s.slug)
-      .sort()
+      .toSorted()
       .join(", ");
     throw new MeasureError(
       `no benchmark suite ${JSON.stringify(selector)}${known ? `; suites: ${known}` : "; the factory has no benchmarks"}`,
@@ -185,40 +192,39 @@ export function loadSuite(
   }
   const d = loaded.suite.data;
   let target: BenchTarget;
-  if (isString(d.worker)) target = { kind: "worker", worker: d.worker };
-  else if (isString(d.stage)) target = { kind: "stage", stage: d.stage };
+  if (isString(d["worker"])) target = { kind: "worker", worker: d["worker"] };
+  else if (isString(d["stage"])) target = { kind: "stage", stage: d["stage"] };
   else target = { kind: "task" };
 
-  const declared = objectList(d.configurations);
+  const declared = objectList(d["configurations"]);
   const configurations: BenchConfiguration[] =
     declared.length === 0
       ? [{ name: "default", overrides: [], implicit: true }]
       : declared.map((c) => ({
-          name: String(c.name),
+          name: String(c["name"]),
           implicit: false,
-          overrides: objectList(c.workers).map((w) => {
-            const o: WorkerOverride = { worker: String(w.worker) };
-            if (isString(w.model)) o.model = w.model;
-            if (isObject(w.harness)) o.harness = w.harness;
+          overrides: objectList(c["workers"]).map((w) => {
+            const o: WorkerOverride = { worker: String(w["worker"]) };
+            if (isString(w["model"])) o.model = w["model"];
+            if (isObject(w["harness"])) o.harness = w["harness"];
             return o;
           }),
         }));
-  const order = stringList(d.tasks);
-  const tasks = order
-    .filter((slug) => loaded.tasks[slug])
-    .map((slug) =>
-      buildTask(slug, loaded.tasks[slug] as { file: string; data: JsonObject }),
-    );
+  const order = stringList(d["tasks"]);
+  const tasks = order.flatMap((slug) => {
+    const file = loaded.tasks[slug];
+    return file ? [buildTask(slug, file)] : [];
+  });
   const suite: BenchSuite = {
     slug: loaded.slug,
-    name: isString(d.name) ? d.name : loaded.slug,
+    name: isString(d["name"]) ? d["name"] : loaded.slug,
     target,
     configurations,
     tasks,
   };
-  if (isString(d.description)) suite.description = d.description;
-  const cs = isObject(d.correctnessScorer) ? d.correctnessScorer : {};
-  const judgeModel = scorerModel(factory, cs.model);
+  if (isString(d["description"])) suite.description = d["description"];
+  const cs = isObject(d["correctnessScorer"]) ? d["correctnessScorer"] : {};
+  const judgeModel = scorerModel(factory, cs["model"]);
   if (judgeModel !== undefined) suite.judgeModel = judgeModel;
   return suite;
 }
@@ -251,7 +257,7 @@ export function applyConfiguration(
 }
 
 /** The stage a worker-target trial runs: the task prompt (the request) as one stage-style turn. */
-export const WORKER_TARGET_STAGE = "benchmark";
+const WORKER_TARGET_STAGE = "benchmark";
 
 /**
  * For a suite that targets a worker: the factory with a one-stage blueprint staffed by that worker,

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { describeError } from "../harness/errors.js";
 import type {
   PreparedWorkspace,
   WorkspaceProvider,
@@ -56,10 +57,13 @@ export interface FinalRepoState {
 }
 
 export class TrialWorkspace implements WorkspaceProvider {
-  private constructor(
-    readonly cwd: string,
-    readonly repos: TrialRepo[],
-  ) {}
+  readonly cwd: string;
+  readonly repos: TrialRepo[];
+
+  private constructor(cwd: string, repos: TrialRepo[]) {
+    this.cwd = cwd;
+    this.repos = repos;
+  }
 
   /** Checks the checkout map and the commits, then creates the worktrees in `dir` (which must not exist). */
   static async create(
@@ -99,8 +103,8 @@ export class TrialWorkspace implements WorkspaceProvider {
     try {
       if (plans.length === 0) {
         mkdirSync(dir, { recursive: true });
-      } else if (plans.length === 1) {
-        const plan = plans[0] as { ref: StartingRef; checkout: string };
+      } else if (plans.length === 1 && plans[0] !== undefined) {
+        const plan = plans[0];
         await git(plan.checkout, [
           "worktree",
           "add",
@@ -133,7 +137,7 @@ export class TrialWorkspace implements WorkspaceProvider {
     } catch (error) {
       await workspace.remove();
       throw new TrialSetupError(
-        `could not create the trial workspace: ${(error as Error).message.split("\n")[0] ?? ""}`,
+        `could not create the trial workspace: ${describeError(error).split("\n")[0] ?? ""}`,
       );
     }
     return workspace;
@@ -190,7 +194,7 @@ export class TrialWorkspace implements WorkspaceProvider {
         );
       } catch (error) {
         parts.push(
-          `# ${r.ref.key}\n(diff unavailable: ${(error as Error).message.split("\n")[0] ?? ""})`,
+          `# ${r.ref.key}\n(diff unavailable: ${describeError(error).split("\n")[0] ?? ""})`,
         );
       }
     }

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll } from "vitest";
+import { z } from "zod";
 import { validateFactory } from "../../src/load/index.js";
 import type {
   EffectiveFactory,
@@ -12,17 +13,24 @@ import type {
 } from "../../src/model/types.js";
 import type { FakeReply } from "../../src/exec/fake-agent.js";
 
-export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const BENCH_FACTORY = join(REPO_ROOT, "examples", "bench", "factory");
-export const MAKE_REPO = join(REPO_ROOT, "examples", "bench", "make-repo.mjs");
+const MAKE_REPO = join(REPO_ROOT, "examples", "bench", "make-repo.mjs");
 export const FIXTURE_KEY = "example/ofs-bench-fixture";
 
-/** Runs the fixture script into a fresh temp directory; returns the directory and `label -> sha`. */
-export function makeFixtureRepo(): {
+/** A fixture repository: its directory and `label -> sha`. */
+interface FixtureRepo {
   dir: string;
   shas: Record<string, string>;
+}
+
+/** A fixture repository in a temp directory that `cleanup` removes. */
+interface MadeFixtureRepo extends FixtureRepo {
   cleanup: () => void;
-} {
+}
+
+/** Runs the fixture script into a fresh temp directory; returns the directory and `label -> sha`. */
+export function makeFixtureRepo(): MadeFixtureRepo {
   const holder = realpathSync(mkdtempSync(join(tmpdir(), "ofs-bench-repo-")));
   const dir = join(holder, "fixture");
   const out = execFileSync(process.execPath, [MAKE_REPO, dir], {
@@ -41,13 +49,10 @@ export function makeFixtureRepo(): {
 }
 
 /** One fixture repository for a whole test file. */
-export function useFixtureRepo(): {
-  readonly dir: string;
-  readonly shas: Record<string, string>;
-} {
-  const state = {
+export function useFixtureRepo(): Readonly<FixtureRepo> {
+  const state: MadeFixtureRepo = {
     dir: "",
-    shas: {} as Record<string, string>,
+    shas: {},
     cleanup: () => {},
   };
   beforeAll(() => {
@@ -78,52 +83,61 @@ export function worktrees(checkout: string): string[] {
 // What a "good" agent writes for each fixture task
 // ---------------------------------------------------------------------------
 
-export const FIXES: Record<string, Record<string, string>> = {
-  "fix-median": {
-    "tasks/fix-median/median.mjs": [
-      "export function median(values) {",
-      "  if (values.length === 0) throw new RangeError('median of an empty list');",
-      "  const sorted = [...values].sort((a, b) => a - b);",
-      "  const middle = Math.floor(sorted.length / 2);",
-      "  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;",
-      "}",
-      "",
-    ].join("\n"),
-  },
-  "add-word-count": {
-    "tasks/add-word-count/text.mjs": [
-      "export function capitalize(text) {",
-      "  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1);",
-      "}",
-      "",
-      "export function countWords(text) {",
-      "  const trimmed = text.trim();",
-      '  return trimmed === "" ? 0 : trimmed.split(/\\s+/).length;',
-      "}",
-      "",
-    ].join("\n"),
-  },
-  "extract-discount": {
-    "tasks/extract-discount/cart.mjs": [
-      "export function applyDiscount(amount, percentOff) {",
-      "  return Math.max(0, amount - Math.round((amount * percentOff) / 100));",
-      "}",
-      "",
-      "export function bookTotal(prices, percentOff) {",
-      "  return applyDiscount(prices.reduce((a, b) => a + b, 0), percentOff);",
-      "}",
-      "",
-      "export function toolTotal(prices, percentOff) {",
-      "  return applyDiscount(prices.reduce((a, b) => a + b, 0), percentOff);",
-      "}",
-      "",
-    ].join("\n"),
-  },
-};
+const FIXES = new Map<string, Record<string, string>>([
+  [
+    "fix-median",
+    {
+      "tasks/fix-median/median.mjs": [
+        "export function median(values) {",
+        "  if (values.length === 0) throw new RangeError('median of an empty list');",
+        "  const sorted = [...values].sort((a, b) => a - b);",
+        "  const middle = Math.floor(sorted.length / 2);",
+        "  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;",
+        "}",
+        "",
+      ].join("\n"),
+    },
+  ],
+  [
+    "add-word-count",
+    {
+      "tasks/add-word-count/text.mjs": [
+        "export function capitalize(text) {",
+        "  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1);",
+        "}",
+        "",
+        "export function countWords(text) {",
+        "  const trimmed = text.trim();",
+        '  return trimmed === "" ? 0 : trimmed.split(/\\s+/).length;',
+        "}",
+        "",
+      ].join("\n"),
+    },
+  ],
+  [
+    "extract-discount",
+    {
+      "tasks/extract-discount/cart.mjs": [
+        "export function applyDiscount(amount, percentOff) {",
+        "  return Math.max(0, amount - Math.round((amount * percentOff) / 100));",
+        "}",
+        "",
+        "export function bookTotal(prices, percentOff) {",
+        "  return applyDiscount(prices.reduce((a, b) => a + b, 0), percentOff);",
+        "}",
+        "",
+        "export function toolTotal(prices, percentOff) {",
+        "  return applyDiscount(prices.reduce((a, b) => a + b, 0), percentOff);",
+        "}",
+        "",
+      ].join("\n"),
+    },
+  ],
+]);
 
 /** The fixture task a stage turn is about, from the folder its request names. */
-export function taskOf(turn: TurnRequest): string | undefined {
-  return Object.keys(FIXES).find((slug) =>
+function taskOf(turn: TurnRequest): string | undefined {
+  return [...FIXES.keys()].find((slug) =>
     turn.prompt.includes(`tasks/${slug}/`),
   );
 }
@@ -154,12 +168,44 @@ export function claim(turn: TurnRequest, fix: boolean): FakeReply {
     },
     usage: { inputTokens: 1000, outputTokens: 200, costUsd: 0.01 },
   };
-  if (fix && slug) reply.files = FIXES[slug];
+  const files = fix && slug ? FIXES.get(slug) : undefined;
+  if (files) reply.files = files;
   return reply;
 }
 
-export function readJson<T>(file: string): T {
-  return JSON.parse(readFileSync(file, "utf8")) as T;
+/** The parts of a benchmark report's JSON that tests read; each summary row keeps every field as written. */
+const ReportJson = z.object({
+  runId: z.string(),
+  summary: z.array(
+    z.looseObject({
+      configuration: z.string(),
+      ran: z.number(),
+      pass: z.number(),
+      fail: z.number(),
+      error: z.number(),
+      notRun: z.number(),
+      codePassRate: z.number().nullable(),
+      notRunReason: z.string().optional(),
+    }),
+  ),
+});
+
+/** A benchmark report printed or written as JSON. */
+export function parseReportJson(text: string): z.infer<typeof ReportJson> {
+  return ReportJson.parse(JSON.parse(text));
+}
+
+/** The summary rows of a written `report.json`. */
+export function readReportSummary(
+  file: string,
+): z.infer<typeof ReportJson>["summary"] {
+  return parseReportJson(readFileSync(file, "utf8")).summary;
+}
+
+/** The value, or a failed test when it is missing. */
+export function defined<T>(value: T | undefined, what = "value"): T {
+  if (value === undefined) throw new Error(`expected a ${what}`);
+  return value;
 }
 
 /** Adds a suite to the factory's loaded tree (benchmarks are read from there). */

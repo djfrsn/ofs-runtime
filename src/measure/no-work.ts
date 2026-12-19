@@ -1,6 +1,7 @@
+import { z } from "zod";
 import { lastResultBlock } from "../exec/protocol.js";
 import type { TurnRecord } from "../exec/store.js";
-import type { TrialRecord, TrialWork } from "./report.js";
+import type { JudgeResult, TrialRecord, TrialWork } from "./report.js";
 import type { FinalRepoState } from "./trial-workspace.js";
 
 /**
@@ -56,7 +57,7 @@ const TURN_ENDED = new Set([
 ]);
 
 /** The adapter's own signal that a turn carried an error instead of an answer. */
-export function errorSignal(
+function errorSignal(
   turn: Pick<TurnRecord, "text" | "stopReason">,
 ): string | undefined {
   const payload = errorPayload(turn.text);
@@ -81,12 +82,24 @@ function errorPayload(text: string): string | undefined {
   } catch {
     return undefined;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
-    return undefined;
-  const error = (parsed as Record<string, unknown>).error;
-  if (error === undefined || error === null) return undefined;
-  return short(typeof error === "string" ? error : JSON.stringify(error));
+  const reply = ErrorReply.safeParse(parsed);
+  if (!reply.success) return undefined;
+  const { error } = reply.data;
+  return error === undefined || error === null ? undefined : short(error);
 }
+
+/**
+ * A reply that is a JSON object; its `error`, when present and not null, as text: a string as it
+ * is, any other value as JSON.
+ */
+const ErrorReply = z.object({
+  error: z
+    .union([
+      z.string(),
+      z.unknown().transform((value) => JSON.stringify(value)),
+    ])
+    .nullish(),
+});
 
 function short(text: string, limit = 200): string {
   const one = text.replace(/\s+/g, " ").trim();
@@ -94,7 +107,7 @@ function short(text: string, limit = 200): string {
 }
 
 /** The agent produced nothing measurable: no tool call, no result block, an unchanged workspace. */
-export function didNothing(work: TrialWork | undefined): work is TrialWork {
+function didNothing(work: TrialWork | undefined): work is TrialWork {
   return (
     work !== undefined &&
     work.turns > 0 &&
@@ -155,9 +168,10 @@ export function recordNotRun(record: TrialRecord, reason: string): void {
   record.reason = reason;
   record.errors.push(reason);
   // Whatever the checks or the judge said is about a workspace the agent never touched.
-  record.judge = {
+  const judge: JudgeResult = {
     validated: false,
     notRun: "the trial did not run",
-    ...(record.judge.usage ? { usage: record.judge.usage } : {}),
   };
+  if (record.judge.usage) judge.usage = record.judge.usage;
+  record.judge = judge;
 }
