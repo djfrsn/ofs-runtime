@@ -81,6 +81,9 @@ jobs:
       - name: Lint pins
         if: always()
         run: npm run pins
+      - name: The first lines of the strict type check, as the pins read them
+        if: always()
+        run: node -e "const r=require('child_process').spawnSync(process.execPath,['node_modules/typescript/bin/tsc','--project','tsconfig.strict.json','--noEmit','--pretty','false'],{encoding:'utf8'});console.log(JSON.stringify(r.stdout.split('\n').slice(0,3)));console.log(JSON.stringify(r.stderr.slice(0,400)))"
       - name: The gate rejects what it exists to reject
         if: always()
         run: npm run test:floor

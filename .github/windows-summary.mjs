@@ -12,9 +12,12 @@ const report = JSON.parse(readFileSync(file, 'utf8'));
 const lines = [];
 lines.push(`## ${title}`);
 lines.push('');
+const files = report.testResults;
+const failedFiles = files.filter(
+  (r) => r.status === 'failed' || r.assertionResults.some((a) => a.status === 'failed'),
+).length;
 lines.push(
-  `Files: ${report.numFailedTestSuites} failed, ${report.numPassedTestSuites} passed, ` +
-    `${report.numPendingTestSuites ?? 0} skipped (${report.numTotalTestSuites}). ` +
+  `Files: ${failedFiles} failed of ${files.length}. ` +
     `Tests: ${report.numFailedTests} failed, ${report.numPassedTests} passed, ` +
     `${report.numPendingTests} skipped (${report.numTotalTests}).`,
 );
