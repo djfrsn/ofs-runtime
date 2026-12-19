@@ -1,3 +1,5 @@
+// First: no module may make a schema before zod is told not to compile (see the module).
+import "./data/no-eval.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app.tsx";
