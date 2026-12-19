@@ -1,7 +1,8 @@
 # The control room's new page (`ui/`)
 
-React 19, Vite and Tailwind 4, with its own gate. It will replace the page under `src/ui/web`;
-`ofs ui` does not serve it yet. Today it has the shell (header, navigation, routes, event feed,
+React 19, Vite and Tailwind 4, with its own gate. It replaces the page under `src/ui/web`:
+`ofs ui` serves it at `/` (the old page stays reachable with `ofs ui --legacy-page` until it is
+deleted). Today it has the shell (header, navigation, routes, event feed,
 theme switcher), the component kit, the **Overview**, and a **kit page** (`#/kit`) that shows
 every component in every state. The other views say "not built yet".
 
@@ -9,16 +10,37 @@ every component in every state. The other views say "not built yet".
 
 ```sh
 # in the repository root
-npm run build
+npm run build                                                 # builds this package too, into dist/ui/app
 dir=$(mktemp -d)/fixture && npm run ui:fixture -- "$dir"       # a fixture home with realistic data
 OFS_HOME="$dir/home" OFS_NO_OPEN=1 node dist/cli/main.js ui --port 7531
+```
 
-# in ui/: the dev server sends /api to that port (development only)
+Open `http://127.0.0.1:7531/`: that is the page as it ships, from the build.
+
+While working on it, the dev server reloads on every change and sends `/api` and `/theme.css` to
+the running `ofs ui` (development only):
+
+```sh
+# in ui/
 OFS_UI_API_PORT=7531 npm run dev -- --port 7532
 ```
 
 Open `http://127.0.0.1:7532/`. Add `?theme=terminal` or `?theme=soft` before the `#` to choose a
 theme from the address, e.g. `http://127.0.0.1:7532/?theme=soft#/kit`.
+
+## How it is built and served
+
+The root's `npm run build` (and so `prepare`, which a git install runs) calls
+`scripts/build-ui-app.mjs`: it runs `npm ci` here when this package's dependencies are missing,
+builds with Vite into `../dist/ui/app`, and fails if the output does not fit the server. The
+server serves `index.html` at `/` and every other file only by a name of lower-case letters,
+digits and dashes with one `.js`, `.css` or `.svg` extension, so `vite.config.ts` names the
+output `assets/app-<hash>.js`, `assets/chunk-<hash>.js` and `assets/file-<hash>.<ext>` with a
+base-36 hash; a file type outside those three (a font, say) needs a change to the server first.
+Vite's module-preload polyfill is off, so `index.html` holds no inline script. The build adds
+`<link rel="stylesheet" href="/theme.css">` after the page's stylesheet: the person's own theme
+(`ofs ui --theme`), an empty stylesheet when none was given. `src/data/no-eval.ts` turns off zod's
+compiled parsers, which would otherwise probe for `eval` and be reported under the policy.
 
 `npm run check` is the gate: types under strict flags, oxlint (React rules and the anti-slop
 plugin), Knip, Biome formatting, tests with the coverage floor, the rejection fixtures, and a
@@ -96,8 +118,14 @@ listed in `src/theme/themes.ts` with the tokens it claims to set; a test holds e
 its claims and fails if it sets a variable that is not a token.
 
 How a theme is chosen: the `theme` query parameter of the address, then the choice stored in this
-browser (`localStorage`, set by the switcher in the header), then `default`. The root element
-always carries `data-theme`, `default` included.
+browser (`localStorage`, set by the switcher in the header), then the server's default: a theme
+file given with `ofs ui --theme` (id `custom`), else `default`. The root element always carries `data-theme`, `default`
+included. The list the switcher offers comes from the server (`GET /api/themes`, read once at
+start; the built-in list if that fails), so the person's own theme appears in it under its label.
+
+A person's own theme is the same kind of file, written for `:root[data-theme="custom"]` and given
+to `ofs ui --theme <file.css>`; the server serves it at `/theme.css`, which the page links after
+its own stylesheet and outside every layer ([`docs/ui.md`](../docs/ui.md#themes)).
 
 ### `data-slot` names
 
@@ -138,7 +166,8 @@ src/
   theme/themes.ts       the theme list and how one is chosen
   kit/                  the component kit                                 (by agreement)
   data/                 schemas.ts (zod, typed as the API's own types), api.ts, feed.ts,
-                        services.tsx (useResource, useFeedState)
+                        services.tsx (useResource, useFeedState), themes.ts (/api/themes),
+                        no-eval.ts (zod without compiled parsers; main.tsx imports it first)
   shell/                header.tsx, routes.ts (addresses and navigation), placeholders.tsx
   views/<view>/         one folder per view: overview/, kit/, and next tasks/, task/, inbox/,
                         factory/, numbers/, measure/, improve/
