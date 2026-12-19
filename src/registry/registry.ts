@@ -4,6 +4,7 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
+import { z } from "zod";
 import { factoryId } from "../exec/home.js";
 import { loadFactory, validateFactory } from "../load/index.js";
 import type { Diagnostic, Json, RepoRef } from "../model/types.js";
@@ -53,15 +54,24 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
 // Repositories of a registered factory
 // ---------------------------------------------------------------------------
 
+/** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
+const declaredRepoSchema = z.object({
+  owner: z.string(),
+  name: z.string(),
+  codeForge: z.string().optional().catch(undefined),
+  deferred: z.literal(true).optional().catch(undefined),
+});
+
+/** `codeForges` naming exactly one forge. */
+const singleForgeSchema = z.tuple([z.string()]);
+
 function asRepo(value: Json): RepoRef | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value))
-    return undefined;
-  if (typeof value["owner"] !== "string" || typeof value["name"] !== "string")
-    return undefined;
-  const repo: RepoRef = { owner: value["owner"], name: value["name"] };
-  if (typeof value["codeForge"] === "string")
-    repo.codeForge = value["codeForge"];
-  if (value["deferred"] === true) repo.deferred = true;
+  const parsed = declaredRepoSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const { owner, name, codeForge, deferred } = parsed.data;
+  const repo: RepoRef = { owner, name };
+  if (codeForge !== undefined) repo.codeForge = codeForge;
+  if (deferred === true) repo.deferred = true;
   return repo;
 }
 
@@ -70,13 +80,10 @@ export async function declaredRepositories(root: string): Promise<RepoRef[]> {
   const { loaded } = await loadFactory(root);
   const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
-  const forges = loaded?.factory.data["codeForges"];
-  const onlyForge =
-    Array.isArray(forges) &&
-    forges.length === 1 &&
-    typeof forges[0] === "string"
-      ? forges[0]
-      : undefined;
+  const forges = singleForgeSchema.safeParse(
+    loaded?.factory.data["codeForges"],
+  );
+  const onlyForge = forges.success ? forges.data[0] : undefined;
   return list
     .map(asRepo)
     .filter((r): r is RepoRef => r !== undefined)
@@ -143,11 +150,8 @@ export async function mapCheckout(
   }
 
   const found = await remotes(top);
-  const probe: RepoRef = {
-    owner: key.owner,
-    name: key.name,
-    ...(key.forge !== undefined ? { codeForge: key.forge } : {}),
-  };
+  const probe: RepoRef = { owner: key.owner, name: key.name };
+  if (key.forge !== undefined) probe.codeForge = key.forge;
   if (found.length === 0)
     warnings.push(
       "the checkout has no remote of a known form; it cannot be matched by its remote",
@@ -298,7 +302,8 @@ export function findFactory(
   const byId = factories.find((f) => f.id === selector);
   if (byId) return byId;
   const byName = factories.filter((f) => f.name === selector);
-  if (byName.length === 1) return byName[0] as RegisteredFactory;
+  const [onlyByName] = byName;
+  if (byName.length === 1 && onlyByName !== undefined) return onlyByName;
   if (byName.length > 1) {
     throw new RegistryError(
       `several registered factories are named ${selector}; use the id or the path.\n${candidatesText(byName)}`,
@@ -340,7 +345,8 @@ export async function selectFactory(
   const roots = factories
     .filter((f) => inside(cwd, f.path))
     .toSorted((a, b) => b.path.length - a.path.length);
-  if (roots.length > 0) return roots[0] as RegisteredFactory;
+  const [innermost] = roots;
+  if (innermost !== undefined) return innermost;
 
   const top = await workTreeRoot(cwd);
   if (top === undefined) {
@@ -365,7 +371,8 @@ export async function selectFactory(
     );
     if (hit) matches.push(f);
   }
-  if (matches.length === 1) return matches[0] as RegisteredFactory;
+  const [onlyMatch] = matches;
+  if (matches.length === 1 && onlyMatch !== undefined) return onlyMatch;
   const what =
     found.length > 0
       ? found.map((r) => describeRemote(r.repo)).join(", ")

@@ -159,11 +159,14 @@ export function gateSummary(
 }
 
 function phaseStage(phase: Phase): string | undefined {
-  return "stage" in phase && typeof phase.stage === "string"
-    ? phase.stage
-    : "from" in phase && typeof phase.from === "string"
-      ? phase.from
-      : undefined;
+  switch (phase.kind) {
+    case "edges":
+      return phase.from;
+    case "done":
+      return undefined;
+    default:
+      return phase.stage;
+  }
 }
 
 /**
@@ -181,13 +184,14 @@ export function taskDetail(
     .listGates({ taskId: task.id })
     .map((g) => gateSummary(entry, g, store.now()));
   const stage = phaseStage(position.phase);
+  const taskPosition: TaskPosition = {
+    scopes: position.stack.map((f: Frame) => f.scope),
+    phase: position.phase.kind,
+  };
+  if (stage !== undefined) taskPosition.stage = stage;
   const detail: TaskDetail = {
     ...taskSummary(entry, task),
-    position: {
-      scopes: position.stack.map((f: Frame) => f.scope),
-      phase: position.phase.kind,
-      ...(stage !== undefined ? { stage } : {}),
-    },
+    position: taskPosition,
     // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
     openGates: TERMINAL_STATUSES.includes(task.status)
       ? []
@@ -238,14 +242,15 @@ export function locateTask(
     throw new LookupError(
       `${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`,
     );
-  const found = stores(runtime).filter(
-    (l) => l.store.getTask(taskId) !== undefined,
-  );
-  if (found.length === 0)
+  const found = stores(runtime).flatMap((l) => {
+    const task = l.store.getTask(taskId);
+    return task === undefined ? [] : [{ ...l, task }];
+  });
+  const [hit, ...others] = found;
+  if (hit === undefined)
     throw new LookupError(`no task ${taskId} in any registered factory`);
-  if (found.length > 1) throw ambiguous("task", taskId, found);
-  const hit = found[0] as Located;
-  return { ...hit, task: hit.store.getTask(taskId) as TaskRecord };
+  if (others.length > 0) throw ambiguous("task", taskId, found);
+  return hit;
 }
 
 /** The factory holding gate `gateId`, looked up across every registered factory. */
@@ -257,14 +262,15 @@ export function locateGate(
     throw new LookupError(
       `${JSON.stringify(gateId)} is not a gate id (gate ids look like g-x7cw2p)`,
     );
-  const found = stores(runtime).filter(
-    (l) => l.store.getGate(gateId) !== undefined,
-  );
-  if (found.length === 0)
+  const found = stores(runtime).flatMap((l) => {
+    const gate = l.store.getGate(gateId);
+    return gate === undefined ? [] : [{ ...l, gate }];
+  });
+  const [hit, ...others] = found;
+  if (hit === undefined)
     throw new LookupError(`no gate ${gateId} in any registered factory`);
-  if (found.length > 1) throw ambiguous("gate", gateId, found);
-  const hit = found[0] as Located;
-  return { ...hit, gate: hit.store.getGate(gateId) as GateRecord };
+  if (others.length > 0) throw ambiguous("gate", gateId, found);
+  return hit;
 }
 
 export function allStores(runtime: StoreSource): Located[] {

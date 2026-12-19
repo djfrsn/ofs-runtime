@@ -171,14 +171,8 @@
     "src/registry/git.ts": {
       "type assertion": 2
     },
-    "src/registry/registry.ts": {
-      "type assertion": 3
-    },
-    "src/registry/remote.ts": {
-      "type assertion": 6
-    },
     "src/registry/worktrees.ts": {
-      "type assertion": 4
+      "type assertion": 1
     },
     "src/resolve/expand.ts": {
       "type assertion": 10
@@ -215,9 +209,6 @@
     },
     "src/runtime/read.ts": {
       "type assertion": 1
-    },
-    "src/runtime/records.ts": {
-      "type assertion": 4
     },
     "src/runtime/start.ts": {
       "type assertion": 2
@@ -706,17 +697,10 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/registry/registry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(complexity)": 1
     },
-    "src/registry/remote.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6
-    },
     "src/registry/worktrees.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-params)": 1
     },
     "src/resolve/blueprint.ts": {
@@ -859,11 +843,6 @@
       "anti-slop(no-known-value-widening)": 2,
       "anti-slop(no-runtime-typeof)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/runtime/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/runtime/run.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,

@@ -15,6 +15,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { z } from "zod";
 import { taskWorkspacePath } from "../exec/home.js";
 import type {
   CommitRequest,
@@ -36,12 +37,25 @@ interface ManifestEntry {
   branch: string;
   baseCommit: string;
   /** The user's checkout the worktree belongs to (absent in manifests of older versions). */
-  checkout?: string;
+  checkout?: string | undefined;
 }
 
 interface Manifest {
   repos: ManifestEntry[];
 }
+
+/** The manifest as read back from disk; keys this version does not know are kept. */
+const manifestSchema = z.looseObject({
+  repos: z.array(
+    z.looseObject({
+      repo: z.string(),
+      dir: z.string(),
+      branch: z.string(),
+      baseCommit: z.string(),
+      checkout: z.string().optional(),
+    }),
+  ),
+});
 
 export class WorkspaceError extends Error {}
 
@@ -110,8 +124,10 @@ function readManifest(dir: string): Manifest {
   const file = join(dir, WORKSPACE_MANIFEST);
   if (!existsSync(file)) return { repos: [] };
   try {
-    const value = JSON.parse(readFileSync(file, "utf8")) as Manifest;
-    return Array.isArray(value.repos) ? value : { repos: [] };
+    const parsed = manifestSchema.safeParse(
+      JSON.parse(readFileSync(file, "utf8")),
+    );
+    return parsed.success ? parsed.data : { repos: [] };
   } catch {
     return { repos: [] };
   }
@@ -193,7 +209,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     if (repos.length === 0) return { cwd: dir, git: false, baseCommit: null };
 
     // Fail before touching anything when a repository has no checkout.
-    const checkouts = repos.map((repo) => {
+    const targets = repos.map((repo) => {
       const checkout = this.options.checkoutFor(repo);
       if (checkout === undefined) {
         const key = repoLabel(repo);
@@ -206,17 +222,16 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
           `the checkout of ${repoLabel(repo)} at ${checkout} does not exist. Map it again with: ofs checkout ${repoLabel(repo)} <dir>`,
         );
       }
-      return checkout;
+      return { repo, checkout };
     });
 
     const names = folderNames(repos);
     const manifest = readManifest(dir);
     const branch = `ofs/${request.taskId}`;
     const prepared: ManifestEntry[] = [];
-    for (const [i, repo] of repos.entries()) {
+    for (const [i, { repo, checkout }] of targets.entries()) {
       const label = repoLabel(repo);
       const path = join(dir, names[i] as string);
-      const checkout = checkouts[i] as string;
       const recorded = manifest.repos.find((e) => e.repo === label);
       prepared.push(
         await this.worktree(
@@ -231,8 +246,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       );
     }
 
-    if (prepared.length === 1) {
-      const only = prepared[0] as ManifestEntry;
+    const [only] = prepared;
+    if (prepared.length === 1 && only !== undefined) {
       return {
         cwd: realPath(join(dir, only.dir)),
         git: true,
