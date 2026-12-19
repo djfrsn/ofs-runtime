@@ -277,7 +277,7 @@
     },
     "src/exec/executor.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 2,
+      "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },

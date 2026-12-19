@@ -57,6 +57,7 @@ import {
   type NewTurn,
   type Store,
   type TaskRecord,
+  type TurnRecord,
   type TaskStatus,
 } from "./store.js";
 import {
@@ -1558,50 +1559,17 @@ export class Executor {
     const result = await this.driver.runTurn(request);
     if (rs.signal.aborted) throw rs.signal.reason;
 
-    const turn: NewTurn = {
-      taskId: rs.task.id,
-      sessionKey,
-      kind,
-      prompt,
-      text: result.text,
-      toolCalls: result.toolCalls,
-      resumed: result.resumed,
-      ...cleanMeta,
-    };
-    if (result.sessionId !== undefined) turn.sessionId = result.sessionId;
-    if (result.usage) turn.usage = result.usage;
-    if (result.stopReason !== undefined) turn.stopReason = result.stopReason;
+    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
 
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
         : context;
-    const events: NewEvent[] = [];
-    const last = earlier[earlier.length - 1];
-    if (!last || !result.resumed) {
-      events.push(
-        newEvent(
-          "session.started",
-          {
-            sessionKey,
-            sessionId: result.sessionId ?? null,
-            replayed: replay !== undefined && !result.resumed,
-          },
-          ctx,
-        ),
-      );
-    } else if (
-      result.sessionId !== undefined &&
-      result.sessionId !== last.sessionId
-    ) {
-      events.push(
-        newEvent(
-          "session.resumed",
-          { sessionKey, sessionId: result.sessionId },
-          ctx,
-        ),
-      );
-    }
+    const events = sessionEvents(earlier.at(-1), result, {
+      sessionKey,
+      replayed: replay !== undefined,
+      ctx,
+    });
     const completed: PayloadMap["turn.completed"] = defined({
       kind,
       sessionKey,
@@ -1616,21 +1584,7 @@ export class Executor {
       stopReason: result.stopReason,
     });
     events.push(newEvent("turn.completed", completed, ctx));
-    for (const call of result.toolCalls) {
-      if (call.permission === undefined) continue;
-      events.push(
-        newEvent(
-          "permission.decided",
-          defined({
-            tool: call.title,
-            toolKind: call.kind,
-            command: call.command,
-            decision: call.permission,
-          }),
-          ctx,
-        ),
-      );
-    }
+    events.push(...permissionEvents(result, ctx));
     return { result, turn, events };
   }
 
@@ -1735,6 +1689,92 @@ export class Executor {
     }
     return validate;
   }
+}
+
+/** The turn as the store keeps it in the transcript. */
+function turnRecord(
+  taskId: string,
+  ask: TurnAsk,
+  meta: TurnRequest["meta"],
+  result: TurnResult,
+): NewTurn {
+  const turn: NewTurn = {
+    taskId,
+    sessionKey: ask.sessionKey,
+    kind: ask.kind,
+    prompt: ask.prompt,
+    text: result.text,
+    toolCalls: result.toolCalls,
+    resumed: result.resumed,
+    ...meta,
+  };
+  if (result.sessionId !== undefined) turn.sessionId = result.sessionId;
+  if (result.usage) turn.usage = result.usage;
+  if (result.stopReason !== undefined) turn.stopReason = result.stopReason;
+  return turn;
+}
+
+/** What `sessionEvents` needs to know of the turn besides its result. */
+interface SessionOfTurn {
+  sessionKey: string;
+  /** Whether the turn was sent with the replayed context of earlier turns. */
+  replayed: boolean;
+  ctx: EventContext;
+}
+
+/**
+ * `session.started` when the turn did not resume the session of the last turn, `session.resumed`
+ * when it resumed it under a new id, nothing otherwise.
+ */
+function sessionEvents(
+  last: TurnRecord | undefined,
+  result: TurnResult,
+  session: SessionOfTurn,
+): NewEvent[] {
+  const { sessionKey, replayed, ctx } = session;
+  if (!last || !result.resumed) {
+    return [
+      newEvent(
+        "session.started",
+        {
+          sessionKey,
+          sessionId: result.sessionId ?? null,
+          replayed: replayed && !result.resumed,
+        },
+        ctx,
+      ),
+    ];
+  }
+  if (result.sessionId !== undefined && result.sessionId !== last.sessionId) {
+    return [
+      newEvent(
+        "session.resumed",
+        { sessionKey, sessionId: result.sessionId },
+        ctx,
+      ),
+    ];
+  }
+  return [];
+}
+
+/** A `permission.decided` event for each tool call the policy decided. */
+function permissionEvents(result: TurnResult, ctx: EventContext): NewEvent[] {
+  return result.toolCalls.flatMap((call) =>
+    call.permission === undefined
+      ? []
+      : [
+          newEvent(
+            "permission.decided",
+            defined({
+              tool: call.title,
+              toolKind: call.kind,
+              command: call.command,
+              decision: call.permission,
+            }),
+            ctx,
+          ),
+        ],
+  );
 }
 
 function ordinal(n: number): string {
