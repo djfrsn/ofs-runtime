@@ -1,5 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import type {
   AgentDriver,
   EffectiveWorker,
@@ -14,7 +15,8 @@ import {
   type ScoreTarget,
 } from "../exec/events.js";
 import { lastResultBlock, resultBlock, type Parsed } from "../exec/protocol.js";
-import type { Store } from "../exec/store.js";
+import type { NewTurn, Store } from "../exec/store.js";
+import type { UsageTotals } from "./report.js";
 import type { ScorerLabel } from "./scorers.js";
 
 /**
@@ -28,31 +30,33 @@ interface JudgeVerdict {
   reason: string;
 }
 
+/**
+ * The fields of a judge's `ofs-result` object: `label` trimmed, absent when it is not a non-empty
+ * string; `reason` empty when it is not a string.
+ */
+const JudgeReplyBlock = z.object({
+  label: z.string().trim().min(1).optional().catch(undefined),
+  reason: z.string().catch(""),
+});
+
 function parseJudgeReply(
   text: string,
   labels: readonly string[],
 ): Parsed<JudgeVerdict> {
   const block = lastResultBlock(text);
   if (!block.ok) return block;
-  const v = block.value;
-  if (typeof v !== "object" || v === null || Array.isArray(v))
+  const reply = JudgeReplyBlock.safeParse(block.value);
+  if (!reply.success)
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  if (typeof v["label"] !== "string" || v["label"].trim() === "")
-    return { ok: false, error: '"label" is missing' };
-  const label = v["label"].trim();
+  const { label, reason } = reply.data;
+  if (label === undefined) return { ok: false, error: '"label" is missing' };
   if (!labels.includes(label)) {
     return {
       ok: false,
       error: `"${label}" is not one of the labels (${labels.join(", ")})`,
     };
   }
-  return {
-    ok: true,
-    value: {
-      label,
-      reason: typeof v["reason"] === "string" ? v["reason"] : "",
-    },
-  };
+  return { ok: true, value: { label, reason } };
 }
 
 export function judgePrompt(input: {
@@ -210,7 +214,7 @@ export function recordJudgement(
         turn.result.model !== undefined
           ? { ...input.context, model: turn.result.model }
           : input.context;
-      store.insertTurn({
+      const row: NewTurn = {
         taskId: input.taskId,
         sessionKey: input.sessionKey,
         kind: "judge",
@@ -219,14 +223,13 @@ export function recordJudgement(
         toolCalls: turn.result.toolCalls,
         resumed: turn.result.resumed,
         attempt: turn.attempt,
-        ...(turn.result.sessionId !== undefined
-          ? { sessionId: turn.result.sessionId }
-          : {}),
-        ...(turn.result.usage ? { usage: turn.result.usage } : {}),
-        ...(turn.result.stopReason !== undefined
-          ? { stopReason: turn.result.stopReason }
-          : {}),
-      });
+      };
+      if (turn.result.sessionId !== undefined)
+        row.sessionId = turn.result.sessionId;
+      if (turn.result.usage) row.usage = turn.result.usage;
+      if (turn.result.stopReason !== undefined)
+        row.stopReason = turn.result.stopReason;
+      store.insertTurn(row);
       const completed: PayloadMap["turn.completed"] = {
         kind: "judge",
         sessionKey: input.sessionKey,
@@ -278,16 +281,8 @@ export function recordJudgement(
 }
 
 /** Sum of the usage the judge's turns reported. */
-export function judgeUsage(outcome: JudgeOutcome): {
-  inputTokens?: number;
-  outputTokens?: number;
-  costUsd?: number;
-} {
-  const total: {
-    inputTokens?: number;
-    outputTokens?: number;
-    costUsd?: number;
-  } = {};
+export function judgeUsage(outcome: JudgeOutcome): UsageTotals {
+  const total: UsageTotals = {};
   for (const t of outcome.turns) {
     const u = t.result.usage;
     if (!u) continue;

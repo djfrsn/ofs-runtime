@@ -96,9 +96,6 @@
     "src/measure/benchmarks.ts": {
       "type assertion": 1
     },
-    "src/measure/no-work.ts": {
-      "type assertion": 1
-    },
     "src/measure/report.ts": {
       "type assertion": 2
     },
@@ -535,17 +532,6 @@
     },
     "src/measure/evidence.ts": {
       "eslint(complexity)": 1
-    },
-    "src/measure/judge.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3,
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/measure/no-work.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/report.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
