@@ -91,7 +91,7 @@
       "type assertion": 1
     },
     "src/measure/agreement.ts": {
-      "type assertion": 3
+      "type assertion": 1
     },
     "src/measure/benchmarks.ts": {
       "type assertion": 1
@@ -101,12 +101,6 @@
     },
     "src/measure/score.ts": {
       "type assertion": 2
-    },
-    "src/measure/scorers.ts": {
-      "type assertion": 1
-    },
-    "src/measure/suite.ts": {
-      "type assertion": 4
     },
     "src/measure/trial-workspace.ts": {
       "type assertion": 3
@@ -521,9 +515,7 @@
       "unicorn(no-array-reverse)": 1
     },
     "src/measure/agreement.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/benchmarks.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 3,
@@ -546,13 +538,10 @@
     },
     "src/measure/scorers.ts": {
       "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
     "src/measure/suite.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/measure/trial-workspace.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3

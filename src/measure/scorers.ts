@@ -176,15 +176,10 @@ function buildScorer(
 
 /** Every scorer of the factory, in slug order. */
 export function effectiveScorers(factory: EffectiveFactory): EffectiveScorer[] {
-  return Object.keys(factory.loaded.scorers)
-    .toSorted()
-    .map((slug) =>
-      buildScorer(
-        factory,
-        slug,
-        factory.loaded.scorers[slug] as LoadedMarkdownFile,
-      ),
-    );
+  // Code unit order of the slugs, as `sort()` without a comparator.
+  return Object.entries(factory.loaded.scorers)
+    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([slug, file]) => buildScorer(factory, slug, file));
 }
 
 /** A scorer by slug or by name. */

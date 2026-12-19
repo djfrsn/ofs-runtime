@@ -76,19 +76,24 @@ const SHORTHAND = /^([^\s/:@]+):([^\s:@]+)@([0-9a-fA-F]{40})$/;
 
 function parseStartingRef(value: Json): StartingRef {
   if (isString(value)) {
-    const m = SHORTHAND.exec(value);
-    const path = m?.[2]?.split("/") ?? [];
-    if (!m || path.length < 2)
+    const [, forge, repoPath, commit] = SHORTHAND.exec(value) ?? [];
+    const path = repoPath?.split("/") ?? [];
+    const name = path.at(-1);
+    if (
+      forge === undefined ||
+      commit === undefined ||
+      name === undefined ||
+      path.length < 2
+    )
       throw new MeasureError(
         `startingRepoRefs entry ${JSON.stringify(value)} is not <host>:<owner>/<repo>@<sha>`,
       );
-    const name = path[path.length - 1] as string;
     const owner = path.slice(0, -1).join("/");
     return {
-      codeForge: m[1] as string,
+      codeForge: forge,
       owner,
       name,
-      commit: (m[3] as string).toLowerCase(),
+      commit: commit.toLowerCase(),
       key: `${owner}/${name}`,
     };
   }
@@ -112,10 +117,10 @@ function parseStartingRef(value: Json): StartingRef {
   );
 }
 
-function taskXOfs(
-  data: JsonObject,
-  file: string,
-): { checks: CheckSpec[]; gateAnswers: Record<string, GateScript | string> } {
+/** The parts of a task that come from its `x-ofs`. */
+type TaskXOfs = Pick<BenchTask, "checks" | "gateAnswers">;
+
+function taskXOfs(data: JsonObject, file: string): TaskXOfs {
   const x = data["x-ofs"];
   if (x === undefined || x === null) return { checks: [], gateAnswers: {} };
   if (!isObject(x)) throw new MeasureError(`${file}: x-ofs must be a mapping`);
@@ -132,7 +137,7 @@ function taskXOfs(
           : DEFAULT_CHECK_TIMEOUT_SECONDS,
     };
   });
-  const gateAnswers: Record<string, GateScript | string> = {};
+  const gateAnswers: BenchTask["gateAnswers"] = {};
   if (isObject(x["gateAnswers"])) {
     for (const [gate, answer] of Object.entries(x["gateAnswers"])) {
       if (isString(answer)) gateAnswers[gate] = answer;
@@ -206,11 +211,10 @@ export function loadSuite(
           }),
         }));
   const order = stringList(d["tasks"]);
-  const tasks = order
-    .filter((slug) => loaded.tasks[slug])
-    .map((slug) =>
-      buildTask(slug, loaded.tasks[slug] as { file: string; data: JsonObject }),
-    );
+  const tasks = order.flatMap((slug) => {
+    const file = loaded.tasks[slug];
+    return file ? [buildTask(slug, file)] : [];
+  });
   const suite: BenchSuite = {
     slug: loaded.slug,
     name: isString(d["name"]) ? d["name"] : loaded.slug,
