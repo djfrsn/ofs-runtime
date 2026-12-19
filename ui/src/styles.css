@@ -46,6 +46,7 @@
   --color-card-line: var(--ofs-card-border-color);
   --color-button: var(--ofs-button-bg);
   --color-command: var(--ofs-command-bg);
+  --color-field: var(--ofs-field-bg);
   --color-segment: var(--ofs-segment-selected-bg);
   --color-segment-track: var(--ofs-segment-track-bg);
   --color-table-head: var(--ofs-table-head-bg);
@@ -102,6 +103,7 @@
   --radius-status: var(--ofs-status-radius);
   --radius-button: var(--ofs-button-radius);
   --radius-command: var(--ofs-command-radius);
+  --radius-field: var(--ofs-field-radius);
   --radius-segment: var(--ofs-segment-radius);
   --radius-table: var(--ofs-table-radius);
   --radius-stat: var(--ofs-stat-radius);

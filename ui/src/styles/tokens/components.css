@@ -53,6 +53,10 @@
     --ofs-text-block-height: calc(var(--ofs-space-unit) * 80);
     --ofs-text-block-height-tall: calc(var(--ofs-space-unit) * 120);
 
+    /* Form field: a labelled select or search */
+    --ofs-field-bg: var(--ofs-button-bg);
+    --ofs-field-radius: var(--ofs-button-radius);
+
     /* Segmented control (tabs) */
     --ofs-segment-radius: var(--ofs-radius-sm);
     --ofs-segment-selected-bg: var(--ofs-surface);

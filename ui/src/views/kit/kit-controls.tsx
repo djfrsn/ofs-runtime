@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
 import { CommandBox } from "../../kit/command.tsx";
+import { SearchField, SelectField } from "../../kit/fields.tsx";
 import { Icon } from "../../kit/icons.tsx";
 import { SegmentedControl } from "../../kit/segmented.tsx";
 import { Group, Specimen } from "./kit-parts.tsx";
@@ -10,6 +11,8 @@ export function Controls() {
   const [range, setRange] = useState<"today" | "7d" | "30d" | "all">("7d");
   const [presses, setPresses] = useState(0);
   const [layout, setLayout] = useState<"list" | "board">("list");
+  const [factory, setFactory] = useState("all");
+  const [query, setQuery] = useState("");
   return (
     <Group id="kit-controls" title="Controls">
       <Specimen name="Button">
@@ -55,6 +58,30 @@ export function Controls() {
             { value: "board", label: "Board", icon: "kit" },
           ]}
         />
+      </Specimen>
+      <Specimen name="SelectField and SearchField">
+        <div className="flex w-full max-w-180 flex-wrap items-end gap-sm">
+          <SearchField
+            id="kit-search"
+            label="Search"
+            name="Search the sample tasks by id or request"
+            placeholder="id or words of the request"
+            value={query}
+            onChange={setQuery}
+          />
+          <SelectField
+            id="kit-factory"
+            label="Factory"
+            basis="narrow"
+            value={factory}
+            onChange={setFactory}
+            options={[
+              { value: "all", label: "All factories" },
+              { value: "f-web", label: "web-app" },
+              { value: "f-docs", label: "docs-site" },
+            ]}
+          />
+        </div>
       </Specimen>
       <Specimen name="CommandBox">
         <div className="w-full max-w-180">
