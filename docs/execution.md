@@ -21,7 +21,10 @@ choice the spec does not make is marked **Choice**.
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
 | `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally`: reading them, their environment, and running the ones an end still owes |
-| `edge-output.ts` | Edges the runtime follows from a stage's outputs |
+| `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
+| `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
+| `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
+| `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
@@ -370,10 +373,10 @@ turn is that same turn asked again, and it runs on the tree as it was before the
 crashed one; the next stage's commit never sees the change. A crash after the
 event and before the putting back logs the change a second time.
 
-### Edges decided by a stage's output
+### Edges decided by a stage's output or by a gate's answer
 
-An edge can carry a condition on a stage's output in its own `x-ofs`, beside the
-`when` sentence other tools read:
+An edge can carry a condition in its own `x-ofs`, beside the `when` sentence
+other tools read. It reads a stage's output:
 
 ```yaml
 to:
@@ -387,10 +390,33 @@ to:
       when: { output: size, in: [large] }
 ```
 
+or the answer a person gave at one of the stage's gates:
+
+```yaml
+to:
+  - stage: implement
+    when: The ship gate was answered 'rework'.
+    x-ofs:
+      when: { gate: ship, equals: rework }
+  - stage: end
+    when: The ship gate was answered 'ship', or the ship gate did not open.
+```
+
+- A condition reads an `output` or a `gate`, never both and never neither
+  (`x-ofs/when-gate-or-output`).
 - `output` is a **top-level key** of a stage's outputs. `of` names the stage
-  whose outputs are read; left out, it is the stage the edge leaves, so an edge
-  of a scope's `start` has to name one. A named stage must be of the same scope,
-  and its **latest outputs in this task** are read.
+  whose outputs, or whose gate, is read; left out, it is the stage the edge
+  leaves, so an edge of a scope's `start` has to name one. A named stage must be
+  of the same scope, and its **latest outputs in this task** are read.
+- `gate` is a gate that stage declares (`x-ofs/when-unknown-gate`), and the value
+  compared is one of the answers the gate declares
+  (`x-ofs/when-unknown-answer`). The value read is **the choice of the last
+  answer to that gate in this visit of that stage**, taken from the
+  `gate.answered` events of the task's log and from nothing else: never the
+  gate's row in the state store, and never a file an agent can write
+  (decision 254). A gate that did not open in this visit, one that is still open,
+  and one answered with free text and no choice give no value, exactly as an
+  output the stage did not write gives none (321).
 - Exactly one of `equals` and `in`. Values are JSON scalars and are compared
   strictly: the number `404` is not the string `"404"`, and a key the stage did
   not write satisfies nothing.
@@ -398,17 +424,24 @@ to:
   the first edge in order whose condition holds; else the edge that carries no
   condition, if there is one; else the task fails with a reason that lists each
   condition and the value it saw. No foreman turn is made, whatever the list's
-  length.
-- `edge.chosen` says `how: "output"` with the key, the stage and the value
-  ([events.md](events.md)); a value longer than 200 characters goes in by digest
-  and length.
-- In one list either every edge with a `when` carries an `x-ofs.when` or none
-  does: a mixed list is refused at `ofs validate` (`x-ofs/when-mixed-list`), so a
-  list is never followed half by the runtime and half by the foreman. **Choice:**
-  the vendored schema requires a `when` sentence on every edge of a list, so a
-  factory file cannot write the edge that carries no condition; the runtime's
-  fallback is there for a graph built in code, and a factory writes conditions
-  that cover every case (or lets the task fail saying which did not match).
+  length. A list may mix output conditions and gate conditions.
+- `edge.chosen` says `how: "output"` for either form, with the key or the gate,
+  the stage and the value ([events.md](events.md)); a value longer than 200
+  characters goes in by digest and length. `ofs log` and `ofs show` say
+  `by output <stage>.<key> = <value>` or `by gate <name> = <answer>`.
+- In one list every edge with a `when` carries an `x-ofs.when`, except at most
+  **the last one**: that edge is the one the runtime takes when no condition
+  held, which is also what a gate that did not open falls to. Any earlier edge
+  without a condition is refused at `ofs validate`
+  (`x-ofs/when-mixed-list`), so a list is never followed half by the runtime and
+  half by the foreman (322).
+- A list that decides on a gate and covers only some of the answers the gate
+  declares, with no edge without a condition, is a warning
+  (`x-ofs/when-answers-uncovered`): an answer no condition covers would fail the
+  task (323).
+- The **kickback** rule and the visit limits are the same as for an edge the
+  foreman chose: an edge is a kickback when a human answered a gate of the stage
+  it leaves in this visit and its target was visited before.
 
 ### A leaf stage
 
@@ -888,7 +921,9 @@ thrown. **Choice:** the task stays `waiting_gate` until the
 next `run` picks the answer up.
 
 Gate answers join the context of the scope run, keyed by stage and gate; edges
-and later stages see the latest answer of each gate.
+and later stages see the latest answer of each gate. An edge can also be decided
+by an answer in code, with no model call
+([above](#edges-decided-by-a-stages-output-or-by-a-gates-answer)).
 
 ### Visits
 

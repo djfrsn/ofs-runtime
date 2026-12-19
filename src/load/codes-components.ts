@@ -173,7 +173,14 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "A key under an edge's `x-ofs.when` other than `output`, `of`, `equals` and `in`.",
+      "A key under an edge's `x-ofs.when` other than `output`, `gate`, `of`, `equals` and `in`.",
+  },
+  "x-ofs/when-gate-or-output": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when` reads both an `output` and a `gate`, or neither.",
   },
   "x-ofs/when-one-of-equals-in": {
     section: "x-ofs",
@@ -200,7 +207,7 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "One edge list where some edges carry `x-ofs.when` and others do not: either the runtime follows the list or the foreman does.",
+      "One edge list where an edge other than the last carries no `x-ofs.when` while another does: either the runtime follows the list or the foreman does.",
   },
   "x-ofs/when-unknown-stage": {
     section: "x-ofs",
@@ -208,6 +215,30 @@ export const COMPONENT_CODES = {
     severity: "error",
     summary:
       "An edge's `x-ofs.when.of` is not a stage of the scope the edge is in (a `start` edge must name one).",
+    postExpansion: true,
+  },
+  "x-ofs/when-unknown-gate": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when.gate` is not a gate the stage it reads declares.",
+    postExpansion: true,
+  },
+  "x-ofs/when-unknown-answer": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when` compares a gate against something that is not one of the answers the gate declares (`x-ofs.answers`).",
+    postExpansion: true,
+  },
+  "x-ofs/when-answers-uncovered": {
+    section: "x-ofs",
+    by: "code",
+    severity: "warning",
+    summary:
+      "An edge list decides on a gate but no condition covers every answer the gate declares, and no edge of the list carries no condition.",
     postExpansion: true,
   },
   "gate/openif-with-when": {

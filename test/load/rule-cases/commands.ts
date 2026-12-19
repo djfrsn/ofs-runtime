@@ -21,9 +21,11 @@ const RUN = { shell: "sh", command: "report --task" };
 /**
  * A shared blueprint whose stage `decide` routes on its own output. A component is not an OFS
  * document and is never schema-checked, so these `x-ofs` values are checked only by the
- * resolver's own pass (`checkImportedXOfs`), which is what `second` exercises.
+ * resolver's own pass (`checkImportedXOfs`), which is what `first` exercises. It is the first
+ * edge of the list, because the last edge of a conditional list may carry no condition
+ * (322) and a mixed list is one whose earlier edges do.
  */
-function component(f: Fixture, second: string): Fixture {
+function component(f: Fixture, first: string): Fixture {
   return shared(f, importing("warp/routed@^1")).write(
     "../registry/blueprints/routed/blueprint.yaml",
     `version: 1.0.0
@@ -36,11 +38,11 @@ blueprint:
       worker: warp/crew/maker@^1
       prompt: Decide what happens next.
       to:
+${first}
         - stage: finish
           when: The work is done.
           x-ofs:
             when: { output: status, equals: done }
-${second}
     finish:
       worker: warp/crew/maker@^1
       prompt: Finish the work.
@@ -347,13 +349,23 @@ export const COMMAND_CASES: Case[] = [
     ],
   },
   {
+    // The last edge of the list may carry no condition; an earlier one may not (322).
     name: "when: a mixed edge list",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "triage", "to", 1, "x-ofs"], {
+        when: { output: "risk", equals: "low" },
+      }),
+    expect: [["x-ofs/when-mixed-list", F]],
+  },
+  {
+    name: "when: a last edge without a condition is the fallback, not a mixed list",
     base: "full",
     mutate: (f) =>
       f.set(F, [...STAGES, "triage", "to", 0, "x-ofs"], {
         when: { output: "risk", equals: "low" },
       }),
-    expect: [["x-ofs/when-mixed-list", F]],
+    expect: [],
   },
   {
     name: "when: an unknown key under an edge's x-ofs",

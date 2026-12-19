@@ -63,8 +63,15 @@ export function useTempHome(): TempHome {
 // A compact way to write EffectiveFactory objects in tests
 // ---------------------------------------------------------------------------
 
+/** One entry of an edge list: its target, the `when` sentence, and `x-ofs` settings. */
+export interface EdgeEntry {
+  to: string;
+  when?: string;
+  x?: JsonObject;
+}
+
 /** An edge: a target alone, or a list whose entries may carry a sentence and `x-ofs` settings. */
-type EdgeSpec = string | Array<{ to: string; when?: string; x?: JsonObject }>;
+type EdgeSpec = string | EdgeEntry[];
 
 interface GateSpec {
   when?: string;

@@ -2,7 +2,6 @@ import { z } from "zod";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
-  type Edge,
   type EffectiveFactory,
   type Gate,
   type Json,
@@ -86,7 +85,7 @@ function isMapping(value: Json | undefined): value is JsonObject {
   return Mapping.safeParse(value).success;
 }
 
-function xofs(ext: JsonObject, where: string): JsonObject {
+export function xofs(ext: JsonObject, where: string): JsonObject {
   const value = ext["x-ofs"];
   if (value === undefined || value === null) return {};
   const x = mapping(value);
@@ -421,54 +420,6 @@ function retrySettings(value: unknown, where: string): RetrySpec | undefined {
       1,
     );
   return spec;
-}
-
-/** A JSON scalar: what an edge condition compares (no conversion between the types). */
-const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const WhenEntry = z.looseObject({ output: z.string().min(1) });
-
-/** `x-ofs.when` on an edge, as the runtime reads it. Exactly one of `equals` and `in`. */
-export interface EdgeCondition {
-  output: string;
-  /** The stage whose outputs are read; absent means the stage the edge leaves. */
-  of?: string;
-  equals?: Json;
-  in?: Json[];
-}
-
-/** `x-ofs.when` of an edge, or undefined when the edge carries no condition. */
-export function edgeCondition(edge: Edge): EdgeCondition | undefined {
-  const where = `edge to ${edge.to}`;
-  const value = xofs(edge.ext, where)["when"];
-  if (value === undefined || value === null) return undefined;
-  const entry = WhenEntry.safeParse(value);
-  if (!entry.success)
-    throw new ConfigError(`${where}: x-ofs.when needs an output key`);
-  const hasEquals = entry.data["equals"] !== undefined;
-  const hasIn = entry.data["in"] !== undefined;
-  if (hasEquals === hasIn) {
-    throw new ConfigError(
-      `${where}: x-ofs.when takes exactly one of equals and in`,
-    );
-  }
-  const condition: EdgeCondition = { output: entry.data.output };
-  const of = z.string().min(1).safeParse(entry.data["of"]);
-  if (of.success) condition.of = of.data;
-  if (hasEquals) {
-    const equals = Scalar.safeParse(entry.data["equals"]);
-    if (!equals.success)
-      throw new ConfigError(`${where}: x-ofs.when.equals must be a scalar`);
-    condition.equals = equals.data;
-    return condition;
-  }
-  const list = z.array(Scalar).min(1).safeParse(entry.data["in"]);
-  if (!list.success) {
-    throw new ConfigError(
-      `${where}: x-ofs.when.in must be a non-empty list of scalars`,
-    );
-  }
-  condition.in = list.data;
-  return condition;
 }
 
 /** A gate is unconditional when `when` is absent or empty (an empty override clears it). */

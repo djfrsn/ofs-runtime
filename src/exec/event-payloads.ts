@@ -28,12 +28,16 @@ export interface EdgeOption {
 }
 
 /**
- * The condition that chose an edge (`how: "output"`): the output key, the stage it was read
- * from, and the value seen. A value whose JSON text is longer than `MAX_LOGGED_VALUE`
- * characters is logged by digest and length instead.
+ * The condition that chose an edge (`how: "output"`): the output key or the gate it read, the
+ * stage it was read from, and the value seen. A value whose JSON text is longer than
+ * `MAX_LOGGED_VALUE` characters is logged by digest and length instead.
  */
 export interface EdgeConditionPayload {
-  output: string;
+  /** The output key read; absent when the condition read a gate's answer. */
+  output?: string;
+  /** The gate whose last answer was read; absent when the condition read an output. */
+  gate?: string;
+  /** The stage the output, or the gate, belongs to. */
   of: string;
   value?: Json;
   /** sha256 of the value's JSON text, for a value too long to log. */

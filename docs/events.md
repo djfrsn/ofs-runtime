@@ -119,7 +119,7 @@ the message:
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
 | `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended` |
 | `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
-| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output`), `choice?` (1-based), `reason?`, `condition?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
+| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output`), `choice?` (1-based), `reason?`, `condition?` (`output` or `gate`, `of`, the value), `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
@@ -127,15 +127,20 @@ the message:
 back.
 
 `how` says who decided: `code` (the only edge), `model` (the scope worker chose
-`choice` of `options`), or `output` (a stage's output did, with no model call).
-For `output` the event carries `condition`, the condition that held:
+`choice` of `options`), or `output` (a condition on a stage's output or on the
+answer a person gave at one of its gates did, with no model call). For `output`
+the event carries `condition`, the condition that held:
 
 | Field | Meaning |
 | --- | --- |
-| `output` | The output key the condition read |
-| `of` | The stage it was read from (the stage the edge leaves, unless the condition named another) |
-| `value` | The value seen, as it is |
+| `output` | The output key the condition read; absent when it read a gate's answer |
+| `gate` | The gate whose last answer it read; absent when it read an output |
+| `of` | The stage the output or the gate belongs to (the stage the edge leaves, unless the condition named another) |
+| `value` | The value seen, as it is: the output, or the choice of the answer |
 | `digest`, `length` | Instead of `value` when its JSON text is longer than 200 characters: sha256 of that text, and its length |
+
+A gate's answer is read from the `gate.answered` events of this task's log and
+from nothing else (decision 254), so a `gate` condition and the log always agree.
 
 The edge that carries no condition is taken when none of the others held; it has
 no `condition`, and its `reason` says so.

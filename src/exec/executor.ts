@@ -50,7 +50,6 @@ import {
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
-  edgeCondition,
   factoryDefaults,
   gateCondition,
   gateSettings,
@@ -65,7 +64,9 @@ import { deliverPrompt } from "../deliver/prompt.js";
 import { taskOnto } from "../deliver/state.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
-import { chooseByOutput } from "./edge-output.js";
+import { chooseByCondition } from "./edge-output.js";
+import { GATE_CHOICE_EVENTS, lastGateChoices } from "./edge-gate.js";
+import { edgeCondition } from "./edge-when.js";
 import {
   checkFactoryDigest,
   factoryDigest,
@@ -1026,8 +1027,8 @@ export class Executor {
 
   /**
    * The edge lists the runtime follows with no turn at all: one whose edges carry conditions on
-   * a stage's output (whatever its length, decision 245), and a list of one unconditional edge
-   * (decision 17). Undefined when the scope worker has to choose.
+   * a stage's output or on a gate's answer (whatever its length, decision 245), and a list of one
+   * unconditional edge (decision 17). Undefined when the scope worker has to choose.
    */
   private async followWithoutTurn(
     rs: RunState,
@@ -1048,9 +1049,10 @@ export class Executor {
   }
 
   /**
-   * Follows an edge list by the outputs of a stage (`x-ofs.when`): the first edge whose
-   * condition holds, else the edge without one, else the task fails with every condition and the
-   * value it saw. No turn is asked.
+   * Follows an edge list by the outputs of a stage or by the answer a person gave at one of its
+   * gates (`x-ofs.when`): the first edge whose condition holds, else the edge without one, else
+   * the task fails with every condition and the value it saw. No turn is asked. A gate's answer
+   * is read from the task's log, never from the gate's row (decision 254).
    */
   private async followByOutput(
     rs: RunState,
@@ -1060,10 +1062,11 @@ export class Executor {
   ): Promise<Commit> {
     const fromName =
       (pos.phase.kind === "edges" ? pos.phase.from : undefined) ?? "start";
-    const picked = chooseByOutput(
+    const picked = chooseByCondition(
       edges,
       fromName,
       this.store.outputs(rs.task.id),
+      lastGateChoices(this.store.eventsOf(rs.task.id, GATE_CHOICE_EVENTS)),
     );
     if ("failed" in picked) return this.fail(pos, pos, picked.failed, []);
     const edge = edgeAt(edges, picked.choice, fromName);

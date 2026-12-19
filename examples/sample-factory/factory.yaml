@@ -37,11 +37,16 @@ blueprint:
           outputs: "'approve', or 'revise' with notes."
           x-ofs:
             answers: [approve, revise]
+      # Both edges are decided by the person's answer at the gate, in code: no model call.
       to:
         - stage: plan
           when: The plan_approval answer is 'revise'.
+          x-ofs:
+            when: { gate: plan_approval, equals: revise }
         - stage: build
           when: The plan_approval answer is 'approve'.
+          x-ofs:
+            when: { gate: plan_approval, equals: approve }
 
     build:
       worker: implementer

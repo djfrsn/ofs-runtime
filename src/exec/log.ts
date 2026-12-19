@@ -1,12 +1,8 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
-import type {
-  OfsEvent,
-  PayloadMap,
-  TextRef,
-  WorkspacePreparedPayload,
-} from "./events.js";
+import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
+import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
 import type { Store } from "./store.js";
 
@@ -185,23 +181,6 @@ function describePrepared(p: WorkspacePreparedPayload): string {
   return `workspace prepared: ${where.length > 0 ? where.join(", ") : "a plain folder"}${from}`;
 }
 
-/** How an edge was chosen, in one phrase: by code, by a worker, or by a stage's output. */
-function edgeChoice(
-  payload: PayloadMap["edge.chosen"],
-  worker: string,
-): string {
-  if (payload.how === "code") return "by code";
-  if (payload.how === "model")
-    return `by ${worker}: ${payload.choice} of ${payload.options.length}`;
-  const condition = payload.condition;
-  if (condition === undefined) return "by output: no condition held";
-  const seen =
-    condition.digest === undefined
-      ? JSON.stringify(condition.value)
-      : `sha256 ${condition.digest.slice(0, 12)} (${condition.length} characters)`;
-  return `by output ${condition.of}.${condition.output} = ${seen}`;
-}
-
 /** Edges and agent sessions. */
 function describeEdgeEvent(
   e: OfsEvent,
@@ -210,7 +189,7 @@ function describeEdgeEvent(
   const { worker, taskPrefix } = labels;
   switch (e.type) {
     case "edge.chosen": {
-      const by = edgeChoice(e.payload, worker);
+      const by = describeEdgeChoice(e.payload, worker);
       return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? " [kickback]" : ""}`;
     }
     case "edge.rejected":

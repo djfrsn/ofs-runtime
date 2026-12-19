@@ -19,7 +19,9 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   with no model call. Checks, those commands and the proof commands are the factory author's,
   run by the runtime; they are not under the agents' permission policy.
 - **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
-  no agent tool that answers a gate.
+  no agent tool that answers a gate. An edge can carry a condition on that answer
+  (`x-ofs.when: { gate, equals }`), so the answer decides where the work goes next in code, with
+  no model call.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
   applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
   anything that names the state folder outside the task's workspace are denied by default.
@@ -247,8 +249,9 @@ stages:
 ```
 
 A stage can run a **command** instead of an agent turn (`x-ofs.run`), and an edge can be decided
-by a stage's output with no model call; [`examples/command-factory`](examples/command-factory)
-shows both. A command stage can also ask to be **run again later**, which is how a wait is
+by a stage's output or by a gate's answer with no model call;
+[`examples/command-factory`](examples/command-factory) shows the first two and
+[`examples/sample-factory`](examples/sample-factory) the gate's answer. A command stage can also ask to be **run again later**, which is how a wait is
 written — the command runs on an interval until it succeeds, and the task holds no run slot in
 between — and the blueprint can declare **`x-ofs.finally`** steps that run once each time the
 task ends, however it ends, without changing its result;

@@ -99,7 +99,11 @@ blueprint:
                 git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
                 | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|ui/src/|docs/)'
       to:
+        # Decided by the person's answer, in code: no model picks this edge (docs/execution.md).
         - stage: implement
           when: The ship gate was answered 'rework'.
+          x-ofs:
+            when: { gate: ship, equals: rework }
+        # No condition: taken when the gate was answered 'ship' and when it did not open at all.
         - stage: end
           when: The ship gate was answered 'ship', or the ship gate did not open.

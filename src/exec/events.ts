@@ -135,7 +135,10 @@ export interface PayloadMap extends ModulePayloads {
     scope: string;
     from: string;
     to: string;
-    /** `code`: the only edge. `model`: the scope worker chose. `output`: a stage's output did. */
+    /**
+     * `code`: the only edge. `model`: the scope worker chose. `output`: a condition on a stage's
+     * output or on a gate's answer did, with no model call.
+     */
     how: "code" | "model" | "output";
     choice?: number;
     reason?: string;

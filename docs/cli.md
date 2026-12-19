@@ -379,6 +379,18 @@ died in) and where its output is, so a failed cleanup is not silent
 The task's event log: one line per event with time and sequence number, or with `--json` one
 JSON event per line as stored. See [`events.md`](events.md).
 
+An edge line says who decided it. `by code` is the only edge; `by <worker>: 2 of 3` is a choice
+the scope worker made; and an edge the runtime followed itself names the condition that held
+([`execution.md`](execution.md#edges-decided-by-a-stages-output-or-by-a-gates-answer)) — a
+stage's output, or the answer a person gave at a gate:
+
+```console
+    edge review -> ship (by output review.verdict = "approved")
+    gate ship answered by owner via cli: choice "rework"
+    edge ship -> implement (by gate ship = "rework") [kickback]
+    edge ship -> end (by condition: none held)
+```
+
 ### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
 
 Rebuilds the task from its events and compares the result with the rows the runtime reads when

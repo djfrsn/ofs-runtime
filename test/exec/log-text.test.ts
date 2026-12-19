@@ -10,6 +10,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   newEvent,
   type NewEvent,
+  type PayloadMap,
   type TextRef,
 } from "../../src/exec/events.js";
 import { rootRunId } from "../../src/exec/ids.js";
@@ -366,5 +367,44 @@ describe("the other renderings", () => {
         payload: { runner: "R", status: "failed" },
       },
     ]);
+  });
+});
+
+describe("how an edge was chosen", () => {
+  /** One `edge.chosen` the runtime followed itself, rendered as its log line. */
+  function edge(
+    condition: PayloadMap["edge.chosen"]["condition"],
+    reason?: string,
+  ): string {
+    const payload: PayloadMap["edge.chosen"] = {
+      scope: "root",
+      from: "ship",
+      to: "implement",
+      how: "output",
+      choice: 1,
+      options: [{ to: "implement", when: "Rework." }, { to: "end" }],
+      kickback: false,
+    };
+    if (condition !== undefined) payload.condition = condition;
+    if (reason !== undefined) payload.reason = reason;
+    return render([newEvent("edge.chosen", payload)])[0] ?? "";
+  }
+
+  it("names the gate and the answer for a condition on a gate", () => {
+    expect(edge({ gate: "ship", of: "ship", value: "rework" })).toBe(
+      'edge ship -> implement (by gate ship = "rework")',
+    );
+  });
+
+  it("names the stage and the key for a condition on an output", () => {
+    expect(edge({ output: "verdict", of: "review", value: "approved" })).toBe(
+      'edge ship -> implement (by output review.verdict = "approved")',
+    );
+  });
+
+  it("says that none held for the edge that carries no condition", () => {
+    expect(edge(undefined, "no condition held; this edge carries none")).toBe(
+      "edge ship -> implement (by condition: none held)",
+    );
   });
 });

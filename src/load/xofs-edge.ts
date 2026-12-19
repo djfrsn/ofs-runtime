@@ -1,7 +1,9 @@
 /**
- * Checks of `x-ofs.when` on an edge: the condition on a stage's output that the runtime follows
- * with no model call (docs/execution.md, docs/validation.md). The shape is in the extension
- * schema; the keys and the values are checked here, so each mistake has its own code.
+ * Checks of `x-ofs.when` on an edge: the condition on a stage's output, or on the answer a
+ * person gave at one of its gates, that the runtime follows with no model call
+ * (docs/execution.md, docs/validation.md). The shape is in the extension schema; the keys and the
+ * values are checked here, so each mistake has its own code. The checks a gate condition needs
+ * against the expanded graph are in `xofs-edge-gate.ts`.
  */
 import type {
   Diagnostic,
@@ -13,25 +15,22 @@ import type {
 import { diag } from "./codes.js";
 import { isObject, isString, pointer } from "./json.js";
 import { validateXOfs } from "./schemas.js";
+import {
+  checkGateConditions,
+  KEY,
+  whenOf,
+  type EdgeList,
+} from "./xofs-edge-gate.js";
 import { refuseFinally } from "./xofs-finally.js";
 
-const KEY = "x-ofs";
-const WHEN_KEYS = ["output", "of", "equals", "in"];
+const WHEN_KEYS = ["output", "gate", "of", "equals", "in"];
 
 /** A JSON scalar: a string, a number, a boolean or null, never a list or a mapping. */
 function isScalar(value: Json): boolean {
   return !isObject(value) && !Array.isArray(value);
 }
 
-/** `x-ofs.when` of one raw edge item, when it has one. */
-function whenOf(edge: JsonObject): JsonObject | undefined {
-  const x = edge[KEY];
-  if (!isObject(x)) return undefined;
-  const when = x["when"];
-  return isObject(when) ? when : undefined;
-}
-
-/** Keys the condition does not know, and the value it compares against. */
+/** Keys the condition does not know, what it reads, and the value it compares against. */
 function checkWhenKeys(
   when: JsonObject,
   file: string,
@@ -45,6 +44,17 @@ function checkWhenKeys(
         "x-ofs/when-unknown-key",
         `unknown key ${JSON.stringify(key)} under x-ofs.when; it takes ${WHEN_KEYS.join(", ")}`,
         { file, pointer: pointer(at, key) },
+      ),
+    );
+  }
+  const hasOutput = when["output"] !== undefined;
+  const hasGate = when["gate"] !== undefined;
+  if (hasOutput === hasGate) {
+    out.push(
+      diag(
+        "x-ofs/when-gate-or-output",
+        `x-ofs.when reads an output key or a gate; this one ${hasOutput ? "reads both" : "reads neither"}`,
+        { file, pointer: at },
       ),
     );
   }
@@ -152,18 +162,18 @@ export function checkEdgeList(
     out.push(...checked.diagnostics);
     if (checked.conditional) conditional.add(i);
   });
-  const plain = sentenced.filter((i) => !conditional.has(i));
-  if (
-    conditional.size > 0 &&
-    plain.length > 0 &&
-    plain.length < sentenced.length
-  ) {
-    const first = plain[0] ?? 0;
+  // The last edge of a conditional list may carry no condition: it is the one the runtime takes
+  // when none of the others held (322). Any earlier edge without one would be unreachable
+  // for the runtime and would leave the list half followed by the foreman.
+  const stray = sentenced.filter(
+    (i) => !conditional.has(i) && i !== edges.length - 1,
+  );
+  if (conditional.size > 0 && stray.length > 0) {
     out.push(
       diag(
         "x-ofs/when-mixed-list",
-        "in one edge list either every edge with a `when` carries an x-ofs.when or none does: a mixed list would be followed half by the runtime and half by the foreman",
-        { file, pointer: pointer(at, first) },
+        "in one edge list every edge with a `when` carries an x-ofs.when, except at most the last one, which the runtime takes when no condition held: a mixed list would be followed half by the runtime and half by the foreman",
+        { file, pointer: pointer(at, stray[0] ?? 0) },
       ),
     );
   }
@@ -171,8 +181,9 @@ export function checkEdgeList(
 }
 
 /**
- * On the expanded graph: an edge's `x-ofs.when.of` names a stage of the scope the edge is in,
- * and an edge of a scope's `start` names one, because there is no stage it leaves.
+ * On the expanded graph: an edge's `x-ofs.when.of` names a stage of the scope the edge is in, and
+ * an edge of a scope's `start` names one, because there is no stage it leaves; and the checks a
+ * condition on a gate's answer needs (`xofs-edge-gate.ts`).
  */
 export function checkEdgeConditions(
   effective: EffectiveFactory,
@@ -184,8 +195,7 @@ export function checkEdgeConditions(
 
 function checkEdgeScopes(scope: Scope, at: string, file: string): Diagnostic[] {
   const out: Diagnostic[] = [];
-  const names = new Set(Object.keys(scope.stages));
-  const lists: Array<{ edges: Scope["start"]; at: string; from?: string }> = [
+  const lists: EdgeList[] = [
     { edges: scope.start, at: pointer(at, "start", "to") },
   ];
   for (const stage of Object.values(scope.stages)) {
@@ -199,22 +209,33 @@ function checkEdgeScopes(scope: Scope, at: string, file: string): Diagnostic[] {
       out.push(...checkEdgeScopes(stage.scope, stageAt, file));
   }
   for (const list of lists) {
-    list.edges.forEach((edge, i) => {
-      const x = edge.ext[KEY];
-      const when = isObject(x) && isObject(x["when"]) ? x["when"] : undefined;
-      if (when === undefined) return;
-      const of = isString(when["of"]) ? when["of"] : list.from;
-      if (of !== undefined && names.has(of)) return;
-      out.push(
-        diag(
-          "x-ofs/when-unknown-stage",
-          of === undefined
-            ? `an edge of start must name the stage its condition reads (x-ofs.when.of), because it leaves no stage`
-            : `x-ofs.when.of names ${JSON.stringify(of)}, which is not a stage of scope ${JSON.stringify(scope.name)}`,
-          { file, pointer: pointer(list.at, i, KEY, "when", "of") },
-        ),
-      );
-    });
+    out.push(...checkListStage(list, scope, file));
+    out.push(...checkGateConditions(list, scope, file));
   }
+  return out;
+}
+
+/** The stage each condition of the list reads is a stage of the scope the list is in. */
+function checkListStage(
+  list: EdgeList,
+  scope: Scope,
+  file: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  list.edges.forEach((edge, i) => {
+    const when = whenOf(edge.ext);
+    if (when === undefined) return;
+    const of = isString(when["of"]) ? when["of"] : list.from;
+    if (of !== undefined && scope.stages[of] !== undefined) return;
+    out.push(
+      diag(
+        "x-ofs/when-unknown-stage",
+        of === undefined
+          ? `an edge of start must name the stage its condition reads (x-ofs.when.of), because it leaves no stage`
+          : `x-ofs.when.of names ${JSON.stringify(of)}, which is not a stage of scope ${JSON.stringify(scope.name)}`,
+        { file, pointer: pointer(list.at, i, KEY, "when", "of") },
+      ),
+    );
+  });
   return out;
 }

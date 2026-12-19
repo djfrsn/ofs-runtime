@@ -246,19 +246,20 @@
     },
     "edgeWhen": {
       "type": "object",
-      "required": [
-        "output"
-      ],
       "additionalProperties": true,
-      "description": "A condition on a stage's output that the runtime follows with no model call (docs/execution.md). Exactly one of `equals` and `in`, compared strictly against a JSON scalar. The keys and the values are checked by code, so each mistake has its own diagnostic (docs/validation.md).",
+      "description": "A condition on a stage's output, or on the answer a person gave at one of its gates, that the runtime follows with no model call (docs/execution.md). Exactly one of `output` and `gate`, and exactly one of `equals` and `in`, compared strictly against a JSON scalar. The keys and the values are checked by code, so each mistake has its own diagnostic (docs/validation.md).",
       "properties": {
         "output": {
           "$ref": "#/$defs/nonEmptyString",
-          "description": "A top-level key of the stage's outputs."
+          "description": "A top-level key of the stage's outputs. Not combinable with gate."
+        },
+        "gate": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "A gate of the stage: the choice of the last answer to it in this visit is read. Not combinable with output."
         },
         "of": {
           "$ref": "#/$defs/nonEmptyString",
-          "description": "The stage whose outputs are read, a stage of the same scope (default: the stage the edge leaves)."
+          "description": "The stage whose outputs, or whose gate, is read, a stage of the same scope (default: the stage the edge leaves)."
         }
       }
     },

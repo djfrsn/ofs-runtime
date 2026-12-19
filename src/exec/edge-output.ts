@@ -1,12 +1,13 @@
 /**
- * Edges decided by a stage's output (`x-ofs.when` on an edge): the runtime follows the list
- * itself, with no model call. See docs/execution.md.
+ * Edges decided by a stage's output or by a gate's answer (`x-ofs.when` on an edge): the runtime
+ * follows the list itself, with no model call. See docs/execution.md.
  */
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type { Edge, Json } from "../model/types.js";
 import type { StageOutputs } from "./command-stage.js";
-import { edgeCondition, type EdgeCondition } from "./config.js";
+import { edgeCondition, type EdgeCondition } from "./edge-when.js";
+import type { GateChoices } from "./edge-gate.js";
 import { MAX_LOGGED_VALUE, type EdgeConditionPayload } from "./events.js";
 
 /** A JSON object, decoded at the boundary: a stage's outputs are read by key. */
@@ -30,16 +31,26 @@ interface Seen {
   text: string;
 }
 
-/** The output the condition names, from the latest outputs of the stage it names. */
+function seen(value: Json | undefined): Seen {
+  return { value, text: value === undefined ? "none" : JSON.stringify(value) };
+}
+
+/**
+ * What the condition names: the output of the stage it names, or the choice of the last answer
+ * to its gate in this visit of that stage.
+ */
 function read(
   condition: EdgeCondition,
   from: string,
   outputs: StageOutputs,
+  gates: GateChoices,
 ): Seen {
   const stage = condition.of ?? from;
+  if (condition.gate !== undefined)
+    return seen(gates.get(stage)?.get(condition.gate));
+  const output = condition.output;
   const held = JsonObjectSchema.safeParse(outputs[stage]?.outputs);
-  const value = held.success ? held.data[condition.output] : undefined;
-  return { value, text: value === undefined ? "none" : JSON.stringify(value) };
+  return seen(held.success ? held.data[output] : undefined);
 }
 
 /** Whether the value the stage holds satisfies the condition (strict, no conversion). */
@@ -53,29 +64,32 @@ function holds(condition: EdgeCondition, value: Json | undefined): boolean {
 function payload(
   condition: EdgeCondition,
   from: string,
-  seen: Seen,
+  value: Seen,
 ): EdgeConditionPayload {
-  const out: EdgeConditionPayload = {
-    output: condition.output,
-    of: condition.of ?? from,
-  };
-  if (seen.text.length > MAX_LOGGED_VALUE) {
-    out.digest = createHash("sha256").update(seen.text).digest("hex");
-    out.length = seen.text.length;
+  const out: EdgeConditionPayload = { of: condition.of ?? from };
+  if (condition.gate !== undefined) out.gate = condition.gate;
+  else out.output = condition.output;
+  if (value.text.length > MAX_LOGGED_VALUE) {
+    out.digest = createHash("sha256").update(value.text).digest("hex");
+    out.length = value.text.length;
     return out;
   }
-  if (seen.value !== undefined) out.value = seen.value;
+  if (value.value !== undefined) out.value = value.value;
   return out;
 }
 
 /** What one condition wanted, for the message of a list where none held. */
-function wanted(condition: EdgeCondition, from: string, seen: Seen): string {
+function wanted(condition: EdgeCondition, from: string, value: Seen): string {
   const of = condition.of ?? from;
   const expected =
     condition.in !== undefined
       ? `in ${JSON.stringify(condition.in)}`
       : `equals ${JSON.stringify(condition.equals)}`;
-  return `${of}.${condition.output} ${expected} (saw ${seen.text})`;
+  const subject =
+    condition.gate !== undefined
+      ? `gate ${condition.gate} of ${of}`
+      : `${of}.${condition.output}`;
+  return `${subject} ${expected} (saw ${value.text})`;
 }
 
 /**
@@ -83,10 +97,11 @@ function wanted(condition: EdgeCondition, from: string, seen: Seen): string {
  * holds, else the edge without a condition, else nothing (the task fails with every condition
  * and the value it saw).
  */
-export function chooseByOutput(
+export function chooseByCondition(
   edges: readonly Edge[],
   from: string,
   outputs: StageOutputs,
+  gates: GateChoices,
 ): OutputChoice {
   const unconditional: number[] = [];
   const missed: string[] = [];
@@ -96,10 +111,10 @@ export function chooseByOutput(
       unconditional.push(index + 1);
       continue;
     }
-    const seen = read(condition, from, outputs);
-    if (holds(condition, seen.value))
-      return { choice: index + 1, condition: payload(condition, from, seen) };
-    missed.push(wanted(condition, from, seen));
+    const value = read(condition, from, outputs, gates);
+    if (holds(condition, value.value))
+      return { choice: index + 1, condition: payload(condition, from, value) };
+    missed.push(wanted(condition, from, value));
   }
   const fallback = unconditional[0];
   if (fallback !== undefined) {

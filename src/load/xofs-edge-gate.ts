@@ -1,0 +1,170 @@
+/**
+ * The checks an edge condition on a gate's answer needs against the expanded graph
+ * (`x-ofs.when: { gate }`, docs/execution.md, docs/validation.md): the stage declares the gate,
+ * the value compared is one of the answers the gate declares, and a list that decides on a gate
+ * covers every answer it declares or carries an edge without a condition.
+ */
+import type {
+  Diagnostic,
+  Edge,
+  Gate,
+  Json,
+  JsonObject,
+  Scope,
+  Stage,
+} from "../model/types.js";
+import { diag } from "./codes.js";
+import { isObject, isString, pointer } from "./json.js";
+
+export const KEY = "x-ofs";
+
+/** One `to` or `start.to` list of the expanded graph, and where it is. */
+export interface EdgeList {
+  edges: readonly Edge[];
+  /** JSON pointer of the list itself. */
+  at: string;
+  /** The stage the edges leave; absent for a scope's `start`. */
+  from?: string;
+}
+
+/** `x-ofs.when` of an edge, read from the object that holds its `x-ofs` key. */
+export function whenOf(ext: JsonObject): JsonObject | undefined {
+  const x = ext[KEY];
+  if (!isObject(x)) return undefined;
+  const when = x["when"];
+  return isObject(when) ? when : undefined;
+}
+
+/** The answers a gate declares (`x-ofs.answers`), or undefined when it declares none. */
+function declaredAnswers(gate: Gate): string[] | undefined {
+  const x = gate.ext[KEY];
+  if (!isObject(x)) return undefined;
+  const answers = x["answers"];
+  if (!Array.isArray(answers) || !answers.every(isString)) return undefined;
+  return answers.length > 0 ? answers : undefined;
+}
+
+/** The values one condition compares against, as written. */
+function comparedValues(when: JsonObject): Json[] {
+  const list = when["in"];
+  if (Array.isArray(list)) return list;
+  const equals = when["equals"];
+  return equals === undefined ? [] : [equals];
+}
+
+/** One gate condition of a list: the gate it reads, where it is, and what it compares. */
+interface GateRead {
+  /** The stage whose gate is read (`of`, else the stage the edges leave). */
+  of: string;
+  gate: string;
+  /** Index of the edge in the list. */
+  index: number;
+  values: Json[];
+}
+
+/** The gate conditions of the list, in order; an `of` that names no stage is left to `when-unknown-stage`. */
+function gateReads(list: EdgeList, stages: Record<string, Stage>): GateRead[] {
+  const reads: GateRead[] = [];
+  list.edges.forEach((edge, index) => {
+    const when = whenOf(edge.ext);
+    if (when === undefined) return;
+    const gate = when["gate"];
+    if (!isString(gate) || gate === "") return;
+    const of = isString(when["of"]) ? when["of"] : list.from;
+    if (of === undefined || stages[of] === undefined) return;
+    reads.push({ of, gate, index, values: comparedValues(when) });
+  });
+  return reads;
+}
+
+/** Whether the stage declares the gate, and the answers it declares. */
+function gateOf(stage: Stage, name: string): Gate | undefined {
+  return stage.gates.find((g) => g.name === name);
+}
+
+/** The gate a condition names exists on the stage, and the values it compares are its answers. */
+function checkRead(
+  read: GateRead,
+  stage: Stage,
+  list: EdgeList,
+  file: string,
+): Diagnostic[] {
+  const where = pointer(list.at, read.index, KEY, "when");
+  const gate = gateOf(stage, read.gate);
+  if (!gate) {
+    return [
+      diag(
+        "x-ofs/when-unknown-gate",
+        `x-ofs.when.gate names ${JSON.stringify(read.gate)}, which stage ${JSON.stringify(stage.name)} does not declare`,
+        { file, pointer: pointer(where, "gate") },
+      ),
+    ];
+  }
+  const answers = declaredAnswers(gate);
+  if (answers === undefined) return [];
+  const unknown = read.values.filter(
+    (v) => !(isString(v) && answers.includes(v)),
+  );
+  return unknown.map((value) =>
+    diag(
+      "x-ofs/when-unknown-answer",
+      `x-ofs.when compares gate ${JSON.stringify(read.gate)} against ${JSON.stringify(value)}, which is not one of its answers (${answers.join(", ")})`,
+      { file, pointer: where },
+    ),
+  );
+}
+
+/**
+ * Every answer of a gate the list decides on is covered by a condition, unless the list carries
+ * an edge without one (which is taken when no condition held, a gate that did not open included).
+ */
+function checkCoverage(
+  reads: readonly GateRead[],
+  stages: Record<string, Stage>,
+  list: EdgeList,
+  file: string,
+): Diagnostic[] {
+  if (list.edges.some((edge) => whenOf(edge.ext) === undefined)) return [];
+  const covered = new Map<string, { first: GateRead; values: Set<Json> }>();
+  for (const read of reads) {
+    const group = covered.get(`${read.of}/${read.gate}`) ?? {
+      first: read,
+      values: new Set<Json>(),
+    };
+    for (const value of read.values) group.values.add(value);
+    covered.set(`${read.of}/${read.gate}`, group);
+  }
+  const out: Diagnostic[] = [];
+  for (const { first, values } of covered.values()) {
+    const stage = stages[first.of];
+    const gate = stage ? gateOf(stage, first.gate) : undefined;
+    const answers = gate ? declaredAnswers(gate) : undefined;
+    if (answers === undefined) continue;
+    const missing = answers.filter((answer) => !values.has(answer));
+    if (missing.length === 0) continue;
+    out.push(
+      diag(
+        "x-ofs/when-answers-uncovered",
+        `the edges after ${JSON.stringify(first.of)} decide on gate ${JSON.stringify(first.gate)} but no condition covers ${JSON.stringify(missing)}, and no edge of the list carries no condition: the task would fail on that answer`,
+        { file, pointer: pointer(list.at, first.index, KEY, "when") },
+      ),
+    );
+  }
+  return out;
+}
+
+/** Every check of the gate conditions of one edge list. */
+export function checkGateConditions(
+  list: EdgeList,
+  scope: Scope,
+  file: string,
+): Diagnostic[] {
+  const reads = gateReads(list, scope.stages);
+  if (reads.length === 0) return [];
+  const out: Diagnostic[] = [];
+  for (const read of reads) {
+    const stage = scope.stages[read.of];
+    if (stage) out.push(...checkRead(read, stage, list, file));
+  }
+  return [...out, ...checkCoverage(reads, scope.stages, list, file)];
+}
