@@ -3,18 +3,17 @@
  * that pair's trials with the outcome the task's code checks decided, the time and the cost. A
  * trial that did not run says "not run" with the reason, by a symbol and a word of its own, so a
  * provider that refused is never read as a failure; a cost the adapter did not report says so.
- *
- * The kit's Table cannot hold this: its headers are text only, it has no row headers, and its
- * caption is always shown. So the grid is its own table, framed like the kit's.
  */
 import type {
   BenchCellView,
+  BenchConfigurationView,
   BenchRunView,
   BenchTrialView,
 } from "../../../../src/ui/web/api-types.ts";
+import { type Column, Table } from "../../kit/table.tsx";
 import { VisuallyHidden } from "../../kit/text.tsx";
 import { OutcomeMark, outcomeKind } from "./marks.tsx";
-import { benchCost, msText } from "./measure-format.ts";
+import { benchCost, msText } from "../../format.ts";
 
 /** A trial under another in the same cell is set off by a rule. */
 const TRIAL = "[&+&]:frame-t [&+&]:border-line [&+&]:pt-xs";
@@ -90,73 +89,54 @@ function CellBody(props: { readonly cell: BenchCellView | undefined }) {
   );
 }
 
-export function CellGrid(props: { readonly run: BenchRunView }) {
-  const { run } = props;
+/** The grid's columns: the configuration (the rows' headers), then one per task. */
+function columns(run: BenchRunView): readonly Column<BenchConfigurationView>[] {
   const byKey = new Map(
     run.cells.map((cell) => [`${cell.configuration}\n${cell.task}`, cell]),
   );
-  const cellClass = "frame-t border-line p-cell align-top";
+  return [
+    {
+      key: "configuration",
+      header: "Configuration",
+      rowHeader: true,
+      cell: (configuration) => (
+        <span className="font-mono">{configuration.name}</span>
+      ),
+    },
+    ...run.tasks.map(
+      (task): Column<BenchConfigurationView> => ({
+        key: `task:${task.slug}`,
+        header: task.slug,
+        headerNode: (
+          <>
+            <span className="font-mono">{task.slug}</span>
+            {task.title === "" ? null : (
+              <span className="block font-normal text-muted">{task.title}</span>
+            )}
+          </>
+        ),
+        cellSlot: "bench-cell",
+        cellClassName: () => "min-w-40",
+        cell: (configuration) => (
+          <CellBody cell={byKey.get(`${configuration.name}\n${task.slug}`)} />
+        ),
+      }),
+    ),
+  ];
+}
+
+export function CellGrid(props: { readonly run: BenchRunView }) {
+  const { run } = props;
   return (
-    <div
-      data-slot="table-frame"
-      className="overflow-x-auto rounded-table frame border-line bg-surface"
-    >
-      <table
-        data-slot="bench-grid"
-        data-bench="cells"
-        className="w-full border-collapse text-left"
-      >
-        <caption className="sr-only">
-          Every trial of benchmark run {run.runId}, by configuration and task
-        </caption>
-        <thead className="bg-table-head">
-          <tr>
-            <th
-              scope="col"
-              className="p-cell align-bottom text-sm font-semibold text-ink-2"
-            >
-              Configuration
-            </th>
-            {run.tasks.map((task) => (
-              <th
-                key={task.slug}
-                scope="col"
-                className="p-cell align-bottom text-sm font-semibold text-ink-2"
-              >
-                <span className="font-mono">{task.slug}</span>
-                {task.title === "" ? null : (
-                  <span className="block font-normal text-muted">
-                    {task.title}
-                  </span>
-                )}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {run.configurations.map((configuration) => (
-            <tr key={configuration.name} data-slot="table-row">
-              <th
-                scope="row"
-                className={`${cellClass} font-mono font-semibold`}
-              >
-                {configuration.name}
-              </th>
-              {run.tasks.map((task) => (
-                <td
-                  key={task.slug}
-                  data-slot="bench-cell"
-                  className={`${cellClass} min-w-40`}
-                >
-                  <CellBody
-                    cell={byKey.get(`${configuration.name}\n${task.slug}`)}
-                  />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Table
+      slot="bench-grid"
+      data-bench="cells"
+      caption={`Every trial of benchmark run ${run.runId}, by configuration and task`}
+      captionHidden
+      columns={columns(run)}
+      rows={run.configurations}
+      rowKey={(configuration) => configuration.name}
+      empty="The report names no configuration."
+    />
   );
 }

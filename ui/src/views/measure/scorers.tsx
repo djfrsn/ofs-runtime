@@ -9,14 +9,12 @@ import type {
   ScorerRowView,
   ScoreVerdictView,
 } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { NOT_REPORTED, pctText, plural, stamp } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { Card, CardHeader, CardTitle } from "../../kit/card.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { ValidationBadge } from "./marks.tsx";
-import { NOT_REPORTED, pctText, stamp } from "./measure-format.ts";
-import { SubTitle } from "./sub-title.tsx";
 
 /** The agreement record's numbers, in the current page's words. */
 export function agreementText(a: AgreementView): string {
@@ -83,7 +81,9 @@ function ScorerCard(props: { readonly scorer: ScorerRowView }) {
       >
         <CardHeader>
           <span className="flex flex-wrap items-baseline gap-x-xs gap-y-3xs">
-            <CardTitle id={titleId}>{scorer.name}</CardTitle>
+            <CardTitle id={titleId} verbatim>
+              {scorer.name}
+            </CardTitle>
             <span className="font-mono text-sm text-muted">{scorer.slug}</span>
             <span aria-hidden="true" className="text-faint">
               ·
@@ -126,11 +126,11 @@ function ScorerCard(props: { readonly scorer: ScorerRowView }) {
             {agreementText(scorer.agreement)}
           </p>
         )}
-        <SubTitle>
+        <SectionTitle level={4} slot="sub-title">
           {last.length > 0
             ? `Last ${plural(last.length, "verdict")}`
             : "Verdicts"}
-        </SubTitle>
+        </SectionTitle>
         {last.length > 0 ? (
           <ul data-slot="verdict-list" className="m-0 list-none p-0">
             {last.map((verdict) => (

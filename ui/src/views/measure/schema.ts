@@ -12,16 +12,11 @@ import type {
   BenchRunRowView,
   BenchRunView,
   BenchTrialView,
-  FactoryRefView,
   MeasureResponse,
   ScorerRowView,
   ScoreVerdictView,
 } from "../../../../src/ui/web/api-types.ts";
-
-const factoryRef: z.ZodType<FactoryRefView> = z.object({
-  id: z.string(),
-  name: z.string(),
-});
+import { factoryRefSchema } from "../../data/schemas.ts";
 
 const verdict: z.ZodType<ScoreVerdictView> = z.object({
   taskId: z.string(),
@@ -42,7 +37,7 @@ const agreement: z.ZodType<AgreementView> = z.object({
 });
 
 const scorer: z.ZodType<ScorerRowView> = z.object({
-  factory: factoryRef,
+  factory: factoryRefSchema,
   slug: z.string(),
   name: z.string(),
   validated: z.boolean(),
@@ -92,7 +87,7 @@ const chartPoint: z.ZodType<BenchChartPointView> = z.object({
 });
 
 const runRow: z.ZodType<BenchRunRowView> = z.object({
-  factory: factoryRef,
+  factory: factoryRefSchema,
   runId: z.string(),
   suite: z.string(),
   startedAt: z.string().exactOptional(),
@@ -103,7 +98,7 @@ const runRow: z.ZodType<BenchRunRowView> = z.object({
 });
 
 const run: z.ZodType<BenchRunView> = z.object({
-  factory: factoryRef,
+  factory: factoryRefSchema,
   runId: z.string(),
   suite: z.object({ slug: z.string(), name: z.string() }),
   target: z.string(),
@@ -129,7 +124,7 @@ const run: z.ZodType<BenchRunView> = z.object({
 
 export const measureSchema: z.ZodType<MeasureResponse> = z.object({
   now: z.string(),
-  factories: z.array(factoryRef),
+  factories: z.array(factoryRefSchema),
   scorers: z.array(scorer),
   runs: z.array(runRow),
   run: run.exactOptional(),
