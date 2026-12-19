@@ -92,9 +92,7 @@ describe("keyboard", () => {
     );
   });
 
-  // The page puts the focus on the view when it opens (app.tsx, the effect that focuses <main>
-  // when nothing holds the focus), so the first Tab goes past the skip link into the view.
-  it.fails("the first Tab reaches the skip link, which moves focus to the main content", async () => {
+  it("the first Tab reaches the skip link, which moves focus to the main content", async () => {
     await onPage(s, async (w) => {
       await open(s, w, "#/tasks", "Translate the footer");
       await w.page.keyboard.press("Tab");
@@ -109,6 +107,7 @@ describe("keyboard", () => {
       await open(s, w, "#/tasks", "Translate the footer");
       const skip = w.page.getByRole("link", { name: "Skip to content" });
       // Backwards from the view, through the header, to the first thing on the page.
+      await w.page.locator("#main").focus();
       let reached = false;
       for (let i = 0; i < 20 && !reached; i += 1) {
         await w.page.keyboard.press("Shift+Tab");

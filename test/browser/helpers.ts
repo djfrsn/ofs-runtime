@@ -36,7 +36,7 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The old page as built (`npm run test:browser` builds first). */
 export const WEB_ROOT = join(ROOT, "dist/ui/web");
 /** The new page (`ui/`) as built. */
-const APP_ROOT = join(ROOT, "dist/ui/app");
+export const APP_ROOT = join(ROOT, "dist/ui/app");
 /** Git-ignored: one screenshot per view and colour scheme. */
 export const SHOTS = join(ROOT, "test-output/ui-screenshots");
 /** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */

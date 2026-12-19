@@ -5,8 +5,7 @@
  * stage box or a focused element by what a person or a screen reader is given.
  */
 import { mkdtempSync, rmSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import type { Locator, Page } from "playwright";
 import { ReadHome } from "../../../src/runtime/read.js";
 import {
@@ -14,13 +13,7 @@ import {
   makeFixtureHome,
 } from "../../../src/ui/fixture/make-fixture-home.js";
 import { startUiServer } from "../../../src/ui/server/server.js";
-import { TEMP_BASE, type Setup } from "../helpers.js";
-
-/** The new page as built; `helpers.ts` exports only the old page's folder. */
-const APP_ROOT = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../dist/ui/app",
-);
+import { APP_ROOT, TEMP_BASE, type Setup } from "../helpers.js";
 
 /** The fixture's clock, for a server of a test's own. */
 const now = () => FIXTURE_NOW;

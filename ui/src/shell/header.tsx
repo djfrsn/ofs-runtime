@@ -85,7 +85,9 @@ function FeedBadge(props: { readonly state: FeedState }) {
           : "The page lost its connection to ofs ui and is trying again"
       }
       className={cx(
-        "flex items-center gap-xs whitespace-nowrap text-sm",
+        // The last thing in the row gives way first: a theme with wider type cuts these words
+        // short, and the page never scrolls sideways for its header.
+        "flex min-w-0 items-center gap-xs whitespace-nowrap text-sm",
         state.live ? "text-muted" : "font-semibold text-ink",
       )}
     >
@@ -93,11 +95,11 @@ function FeedBadge(props: { readonly state: FeedState }) {
         aria-hidden="true"
         data-slot="feed-dot"
         className={cx(
-          "inline-block size-2 rounded-round frame border-current",
+          "inline-block size-2 shrink-0 rounded-round frame border-current",
           state.live ? "bg-current text-ink-2" : "bg-transparent",
         )}
       />
-      <span>
+      <span className="truncate">
         {state.live
           ? "event feed: live"
           : `event feed: not live since ${clock(state.since)} · retrying`}
@@ -120,7 +122,7 @@ function ThemeSwitcher(props: {
       data-slot="theme-switcher"
       className="flex items-center gap-xs text-sm text-muted"
     >
-      <span className="max-md:sr-only">Theme</span>
+      <span className="max-lg:sr-only">Theme</span>
       <select
         value={props.theme}
         onChange={onChange}
@@ -163,7 +165,7 @@ export function Header(props: {
         <Mark />
         <span>
           ofs
-          <span className="font-normal text-muted max-md:hidden">
+          <span className="font-normal text-muted max-lg:hidden">
             {" "}
             control room
           </span>

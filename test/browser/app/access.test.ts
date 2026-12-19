@@ -230,12 +230,8 @@ describe("accessibility and screenshots", () => {
         240_000,
       );
 
-  // Page bug: at 1024 px the header (ui/src/shell/header.tsx, `Header`) neither wraps nor
-  // shrinks, so under the Terminal and Soft themes its event-feed badge ends about 40 px past
-  // the window's edge on every view. 760 px is fine (the navigation shows its icons alone).
-  const headerTooWide = new Set<string>(["terminal", "soft"]);
   for (const theme of THEMES)
-    (headerTooWide.has(theme) ? it.fails : it)(
+    it(
       `a narrow window (1024 px and 760 px) keeps every view usable: no horizontal page scroll (${theme})`,
       () => narrowWindow(theme),
       240_000,
