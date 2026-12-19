@@ -358,11 +358,6 @@
       "eslint(complexity)": 3,
       "eslint(max-lines)": 1
     },
-    "src/improve/propose.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1
-    },
     "src/improve/read.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
