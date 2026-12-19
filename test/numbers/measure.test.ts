@@ -56,7 +56,7 @@ describe("a scorer’s verdicts", () => {
       ),
       recorded("2026-03-03T09:00:00.000Z", verdict(), "t-cccc33"),
     ]);
-    const tally = tallies.get("docs-quality") as ScorerTally;
+    const tally = tallies.get("docs-quality")!;
     expect(tally.name).toBe("Docs quality");
     expect(tally.verdicts).toBe(3);
     expect(tally.passed).toBe(2);
@@ -106,7 +106,7 @@ describe("a scorer’s verdicts", () => {
         `t-${i}`,
       ),
     );
-    const tally = tallyScores(events).get("docs-quality") as ScorerTally;
+    const tally = tallyScores(events).get("docs-quality")!;
     expect(tally.verdicts).toBe(14);
     expect(tally.last).toHaveLength(LAST_VERDICTS);
     expect(tally.last[0]?.label).toBe("l13");
@@ -142,7 +142,7 @@ describe("a scorer’s verdicts", () => {
         "2026-03-02T09:00:00.000Z",
         verdict({ rubricDigest: undefined }),
       ),
-    ]).get("docs-quality") as ScorerTally;
+    ]).get("docs-quality")!;
     expect(tally.verdicts).toBe(2);
     expect(tally.rubricDigest).toBeUndefined();
     expect("rubricDigest" in tally).toBe(false);
@@ -174,7 +174,7 @@ describe("a scorer’s verdicts", () => {
         passed: "yes",
         reason: null,
       }),
-    ]).get("x") as ScorerTally;
+    ]).get("x")!;
     expect(tally.name).toBe("x");
     expect(tally.passed).toBe(0);
     expect(tally.passRate).toBe(0);

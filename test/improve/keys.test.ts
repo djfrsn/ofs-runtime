@@ -11,7 +11,6 @@ import {
   patternId,
   scrubPaths,
   toolLocation,
-  type Pattern,
 } from "../../src/improve/index.js";
 import {
   firstPrompt,
@@ -92,7 +91,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     ]);
     const read = report.patterns.find(
       (p) => p.key.detail === "tool Read, outside the workspace",
-    ) as Pattern;
+    )!;
     expect(read.id).toBe(
       patternId({
         kind: "permission-denied",
@@ -320,7 +319,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     expect(report.signals).toBe(16);
     const candidates = report.patterns.filter((p) => p.candidate);
     expect(candidates).toHaveLength(1);
-    const roll = candidates[0] as Pattern;
+    const roll = candidates[0]!;
     expect(roll.id).toBe(
       patternId({
         kind: "permission-denied",
@@ -403,14 +402,14 @@ describe("command denials: the class of a command, and roll-ups", () => {
   it("a signal used through the roll-up is used for its member, and the other way round", () => {
     const signals = extractSignals(log(), OPTS);
     const first = buildReport(signals, SETTINGS);
-    const roll = first.patterns.find((p) => p.rollup) as Pattern;
+    const roll = first.patterns.find((p) => p.rollup)!;
     const afterRoll = buildReport(signals, {
       ...SETTINGS,
       used: new Set(roll.eventIds),
     });
     expect(afterRoll.excluded.used).toBe(16);
     expect(afterRoll.patterns).toEqual([]);
-    const cat = first.patterns.find((p) => p.key.detail === "cat") as Pattern;
+    const cat = first.patterns.find((p) => p.key.detail === "cat")!;
     const afterCat = buildReport(signals, {
       ...SETTINGS,
       used: new Set(cat.eventIds),
@@ -423,7 +422,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     const roll = buildReport(
       extractSignals(log(), OPTS),
       SETTINGS,
-    ).patterns.find((p) => p.rollup) as Pattern;
+    ).patterns.find((p) => p.rollup)!;
     const shown = promptSignals(roll);
     expect(new Set(shown.map((s) => s.detail)).size).toBe(13);
     const prompt = firstPrompt({
@@ -442,7 +441,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     const big = buildReport(
       extractSignals([...many, ...log()], OPTS),
       SETTINGS,
-    ).patterns.find((p) => p.rollup) as Pattern;
+    ).patterns.find((p) => p.rollup)!;
     expect(new Set(promptSignals(big).map((s) => s.detail)).size).toBe(13);
     expect(promptSignals(big)).toHaveLength(30);
   });
@@ -566,7 +565,7 @@ describe("a review loop: one pattern, keyed by the edge that sent the work back"
         true,
       ],
     ]);
-    const p = report.patterns[0] as Pattern;
+    const p = report.patterns[0]!;
     expect(p.id).toBe(
       patternId({
         kind: "rework",
@@ -618,7 +617,7 @@ describe("a review loop: one pattern, keyed by the edge that sent the work back"
       [deniedCommand("t-aaaaaa", `cat <<EOF\n${"y".repeat(5000)}\nEOF`)],
       OPTS,
     );
-    const line = signalText(s as NonNullable<typeof s>, 40_000);
+    const line = signalText(s!, 40_000);
     expect(line).toMatch(
       /target: cat <<EOF[\s\S]*… \[cut: \d+ more characters\]$/,
     );

@@ -537,7 +537,7 @@ describe("the report", () => {
     ).toEqual(["tests"]);
     // Many signals from one task are not a candidate.
     const one = Array.from({ length: 5 }, (_, i) => ({
-      ...(signals()[0] as Signal),
+      ...signals()[0]!,
       eventId: `e-${i}`,
     }));
     expect(
@@ -576,7 +576,7 @@ describe("the report", () => {
   });
 
   it("--since leaves out older signals", () => {
-    const since = parseSince("2026-12-03", 0) as number;
+    const since = parseSince("2026-12-03", 0)!;
     const report = buildReport(signals(), {
       settings: { minSignals: 2, minTasks: 2 },
       since,

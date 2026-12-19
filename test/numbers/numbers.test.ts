@@ -258,7 +258,7 @@ describe("numbers: exact values on the fixture home", () => {
       : store.events(taskId);
   };
   const facts = (factory: string, role: string) => {
-    const id = fixture.manifest.tasks[role] as string;
+    const id = fixture.manifest.tasks[role]!;
     return taskFacts(id, eventsOf(factory, id));
   };
 
@@ -267,7 +267,7 @@ describe("numbers: exact values on the fixture home", () => {
       home
         .store(home.factories().find((f) => f.name === name) as never)
         .listTasks()
-        .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status as string);
+        .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status!);
     expect(countByStatus(statuses("storefront"))).toEqual({
       queued: 1,
       running: 1,

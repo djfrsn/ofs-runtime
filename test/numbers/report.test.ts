@@ -70,7 +70,7 @@ describe("numbers of the report: unit", () => {
       committed("completed", "2026-03-03T09:00:00Z"),
     ]);
     expect(again.status).toBe("completed");
-    expect(new Date(terminalAt(again) as number).toISOString()).toBe(
+    expect(new Date(terminalAt(again)!).toISOString()).toBe(
       "2026-03-03T09:00:00.000Z",
     );
     // A task that failed and is running again has no terminal time at all.
@@ -420,7 +420,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     fixture?.cleanup();
   });
 
-  const t = (role: string) => fixture.manifest.tasks[role] as string;
+  const t = (role: string) => fixture.manifest.tasks[role]!;
   const report = (
     kind: "today" | "7d" | "30d" | "all",
     split: "none" | "worker" | "model" | "adapter" = "none",
@@ -605,7 +605,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     for (const r of [worker, model, adapter])
       expect(sums(r.groups)).toBe(r.tasks);
     // The codex group is the two docs-site tasks a reviewer finished: both clean, no kickback.
-    const codex = adapter.groups.find((g) => g.key === "codex") as NumbersGroup;
+    const codex = adapter.groups.find((g) => g.key === "codex")!;
     expect(codex.clean.share.value).toBe(1);
     expect(codex.interventions.kickbacks.count.value).toBe(0);
     expect(report("all").groups).toEqual([]);

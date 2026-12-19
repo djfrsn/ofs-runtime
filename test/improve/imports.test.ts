@@ -22,7 +22,7 @@ function reach(entries: string[]): string[] {
       ),
       ...text.matchAll(/^\s*import\s+['"](\.[^'"]+)['"]/gm),
       ...text.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g),
-    ].map((m) => m[1] as string);
+    ].map((m) => m[1]!);
     for (const spec of specs)
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };

@@ -30,20 +30,14 @@
     "test/hermetic-env.test.ts": {
       "type assertion": 5
     },
-    "test/improve/imports.test.ts": {
-      "type assertion": 1
-    },
     "test/improve/keys.test.ts": {
-      "type assertion": 11
+      "type assertion": 3
     },
     "test/improve/loop.test.ts": {
-      "type assertion": 8
+      "type assertion": 4
     },
     "test/improve/propose.test.ts": {
-      "type assertion": 34
-    },
-    "test/improve/report.test.ts": {
-      "type assertion": 2
+      "type assertion": 5
     },
     "test/load/rules.test.ts": {
       "type assertion": 1
@@ -78,14 +72,11 @@
     "test/measure/scorers.test.ts": {
       "type assertion": 13
     },
-    "test/numbers/measure.test.ts": {
-      "type assertion": 4
-    },
     "test/numbers/numbers.test.ts": {
-      "type assertion": 3
+      "type assertion": 1
     },
     "test/numbers/report.test.ts": {
-      "type assertion": 5
+      "type assertion": 2
     },
     "test/proof/cli.test.ts": {
       "type assertion": 3
@@ -247,18 +238,15 @@
     "test/improve/helpers.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
     },
-    "test/improve/imports.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "test/improve/keys.test.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },
     "test/improve/loop.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 8,
+      "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "eslint(max-lines-per-function)": 1
     },
     "test/improve/loosen.test.ts": {
@@ -266,12 +254,11 @@
     },
     "test/improve/propose.test.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 34,
+      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 3
     },
     "test/improve/report.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 1
     },
@@ -344,16 +331,15 @@
     "test/numbers/measure.test.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "eslint(max-lines-per-function)": 2
     },
     "test/numbers/numbers.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-lines-per-function)": 1
     },
     "test/numbers/report.test.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
+      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },
