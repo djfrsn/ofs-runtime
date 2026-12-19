@@ -6,18 +6,33 @@
  */
 import type {
   InterventionView,
+  MeasureView,
   NumbersGroupView,
 } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
-import type { NumberSpec } from "./number-tile.tsx";
+import { plural, turnsWithNoCost } from "../../format.ts";
 import {
   costValue,
   countText,
   durationValue,
   meanText,
   shareValue,
-  turnsWithNoCost,
 } from "./numbers-format.ts";
+
+/** One number of a group, as its tile shows it. */
+export interface NumberSpec {
+  /** Names the number for tests and themes (`data-number`), as the current page does. */
+  readonly id: string;
+  readonly label: string;
+  readonly value: string;
+  readonly measure: MeasureView;
+  readonly definition: string;
+  /** What the number is over: "of 7 tasks that finished". */
+  readonly sample: string;
+  /** Shown under the value: the mean for each task, or a gap. */
+  readonly note?: string | undefined;
+  /** Why the number could not be computed; shown only when its value is null. */
+  readonly why?: string | undefined;
+}
 
 /** The definitions the server sent, by number; a missing one is an empty line, never a guess. */
 export type Definitions = Readonly<Partial<Record<string, string>>>;
@@ -107,7 +122,6 @@ export function costSpecs(
       value: costValue(cost.median),
       measure: cost.median,
       definition: definitionOf(definitions, "costMedian"),
-      note: "over the completed tasks that reported a cost",
       sample: costSample(group),
       why: costWhy(group),
     },

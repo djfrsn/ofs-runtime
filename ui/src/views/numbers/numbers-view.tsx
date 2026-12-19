@@ -14,8 +14,9 @@ import type { NumbersResponse } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
+import { SelectField } from "../../kit/fields.tsx";
 import { SectionTitle, ViewTitle } from "../../kit/text.tsx";
-import type { Route } from "../../shell/routes.ts";
+import { replaceAddress, type Route } from "../../shell/routes.ts";
 import {
   type Controls,
   controlsQuery,
@@ -25,13 +26,12 @@ import {
   readControls,
   SPLITS,
 } from "./controls.ts";
-import { GroupBlock, groupTitle, SplitOutcomes } from "./group-block.tsx";
+import { GroupBlock, GroupTitle, SplitOutcomes } from "./group-block.tsx";
 import { DenialNumbers } from "./named-numbers.tsx";
 import { definitionOf } from "./number-specs.ts";
 import { NoNumbers } from "./no-numbers.tsx";
 import { rangeWords } from "./numbers-format.ts";
 import { numbersSchema } from "./schema.ts";
-import { SelectField } from "./select-field.tsx";
 
 function Toolbar(props: {
   readonly data: NumbersResponse;
@@ -122,7 +122,7 @@ export function NumbersBody(props: { readonly data: NumbersResponse }) {
           data-slot="numbers-group"
         >
           <SectionTitle id={`numbers-group-${index}`}>
-            {groupTitle(group, data.split)}
+            <GroupTitle group={group} split={data.split} />
           </SectionTitle>
           <GroupBlock
             prefix={`group-${index}`}
@@ -145,9 +145,7 @@ function useControls(route: Route): readonly [Controls, (c: Controls) => void] {
   }
   useEffect(() => {
     // In place: no hashchange, so the view stays, and only the address follows the controls.
-    const href = numbersHref(controls);
-    if (window.location.hash !== href)
-      window.history.replaceState(null, "", href);
+    replaceAddress("numbers", numbersHref(controls));
   }, [controls]);
   return [controls, setControls];
 }
