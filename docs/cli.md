@@ -1,7 +1,9 @@
 # CLI
 
-`ofs` runs the factories registered on this machine. Everything it writes is under
-`$OFS_HOME` (default `~/.ofs`); see [`config.md`](config.md). Output is plain text, stable
+`ofs` runs the factories registered on this machine. Its own state is under
+`$OFS_HOME` (default `~/.ofs`); see [`config.md`](config.md). Outside it, a task adds a branch
+`ofs/<task>` and a worktree entry to your repository's `.git`, and each agent's own program keeps
+its transcripts where it keeps them. Output is plain text, stable
 and without colour; commands that a script or an agent reads also take `--json`.
 
 ## Exit codes

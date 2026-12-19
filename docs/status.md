@@ -1,11 +1,26 @@
 # Status
 
-Version 0.2.1 (0.1.0 was M1 to M6; 0.2.0 added M7 and M8; 0.2.1 adds M6b, the control room, and
-M6c, the improvement loop). Each milestone has an eval; the result column says what was actually
-run and what came out. "Deterministic tests" need no model and run in CI on every push (994 tests
-at v0.2.1, 2 skipped: both need a local clone of Warp's components, which are not bundled; and 59
-tests of the control room in a real browser). Real-model runs were made by hand on macOS with the maintainer's own
-sign-in; they never run in CI.
+The current version is 0.2.1. This page says, for each published tag, what that version holds
+and what was run for it. What is still missing, weak or unverified, and a proposed order for the
+next versions, is in [`roadmap.md`](roadmap.md).
+
+Each milestone has an eval; the result column says only what was actually run and what came out.
+"Deterministic tests" need no model; CI runs them on Linux on every push to `main` and on every
+pull request. Real-model runs were made by hand on macOS with the maintainer's own sign-in; they
+never run in CI.
+
+| Tag | Commit | Holds | Deterministic tests at the tag |
+| --- | --- | --- | --- |
+| `v0.1.0` | `6d20580` | M1 to M6, with M4b | 532, 2 skipped |
+| `v0.2.0` | `7b78758` | M7 Proof, M8 Review policy | 679, 2 skipped |
+| `v0.2.1` | `0159d3e` | M6b Control room, M6c Improve, the dogfood record, smaller changes listed below | 994, 2 skipped; and 59 browser tests |
+
+The 2 skipped tests need a local clone of Warp's components, which are not bundled.
+
+`main` has moved past `v0.2.1`: a quality gate ([`quality.md`](quality.md)) was merged after the
+tag and is in no tag yet. Its results are not on this page.
+
+## v0.1.0: M1 to M6
 
 | Milestone | Eval | Result |
 | --- | --- | --- |
@@ -14,35 +29,195 @@ sign-in; they never run in CI.
 | M3 Execute | Deterministic run traces, two-factory isolation, the event log (`test/exec`) | **Passed.** 18 paths with event-sequence and trace snapshots; a crash after each of 37 committed steps resumes to the same log; two factories under one home cannot read each other's state; task state rebuilds from the events alone. |
 | M4 Harness | Real-model run on a throwaway repository, outcome checked in code | **Passed.** 60 deterministic tests against a mock ACP agent. Real runs with Claude Haiku on the release commit: driver level 3 of 3 (`test/real/claude.test.ts`: bug fixed and `node --test` passes, session resumed in a new process, a denied command did not run); whole runtime 1 of 1 (`test/real/blueprint.test.ts`: the check passed in the worktree, the gate opened, the task completed after the answer, no command on the deny list ran, the user's checkout stayed untouched). |
 | M4b Agents | The same whole-runtime run per adapter | **Passed for the installed agents, with limits.** Codex (`codex-acp` 1.1.7, model `gpt-5.6-luna`): 2 of 2 runs. OpenCode 1.18.30 (a free hosted model): 2 of 2 runs. Neither sent a permission request, so the runtime's permission policy was not exercised on them. Not run: session resume and reasoning levels on Codex and OpenCode; any other ACP agent. |
-| M5 Interfaces | Registry and CLI tests, MCP tool tests, plugin eval with a no-plugin baseline | **Passed.** Deterministic tests of the registry, factory selection, every command, the parallel limit, the human-only guard, the built binary with a mock agent, and the MCP server (exact tool list; no tool answers a gate). Plugin eval (`claude plugin eval`, Claude Code 2.1.351, Haiku, 5 cases, 3 runs per arm, report not published): **with the plugin 1.00 on 4 cases and 0.94 on `open-gate`; without it 0.00 to 0.43; mean difference +0.77**; cost 0.09 USD. In one of the three `open-gate` runs an LLM-graded criterion failed on a 2 to 1 judge vote; the code-checked graders passed in every run. The eval's mocks need the server's tool list (`plugin/evals/mocks/ofs/_tools.json`): without it, the two cases that call `get_task` aborted in 3 of 3 runs each, because the model could not see the tool's arguments. Run by hand through the built CLI on Sonnet: the README quickstart end to end (clean exit, runtime commit, the refusals inside an agent shell and without a terminal), and a task started through the MCP server that started its own runtime process, stopped at the gate, and exited. In those hands-on runs the gates were answered by the test operator (an agent standing in for the person, with the agent markers removed), once with the non-interactive override and once under a pseudo-terminal (recorded as `interactive: true`); no person typed them. |
+| M5 Interfaces | Registry and CLI tests, MCP tool tests, plugin eval with a no-plugin baseline | **Passed.** Deterministic tests, the plugin eval and hands-on runs; see the list below. Plugin eval: **with the plugin 1.00 on 4 cases and 0.94 on `open-gate`; without it 0.00 to 0.43; mean difference +0.77**. No person typed a gate answer. |
 | M6 Measure | A benchmark comparing two configurations; scorers marked unvalidated | **Passed.** Deterministic tests of scorers, agreement, benchmarks and the report; the fixture script reproduces its pinned commit SHAs. Real runs: `test/real/bench.test.ts` compared Haiku and Sonnet on one fixture task (both passed the code checks); `ofs bench` through the built CLI on one task (Haiku: pass, 12.8 s, 0.045 USD; judge verdict 0.023 USD, reported separately and unvalidated). The scorers have no human-label agreement record yet, so every score is `unvalidated`. |
-| M7 Proof | Deterministic tests of every proof type, plan approval, the deny list, tamper and mutation checks, crash-resume, the sheet; one real-model run (`test/proof`, `test/real/proof.test.ts`) | **Passed.** Deterministic tests with the fake agent and throwaway git repositories: each proof type passing and failing, a criterion with no proof (blocked, or carried as unproven when allowed), evidence supplied by the agent ignored and recorded as ignored, a test that already passes on the base commit rejected, changed test files flagged, the mutation check, a crash after each step resuming to evidence on the final commit, and a snapshot of the sheet. Real runs, Claude Haiku: `test/real/proof.test.ts` (the planner wrote a red/green `test` proof and a `command` proof, the task waited at the plan gate, the runtime proved both in clean checkouts; 2 turns, 0 re-asks, 0.068 USD on the final code). By hand through the built CLI on Sonnet with `examples/proof-factory`: plan gate with both commands shown, approval, 2 of 2 criteria proven, `ofs evidence` wrote a 7.8 kB sheet with no script and no link; the sheet was opened in a browser in light and dark mode and reads correctly. After the tag, by hand on Sonnet: a request that asked for a `metric` proof (line count of a file, bound 20) and an `artifact` proof (a changelog checked by a command) next to a red/green test: the planner wrote all three validly and the runtime proved 4 of 4 criteria (0.408 USD). Not run: screenshot and video proofs with a real model or a real browser script (deterministic tests only); the mutation check on a real model. In the hands-on runs the plan gate was answered by the test operator (see M5), not by a person. |
-| M8 Review policy | Role resolution and risk tiers on Anthropic-only, OpenAI-only and mixed machine configs; review stages end to end with the fake agent; reviewer catch-rate benchmark (`test/review`, `test/real/review.test.ts`) | **Passed.** Deterministic tests of roles, reviewer selection on the three machine configs (fallback order, ties, family override, escalation with and without a model), risk tiers (rules, declared, model raise applied and lower ignored, low skip), unmapped roles at validate, register, doctor and run, a review prompt holding only criteria, diff and evidence (also on a re-ask and after a crash), a new session on every visit, the benchmark's scoring, and one task with both a proof plan and a review stage (the reviewer gets the approved criteria and the runtime's evidence; the sheet names the reviewer and the independence level). Real runs on the Anthropic-only config: `ofs bench reviewers --config haiku` through the built CLI, all 7 cases: **Haiku caught 5 of 5 planted bugs, 0 false alarms on 2 clean changes, 185.5 s, 0.298 USD.** `test/real/review.test.ts` (3 planted, 1 clean): Haiku 3 of 3, 0 of 1, 82.8 s, 0.147 USD; Sonnet 3 of 3, 0 of 1, 68.1 s, 0.449 USD. Both models caught everything, so this suite does not separate them; it is a smoke test of the measurement, not a ranking. By hand through the built CLI: `examples/review-factory` with a mixed mapping (author Sonnet on `claude-code`, reviewer `gpt-5.6-luna` on `codex`: `different-family`, approved, shown in the log); a scratch factory with a proof plan and a review stage at declared risk `high`, author Sonnet, reviewer role Haiku with escalation Opus and a Codex candidate without one (2 of 2 criteria proven; Opus reviewed, `different-model`, "escalated" in the log and on the sheet); an unmapped role refused at `ofs register` with the config key to add. After the tag, by hand through the built CLI: **a review that requests changes and loops back** (author Haiku, reviewer Sonnet; the defect was planted on purpose: the scratch factory's implementer file told it to leave out the whitespace trimming the request asks for on its first turn). Visit 1: the reviewer, shown only the request, the diff and the checks, flagged the missing trim at the right line; the task went back, the implementer fixed it. Visit 2: a new reviewer session found a second, unplanted problem (non-string input); back again. Visit 3: approved. 3 review visits, each in a new session, 0.558 USD. **The catch-rate benchmark with a Codex reviewer** (`gpt-5.6-luna`, all 7 cases): 5 of 5 planted bugs caught; of the 2 clean changes one was approved and one review ended with no result block after the one retry, which the suite counts as an error and as a false alarm (1 of 2); 78 s; cost not reported by the adapter. **A task with author and reviewer both on Codex** (`examples/review-factory`, roles `worker` and `reviewer` mapped to `codex` / `gpt-5.6-luna`): completed, `same-model-new-session`, approved. It was not a run without Claude: the example's foreman declares no role, so its one edge decision ran on the factory default (Claude Sonnet, 0.062 USD). A machine with no Claude sign-in needs the foreman mapped too. Since 0.2.1 the example's foreman declares a role, and `ofs validate` warns (`roles/partial`) when some workers of a factory have a role and others do not; the run was not repeated with it. Not run: the catch-rate benchmark on OpenCode reviewers, or on Sonnet for the two remaining cases; a high-risk review on a machine with no escalation model, on the final code; a whole task with no Claude model at all. |
-| M6b Control room | The fixture home; unit tests of every number; HTTP tests of the server; tests in a real browser; the maintainer's own use on real tasks; a walk by a first-time user (`test/ui`, `test/numbers`, `test/browser`, [`dogfood.md`](dogfood.md)) | **Passed, with limits.** 190 deterministic tests of the numbers and the server (each number against an expected value on the fixture; GET only, loopback only, the Host check, the security headers, no import of the human channel or of anything that runs a task, no HTML sink in the page's code, the stores opened read-only). 59 browser tests, on the installed Chrome locally and on Playwright's Chromium in CI: the views in light and dark, an accessibility scan (axe, no serious or critical finding on any view), the live feed, a gate's answer command copied by keyboard. **Real use:** twelve tasks on this repository through its own factory, watched in the control room; eleven completed, one failed at the visit limit and was merged by hand; 295.92 USD reported, and more spent that no number holds (a turn cut at the turn limit reports no cost). **First-time walk** (an agent given only the README and the page's address, on the fixture home): 8 of 8 questions answered from the page; four were hard, and its findings were then fixed and not walked again. Limits: every gate in the record was answered by the foreman agent on the owner's instruction, none by a person; the owner did not use the page during the record. |
-| M6c Improve | Deterministic tests of signals, patterns, the loosening check and the proposal run with the fake agent; the report on a real log; one real proposal (`test/improve`, [`dogfood.md`](dogfood.md)) | **Passed mechanically; the one real proposal was weak.** 85 deterministic tests: each signal kind, grouping and thresholds, roll-ups, a proposal that loosens a control refused (each control, deny by default), a change outside the factory files refused, records, list and dismiss, the human-only guard. **Real:** `ofs improve --report` on the log of the dogfood tasks found the two patterns a person had already seen (work sent back from review; permission denials at `implement`), after three faults in its first version were fixed. `ofs improve` ran once, by the test operator, on a copy of that home (Claude Sonnet, one turn, 0.28 USD): it kept to the factory files and passed the control check, and what it wrote overstates what the log shows. The branch is left unmerged. Not run: a benchmark of a proposal (the factory has no suite), a proposal merged and its effect measured, `ofs improve` typed by a person. |
 
-## Not run
+**M5 in detail.**
+
+- Deterministic tests of the registry, factory selection, every command, the parallel limit, the
+  human-only guard, the built binary with a mock agent, and the MCP server (exact tool list; no
+  tool answers a gate).
+- Plugin eval: `claude plugin eval`, Claude Code 2.1.351, Haiku, 5 cases, 3 runs per arm, report
+  not published. With the plugin 1.00 on 4 cases and 0.94 on `open-gate`; without it 0.00 to
+  0.43; mean difference +0.77; cost 0.09 USD. In one of the three `open-gate` runs an LLM-graded
+  criterion failed on a 2 to 1 judge vote; the code-checked graders passed in every run.
+- The eval's mocks need the server's tool list (`plugin/evals/mocks/ofs/_tools.json`): without
+  it, the two cases that call `get_task` aborted in 3 of 3 runs each, because the model could not
+  see the tool's arguments.
+- Run by hand through the built CLI on Sonnet: the README quickstart end to end (clean exit,
+  runtime commit, the refusals inside an agent shell and without a terminal), and a task started
+  through the MCP server that started its own runtime process, stopped at the gate, and exited.
+- In those hands-on runs the gates were answered by the test operator (an agent standing in for
+  the person, with the agent markers removed), once with the non-interactive override and once
+  under a pseudo-terminal (recorded as `interactive: true`); no person typed them.
+
+**Not run for 0.1.0.**
 
 - `npm link` (it changes the machine's global packages). Verified instead: a fresh clone with
   `npm install`, and `npx github:djfrsn/ofs-runtime`, both with a scratch npm cache.
 - Installing the plugin from the marketplace (`claude plugin marketplace add`, `claude plugin
-  install`). Only `claude plugin validate` ran, on the plugin and on the marketplace manifest.
+  install`). Only `claude plugin validate` ran, on the plugin and on the marketplace manifest. At
+  v0.2.1 the plugin and the marketplace manifest still pass `claude plugin validate`.
+- The real-model runs of M4 to M6 on 0.2.0 code: the Codex and OpenCode runs, the plugin eval and
+  the benchmarks in the rows above are from v0.1.0 and were not repeated.
+
+## v0.2.0: M7 Proof and M8 Review policy
+
+| Milestone | Eval | Result |
+| --- | --- | --- |
+| M7 Proof | Deterministic tests of every proof type, plan approval, the deny list, tamper and mutation checks, crash-resume, the sheet; one real-model run (`test/proof`, `test/real/proof.test.ts`) | **Passed.** Every proof type passing and failing in deterministic tests. Real: a red/green `test` proof and a `command` proof proven on Haiku; 2 of 2 criteria proven on Sonnet; after the tag, `metric` and `artifact` proofs written and proven (4 of 4 criteria). Screenshot and video proofs: deterministic tests only. |
+| M8 Review policy | Role resolution and risk tiers on Anthropic-only, OpenAI-only and mixed machine configs; review stages end to end with the fake agent; reviewer catch-rate benchmark (`test/review`, `test/real/review.test.ts`) | **Passed.** `ofs bench reviewers` on Haiku: **5 of 5 planted bugs caught, 0 false alarms on 2 clean changes, 185.5 s, 0.298 USD.** After the tag: a real review that requested changes and looped back, and a Codex reviewer. No task has yet run with no Claude model at all. |
+
+The runs marked "after the tag" were made after `v0.2.0` was tagged and recorded in commit
+`e062bfa`; no file under `src/` had changed since the tag when they were recorded.
+
+**M7 in detail.**
+
+- Deterministic tests with the fake agent and throwaway git repositories: each proof type passing
+  and failing, a criterion with no proof (blocked, or carried as unproven when allowed), evidence
+  supplied by the agent ignored and recorded as ignored, a test that already passes on the base
+  commit rejected, changed test files flagged, the mutation check, a crash after each step
+  resuming to evidence on the final commit, and a snapshot of the sheet.
+- Real, Claude Haiku, `test/real/proof.test.ts`: the planner wrote a red/green `test` proof and a
+  `command` proof, the task waited at the plan gate, the runtime proved both in clean checkouts;
+  2 turns, 0 re-asks, 0.068 USD on the final code.
+- By hand through the built CLI on Sonnet with `examples/proof-factory`: plan gate with both
+  commands shown, approval, 2 of 2 criteria proven, `ofs evidence` wrote a 7.8 kB sheet with no
+  script and no link; the sheet was opened in a browser in light and dark mode and reads
+  correctly.
+- After the tag, by hand on Sonnet: a request that asked for a `metric` proof (line count of a
+  file, bound 20) and an `artifact` proof (a changelog checked by a command) next to a red/green
+  test: the planner wrote all three validly and the runtime proved 4 of 4 criteria (0.408 USD).
+- In the hands-on runs the plan gate was answered by the test operator (see M5), not by a person.
+
+**M8 in detail.**
+
+- Deterministic tests of roles, reviewer selection on the three machine configs (fallback order,
+  ties, family override, escalation with and without a model), risk tiers (rules, declared, model
+  raise applied and lower ignored, low skip), unmapped roles at validate, register, doctor and
+  run, a review prompt holding only criteria, diff and evidence (also on a re-ask and after a
+  crash), a new session on every visit, the benchmark's scoring, and one task with both a proof
+  plan and a review stage (the reviewer gets the approved criteria and the runtime's evidence;
+  the sheet names the reviewer and the independence level).
+- Real, Anthropic-only config: `ofs bench reviewers --config haiku` through the built CLI, all 7
+  cases: Haiku caught 5 of 5 planted bugs, 0 false alarms on 2 clean changes, 185.5 s, 0.298 USD.
+- Real, `test/real/review.test.ts` (3 planted, 1 clean): Haiku 3 of 3, 0 of 1, 82.8 s, 0.147 USD;
+  Sonnet 3 of 3, 0 of 1, 68.1 s, 0.449 USD. Both models caught everything, so this suite does not
+  separate them; it is a smoke test of the measurement, not a ranking.
+- By hand through the built CLI: `examples/review-factory` with a mixed mapping (author Sonnet on
+  `claude-code`, reviewer `gpt-5.6-luna` on `codex`: `different-family`, approved, shown in the
+  log); a scratch factory with a proof plan and a review stage at declared risk `high`, author
+  Sonnet, reviewer role Haiku with escalation Opus and a Codex candidate without one (2 of 2
+  criteria proven; Opus reviewed, `different-model`, "escalated" in the log and on the sheet); an
+  unmapped role refused at `ofs register` with the config key to add.
+- After the tag, by hand through the built CLI: **a review that requests changes and loops back**
+  (author Haiku, reviewer Sonnet; the defect was planted on purpose: the scratch factory's
+  implementer file told it to leave out the whitespace trimming the request asks for on its first
+  turn). Visit 1: the reviewer, shown only the request, the diff and the checks, flagged the
+  missing trim at the right line; the task went back, the implementer fixed it. Visit 2: a new
+  reviewer session found a second, unplanted problem (non-string input); back again. Visit 3:
+  approved. 3 review visits, each in a new session, 0.558 USD.
+- After the tag: **the catch-rate benchmark with a Codex reviewer** (`gpt-5.6-luna`, all 7
+  cases): 5 of 5 planted bugs caught; of the 2 clean changes one was approved and one review
+  ended with no result block after the one retry, which the suite counts as an error and as a
+  false alarm (1 of 2); 78 s; cost not reported by the adapter.
+- After the tag: **a task with author and reviewer both on Codex** (`examples/review-factory`,
+  roles `worker` and `reviewer` mapped to `codex` / `gpt-5.6-luna`): completed,
+  `same-model-new-session`, approved. It was not a run without Claude: the example's foreman
+  declared no role, so its one edge decision ran on the factory default (Claude Sonnet,
+  0.062 USD). A machine with no Claude sign-in needs the foreman mapped too. In 0.2.1 the
+  example's foreman declares a role, and `ofs validate` warns (`roles/partial`) when some workers
+  of a factory have a role and others do not; the run was not repeated with it.
+
+**Also in the 0.2.0 range.** A benchmark of five agent and model configurations on three fixture
+tasks, [`benchmarks.md`](benchmarks.md) (commit `8d0f3cf`). It ran on the v0.1.0 runtime plus the
+suite file: four configurations passed 3 of 3; `gpt-6.1-sol` through Codex did not run. Three tiny
+tasks, one trial each: not a ranking.
+
+**Not run for 0.2.0.**
+
+- Screenshot and video proofs with a real model or a real browser script (deterministic tests
+  only); the mutation check on a real model.
+- The catch-rate benchmark on OpenCode reviewers, or on Sonnet for the two remaining cases.
+- A high-risk review on a machine with no escalation model, on the final code.
+- A whole task with no Claude model at all.
+- Real-model runs of the 0.2.0 features beyond those listed above.
+
+## v0.2.1: the control room, the improvement loop, the dogfood record
+
+| Milestone | Eval | Result |
+| --- | --- | --- |
+| M6b Control room | The fixture home; unit tests of every number; HTTP tests of the server; tests in a real browser; the maintainer's own use on real tasks; a walk by a first-time user (`test/ui`, `test/numbers`, `test/browser`, [`dogfood.md`](dogfood.md)) | **Passed, with limits.** 190 deterministic tests and 59 browser tests. Real use on twelve tasks; a first-time walk answered 8 of 8 questions. Every gate in the record was answered by the foreman agent, none by a person. |
+| M6c Improve | Deterministic tests of signals, patterns, the loosening check and the proposal run with the fake agent; the report on a real log; one real proposal (`test/improve`, [`dogfood.md`](dogfood.md)) | **Passed mechanically; the one real proposal was weak.** 85 deterministic tests. The report found the two patterns a person had already seen, after three faults were fixed. One proposal (0.28 USD) kept to the rules and overstates what the log shows; it is not merged. |
+
+**M6b in detail.**
+
+- 190 deterministic tests of the numbers and the server: each number against an expected value on
+  the fixture; GET only, loopback only, the Host check, the security headers, no import of the
+  human channel or of anything that runs a task, no HTML sink in the page's code, the stores
+  opened read-only.
+- 59 browser tests, on the installed Chrome locally and on Playwright's Chromium in CI: the views
+  in light and dark, an accessibility scan (axe, no serious or critical finding on any view), the
+  live feed, a gate's answer command copied by keyboard.
+- Real use: twelve tasks on this repository through its own factory, watched in the control room;
+  eleven completed, one failed at the visit limit and was merged by hand; 295.92 USD reported,
+  and more spent that no number holds (a turn cut at the turn limit reports no cost).
+- First-time walk (an agent given only the README and the page's address, on the fixture home):
+  8 of 8 questions answered from the page; four were hard, and its findings were then fixed and
+  not walked again.
+- Limits: every gate in the record was answered by the foreman agent on the owner's instruction,
+  none by a person; the owner did not use the page during the record.
+
+**M6c in detail.**
+
+- 85 deterministic tests: each signal kind, grouping and thresholds, roll-ups, a proposal that
+  loosens a control refused (each control, deny by default), a change outside the factory files
+  refused, records, list and dismiss, the human-only guard.
+- Real: `ofs improve --report` on the log of the dogfood tasks found the two patterns a person
+  had already seen (work sent back from review; permission denials at `implement`), after three
+  faults in its first version were fixed.
+- Real: `ofs improve` ran once, by the test operator, on a copy of that home (Claude Sonnet, one
+  turn, 0.28 USD): it kept to the factory files and passed the control check, and what it wrote
+  overstates what the log shows. The branch is left unmerged.
+
+**Smaller changes in 0.2.1**, each a commit in `v0.2.0..v0.2.1`:
+
+- `ofs models <adapter>`: the models an agent offers, from a session with no prompt (`59ce998`).
+- The `roles/partial` warning, and a role for the review example's foreman (`00b01b5`).
+- `turn.started`: a turn in progress is in the log and on the timeline (`e6ebdc2`).
+- A benchmark trial that ran no work because of a provider error is "not run", not a failure
+  (`8935ec8`).
+- Hermetic tests: every test file gets a throwaway home and fails if it uses `~/.ofs`
+  (`e062bfa`), and runs with the agent markers removed, so the suite passes the same inside and
+  outside an agent session (`5252b7f`). The browser tests find Playwright's browsers when the home
+  is replaced (`55d93fb`).
+- The repository's own factory, `factory/` (`2696f05`), and two changes to its review prompt
+  (`9446a82`, `1fedaf6`).
+- Documents: the escalation rule at high risk (`6a50c83`); a copied reviewer suite needs its
+  fixture generator (`719af70`).
+
+**Not run for 0.2.1.**
+
+- A person answering any gate of the dogfood record: all seven were answered by an agent on the
+  owner's instruction.
+- The control room on Linux or Windows outside CI, in Firefox or Safari, or on a home with more
+  than one registered factory holding real tasks (the fixture home has two).
+- The first-time walk after its findings were fixed.
+- A benchmark of the improvement proposal (the factory has no suite), a proposal merged and its
+  effect measured, `ofs improve` typed by a person.
+
+## Not run in any version
+
 - A run with `CLAUDE_CODE_OAUTH_TOKEN`. Every real run used the machine's existing Claude Code
   sign-in. That the token stays in the agent's environment while `ANTHROPIC_API_KEY` is removed
   is covered by a deterministic test only.
 - Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux.
-- The real-model runs of M4 to M6 on 0.2.0 code: the Codex and OpenCode runs, the plugin eval and
-  the benchmarks in those rows are from v0.1.0 and were not repeated. At v0.2.1 the plugin and
-  the marketplace manifest pass `claude plugin validate`.
 - A person answering a gate by hand in a terminal (see M5). This includes the proof plan gate and
-  all seven gates of the dogfood record, which an agent answered on the owner's instruction.
-- The control room on Linux or Windows outside CI, in Firefox or Safari, or on a home with more
-  than one registered factory holding real tasks (the fixture home has two).
-- The first-time walk after its findings were fixed.
-- Real-model runs of the 0.2.0 features beyond those listed in the M7 and M8 rows.
+  all seven gates of the dogfood record.
 
 ## Not done
 
-See "Known limits" in the [README](../README.md). In short: local execution only; no network
-policy, hooks or secret injection (factories that declare them are rejected); automations are
-validated but never fired; no pull requests; Windows untested.
+See "Known limits" in the [README](../README.md), and [`roadmap.md`](roadmap.md) for everything
+known to be missing, weak or unverified, with a proposed order. In short: local execution only; no
+network policy, hooks or secret injection (factories that declare them are rejected); automations
+are validated but never fired; no pull requests; Windows untested.

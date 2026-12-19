@@ -17,8 +17,9 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   no agent tool that answers a gate.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
   applies to every agent; `git push`, `gh pr merge` and `sudo` are denied by default.
-- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. Your checkout
-  is never touched.
+- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. The files and
+  the branch you have checked out are not changed; your repository's `.git` gains the task branch
+  and a worktree entry.
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
   append-only log (`ofs log <task>`). A run that crashes resumes from its last committed step.
 
@@ -153,8 +154,8 @@ A worker's `harness.type` (or the machine's default) selects the adapter.
 
 | `harness.type` | Program | Tested with | Result |
 | --- | --- | --- | --- |
-| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate with a human answer, a benchmark. Permission requests go through the runtime's policy. |
-| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, human answer, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised. Session resume and reasoning levels: not tested. |
+| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
+| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised. Session resume and reasoning levels: not tested. |
 | `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
 | anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
 
@@ -215,6 +216,7 @@ stages:
     gates:
       ship:
         prompt: The tests pass. Ship the change?
+        outputs: "'approve' or 'reject'."
         x-ofs:
           answers: [approve, reject]
     to: end
@@ -397,6 +399,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
+| [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
 
 ## Development
 
