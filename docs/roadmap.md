@@ -154,6 +154,15 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   [`dogfood.md`](dogfood.md) "Open".
 - **U6. CI is invisible.** `main` was red for 93 minutes and nobody saw it; neither the factory
   nor the control room knows about CI. Server and page. Source: [`dogfood.md`](dogfood.md).
+- **U7. A task's spec is plain text, and a design is a pull request.** The request is stored as
+  text in `task.created` and shown as text. A longer spec or a design has no place in a task, so
+  one was written as a document in a draft pull request, which is hard to read away from a desk.
+  Wanted: a stage can attach documents to its task (a spec, a design, a mock-up) as
+  self-contained HTML; they are stored as the task's blobs, listed on the task page and shown
+  there, and given to later stages as text. Such a page is written by an agent, so it is shown the
+  way the evidence sheet is ([`ui.md`](ui.md)): from its own address, under its own policy, in a
+  frame that cannot reach the page. That matters more once the page can write (0.2.8). It does not
+  reach an owner on another device (U1). Server and page. Source: the owner.
 
 ### Factory work
 
@@ -802,7 +811,7 @@ differences:
    - Eval: for D2 and D3, tests that fail today; for D1 and C4, set by the design.
    - Size: medium to large. Depends on: the owner's decisions; slice 4 for C4.
 7. **The control room on the rebuilt page.**
-   - Changes: U2 to U6, and the runs of V4 with them.
+   - Changes: U2 to U7, and the runs of V4 with them.
    - Why here: these items belong to the rebuilt page, which is in flight.
    - Eval: browser tests for each item on the fixture home; the first-time walk again, on the new
      page.
