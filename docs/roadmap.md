@@ -1,0 +1,520 @@
+# Roadmap
+
+This is a proposal; the owner decides. The owner has decided the order of versions: the work of
+[issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
+(0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
+slices below is a proposal.
+
+Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol, not a line,
+because the source was reformatted after that tag (see "In flight").
+[`status.md`](status.md) says what each version holds and what was run for it.
+
+## What remains
+
+One list of everything known to be missing, weak or unverified. Each item says where it comes
+from. "Code" means the gap was confirmed by reading the code at `v0.2.1`, at the location given;
+the other items are taken from the document named.
+Control-room items say whether they concern the **server** (routes, numbers; kept) or the **page**
+(to be rebuilt, see "In flight").
+
+### Enforcement: where the code does less than the documents say
+
+- **E1. Proofs, the review diff and the risk tier trust a base commit kept in a writable file.**
+  They take it from `.ofs-workspace.json` in the task folder, one level above the agent's worktree
+  (`src/registry/worktrees.ts`, `readManifest`; used by `taskRepos` in `src/proof/hooks.ts` and by
+  `src/review/diff.ts`). A missing or unreadable file is read as "no repositories", and the base is
+  then taken again from the branch or the current tip. `stage.started` logs a `baseCommit`
+  (`src/exec/events.ts`), but it is taken from the same file, so only a value logged before the
+  agent's first turn can be trusted. Source: code.
+- **E2. A check declared on a stage that holds nested stages is silently skipped.** Only a leaf
+  stage reaches the checks step (`src/exec/executor.ts`, `stepChecks`, which calls `leaf`); when a
+  scope ends, its wrapper stage ends with no checks (`scope.left`). No rule under `src/load`
+  reports such a check; the only rule on `x-ofs.checks` is about duplicate names
+  (`src/load/xofs.ts`). Source: code.
+- **E3. The runtime's own commands inherit its whole environment.** Check and `openIf` commands
+  run in the agent's worktree with `{ ...process.env, ... }` (`src/exec/executor.ts`,
+  `commandEnv`). Their output goes to the log, to a blob and into the agent's next prompt, so a
+  check that prints a credential puts it there. Proof commands drop four credential names only, a
+  deny list (`src/proof/collect.ts`, `MODEL_CREDENTIALS`; decision 70). Source: code.
+- **E4. The rule that keeps agents from answering gates matches plain spellings only.** It is a
+  regular expression over the command text (`src/harness/permissions.ts`, in a default policy
+  that allows any command not denied), and its tests try three plain spellings and one tool name
+  (`test/harness/permissions.test.ts`). Quoting, a variable or a script is not matched. No rule
+  covers `ofs cancel`, `ofs retry` or `ofs improve`, or commands that name `$OFS_HOME`, the state
+  store or the machine config; the policy also allowed `env -u OFS_AGENT_SESSION npm run check`.
+  Without a terminal, a process that sets `OFS_HUMAN_NON_INTERACTIVE=1` and removes the agent
+  markers is accepted (`src/cli/shared.ts`); the dogfood record did exactly that, on the owner's
+  instruction. The README says the guard is not a security boundary. Sources: code; README "Known
+  limits"; [`dogfood.md`](dogfood.md) "Open".
+- **E5. A task leaves a gate on the strength of a table row.** A task waiting at a gate continues
+  when the `gates` row says `answered` (`src/exec/executor.ts`, `stepWait`; `src/exec/store.ts`);
+  no `gate.answered` event is required. `rebuildTaskState` (`src/exec/rebuild.ts`) can rebuild a
+  task from its events, but no command uses it. Source: code.
+- **E6. A task can be steered past its controls.** The repository's own `ship` gate decides with
+  `origin/HEAD` read in the agent's worktree (`factory/factory.yaml`, the `openIf` of `ship`),
+  which the agent can change. The MCP tool `start_task` takes a `stage` and starts the task there,
+  after the checks and the review if it names a later stage (`src/mcp/tools.ts`; `entryStage` in
+  `src/exec/executor.ts`). Source: code.
+- **E7. A task's rules can change while it runs.** A runtime process builds a factory from its
+  files once and keeps it until the factory has no task in flight (`src/runtime/runtime.ts`,
+  `prepare` and `release`; `src/runtime/start.ts`); every new process (a resume after a gate, a
+  crash) reads the files again. `task.created` holds no digest of the factory. An agent that edits
+  `factory.yaml` changes the rules for the rest of its own task. Source: code.
+- **E8. Smaller.** The tamper flag covers `test` proofs only and does not fail the stage
+  (decision 48; the README says "flagged", which is true). A reviewer runs in the author's worktree
+  (`src/exec/executor.ts`, the turn's `cwd`); whether it can read the author's own agent transcript
+  files was not checked. The risk tests do not cover a model tier below a declared tier
+  (`test/review/risk.test.ts`): the code was not seen to be wrong there, only untested. A malformed
+  `%` in a blob address gives 500 (`src/ui/server/api/blobs.ts`, `decodeURIComponent`). Source:
+  code.
+- **E9. Permissions depend on the agent asking.** Codex and OpenCode sent no permission request in
+  any run, so only their own sandbox limited them. Sources: README "Known limits"; status M4b.
+- **E10. The agent's CLI saves a large tool output outside the task workspace, and the policy then
+  denies the agent's own read of it.** Allowing it widens a permission, which is the owner's
+  decision. Source: [`dogfood.md`](dogfood.md) "Open".
+
+### Cost accounting
+
+- **C1. A turn cut at the turn limit is in no number.** It reports no cost and no tokens, and the
+  "not reported" count leaves it out, because that count is of turns that returned. In the dogfood
+  record six such turns, about three hours of the implementer's work, are missing from 295.92 USD.
+  Every cost sum is a lower bound and does not say so. Source: [`dogfood.md`](dogfood.md) "Open".
+- **C2. The turn limit is one number for every stage**: 30 minutes, in the driver
+  (`src/harness/driver.ts`, `turnTimeoutMs`), with no factory or machine setting. Source:
+  [`dogfood.md`](dogfood.md) "Open"; code.
+- **C3. Codex reports no cost.** All 28 review turns of the dogfood record are "not reported".
+  Source: [`dogfood.md`](dogfood.md).
+- **C4. Review rounds are expensive.** An adversarial reviewer finds one to three new things each
+  round, and each round is a full implementer pass. Eased by a prompt change, not solved. Source:
+  [`dogfood.md`](dogfood.md) "Open". Needs a design.
+
+### First use on another machine
+
+- **F1. Sign-in is first tested by a paid turn.** Every real run used the machine's existing Claude
+  Code sign-in, never a setup token or an API key, and `ofs doctor` checks Node, git, the config,
+  the factories and the adapters, not a sign-in (`src/cli/commands/doctor.ts`). On a machine with only
+  an employer credential the path is `stripEnv: false`, which the README words only as "if you do
+  want to bill an API key"; a gateway token (`ANTHROPIC_AUTH_TOKEN`) is removed while
+  `ANTHROPIC_BASE_URL` is kept. `ofs models <adapter>` now opens a session with no prompt
+  (decision 92), which is the mechanism a sign-in check needs, but `doctor` does not use it.
+  Sources: status "Not run"; code.
+- **F2. A checkout mapping is replaced without a word.** `--checkout owner/name=<dir>` on
+  `ofs register` (and `ofs checkout`) overwrites the machine's mapping for that repository, also
+  when another registered factory uses it (`src/registry/registry.ts`, `mapCheckout`). Source:
+  code.
+- **F3. Where the state lives is hard to find.** `OFS_HOME` is not in the README, and neither
+  `ofs doctor` nor any other command prints the folder in use. Source: code; README.
+- **F4. Moving an example onto one's own repository has no guide.** And a benchmark task whose
+  `startingRepoRefs` names a repository the factory does not declare passes validation
+  (`src/measure/suite.ts` checks the form only); the trial then fails at setup if that repository
+  has no checkout (`src/measure/trial-workspace.ts`). Source: code.
+- **F5. `npm link`, the main install path in the README, was never run.** The README also offers
+  `node dist/cli/main.js` and `npx`; the plugin needs `ofs` on `PATH`. Source: status "Not run".
+- **F6. The README and `docs/cli.md` are not checked against the code.** Four statements were
+  found wrong while this list was made and were corrected with it: a gate in the README's factory
+  example had no `outputs`, which the vendored schema requires; "Your checkout is never touched"
+  (its `.git` gains the task branch and a worktree entry); "Everything it writes is under
+  `$OFS_HOME`"; and "a gate with a human answer" for runs whose gate was answered by test code.
+  No test validates the README's examples, so the next such error will also be found by a reader.
+  Source: code and documents.
+- **F7. `permission.decided` records no path** (`src/exec/events.ts`: tool, kind, command), so the
+  log cannot show that a read was inside the workspace; the tool's title sometimes holds it
+  (decision 166). Source: code.
+- **F8. Small.** `ofs bench` exits 1 for an unknown factory (`src/cli/commands/bench.ts`,
+  `withFactory`), where the exit-code table of `docs/cli.md` says 2. [`ui.md`](ui.md) lists none
+  of the server's data routes (only the sheet's). A renamed factory is refused until it is
+  registered again (`src/runtime/runtime.ts`, `build`); whether the old state folder stays behind
+  was not checked. Source: code.
+- **F9. Windows is untested, and no real-model run was made on Linux.** CI runs the deterministic
+  tests on Linux only. Sources: README; status.
+- **F10. Shared components:** withdrawn releases and a lock file are not implemented. Sources:
+  decision 28; README.
+
+### Control room
+
+- **U1. An owner away from the machine can neither see the page nor answer a gate.** The page is
+  loopback-only and read-only by design; answers need a terminal on the machine. In the dogfood
+  record this led to every gate being answered by an agent. Needs a design by the owner. Source:
+  [`dogfood.md`](dogfood.md) "Open".
+- **U2. The map lists the reviewer candidates in tie-break order** and does not say which one a
+  given author gets. Page. Source: [`dogfood.md`](dogfood.md) "Open".
+- **U3. What the page could not show:** several reviews of one task side by side; that a task has
+  finished, to someone not looking (a notification is outside this version). Page. Source:
+  [`dogfood.md`](dogfood.md).
+- **U4. Planned for M6b and not found:** a small map of the path a task took, on the task page
+  (not in `src/ui/web/views/task.ts` or [`ui.md`](ui.md)). Page. Source: the milestone's plan;
+  code.
+- **U5. A browser-test fixture folder stays under `/tmp`** when a run is killed. Tests. Source:
+  [`dogfood.md`](dogfood.md) "Open".
+- **U6. CI is invisible.** `main` was red for 93 minutes and nobody saw it; neither the factory
+  nor the control room knows about CI. Server and page. Source: [`dogfood.md`](dogfood.md).
+
+### Factory work
+
+- **D1. Tasks that run at the same time and touch the same files conflict at merge.** The factory
+  has no notion of it. Needs a design. Source: [`dogfood.md`](dogfood.md) "Open".
+- **D2. A task that fails at the visit limit with good work on its branch** has no path but a
+  person's merge or `ofs retry`. Source: [`dogfood.md`](dogfood.md) "Open".
+- **D3. The foreman's reason for an edge said a gate was approved that never opened.** Wording of
+  a routing reason. Source: [`dogfood.md`](dogfood.md) "Open".
+- **D4. The improvement loop's judgement is weak.** The evidence it gives the agent is a class and
+  a count, and the one real proposal wrote a broader rule than the log supports. This
+  repository's factory has no benchmark suite, so no proposal can be measured. A squash or rebase
+  merge of a proposal is not seen (decision 157). Sources: [`dogfood.md`](dogfood.md);
+  [`improve.md`](improve.md).
+- **D5. Every scorer is unvalidated:** none has an agreement record against a person's labels.
+  Sources: README; status M6.
+
+### Never run
+
+- **V1. A person answering a gate**, in any version: the proof plan gate and all seven gates of the
+  dogfood record included. Only the owner can close this. Source: status.
+- **V2. Agents and runs:** session resume and reasoning levels on Codex and OpenCode; any other ACP
+  agent; a task with no Claude model at all; the catch-rate benchmark on OpenCode reviewers, and on
+  Sonnet for the two remaining cases; a high-risk review on a machine with no escalation model;
+  screenshot and video proofs and the mutation check on a real model; the M4 to M6 real runs on
+  0.2.x code. Source: status.
+- **V3. Installation:** the plugin from the marketplace; `npm link`; a run with
+  `CLAUDE_CODE_OAUTH_TOKEN`. Source: status.
+- **V4. The control room:** in Firefox or Safari; on Linux or Windows outside CI; on a home with
+  several factories holding real tasks; the first-time walk on the fixed page; use of the page by
+  its owner. The plan was to leave two or three tasks waiting at gates for the owner; none was.
+  The twenty fixes of the dogfood record were checked by tests and a look, not each by hand.
+  Sources: status; [`dogfood.md`](dogfood.md).
+- **V5. The improvement loop:** a proposal benchmarked, merged and its effect measured; `ofs
+  improve` typed by a person; a proposal for the second candidate (the review loop). Sources:
+  status; [`dogfood.md`](dogfood.md).
+- **V6. Retry and cancel on real work:** no dogfood task was retried or cancelled. Source:
+  [`dogfood.md`](dogfood.md).
+
+### Not built, by design
+
+Runners or containers, network policy, hooks, secret injection, automations that fire, pull
+requests and push, more than one stage at a time per task. A factory that declares the first four
+is rejected. Source: README "Known limits". Automations and pull requests are part of the 0.2.x
+work below; the rest is under "Not planned".
+
+## In flight
+
+Since `v0.2.1`, `main` holds a strict quality gate
+([pull request 2](https://github.com/djfrsn/ofs-runtime/pull/2), merged; see
+[`quality.md`](quality.md)). Biome formats the whole repository, existing lint and compiler
+findings are pinned per file and may only fall, and the tests have a coverage floor. It changed
+443 files, 233 of them under `src/`. It is not in a tag yet.
+
+The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
+is to be rebuilt, and announced a cleanup of the runtime. Neither has landed: the page that
+`ofs ui` serves is still the one of `v0.2.1`.
+
+What it means for the order of work:
+
+- Every patch below starts from `main` with the gate, and its new code has to meet the gate with
+  nothing pinned for it.
+- A cleanup of the runtime and the first 0.2.x patches would touch the same files of `src/exec`.
+  They should not run at the same time; which goes first is the owner's choice.
+- Control-room items marked **page** above belong to the rebuilt page, not to the current one.
+  Items marked **server** do not depend on it.
+- Rows 200 to 207 of [`decisions.md`](decisions.md) are taken by the gate.
+
+## Proposed 0.2.x: commands the factory declares and the runtime runs
+
+[Issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) asks for a factory that runs a team's
+delivery from a ticket to a pull request, with every touch of an outside system done by a command
+the factory declares and the runtime runs. Its eight parts, in short:
+
+1. **Poll triggers:** a command on a schedule lists items; each new item starts one task.
+2. **Wait stages:** a command run on an interval until it succeeds, with a timeout.
+3. **Command stages:** a stage whose work is a command, with its own shell, folder and timeout, an
+   outputs file that becomes the stage's outputs, a map from exit codes to success, failure or
+   "retry later", and `finally` stages that run however the task ends.
+4. **Pull request delivery by the runtime:** push the task branch and open the pull request with
+   `gh`, stacked on another branch if the plan says so, update and force-push with lease.
+5. **Answering gates in the control room**, unlocked by a PIN.
+6. **A pull request review loop**, with edges decided by a stage's output instead of by a model.
+7. **A validation level chosen by the plan** (local only, or a test environment too), routed on.
+8. **Run to a checkpoint:** each approval says how far the task runs before it stops again; gates
+   marked pre-approvable are answered by that approval.
+
+### Facts that shape the plan
+
+**The issue's examples are not all valid OFS v0.2.0.** The vendored schemas
+(`schemas/ofs-0.2.0/factory.schema.json`) allow extra keys only as `x-…`:
+
+- An edge's `when` must be a string; `when: { output: …, equals: … }` is invalid. An edge item may
+  carry `x-` keys, so a condition the runtime evaluates can sit in the edge's `x-ofs`, next to a
+  `when` sentence for other tools.
+- A stage that does not use `extends` must have a `worker` and either a `prompt` or nested
+  `stages`. The issue's command-only and wait-only stages have neither, and its `deliver` stage
+  has no `prompt`. A command stage must still name a worker and a prompt, and say in `x-ofs` that
+  the runtime runs a command instead of a turn.
+- A gate must have `prompt` and `outputs`; the issue's `fix_approval` has neither.
+- A `finally` block beside `stages` is invalid. It can be `x-ofs.finally` on the blueprint.
+- The spec has its own automations (`automations/<name>/automation.md`, with a `schedule`
+  provider, `cron_fired` and a cron or `@every` expression), which this runtime validates and
+  never fires. A poll trigger can be such an automation with its command in `x-ofs`, or a new
+  `x-ofs.triggers` list. That is a choice for the owner.
+
+**Existing code to build on, or to keep apart from.** Commands are started with
+`spawn(command, { shell: true })` (`src/exec/commands.ts`), so the shell is `/bin/sh` or
+`cmd.exe` and cannot be chosen per step. The executor already has a phase named `wait`: it is the
+wait for a gate answer (`stepWait`), and a wait stage needs another name. A task can already stop
+after a named stage (`stopAfter` in `src/exec/executor.ts`), which checkpoints can grow from. An
+edge list with one conditional edge is already followed by code with no model call (decision 17);
+every other edge is chosen by the foreman worker.
+
+**Windows.** The issue's examples are PowerShell with `D:\` paths, and this runtime has never run
+on Windows. A command stage with a PowerShell shell that has only been tested on macOS and Linux
+would ship untested where it is meant to be used. So a Windows job for the deterministic tests is
+pulled into the first patch (item F9), before anything else of the issue is built on it.
+
+**Decisions the owner makes before code:**
+
+- **O1. The environment of commands the runtime runs** (checks, `openIf`, proofs, and the new
+  command, wait and trigger steps). The issue asks for the user's environment and sign-ins; item
+  E3 says check output that holds a credential goes to the log and into the agent's next prompt.
+  Two ways out: the user's full environment for declared command steps, whose output is then not
+  given to an agent; or a cleaned environment with a pass-through list in the machine config.
+  Needed before 0.2.2.
+- **O2. The `x-ofs` shape** of each new field, given the schema facts above.
+- **O3. What the runtime may push:** which branch names (the issue wants a template such as
+  `feature/<id>-<slug>`), and that a force push always stops at a gate that cannot be
+  pre-approved. Needed before 0.2.4.
+- **O4. Answering from the page:** the PIN, the lock, the session. A PIN on a loopback-only page
+  lets a person at the machine answer in the browser; it does not reach an owner on another
+  device (item U1 stays open). Needed before 0.2.8.
+- **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
+  the control room never show it as a person's answer to that gate. Needed before 0.2.7.
+
+### The patches
+
+Each patch can be built, tested and tagged on its own. The order: what a task does (commands,
+edges), then how long it can wait, then what it delivers, then the review loop built from those;
+then how tasks start by themselves, once a task can run unattended to a pull request; then how a
+person steers (checkpoints) and, last, where they answer (the page), because that reverses a
+security property of the control room and needs the rebuilt page and the checkpoint answers.
+
+Each patch also names the items of "What remains" it cannot be safe or correct without. Those
+items are pulled into the patch; the rest stays in 0.3.
+
+#### 0.2.2: command stages and edges decided by output
+
+- **Changes.** A leaf stage can say in `x-ofs` that the runtime runs a command instead of an agent
+  turn: shell, folder, command, timeout, exit codes mapped to success or failure, and an outputs
+  file whose JSON becomes the stage's outputs (standard output and error go to the log only). An
+  edge can carry a condition on a stage's output (`equals`, `in`) in its `x-ofs`, which the
+  runtime follows with no model call. Issue parts 3 (without retry and `finally`) and the edge
+  condition of part 6.
+- **Pulled forward.** E3 with decision O1: every new command inherits the environment rule, so it
+  is settled before the first one. E2: a command stage inside a scope would meet the same silent
+  path, so a check or command on a stage with nested stages is rejected at validate. F9: a Windows
+  job for the deterministic tests.
+- **Eval.** Tests that fail today: a check on a stage with nested stages is rejected (today the
+  task completes with no `check.ran`); a check command does not see a variable outside the agreed
+  environment. New tests: outputs come from the file and never from standard output; each exit
+  code mapping; a conditional edge taken with no agent turn in the log. The Windows job runs.
+- **Size.** Large for a patch: a new kind of stage in the executor. The Windows job is of unknown
+  size, because nothing of this runtime has run on Windows yet.
+- **Depends on.** O1; O2. Not at the same time as the runtime cleanup (see "In flight").
+
+#### 0.2.3: waits, retries and `finally`
+
+- **Changes.** A wait stage runs its command on an interval until it succeeds, or fails the task
+  at its timeout. The exit-code map gains "retry later" with an interval and a limit. `finally`
+  steps (in `x-ofs.finally`) run once when the task ends, however it ends; their failure is logged
+  and does not change the result. Issue part 2 and the rest of part 3.
+- **Pulled forward.** E7: a wait can last days, and the factory files must not change under a task
+  in that time; `task.created` records a digest of the resolved factory, and a later step refuses
+  or flags a change.
+- **Eval.** With a fake clock: a wait met on the third poll; a process restarted mid-wait resumes
+  at the recorded due time; a timeout fails the task with the reason; a retry stops at its limit;
+  `finally` runs after completed, failed and cancelled. A test that fails today: a factory file
+  edited during a task is flagged.
+- **Size.** Large for a patch: the runtime needs a timer that survives a restart, which it does
+  not have.
+- **Depends on.** 0.2.2.
+
+#### 0.2.4: delivery by the runtime
+
+- **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
+  request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and
+  `start_task` take a base branch for stacked pull requests. Force push only with lease, only to
+  the task's branch, only after a gate. The agents' policy keeps denying `git push`. The README's
+  "no pull requests" limit is rewritten. Issue part 4.
+- **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
+  commit is read from the log, and a missing or broken manifest is an error. E5: a task continues
+  past a gate only when the log holds its `gate.answered`. E6: `start_task` cannot enter at or
+  after a delivery stage, and the `ship` gate of this repository's factory decides against the
+  base from the log. Part of E4: deny agent commands that name `$OFS_HOME` or its state store.
+- **Eval.** Tests that fail today: a rewritten manifest does not change the base a red/green proof
+  uses; a gate marked answered in the table but not in the log does not let the task continue;
+  `start_task` at a delivery stage is refused. New tests with a fake `gh` and a local bare
+  remote: only the allowed branch is pushed; a moved remote refuses a force push. One real run on
+  a scratch repository that opens a pull request.
+- **Size.** Large for a patch: the first time the runtime writes to a remote.
+- **Depends on.** 0.2.2 (outputs); O3.
+
+#### 0.2.5: the review loop and the validation level
+
+- **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
+  request's review state, a fix plan approved at a gate, edges on `validation` and on the review
+  state, an update push to the same pull request. Little new runtime code if 0.2.2 to 0.2.4 hold.
+- **Pulled forward.** Nothing.
+- **Eval.** The loop end to end with the fake agent and a fake `gh`: changes requested, fixed,
+  pushed, approved; no stage after the plan gate re-decides the validation level. One real run on
+  a scratch repository with a review that requests changes.
+- **Size.** Small to medium.
+- **Depends on.** 0.2.2, 0.2.3, 0.2.4.
+
+#### 0.2.6: poll triggers
+
+- **Changes.** `ofs start` runs each trigger on its schedule; each new item (by its key, once
+  ever) starts a task; every poll and every start is in the log; a failed poll starts nothing. The
+  README's "automations are never fired" changes. The control room lists the triggers (page).
+  Issue part 1.
+- **Pulled forward.** None is required. C1 is recommended: triggers start paid work with no one
+  watching, which is where cost that no number holds goes unseen.
+- **Eval.** With a fake clock: an item seen twice starts one task; a failed poll is logged and
+  retried at the next interval; the parallel limit holds.
+- **Size.** Medium to large for a patch: a scheduler, which can share the timer of 0.2.3.
+- **Depends on.** 0.2.3; O2 (automation or `x-ofs.triggers`).
+
+#### 0.2.7: run to a checkpoint
+
+- **Changes.** The factory names checkpoints; each approval says how far the task runs (next
+  stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
+  approval and recorded as such; `iterate` at a checkpoint goes back to its stage with a note.
+  `ofs answer … --to <checkpoint>`; `get_task` shows the target. Issue part 8.
+- **Pulled forward.** E5, if 0.2.4 did not already: one approval now answers several gates. The
+  rest of E4: a rule for `ofs cancel` and `ofs retry`, and tests of the disguised forms.
+- **Eval.** A gate without the flag always stops the task; a failed check still stops or loops; a
+  route that skips a checkpoint stops at the next one; a pre-approved answer is never shown as a
+  person's.
+- **Size.** Large for a patch: it changes what a gate answer means.
+- **Depends on.** 0.2.4; O5.
+
+#### 0.2.8: answering gates in the control room
+
+- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.2.7) on the inbox and
+  the task page, behind a PIN set in the terminal and stored as a slow hash; a lock after a period
+  of no activity; answers recorded with `channel: ui`. Issue part 5.
+- **This reverses the control room's read-only structure.** Its tests now assert that the server
+  answers GET only (`test/ui/improve.test.ts`, `test/ui/inbox.test.ts`), that it imports nothing
+  of the human channel (`test/ui/imports.test.ts`), and that it opens stores read-only
+  (`test/ui/readonly.test.ts`); [`ui.md`](ui.md) ("Security model"), the README and decision 82
+  say the same. Those tests and documents are rewritten for the one write path, not left
+  standing beside a new route.
+- **Pulled forward.** E4 for `$OFS_HOME`: the PIN's hash lives there, and an agent that runs as
+  the same user can read it and, for a short PIN, try every value offline, or write the store
+  directly. E5, if not already done.
+- **Eval.** An answer without an unlocked session is refused; wrong PINs are rate-limited; a
+  request from an agent's shell with no session is refused; the answer in the log matches one
+  typed at the terminal except for its channel. The browser tests run on the rebuilt page.
+- **Size.** Medium to large for a patch, and a security change.
+- **Depends on.** The rebuilt page; 0.2.7; O4. It does not close U1.
+
+### Overlaps with "What remains"
+
+- Answering from the page (part 5) and U1: the page serves the person at the machine; an owner on
+  another device still cannot answer. U1 stays in 0.3 as a design question.
+- Delivery (part 4) replaces the README's "no pull requests; `git push` denied". `git push` stays
+  denied to agents; only the runtime pushes.
+- Triggers (part 1) replace "automations are validated but never fired", for schedules only.
+  Webhooks stay unfired.
+- Edges decided by output (part 6) narrow, but do not end, the foreman's choice of edges: an edge
+  with a sentence as its condition is still the foreman's to pick.
+
+## Proposed 0.3: what remains of what was built
+
+0.3 holds what 0.2.x does not pull forward. The order: enforcement first, because that is where
+the documents claim more than the code does; then costs, because every later judgement of the
+runtime (reviews, the improvement loop, a model choice) is made from cost figures that are now a
+lower bound without saying so; then first use on another machine, which is mostly documents and
+small checks plus two real runs; then the work that needs a design by the owner; then runs that
+were never made.
+
+This agrees with putting enforcement, then cost, then first use, then design first, with three
+differences:
+
+- Several enforcement items move into 0.2.x (E1, E2, E3, E5, E6, E7 and part of E4), because the
+  issue's features rest on them. What is left for 0.3 is smaller than the list suggests.
+- E4 and E5 cannot be closed in a tool that runs as the user's own OS user: such a process can
+  always write the state store. The aim there is that tampering is detected and that the documents
+  say exactly what is not stopped, not that tampering becomes impossible.
+- The four wrong statements of F6 were documents only and are already corrected. What is left of
+  F6 is a test that validates the README's examples.
+
+1. **The log is the truth.**
+   - Changes: whatever of E1, E5 and E7 0.2.x did not close; `ofs verify <task>`, which rebuilds a
+     task from its events (`rebuildTaskState`) and compares it with the tables.
+   - Why first: every other guarantee (proofs, reviews, gates, costs) is read from these records.
+   - Eval: one test per kind of tampering (the manifest, the gate table, a factory file) that fails
+     today; `ofs verify` reports each one.
+   - Size: medium. Depends on: 0.2.4 and 0.2.3, which do most of it.
+2. **The runtime's own commands.**
+   - Changes: the rest of E2, E3 and E6; proof commands under the same environment rule as checks.
+   - Why here: it shares the decision O1 with the first patch, and the proof path is what is left.
+   - Eval: a proof command does not see a variable outside the agreed environment (fails today for
+     every name but four).
+   - Size: small. Depends on: O1, 0.2.2.
+3. **The human-only guard, said as it is.**
+   - Changes: the rest of E4; E9 said beside every agent it applies to; the small items of E8 (a
+     risk test for a model tier below a declared one, the 500 on a malformed address, whether a
+     reviewer can read the author's transcript files).
+   - Why here: it closes the enforcement group; the rest of it is tests and documents.
+   - Eval: tests of the disguised spellings (quoting, a variable, a script); a test that fails
+     today for the malformed `%`; the README's limit names each spelling that still gets through.
+   - Size: small to medium. Depends on: nothing.
+4. **Costs that tell the truth.**
+   - Changes: C1, a turn cut at the limit is counted as "cut, no cost reported" in every sum, in
+     the Numbers view and in the record; C2, a turn limit per stage in `x-ofs`; C3, every sum that
+     holds Codex turns says so beside it.
+   - Why here: see above; and the review cost of C4 cannot be judged before the sums are honest.
+   - Eval: a test that fails today, in which a cut turn leaves a cost sum unmarked; a stage with
+     its own limit is cut at that limit.
+   - Size: small to medium; the display is page work. Depends on: the rebuilt page for the display.
+5. **First use on a machine with an employer credential.**
+   - Changes: F1 to F8. A README section for each sign-in case with the exact config; `ofs doctor`
+     checks the sign-in through a session that sends no prompt; a warning when a checkout mapping
+     another factory uses is replaced; the home printed; a test that validates the README's examples (F6); the
+     exit code and the route list; the path in `permission.decided`.
+   - Why here: it is cheap and it is what a second user meets first, but it changes no guarantee.
+   - Eval: tests for F2, F3, F7 and the exit code that fail today; one real run with a setup token
+     and one real run on Linux (V3, F9).
+   - Size: medium. Depends on: nothing; real runs needed.
+6. **Factory work that conflicts or fails late.**
+   - Changes: D1 (parallel tasks on the same files), D2 (a failed task with good work), D3 (the
+     wording of a routing reason), C4 (review cost), E10 (the saved tool output).
+   - Why here: D1 and C4 need a design by the owner, and E10 is the owner's decision on a
+     permission; nothing earlier waits for them.
+   - Eval: for D2 and D3, tests that fail today; for D1 and C4, set by the design.
+   - Size: medium to large. Depends on: the owner's decisions; slice 4 for C4.
+7. **The control room on the rebuilt page.**
+   - Changes: U2 to U6, and the runs of V4 with them.
+   - Why here: these items belong to the rebuilt page, which is in flight.
+   - Eval: browser tests for each item on the fixture home; the first-time walk again, on the new
+     page.
+   - Size: medium. Depends on: the rebuilt page.
+8. **Runs never made.**
+   - Changes: none in the code, except D4's benchmark suite for this repository's factory, so a
+     proposal can be measured. Runs: V2, V3, V5, V6, and validating one scorer (D5).
+   - Why last: each is a real run that costs model credit and changes no code; several are worth
+     more once the slices above have landed.
+   - Eval: the runs themselves, recorded in [`status.md`](status.md). V1 needs the owner at a
+     terminal; nobody else can close it.
+   - Size: medium, mostly model cost. Depends on: slice 5 for V3.
+
+Left open for a design by the owner: U1 (answering from another device, in a way an agent cannot
+use), D1, C4.
+
+## Not planned
+
+- **Runners, containers and remote sandboxes; network policy; hooks; secret injection.** A local
+  tool that runs as the user cannot enforce them; factories that declare them stay rejected, as
+  the spec requires. Source: README "Known limits".
+- **Webhooks and event triggers from a forge or tracker.** They need a listener reachable from
+  outside; the 0.2.x triggers poll instead.
+- **A schedule, replay or budget for `ofs improve`** (decision 150).
+- **Withdrawn releases and a lock file for shared components** (F10). Nothing above needs
+  them; worth doing when a factory relies on released shared components in daily use.
+- **More than one stage at a time per task.** Several tasks already run in parallel; nothing
+  on the list above needs more.
