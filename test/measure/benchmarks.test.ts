@@ -20,9 +20,10 @@ import { useTempHome } from "../exec/helpers.js";
 import {
   addSuite,
   claim,
+  defined,
   FIXTURE_KEY,
   loadBenchFactory,
-  readJson,
+  readReportSummary,
   taskMemory,
   useFixtureRepo,
   worktrees,
@@ -185,10 +186,8 @@ describe("benchmarks on the fixture repository", () => {
 
     // The report files, and the markdown labels the judge as unvalidated.
     expect(files?.json).toBeDefined();
-    expect(readJson<BenchReport>(files?.json as string).summary).toEqual(
-      report.summary,
-    );
-    const md = readFileSync(files?.markdown as string, "utf8");
+    expect(readReportSummary(defined(files).json)).toEqual(report.summary);
+    const md = readFileSync(defined(files).markdown, "utf8");
     expect(md).toContain(
       "| haiku | implementer: claude-haiku-4-5 | 0/3 (0%) | 3/3 (100%) unvalidated |",
     );
@@ -398,7 +397,7 @@ describe("benchmarks on the fixture repository", () => {
         expect(t.work?.turns).toBeGreaterThan(1);
       }
       // The report says so in the table, and the JSON carries the same reason.
-      const md = readFileSync(files?.markdown as string, "utf8");
+      const md = readFileSync(defined(files).markdown, "utf8");
       expect(md).toContain(
         "| haiku | implementer: claude-haiku-4-5 | not run |",
       );
@@ -407,9 +406,9 @@ describe("benchmarks on the fixture repository", () => {
       expect(md).toContain(
         "| haiku | 1 | error, not run (the agent did no work",
       );
-      expect(
-        readJson<BenchReport>(files?.json as string).summary[0]?.notRunReason,
-      ).toBe(haiku?.notRunReason);
+      expect(readReportSummary(defined(files).json)[0]?.notRunReason).toBe(
+        haiku?.notRunReason,
+      );
     });
 
     it("is reported as not run when the adapter only says the turn did not end normally", async () => {
@@ -668,7 +667,7 @@ describe("benchmarks on the fixture repository", () => {
       validated: false,
       notRun: "no judge driver",
     });
-    expect(bench.getTask(broken.taskId as string)?.status).toBe("cancelled");
+    expect(bench.getTask(defined(broken.taskId))?.status).toBe("cancelled");
     expect(worktrees(repo.dir)).toHaveLength(1);
     bench.close();
   });
@@ -732,7 +731,7 @@ describe("benchmarks on the fixture repository", () => {
         "worktree",
         "remove",
         "--force",
-        (worktrees(repo.dir)[1] as string).slice("worktree ".length),
+        defined(worktrees(repo.dir)[1]).slice("worktree ".length),
       ],
       { cwd: repo.dir },
     );
@@ -842,7 +841,7 @@ describe("benchmarks on the fixture repository", () => {
     expect(scripted.judge).toMatchObject({ label: "fail", passed: false });
     const bench = openBenchStore(factory);
     const answered = bench
-      .events(scripted.taskId as string)
+      .events(defined(scripted.taskId))
       .filter((e) => e.type === "gate.answered");
     expect(answered.map((e) => e.payload)).toEqual([
       {
@@ -854,7 +853,7 @@ describe("benchmarks on the fixture repository", () => {
       },
     ]);
     const turned = bench
-      .events(scripted.taskId as string)
+      .events(defined(scripted.taskId))
       .filter((e) => e.type === "turn.completed")
       .map((e) => e.stage ?? "judge");
     expect(turned).toEqual(["plan", "implement", "review", "judge"]);
@@ -881,14 +880,14 @@ describe("benchmarks on the fixture repository", () => {
       runStatus: "completed",
       turns: 1,
     });
-    const task = bench.getTask(only.taskId as string);
+    const task = bench.getTask(defined(only.taskId));
     expect(task?.entryStage).toBe("implement");
     expect(task?.result).toEqual({
       stages: { implement: { summary: "fixed fix-median" } },
       endedAt: "implement",
     });
     expect(
-      bench.events(only.taskId as string).some((e) => e.stage === "review"),
+      bench.events(defined(only.taskId)).some((e) => e.stage === "review"),
     ).toBe(false);
 
     // Still nothing in the factory's own store.

@@ -63,21 +63,6 @@
     "test/mcp/server.test.ts": {
       "type assertion": 27
     },
-    "test/measure/benchmarks.test.ts": {
-      "type assertion": 10
-    },
-    "test/measure/cli.test.ts": {
-      "type assertion": 3
-    },
-    "test/measure/fixture.test.ts": {
-      "type assertion": 7
-    },
-    "test/measure/helpers.ts": {
-      "type assertion": 2
-    },
-    "test/measure/scorers.test.ts": {
-      "type assertion": 13
-    },
     "test/numbers/measure.test.ts": {
       "type assertion": 4
     },
@@ -321,24 +306,13 @@
       "unicorn(no-array-sort)": 6
     },
     "test/measure/benchmarks.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 10,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 3
     },
     "test/measure/cli.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
-    "test/measure/fixture.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 7
-    },
-    "test/measure/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "test/measure/scorers.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 13,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 2
     },

@@ -23,7 +23,7 @@ import {
   writeAgreement,
 } from "../../src/measure/index.js";
 import { useTempHome } from "../exec/helpers.js";
-import { loadBenchFactory } from "./helpers.js";
+import { defined, loadBenchFactory } from "./helpers.js";
 
 const SECRET = "value-that-must-never-reach-a-judge";
 
@@ -155,12 +155,12 @@ describe("scorers", () => {
   it("scores the matching targets, re-asks on an unknown label, bounds the re-asks, and records events", async () => {
     const factory = await scorerFactory();
     const store = Store.open(factory);
-    const [taskId] = await completedTasks(factory, store, 1);
+    const taskId = defined((await completedTasks(factory, store, 1))[0]);
     const judge = new FakeAgent(judgeScript);
     const results = await scoreTask({
       factory,
       store,
-      taskId: taskId as string,
+      taskId,
       driver: judge,
     });
 
@@ -250,7 +250,7 @@ describe("scorers", () => {
     );
     expect(new Set(judge.calls.map((c) => c.sessionKey)).size).toBe(2);
 
-    const events = store.events(taskId as string);
+    const events = store.events(taskId);
     const measure = events.filter((e) => e.type.startsWith("score."));
     expect(measure.map((e) => e.type)).toEqual([
       "score.rejected",
@@ -280,18 +280,18 @@ describe("scorers", () => {
         (e) => e.type === "turn.completed" && e.payload.kind === "judge",
       ),
     ).toHaveLength(4);
-    expect(
-      store.turns(taskId as string).filter((t) => t.kind === "judge"),
-    ).toHaveLength(4);
+    expect(store.turns(taskId).filter((t) => t.kind === "judge")).toHaveLength(
+      4,
+    );
     // Scoring never changes the task's state.
-    expect(rebuildTaskState(events)).toEqual(store.taskState(taskId as string));
-    expect(store.getTask(taskId as string)?.status).toBe("completed");
+    expect(rebuildTaskState(events)).toEqual(store.taskState(taskId));
+    expect(store.getTask(taskId)?.status).toBe("completed");
 
     // A second run does not judge again; `force` does.
     const again = await scoreTask({
       factory,
       store,
-      taskId: taskId as string,
+      taskId,
       driver: judge,
       scorer: "change-quality",
     });
@@ -302,7 +302,7 @@ describe("scorers", () => {
     await scoreTask({
       factory,
       store,
-      taskId: taskId as string,
+      taskId,
       driver: judge,
       scorer: "change-quality",
       force: true,
@@ -313,7 +313,7 @@ describe("scorers", () => {
     const named = await scoreTask({
       factory,
       store,
-      taskId: taskId as string,
+      taskId,
       driver: judge,
       scorer: "whole-task",
     });
@@ -353,12 +353,12 @@ describe("scorers", () => {
         driver: new FakeAgent(judgeScript),
       }),
     ).rejects.toThrow("no task t-zzzzzz");
-    const [done] = await completedTasks(factory, store, 1);
+    const done = defined((await completedTasks(factory, store, 1))[0]);
     delete factory.loaded.factory.data["scorerDefaults"];
     const results = await scoreTask({
       factory,
       store,
-      taskId: done as string,
+      taskId: done,
       driver: new FakeAgent(judgeScript),
       scorer: "change-quality",
     });
@@ -497,11 +497,11 @@ describe("scorer agreement", () => {
     expect(scorerValidation(store.paths, scorer).validated).toBe(true);
 
     // Scores made now carry validated: true.
-    const [extra] = await completedTasks(factory, store, 1);
+    const extra = defined((await completedTasks(factory, store, 1))[0]);
     const scored = await scoreTask({
       factory,
       store,
-      taskId: extra as string,
+      taskId: extra,
       driver: judge,
     });
     expect(scored[0]).toMatchObject({ status: "scored", validated: true });
@@ -524,7 +524,7 @@ describe("scorer agreement", () => {
         await scoreTask({
           factory,
           store,
-          taskId: tasks[0] as string,
+          taskId: defined(tasks[0]),
           driver: judge,
         })
       )[0],
@@ -535,18 +535,18 @@ describe("scorer agreement", () => {
   it("rejects labels the scorer does not define and accepts <task>/<target> keys", async () => {
     const factory = await loadBenchFactory();
     const store = Store.open(factory);
-    const [id] = await completedTasks(factory, store, 1);
+    const id = defined((await completedTasks(factory, store, 1))[0]);
     await scoreTask({
       factory,
       store,
-      taskId: id as string,
+      taskId: id,
       driver: new FakeAgent(() => ({
         result: { label: "wrong", reason: "no" },
       })),
     });
     const scorer = findScorer(factory, "change-quality");
     expect(() =>
-      computeAgreement({ store, scorer, human: { [id as string]: "great" } }),
+      computeAgreement({ store, scorer, human: { [id]: "great" } }),
     ).toThrow(
       `labels not defined by scorer Change quality: ${id}: great (labels: solid, unverified, wrong)`,
     );

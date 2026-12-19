@@ -10,12 +10,13 @@ import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
-import type { BenchReport, MeasureDeps } from "../../src/measure/index.js";
+import type { MeasureDeps } from "../../src/measure/index.js";
 import { useTempHome } from "../exec/helpers.js";
 import {
   claim,
   FIXTURE_KEY,
   loadBenchFactory,
+  parseReportJson,
   useFixtureRepo,
 } from "./helpers.js";
 
@@ -49,6 +50,13 @@ async function cli(deps: MeasureDeps, argv: string[]): Promise<Ran> {
   return out;
 }
 
+/** The deps of a test run, and what the commands asked of them. */
+interface CliDeps {
+  deps: MeasureDeps;
+  selectors: Array<string | undefined>;
+  purposes: string[];
+}
+
 describe("ofs score and ofs bench", () => {
   const home = useTempHome();
   const repo = useFixtureRepo();
@@ -58,11 +66,7 @@ describe("ofs score and ofs bench", () => {
     factory: EffectiveFactory,
     judgeLabel = "solid",
     refused: string[] = [],
-  ): {
-    deps: MeasureDeps;
-    selectors: Array<string | undefined>;
-    purposes: string[];
-  } {
+  ): CliDeps {
     const selectors: Array<string | undefined> = [];
     const purposes: string[] = [];
     return {
@@ -235,7 +239,7 @@ describe("ofs score and ofs bench", () => {
       outFile,
     ]);
     expect(ran.code).toBe(0);
-    const report = JSON.parse(ran.stdout) as BenchReport;
+    const report = parseReportJson(ran.stdout);
     expect(
       report.summary.map((s) => [s.configuration, s.pass, s.fail, s.notRun]),
     ).toEqual([
@@ -264,7 +268,7 @@ describe("ofs score and ofs bench", () => {
       "--factory",
       "the-bench",
     ]);
-    expect((JSON.parse(json.stdout) as BenchReport).runId).toBe(report.runId);
+    expect(parseReportJson(json.stdout).runId).toBe(report.runId);
     expect(readFileSync(outFile2, "utf8")).toBe(again.stdout);
     expect(d.selectors[d.selectors.length - 1]).toBe("the-bench");
     const missing = await cli(d.deps, ["bench", "report", "b-zzzzzz"]);
@@ -300,7 +304,7 @@ describe("ofs score and ofs bench", () => {
     expect(ran.stderr).toContain(
       "haiku / fix-median #1: error, not run (the agent did no work",
     );
-    const report = JSON.parse(ran.stdout) as BenchReport;
+    const report = parseReportJson(ran.stdout);
     expect(
       report.summary.map((s) => [
         s.configuration,
