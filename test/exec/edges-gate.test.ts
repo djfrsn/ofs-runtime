@@ -247,6 +247,38 @@ describe("an edge decided by a gate's answer", () => {
     expect(result.edges[1]?.kickback).toBe(false);
   });
 
+  it("reads a delegate's answer like a person's, kickback included (334)", async () => {
+    const result = await run(factory("gate-edge-delegate"), [
+      { gate: "ship", choice: "rework", delegate: "foreman-bot" },
+      { gate: "ship", choice: "ship", delegate: "foreman-bot" },
+    ]);
+    expect(result.status, result.failureReason).toBe("completed");
+    // The condition held on the delegate's choice, with no turn of the scope worker.
+    expect(result.edges[0]?.to).toBe("implement");
+    expect(result.edges[0]?.condition).toEqual({
+      gate: "ship",
+      of: "ship",
+      value: "rework",
+    });
+    expect(result.kinds.includes("edge")).toBe(false);
+    // The same decision a person makes: the edge back to a visited stage is a kickback.
+    expect(result.edges[0]?.kickback).toBe(true);
+    expect(result.edges[0]?.afterGates).toEqual(["ship/ship"]);
+    expect(result.edges[1]?.kickback).toBe(false);
+    // The record says who answered, and the stage was told the same.
+    const answered = result.events.filter((e) => e.type === "gate.answered");
+    expect(
+      answered.map((e) =>
+        e.type === "gate.answered"
+          ? { by: e.payload.by, delegate: e.payload.delegate }
+          : undefined,
+      ),
+    ).toEqual([
+      { by: "delegate", delegate: "foreman-bot" },
+      { by: "delegate", delegate: "foreman-bot" },
+    ]);
+  });
+
   it("fails the task at the visit limit, as it does when the scope worker chooses", async () => {
     const result = await run(factory("gate-edge-visits", { maxVisits: 2 }), [
       { gate: "ship", choice: "rework" },

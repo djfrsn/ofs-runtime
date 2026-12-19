@@ -169,7 +169,11 @@ export function planGatePrompt(
   return `${gate.prompt.trim()}\n\n${text}`;
 }
 
-/** `proof.plan.approved` when a person answered the plan gate with an approving answer. */
+/**
+ * `proof.plan.approved` when a person answered the plan gate with an approving answer. A delegate's
+ * answer does not approve a plan (334): the evidence a task is judged by rests on a person
+ * having read the plan, so this is one of the places that keeps requiring a person.
+ */
 export function planApproval(
   stage: Stage,
   gate: {
@@ -178,6 +182,8 @@ export function planApproval(
     mode: "requested" | "completion";
     choice?: string;
     answeredBy?: string;
+    /** The delegate that answered, when one did; a delegate never approves a plan. */
+    delegate?: string;
   },
   visit: number,
   events: () => readonly OfsEvent[],
@@ -188,6 +194,7 @@ export function planApproval(
     settings?.gate !== gate.gate ||
     gate.mode !== "completion" ||
     gate.choice === undefined ||
+    gate.delegate !== undefined ||
     !settings.approve.includes(gate.choice)
   )
     return [];

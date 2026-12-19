@@ -1758,6 +1758,7 @@ export class Executor {
       question: reply.question,
     };
     if (gs.answers) opened.answers = gs.answers;
+    if (gs.personOnly) opened.answeredBy = "person";
     const next = withPhase(pos, {
       kind: "wait",
       gateId,
@@ -2201,8 +2202,9 @@ export class Executor {
         2,
       ),
     };
-    const { answers } = gateSettings(stage, gate);
+    const { answers, personOnly } = gateSettings(stage, gate);
     if (answers) opened.answers = answers;
+    if (personOnly) opened.answeredBy = "person";
     return opened;
   }
 
@@ -2229,6 +2231,7 @@ export class Executor {
       gate: gate.gate,
       answeredBy: gate.answeredBy ?? "unknown",
     };
+    if (gate.delegate !== undefined) answer.delegate = gate.delegate;
     if (gate.choice !== undefined) answer.choice = gate.choice;
     if (gate.text !== undefined) answer.text = gate.text;
     const next = clone(pos);

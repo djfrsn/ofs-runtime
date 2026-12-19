@@ -53,7 +53,10 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
   leaves a choice open, take the simplest one and add a row to `docs/decisions.md`.
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
 - **Gates are for people.** Nothing an agent can call may answer a gate, cancel or retry a task.
-  `src/mcp` must not import `src/runtime/human.ts` (a test checks this).
+  A gate may also be answered by a delegate a person declared (`ofs answer --as`,
+  [`docs/cli.md`](docs/cli.md#who-can-answer-a-gate)), through the CLI and nothing else.
+  `src/mcp` must not import `src/runtime/human.ts` or `src/runtime/delegate.ts` (a test checks
+  this).
 - **No credentials.** The runtime never reads, stores or logs a credential value.
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.

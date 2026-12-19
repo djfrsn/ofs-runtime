@@ -306,7 +306,8 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   fails.
 - An edge is a **kickback** when a human answered a gate of the stage it leaves
   in this visit, and its target was visited before. It is marked on the
-  `edge.chosen` event.
+  `edge.chosen` event. A delegate's answer counts as a human's here
+  (334): it is the same decision, made on the person's standing word.
 - An `edge` turn only picks an edge: it may read and search the workspace and
   nothing else, and a change it makes anyway is undone and the edge is asked
   again (next section).
@@ -441,7 +442,9 @@ to:
   task (323).
 - The **kickback** rule and the visit limits are the same as for an edge the
   foreman chose: an edge is a kickback when a human answered a gate of the stage
-  it leaves in this visit and its target was visited before.
+  it leaves in this visit and its target was visited before, a delegate's answer
+  included (334). A condition on a gate's answer reads a delegate's answer
+  like any other: the choice is the choice, whoever gave it.
 
 ### A leaf stage
 
@@ -911,14 +914,24 @@ outputs, the allowed answers and what the worker presented: the stage outputs,
 or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
-`answerGate(store, gateId, { choice?, text?, channel? }, answeredBy)` checks the
-gate is open and its task is not closed; with `x-ofs.answers` the choice must be
-one of them; without, a choice or text is required. It appends `gate.answered`
-in a transaction that also flips the gate row only if it is still open, so a
-second answer is rejected. A refused answer is logged as
-`gate.answer_rejected` with the human's words and the reason, then the error is
-thrown. **Choice:** the task stays `waiting_gate` until the
+`x-ofs.answeredBy: person` on a gate says that **only a person** may answer it,
+never a delegate of one ([cli.md](cli.md#who-can-answer-a-gate)). `person` is the
+only value `ofs validate` accepts; left out, anyone the machine allows may
+answer. It is recorded on `gate.opened`, so the gate is answered under the rule
+it opened with whatever the factory's files say later (332).
+
+`answerGate(store, gateId, { choice?, text?, channel?, delegate?, rule? }, answeredBy)`
+checks the gate is open and its task is not closed; with `x-ofs.answers` the
+choice must be one of them; without, a choice or text is required. It appends
+`gate.answered` in a transaction that also flips the gate row only if it is
+still open, so a second answer is rejected. A refused answer is logged as
+`gate.answer_rejected` with the answerer's words and the reason, then the error
+is thrown. **Choice:** the task stays `waiting_gate` until the
 next `run` picks the answer up.
+
+Whether a delegate may answer at all is decided before `answerGate` is called
+(`src/runtime/delegate.ts`); `answerGate` itself records who answered and does
+not judge it.
 
 Gate answers join the context of the scope run, keyed by stage and gate; edges
 and later stages see the latest answer of each gate. An edge can also be decided

@@ -31,7 +31,8 @@ const hasAnswer = (gate: GateState): boolean =>
   gate.status === "answered" ||
   gate.choice !== undefined ||
   gate.text !== undefined ||
-  gate.answeredBy !== undefined;
+  gate.answeredBy !== undefined ||
+  gate.delegate !== undefined;
 
 /** A gate's answer in words: its text by digest only, never its content. */
 function answerText(gate: GateState): string {
@@ -42,6 +43,8 @@ function answerText(gate: GateState): string {
     parts.push(`text (${digestText(digestOf(gate.text))})`);
   if (gate.answeredBy !== undefined)
     parts.push(`by ${JSON.stringify(gate.answeredBy)}`);
+  if (gate.delegate !== undefined)
+    parts.push(`delegate ${JSON.stringify(gate.delegate)}`);
   if (gate.channel !== undefined)
     parts.push(`channel ${JSON.stringify(gate.channel)}`);
   return parts.join(", ");
@@ -89,6 +92,11 @@ function compareAnswer(
       gateDraft("gate-answer-differs", log, "answered by", answered),
       row.answeredBy,
       log.answeredBy,
+    ),
+    valueDifference(
+      gateDraft("gate-answer-differs", log, "answering delegate", answered),
+      row.delegate,
+      log.delegate,
     ),
     valueDifference(
       gateDraft("gate-answer-differs", log, "answer channel", answered),

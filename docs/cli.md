@@ -336,16 +336,25 @@ runtime stopped: 1 run, 0 with errors
 The open gates of every factory, each labelled with its factory, task, stage, gate name,
 question, allowed answers and age.
 
-### `ofs answer <gate-id> [choice] [--text "..."] [--no-run] [--json]`
+### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
 
-Records the human's answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
+Records the answer. A gate with `x-ofs.answers` accepts only one of them as `choice`
 (`--text` adds a note); a gate without needs a choice or `--text`. Then, unless `--no-run` or
-an `ofs start` process is alive, it continues the task here. Human only: see
+an `ofs start` process is alive, it continues the task here.
+
+Without `--as` the answer is a person's and the command goes through the human channel; with
+`--as <delegate>` it is a delegate's, under a name this machine declares. Both are in
 [Who can answer a gate](#who-can-answer-a-gate).
 
 ```console
 $ ofs answer g-x7cw2p approve
 answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+  gate ship resumed
+  ...
+task t-k3m9qa completed
+
+$ ofs answer g-x7cw2p approve --as foreman-bot --text "branch verified, checks green"
+answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (delegate)
   gate ship resumed
   ...
 task t-k3m9qa completed
@@ -409,12 +418,15 @@ JSON event per line as stored. See [`events.md`](events.md).
 An edge line says who decided it. `by code` is the only edge; `by <worker>: 2 of 3` is a choice
 the scope worker made; and an edge the runtime followed itself names the condition that held
 ([`execution.md`](execution.md#edges-decided-by-a-stages-output-or-by-a-gates-answer)) — a
-stage's output, or the answer a person gave at a gate:
+stage's output, or the answer given at a gate. A gate line names the answerer: a person by `by`,
+and a delegate as `<name> (delegate)`
+([Who can answer a gate](#who-can-answer-a-gate)):
 
 ```console
     edge review -> ship (by output review.verdict = "approved")
     gate ship answered by owner via cli: choice "rework"
     edge ship -> implement (by gate ship = "rework") [kickback]
+    gate ship answered by foreman-bot (delegate) via cli: choice "approve"
     edge ship -> end (by condition: none held)
 ```
 
@@ -726,8 +738,15 @@ hand, dismiss it with `--reason applied`. Human only.
 
 ## Who can answer a gate
 
-A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `accept`, `improve` (without
-`--report`) and `improve dismiss` are the same. These commands refuse (exit 2):
+A gate is answered by **a person**, or by **a delegate of a person**: an agent that answers for
+them under a name they declared. The two are different paths of `ofs answer` and different records
+in the log. `cancel`, `retry`, `accept`, `improve` (without `--report`) and `improve dismiss` have
+no delegate: they stay a person's.
+
+### A person: `ofs answer <gate> <choice>`
+
+`ofs answer` without `--as`, and `cancel`, `retry`, `accept`, `improve` and `improve dismiss`,
+refuse (exit 2):
 
 - inside an agent session the runtime started (`OFS_AGENT_SESSION` is set);
 - inside a coding agent's shell: when one of the variables those agents set for the commands
@@ -738,18 +757,63 @@ A gate is answered by a person, through `ofs answer`; `cancel`, `retry`, `accept
 - when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1` is set
   (for your own scripts).
 
-The message says to run the command in your own terminal. Every answer, cancel, retry and accept is in
-the event log with `by`, `channel` (`cli`) and `interactive` (whether it came from an interactive
-terminal).
+The message says to run the command in your own terminal. The answer is logged with
+`by: "human"`, which only this path writes.
 
-`ofs verify`, `ofs document`, `ofs improve --report` and `ofs improve list` are not among them:
-they read and change nothing, so they do not go through the human channel and anyone may run them,
-inside an agent session or not.
+### A delegate: `ofs answer <gate> <choice> --as <delegate>`
+
+A delegate is a named answerer you declare once, in `delegates` in `$OFS_HOME/config.yaml`
+([`config.md`](config.md)), with the gates it may answer for you:
+
+```yaml
+delegates:
+  foreman-bot:
+    gates:
+      - factory: web-factory
+        gate: ship
+        stage: review        # optional: only that stage's gate
+        answers: [approve]   # optional: only these answers; left out, every answer the gate declares
+```
+
+With `--as` the command does **not** go through the human channel above: a delegate's answer may
+come from a coding agent's shell and from a terminal nobody sits at, so the markers and the
+terminal check do not apply. It is refused instead (exit 2, one sentence each) when:
+
+- this machine declares no delegate of that name;
+- no rule of that delegate covers this gate's factory and gate name (and stage, when the rule
+  names one);
+- the rule lists `answers` and the choice is not one of them;
+- the gate declares `x-ofs.answeredBy: person` ([`execution.md`](execution.md#gates)): only a
+  person answers it;
+- the command runs inside an agent session the runtime itself started
+  (`OFS_AGENT_SESSION` is set). A worker of a task never answers a gate, delegate or not.
+
+The answer is logged with `by: "delegate"`, `delegate: <name>` and `rule` (the factory, gate,
+stage and answers of the rule that allowed it, as declared). `ofs log` prints
+`gate <gate> answered by <name> (delegate) via cli`, and `ofs show --json`, `ofs inbox --json`,
+the MCP task record and the control room's API carry the same words in `answerer`, beside
+`answeredBy` (the kind) and `delegate` (the name). A delegate answers **through the CLI only**:
+the MCP server has no tool for it, and the control room cannot answer at all.
+
+What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
+What it is **not**: proof of identity. A process running as you can claim any name, as it can
+remove the markers of the person's path.
+
+Other commands and the limits of both paths:
+
+`ofs verify`, `ofs document`, `ofs improve --report` and `ofs improve list` read and change
+nothing, so they go through neither path and anyone may run them, inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
-process that runs as your OS user can remove the variables, fake a terminal, or write the state
-store. A gate row written that way does not let a task continue (the executor checks it against
-the log, decision 254); a `gate.answered` event appended to the log itself does, and
-`ofs verify` cannot tell it from a real one. What else holds: the runtime's MCP interface offers no tool to answer, cancel, retry or accept (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
-default permission policy denies agents the runtime starts from running `ofs ... answer`; and
-the log shows how each answer arrived.
+process that runs as your OS user can remove the variables, fake a terminal, claim a delegate's
+name, or write the state store. A gate row written that way does not let a task continue (the
+executor checks it against the log, decision 254); a `gate.answered` event appended to the log
+itself does, and `ofs verify` cannot tell it from a real one. What else holds: the runtime's MCP
+interface offers no tool to answer, cancel, retry or accept (it is built on `src/runtime/api.ts`,
+which cannot reach these functions, nor the delegate path); the default permission policy denies
+agents the runtime starts from running `ofs ... answer` and reading or writing `config.yaml`,
+where the delegates are declared ([`harness.md`](harness.md)); and the log shows how each answer
+arrived.
+
+Every answer, cancel, retry and accept is in the event log with `by`, `channel` (`cli`) and
+`interactive` (whether it came from an interactive terminal).

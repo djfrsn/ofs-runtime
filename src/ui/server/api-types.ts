@@ -143,10 +143,15 @@ export interface AnsweredGateView {
   choice?: string;
   /** The exact words of the answer. */
   text?: string;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   by?: string;
   channel?: string;
   /** Whether the answer was typed in an interactive terminal; absent when the log does not say. */
   interactive?: boolean;
+  /** The delegate that answered, when `by` is `delegate` (docs/cli.md). */
+  delegate?: string;
+  /** Who answered, in words: `foreman-bot (delegate)`, or the plain `by` for a person. */
+  answerer?: string;
 }
 
 export interface InboxResponse {

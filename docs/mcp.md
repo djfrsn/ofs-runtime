@@ -6,10 +6,14 @@ teaches the agent how to use it.
 
 **The agent can start tasks and read state. It cannot answer a gate, cancel or retry a task,
 register a factory or change the machine config.** A gate is answered only by you, with
-`ofs answer` in your own terminal. The server has no tool for any of these, and no module of the
-server (`src/mcp`, `src/cli/commands/mcp.ts`) imports, directly or through another module, the
-code that does them (`src/runtime/human.ts`, `src/exec/gates.ts`, `src/exec/interventions.ts`);
-tests check both. (The `ofs` program as a whole still contains your own commands.)
+`ofs answer` in your own terminal, or by a delegate you declared — and a delegate answers
+**through the CLI only** (`ofs answer --as <delegate>`,
+[`cli.md`](cli.md#who-can-answer-a-gate)): no tool here takes `--as`, and the server cannot reach
+the code that records such an answer. The server has no tool for any of these, and no module of
+the server (`src/mcp`, `src/cli/commands/mcp.ts`) imports, directly or through another module, the
+code that does them (`src/runtime/human.ts`, `src/runtime/delegate.ts`, `src/exec/gates.ts`,
+`src/exec/interventions.ts`); tests check both. (The `ofs` program as a whole still contains your
+own commands.)
 
 ## Install
 
@@ -65,7 +69,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
 | `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
-| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)). |
+| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
 | `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |

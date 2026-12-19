@@ -84,6 +84,8 @@ export interface FactoryFiles {
   implementerExtra?: string;
   /** Extra top-level lines of factory.yaml (e.g. an `x-ofs` block). */
   factoryExtra?: string;
+  /** Extra lines inside the `ship` gate's `x-ofs` (e.g. `answeredBy: person`). */
+  shipGateXOfs?: string;
 }
 
 /**
@@ -134,7 +136,7 @@ ${spec.factoryExtra ?? ""}blueprint:
           outputs: approve or reject
           x-ofs:
             answers: [approve, reject]
-      to: report
+${spec.shipGateXOfs ?? ""}      to: report
     report:
       worker: foreman
       prompt: Report what was done.

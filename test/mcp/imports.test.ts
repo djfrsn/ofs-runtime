@@ -13,6 +13,8 @@ import { pidAlive } from "../../src/runtime/machine.js";
 const SRC = resolve(dirname(fileURLToPath(import.meta.url)), "../../src");
 const FORBIDDEN = [
   "runtime/human.ts",
+  // Answering a gate as a delegate of a person (`ofs answer --as`, 331): the CLI only.
+  "runtime/delegate.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
@@ -67,9 +69,9 @@ describe("import graph of the MCP server", () => {
   });
 
   it("the walker does find the human-only modules from the CLI (control)", () => {
-    expect(reach([join(SRC, "cli/commands/answer.ts")])).toContain(
-      "runtime/human.ts",
-    );
+    const fromAnswer = reach([join(SRC, "cli/commands/answer.ts")]);
+    expect(fromAnswer).toContain("runtime/human.ts");
+    expect(fromAnswer).toContain("runtime/delegate.ts");
     expect(reach([join(SRC, "cli/shared.ts")])).toContain("exec/gates.ts");
   });
 });

@@ -18,7 +18,10 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   the command writes. An edge can carry a condition on those outputs, and the runtime follows it
   with no model call. Checks, those commands and the proof commands are the factory author's,
   run by the runtime; they are not under the agents' permission policy.
-- **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
+- **Human gates.** A task stops at a gate until a person answers it with `ofs answer`, or a
+  **delegate** that person declared answers it for them (`ofs answer --as <delegate>`: the gates a
+  delegate may answer are listed in the machine config, and the log says `by: "delegate"` with the
+  name). There is
   no agent tool that answers a gate. An edge can carry a condition on that answer
   (`x-ofs.when: { gate, equals }`), so the answer decides where the work goes next in code, with
   no model call.

@@ -49,6 +49,21 @@ export const XOFS_CASES: Case[] = [
     expect: [["schema/min-items", F]],
   },
   {
+    // `person` is the only answerer a gate may name (docs/execution.md, 332).
+    name: "x-ofs: gate answeredBy other than person",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "answeredBy"], "anyone"),
+    expect: [["schema/enum", F]],
+  },
+  {
+    name: "x-ofs: gate answeredBy that is not a string",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CHECK, "gates", "signoff", "x-ofs", "answeredBy"], true),
+    expect: [["schema/enum", F]],
+  },
+  {
     name: "x-ofs: stage keys at factory level",
     base: "full",
     mutate: (f) => f.set(F, ["x-ofs", "session"], "fresh"),

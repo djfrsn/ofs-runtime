@@ -1,4 +1,9 @@
-import { newEvent, type EventContext, type PayloadMap } from "./events.js";
+import {
+  newEvent,
+  type DelegateRulePayload,
+  type EventContext,
+  type PayloadMap,
+} from "./events.js";
 import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
@@ -25,6 +30,10 @@ export interface GateAnswerInput {
   channel?: string;
   /** Whether it was given in an interactive terminal; recorded when known. */
   interactive?: boolean;
+  /** The delegate that answered, when `answeredBy` is `delegate` (`ofs answer --as`, docs/cli.md). */
+  delegate?: string;
+  /** The rule of the machine config that allowed that delegate's answer, as declared. */
+  rule?: DelegateRulePayload;
 }
 
 /**
@@ -66,6 +75,7 @@ function logRejection(
   };
   if (input.choice !== undefined) payload.choice = input.choice;
   if (input.text !== undefined) payload.text = input.text;
+  if (input.delegate !== undefined) payload.delegate = input.delegate;
   store.append(
     gate.taskId,
     [newEvent("gate.answer_rejected", payload)],
@@ -147,6 +157,8 @@ function writeAnswer(
       payload.interactive = input.interactive;
     if (choice !== undefined) payload.choice = choice;
     if (text !== undefined) payload.text = text;
+    if (input.delegate !== undefined) payload.delegate = input.delegate;
+    if (input.rule !== undefined) payload.rule = input.rule;
     store.append(
       gate.taskId,
       [newEvent("gate.answered", payload)],

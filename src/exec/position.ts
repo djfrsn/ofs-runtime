@@ -20,7 +20,10 @@ export interface GateAnswer {
   gate: string;
   choice?: string;
   text?: string;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   answeredBy: string;
+  /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
+  delegate?: string;
 }
 
 /** One scope run on the stack. The root frame is first. */

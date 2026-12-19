@@ -52,6 +52,8 @@ export interface StageSettings {
 export interface GateSettings {
   answers?: string[];
   openIf?: { run: string; timeoutSeconds: number };
+  /** `x-ofs.answeredBy: person`: no delegate may answer this gate (docs/execution.md). */
+  personOnly?: boolean;
 }
 
 export interface Defaults {
@@ -294,6 +296,8 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
       ),
     };
   }
+  // `person` is the only value the schema accepts; anything else is refused at `ofs validate`.
+  if (x["answeredBy"] === "person") settings.personOnly = true;
   return settings;
 }
 

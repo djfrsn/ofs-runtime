@@ -278,6 +278,30 @@ describe("the state folder", () => {
     ).toBe("allow");
   });
 
+  it("keeps an agent out of config.yaml, where the delegates are declared (331)", () => {
+    const config = path.join(home, "config.yaml");
+    // Reading it, writing it and moving one over it: the delegates of this machine are not an
+    // agent's to read, add to or replace (docs/harness.md, docs/cli.md).
+    for (const kind of ["read", "edit", "delete"] as const)
+      expect(decide({ kind, paths: [config] }), kind).toBe("deny");
+    expect(
+      decide({ kind: "move", paths: [path.join(ws, "config.yaml"), config] }),
+    ).toBe("deny");
+    // And the commands that would read or rewrite it another way.
+    for (const command of [
+      `cat ${config}`,
+      `tee ${config}`,
+      "cat ~/.ofs/config.yaml",
+      "cat $HOME/.ofs/config.yaml",
+    ])
+      expect(exec(command), command).toBe("deny");
+    // The same answer when an override allows file tools anywhere.
+    const wide = applyPolicyOverride(policy, {
+      rules: [{ action: "allow", kinds: ["read", "edit", "delete", "move"] }],
+    }).policy;
+    expect(decide({ kind: "edit", paths: [config] }, wide)).toBe("deny");
+  });
+
   it("does not accept the folder field in an override", () => {
     expect(
       applyPolicyOverride(policy, {

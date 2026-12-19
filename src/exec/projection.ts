@@ -168,9 +168,17 @@ function answerGateRow(
   const info = db
     .prepare(
       `UPDATE gates SET status = 'answered', answer_choice = ?, answer_text = ?, answered_at = ?, answered_by = ?,
-               answered_via = ? WHERE id = ? AND status = 'open'`,
+               answered_via = ?, delegate = ? WHERE id = ? AND status = 'open'`,
     )
-    .run(p.choice ?? null, p.text ?? null, at, p.by, p.channel, p.gateId);
+    .run(
+      p.choice ?? null,
+      p.text ?? null,
+      at,
+      p.by,
+      p.channel,
+      p.delegate ?? null,
+      p.gateId,
+    );
   if (Number(info.changes) !== 1)
     throw new Error(`gate ${p.gateId} is not open`);
 }
@@ -183,7 +191,7 @@ function reopenGateRow(
   const info = db
     .prepare(
       `UPDATE gates SET status = 'open', answer_choice = NULL, answer_text = NULL, answered_at = NULL,
-               answered_by = NULL, answered_via = NULL WHERE id = ?`,
+               answered_by = NULL, answered_via = NULL, delegate = NULL WHERE id = ?`,
     )
     .run(event.payload.gateId);
   if (Number(info.changes) !== 1)

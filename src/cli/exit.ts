@@ -6,6 +6,7 @@ import { MachineConfigError } from "../registry/config.js";
 import { RegistryError } from "../registry/registry.js";
 import { WorkspaceError } from "../registry/manifest.js";
 import { ImproveError } from "../improve/record-write.js";
+import { DelegateError } from "../runtime/delegate.js";
 import { HumanOnlyError } from "../runtime/human.js";
 import { LookupError } from "../runtime/records.js";
 import { TaskRunError } from "../runtime/run.js";
@@ -33,6 +34,7 @@ const USAGE_ERRORS = [
   InterventionError,
   UnknownTaskError,
   HumanOnlyError,
+  DelegateError,
   RuntimeBusyError,
   WorkspaceError,
   ImproveError,

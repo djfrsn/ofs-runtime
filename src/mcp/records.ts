@@ -152,7 +152,12 @@ interface AnsweredGate {
   stage: string;
   gate: string;
   choice?: string;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   answeredBy?: string;
+  /** The delegate that answered, when `answeredBy` is `delegate`; it answered through the CLI. */
+  delegate?: string;
+  /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
+  answerer?: string;
 }
 
 /** A task, what its status means, where it is and the gate it waits at. */
@@ -181,6 +186,8 @@ function answeredGate(g: GateSummary): AnsweredGate {
   const out: AnsweredGate = { gateId: g.id, stage: g.stage, gate: g.gate };
   if (g.choice !== undefined) out.choice = g.choice;
   if (g.answeredBy !== undefined) out.answeredBy = g.answeredBy;
+  if (g.delegate !== undefined) out.delegate = g.delegate;
+  if (g.answerer !== undefined) out.answerer = g.answerer;
   return out;
 }
 

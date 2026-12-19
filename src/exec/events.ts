@@ -59,6 +59,17 @@ type ModulePayloads = HoldPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &
   StackPayloadMap;
+/**
+ * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
+ * the record of why a delegate's answer was allowed. The executor never reads it.
+ */
+export interface DelegateRulePayload {
+  factory: string;
+  gate: string;
+  stage?: string;
+  answers?: string[];
+}
+
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
@@ -311,6 +322,8 @@ export interface PayloadMap extends ModulePayloads {
     prompt: string;
     expectedOutputs: string;
     answers?: string[];
+    /** `x-ofs.answeredBy` of the gate: `person` when no delegate may answer it. */
+    answeredBy?: "person";
     /** What the worker presented: the stage's outputs (completion) or its question (requested). */
     presented: string;
     question?: string;
@@ -320,9 +333,14 @@ export interface PayloadMap extends ModulePayloads {
     gate: string;
     choice?: string;
     text?: string;
+    /** `human` for a person, `delegate` for a delegate of one (docs/cli.md). */
     by: string;
     channel: string;
     interactive?: boolean;
+    /** The delegate that answered, when `by` is `delegate`. */
+    delegate?: string;
+    /** The rule of the machine config that allowed the delegate's answer, as declared. */
+    rule?: DelegateRulePayload;
   };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
   "gate.answer_rejected": {
@@ -332,6 +350,8 @@ export interface PayloadMap extends ModulePayloads {
     text?: string;
     by: string;
     channel: string;
+    /** The delegate whose answer was refused, when `by` is `delegate`. */
+    delegate?: string;
     /** `invalid-choice`, `empty-answer`, `already-answered` or `task-closed`. */
     reason: string;
   };

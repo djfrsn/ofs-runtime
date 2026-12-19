@@ -247,6 +247,8 @@ describe("eval (d): human-only functions", () => {
       .toSorted();
     expect(reached).toContain("runtime/run.ts");
     expect(reached).not.toContain("runtime/human.ts");
+    // Answering as a delegate of a person is the CLI's too (`ofs answer --as`, 331).
+    expect(reached).not.toContain("runtime/delegate.ts");
     expect(reached).not.toContain("exec/gates.ts");
     expect(reached).not.toContain("exec/interventions.ts");
     expect(reached).not.toContain("exec/factory-accept.ts");

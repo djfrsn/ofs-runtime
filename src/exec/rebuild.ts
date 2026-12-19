@@ -11,6 +11,8 @@ export interface GateState {
   choice?: string;
   text?: string;
   answeredBy?: string;
+  /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
+  delegate?: string;
   channel?: string;
 }
 
@@ -149,6 +151,8 @@ function recordAnswer(
   if (event.payload.choice !== undefined) gate.choice = event.payload.choice;
   if (event.payload.text !== undefined) gate.text = event.payload.text;
   gate.answeredBy = event.payload.by;
+  if (event.payload.delegate !== undefined)
+    gate.delegate = event.payload.delegate;
   gate.channel = event.payload.channel;
 }
 
@@ -160,5 +164,6 @@ function reopen(gates: Map<string, GateState>, gateId: string): void {
   delete gate.choice;
   delete gate.text;
   delete gate.answeredBy;
+  delete gate.delegate;
   delete gate.channel;
 }

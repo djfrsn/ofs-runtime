@@ -224,6 +224,8 @@ export interface ScriptedAnswer {
   choice?: string;
   text?: string;
   by?: string;
+  /** Answer as this delegate (`by` becomes `delegate`, docs/cli.md); without it, as `by` says. */
+  delegate?: string;
 }
 
 /**
@@ -264,7 +266,16 @@ export async function drive(
     };
     if (next.choice !== undefined) input.choice = next.choice;
     if (next.text !== undefined) input.text = next.text;
-    answerGate(current.store, gate.id, input, next.by ?? "reviewer");
+    if (next.delegate !== undefined) {
+      input.delegate = next.delegate;
+      input.rule = { factory: "any", gate: next.gate };
+    }
+    answerGate(
+      current.store,
+      gate.id,
+      input,
+      next.delegate === undefined ? (next.by ?? "reviewer") : "delegate",
+    );
   }
   throw new Error("task did not settle");
 }

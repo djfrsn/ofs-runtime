@@ -28,6 +28,7 @@ import {
   defaultPermissionPolicy,
 } from "../harness/permissions.js";
 import { ROLE_NAME } from "../review/roles.js";
+import { delegatesSchema } from "./delegates.js";
 
 const DEFAULT_PARALLEL_RUNS = 2;
 const DEFAULT_HARNESS = "claude-code";
@@ -173,6 +174,8 @@ const configSchema = z
      * GitHub identity (`x-ofs.deliver.as`, docs/config.md and docs/delivery.md).
      */
     identities: identitiesSchema.optional(),
+    /** Delegate name -> the gates it may answer for this person (`ofs answer --as`, docs/cli.md). */
+    delegates: delegatesSchema.optional(),
   })
   .strict();
 
@@ -281,6 +284,11 @@ function serializable(config: MachineConfig): WrittenConfig {
     Object.keys(config.identities).length > 0
   )
     out.identities = config.identities;
+  if (
+    config.delegates !== undefined &&
+    Object.keys(config.delegates).length > 0
+  )
+    out.delegates = config.delegates;
   return out;
 }
 

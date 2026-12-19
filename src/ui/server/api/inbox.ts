@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
+import { answererText } from "../../../exec/answerer.js";
 import type { OfsEvent } from "../../../exec/events.js";
 import type { GateAnswerFact } from "../../../numbers/gates.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -100,9 +101,10 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
 }
 
 /**
- * An answered gate: what was answered and who answered it. The gate table holds the answer, `by`
- * and `channel`; `interactive` is only in the `gate.answered` event, which the factory's index
- * folds (decision 90). The page decides from the three whether a person answered.
+ * An answered gate: what was answered and who answered it. The gate table holds the answer, `by`,
+ * the `delegate` when one answered, and `channel`; `interactive` is only in the `gate.answered`
+ * event, which the factory's index folds (decision 90). The page decides from the three whether a
+ * person answered; `answerer` is who answered in words (`foreman-bot (delegate)`, 333).
  */
 function answeredView(
   ctx: UiContext,
@@ -139,11 +141,24 @@ function addAnswer(
   if (answeredAt !== undefined) view.answeredAt = answeredAt;
   if (gate.choice !== undefined) view.choice = gate.choice;
   if (gate.text !== undefined) view.text = gate.text;
-  const by = gate.answeredBy ?? fact?.by;
-  if (by !== undefined) view.by = by;
   const channel = record.channel ?? fact?.channel;
   if (channel !== undefined) view.channel = channel;
   if (fact?.interactive !== undefined) view.interactive = fact.interactive;
+  addAnswerer(view, gate, fact);
+}
+
+/** Who answered: the kind, the delegate's name when one answered, and the two in words. */
+function addAnswerer(
+  view: AnsweredGateView,
+  gate: GateSummary,
+  fact: GateAnswerFact | undefined,
+): void {
+  const by = gate.answeredBy ?? fact?.by;
+  const delegate = gate.delegate ?? fact?.delegate;
+  if (delegate !== undefined) view.delegate = delegate;
+  if (by === undefined) return;
+  view.by = by;
+  view.answerer = answererText(by, delegate);
 }
 
 function inbox(ctx: UiContext, url: URL): InboxResponse {

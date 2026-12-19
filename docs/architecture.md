@@ -62,6 +62,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
+| gate | `x-ofs.answeredBy` | `person`: only a person may answer this gate, never a delegate the machine config declares. Left out, anyone the machine allows may. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 | edge | `x-ofs.when` | `{ output, of?, equals \| in }`: a condition on a stage's output that the runtime follows with no model call, beside the `when` sentence other tools read. See [`execution.md`](execution.md). |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |

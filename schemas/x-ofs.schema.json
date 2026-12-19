@@ -417,6 +417,12 @@
         "openIf": {
           "$ref": "#/$defs/openIf",
           "description": "A mechanical condition used instead of `when`."
+        },
+        "answeredBy": {
+          "enum": [
+            "person"
+          ],
+          "description": "`person`: only a person may answer this gate, never a delegate the machine config declares. Left out: anyone the machine allows."
         }
       }
     },

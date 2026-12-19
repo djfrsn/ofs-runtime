@@ -83,7 +83,10 @@ export interface GateRecord {
   choice?: string;
   text?: string;
   answeredAt?: number;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   answeredBy?: string;
+  /** The delegate's name, when `answeredBy` is `delegate` (docs/cli.md). */
+  delegate?: string;
   channel?: string;
   createdAt: number;
 }
@@ -241,6 +244,11 @@ const MIGRATIONS: readonly string[] = [
   // that starts in the middle of a wait finds it without reading the task's log.
   `
   ALTER TABLE tasks ADD COLUMN retry_due_at INTEGER;
+  `,
+  // The delegate that answered a gate for a person, when one did (`ofs answer --as`, 331).
+  // `answered_by` holds the kind (`human` or `delegate`); this column holds the delegate's name.
+  `
+  ALTER TABLE gates ADD COLUMN delegate TEXT;
   `,
 ];
 
@@ -823,6 +831,7 @@ export class Store {
         if (g.choice !== undefined) gate.choice = g.choice;
         if (g.text !== undefined) gate.text = g.text;
         if (g.answeredBy !== undefined) gate.answeredBy = g.answeredBy;
+        if (g.delegate !== undefined) gate.delegate = g.delegate;
         if (g.channel !== undefined) gate.channel = g.channel;
         return gate;
       }),
@@ -1069,6 +1078,8 @@ function gateFromRow(r: Row): GateRecord {
   if (answeredAt !== undefined) gate.answeredAt = answeredAt;
   const answeredBy = optStr(r["answered_by"]);
   if (answeredBy !== undefined) gate.answeredBy = answeredBy;
+  const delegate = optStr(r["delegate"]);
+  if (delegate !== undefined) gate.delegate = delegate;
   const channel = optStr(r["answered_via"]);
   if (channel !== undefined) gate.channel = channel;
   return gate;

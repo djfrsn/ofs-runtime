@@ -168,7 +168,13 @@ then records `proof.plan.approved` with the plan's digest.
   that plan's digest.
 - A new plan (for example after `revise` sends the task back to the plan stage) voids the
   earlier approval.
-- Gates are answered only by people (`ofs answer`); nothing an agent can call approves a plan.
+- Nothing an agent can call approves a plan. A **delegate's** answer does not approve one either
+  (`ofs answer --as`, [`cli.md`](cli.md#who-can-answer-a-gate), 334), however the machine's
+  `delegates` are declared: the evidence rests on a person having read the plan, so the plan gate
+  is one of the places that keeps requiring a person. A delegate's approving answer is recorded
+  like any other answer and no `proof.plan.approved` follows it, so the evidence stage still
+  refuses to start. Declare the plan gate `x-ofs.answeredBy: person` to have the answer refused
+  outright.
 
 ## Evidence collection
 

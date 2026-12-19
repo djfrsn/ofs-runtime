@@ -21,10 +21,13 @@ export interface GateAnswerFact {
   choice?: string;
   /** The exact words of the answer. */
   text?: string;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   by?: string;
   channel?: string;
   /** Whether the answer was typed in an interactive terminal; absent when the log does not say. */
   interactive?: boolean;
+  /** The delegate that answered, when `by` is `delegate` (docs/cli.md). */
+  delegate?: string;
 }
 
 /**
@@ -45,7 +48,7 @@ export function foldGateAnswer(
     taskId: event.taskId ?? "",
     at: event.time,
   };
-  for (const key of ["choice", "text", "by", "channel"] as const) {
+  for (const key of ["choice", "text", "by", "channel", "delegate"] as const) {
     const value = textOf(payload[key]);
     if (value !== undefined) fact[key] = value;
   }
@@ -75,15 +78,19 @@ const SCRIPTED_BY = /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i;
 /**
  * Whether a recorded human action (a gate answer, a cancel, a retry) was a person's at a terminal
  * (decision 86). An action recorded as non-interactive, or from a script, test, CI or bot channel
- * or operator, is never counted as a person's; nor is one the log says nothing about. The control
- * room's `actor()` (ui/src/format.ts) says the same thing in words for the page, and a test there
- * holds the two to agree.
+ * or operator, is never counted as a person's; nor is one the log says nothing about. An answer a
+ * **delegate** gave for a person is not a person's either, whatever terminal it came from
+ * (334): the delegate is an agent acting on a standing word. The control room's `actor()`
+ * (ui/src/format.ts) says the same thing in words for the page, for the three fields it takes, and
+ * a test there holds the two to agree.
  */
 export function isPersonAction(who: {
   by?: unknown;
   channel?: unknown;
   interactive?: unknown;
+  delegate?: unknown;
 }): boolean {
+  if (textOf(who.delegate) !== undefined) return false;
   if (who.interactive !== true) return false;
   const by = textOf(who.by) ?? "unknown";
   const channel = textOf(who.channel) ?? "unknown";

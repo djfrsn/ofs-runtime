@@ -120,6 +120,20 @@ identities:
     appId: 0
     installationId: 0
     keyFile: /path/outside/every/repository/app.pem
+
+# Delegates (docs/cli.md, "Who can answer a gate"): named answerers that may answer a gate for
+# you with `ofs answer <gate> <choice> --as <name>`. Each rule names one factory (by id or name);
+# `*` is refused. `stage` narrows the rule to one stage's gate; without `answers` the rule allows
+# every answer the gate declares. A gate with `x-ofs.answeredBy: person` refuses every delegate.
+delegates:
+  foreman-bot:
+    gates:
+      - factory: web-factory
+        gate: ship
+        stage: review
+        answers: [approve]
+      - factory: docs-factory
+        gate: ship
 ```
 
 ## Fields
@@ -139,6 +153,7 @@ identities:
 | `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 | `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
+| `delegates` | none | Delegate name (letters, digits, `-` and `_`) to `{ gates: [ { factory, gate, stage?, answers? } … ] }`: the gates that delegate may answer for you with `ofs answer --as <name>`. `factory` names one factory by its id or its name; `*` is refused, so several factories need one rule each. `stage` narrows a rule to the gate of one stage; a rule without it covers that gate in every stage that declares it. `answers` limits the rule to those choices; without it the rule allows every answer the gate declares. A rule is matched by the factory, the gate name and the stage, in that order, and the first rule that covers the gate is the one recorded in `gate.answered`. Unknown keys and a name with other characters are refused with the config's other problems. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 
 ## How the runtime uses it
 

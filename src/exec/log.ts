@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
+import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
@@ -320,7 +321,7 @@ function describeAnswerEvent(
       ]
         .filter(Boolean)
         .join(", ");
-      return `gate ${e.payload.gate} answered by ${e.payload.by} via ${e.payload.channel}: ${parts}`;
+      return `gate ${e.payload.gate} answered by ${answererText(e.payload.by, e.payload.delegate)} via ${e.payload.channel}: ${parts}`;
     }
     case "gate.answer_rejected": {
       const parts = [
@@ -331,7 +332,7 @@ function describeAnswerEvent(
       ]
         .filter(Boolean)
         .join(", ");
-      return `gate ${e.payload.gate} answer refused (${parts || "empty"}) from ${e.payload.by} via ${e.payload.channel}: ${e.payload.reason}`;
+      return `gate ${e.payload.gate} answer refused (${parts || "empty"}) from ${answererText(e.payload.by, e.payload.delegate)} via ${e.payload.channel}: ${e.payload.reason}`;
     }
     default:
       return undefined;

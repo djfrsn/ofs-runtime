@@ -472,3 +472,25 @@ describe("several repositories", () => {
     expect(ev.get("c2")?.status).toBe("passed");
   });
 });
+
+describe("who may approve a plan", () => {
+  it("a delegate's answer does not approve it (334)", async () => {
+    const h = setup({ criteria: [crit("c1", COMMAND)] });
+    const { outcome, events } = await runTask(h, undefined, [
+      { gate: "approve-plan", choice: "approve", delegate: "foreman-bot" },
+    ]);
+    // The answer is recorded, and it names the delegate.
+    expect(ofType(events, "gate.answered")[0]?.payload).toMatchObject({
+      by: "delegate",
+      delegate: "foreman-bot",
+      choice: "approve",
+    });
+    // It does not approve the plan, so the evidence stage still refuses to start.
+    expect(ofType(events, "proof.plan.approved")).toEqual([]);
+    expect(outcome.status).toBe("failed");
+    expect(outcome.failureReason).toMatch(
+      /the latest proof plan .* is not approved; a person must answer gate approve-plan with approve first/,
+    );
+    expect(h.agent.calls.some((c) => c.meta.stage === "implement")).toBe(false);
+  });
+});

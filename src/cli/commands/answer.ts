@@ -1,7 +1,10 @@
+import { answererText } from "../../exec/answerer.js";
 import { runtimeProcessAlive } from "../../runtime/api.js";
+import { answerGateAsDelegate } from "../../runtime/delegate.js";
 import { answerGate } from "../../runtime/human.js";
+import type { GateSummary } from "../../runtime/records.js";
 import type { Runtime } from "../../runtime/runtime.js";
-import type { CliCommand, CliIO } from "../context.js";
+import type { CliCommand, CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueHere, humanTerminal, json, withRuntime } from "../shared.js";
 
@@ -33,7 +36,39 @@ export async function continueAfter(
   return continueHere(runtime, io, taskId, asJson);
 }
 
-/** `ofs answer <gate-id> [choice] [--text "..."] [--no-run] [--json]` */
+/** Options of `ofs answer` that decide who the answer is recorded as. */
+interface AnswerOptions {
+  text?: string;
+  run: boolean;
+  json?: boolean;
+  /** `--as <delegate>`: answer as a delegate this machine declares, not as a person. */
+  as?: string;
+}
+
+/**
+ * Records the answer: as a person through the human channel, or as the delegate `--as` names,
+ * which does not go through that channel at all (`src/runtime/delegate.ts`, docs/cli.md).
+ */
+function recordAnswer(
+  context: CliContext,
+  runtime: Runtime,
+  gateId: string,
+  answer: GateAnswer,
+  opts: AnswerOptions,
+): GateSummary {
+  const interactive =
+    context.options.interactive ?? process.stdin.isTTY === true;
+  if (opts.as === undefined) {
+    const terminal = humanTerminal(context, runtime, "answer a gate");
+    return answerGate(runtime, gateId, answer, terminal);
+  }
+  return answerGateAsDelegate(runtime, gateId, answer, {
+    delegate: opts.as,
+    interactive,
+  });
+}
+
+/** `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]` */
 export const answerCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -48,27 +83,26 @@ export const answerCommand: CliCommand = {
         "--text <text>",
         "free text answer (or a note next to the choice)",
       )
+      .option(
+        "--as <delegate>",
+        "answer as a delegate this machine declares (docs/cli.md), not as a person",
+      )
       .option("--no-run", "only record the answer")
       .option("--json", "print the result as JSON")
       .action(
-        (
-          gateId: string,
-          choice: string | undefined,
-          opts: { text?: string; run: boolean; json?: boolean },
-        ) =>
+        (gateId: string, choice: string | undefined, opts: AnswerOptions) =>
           withRuntime(context, async (runtime) => {
-            const terminal = humanTerminal(context, runtime, "answer a gate");
             const answer: GateAnswer = {};
             if (choice !== undefined) answer.choice = choice;
             if (opts.text !== undefined) answer.text = opts.text;
-            const gate = answerGate(runtime, gateId, answer, terminal);
+            const gate = recordAnswer(context, runtime, gateId, answer, opts);
             if (opts.json && !opts.run) {
               json(io, { gate });
               return EXIT.ok;
             }
             if (!opts.json)
               io.stdout(
-                `answered gate ${gate.gate} (${gate.id}) of task ${gate.taskId} in ${gate.factory.name}\n`,
+                `answered gate ${gate.gate} (${gate.id}) of task ${gate.taskId} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}\n`,
               );
             return continueAfter(
               runtime,

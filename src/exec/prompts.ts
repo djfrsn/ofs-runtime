@@ -6,6 +6,7 @@ import type {
   LeafStage,
   Stage,
 } from "../model/types.js";
+import { answererText } from "./answerer.js";
 import type { Frame, GateAnswer } from "./position.js";
 import { resultBlock } from "./protocol.js";
 import type { TurnRecord } from "./store.js";
@@ -27,7 +28,7 @@ function answerText(a: GateAnswer): string {
   const parts: string[] = [];
   if (a.choice !== undefined) parts.push(`choice "${a.choice}"`);
   if (a.text !== undefined) parts.push(`text ${JSON.stringify(a.text)}`);
-  return `${parts.join(", ")} (answered by ${a.answeredBy})`;
+  return `${parts.join(", ")} (answered by ${answererText(a.answeredBy, a.delegate)})`;
 }
 
 /** Outputs of earlier stages and gate answers of the scope runs on the stack (outermost first). */

@@ -10,6 +10,7 @@ import {
 } from "../deliver/state.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
+import { answererText } from "../exec/answerer.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -118,7 +119,12 @@ export interface GateSummary {
   answerCommands: string[];
   choice?: string;
   text?: string;
+  /** The kind of answerer: `human` for a person, `delegate` for a delegate of one. */
   answeredBy?: string;
+  /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
+  delegate?: string;
+  /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
+  answerer?: string;
   answeredAt?: string;
 }
 
@@ -271,7 +277,11 @@ export function gateSummary(
   if (gate.answers !== undefined) out.answers = gate.answers;
   if (gate.choice !== undefined) out.choice = gate.choice;
   if (gate.text !== undefined) out.text = gate.text;
-  if (gate.answeredBy !== undefined) out.answeredBy = gate.answeredBy;
+  if (gate.answeredBy !== undefined) {
+    out.answeredBy = gate.answeredBy;
+    out.answerer = answererText(gate.answeredBy, gate.delegate);
+  }
+  if (gate.delegate !== undefined) out.delegate = gate.delegate;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
   return out;
 }

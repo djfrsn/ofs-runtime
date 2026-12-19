@@ -291,7 +291,7 @@ that look like paths (absolute, `~`, `..`). The default policy:
   allowed, because a reviewer and an implementer have reason to look (decision 298). A read
   that needs a field is refused with the writes;
 - deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
-  answer its own gate; also tools named like `ofs*answer`), `sudo`/`su`;
+  answer its own gate, `--as` included; also tools named like `ofs*answer`), `sudo`/`su`;
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
   --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes. A
@@ -320,7 +320,9 @@ that look like paths (absolute, `~`, `..`). The default policy:
   `-d @<home>/config.yaml`, `file:<home>/…/state.db?mode=ro` and `-C<home>` are seen. A
   relative path in a command (`../.ofs-workspace.json`) is not resolved, because the shell's
   current folder is not known: `cd ui && cd ..` must keep working. This covers the state stores
-  (`factories/<id>/state.db`), the machine config (`config.yaml`), the run slots
+  (`factories/<id>/state.db`), the machine config (`config.yaml`, which declares the `delegates`
+  that may answer a gate — [`cli.md`](cli.md#who-can-answer-a-gate) — so an agent can neither read
+  nor add one), the run slots
   (`runtime.db`), another task's workspace and the task folder's `.ofs-workspace.json` when they
   are named by absolute path. File tools outside the workspace were already denied by the last
   rule; this one also wins over an override that allows them. The rule's field, `under`, is not
