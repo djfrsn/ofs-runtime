@@ -38,6 +38,7 @@ test("the chart keeps 0 to 100% and puts each point where its cost and rate say"
   expect(a?.y).toBe(layout.plot.y);
   expect(b?.y).toBe(layout.plot.y + layout.plot.height / 2);
   expect(a?.x).toBeCloseTo(layout.plot.x + layout.plot.width * 0.8);
+  expect(layout.points.map((p) => p.key)).toEqual(["c0", "c1"]);
 });
 
 test("a larger cost has fewer decimals on the axis, and a rate past the ends is held in", () => {
@@ -46,6 +47,7 @@ test("a larger cost has fewer decimals on the axis, and a rate past the ends is 
   expect(big.xTicks.at(-1)?.label).toBe("$50");
   expect(big.points[0]?.y).toBe(big.plot.y + big.plot.height);
   expect(laid([{ x: 0.01, y: 3 }]).yMax).toBe(1);
+  expect(laid([]).xMax).toBe(1);
 });
 
 test("an outcome is not run whenever nothing ran, whatever the report calls it", () => {
