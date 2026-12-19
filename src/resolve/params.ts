@@ -22,9 +22,9 @@
 import type { Json } from "../model/types.js";
 import { isObject, isString } from "../load/json.js";
 
-export type PromptNode = { kind: "text"; line: string } | SlotNode | ChoiceNode;
+type PromptNode = { kind: "text"; line: string } | SlotNode | ChoiceNode;
 
-export interface SlotNode {
+interface SlotNode {
   kind: "slot";
   name: string;
   description?: string;
@@ -34,13 +34,13 @@ export interface SlotNode {
   default: PromptNode[];
 }
 
-export interface ChoiceArm {
+interface ChoiceArm {
   value: string;
   description?: string;
   body: PromptNode[];
 }
 
-export interface ChoiceNode {
+interface ChoiceNode {
   kind: "choice";
   name: string;
   description?: string;
@@ -48,14 +48,22 @@ export interface ChoiceNode {
   arms: ChoiceArm[];
 }
 
-export interface ParamDeclaration {
-  kind: "slot" | "choice";
+interface SlotDeclaration {
+  kind: "slot";
+  name: string;
+  description?: string;
+}
+
+interface ChoiceDeclaration {
+  kind: "choice";
   name: string;
   description?: string;
   /** Choice values in declaration order. */
-  values?: string[];
-  default?: string;
+  values: string[];
+  default: string;
 }
+
+type ParamDeclaration = SlotDeclaration | ChoiceDeclaration;
 
 export interface ParsedPrompt {
   nodes: PromptNode[];
@@ -78,9 +86,10 @@ function decodeEntities(value: string): string {
   );
 }
 
-function attributes(raw: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const m of raw.matchAll(ATTR)) out[m[1]!] = decodeEntities(m[2]!);
+/** A tag's attributes by name; a repeated attribute keeps its last value. */
+function attributes(raw: string): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const m of raw.matchAll(ATTR)) out.set(m[1]!, decodeEntities(m[2]!));
   return out;
 }
 
@@ -88,7 +97,7 @@ interface Tag {
   indent: string;
   closing: boolean;
   name: "slot" | "choice" | "when" | "default";
-  attrs: Record<string, string>;
+  attrs: ReadonlyMap<string, string>;
   selfClosing: boolean;
 }
 
@@ -104,21 +113,27 @@ function parseTag(line: string): Tag | undefined {
   };
 }
 
-/** Parses a prompt's parameter declarations. Throws `PromptSyntaxError` for malformed tags. */
-export function parsePrompt(text: string): ParsedPrompt {
-  const lines = text.split("\n");
-  let i = 0;
-  let fence: string | undefined;
-  const params = new Map<string, ParamDeclaration>();
+/** Reads a prompt line by line; `i` is the index of the next line to read. */
+class PromptParser {
+  private readonly lines: string[];
+  private i = 0;
+  /** The marker of the code fence the reader is inside, if any. */
+  private fence: string | undefined;
+  /** Every declared parameter by name. */
+  readonly params = new Map<string, ParamDeclaration>();
 
-  const declare = (decl: ParamDeclaration, line: number): void => {
-    const seen = params.get(decl.name);
+  constructor(text: string) {
+    this.lines = text.split("\n");
+  }
+
+  private declare(decl: ParamDeclaration, line: number): void {
+    const seen = this.params.get(decl.name);
     if (seen && seen.kind !== decl.kind)
       throw new PromptSyntaxError(
         `line ${line}: parameter "${decl.name}" is declared both as a slot and as a choice`,
       );
     if (
-      seen &&
+      seen?.kind === "choice" &&
       decl.kind === "choice" &&
       JSON.stringify(seen.values) !== JSON.stringify(decl.values)
     ) {
@@ -126,38 +141,38 @@ export function parsePrompt(text: string): ParsedPrompt {
         `line ${line}: choice "${decl.name}" is declared twice with different values`,
       );
     }
-    if (!seen) params.set(decl.name, decl);
-  };
+    if (!seen) this.params.set(decl.name, decl);
+  }
+
+  /** Whether `line` is text because it opens, closes or sits inside a code fence. */
+  private inFence(line: string): boolean {
+    const fenceMatch = FENCE.exec(line);
+    if (this.fence !== undefined) {
+      if (fenceMatch && fenceMatch[1] === this.fence) this.fence = undefined;
+      return true;
+    }
+    if (fenceMatch) {
+      this.fence = fenceMatch[1];
+      return true;
+    }
+    return false;
+  }
 
   /** Parses lines until the closing tag `until` (or the end of text when undefined). */
-  const block = (
-    until: Tag["name"] | undefined,
-    openedAt: number,
-  ): PromptNode[] => {
+  block(until: Tag["name"] | undefined, openedAt: number): PromptNode[] {
     const nodes: PromptNode[] = [];
-    while (i < lines.length) {
-      const line = lines[i]!;
-      const lineNo = i + 1;
-      const fenceMatch = FENCE.exec(line);
-      if (fence !== undefined) {
-        if (fenceMatch && fenceMatch[1] === fence) fence = undefined;
-        nodes.push({ kind: "text", line });
-        i++;
-        continue;
-      }
-      if (fenceMatch) {
-        fence = fenceMatch[1];
-        nodes.push({ kind: "text", line });
-        i++;
-        continue;
-      }
-      const tag = parseTag(line);
+    for (
+      let line = this.lines[this.i];
+      line !== undefined;
+      line = this.lines[this.i]
+    ) {
+      const lineNo = this.i + 1;
+      const tag = this.inFence(line) ? undefined : parseTag(line);
+      this.i++;
       if (!tag) {
         nodes.push({ kind: "text", line });
-        i++;
         continue;
       }
-      i++;
       if (tag.closing) {
         if (tag.name === until) return nodes;
         throw new PromptSyntaxError(
@@ -165,33 +180,11 @@ export function parsePrompt(text: string): ParsedPrompt {
         );
       }
       if (tag.name === "slot") {
-        const name = tag.attrs.name;
-        if (!name)
-          throw new PromptSyntaxError(`line ${lineNo}: <slot> needs a name`);
-        const slot: SlotNode = {
-          kind: "slot",
-          name,
-          indent: tag.indent,
-          default: [],
-        };
-        if (tag.attrs.description !== undefined)
-          slot.description = tag.attrs.description;
-        declare(
-          {
-            kind: "slot",
-            name,
-            ...(slot.description !== undefined
-              ? { description: slot.description }
-              : {}),
-          },
-          lineNo,
-        );
-        if (!tag.selfClosing) slot.default = slotBody(lineNo);
-        nodes.push(slot);
+        nodes.push(this.slot(tag, lineNo));
         continue;
       }
       if (tag.name === "choice") {
-        nodes.push(choice(tag, lineNo, declare));
+        nodes.push(this.choice(tag, lineNo));
         continue;
       }
       throw new PromptSyntaxError(
@@ -201,20 +194,44 @@ export function parsePrompt(text: string): ParsedPrompt {
     if (until !== undefined)
       throw new PromptSyntaxError(`line ${openedAt}: <${until}> is not closed`);
     return nodes;
-  };
+  }
+
+  /** A `<slot>` opened by `tag` on line `lineNo`, with its default body. */
+  private slot(tag: Tag, lineNo: number): SlotNode {
+    const name = tag.attrs.get("name");
+    if (!name)
+      throw new PromptSyntaxError(`line ${lineNo}: <slot> needs a name`);
+    const slot: SlotNode = {
+      kind: "slot",
+      name,
+      indent: tag.indent,
+      default: [],
+    };
+    const description = tag.attrs.get("description");
+    if (description !== undefined) slot.description = description;
+    const declaration: SlotDeclaration = { kind: "slot", name };
+    if (slot.description !== undefined)
+      declaration.description = slot.description;
+    this.declare(declaration, lineNo);
+    if (!tag.selfClosing) slot.default = this.slotBody(lineNo);
+    return slot;
+  }
 
   /** The inside of `<slot>`: blank lines and at most one `<default>` block, then `</slot>`. */
-  const slotBody = (openedAt: number): PromptNode[] => {
+  private slotBody(openedAt: number): PromptNode[] {
     let body: PromptNode[] = [];
-    while (i < lines.length) {
-      const line = lines[i]!;
-      const lineNo = i + 1;
-      i++;
+    for (
+      let line = this.lines[this.i];
+      line !== undefined;
+      line = this.lines[this.i]
+    ) {
+      const lineNo = this.i + 1;
+      this.i++;
       if (line.trim() === "") continue;
       const tag = parseTag(line);
       if (tag?.name === "slot" && tag.closing) return body;
       if (tag?.name === "default" && !tag.closing && !tag.selfClosing) {
-        body = block("default", lineNo);
+        body = this.block("default", lineNo);
         continue;
       }
       throw new PromptSyntaxError(
@@ -222,14 +239,11 @@ export function parsePrompt(text: string): ParsedPrompt {
       );
     }
     throw new PromptSyntaxError(`line ${openedAt}: <slot> is not closed`);
-  };
+  }
 
-  const choice = (
-    tag: Tag,
-    openedAt: number,
-    add: typeof declare,
-  ): ChoiceNode => {
-    const name = tag.attrs.name;
+  /** A `<choice>` opened by `tag` on line `openedAt`, up to its `</choice>`. */
+  private choice(tag: Tag, openedAt: number): ChoiceNode {
+    const name = tag.attrs.get("name");
     if (!name)
       throw new PromptSyntaxError(`line ${openedAt}: <choice> needs a name`);
     if (tag.selfClosing)
@@ -239,56 +253,26 @@ export function parsePrompt(text: string): ParsedPrompt {
     const node: ChoiceNode = {
       kind: "choice",
       name,
-      default: tag.attrs.default ?? "",
+      default: tag.attrs.get("default") ?? "",
       arms: [],
     };
-    if (tag.attrs.description !== undefined)
-      node.description = tag.attrs.description;
-    while (i < lines.length) {
-      const line = lines[i]!;
-      const lineNo = i + 1;
-      i++;
+    const description = tag.attrs.get("description");
+    if (description !== undefined) node.description = description;
+    for (
+      let line = this.lines[this.i];
+      line !== undefined;
+      line = this.lines[this.i]
+    ) {
+      const lineNo = this.i + 1;
+      this.i++;
       if (line.trim() === "") continue;
       const inner = parseTag(line);
       if (inner?.name === "choice" && inner.closing) {
-        const values = node.arms.map((a) => a.value);
-        if (values.length === 0)
-          throw new PromptSyntaxError(
-            `line ${openedAt}: <choice name="${name}"> has no <when> arms`,
-          );
-        if (new Set(values).size !== values.length)
-          throw new PromptSyntaxError(
-            `line ${openedAt}: <choice name="${name}"> repeats a value`,
-          );
-        if (!values.includes(node.default))
-          throw new PromptSyntaxError(
-            `line ${openedAt}: the default "${node.default}" of choice "${name}" is not one of its values`,
-          );
-        add(
-          {
-            kind: "choice",
-            name,
-            values,
-            default: node.default,
-            ...(node.description !== undefined
-              ? { description: node.description }
-              : {}),
-          },
-          openedAt,
-        );
+        this.closeChoice(node, openedAt);
         return node;
       }
       if (inner?.name === "when" && !inner.closing) {
-        const value = inner.attrs.value;
-        if (value === undefined)
-          throw new PromptSyntaxError(`line ${lineNo}: <when> needs a value`);
-        const arm: ChoiceArm = {
-          value,
-          body: inner.selfClosing ? [] : block("when", lineNo),
-        };
-        if (inner.attrs.description !== undefined)
-          arm.description = inner.attrs.description;
-        node.arms.push(arm);
+        node.arms.push(this.whenArm(inner, lineNo));
         continue;
       }
       throw new PromptSyntaxError(
@@ -296,35 +280,85 @@ export function parsePrompt(text: string): ParsedPrompt {
       );
     }
     throw new PromptSyntaxError(`line ${openedAt}: <choice> is not closed`);
-  };
+  }
 
-  const nodes = block(undefined, 0);
-  return { nodes, params };
+  /** A `<when>` arm opened by `tag` on line `lineNo`, with its body. */
+  private whenArm(tag: Tag, lineNo: number): ChoiceArm {
+    const value = tag.attrs.get("value");
+    if (value === undefined)
+      throw new PromptSyntaxError(`line ${lineNo}: <when> needs a value`);
+    const arm: ChoiceArm = {
+      value,
+      body: tag.selfClosing ? [] : this.block("when", lineNo),
+    };
+    const description = tag.attrs.get("description");
+    if (description !== undefined) arm.description = description;
+    return arm;
+  }
+
+  /** Checks a complete choice's arms and default, then declares it. */
+  private closeChoice(node: ChoiceNode, openedAt: number): void {
+    const { name } = node;
+    const values = node.arms.map((a) => a.value);
+    if (values.length === 0)
+      throw new PromptSyntaxError(
+        `line ${openedAt}: <choice name="${name}"> has no <when> arms`,
+      );
+    if (new Set(values).size !== values.length)
+      throw new PromptSyntaxError(
+        `line ${openedAt}: <choice name="${name}"> repeats a value`,
+      );
+    if (!values.includes(node.default))
+      throw new PromptSyntaxError(
+        `line ${openedAt}: the default "${node.default}" of choice "${name}" is not one of its values`,
+      );
+    const declaration: ChoiceDeclaration = {
+      kind: "choice",
+      name,
+      values,
+      default: node.default,
+    };
+    if (node.description !== undefined)
+      declaration.description = node.description;
+    this.declare(declaration, openedAt);
+  }
+}
+
+/** Parses a prompt's parameter declarations. Throws `PromptSyntaxError` for malformed tags. */
+export function parsePrompt(text: string): ParsedPrompt {
+  const parser = new PromptParser(text);
+  const nodes = parser.block(undefined, 0);
+  return { nodes, params: parser.params };
 }
 
 /** A parameter value as authored: a string, or `{ text }`. */
 export type ParamValue = string | { text: string };
 
 export class ParamError extends Error {
+  readonly code: "extends/unknown-parameter" | "extends/unsupported-value";
+  /** The parameter name the error is about. */
+  readonly param: string;
+
   constructor(
-    readonly code: "extends/unknown-parameter" | "extends/unsupported-value",
+    code: "extends/unknown-parameter" | "extends/unsupported-value",
     message: string,
-    /** The parameter name the error is about. */
-    readonly param: string,
+    param: string,
   ) {
     super(message);
+    this.code = code;
+    this.param = param;
   }
 }
 
 /** Reads an authored parameter value; `undefined` for a value of the wrong shape. */
-export function toParamValue(value: Json | undefined): ParamValue | undefined {
+function toParamValue(value: Json | undefined): ParamValue | undefined {
   if (isString(value)) return value;
   if (
     isObject(value) &&
-    isString(value.text) &&
+    isString(value["text"]) &&
     Object.keys(value).length === 1
   )
-    return { text: value.text };
+    return { text: value["text"] };
   return undefined;
 }
 
@@ -336,7 +370,7 @@ export function checkParam(
 ): ParamValue {
   const decl = parsed.params.get(name);
   if (!decl) {
-    const known = [...parsed.params.keys()].sort();
+    const known = [...parsed.params.keys()].toSorted();
     throw new ParamError(
       "extends/unknown-parameter",
       `unknown parameter ${JSON.stringify(name)}; ${known.length > 0 ? `declared parameters: ${known.join(", ")}` : "the prompt declares no parameters"}`,
@@ -354,17 +388,27 @@ export function checkParam(
     if (!isString(v))
       throw new ParamError(
         "extends/unsupported-value",
-        `parameter ${JSON.stringify(name)} is a choice; give one of its values as a string (${decl.values!.join(", ")})`,
+        `parameter ${JSON.stringify(name)} is a choice; give one of its values as a string (${decl.values.join(", ")})`,
         name,
       );
-    if (!decl.values!.includes(v))
+    if (!decl.values.includes(v))
       throw new ParamError(
         "extends/unsupported-value",
-        `${JSON.stringify(v)} is not a value of choice ${JSON.stringify(name)}; supported: ${decl.values!.join(", ")}`,
+        `${JSON.stringify(v)} is not a value of choice ${JSON.stringify(name)}; supported: ${decl.values.join(", ")}`,
         name,
       );
   }
   return v;
+}
+
+/** The lines of a slot's supplied text, indented like the slot's tag; none for empty text. */
+function suppliedLines(text: string, indent: string): string[] {
+  if (text === "") return [];
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n+$/, "")
+    .split("\n")
+    .map((line) => (line === "" ? "" : indent + line));
 }
 
 function renderNodes(
@@ -380,13 +424,7 @@ function renderNodes(
       if (v === undefined) {
         renderNodes(node.default, values, out);
       } else {
-        const text = isString(v) ? v : v.text;
-        if (text !== "")
-          for (const line of text
-            .replace(/\r\n?/g, "\n")
-            .replace(/\n+$/, "")
-            .split("\n"))
-            out.push(line === "" ? "" : node.indent + line);
+        out.push(...suppliedLines(isString(v) ? v : v.text, node.indent));
       }
     } else {
       const v = values.get(node.name);

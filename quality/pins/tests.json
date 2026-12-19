@@ -39,9 +39,6 @@
     "test/improve/report.test.ts": {
       "type assertion": 2
     },
-    "test/load/rules.test.ts": {
-      "type assertion": 1
-    },
     "test/numbers/measure.test.ts": {
       "type assertion": 4
     },
@@ -73,15 +70,6 @@
       "type assertion": 1
     },
     "test/real/support.ts": {
-      "type assertion": 1
-    },
-    "test/resolve/effective.test.ts": {
-      "type assertion": 3
-    },
-    "test/resolve/git-source.test.ts": {
-      "type assertion": 3
-    },
-    "test/resolve/params.test.ts": {
       "type assertion": 1
     },
     "test/review/bench.test.ts": {
@@ -238,18 +226,6 @@
       "unicorn(consistent-function-scoping)": 1,
       "unicorn(no-array-sort)": 2
     },
-    "test/load/parse.test.ts": {
-      "unicorn(no-array-sort)": 5
-    },
-    "test/load/rules.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unknown-returns)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(no-array-sort)": 4
-    },
     "test/numbers/gates.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
     },
@@ -312,29 +288,6 @@
     "test/real/support.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/resolve/effective.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 1
-    },
-    "test/resolve/expand.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "test/resolve/git-source.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1
-    },
-    "test/resolve/params.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/resolve/versions.test.ts": {
-      "anti-slop(no-unknown-returns)": 1
     },
     "test/review/bench.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,
@@ -468,9 +421,6 @@
     "test/helpers/registry.ts": {
       "TS1294": 1
     },
-    "test/load/parse.test.ts": {
-      "TS4111": 3
-    },
     "test/numbers/numbers.test.ts": {
       "TS2379": 1
     },
@@ -499,18 +449,6 @@
       "TS4111": 2
     },
     "test/real/review.test.ts": {
-      "TS4111": 2
-    },
-    "test/resolve/effective.test.ts": {
-      "TS4111": 25
-    },
-    "test/resolve/expand.test.ts": {
-      "TS4111": 11
-    },
-    "test/resolve/git-source.test.ts": {
-      "TS4111": 2
-    },
-    "test/resolve/warp-compat.test.ts": {
       "TS4111": 2
     },
     "test/review/examples.test.ts": {

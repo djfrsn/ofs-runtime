@@ -51,17 +51,8 @@
     "src/improve/signals.ts": {
       "type assertion": 4
     },
-    "src/load/ajv-errors.ts": {
-      "type assertion": 3
-    },
-    "src/load/fs.ts": {
-      "type assertion": 1
-    },
     "src/load/schemas.ts": {
-      "type assertion": 3
-    },
-    "src/load/yaml.ts": {
-      "type assertion": 1
+      "type assertion": 2
     },
     "src/measure/agreement.ts": {
       "type assertion": 1
@@ -131,12 +122,6 @@
     },
     "src/registry/worktrees.ts": {
       "type assertion": 4
-    },
-    "src/resolve/expand.ts": {
-      "type assertion": 10
-    },
-    "src/resolve/extends.ts": {
-      "type assertion": 1
     },
     "src/resolve/params.ts": {
       "type assertion": 1
@@ -339,58 +324,24 @@
       "eslint(no-shadow)": 2,
       "unicorn(no-array-sort)": 1
     },
-    "src/load/ajv-errors.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(complexity)": 2,
-      "typescript(no-non-null-assertion)": 2
-    },
-    "src/load/codes.ts": {
-      "eslint(max-lines)": 1
-    },
-    "src/load/diagnostics.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "unicorn(no-array-sort)": 1
-    },
     "src/load/fs.ts": {
-      "anti-slop(no-known-value-widening)": 4,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/load/json.ts": {
       "anti-slop(no-runtime-typeof)": 2
     },
-    "src/load/loader.ts": {
-      "unicorn(no-array-sort)": 1
-    },
-    "src/load/rules/benchmarks.ts": {
-      "unicorn(no-array-sort)": 2
-    },
-    "src/load/rules/index.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/load/rules/repos.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "typescript(no-non-null-assertion)": 1
-    },
     "src/load/rules/scorers.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/load/schemas.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/load/xofs.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-shape-in-symbol-names)": 14
+      "anti-slop(no-shape-in-symbol-names)": 8
     },
     "src/load/yaml.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/mcp/records.ts": {
       "anti-slop(no-runtime-typeof)": 2
@@ -553,73 +504,22 @@
       "eslint(max-params)": 1,
       "unicorn(consistent-function-scoping)": 2
     },
-    "src/resolve/blueprint.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4
-    },
-    "src/resolve/check.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-params)": 1,
-      "typescript(no-non-null-assertion)": 11,
-      "unicorn(no-array-sort)": 2
-    },
     "src/resolve/components.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "typescript(no-non-null-assertion)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/resolve/effective.ts": {
-      "typescript(no-non-null-assertion)": 2,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/resolve/expand.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 10,
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1,
-      "typescript(no-non-null-assertion)": 10
-    },
-    "src/resolve/extends.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(no-shadow)": 2,
-      "typescript(no-non-null-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "typescript(no-non-null-assertion)": 1
     },
     "src/resolve/params.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "typescript(no-non-null-assertion)": 10,
-      "unicorn(no-array-sort)": 1
+      "typescript(no-non-null-assertion)": 4
     },
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
     "src/resolve/render.ts": {
       "anti-slop(no-chained-type-assertions)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "typescript(no-non-null-assertion)": 2,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/resolve/shared-worker.ts": {
-      "eslint(max-params)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
-    },
-    "src/resolve/sources/index.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/resolve/sources/registry.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(complexity)": 1,
-      "typescript(no-non-null-assertion)": 1
-    },
-    "src/resolve/versions.ts": {
-      "unicorn(no-array-sort)": 1
     },
     "src/review/bench/run.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
@@ -786,45 +686,6 @@
     "src/improve/signals.ts": {
       "TS2379": 10
     },
-    "src/load/ajv-errors.ts": {
-      "TS4111": 32
-    },
-    "src/load/blueprint-walk.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/automations.ts": {
-      "TS4111": 9
-    },
-    "src/load/rules/benchmarks.ts": {
-      "TS4111": 16
-    },
-    "src/load/rules/hooks.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/index.ts": {
-      "TS4111": 11
-    },
-    "src/load/rules/repos.ts": {
-      "TS4111": 30
-    },
-    "src/load/rules/scorers.ts": {
-      "TS4111": 12
-    },
-    "src/load/rules/webhooks.ts": {
-      "TS4111": 1
-    },
-    "src/load/rules/workers.ts": {
-      "TS4111": 2
-    },
-    "src/load/schema-check.ts": {
-      "TS4111": 1
-    },
-    "src/load/schemas.ts": {
-      "TS4111": 9
-    },
-    "src/load/xofs.ts": {
-      "TS4111": 11
-    },
     "src/numbers/cost.ts": {
       "TS4111": 8
     },
@@ -866,53 +727,6 @@
     "src/registry/worktrees.ts": {
       "TS1294": 1
     },
-    "src/resolve/blueprint.ts": {
-      "TS4111": 33
-    },
-    "src/resolve/check.ts": {
-      "TS4111": 4
-    },
-    "src/resolve/components.ts": {
-      "TS1294": 1,
-      "TS4111": 1
-    },
-    "src/resolve/effective.ts": {
-      "TS4111": 7
-    },
-    "src/resolve/errors.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/expand.ts": {
-      "TS1294": 1,
-      "TS4111": 86
-    },
-    "src/resolve/extends.ts": {
-      "TS4111": 19
-    },
-    "src/resolve/params.ts": {
-      "TS1294": 2,
-      "TS4111": 12
-    },
-    "src/resolve/render.ts": {
-      "TS4111": 32
-    },
-    "src/resolve/shared-worker.ts": {
-      "TS4111": 45
-    },
-    "src/resolve/sources/git.ts": {
-      "TS1294": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "TS1294": 2,
-      "TS4111": 13
-    },
-    "src/resolve/sources/registry.ts": {
-      "TS1294": 2,
-      "TS4111": 1
-    },
-    "src/resolve/workers.ts": {
-      "TS4111": 45
-    },
     "src/review/evidence.ts": {
       "TS4111": 8
     },
@@ -943,9 +757,6 @@
     }
   },
   "unused": {
-    "package.json": {
-      "dependency": 1
-    },
     "src/exec/config.ts": {
       "export": 1
     },
@@ -1008,18 +819,6 @@
     "src/improve/signals.ts": {
       "export": 5
     },
-    "src/load/codes.ts": {
-      "exported type": 1
-    },
-    "src/load/index.ts": {
-      "export": 6
-    },
-    "src/load/loader.ts": {
-      "exported type": 1
-    },
-    "src/load/xofs.ts": {
-      "export": 1
-    },
     "src/numbers/facts.ts": {
       "export": 1
     },
@@ -1077,35 +876,6 @@
       "export": 1
     },
     "src/registry/worktrees.ts": {
-      "export": 1
-    },
-    "src/resolve/blueprint.ts": {
-      "export": 1
-    },
-    "src/resolve/expand.ts": {
-      "exported type": 1
-    },
-    "src/resolve/extends.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/resolve/params.ts": {
-      "export": 1,
-      "exported type": 5
-    },
-    "src/resolve/prompt-file.ts": {
-      "export": 1
-    },
-    "src/resolve/shared-worker.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/git.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "export": 3
-    },
-    "src/resolve/versions.ts": {
       "export": 1
     },
     "src/review/bench/run.ts": {

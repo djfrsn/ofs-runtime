@@ -16,7 +16,7 @@ import { parseMarkdownWithFrontmatter } from "./frontmatter.js";
 import { parseYamlMapping } from "./yaml.js";
 
 /** Names of resources whose definition file is present, whether or not it parsed. */
-export interface PresentNames {
+interface PresentNames {
   workers: Set<string>;
   automations: Set<string>;
   runners: Set<string>;
@@ -365,7 +365,7 @@ export function readFactoryTree(rootDir: string): LoadResult {
   }
 
   collectSkills(root, "skills", tree.skillFiles, diagnostics);
-  for (const name of [...tree.present.workers].sort()) {
+  for (const name of [...tree.present.workers].toSorted()) {
     collectSkills(root, `workers/${name}/skills`, tree.skillFiles, diagnostics);
   }
   tree.skillFiles.sort();

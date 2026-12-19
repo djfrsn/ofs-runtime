@@ -4,6 +4,7 @@
  * `EffectiveFactory.components`.
  */
 import type { JsonObject, ResolvedComponent } from "../model/types.js";
+import { isObject } from "../load/json.js";
 import { ResolveError } from "./errors.js";
 import { type ParsedPrompt, parsePrompt, PromptSyntaxError } from "./params.js";
 import {
@@ -62,12 +63,15 @@ export function parseComponentPrompt(
 }
 
 export class ComponentResolver {
+  readonly sources: readonly ComponentSource[];
   private readonly byRef = new Map<string, Resolved>();
   private readonly workers = new Map<string, SharedWorkerDef>();
   private readonly blueprints = new Map<string, SharedBlueprintDef>();
   private readonly recorded = new Map<string, ResolvedComponent>();
 
-  constructor(readonly sources: readonly ComponentSource[]) {}
+  constructor(sources: readonly ComponentSource[]) {
+    this.sources = sources;
+  }
 
   resolve(raw: string, kind: ComponentKind): Resolved {
     const key = `${kind}:${raw}`;
@@ -126,8 +130,8 @@ export class ComponentResolver {
       r.source.readFile(r.version, r.version.file),
       where,
     );
-    const graph = data.blueprint;
-    if (typeof graph !== "object" || graph === null || Array.isArray(graph)) {
+    const graph = data["blueprint"];
+    if (!isObject(graph)) {
       throw new ResolveError(
         "extends/invalid-component",
         `${where}: has no \`blueprint\` mapping`,
@@ -144,7 +148,7 @@ export class ComponentResolver {
 
   /** Resolved components, sorted by kind, then reference. */
   components(): ResolvedComponent[] {
-    return [...this.recorded.values()].sort((a, b) =>
+    return [...this.recorded.values()].toSorted((a, b) =>
       a.kind === b.kind
         ? a.ref < b.ref
           ? -1

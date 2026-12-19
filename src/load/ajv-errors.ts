@@ -8,7 +8,7 @@
 import type { ErrorObject } from "ajv/dist/2020.js";
 import type { Diagnostic } from "../model/types.js";
 import { type Code, diag } from "./codes.js";
-import { escapeToken, isObject } from "./json.js";
+import { escapeToken, isObject, isString } from "./json.js";
 
 /** `JSON.stringify(oneOf/anyOf branch array)` -> message. */
 export type MessageOverrides = Map<string, string>;
@@ -35,124 +35,157 @@ function lastToken(instancePath: string): string {
 
 function describeNot(schema: unknown, data: unknown): string {
   if (isObject(schema)) {
-    const required = schema.required;
+    const required = schema["required"];
     if (Array.isArray(required)) {
       return required.length === 1
         ? `must not declare ${quoteList(required)}`
         : `must not declare ${quoteList(required)} together`;
     }
-    const anyOf = schema.anyOf;
+    const anyOf = schema["anyOf"];
     if (Array.isArray(anyOf)) {
       const keys = anyOf.flatMap((b) =>
-        isObject(b) && Array.isArray(b.required) ? b.required : [],
+        isObject(b) && Array.isArray(b["required"]) ? b["required"] : [],
       );
       const present = isObject(data)
-        ? keys.filter((k) => typeof k === "string" && k in data)
+        ? keys.filter((k) => isString(k) && k in data)
         : keys;
       return `must not declare ${quoteList(present.length > 0 ? present : keys)} here`;
     }
-    if (Array.isArray(schema.enum))
-      return `must not be one of ${quoteList(schema.enum)}`;
+    if (Array.isArray(schema["enum"]))
+      return `must not be one of ${quoteList(schema["enum"])}`;
   }
   return "is a forbidden combination";
 }
 
+/** The diagnostic code of each keyword that reports its own error. */
+const CODE_BY_KEYWORD: ReadonlyMap<string, Code> = new Map<string, Code>([
+  ["required", "schema/required"],
+  ["additionalProperties", "schema/unknown-property"],
+  ["false schema", "schema/forbidden-property"],
+  ["type", "schema/type"],
+  ["const", "schema/const"],
+  ["enum", "schema/enum"],
+  ["pattern", "schema/pattern"],
+  ["minLength", "schema/min-length"],
+  ["minItems", "schema/min-items"],
+  ["uniqueItems", "schema/unique-items"],
+  ["minProperties", "schema/min-properties"],
+  ["minimum", "schema/minimum"],
+  ["maximum", "schema/maximum"],
+  ["oneOf", "schema/one-of"],
+  ["anyOf", "schema/any-of"],
+  ["not", "schema/not"],
+  ["dependentRequired", "schema/dependent-required"],
+]);
+
 function codeFor(e: ErrorObject): Code {
   if (e.propertyName !== undefined) return "schema/property-name";
-  switch (e.keyword) {
-    case "required":
-      return "schema/required";
-    case "additionalProperties":
-      return "schema/unknown-property";
-    case "false schema":
-      return "schema/forbidden-property";
-    case "type":
-      return "schema/type";
-    case "const":
-      return "schema/const";
-    case "enum":
-      return "schema/enum";
-    case "pattern":
-      return "schema/pattern";
-    case "minLength":
-      return "schema/min-length";
-    case "minItems":
-      return "schema/min-items";
-    case "uniqueItems":
-      return "schema/unique-items";
-    case "minProperties":
-      return "schema/min-properties";
-    case "minimum":
-      return "schema/minimum";
-    case "maximum":
-      return "schema/maximum";
-    case "oneOf":
-      return "schema/one-of";
-    case "anyOf":
-      return "schema/any-of";
-    case "not":
-      return "schema/not";
-    case "dependentRequired":
-      return "schema/dependent-required";
-    // The vendored and x-ofs schemas use no other keyword that reports its own error.
-    default:
-      return "schema/one-of";
-  }
+  // The vendored and x-ofs schemas use no other keyword that reports its own error.
+  return CODE_BY_KEYWORD.get(e.keyword) ?? "schema/one-of";
 }
 
-function messageFor(e: ErrorObject, overrides: MessageOverrides): string {
-  const p = e.params as Record<string, unknown>;
-  switch (e.keyword) {
-    case "required":
-      return `missing required property ${JSON.stringify(p.missingProperty)}`;
-    case "additionalProperties":
-      return `unknown property ${JSON.stringify(p.additionalProperty)} (only \`x-\` extension keys may be added)`;
-    case "false schema":
-      return `${JSON.stringify(lastToken(e.instancePath))} is not allowed here`;
-    case "type":
-      return `must be ${Array.isArray(p.type) ? p.type.join(" or ") : String(p.type).replace(/,/g, " or ")}`;
-    case "const":
-      return `must be ${JSON.stringify(p.allowedValue)}`;
-    case "enum":
-      return `must be one of ${quoteList(Array.isArray(p.allowedValues) ? p.allowedValues : [])}`;
-    case "pattern": {
-      if (p.pattern === "\\S") return "must not be blank";
-      const description = isObject(e.parentSchema)
-        ? e.parentSchema.description
-        : undefined;
-      return typeof description === "string"
-        ? `does not match the expected form: ${description}`
-        : `must match the pattern ${String(p.pattern)}`;
-    }
-    case "minLength":
-      return p.limit === 1
+/**
+ * The `params` of an Ajv error that the messages read, as unknown values (Ajv types
+ * `params` as a record of `any`).
+ */
+interface AjvParams {
+  missingProperty?: unknown;
+  additionalProperty?: unknown;
+  property?: unknown;
+  type?: unknown;
+  allowedValue?: unknown;
+  allowedValues?: unknown;
+  pattern?: unknown;
+  limit?: unknown;
+  comparison?: unknown;
+  i?: unknown;
+  j?: unknown;
+  passingSchemas?: unknown;
+}
+
+/** The message of one keyword's error, from the error's `params` and the error itself. */
+type KeywordMessage = (p: AjvParams, e: ErrorObject) => string;
+
+function patternMessage(p: AjvParams, e: ErrorObject): string {
+  if (p.pattern === "\\S") return "must not be blank";
+  const description = isObject(e.parentSchema)
+    ? e.parentSchema["description"]
+    : undefined;
+  return isString(description)
+    ? `does not match the expected form: ${description}`
+    : `must match the pattern ${String(p.pattern)}`;
+}
+
+const MESSAGE_BY_KEYWORD: ReadonlyMap<string, KeywordMessage> = new Map<
+  string,
+  KeywordMessage
+>([
+  [
+    "required",
+    (p) => `missing required property ${JSON.stringify(p.missingProperty)}`,
+  ],
+  [
+    "additionalProperties",
+    (p) =>
+      `unknown property ${JSON.stringify(p.additionalProperty)} (only \`x-\` extension keys may be added)`,
+  ],
+  [
+    "false schema",
+    (_p, e) =>
+      `${JSON.stringify(lastToken(e.instancePath))} is not allowed here`,
+  ],
+  [
+    "type",
+    (p) =>
+      `must be ${Array.isArray(p.type) ? p.type.join(" or ") : String(p.type).replace(/,/g, " or ")}`,
+  ],
+  ["const", (p) => `must be ${JSON.stringify(p.allowedValue)}`],
+  [
+    "enum",
+    (p) =>
+      `must be one of ${quoteList(Array.isArray(p.allowedValues) ? p.allowedValues : [])}`,
+  ],
+  ["pattern", patternMessage],
+  [
+    "minLength",
+    (p) =>
+      p.limit === 1
         ? "must not be empty"
-        : `must have at least ${String(p.limit)} characters`;
-    case "minItems":
-      return `must have at least ${String(p.limit)} item(s)`;
-    case "uniqueItems":
-      return `must not hold duplicate items (items ${String(p.j)} and ${String(p.i)} are identical)`;
-    case "minProperties":
-      return `must have at least ${String(p.limit)} entr${p.limit === 1 ? "y" : "ies"}`;
-    case "minimum":
-      return `must be ${String(p.comparison)} ${String(p.limit)}`;
-    case "maximum":
-      return `must be ${String(p.comparison)} ${String(p.limit)}`;
-    case "oneOf":
-    case "anyOf":
-      return (
-        overrides.get(JSON.stringify(e.schema)) ??
-        (e.keyword === "oneOf"
-          ? "must match exactly one of the allowed forms"
-          : "must match one of the allowed forms")
-      );
-    case "not":
-      return describeNot(e.schema, e.data);
-    case "dependentRequired":
-      return `${JSON.stringify(p.property)} requires ${JSON.stringify(p.missingProperty)}`;
-    default:
-      return e.message ?? `fails the ${e.keyword} rule`;
-  }
+        : `must have at least ${String(p.limit)} characters`,
+  ],
+  ["minItems", (p) => `must have at least ${String(p.limit)} item(s)`],
+  [
+    "uniqueItems",
+    (p) =>
+      `must not hold duplicate items (items ${String(p.j)} and ${String(p.i)} are identical)`,
+  ],
+  [
+    "minProperties",
+    (p) =>
+      `must have at least ${String(p.limit)} entr${p.limit === 1 ? "y" : "ies"}`,
+  ],
+  ["minimum", (p) => `must be ${String(p.comparison)} ${String(p.limit)}`],
+  ["maximum", (p) => `must be ${String(p.comparison)} ${String(p.limit)}`],
+  ["not", (_p, e) => describeNot(e.schema, e.data)],
+  [
+    "dependentRequired",
+    (p) =>
+      `${JSON.stringify(p.property)} requires ${JSON.stringify(p.missingProperty)}`,
+  ],
+]);
+
+function messageFor(e: ErrorObject, overrides: MessageOverrides): string {
+  if (e.keyword === "oneOf" || e.keyword === "anyOf")
+    return (
+      overrides.get(JSON.stringify(e.schema)) ??
+      (e.keyword === "oneOf"
+        ? "must match exactly one of the allowed forms"
+        : "must match one of the allowed forms")
+    );
+  const message = MESSAGE_BY_KEYWORD.get(e.keyword);
+  if (message === undefined) return e.message ?? `fails the ${e.keyword} rule`;
+  const params: AjvParams = e.params;
+  return message(params, e);
 }
 
 const ANNOTATIONS = new Set([
@@ -182,11 +215,14 @@ function takeBranchErrors(out: ErrorObject[], e: ErrorObject): ErrorObject[] {
     );
   if (!inline && alone) {
     const block: ErrorObject[] = [];
-    while (
-      out.length > 0 &&
-      within(out[out.length - 1]!.instancePath, e.instancePath)
-    )
-      block.unshift(out.pop()!);
+    for (
+      let last = out.at(-1);
+      last !== undefined && within(last.instancePath, e.instancePath);
+      last = out.at(-1)
+    ) {
+      out.pop();
+      block.unshift(last);
+    }
     return block;
   }
   const prefix = e.schemaPath + "/";
@@ -216,7 +252,8 @@ function prune(errors: readonly ErrorObject[]): ErrorObject[] {
         b.instancePath === e.instancePath &&
         b.propertyName === undefined,
     );
-    const passing = (e.params as { passingSchemas?: unknown }).passingSchemas;
+    const params: AjvParams = e.params;
+    const passing = params.passingSchemas;
     const rest = block.filter((b) => !typeMismatches.includes(b));
     if (
       (passing === null || passing === undefined) &&
@@ -240,16 +277,15 @@ export function ajvErrorsToDiagnostics(
   const result: Diagnostic[] = [];
   for (const e of prune(errors)) {
     let pointer = options.basePointer + e.instancePath;
-    const params = e.params as Record<string, unknown>;
     let message = messageFor(e, options.overrides);
     if (e.propertyName !== undefined) {
       pointer += "/" + escapeToken(e.propertyName);
       message = `invalid name ${JSON.stringify(e.propertyName)}: ${message}`;
     } else if (
       e.keyword === "additionalProperties" &&
-      typeof params.additionalProperty === "string"
+      isString(e.params["additionalProperty"])
     ) {
-      pointer += "/" + escapeToken(params.additionalProperty);
+      pointer += "/" + escapeToken(e.params["additionalProperty"]);
     }
     const d = diag(codeFor(e), message, { file: options.file, pointer });
     const key = `${d.code}\u0000${pointer}\u0000${message}`;

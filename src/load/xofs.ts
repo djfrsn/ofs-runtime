@@ -5,7 +5,7 @@
 import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
-import { indexedObjects, isObject, pointer } from "./json.js";
+import { indexedObjects, isObject, isString, pointer } from "./json.js";
 import { checkJsonSchema, validateXOfsShape } from "./schemas.js";
 
 const KEY = "x-ofs";
@@ -19,25 +19,11 @@ export function checkStageXOfs(
   const value = stage[KEY];
   if (value === undefined) return [];
   const at = pointer(stagePointer, KEY);
-  const shape = validateXOfsShape("stage", value, file, at);
-  if (shape.length > 0 || !isObject(value)) return shape;
-  const out: Diagnostic[] = [];
-  const seen = new Set<string>();
-  for (const [check, i] of indexedObjects(value.checks)) {
-    const name = check.name;
-    if (typeof name !== "string") continue;
-    if (seen.has(name))
-      out.push(
-        diag(
-          "x-ofs/duplicate-check-name",
-          `check name ${JSON.stringify(name)} is used twice in this stage`,
-          { file, pointer: pointer(at, "checks", i, "name") },
-        ),
-      );
-    seen.add(name);
-  }
-  if (value.outputSchema !== undefined) {
-    const problem = checkJsonSchema(value.outputSchema);
+  const schemaProblems = validateXOfsShape("stage", value, file, at);
+  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
+  const out = duplicateCheckNames(value, file, at, "stage");
+  if (value["outputSchema"] !== undefined) {
+    const problem = checkJsonSchema(value["outputSchema"]);
     if (problem !== undefined)
       out.push(
         diag(
@@ -73,9 +59,9 @@ function duplicateCheckNames(
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
-  for (const [check, i] of indexedObjects(value.checks)) {
-    const name = check.name;
-    if (typeof name !== "string") continue;
+  for (const [check, i] of indexedObjects(value["checks"])) {
+    const name = check["name"];
+    if (!isString(name)) continue;
     if (seen.has(name))
       out.push(
         diag(
@@ -104,15 +90,12 @@ export function checkBenchmarkTaskXOfs(
   const value = data[KEY];
   if (value === undefined) return [];
   const at = pointer("", KEY);
-  const shape = validateXOfsShape("benchmarkTask", value, file, at);
-  if (shape.length > 0 || !isObject(value)) return shape;
+  const schemaProblems = validateXOfsShape("benchmarkTask", value, file, at);
+  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   return duplicateCheckNames(value, file, at, "task");
 }
 
-export function checkFactoryXOfs(
-  factory: JsonObject,
-  file: string,
-): Diagnostic[] {
+function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const value: Json | undefined = factory[KEY];
   if (value === undefined) return [];
   return validateXOfsShape("factory", value, file, pointer("", KEY));
@@ -143,22 +126,22 @@ export function checkMcpServersXOfs(
 /** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage and each gate. */
 export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const out = checkFactoryXOfs(factory, file);
-  out.push(...checkMcpServersXOfs(factory.mcpServers, file, "/mcpServers"));
-  const defaults = factory.workerDefaults;
+  out.push(...checkMcpServersXOfs(factory["mcpServers"], file, "/mcpServers"));
+  const defaults = factory["workerDefaults"];
   if (isObject(defaults))
     out.push(
       ...checkMcpServersXOfs(
-        defaults.mcpServers,
+        defaults["mcpServers"],
         file,
         "/workerDefaults/mcpServers",
       ),
     );
   walkRawStages(
-    factory.blueprint,
+    factory["blueprint"],
     "/blueprint",
     ({ stage, pointer: stagePointer }) => {
       out.push(...checkStageXOfs(stage, file, stagePointer));
-      const gates = stage.gates;
+      const gates = stage["gates"];
       if (!isObject(gates)) return;
       for (const [name, gate] of Object.entries(gates)) {
         if (isObject(gate))

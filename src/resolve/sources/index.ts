@@ -10,13 +10,12 @@ import type { LoadedFactory } from "../../model/types.js";
 import { isObject, isString, objectList } from "../../load/json.js";
 import { ResolveError } from "../errors.js";
 import type { ComponentKind } from "../refs.js";
-import { GitSource, type GitSourceSpec } from "./git.js";
+import { type GitOptions, GitSource, type GitSourceSpec } from "./git.js";
 import { RegistrySource } from "./registry.js";
 import type { ComponentSource, ComponentVersion } from "./types.js";
 
 export type { ComponentSource, ComponentVersion } from "./types.js";
-export { GitSource, type GitSourceSpec, describeGit, gitUrl } from "./git.js";
-export { RegistrySource } from "./registry.js";
+export { GitSource, type GitSourceSpec } from "./git.js";
 
 /** A source as configured: a registry directory or a git repository. */
 export type SourceSpec = { path: string } | GitSourceSpec;
@@ -35,19 +34,22 @@ export interface SourceOptions {
 /** `$OFS_HOME/cache/components`, with `$OFS_HOME` defaulting to `~/.ofs`. */
 export function defaultCacheDir(env: NodeJS.ProcessEnv = process.env): string {
   const home =
-    env.OFS_HOME && env.OFS_HOME.trim() !== ""
-      ? env.OFS_HOME
+    env["OFS_HOME"] && env["OFS_HOME"].trim() !== ""
+      ? env["OFS_HOME"]
       : join(homedir(), ".ofs");
   return join(home, "cache", "components");
 }
 
 /** A source that could not be configured; it fails when consulted (never a silent skip). */
 class FailedSource implements ComponentSource {
+  readonly description: string;
+  private readonly error: ResolveError;
   readonly warnings: string[] = [];
-  constructor(
-    readonly description: string,
-    private readonly error: ResolveError,
-  ) {}
+
+  constructor(description: string, error: ResolveError) {
+    this.description = description;
+    this.error = error;
+  }
   listVersions(): ComponentVersion[] {
     throw this.error;
   }
@@ -61,11 +63,9 @@ function gitSource(
   options: SourceOptions,
 ): ComponentSource {
   const cacheDir = options.cacheDir ?? defaultCacheDir();
-  const opts = {
-    cacheDir,
-    ...(options.refresh ? { refresh: true } : {}),
-    ...(options.offline ? { offline: true } : {}),
-  };
+  const opts: GitOptions = { cacheDir };
+  if (options.refresh) opts.refresh = true;
+  if (options.offline) opts.offline = true;
   try {
     return new GitSource(spec, opts);
   } catch (err) {
@@ -81,18 +81,18 @@ function factorySources(
 ): ComponentSource[] {
   const xofs = loaded.factory.data["x-ofs"];
   if (!isObject(xofs)) return [];
-  return objectList(xofs.sources).flatMap((entry): ComponentSource[] => {
-    if (isString(entry.git)) {
-      const spec: GitSourceSpec = { git: entry.git };
-      if (isString(entry.ref)) spec.ref = entry.ref;
-      if (isString(entry.path)) spec.path = entry.path;
+  return objectList(xofs["sources"]).flatMap((entry): ComponentSource[] => {
+    if (isString(entry["git"])) {
+      const spec: GitSourceSpec = { git: entry["git"] };
+      if (isString(entry["ref"])) spec.ref = entry["ref"];
+      if (isString(entry["path"])) spec.path = entry["path"];
       return [gitSource(spec, options)];
     }
-    if (isString(entry.path))
+    if (isString(entry["path"]))
       return [
         new RegistrySource(
-          resolve(loaded.root, ...entry.path.split("/")),
-          `path:${entry.path}`,
+          resolve(loaded.root, ...entry["path"].split("/")),
+          `path:${entry["path"]}`,
         ),
       ];
     return [];

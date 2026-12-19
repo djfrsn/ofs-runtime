@@ -19,8 +19,8 @@ export function checkScorer(
       ),
     );
   }
-  if (Array.isArray(data.workers)) {
-    data.workers.forEach((name, i) => {
+  if (Array.isArray(data["workers"])) {
+    data["workers"].forEach((name, i) => {
       if (isString(name) && !ctx.tree.present.workers.has(name)) {
         out.push(
           diag(
@@ -32,7 +32,7 @@ export function checkScorer(
       }
     });
   }
-  if (data.stages !== undefined && !ctx.hasBlueprint) {
+  if (data["stages"] !== undefined && !ctx.hasBlueprint) {
     out.push(
       diag(
         "scorers/stage-without-blueprint",
@@ -44,7 +44,8 @@ export function checkScorer(
   // `x-improve` (docs/improve.md) is this runtime's key outside `x-ofs`, so no schema checks it.
   if (
     data["x-improve"] !== undefined &&
-    typeof data["x-improve"] !== "boolean"
+    data["x-improve"] !== true &&
+    data["x-improve"] !== false
   ) {
     out.push(
       diag(
@@ -55,27 +56,27 @@ export function checkScorer(
     );
   }
   const passing =
-    typeof data.passingScore === "number" ? data.passingScore : undefined;
-  const labels = indexedObjects(data.labels);
+    typeof data["passingScore"] === "number" ? data["passingScore"] : undefined;
+  const labels = indexedObjects(data["labels"]);
   const values = new Map<string, number>();
   for (const [label, i] of labels) {
-    if (!isString(label.value)) continue;
-    const first = values.get(label.value);
+    if (!isString(label["value"])) continue;
+    const first = values.get(label["value"]);
     if (first !== undefined) {
       out.push(
         diag(
           "scorers/duplicate-label",
-          `label value ${JSON.stringify(label.value)} is already used by /labels/${first}`,
+          `label value ${JSON.stringify(label["value"])} is already used by /labels/${first}`,
           { file, pointer: pointer("/labels", i, "value") },
         ),
       );
     } else {
-      values.set(label.value, i);
+      values.set(label["value"], i);
     }
   }
   if (passing !== undefined) {
     const scores = labels
-      .map(([l]) => l.score)
+      .map(([l]) => l["score"])
       .filter((s): s is number => typeof s === "number");
     if (!scores.some((s) => s >= passing)) {
       out.push(
@@ -103,10 +104,10 @@ export function checkScorer(
 export function checkScorerNames(scorers: LoadedMarkdownFile[]): Diagnostic[] {
   const out: Diagnostic[] = [];
   const seen = new Map<string, string>();
-  for (const scorer of [...scorers].sort((a, b) =>
+  for (const scorer of scorers.toSorted((a, b) =>
     a.file.localeCompare(b.file),
   )) {
-    const name = scorer.data.name;
+    const name = scorer.data["name"];
     if (!isString(name)) continue;
     const first = seen.get(name);
     if (first !== undefined) {

@@ -13,7 +13,13 @@ import { posix } from "node:path";
 import semver from "semver";
 import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { parseMarkdownWithFrontmatter } from "../../load/frontmatter.js";
-import { entryKind, listEntries, readText, walkPath } from "../../load/fs.js";
+import {
+  type Entry,
+  entryKind,
+  listEntries,
+  readText,
+  walkPath,
+} from "../../load/fs.js";
 import { isString } from "../../load/json.js";
 import { parseYamlMapping } from "../../load/yaml.js";
 import { ResolveError } from "../errors.js";
@@ -29,12 +35,19 @@ function firstProblem(diagnostics: Diagnostic[]): string {
     : "unknown problem";
 }
 
+/** A component definition as read: its mapping, and the Markdown body of a worker. */
+interface ComponentDefinition {
+  data: JsonObject;
+  /** Empty for a blueprint. */
+  body: string;
+}
+
 /** Parses a component definition leniently: YAML or frontmatter, no schema. */
 export function parseDefinition(
   kind: ComponentKind,
   text: string,
   where: string,
-): { data: JsonObject; body: string } {
+): ComponentDefinition {
   const diagnostics: Diagnostic[] = [];
   if (kind === "blueprint") {
     const data = parseYamlMapping(
@@ -76,6 +89,10 @@ function insideComponent(rel: string): string | undefined {
 }
 
 export class RegistrySource implements ComponentSource {
+  /** Absolute path of the registry directory. */
+  private readonly root: string;
+  /** How the source is shown (never a machine-local absolute path). */
+  readonly description: string;
   readonly warnings: string[] = [];
   private readonly cache = new Map<string, ComponentVersion[]>();
 
@@ -83,10 +100,10 @@ export class RegistrySource implements ComponentSource {
    * @param root absolute path of the registry directory
    * @param description how the source is shown (never a machine-local absolute path)
    */
-  constructor(
-    private readonly root: string,
-    readonly description: string,
-  ) {}
+  constructor(root: string, description: string) {
+    this.root = root;
+    this.description = description;
+  }
 
   private read(rel: string): string {
     const diagnostics: Diagnostic[] = [];
@@ -119,62 +136,27 @@ export class RegistrySource implements ComponentSource {
     const cached = this.cache.get(key);
     if (cached) return cached;
     this.checkRoot();
-    const parts = name.split("/");
-    const base = parts.pop()!;
+    // `<roster>/<name>` for a worker: the last segment is the component's own name.
+    const slash = name.lastIndexOf("/");
+    const base = name.slice(slash + 1);
     const parent =
-      kind === "blueprint" ? "blueprints" : `workers/${parts.join("/")}`;
-    const file = kind === "blueprint" ? "blueprint.yaml" : "agent.md";
+      kind === "blueprint"
+        ? "blueprints"
+        : `workers/${name.slice(0, Math.max(slash, 0))}`;
     const found: ComponentVersion[] = [];
     const parentKind = walkPath(this.root, parent).kind;
     if (parentKind === "dir") {
       const entries = listEntries(this.root, parent, []) ?? [];
       for (const entry of entries) {
-        const [entryName, suffix, extra] = entry.name.split("@");
-        if (entryName !== base || extra !== undefined) continue;
-        const dir = `${parent}/${entry.name}`;
-        if (entry.kind === "symlink")
-          throw new ResolveError(
-            "extends/invalid-component",
-            `${this.description}: ${dir} is a symlink; symlinks are not followed`,
-          );
-        if (entry.kind !== "dir") continue;
-        if (suffix !== undefined && !MAJOR_SUFFIX.test(suffix)) {
-          throw new ResolveError(
-            "extends/invalid-component",
-            `${this.description}: ${dir}: a maintenance line is named <name>@<major> with a plain non-negative integer major`,
-          );
-        }
-        if (walkPath(this.root, `${dir}/${file}`).kind !== "file") continue;
-        const where = `${this.description}: ${dir}/${file}`;
-        const { data } = parseDefinition(
-          kind,
-          this.read(`${dir}/${file}`),
-          where,
-        );
-        const version = data.version;
-        if (
-          !isString(version) ||
-          semver.valid(version) === null ||
-          semver.clean(version) !== version
-        ) {
-          throw new ResolveError(
-            "extends/invalid-component",
-            `${where}: \`version\` must be a semantic version such as "1.0.0"`,
-          );
-        }
-        if (suffix !== undefined && semver.major(version) !== Number(suffix)) {
-          throw new ResolveError(
-            "extends/invalid-component",
-            `${where}: version ${version} is not on the maintenance line @${suffix}`,
-          );
-        }
-        const twin = found.find((v) => semver.eq(v.version, version));
+        const stored = this.storedVersion(kind, parent, base, entry);
+        if (!stored) continue;
+        const twin = found.find((v) => semver.eq(v.version, stored.version));
         if (twin)
           throw new ResolveError(
             "extends/invalid-component",
-            `${where}: version ${version} is also stored in ${twin.dir}`,
+            `${this.description}: ${stored.dir}/${stored.file}: version ${stored.version} is also stored in ${twin.dir}`,
           );
-        found.push({ version, dir, file });
+        found.push(stored);
       }
     } else if (parentKind === "symlink") {
       throw new ResolveError(
@@ -185,6 +167,56 @@ export class RegistrySource implements ComponentSource {
     found.sort((a, b) => semver.rcompare(a.version, b.version));
     this.cache.set(key, found);
     return found;
+  }
+
+  /**
+   * The version of component `base` stored in the directory entry `entry` of `parent`
+   * (`<base>` or the maintenance line `<base>@<major>`), or `undefined` when the entry
+   * holds none.
+   */
+  private storedVersion(
+    kind: ComponentKind,
+    parent: string,
+    base: string,
+    entry: Entry,
+  ): ComponentVersion | undefined {
+    const [entryName, suffix, extra] = entry.name.split("@");
+    if (entryName !== base || extra !== undefined) return undefined;
+    const dir = `${parent}/${entry.name}`;
+    if (entry.kind === "symlink")
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${this.description}: ${dir} is a symlink; symlinks are not followed`,
+      );
+    if (entry.kind !== "dir") return undefined;
+    if (suffix !== undefined && !MAJOR_SUFFIX.test(suffix)) {
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${this.description}: ${dir}: a maintenance line is named <name>@<major> with a plain non-negative integer major`,
+      );
+    }
+    const file = kind === "blueprint" ? "blueprint.yaml" : "agent.md";
+    if (walkPath(this.root, `${dir}/${file}`).kind !== "file") return undefined;
+    const where = `${this.description}: ${dir}/${file}`;
+    const { data } = parseDefinition(kind, this.read(`${dir}/${file}`), where);
+    const version = data["version"];
+    if (
+      !isString(version) ||
+      semver.valid(version) === null ||
+      semver.clean(version) !== version
+    ) {
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${where}: \`version\` must be a semantic version such as "1.0.0"`,
+      );
+    }
+    if (suffix !== undefined && semver.major(version) !== Number(suffix)) {
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${where}: version ${version} is not on the maintenance line @${suffix}`,
+      );
+    }
+    return { version, dir, file };
   }
 
   readFile(version: ComponentVersion, rel: string): string {

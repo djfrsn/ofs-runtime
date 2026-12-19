@@ -86,8 +86,3 @@ export async function validateFactory(
   result.diagnostics = sortDiagnostics(diagnostics);
   return result;
 }
-
-export { buildEffective } from "../resolve/effective.js";
-export { checkEffective } from "../resolve/check.js";
-export { CODES, hasErrors } from "./codes.js";
-export { sortDiagnostics, countBySeverity } from "./diagnostics.js";

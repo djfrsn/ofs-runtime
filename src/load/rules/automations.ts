@@ -11,18 +11,18 @@ export function checkAutomation(
 ): Diagnostic[] {
   const out: Diagnostic[] = [];
   if (
-    isString(automation.worker) &&
-    !ctx.tree.present.workers.has(automation.worker)
+    isString(automation["worker"]) &&
+    !ctx.tree.present.workers.has(automation["worker"])
   ) {
     out.push(
       diag(
         "automations/unknown-worker",
-        `no worker directory workers/${automation.worker}/`,
+        `no worker directory workers/${automation["worker"]}/`,
         { file, pointer: "/worker" },
       ),
     );
   }
-  if (isString(automation.stage) && !ctx.hasBlueprint) {
+  if (isString(automation["stage"]) && !ctx.hasBlueprint) {
     out.push(
       diag(
         "automations/stage-without-blueprint",
@@ -34,13 +34,13 @@ export function checkAutomation(
   // "At most one inline schedule per automation may omit schedule.name." Null or blank counts as omitted.
   let unnamed: number | undefined;
   const names = new Map<string, number>();
-  for (const [trigger, i] of indexedObjects(automation.triggers)) {
-    const schedule = trigger.schedule;
+  for (const [trigger, i] of indexedObjects(automation["triggers"])) {
+    const schedule = trigger["schedule"];
     if (!isObject(schedule)) continue;
     const at = pointer("/triggers", i, "schedule");
     const name =
-      isString(schedule.name) && schedule.name.trim() !== ""
-        ? schedule.name
+      isString(schedule["name"]) && schedule["name"].trim() !== ""
+        ? schedule["name"]
         : undefined;
     if (name === undefined) {
       if (unnamed !== undefined) {
