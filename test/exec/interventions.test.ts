@@ -159,7 +159,7 @@ describe("cancel and retry", () => {
       { gate: "go_live", choice: "ship" },
     ]);
     expect(outcome.status).toBe("completed");
-    expect(store.visits(task.id).review).toBe(4);
+    expect(store.visits(task.id)["review"]).toBe(4);
     store.close();
   });
 });

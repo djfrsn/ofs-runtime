@@ -75,23 +75,23 @@ function positiveInt(
 
 export function factoryDefaults(factory: EffectiveFactory): Defaults {
   const x = xofs(factory.ext, "factory");
-  const d = x.defaults;
+  const d = x["defaults"];
   if (d !== undefined && d !== null && !isObject(d))
     throw new ConfigError("factory: x-ofs.defaults must be a mapping");
   const defaults = isObject(d) ? d : {};
   return {
     maxAttempts: positiveInt(
-      defaults.maxAttempts,
+      defaults["maxAttempts"],
       "factory: x-ofs.defaults.maxAttempts",
       DEFAULT_MAX_ATTEMPTS,
       0,
     ),
     maxVisits: positiveInt(
-      defaults.maxVisits,
+      defaults["maxVisits"],
       "factory: x-ofs.defaults.maxVisits",
       DEFAULT_MAX_VISITS,
     ),
-    commit: commitMode(defaults.commit),
+    commit: commitMode(defaults["commit"]),
   };
 }
 
@@ -105,33 +105,37 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   const where = `stage ${stage.name}`;
   const x = xofs(stage.ext, where);
   const checks: CheckSpec[] = [];
-  if (x.checks !== undefined && x.checks !== null) {
-    if (!Array.isArray(x.checks))
+  if (x["checks"] !== undefined && x["checks"] !== null) {
+    if (!Array.isArray(x["checks"]))
       throw new ConfigError(`${where}: x-ofs.checks must be a list`);
-    x.checks.forEach((c, i) => {
-      if (!isObject(c) || typeof c.run !== "string" || c.run.trim() === "") {
+    x["checks"].forEach((c, i) => {
+      if (
+        !isObject(c) ||
+        typeof c["run"] !== "string" ||
+        c["run"].trim() === ""
+      ) {
         throw new ConfigError(
           `${where}: x-ofs.checks[${i}] needs a run command`,
         );
       }
       checks.push({
         name:
-          typeof c.name === "string" && c.name !== ""
-            ? c.name
+          typeof c["name"] === "string" && c["name"] !== ""
+            ? c["name"]
             : `check-${i + 1}`,
-        run: c.run,
+        run: c["run"],
         timeoutSeconds: positiveInt(
-          c.timeoutSeconds,
+          c["timeoutSeconds"],
           `${where}: x-ofs.checks[${i}].timeoutSeconds`,
           DEFAULT_CHECK_TIMEOUT_SECONDS,
         ),
       });
     });
   }
-  const session = x.session ?? "worker";
+  const session = x["session"] ?? "worker";
   if (session !== "worker" && session !== "fresh")
     throw new ConfigError(`${where}: x-ofs.session must be worker or fresh`);
-  const schema = x.outputSchema;
+  const schema = x["outputSchema"];
   if (schema !== undefined && schema !== null && !isObject(schema)) {
     throw new ConfigError(
       `${where}: x-ofs.outputSchema must be a JSON Schema object`,
@@ -140,13 +144,13 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   const settings: StageSettings = {
     checks,
     maxAttempts: positiveInt(
-      x.maxAttempts,
+      x["maxAttempts"],
       `${where}: x-ofs.maxAttempts`,
       defaults.maxAttempts,
       0,
     ),
     maxVisits: positiveInt(
-      x.maxVisits,
+      x["maxVisits"],
       `${where}: x-ofs.maxVisits`,
       defaults.maxVisits,
     ),
@@ -155,7 +159,7 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   if (isObject(schema)) settings.outputSchema = schema;
   let review: ReviewSettings | undefined;
   try {
-    review = reviewSettings(x.review, where);
+    review = reviewSettings(x["review"], where);
   } catch (error) {
     throw new ConfigError((error as Error).message);
   }
@@ -171,27 +175,31 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
   const where = `stage ${stage.name} gate ${gate.name}`;
   const x = xofs(gate.ext, where);
   const settings: GateSettings = {};
-  if (x.answers !== undefined && x.answers !== null) {
+  if (x["answers"] !== undefined && x["answers"] !== null) {
     if (
-      !Array.isArray(x.answers) ||
-      x.answers.length === 0 ||
-      !x.answers.every((a) => typeof a === "string" && a !== "")
+      !Array.isArray(x["answers"]) ||
+      x["answers"].length === 0 ||
+      !x["answers"].every((a) => typeof a === "string" && a !== "")
     ) {
       throw new ConfigError(
         `${where}: x-ofs.answers must be a non-empty list of strings`,
       );
     }
-    settings.answers = x.answers as string[];
+    settings.answers = x["answers"] as string[];
   }
-  if (x.openIf !== undefined && x.openIf !== null) {
-    const o = x.openIf;
-    if (!isObject(o) || typeof o.run !== "string" || o.run.trim() === "") {
+  if (x["openIf"] !== undefined && x["openIf"] !== null) {
+    const o = x["openIf"];
+    if (
+      !isObject(o) ||
+      typeof o["run"] !== "string" ||
+      o["run"].trim() === ""
+    ) {
       throw new ConfigError(`${where}: x-ofs.openIf needs a run command`);
     }
     settings.openIf = {
-      run: o.run,
+      run: o["run"],
       timeoutSeconds: positiveInt(
-        o.timeoutSeconds,
+        o["timeoutSeconds"],
         `${where}: x-ofs.openIf.timeoutSeconds`,
         DEFAULT_CHECK_TIMEOUT_SECONDS,
       ),

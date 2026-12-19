@@ -537,12 +537,6 @@
     "test/cli/resolve.test.ts": {
       "TS4111": 4
     },
-    "test/exec/helpers.ts": {
-      "TS4111": 4
-    },
-    "test/exec/interventions.test.ts": {
-      "TS4111": 1
-    },
     "test/harness/adapters-env.test.ts": {
       "TS4111": 8
     },
@@ -555,15 +549,6 @@
     "test/harness/fixtures/mock-agent.ts": {
       "TS4111": 11,
       "TS7027": 1
-    },
-    "test/helpers/fixture.ts": {
-      "TS1294": 1
-    },
-    "test/helpers/no-default-home.ts": {
-      "TS4111": 6
-    },
-    "test/helpers/registry.ts": {
-      "TS1294": 1
     },
     "test/load/parse.test.ts": {
       "TS4111": 3

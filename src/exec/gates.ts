@@ -1,17 +1,18 @@
 import { newEvent, type EventContext } from "./events.js";
 import type { GateRecord, Store } from "./store.js";
 
+type GateAnswerErrorCode =
+  | "unknown-gate"
+  | "already-answered"
+  | "invalid-choice"
+  | "empty-answer"
+  | "task-closed";
+
 export class GateAnswerError extends Error {
-  constructor(
-    readonly code:
-      | "unknown-gate"
-      | "already-answered"
-      | "invalid-choice"
-      | "empty-answer"
-      | "task-closed",
-    message: string,
-  ) {
+  readonly code: GateAnswerErrorCode;
+  constructor(code: GateAnswerErrorCode, message: string) {
     super(message);
+    this.code = code;
   }
 }
 

@@ -270,11 +270,11 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
       factoryId?: string;
     };
     delete out.factoryId;
-    if (out.type === "check.ran") out.payload.durationMs = 0;
+    if (out.type === "check.ran") out.payload["durationMs"] = 0;
     if (out.type === "runner.started" || out.type === "runner.stopped")
-      out.payload.runner = "R";
-    if (out.type === "runner.started" && out.payload.takeover)
-      out.payload.takeover = { previousRunner: "R" };
+      out.payload["runner"] = "R";
+    if (out.type === "runner.started" && out.payload["takeover"])
+      out.payload["takeover"] = { previousRunner: "R" };
     return out;
   });
 }

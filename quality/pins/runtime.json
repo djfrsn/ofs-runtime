@@ -903,36 +903,6 @@
       "TS1294": 2,
       "TS6133": 1
     },
-    "src/exec/config.ts": {
-      "TS4111": 33
-    },
-    "src/exec/errors.ts": {
-      "TS1294": 3
-    },
-    "src/exec/executor.ts": {
-      "TS2322": 1,
-      "TS2375": 3,
-      "TS2379": 2
-    },
-    "src/exec/fake-agent.ts": {
-      "TS1294": 2
-    },
-    "src/exec/gates.ts": {
-      "TS1294": 1
-    },
-    "src/exec/home.ts": {
-      "TS4111": 1
-    },
-    "src/exec/log.ts": {
-      "TS4111": 4
-    },
-    "src/exec/protocol.ts": {
-      "TS4111": 16
-    },
-    "src/exec/store.ts": {
-      "TS1294": 1,
-      "TS4111": 77
-    },
     "src/harness/adapters.ts": {
       "TS2322": 1,
       "TS4111": 1

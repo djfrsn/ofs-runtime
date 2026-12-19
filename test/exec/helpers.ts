@@ -20,13 +20,13 @@ export function useTempHome(): { readonly home: string } {
   const state = { home: "" };
   let previous: string | undefined;
   beforeEach(() => {
-    previous = process.env.OFS_HOME;
+    previous = process.env["OFS_HOME"];
     state.home = mkdtempSync(join(tmpdir(), "ofs-exec-"));
-    process.env.OFS_HOME = state.home;
+    process.env["OFS_HOME"] = state.home;
   });
   afterEach(() => {
-    if (previous === undefined) delete process.env.OFS_HOME;
-    else process.env.OFS_HOME = previous;
+    if (previous === undefined) delete process.env["OFS_HOME"];
+    else process.env["OFS_HOME"] = previous;
     rmSync(state.home, { recursive: true, force: true });
   });
   return state;

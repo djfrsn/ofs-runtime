@@ -1,20 +1,26 @@
 /** Another live runner holds the task's lease. */
 export class TaskBusyError extends Error {
-  constructor(readonly taskId: string) {
+  readonly taskId: string;
+  constructor(taskId: string) {
     super(`task ${taskId} is being run by another runner`);
+    this.taskId = taskId;
   }
 }
 
 /** This runner lost the task's lease (it went stale and another runner took over). */
 export class LeaseLostError extends Error {
-  constructor(readonly taskId: string) {
+  readonly taskId: string;
+  constructor(taskId: string) {
     super(`lost the lease of task ${taskId} to another runner`);
+    this.taskId = taskId;
   }
 }
 
 export class UnknownTaskError extends Error {
-  constructor(readonly taskId: string) {
+  readonly taskId: string;
+  constructor(taskId: string) {
     super(`no task ${taskId} in this factory`);
+    this.taskId = taskId;
   }
 }
 

@@ -154,11 +154,21 @@ function withPhase(pos: Position, phase: Phase): Position {
   return next;
 }
 
+/** `T` with every key whose value may be undefined made optional and its undefined removed. */
+type Defined<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K];
+} & {
+  [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<
+    T[K],
+    undefined
+  >;
+};
+
 /** Drops undefined values so payloads stay plain JSON. */
-function defined<T extends object>(value: T): T {
+function defined<T extends object>(value: T): Defined<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== undefined),
-  ) as T;
+  ) as Defined<T>;
 }
 
 /**

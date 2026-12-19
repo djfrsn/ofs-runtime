@@ -231,12 +231,11 @@ export const SCHEMA_VERSION = MIGRATIONS.length;
 
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
-  constructor(
-    message: string,
-    /** The version found in the file (0 when it has no schema table). */
-    readonly found: number,
-  ) {
+  /** The version found in the file (0 when it has no schema table). */
+  readonly found: number;
+  constructor(message: string, found: number) {
     super(message);
+    this.found = found;
   }
 }
 
@@ -335,7 +334,7 @@ export class Store {
             | Row
             | undefined)
         : undefined;
-      const version = row ? num(row.version) : 0;
+      const version = row ? num(row["version"]) : 0;
       if (version > SCHEMA_VERSION) {
         throw new StoreSchemaError(
           `state store schema version ${version} is newer than this runtime (${SCHEMA_VERSION}); upgrade ofs-runtime to read it`,
@@ -379,7 +378,7 @@ export class Store {
       const row = this.db.prepare("SELECT version FROM schema_version").get() as
         | Row
         | undefined;
-      let version = row ? num(row.version) : 0;
+      let version = row ? num(row["version"]) : 0;
       if (!row)
         this.db
           .prepare("INSERT INTO schema_version (version) VALUES (0)")
@@ -401,7 +400,7 @@ export class Store {
     const row = this.db.prepare("SELECT version FROM schema_version").get() as
       | Row
       | undefined;
-    return row ? num(row.version) : 0;
+    return row ? num(row["version"]) : 0;
   }
 
   private checkIdentity(name: string): void {
@@ -415,9 +414,9 @@ export class Store {
             "INSERT INTO meta (key, value) VALUES ('factory_id', ?), ('factory_name', ?)",
           )
           .run(this.paths.id, name);
-      } else if (str(row.value) !== this.paths.id) {
+      } else if (str(row["value"]) !== this.paths.id) {
         throw new Error(
-          `state store belongs to factory ${str(row.value)}, not ${this.paths.id}`,
+          `state store belongs to factory ${str(row["value"])}, not ${this.paths.id}`,
         );
       }
     });
@@ -523,7 +522,7 @@ export class Store {
       const written: OfsEvent[] = [];
       for (const e of events) {
         // Safe: BEGIN IMMEDIATE holds the write lock, and rows are never deleted.
-        const seq = num((last.get() as Row).seq) + 1;
+        const seq = num((last.get() as Row)["seq"]) + 1;
         const context = { ...base, ...e.context };
         const envelope: Record<string, unknown> = {
           schemaVersion: EVENT_SCHEMA_VERSION,
@@ -537,8 +536,8 @@ export class Store {
         for (const key of ["stage", "worker", "adapter", "model"] as const) {
           if (context[key] !== undefined) envelope[key] = context[key];
         }
-        envelope.type = e.type;
-        envelope.payload = e.payload;
+        envelope["type"] = e.type;
+        envelope["payload"] = e.payload;
         const event = envelope as unknown as OfsEvent;
         insert.run(seq, event.id, taskId, e.type, JSON.stringify(event));
         this.project(event, at);
@@ -553,7 +552,7 @@ export class Store {
     const rows = this.db
       .prepare("SELECT seq, body FROM events WHERE task_id = ? ORDER BY seq")
       .all(taskId) as Row[];
-    return rows.map((r) => parse<OfsEvent>(r.body));
+    return rows.map((r) => parse<OfsEvent>(r["body"]));
   }
 
   /** The whole log of this factory, in order. */
@@ -561,7 +560,7 @@ export class Store {
     const rows = this.db
       .prepare("SELECT body FROM events ORDER BY seq")
       .all() as Row[];
-    return rows.map((r) => parse<OfsEvent>(r.body));
+    return rows.map((r) => parse<OfsEvent>(r["body"]));
   }
 
   /** The highest sequence number of this factory's log (0 when empty). */
@@ -571,7 +570,7 @@ export class Store {
         this.db
           .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM events")
           .get() as Row
-      ).seq,
+      )["seq"],
     );
   }
 
@@ -642,7 +641,7 @@ export class Store {
         this.db
           .prepare("SELECT COUNT(*) AS n FROM events WHERE task_id = ?")
           .get(taskId) as Row
-      ).n,
+      )["n"],
     );
   }
 
@@ -651,7 +650,7 @@ export class Store {
     const rows = this.db
       .prepare("SELECT status, COUNT(*) AS n FROM tasks GROUP BY status")
       .all() as Row[];
-    return Object.fromEntries(rows.map((r) => [str(r.status), num(r.n)]));
+    return Object.fromEntries(rows.map((r) => [str(r["status"]), num(r["n"])]));
   }
 
   private assertWritable(): void {
@@ -818,14 +817,14 @@ export class Store {
       .prepare("SELECT position FROM tasks WHERE id = ?")
       .get(taskId) as Row | undefined;
     if (!row) throw new Error(`unknown task ${taskId}`);
-    return parse<Position>(row.position);
+    return parse<Position>(row["position"]);
   }
 
   visitCount(taskId: string, stage: string): number {
     const row = this.db
       .prepare("SELECT count FROM visits WHERE task_id = ? AND stage = ?")
       .get(taskId, stage) as Row | undefined;
-    return row ? num(row.count) : 0;
+    return row ? num(row["count"]) : 0;
   }
 
   visits(taskId: string): Record<string, number> {
@@ -834,7 +833,9 @@ export class Store {
         "SELECT stage, count FROM visits WHERE task_id = ? ORDER BY stage",
       )
       .all(taskId) as Row[];
-    return Object.fromEntries(rows.map((r) => [str(r.stage), num(r.count)]));
+    return Object.fromEntries(
+      rows.map((r) => [str(r["stage"]), num(r["count"])]),
+    );
   }
 
   outputs(taskId: string): Record<string, { visit: number; outputs: Json }> {
@@ -845,8 +846,8 @@ export class Store {
       .all(taskId) as Row[];
     return Object.fromEntries(
       rows.map((r) => [
-        str(r.stage),
-        { visit: num(r.visit), outputs: parse<Json>(r.outputs) },
+        str(r["stage"]),
+        { visit: num(r["visit"]), outputs: parse<Json>(r["outputs"]) },
       ]),
     );
   }
@@ -967,11 +968,11 @@ export class Store {
       .get(sessionKey) as Row | undefined;
     if (!row) return undefined;
     return {
-      sessionKey: str(row.session_key),
-      adapter: str(row.adapter),
-      sessionId: str(row.session_id),
-      cwd: str(row.cwd),
-      turns: num(row.turns),
+      sessionKey: str(row["session_key"]),
+      adapter: str(row["adapter"]),
+      sessionId: str(row["session_id"]),
+      cwd: str(row["cwd"]),
+      turns: num(row["turns"]),
     };
   }
 
@@ -998,7 +999,7 @@ export class Store {
       .prepare("SELECT session_key FROM sessions ORDER BY session_key")
       .all() as Row[];
     return rows.map(
-      (r) => this.getSession(str(r.session_key)) as SessionRecord,
+      (r) => this.getSession(str(r["session_key"])) as SessionRecord,
     );
   }
 
@@ -1020,7 +1021,7 @@ export class Store {
       const row = this.db
         .prepare("SELECT owner, expires_at FROM leases WHERE task_id = ?")
         .get(taskId) as Row | undefined;
-      if (row && str(row.owner) !== owner && num(row.expires_at) > now)
+      if (row && str(row["owner"]) !== owner && num(row["expires_at"]) > now)
         return { ok: false };
       this.db
         .prepare(
@@ -1028,8 +1029,8 @@ export class Store {
            ON CONFLICT (task_id) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at`,
         )
         .run(taskId, owner, now + ttlMs);
-      return row && str(row.owner) !== owner
-        ? { ok: true, previous: str(row.owner) }
+      return row && str(row["owner"]) !== owner
+        ? { ok: true, previous: str(row["owner"]) }
         : { ok: true };
     });
   }
@@ -1057,7 +1058,7 @@ export class Store {
       .prepare("SELECT owner, expires_at FROM leases WHERE task_id = ?")
       .get(taskId) as Row | undefined;
     return row
-      ? { owner: str(row.owner), expiresAt: num(row.expires_at) }
+      ? { owner: str(row["owner"]), expiresAt: num(row["expires_at"]) }
       : undefined;
   }
 
@@ -1093,83 +1094,83 @@ export function areaPaths(paths: FactoryPaths, area: string): FactoryPaths {
 
 function rawRow(r: Row): RawEventRow {
   return {
-    seq: num(r.seq),
-    taskId: str(r.task_id),
-    type: str(r.type),
-    body: str(r.body),
+    seq: num(r["seq"]),
+    taskId: str(r["task_id"]),
+    type: str(r["type"]),
+    body: str(r["body"]),
   };
 }
 
 function taskFromRow(r: Row): TaskRecord {
   const task: TaskRecord = {
-    id: str(r.id),
-    request: str(r.request),
-    status: str(r.status) as TaskStatus,
-    createdAt: num(r.created_at),
-    updatedAt: num(r.updated_at),
+    id: str(r["id"]),
+    request: str(r["request"]),
+    status: str(r["status"]) as TaskStatus,
+    createdAt: num(r["created_at"]),
+    updatedAt: num(r["updated_at"]),
   };
-  const entryStage = optStr(r.entry_stage);
+  const entryStage = optStr(r["entry_stage"]);
   if (entryStage !== undefined) task.entryStage = entryStage;
-  const failure = optStr(r.failure_reason);
+  const failure = optStr(r["failure_reason"]);
   if (failure !== undefined) task.failureReason = failure;
-  const result = optParse<Json>(r.result);
+  const result = optParse<Json>(r["result"]);
   if (result !== undefined) task.result = result;
   return task;
 }
 
 function gateFromRow(r: Row): GateRecord {
   const gate: GateRecord = {
-    id: str(r.id),
-    taskId: str(r.task_id),
-    stage: str(r.stage),
-    gate: str(r.gate),
-    prompt: str(r.prompt),
-    expectedOutputs: str(r.expected_outputs),
-    presented: str(r.presented),
-    mode: str(r.mode) as GateMode,
-    status: str(r.status) as "open" | "answered",
-    createdAt: num(r.created_at),
+    id: str(r["id"]),
+    taskId: str(r["task_id"]),
+    stage: str(r["stage"]),
+    gate: str(r["gate"]),
+    prompt: str(r["prompt"]),
+    expectedOutputs: str(r["expected_outputs"]),
+    presented: str(r["presented"]),
+    mode: str(r["mode"]) as GateMode,
+    status: str(r["status"]) as "open" | "answered",
+    createdAt: num(r["created_at"]),
   };
-  const answers = optParse<string[]>(r.answers);
+  const answers = optParse<string[]>(r["answers"]);
   if (answers !== undefined) gate.answers = answers;
-  const choice = optStr(r.answer_choice);
+  const choice = optStr(r["answer_choice"]);
   if (choice !== undefined) gate.choice = choice;
-  const text = optStr(r.answer_text);
+  const text = optStr(r["answer_text"]);
   if (text !== undefined) gate.text = text;
-  const answeredAt = optNum(r.answered_at);
+  const answeredAt = optNum(r["answered_at"]);
   if (answeredAt !== undefined) gate.answeredAt = answeredAt;
-  const answeredBy = optStr(r.answered_by);
+  const answeredBy = optStr(r["answered_by"]);
   if (answeredBy !== undefined) gate.answeredBy = answeredBy;
-  const channel = optStr(r.answered_via);
+  const channel = optStr(r["answered_via"]);
   if (channel !== undefined) gate.channel = channel;
   return gate;
 }
 
 function turnFromRow(r: Row): TurnRecord {
   const turn: TurnRecord = {
-    id: num(r.id),
-    taskId: str(r.task_id),
-    sessionKey: str(r.session_key),
-    kind: str(r.kind) as TurnKind,
-    prompt: str(r.prompt),
-    text: str(r.text),
-    toolCalls: parse<ToolCallRecord[]>(r.tool_calls),
-    resumed: num(r.resumed) === 1,
-    createdAt: num(r.created_at),
+    id: num(r["id"]),
+    taskId: str(r["task_id"]),
+    sessionKey: str(r["session_key"]),
+    kind: str(r["kind"]) as TurnKind,
+    prompt: str(r["prompt"]),
+    text: str(r["text"]),
+    toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+    resumed: num(r["resumed"]) === 1,
+    createdAt: num(r["created_at"]),
   };
-  const sessionId = optStr(r.session_id);
+  const sessionId = optStr(r["session_id"]);
   if (sessionId !== undefined) turn.sessionId = sessionId;
-  const stage = optStr(r.stage);
+  const stage = optStr(r["stage"]);
   if (stage !== undefined) turn.stage = stage;
-  const visit = optNum(r.visit);
+  const visit = optNum(r["visit"]);
   if (visit !== undefined) turn.visit = visit;
-  const attempt = optNum(r.attempt);
+  const attempt = optNum(r["attempt"]);
   if (attempt !== undefined) turn.attempt = attempt;
-  const gate = optStr(r.gate);
+  const gate = optStr(r["gate"]);
   if (gate !== undefined) turn.gate = gate;
-  const usage = optParse<TurnRecord["usage"]>(r.usage);
+  const usage = optParse<TurnRecord["usage"]>(r["usage"]);
   if (usage !== undefined) turn.usage = usage;
-  const stopReason = optStr(r.stop_reason);
+  const stopReason = optStr(r["stop_reason"]);
   if (stopReason !== undefined) turn.stopReason = stopReason;
   return turn;
 }

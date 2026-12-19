@@ -42,21 +42,21 @@ export function parseStageReply(text: string): Parsed<StageReply> {
   const v = block.value;
   if (!isObject(v))
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  if (v.status === "done") {
-    const outputs = v.outputs ?? {};
+  if (v["status"] === "done") {
+    const outputs = v["outputs"] ?? {};
     if (!isObject(outputs))
       return { ok: false, error: '"outputs" must be a JSON object' };
     return { ok: true, value: { status: "done", outputs } };
   }
-  if (v.status === "needs_gate") {
-    if (typeof v.gate !== "string" || v.gate === "")
+  if (v["status"] === "needs_gate") {
+    if (typeof v["gate"] !== "string" || v["gate"] === "")
       return { ok: false, error: '"needs_gate" requires a "gate" name' };
-    if (typeof v.question !== "string" || v.question.trim() === "") {
+    if (typeof v["question"] !== "string" || v["question"].trim() === "") {
       return { ok: false, error: '"needs_gate" requires a "question"' };
     }
     return {
       ok: true,
-      value: { status: "needs_gate", gate: v.gate, question: v.question },
+      value: { status: "needs_gate", gate: v["gate"], question: v["question"] },
     };
   }
   return { ok: false, error: '"status" must be "done" or "needs_gate"' };
@@ -72,7 +72,7 @@ export function parseEdgeReply(
   const v = block.value;
   if (!isObject(v))
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  const edge = v.edge;
+  const edge = v["edge"];
   if (
     typeof edge !== "number" ||
     !Number.isInteger(edge) ||
@@ -85,7 +85,7 @@ export function parseEdgeReply(
     };
   }
   const reply: { index: number; reason?: string } = { index: edge };
-  if (typeof v.reason === "string") reply.reason = v.reason;
+  if (typeof v["reason"] === "string") reply.reason = v["reason"];
   return { ok: true, value: reply };
 }
 
@@ -98,10 +98,10 @@ export function parseGateReply(
   const v = block.value;
   if (!isObject(v))
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  if (typeof v.open !== "boolean")
+  if (typeof v["open"] !== "boolean")
     return { ok: false, error: '"open" must be true or false' };
-  const reply: { open: boolean; reason?: string } = { open: v.open };
-  if (typeof v.reason === "string") reply.reason = v.reason;
+  const reply: { open: boolean; reason?: string } = { open: v["open"] };
+  if (typeof v["reason"] === "string") reply.reason = v["reason"];
   return { ok: true, value: reply };
 }
 

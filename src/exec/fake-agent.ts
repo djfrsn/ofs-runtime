@@ -56,11 +56,13 @@ export class FakeAgent implements AgentDriver {
   readonly calls: TurnRequest[] = [];
   private readonly memory = new Map<string, number>();
   private closed = false;
+  private readonly script: FakeScript;
+  private readonly options: FakeAgentOptions;
 
-  constructor(
-    private readonly script: FakeScript,
-    private readonly options: FakeAgentOptions = {},
-  ) {}
+  constructor(script: FakeScript, options: FakeAgentOptions = {}) {
+    this.script = script;
+    this.options = options;
+  }
 
   async runTurn(request: TurnRequest): Promise<TurnResult> {
     if (this.closed) throw new Error("fake agent is closed");

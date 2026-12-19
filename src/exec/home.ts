@@ -12,7 +12,7 @@ export interface FactoryIdentity {
 
 /** `$OFS_HOME`, default `~/.ofs`. Read from the environment each time it is called. */
 export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
-  const fromEnv = env.OFS_HOME;
+  const fromEnv = env["OFS_HOME"];
   return fromEnv && fromEnv.trim() !== ""
     ? resolve(fromEnv)
     : join(homedir(), ".ofs");

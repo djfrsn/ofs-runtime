@@ -8,7 +8,11 @@ import { dirname, join } from "node:path";
 import { stringify } from "yaml";
 
 export class RegistryWriter {
-  constructor(readonly root: string) {}
+  readonly root: string;
+
+  constructor(root: string) {
+    this.root = root;
+  }
 
   write(rel: string, text: string): this {
     const path = join(this.root, ...rel.split("/"));

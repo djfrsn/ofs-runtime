@@ -31,7 +31,11 @@ export type YamlPath = (string | number)[];
 const FRONTMATTER = /^---\n([\s\S]*?)---\n([\s\S]*)$/;
 
 export class Fixture {
-  private constructor(readonly root: string) {}
+  readonly root: string;
+
+  private constructor(root: string) {
+    this.root = root;
+  }
 
   static copy(base: Base): Fixture {
     const holder = mkdtempSync(join(tmpdir(), "ofs-m1-"));
