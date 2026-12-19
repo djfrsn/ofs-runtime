@@ -22,13 +22,13 @@ export interface StackDatum {
   readonly parts: readonly (number | null)[];
 }
 
-export interface AxisTick {
+interface AxisTick {
   readonly value: number;
   /** Position along the axis, in viewBox units. */
   readonly at: number;
 }
 
-export interface Segment {
+interface Segment {
   /** The index of the part, and so of its series. */
   readonly series: number;
   readonly value: number;
@@ -67,7 +67,7 @@ export interface ChartGeometry {
   readonly max: number;
 }
 
-export const CHART_WIDTH = 640;
+const CHART_WIDTH = 640;
 const LABEL_WIDTH = 168;
 /** Room after the longest bar for its value. */
 const VALUE_ROOM = 56;

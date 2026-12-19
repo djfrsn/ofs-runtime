@@ -163,7 +163,7 @@ const SPLIT_WORD = {
   adapter: "Adapter",
 } satisfies { readonly [S in SplitKindView]: string };
 
-export function splitWord(split: SplitKindView): string {
+function splitWord(split: SplitKindView): string {
   return SPLIT_WORD[split];
 }
 
