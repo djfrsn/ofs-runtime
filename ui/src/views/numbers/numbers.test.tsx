@@ -456,3 +456,44 @@ test("a first load that fails says why; a choice that fails keeps the controls",
     "/api/numbers?range=7d&factory=docs-2",
   );
 });
+
+test("nothing to list says so in words: no stage twice, no failed check, no refused request", () => {
+  const total = sampleGroup({
+    rework: {
+      stages: [],
+      rejectedOutputs: { value: 0, tasks: [] },
+      failedChecks: [],
+    },
+  });
+  const denial = { name: "curl", value: 1, tasks: [], examples: [] };
+  const { rerender } = render(
+    <NumbersBody data={sampleNumbers({ total, denials: [] })} />,
+  );
+  expect(
+    screen.getByText("No stage was entered twice in this range."),
+  ).toBeTruthy();
+  expect(screen.getByText("No check failed in this range.")).toBeTruthy();
+  expect(
+    screen.getByText("No tool request was refused in this range."),
+  ).toBeTruthy();
+  expect(screen.queryByRole("img")).toBeNull();
+  rerender(<NumbersBody data={sampleNumbers({ total, denials: [denial] })} />);
+  expect(screen.queryByText(/example/)).toBeNull();
+  expect(screen.queryByRole("link", { name: /^curl/ })).toBeNull();
+});
+
+test("under a split, a group whose count was not reported is listed under the chart, not drawn", () => {
+  const data = sampleNumbers({
+    split: "worker",
+    groups: [
+      sampleGroup({ key: "builder" }),
+      sampleGroup({ key: "not recorded", failed: { value: null, tasks: [] } }),
+    ],
+  });
+  render(<NumbersBody data={data} />);
+  const split = screen.getByRole("region", { name: "By worker" });
+  expect(
+    within(split).getByText("Not drawn, not reported: not recorded"),
+  ).toBeTruthy();
+  expect(within(split).getAllByText("not reported").length).toBeGreaterThan(0);
+});
