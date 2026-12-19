@@ -1,12 +1,12 @@
 # Status
 
-The current version is 0.2.1. This page says, for each published tag, what that version holds
+The current version is 0.2.2. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
 Each milestone has an eval; the result column says only what was actually run and what came out.
-"Deterministic tests" need no model; CI runs them on Linux on every push to `main` and on every
-pull request. Real-model runs were made by hand on macOS with the maintainer's own sign-in; they
+"Deterministic tests" need no model; CI runs them on Linux and, since 0.2.2, on Windows, on every
+push to `main` and on every pull request. Real-model runs were made by hand on macOS with the maintainer's own sign-in; they
 never run in CI.
 
 | Tag | Commit | Holds | Deterministic tests at the tag |
@@ -14,11 +14,12 @@ never run in CI.
 | `v0.1.0` | `6d20580` | M1 to M6, with M4b | 532, 2 skipped |
 | `v0.2.0` | `7b78758` | M7 Proof, M8 Review policy | 679, 2 skipped |
 | `v0.2.1` | `0159d3e` | M6b Control room, M6c Improve, the dogfood record, smaller changes listed below | 994, 2 skipped; and 59 browser tests |
+| `v0.2.2` | the commit `v0.2.2` names | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
 
-The 2 skipped tests need a local clone of Warp's components, which are not bundled.
-
-`main` has moved past `v0.2.1`: a quality gate ([`quality.md`](quality.md)) was merged after the
-tag and is in no tag yet. Its results are not on this page.
+Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
+skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
+PowerShell and `cmd`); on Windows, tests that need a file made unreadable with `chmod`, a command
+quoted for `sh`, or a machine that lacks one of the shells.
 
 ## v0.1.0: M1 to M6
 
@@ -205,6 +206,44 @@ tasks, one trial each: not a ranking.
 - The first-time walk after its findings were fixed.
 - A benchmark of the improvement proposal (the factory has no suite), a proposal merged and its
   effect measured, `ofs improve` typed by a person.
+
+## v0.2.2: command stages, the quality gate, the rebuilt page, Windows in CI
+
+The first patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+0.2.2), and everything else `main` took in after `v0.2.1`.
+
+| Part | Eval | Result |
+| --- | --- | --- |
+| Command stages and edges decided by output | Deterministic tests of each exit-code mapping, an unlisted code, a timeout, the outputs file, the environment a command gets, the crash rule, each refused combination with its own diagnostic and invalid fixture, and `examples/command-factory` end to end with the fake agent; the five shells on the Windows job; one real run (`test/exec`, `test/load`, `test/runtime/command-factory.test.ts`) | **Passed.** The real run (Claude Code with Sonnet, a scratch home and repository): an agent stage, then the command stage, then the edge chosen from the command's output with no model call; the task completed. It also showed the permission policy refusing a read-only command, fixed after it (decision 249). |
+| Quality gate | `npm run check` on every push: format, lint and compiler findings pinned per file by counts that may only fall, a coverage floor, and fixtures the gate must reject ([`quality.md`](quality.md)) | **In force.** At the tag 153 findings are pinned in the runtime, 106 in the tests and 18 in the page; new code has none. |
+| The control room's page, rebuilt | The `ui/` package's own tests, the server's HTTP tests, tests in a real browser (`ui/`, `test/ui`, `test/browser`) | **Passed.** 406 tests of the page and 70 browser tests. The page of `v0.2.1` is deleted (decision 233). The views are to be redesigned by the owner; what is built to last is the kit of shared parts and its theming. |
+| Hardening: what a push will rest on | Tests that failed before each change: a rewritten manifest does not change a task's base (E1); a check on a stage with nested stages is refused (E2); checks, proofs, benchmark and stage commands get a cleaned environment (E3); agent commands that reach the runtime's own state or its human-only commands are refused (part of E4) | **Passed.** The deny rules are pattern matching and not a security boundary; the tests name spellings that still get through. |
+| `ofs verify` | A task rebuilt from its log and compared with its rows, on consistent and on tampered homes (`test/runtime`) | **Passed.** It reports; it does not repair, and in this version nothing stops a task that continues on a tampered row. |
+| Windows | The deterministic gate as a CI job on `windows-latest` | **Passes in CI; nothing else was run there.** Command stages run under `pwsh`, `powershell` and `cmd`, and under `sh` and `bash` of Git for Windows; a timed-out command is stopped with the programs it started. Open: checks, `openIf` and proof commands still run through `cmd.exe`; a process whose parent already exited outlives a timeout; commands printed for a person are quoted for `sh` (roadmap F9). |
+
+**Smaller changes in 0.2.2:**
+
+- A turn is cut when the agent is silent for too long (`x-ofs.turn.stallSeconds`), and no longer
+  after 30 minutes of wall time.
+- `ofs doctor` checks the sign-in of every agent a factory would use and prints the home it reads.
+- The permission policy no longer takes a redirect that writes nothing (`2>/dev/null`) for a
+  write outside the workspace (decision 249).
+- Decisions written by changes built at the same time get their numbers at merge
+  (`scripts/number-decisions.mjs`).
+- Test time limits are 60 s for a test and for a setup step. On the Windows job a different slow
+  test went past the earlier 20 s on each of two runs while passing.
+
+**Real use.** Five more tasks on this repository through its own factory, on 2026-12-19: four
+completed and one failed at the visit limit with two small findings left and was merged by hand;
+157.04 USD reported ([`dogfood.md`](dogfood.md)). Every gate was answered by the foreman agent on
+the owner's standing instruction, none by a person.
+
+**Not run for 0.2.2.**
+
+- Any real-model run on Windows or Linux, and any use of the control room on Windows.
+- A command stage in a real factory beyond the example.
+- A person at any gate.
+- The first-time walk of the control room on the rebuilt page.
 
 ## Not run in any version
 

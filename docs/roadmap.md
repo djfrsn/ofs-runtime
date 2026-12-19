@@ -309,7 +309,7 @@ work below; the rest is under "Not planned".
 
 ## In flight
 
-Since `v0.2.1`, `main` holds, untagged:
+`v0.2.2` holds, on top of `v0.2.1` (what was run for it is in [`status.md`](status.md)):
 
 - A strict quality gate ([`quality.md`](quality.md)): Biome formats the whole repository, lint and
   compiler findings are pinned per file and may only fall, and the tests have a coverage floor.

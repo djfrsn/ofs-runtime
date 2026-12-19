@@ -1,6 +1,6 @@
 {
   "name": "ofs-runtime",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "A generic runtime for the Open Factory Spec (OFS) v0.2.0: loads a software factory, resolves shared components, and runs its blueprint stage by stage through coding agents over ACP.",
   "license": "MIT",
   "type": "module",
