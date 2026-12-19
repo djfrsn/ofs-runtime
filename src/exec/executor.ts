@@ -160,6 +160,60 @@ function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
   return edge;
 }
 
+/** How an edge was chosen, the options it was chosen from, and the turn that chose it. */
+interface EdgeDecision {
+  choice: { how: "code" | "model"; choice?: number; reason?: string };
+  options: EdgeOption[];
+  /** The events of the turn that chose (none when code chose). */
+  turnEvents: NewEvent[];
+  turn: NewTurn | undefined;
+}
+
+/** One turn the executor asks of an agent. */
+interface TurnAsk {
+  kind: TurnKind;
+  worker: EffectiveWorker;
+  sessionKey: string;
+  prompt: string;
+  /** The context of the turn's events. */
+  context: EventContext;
+  meta: {
+    stage?: string | undefined;
+    scope?: string;
+    visit?: number;
+    attempt?: number;
+    gate?: string | undefined;
+  };
+}
+
+/** A result or a check a stage rejected: the next attempt is told why, or the task fails. */
+interface Rejection {
+  phase: {
+    stage: string;
+    visit: number;
+    attempt: number;
+    requested: string[];
+  };
+  stage: LeafStage;
+  settings: StageSettings;
+  reason: string;
+  /** More text for the next attempt, such as a check's output. */
+  details?: string | undefined;
+  events: NewEvent[];
+  turn?: NewTurn | undefined;
+}
+
+/** The outputs a stage's visit ended with, accepted, and the events that led to them. */
+interface AcceptedOutputs {
+  stage: Stage;
+  visit: number;
+  attempt: number;
+  outputs: Json;
+  /** The gates requested and answered in the visit. */
+  requested: string[];
+  events: NewEvent[];
+}
+
 /** This process's hold on a task while it runs it. */
 interface RunnerState {
   owner: string;
@@ -537,15 +591,12 @@ export class Executor {
     const ctx = this.scopeContext(pos, from?.name);
 
     if (edges.length === 1) {
-      return this.follow(
-        rs,
-        pos,
-        edgeAt(edges, 1, fromName).to,
-        { how: "code" },
+      return this.follow(rs, pos, edgeAt(edges, 1, fromName).to, {
+        choice: { how: "code" },
         options,
-        [],
-        undefined,
-      );
+        turnEvents: [],
+        turn: undefined,
+      });
     }
 
     const maxAttempts = from
@@ -561,19 +612,18 @@ export class Executor {
     };
     if (phase.followUp !== undefined)
       promptInput.retry = this.store.readText(phase.followUp);
-    const asked = await this.turn(
-      rs,
-      "edge",
+    const asked = await this.turn(rs, {
+      kind: "edge",
       worker,
-      this.workerKey(rs.task.id, worker.id),
-      edgePrompt(promptInput),
-      ctx,
-      {
+      sessionKey: this.workerKey(rs.task.id, worker.id),
+      prompt: edgePrompt(promptInput),
+      context: ctx,
+      meta: {
         stage: from?.name,
         scope: scope.name,
         attempt: phase.attempt,
       },
-    );
+    });
     const parsed = parseEdgeReply(asked.result.text, edges.length);
     if (!parsed.ok) {
       const events = [
@@ -621,15 +671,12 @@ export class Executor {
       choice: parsed.value.index,
       reason: parsed.value.reason,
     });
-    return this.follow(
-      rs,
-      pos,
-      edge.to,
+    return this.follow(rs, pos, edge.to, {
       choice,
       options,
-      asked.events,
-      asked.turn,
-    );
+      turnEvents: asked.events,
+      turn: asked.turn,
+    });
   }
 
   /** Takes an edge to `target` (a sibling stage, or `end` of the current scope). */
@@ -637,11 +684,9 @@ export class Executor {
     rs: RunState,
     pos: Position,
     target: string,
-    choice: { how: "code" | "model"; choice?: number; reason?: string },
-    options: EdgeOption[],
-    turnEvents: NewEvent[],
-    turn: NewTurn | undefined,
+    decision: EdgeDecision,
   ): Promise<Commit> {
+    const { choice, options, turnEvents, turn } = decision;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     const fromVisit =
@@ -889,33 +934,29 @@ export class Executor {
         requestable,
       }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id));
-    const asked = await this.turn(
-      rs,
-      "stage",
+    const asked = await this.turn(rs, {
+      kind: "stage",
       worker,
-      this.stageKey(rs.task.id, stage, phase.visit, settings),
+      sessionKey: this.stageKey(rs.task.id, stage, phase.visit, settings),
       prompt,
-      ctx,
-      {
+      context: ctx,
+      meta: {
         stage: stage.name,
         scope: frame.scope,
         visit: phase.visit,
         attempt: phase.attempt,
         gate: phase.afterGate,
       },
-    );
+    });
     const reject = (reason: string): Commit =>
-      this.reject(
-        rs,
-        pos,
+      this.reject(rs, pos, {
         phase,
         stage,
         settings,
         reason,
-        undefined,
-        asked.events,
-        asked.turn,
-      );
+        events: asked.events,
+        turn: asked.turn,
+      });
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -985,17 +1026,14 @@ export class Executor {
     );
     const turnEvents = [...asked.events, ...proof.events];
     if (proof.reject !== undefined)
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
         stage,
         settings,
-        proof.reject,
-        undefined,
-        turnEvents,
-        asked.turn,
-      );
+        reason: proof.reject,
+        events: turnEvents,
+        turn: asked.turn,
+      });
     if (settings.checks.length > 0) {
       const next = withPhase(pos, {
         kind: "checks",
@@ -1013,36 +1051,20 @@ export class Executor {
         events: turnEvents,
       };
     }
-    const done = await this.completeStage(
-      rs,
-      pos,
+    const done = await this.completeStage(rs, pos, {
       stage,
-      phase.visit,
-      phase.attempt,
-      reply.outputs,
-      phase.requested,
-      turnEvents,
-    );
+      visit: phase.visit,
+      attempt: phase.attempt,
+      outputs: reply.outputs,
+      requested: phase.requested,
+      events: turnEvents,
+    });
     return { ...done, turn: asked.turn };
   }
 
   /** A rejected result or failed check: ask the same conversation again, or fail when out of attempts. */
-  private reject(
-    rs: RunState,
-    pos: Position,
-    phase: {
-      stage: string;
-      visit: number;
-      attempt: number;
-      requested: string[];
-    },
-    stage: LeafStage,
-    settings: StageSettings,
-    reason: string,
-    details: string | undefined,
-    events: NewEvent[],
-    turn?: NewTurn,
-  ): Commit {
+  private reject(rs: RunState, pos: Position, rejection: Rejection): Commit {
+    const { phase, stage, settings, reason, details, events, turn } = rejection;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const all = [
       ...events,
@@ -1101,16 +1123,14 @@ export class Executor {
     const settings = this.settings(stage);
     const check = settings.checks[phase.index];
     if (!check)
-      return this.completeStage(
-        rs,
-        pos,
+      return this.completeStage(rs, pos, {
         stage,
-        phase.visit,
-        phase.attempt,
-        phase.outputs,
-        phase.requested,
-        [],
-      );
+        visit: phase.visit,
+        attempt: phase.attempt,
+        outputs: phase.outputs,
+        requested: phase.requested,
+        events: [],
+      });
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: rs.workspace.cwd,
@@ -1137,16 +1157,14 @@ export class Executor {
       const why = run.timedOut
         ? `timed out after ${check.timeoutSeconds}s`
         : `exited with code ${run.exitCode ?? "none"}`;
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
         stage,
         settings,
-        `check ${check.name} failed: \`${check.run}\` ${why}`,
-        run.output,
-        [ran],
-      );
+        reason: `check ${check.name} failed: \`${check.run}\` ${why}`,
+        details: run.output,
+        events: [ran],
+      });
     }
     if (phase.index + 1 < settings.checks.length) {
       return {
@@ -1155,28 +1173,22 @@ export class Executor {
         events: [ran],
       };
     }
-    return this.completeStage(
-      rs,
-      pos,
+    return this.completeStage(rs, pos, {
       stage,
-      phase.visit,
-      phase.attempt,
-      phase.outputs,
-      phase.requested,
-      [ran],
-    );
+      visit: phase.visit,
+      attempt: phase.attempt,
+      outputs: phase.outputs,
+      requested: phase.requested,
+      events: [ran],
+    });
   }
 
   private async completeStage(
     rs: RunState,
     pos: Position,
-    stage: Stage,
-    visit: number,
-    attempt: number,
-    outputs: Json,
-    requested: string[],
-    events: NewEvent[],
+    accepted: AcceptedOutputs,
   ): Promise<Commit> {
+    const { stage, visit, attempt, outputs, requested, events } = accepted;
     const ctx = this.stageContext(rs.task.id, pos, stage, visit);
     const committed = await this.commitWork(rs, stage, visit, ctx);
     // Proof: an evidence stage proves the approved plan on the committed work before it ends.
@@ -1197,16 +1209,14 @@ export class Executor {
       const leaf = this.leaf(stage.name);
       const phase = { stage: stage.name, visit, attempt, requested };
       const all = [...events, ...committed, ...evidence.events];
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
-        leaf,
-        this.settings(leaf),
-        evidence.failed.reason,
-        evidence.failed.details,
-        all,
-      );
+        stage: leaf,
+        settings: this.settings(leaf),
+        reason: evidence.failed.reason,
+        details: evidence.failed.details,
+        events: all,
+      });
     }
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
@@ -1299,21 +1309,20 @@ export class Executor {
       };
       if (phase.followUp !== undefined)
         promptInput.retry = this.store.readText(phase.followUp);
-      const asked = await this.turn(
-        rs,
-        "gate",
+      const asked = await this.turn(rs, {
+        kind: "gate",
         worker,
-        this.workerKey(rs.task.id, worker.id),
-        gateDecisionPrompt(promptInput),
-        ctx,
-        {
+        sessionKey: this.workerKey(rs.task.id, worker.id),
+        prompt: gateDecisionPrompt(promptInput),
+        context: ctx,
+        meta: {
           stage: stage.name,
           scope: frame.scope,
           visit: phase.visit,
           attempt: phase.attempt,
           gate: gate.name,
         },
-      );
+      });
       turn = asked.turn;
       events.push(...asked.events);
       const parsed = parseGateReply(asked.result.text);
@@ -1519,19 +1528,9 @@ export class Executor {
 
   private async turn(
     rs: RunState,
-    kind: TurnKind,
-    worker: EffectiveWorker,
-    sessionKey: string,
-    prompt: string,
-    context: EventContext,
-    meta: {
-      stage?: string | undefined;
-      scope?: string;
-      visit?: number;
-      attempt?: number;
-      gate?: string | undefined;
-    },
+    ask: TurnAsk,
   ): Promise<{ result: TurnResult; turn: NewTurn; events: NewEvent[] }> {
+    const { kind, worker, sessionKey, prompt, context, meta } = ask;
     const cleanMeta: TurnRequest["meta"] = defined(meta);
     const request: TurnRequest = {
       taskId: rs.task.id,
