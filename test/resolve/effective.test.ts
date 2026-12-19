@@ -156,7 +156,7 @@ describe("factory fields", () => {
       codeForge: "gitlab",
       deferred: true,
     });
-    expect(Object.keys(e.ext).sort()).toEqual(["x-custom", "x-ofs"]);
+    expect(Object.keys(e.ext).toSorted()).toEqual(["x-custom", "x-ofs"]);
     expect(e.components).toEqual([]);
   });
 });

@@ -182,11 +182,14 @@ function takeBranchErrors(out: ErrorObject[], e: ErrorObject): ErrorObject[] {
     );
   if (!inline && alone) {
     const block: ErrorObject[] = [];
-    while (
-      out.length > 0 &&
-      within(out[out.length - 1]!.instancePath, e.instancePath)
-    )
-      block.unshift(out.pop()!);
+    for (
+      let last = out.at(-1);
+      last !== undefined && within(last.instancePath, e.instancePath);
+      last = out.at(-1)
+    ) {
+      out.pop();
+      block.unshift(last);
+    }
     return block;
   }
   const prefix = e.schemaPath + "/";

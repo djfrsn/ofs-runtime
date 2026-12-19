@@ -281,17 +281,13 @@
       "unicorn(consistent-function-scoping)": 1,
       "unicorn(no-array-sort)": 2
     },
-    "test/load/parse.test.ts": {
-      "unicorn(no-array-sort)": 5
-    },
     "test/load/rules.test.ts": {
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(no-unknown-returns)": 2,
       "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(no-array-sort)": 4
+      "eslint(max-lines)": 1
     },
     "test/mcp/binary.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -409,8 +405,7 @@
     },
     "test/resolve/effective.test.ts": {
       "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/resolve/expand.test.ts": {
       "anti-slop(no-known-value-widening)": 1,

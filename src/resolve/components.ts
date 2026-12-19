@@ -147,7 +147,7 @@ export class ComponentResolver {
 
   /** Resolved components, sorted by kind, then reference. */
   components(): ResolvedComponent[] {
-    return [...this.recorded.values()].sort((a, b) =>
+    return [...this.recorded.values()].toSorted((a, b) =>
       a.kind === b.kind
         ? a.ref < b.ref
           ? -1

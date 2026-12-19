@@ -196,8 +196,11 @@ export function staffSharedWorkers(
       worker.sharedBase === undefined
     )
       continue;
-    const file = ctx.loaded.workers[worker.id];
-    if (!worker.local || (file !== undefined && !("workerRole" in file.data)))
+    const workerFile = ctx.loaded.workers[worker.id];
+    if (
+      !worker.local ||
+      (workerFile !== undefined && !("workerRole" in workerFile.data))
+    )
       worker.role = "custom";
   }
 }

@@ -103,7 +103,7 @@ export function checkScorer(
 export function checkScorerNames(scorers: LoadedMarkdownFile[]): Diagnostic[] {
   const out: Diagnostic[] = [];
   const seen = new Map<string, string>();
-  for (const scorer of [...scorers].sort((a, b) =>
+  for (const scorer of scorers.toSorted((a, b) =>
     a.file.localeCompare(b.file),
   )) {
     const name = scorer.data["name"];

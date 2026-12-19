@@ -83,7 +83,7 @@ export function listEntries(
   }
   return names
     .filter((n) => !n.startsWith("."))
-    .sort()
+    .toSorted()
     .map((name) => ({
       name,
       kind: entryKind(root, rel === "" ? name : `${rel}/${name}`),

@@ -8,7 +8,7 @@ function compare(a: string, b: string): number {
 export function sortDiagnostics(
   diagnostics: readonly Diagnostic[],
 ): Diagnostic[] {
-  return [...diagnostics].sort(
+  return diagnostics.toSorted(
     (a, b) =>
       compare(a.file ?? "", b.file ?? "") ||
       compare(a.pointer ?? "", b.pointer ?? "") ||

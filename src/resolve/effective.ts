@@ -11,6 +11,7 @@ import type {
 } from "../model/types.js";
 import { diag } from "../load/codes.js";
 import {
+  entriesByKey,
   extensionFields,
   isObject,
   isString,
@@ -64,8 +65,7 @@ export function buildEffective(
   };
 
   const workers: Record<string, EffectiveWorker> = {};
-  for (const id of Object.keys(loaded.workers).sort()) {
-    const file = loaded.workers[id]!;
+  for (const [id, file] of entriesByKey(loaded.workers)) {
     const worker = isString(file.data["extends"])
       ? buildExtendingWorker(id, file, ctx)
       : buildWorker(id, file, factory, repos, cascade);
@@ -92,8 +92,9 @@ export function buildEffective(
   diagnostics.push(...log.diagnostics);
   if (log.failed) return { diagnostics };
 
-  const sorted: Record<string, EffectiveWorker> = {};
-  for (const id of Object.keys(workers).sort()) sorted[id] = workers[id]!;
+  const sorted: Record<string, EffectiveWorker> = Object.fromEntries(
+    entriesByKey(workers),
+  );
   const foremen = Object.values(sorted).filter((w) => w.role === "foreman");
 
   const effective: EffectiveFactory = {

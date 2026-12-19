@@ -52,10 +52,17 @@ interface ImportedLeaf {
   values: Map<string, ParamValue>;
 }
 
+/** A raw scope object whose shape `checkScopeShape` has checked. */
+type ScopeGraph = JsonObject & {
+  worker: string;
+  start: JsonObject;
+  stages: JsonObject;
+};
+
 /** The expanded graph of one import. */
 interface Expansion {
   /** A raw scope object: `worker`, `start`, `stages`. */
-  graph: JsonObject;
+  graph: ScopeGraph;
   /** Imported leaf stages by name (rendered at the end). */
   leaves: Map<string, ImportedLeaf>;
   /** Resolved reference (`warp/<name>@<version>`) of every stage the import supplies, by stage name. */
@@ -108,7 +115,7 @@ function checkScopeShape(
   scope: JsonObject,
   where: string,
   isRoot: boolean,
-): void {
+): asserts scope is ScopeGraph {
   if (!isString(scope["worker"]) || scope["worker"].trim() === "")
     fail(
       `${where}: ${isRoot ? "the blueprint root" : "the scope"} needs a \`worker\``,
@@ -274,10 +281,12 @@ export class BlueprintExpander {
                   "extends/name-collision",
                   `stage ${JSON.stringify(imported)} supplied by ${exp.origin.get(imported)} collides with a local stage of the same name`,
                 );
-              if (origin.has(imported))
+              // `origin` and `importedAt` are filled together, so both know the same stages.
+              const earlier = importedAt.get(imported);
+              if (earlier !== undefined)
                 throw new ResolveError(
                   "extends/name-collision",
-                  `stage ${JSON.stringify(imported)} supplied by ${exp.origin.get(imported)} is also supplied by ${origin.get(imported)} (imported at ${importedAt.get(imported)!.pointer})`,
+                  `stage ${JSON.stringify(imported)} supplied by ${exp.origin.get(imported)} is also supplied by ${origin.get(imported)} (imported at ${earlier.pointer})`,
                 );
             }
             return true;
@@ -285,9 +294,9 @@ export class BlueprintExpander {
           if (!clean) continue;
           scope["stages"][name] = {
             ...withoutImportKeys(stage),
-            worker: exp.graph["worker"]!,
-            start: exp.graph["start"]!,
-            stages: exp.graph["stages"]!,
+            worker: exp.graph["worker"],
+            start: exp.graph["start"],
+            stages: exp.graph["stages"],
           };
           for (const [k, v] of exp.origin) {
             origin.set(k, v);
@@ -382,9 +391,9 @@ export class BlueprintExpander {
           }
           (scope["stages"] as JsonObject)[name] = {
             ...withoutImportKeys(stage),
-            worker: nested.graph["worker"]!,
-            start: nested.graph["start"]!,
-            stages: nested.graph["stages"]!,
+            worker: nested.graph["worker"],
+            start: nested.graph["start"],
+            stages: nested.graph["stages"],
           };
           for (const [k, v] of nested.origin) origin.set(k, v);
           for (const [k, v] of nested.leaves) leaves.set(k, v);
@@ -409,9 +418,9 @@ export class BlueprintExpander {
     visit(graph, where);
     return {
       graph: {
-        worker: graph["worker"]!,
-        start: graph["start"]!,
-        stages: graph["stages"]!,
+        worker: graph["worker"],
+        start: graph["start"],
+        stages: graph["stages"],
       },
       leaves,
       origin,

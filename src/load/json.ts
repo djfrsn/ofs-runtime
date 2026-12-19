@@ -36,6 +36,16 @@ export function objectList(value: Json | undefined): JsonObject[] {
   return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
+/**
+ * The entries of a record sorted by key, in the order of `Array#sort` on the keys (UTF-16
+ * code units). Keys of a record are unique, so no two compare equal.
+ */
+export function entriesByKey<T>(
+  record: Readonly<Record<string, T>>,
+): [string, T][] {
+  return Object.entries(record).toSorted(([a], [b]) => (a < b ? -1 : 1));
+}
+
 /** Object items of an array value with their original indexes (for accurate pointers). */
 export function indexedObjects(
   value: Json | undefined,

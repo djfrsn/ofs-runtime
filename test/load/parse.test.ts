@@ -90,23 +90,26 @@ describe("loadFactory", () => {
     created.push(fixture);
     const { loaded, diagnostics } = await loadFactory(fixture.root);
     expect(diagnostics).toEqual([]);
-    expect(Object.keys(loaded!.workers).sort()).toEqual([
+    expect(Object.keys(loaded!.workers).toSorted()).toEqual([
       "foreman",
       "implementer",
       "reviewer",
     ]);
-    expect(Object.keys(loaded!.runners).sort()).toEqual([
+    expect(Object.keys(loaded!.runners).toSorted()).toEqual([
       "linux-small",
       "mac-large",
       "windows",
     ]);
-    expect(Object.keys(loaded!.webhooks).sort()).toEqual(["alerts", "simple"]);
-    expect(Object.keys(loaded!.scorers).sort()).toEqual([
+    expect(Object.keys(loaded!.webhooks).toSorted()).toEqual([
+      "alerts",
+      "simple",
+    ]);
+    expect(Object.keys(loaded!.scorers).toSorted()).toEqual([
       "code-quality",
       "review-depth",
       "task-outcome",
     ]);
-    expect(Object.keys(loaded!.benchmarks["core"]!.tasks).sort()).toEqual([
+    expect(Object.keys(loaded!.benchmarks["core"]!.tasks).toSorted()).toEqual([
       "first",
       "second",
     ]);

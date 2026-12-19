@@ -62,7 +62,8 @@ function checkWorkers(effective: EffectiveFactory): Diagnostic[] {
   const foremen = Object.values(effective.workers).filter(
     (w) => w.role === "foreman",
   );
-  if (foremen.length === 0) {
+  const [foreman, ...others] = foremen;
+  if (foreman === undefined) {
     return [
       diag(
         "workers/no-foreman",
@@ -70,17 +71,15 @@ function checkWorkers(effective: EffectiveFactory): Diagnostic[] {
       ),
     ];
   }
-  return foremen
-    .slice(1)
-    .map((w) =>
-      diag(
-        "workers/multiple-foremen",
-        `exactly one worker may be the foreman; ${foremen[0]!.id} already is`,
-        w.local
-          ? { file: `workers/${w.id}/worker.md`, pointer: "/workerRole" }
-          : {},
-      ),
-    );
+  return others.map((w) =>
+    diag(
+      "workers/multiple-foremen",
+      `exactly one worker may be the foreman; ${foreman.id} already is`,
+      w.local
+        ? { file: `workers/${w.id}/worker.md`, pointer: "/workerRole" }
+        : {},
+    ),
+  );
 }
 
 function checkEdges(
@@ -130,8 +129,7 @@ function checkEdges(
 function endReachable(scope: Scope): boolean {
   const seen = new Set<string>();
   const queue = scope.start.map((e) => e.to);
-  while (queue.length > 0) {
-    const name = queue.shift()!;
+  for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
     if (name === "end") return true;
     if (seen.has(name)) continue;
     seen.add(name);
@@ -141,52 +139,62 @@ function endReachable(scope: Scope): boolean {
   return false;
 }
 
+/** Tarjan's numbering of a visited worker: its visit order and the lowest one it reaches. */
+interface TarjanNumbers {
+  index: number;
+  low: number;
+}
+
 /** Strongly connected components of the worker containment graph that form cycles. */
 function containmentCycles(
   edges: { from: string; to: string; pointer: string }[],
 ): { workers: string[]; pointer: string }[] {
   const adj = new Map<string, string[]>();
   for (const e of edges) adj.set(e.from, [...(adj.get(e.from) ?? []), e.to]);
-  const index = new Map<string, number>();
-  const low = new Map<string, number>();
+  const visited = new Map<string, TarjanNumbers>();
   const stack: string[] = [];
   const onStack = new Set<string>();
   const components: string[][] = [];
   let counter = 0;
-  const visit = (v: string): void => {
-    index.set(v, counter);
-    low.set(v, counter);
+  const visit = (v: string): TarjanNumbers => {
+    const node: TarjanNumbers = { index: counter, low: counter };
+    visited.set(v, node);
     counter++;
     stack.push(v);
     onStack.add(v);
     for (const w of adj.get(v) ?? []) {
-      if (!index.has(w)) {
-        visit(w);
-        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      const seen = visited.get(w);
+      if (seen === undefined) {
+        node.low = Math.min(node.low, visit(w).low);
       } else if (onStack.has(w)) {
-        low.set(v, Math.min(low.get(v)!, index.get(w)!));
+        node.low = Math.min(node.low, seen.index);
       }
     }
-    if (low.get(v) === index.get(v)) {
+    if (node.low === node.index) {
       const component: string[] = [];
-      let w: string;
-      do {
-        w = stack.pop()!;
+      for (let w = stack.pop(); w !== undefined; w = stack.pop()) {
         onStack.delete(w);
         component.push(w);
-      } while (w !== v);
+        if (w === v) break;
+      }
       components.push(component);
     }
+    return node;
   };
-  for (const e of edges) if (!index.has(e.from)) visit(e.from);
+  for (const e of edges) if (!visited.has(e.from)) visit(e.from);
   const cycles: { workers: string[]; pointer: string }[] = [];
   for (const component of components) {
     const members = new Set(component);
-    const inner = edges.filter((e) => members.has(e.from) && members.has(e.to));
-    if (inner.length === 0) continue; // single node without a self-loop
-    cycles.push({ workers: [...component].sort(), pointer: inner[0]!.pointer });
+    const [first] = edges.filter(
+      (e) => members.has(e.from) && members.has(e.to),
+    );
+    if (first === undefined) continue; // single node without a self-loop
+    cycles.push({
+      workers: component.toSorted(),
+      pointer: first.pointer,
+    });
   }
-  return cycles.sort((a, b) => a.pointer.localeCompare(b.pointer));
+  return cycles.toSorted((a, b) => a.pointer.localeCompare(b.pointer));
 }
 
 function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
@@ -199,8 +207,12 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
   collect(blueprint.root, "/blueprint", 0, scopes, stages);
 
   const byName = new Map<string, StageInfo[]>();
-  for (const s of stages)
+  /** Where each stage name is first used. */
+  const firstUse = new Map<string, string>();
+  for (const s of stages) {
     byName.set(s.stage.name, [...(byName.get(s.stage.name) ?? []), s]);
+    if (!firstUse.has(s.stage.name)) firstUse.set(s.stage.name, s.pointer);
+  }
 
   // Root scope worker must be the foreman.
   const rootWorker = effective.workers[blueprint.root.worker];
@@ -235,12 +247,14 @@ function checkBlueprint(effective: EffectiveFactory): Diagnostic[] {
         ),
       );
     }
-    const same = byName.get(name)!;
-    if (same.length > 1 && same[0]!.pointer !== at) {
+    // Every stage has its own pointer, so a stage that is not the first use of its name
+    // repeats it.
+    const first = firstUse.get(name);
+    if (first !== at) {
       out.push(
         diag(
           "blueprint/duplicate-stage-name",
-          `stage name ${JSON.stringify(name)} is already used at ${same[0]!.pointer}; names are global across scopes`,
+          `stage name ${JSON.stringify(name)} is already used at ${first}; names are global across scopes`,
           { file, pointer: at },
         ),
       );

@@ -1847,9 +1847,9 @@ describe("validateFactory fixture cases", () => {
         ...new Set(
           diagnostics.map((d) => key([d.code as Code, d.file ?? ROOT])),
         ),
-      ].sort();
+      ].toSorted();
       expect(actual, JSON.stringify(diagnostics, null, 2)).toEqual(
-        [...new Set(c.expect.map(key))].sort(),
+        [...new Set(c.expect.map(key))].toSorted(),
       );
       if (c.warningsOnly)
         expect(diagnostics.every((d) => d.severity === "warning")).toBe(true);
@@ -1915,8 +1915,8 @@ describe("checkEffective on expanded graphs", () => {
       c.mutate(effective);
       const codes = [
         ...new Set(checkEffective(effective).map((d) => d.code)),
-      ].sort();
-      expect(codes).toEqual([...c.expect].sort());
+      ].toSorted();
+      expect(codes).toEqual(c.expect.toSorted());
     });
   }
 });

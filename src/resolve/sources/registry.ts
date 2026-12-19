@@ -123,10 +123,13 @@ export class RegistrySource implements ComponentSource {
     const cached = this.cache.get(key);
     if (cached) return cached;
     this.checkRoot();
-    const parts = name.split("/");
-    const base = parts.pop()!;
+    // `<roster>/<name>` for a worker: the last segment is the component's own name.
+    const slash = name.lastIndexOf("/");
+    const base = name.slice(slash + 1);
     const parent =
-      kind === "blueprint" ? "blueprints" : `workers/${parts.join("/")}`;
+      kind === "blueprint"
+        ? "blueprints"
+        : `workers/${name.slice(0, Math.max(slash, 0))}`;
     const file = kind === "blueprint" ? "blueprint.yaml" : "agent.md";
     const found: ComponentVersion[] = [];
     const parentKind = walkPath(this.root, parent).kind;

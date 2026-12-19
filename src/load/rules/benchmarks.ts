@@ -49,7 +49,7 @@ export function checkSuite(
       );
     }
   });
-  for (const task of [...present].sort()) {
+  for (const task of [...present].toSorted()) {
     if (!listed.has(task)) {
       out.push(
         diag(
@@ -100,9 +100,7 @@ export function checkSuite(
 export function checkSuiteNames(suites: LoadedYamlFile[]): Diagnostic[] {
   const out: Diagnostic[] = [];
   const seen = new Map<string, string>();
-  for (const suite of [...suites].sort((a, b) =>
-    a.file.localeCompare(b.file),
-  )) {
+  for (const suite of suites.toSorted((a, b) => a.file.localeCompare(b.file))) {
     const name = suite.data["name"];
     if (!isString(name)) continue;
     const first = seen.get(name);

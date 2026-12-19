@@ -48,14 +48,16 @@ interface ChoiceNode {
   arms: ChoiceArm[];
 }
 
-interface ParamDeclaration {
-  kind: "slot" | "choice";
-  name: string;
-  description?: string;
-  /** Choice values in declaration order. */
-  values?: string[];
-  default?: string;
-}
+type ParamDeclaration =
+  | { kind: "slot"; name: string; description?: string }
+  | {
+      kind: "choice";
+      name: string;
+      description?: string;
+      /** Choice values in declaration order. */
+      values: string[];
+      default: string;
+    };
 
 export interface ParsedPrompt {
   nodes: PromptNode[];
@@ -118,7 +120,7 @@ export function parsePrompt(text: string): ParsedPrompt {
         `line ${line}: parameter "${decl.name}" is declared both as a slot and as a choice`,
       );
     if (
-      seen &&
+      seen?.kind === "choice" &&
       decl.kind === "choice" &&
       JSON.stringify(seen.values) !== JSON.stringify(decl.values)
     ) {
@@ -135,8 +137,7 @@ export function parsePrompt(text: string): ParsedPrompt {
     openedAt: number,
   ): PromptNode[] => {
     const nodes: PromptNode[] = [];
-    while (i < lines.length) {
-      const line = lines[i]!;
+    for (let line = lines[i]; line !== undefined; line = lines[i]) {
       const lineNo = i + 1;
       const fenceMatch = FENCE.exec(line);
       if (fence !== undefined) {
@@ -206,8 +207,7 @@ export function parsePrompt(text: string): ParsedPrompt {
   /** The inside of `<slot>`: blank lines and at most one `<default>` block, then `</slot>`. */
   const slotBody = (openedAt: number): PromptNode[] => {
     let body: PromptNode[] = [];
-    while (i < lines.length) {
-      const line = lines[i]!;
+    for (let line = lines[i]; line !== undefined; line = lines[i]) {
       const lineNo = i + 1;
       i++;
       if (line.trim() === "") continue;
@@ -244,8 +244,7 @@ export function parsePrompt(text: string): ParsedPrompt {
     };
     if (tag.attrs["description"] !== undefined)
       node.description = tag.attrs["description"];
-    while (i < lines.length) {
-      const line = lines[i]!;
+    for (let line = lines[i]; line !== undefined; line = lines[i]) {
       const lineNo = i + 1;
       i++;
       if (line.trim() === "") continue;
@@ -341,7 +340,7 @@ export function checkParam(
 ): ParamValue {
   const decl = parsed.params.get(name);
   if (!decl) {
-    const known = [...parsed.params.keys()].sort();
+    const known = [...parsed.params.keys()].toSorted();
     throw new ParamError(
       "extends/unknown-parameter",
       `unknown parameter ${JSON.stringify(name)}; ${known.length > 0 ? `declared parameters: ${known.join(", ")}` : "the prompt declares no parameters"}`,
@@ -359,13 +358,13 @@ export function checkParam(
     if (!isString(v))
       throw new ParamError(
         "extends/unsupported-value",
-        `parameter ${JSON.stringify(name)} is a choice; give one of its values as a string (${decl.values!.join(", ")})`,
+        `parameter ${JSON.stringify(name)} is a choice; give one of its values as a string (${decl.values.join(", ")})`,
         name,
       );
-    if (!decl.values!.includes(v))
+    if (!decl.values.includes(v))
       throw new ParamError(
         "extends/unsupported-value",
-        `${JSON.stringify(v)} is not a value of choice ${JSON.stringify(name)}; supported: ${decl.values!.join(", ")}`,
+        `${JSON.stringify(v)} is not a value of choice ${JSON.stringify(name)}; supported: ${decl.values.join(", ")}`,
         name,
       );
   }

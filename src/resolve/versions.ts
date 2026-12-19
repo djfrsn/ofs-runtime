@@ -6,7 +6,7 @@ import semver from "semver";
 import { ResolveError } from "./errors.js";
 
 function sortDesc(versions: readonly string[]): string[] {
-  return [...versions].sort((a, b) => semver.rcompare(a, b));
+  return versions.toSorted((a, b) => semver.rcompare(a, b));
 }
 
 function listing(versions: readonly string[]): string {

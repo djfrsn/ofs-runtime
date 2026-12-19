@@ -13,6 +13,7 @@ import type {
   Scope,
   Stage,
 } from "../model/types.js";
+import { entriesByKey } from "../load/json.js";
 
 function edge(e: Edge): JsonObject {
   const out: JsonObject = { to: e.to };
@@ -93,9 +94,7 @@ export function renderEffective(
     version: c.version,
     source: c.source,
   }));
-  out["workers"] = Object.keys(e.workers)
-    .sort()
-    .map((id) => worker(e.workers[id]!, prompts));
+  out["workers"] = entriesByKey(e.workers).map(([, w]) => worker(w, prompts));
   if (e.blueprint) out["blueprint"] = scope(e.blueprint.root, prompts);
   return out;
 }
@@ -129,8 +128,7 @@ export function renderEffectiveText(e: EffectiveFactory): string {
   for (const c of e.components)
     lines.push(`  ${c.kind} ${c.ref} -> ${c.version} (${c.source})`);
   lines.push("workers:");
-  for (const id of Object.keys(e.workers).sort()) {
-    const w = e.workers[id]!;
+  for (const [id, w] of entriesByKey(e.workers)) {
     const base = w.sharedBase ? `, base ${w.sharedBase}` : "";
     lines.push(
       `  ${id} [${w.local ? "local" : "shared"}, ${w.role}${base}] ${w.harness.type}/${w.harness.model}${w.harness.reasoningLevel ? ` (${w.harness.reasoningLevel})` : ""}`,

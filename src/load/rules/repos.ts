@@ -60,13 +60,14 @@ export function matchRepo(index: RepoIndex, ref: JsonObject): RepoMatch {
   candidates = candidates.filter(
     (r, i) => candidates.findIndex((c) => c.codeForge === r.codeForge) === i,
   );
-  if (candidates.length === 0) return { kind: "unknown" };
-  if (candidates.length > 1)
+  const [repo, ...others] = candidates;
+  if (repo === undefined) return { kind: "unknown" };
+  if (others.length > 0)
     return {
       kind: "ambiguous",
       forges: candidates.map((r) => r.codeForge ?? "(none)"),
     };
-  return { kind: "ok", repo: candidates[0]! };
+  return { kind: "ok", repo };
 }
 
 function label(ref: JsonObject): string {

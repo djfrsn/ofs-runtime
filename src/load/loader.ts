@@ -365,7 +365,7 @@ export function readFactoryTree(rootDir: string): LoadResult {
   }
 
   collectSkills(root, "skills", tree.skillFiles, diagnostics);
-  for (const name of [...tree.present.workers].sort()) {
+  for (const name of [...tree.present.workers].toSorted()) {
     collectSkills(root, `workers/${name}/skills`, tree.skillFiles, diagnostics);
   }
   tree.skillFiles.sort();
