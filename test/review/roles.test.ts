@@ -67,7 +67,8 @@ function factory(workers: EffectiveWorker[]): EffectiveFactory {
 }
 
 const author = (roles: Roles) => {
-  const m = roles["worker"] as NonNullable<Roles["worker"]>;
+  const m = roles["worker"];
+  if (!m) throw new Error("the machine maps no worker role");
   return {
     adapter: m.adapter,
     model: m.model,
@@ -449,7 +450,7 @@ describe("the most independent reviewer available", () => {
     });
     // With an escalation model on the candidate too, the most independent escalation model wins.
     const both: RoleMapping = {
-      ...(MIXED["reviewer"] as RoleMapping),
+      ...MIXED.reviewer,
       candidates: [
         {
           adapter: "codex",
