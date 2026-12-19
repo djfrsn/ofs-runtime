@@ -3,7 +3,8 @@
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
 [issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
-slices below is a proposal.
+slices below is a proposal. One feature that is not in the issue, a policy that says when no
+person is needed, is proposed as two more patches after the issue's (0.2.9 and 0.2.10).
 
 Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol, not a line,
 because the source was reformatted after that tag (see "In flight").
@@ -422,6 +423,204 @@ items are pulled into the patch; the rest stays in 0.3.
   Webhooks stay unfired.
 - Edges decided by output (part 6) narrow, but do not end, the foreman's choice of edges: an edge
   with a sentence as its condition is still the foreman's to pick.
+
+## Proposed 0.2.9 and 0.2.10: a policy that says when no person is needed
+
+This is not part of issue 1. The owner asked for it and agreed to the design below; where it sits
+is a proposal. Nothing of it is built, and none of its figures is measured.
+
+Today the risk tier decides only how hard the reviewer looks ([`review.md`](review.md), "Risk
+tiers"). Whether a person is asked is a shell command on the gate (`x-ofs.openIf`), written by
+hand for each factory. This feature lets a factory say in plain language which changes may go on
+without a person. A cheap model reads that policy for each task. Its judgement is measured
+against a person's answers before it is allowed to decide anything.
+
+### What decides, in order
+
+At a gate that would open when its stage completes:
+
+1. **Preconditions, read from the log.** Facts the runtime already records. A fact that does not
+   hold means a person. No model is asked.
+2. **An "always a person" list.** Rules over the diff, in the form of the `x-ofs.risk` rules. A
+   match means a person. No model is asked.
+3. **A judge.** A model reads the factory's policy, the request, the diff and the facts of step 1,
+   and answers `no-person` or `person`. It is asked several times, each in a new conversation. One
+   `person` means a person. So does an answer that is not valid, a failed or cut turn, and a diff
+   above a size limit.
+
+The gate stays closed only when all three say so. Steps 1 and 2 can only add a person; the judge
+cannot overrule them.
+
+### What the factory author writes
+
+On the gate:
+
+```yaml
+gates:
+  ship:
+    prompt: Read the note, the review and the diff. Answer 'ship' or 'rework'.
+    outputs: "'ship', or 'rework' with notes."
+    x-ofs:
+      answers: [ship, rework]
+      autonomy:
+        mode: shadow                # the default: record only. enforce: may keep the gate closed
+        require:                    # step 1
+          - checks-passed-first-run
+          - criteria-proven
+          - review-approved
+          - no-rework
+        never:                      # step 2
+          - paths: ["migrations/**", ".github/**", "factory/**", "src/auth/**"]
+          - dependencyChange: true
+          - minDiffLines: 800
+        judge: no-person-needed     # step 3: a scorer of the factory
+        votes: 3
+```
+
+The policy is the Markdown body of an ordinary OFS scorer, `scorers/no-person-needed/scorer.md`:
+
+```markdown
+---
+name: No person needed
+description: Says whether a change may go on without a person reading it.
+scopeMode: task
+labels:
+  - value: no-person
+    score: 1
+    description: Nothing in the policy asks for a person.
+  - value: person
+    score: 0
+    description: The policy asks for a person, or the change cannot be judged from the diff.
+passingScore: 1
+samplingRate: 0
+model: <a cheap model the machine offers>
+---
+Send the change to a person when it touches money, permissions or the deletion of data, when the
+request left a choice open that the change then made, or when a test was removed or made weaker.
+Documentation and small fixes that come with a new test need no person.
+```
+
+Both files are valid OFS v0.2.0: a gate and a scorer may carry `x-` keys, and the scorer uses
+only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The names of the
+`require` facts and the shape of `x-ofs.autonomy` are a proposal (decision O6).
+
+### What it is built from
+
+- **The judge is the scorer judge that exists** (`src/measure/judge.ts`,
+  [`measure.md`](measure.md)). It is a turn on an agent adapter, not a call to a model API; the
+  runtime has no API client. It already runs in a new conversation per judgement, in an empty
+  scratch folder, and must end with one of the scorer's labels.
+- **A scorer is already "unvalidated until validated".** `ofs score agreement` compares its labels
+  with a person's and stores the record; editing the rubric changes its digest and makes the
+  record void. So a policy that was edited falls back to shadow by itself.
+- **The "always a person" list uses the rule matcher of the risk tier** (`src/review/risk.ts`,
+  `src/review/glob.ts`): `paths`, `minDiffLines`, `testFilesChanged`.
+- **A gate that stays closed is what `openIf` already does.** The executor logs `gate.evaluated`
+  with `open: false` (`src/exec/executor.ts`, `stepGates`) and the task goes on. No
+  `gate.answered` is written, so nothing in the log looks like a person's answer, and decision O5
+  is not involved.
+
+### What is new
+
+- A scorer judged at a gate, while the task runs. Today only a completed or failed task is scored.
+- Its evidence: the request, the diff against the base commit in the log, and the facts of step 1.
+  Not the agents' turns or summaries, which today's judge evidence holds
+  (`src/measure/evidence.ts`): the author's own words are what this judge must not be argued by.
+  A diff above the limit is not cut in the middle; it means a person.
+- Several votes, each a separate conversation, and the rule that they must all agree.
+- The `require` facts, each computed from events: checks (`check.ran`), proofs
+  (`proof.evidence.collected`, `proof.tamper.flagged`), the review (`review.assigned`,
+  `review.skipped`, the review stage's verdict and findings), and visits of a stage.
+- A `dependencyChange` condition. `x-ofs.risk` has no such condition today.
+- An event, `autonomy.assessed`: the gate, the mode, the result, which step decided, the facts,
+  each vote with its reason, and the digest of the policy. `gate.evaluated` gains `how: autonomy`.
+- `ofs autonomy replay`: runs steps 1 and 2 over past tasks from the log, at no model cost, and
+  prints what each task's result would be and which rule decided. With `--judge` it asks the judge
+  again.
+- A threshold on misses, not on agreement alone. A miss is a `no-person` where the person then
+  asked for changes. A policy that sends everything to a person agrees often and is useless, and
+  one that misses rarely but on the wrong change is worse; the two figures are reported apart.
+
+### What it does not do, said plainly
+
+- **It is not a boundary.** The judge reads a diff written by the agent it judges, and a diff can
+  hold text addressed to the judge. Steps 1 and 2 read no text, and the judge can be wrong. That
+  is why it starts in shadow mode, and why the hard stop for a merge belongs in the forge's branch
+  protection, not here.
+- **The runtime cannot take tools away from the judge** on an adapter that does not ask for
+  permission (item E9). The empty scratch folder is what limits it.
+- **The judge runs on the scorer's model on the default adapter.** A judge from another model
+  family than the author's is not possible until a scorer can take a role mapping (decision O9).
+- **A gate that a worker asked for always opens.** Only a gate checked at stage completion can
+  stay closed.
+- **A plan gate is not covered.** The first version decides from a diff, and a plan has none. A
+  factory with proofs still asks a person to approve the plan. In a factory with one completion
+  gate, as this repository's, a task can run from the request to the end with no person.
+- **Nothing is predicted at intake.** The decision is made at the gate, from what the task did.
+  Telling a person at the start which gates a task is likely to skip is left for later.
+- **The runtime never merges.** See 0.2.10 and decision O8.
+
+### The two patches
+
+#### 0.2.9: the policy in shadow mode
+
+- **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
+  `autonomy.assessed` records what the policy would have done. When the gate is answered, the
+  answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from
+  the page once 0.2.8 exists. An answer entered without a terminal, as every answer in
+  [`dogfood.md`](dogfood.md) was, is not a label. Once 0.2.4 exists, the outcome of the pull
+  request can be a second source of labels (merged as it was, changes asked for, reverted); that
+  is a command the owner runs, not a watcher. The control room's task view shows the assessment
+  beside the gate, and the Measure view shows the policy's record like any scorer's.
+- **Eval.** Tests with a scripted judge: a fact that does not hold, a matching `never` rule, one
+  dissenting vote, an invalid answer, a cut turn and an oversized diff each give `person` and name
+  the step; three agreeing votes give `no-person`; the gate opens in every case; the evidence
+  holds no agent turn; an edited policy voids the record. `ofs autonomy replay` over the fixture
+  home gives the same result twice. One real run on this repository's factory, with the cost of
+  the three judge turns recorded.
+- **Size.** Medium.
+- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.8 except, for the second source of labels,
+  0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
+  patches then shift.
+
+#### 0.2.10: the policy may keep a gate closed
+
+- **Changes.** `mode: enforce`. It takes effect only while the policy's record is valid: enough
+  labelled samples under the current digest, and misses at or below the threshold. Otherwise the
+  gate behaves as in shadow mode and `autonomy.assessed` says why. When the gate stays closed and
+  a delivery step has opened a pull request, the pull request's description says that no person
+  was asked and why. If the factory opts in, the runtime also turns on the forge's auto-merge for
+  that pull request (`gh pr merge --auto`), which merges only when the branch's required checks
+  pass. The runtime never merges a branch itself.
+- **Pulled forward.** The policy, the `never` list and the scorer file are part of the factory
+  the task is judged by, so E7 must hold: they are taken as digested at `task.created`, and the
+  `never` list of this repository's factory names `factory/**`. E1: the diff is taken against the
+  base in the log. E5 and E6 as in 0.2.4. If one of these was not closed in the patch named, this
+  patch waits for slice 1 of 0.3.
+- **Eval.** Tests that an agent's edit of the policy or of the `never` list during the task does
+  not change the result; that a void or short record never keeps a gate closed; that a requested
+  gate opens under `enforce`; that auto-merge is asked for only with the opt-in, with a fake `gh`.
+  Then this repository's factory runs with `enforce` on one kind of change, and the record of
+  misses is kept in [`dogfood.md`](dogfood.md).
+- **Size.** Medium, and a change to when a person is asked.
+- **Depends on.** 0.2.9 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
+  request); O8.
+
+**Why here.** The owner put the work of issue 1 first, so both patches follow it. `enforce`
+cannot come before 0.2.4 in any case. It comes before 0.3 because it removes a wait for a person,
+which is what the patches are for, and because the enforcement items it rests on are the ones
+0.2.3 and 0.2.4 pull forward.
+
+**Decisions the owner makes before code:**
+
+- **O6. The `x-ofs.autonomy` shape** and the names of the `require` facts.
+- **O7. The record that allows `enforce`:** how many labelled samples (a scorer's default is 20),
+  the highest share of misses, the number of votes, the size limit of a diff, and whether the
+  outcome of a pull request counts as a label.
+- **O8. What the runtime may do on the forge** when no person was asked: nothing but the
+  description; or turn on auto-merge when the factory opts in. Needed before 0.2.10.
+- **O9. The judge's model.** The scorer's own model on the default adapter, as today; or a role
+  mapping for scorers, so that the judge can come from another model family than the author's.
 
 ## Proposed 0.3: what remains of what was built
 
