@@ -126,14 +126,24 @@ export function currentRoute(): Route {
 }
 
 /**
- * Writes an address in place of the current one (`#/numbers?range=30d`): no history entry, so
- * Back leaves the view rather than stepping through its controls, and no `hashchange`, so the
- * view stays as it is and nobody is told (the view that writes already knows). Nothing happens
- * when the address is already this one.
+ * Writes an address in place of the current one (`#/numbers?range=30d`) for the view `view`: no
+ * history entry, so Back leaves the view rather than stepping through its controls, and no
+ * `hashchange`, so the view stays as it is and nobody is told (the view that writes already
+ * knows). Views use this, never `history.replaceState` themselves.
+ *
+ * A write that comes late (after the view's data loaded) must not take a person back to where
+ * they were: nothing is written when the address no longer names `view`, or names another task
+ * or factory than the one written (the person moved on and the `hashchange` has not run yet).
+ * Nothing happens either when the address is already this one. Returns whether it wrote.
  */
-export function replaceAddress(hash: string): void {
-  if (window.location.hash === hash) return;
+export function replaceAddress(view: ViewId, hash: string): boolean {
+  const now = window.location.hash;
+  if (now === hash) return false;
+  const current = parseRoute(now);
+  if (current.view !== view) return false;
+  if (current.id !== null && parseRoute(hash).id !== current.id) return false;
   window.history.replaceState(null, "", hash);
+  return true;
 }
 
 /**

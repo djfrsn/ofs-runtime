@@ -224,9 +224,12 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
   product's name stay around it. `null`, or no call, keeps the name. Rendered without the page (a
   view's own test), it does nothing. As on the current page: the task page uses the task's id;
   the Map uses `"<factory name> · map"` once its factory is known.
-- **The address in place** (`src/shell/routes.ts`). `replaceAddress(hash)` writes the view's
-  query without a history entry and without a `hashchange` (Back leaves the view, the view stays
-  as it is). `onAddressChange(listener)` calls back with the route of the address on every change
+- **The address in place** (`src/shell/routes.ts`). `replaceAddress(view, hash)` writes the
+  view's query without a history entry and without a `hashchange` (Back leaves the view, the view
+  stays as it is). It writes nothing when the address no longer names `view`, or names another
+  task or factory than the one written: a write that comes late (after the data loaded, before
+  the `hashchange` of the person's next click ran) can never take them back to the view they
+  left, as the Map once did. Views must use it and never call `history.replaceState` themselves. `onAddressChange(listener)` calls back with the route of the address on every change
   from outside (a link, Back, Forward), even when the view's route did not change; a write by
   `replaceAddress` is not heard, so a field a person types in is never set again under them.
   `currentRoute()` is the route of the address as it is now. Tasks (`filters.ts`, `tasks-view.tsx`), Numbers, Improve

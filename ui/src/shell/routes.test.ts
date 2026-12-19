@@ -15,11 +15,11 @@ test("a view writes its query in place, without a history entry and without tell
   const seen: Route[] = [];
   const stop = onAddressChange((route) => seen.push(route));
 
-  replaceAddress("#/numbers?range=30d");
+  expect(replaceAddress("numbers", "#/numbers?range=30d")).toBe(true);
   expect(window.location.hash).toBe("#/numbers?range=30d");
   expect(window.history.length).toBe(length);
   expect(currentRoute().query.get("range")).toBe("30d");
-  replaceAddress("#/numbers?range=30d");
+  expect(replaceAddress("numbers", "#/numbers?range=30d")).toBe(false);
   expect(seen).toEqual([]);
 
   window.dispatchEvent(new HashChangeEvent("hashchange"));
@@ -29,6 +29,26 @@ test("a view writes its query in place, without a history entry and without tell
   stop();
   window.dispatchEvent(new HashChangeEvent("hashchange"));
   expect(seen).toHaveLength(1);
+});
+
+test("a late write never puts back the address of a view the person has left", () => {
+  // The Map's data arrives after the person went to Tasks; the hashchange has not run yet.
+  window.location.hash = "#/factory/f-1";
+  window.location.hash = "#/tasks";
+  expect(replaceAddress("factory", "#/factory/f-1?stage=build")).toBe(false);
+  expect(window.location.hash).toBe("#/tasks");
+
+  // Or to another factory's map: the old factory's address is not written over it.
+  window.location.hash = "#/factory/f-2";
+  expect(replaceAddress("factory", "#/factory/f-1?stage=build")).toBe(false);
+  expect(window.location.hash).toBe("#/factory/f-2");
+
+  // Its own factory, or the Map with no factory named yet, is written.
+  expect(replaceAddress("factory", "#/factory/f-2?stage=plan")).toBe(true);
+  expect(window.location.hash).toBe("#/factory/f-2?stage=plan");
+  window.location.hash = "#/factory";
+  expect(replaceAddress("factory", "#/factory/f-1")).toBe(true);
+  expect(window.location.hash).toBe("#/factory/f-1");
 });
 
 test("the current page's addresses keep their meaning", () => {
