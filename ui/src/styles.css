@@ -3,6 +3,7 @@
 @import "./styles/tokens/semantic.css";
 @import "./styles/tokens/components.css";
 @import "./styles/base.css";
+@import "./styles/charts.css";
 @import "./styles/themes/terminal.css";
 @import "./styles/themes/soft.css";
 

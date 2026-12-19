@@ -73,6 +73,25 @@
     /* In a grid whose columns follow the space: the least width of one tile */
     --ofs-stat-min-width: 14rem;
 
+    /* Chart: bars, stacks and points. Series 0 solid, 1 hatched, 2 a dashed outline. */
+    --ofs-chart-text-size: var(--ofs-text-xs);
+    --ofs-chart-label: var(--ofs-ink-2);
+    --ofs-chart-value: var(--ofs-ink);
+    --ofs-chart-tick: var(--ofs-muted);
+    --ofs-chart-grid: var(--ofs-line);
+    --ofs-chart-axis: var(--ofs-line-strong);
+    --ofs-chart-series-0: var(--ofs-ink-2);
+    --ofs-chart-series-1: var(--ofs-accent);
+    --ofs-chart-series-1-ground: var(--ofs-accent-tint);
+    --ofs-chart-series-2: var(--ofs-muted);
+    --ofs-chart-series-2-ground: var(--ofs-surface);
+    --ofs-chart-point: var(--ofs-ink);
+    --ofs-chart-point-ring: var(--ofs-surface);
+    /* Stroke widths in the drawing's own units (one unit is one CSS pixel at full width). */
+    --ofs-chart-line-width: 1;
+    --ofs-chart-outline-width: 1.5;
+    --ofs-chart-hatch-width: 2.5;
+
     /* Empty state, error box, callout */
     --ofs-empty-border-style: dashed;
     --ofs-empty-radius: var(--ofs-radius-md);
