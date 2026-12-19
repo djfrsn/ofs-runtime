@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/*
+ * Tokens. Every colour, radius and size a component uses comes from here, so a theme is a file
+ * that sets these variables again and changes nothing else.
+ */
+@theme {
+  --color-surface: #ffffff;
+  --color-ink: #1b1b19;
+  --radius-card: 7px;
+}

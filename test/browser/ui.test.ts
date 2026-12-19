@@ -1655,7 +1655,10 @@ describe("measure", () => {
       await w.page.keyboard.press("Enter");
       await expect.poll(() => w.page.url()).toContain("#/measure?run=b-");
       await w.page.locator('[data-bench="cells"]').waitFor();
-      expect(await w.page.locator(".run-row.is-shown").count()).toBe(1);
+      // The row is marked when the run's view has been drawn, which is after the cells appear.
+      await expect
+        .poll(() => w.page.locator(".run-row.is-shown").count())
+        .toBe(1);
       await expectClean(w);
     } finally {
       await w.context.close();

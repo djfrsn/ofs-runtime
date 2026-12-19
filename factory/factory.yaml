@@ -2,7 +2,7 @@ schemaVersion: "0.2.0"
 name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
-  runtime runs the hard checks itself (install, typecheck, lint, tests), a reviewer on another
+  runtime runs the hard checks itself (the install and `npm run check`), a reviewer on another
   model reviews the diff in a new session, and a person decides at the `ship` gate. Changes
   that touch only the control room and the documents skip the gate (see docs/dogfood.md).
 
@@ -33,6 +33,15 @@ x-ofs:
           - "src/proof/collect.ts"
           - ".github/**"
           - "factory/**"
+          # The quality gate itself: a change here can weaken every check (docs/quality.md).
+          - "quality/**"
+          - "ui/quality/**"
+          - "tools/oxlint/**"
+          - "**/.oxlintrc*.json"
+          - "**/biome.json"
+          - "**/knip.json"
+          - "**/tsconfig*.json"
+          - "**/vitest*.config.ts"
     testFiles: ["test/**"]
 
 blueprint:
@@ -48,17 +57,12 @@ blueprint:
       x-ofs:
         checks:
           - name: install
-            run: npm ci --no-audit --no-fund
-            timeoutSeconds: 600
-          - name: typecheck
-            run: npm run typecheck
-            timeoutSeconds: 600
-          - name: lint
-            run: npm run lint
-            timeoutSeconds: 600
-          - name: tests
-            run: npm test
+            run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix ui
             timeoutSeconds: 900
+          # The whole gate, the same command a person and CI run (docs/quality.md).
+          - name: check
+            run: npm run check
+            timeoutSeconds: 1800
       to: review
 
     review:
@@ -91,7 +95,7 @@ blueprint:
             openIf:
               run: >-
                 git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
-                | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|docs/)'
+                | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|ui/src/|docs/)'
       to:
         - stage: implement
           when: The ship gate was answered 'rework'.

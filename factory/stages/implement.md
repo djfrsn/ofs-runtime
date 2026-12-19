@@ -14,8 +14,13 @@ Rules of this repository:
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
-Before you finish, run `npm run check` and make it pass. The runtime runs the install, the
-typecheck, the lint and the tests again itself; your word is not what counts.
+Before you finish, run `npm run check` and make it pass. The runtime runs the install and
+`npm run check` again itself; your word is not what counts.
+
+`npm run check` is the quality gate (`docs/quality.md`). New code meets every rule. Never raise a
+pin in `quality/pins/`, never add a comment that switches a check off, and never weaken a
+configuration file of the gate to make a finding go away: fix the code. When your change removes
+a pinned finding, run `npm run pins:lower` and commit the lowered pins.
 
 When a review listed findings, fix each one, or say in your summary why one is wrong.
 

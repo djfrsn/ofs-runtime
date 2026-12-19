@@ -8,10 +8,14 @@ Issues and pull requests are welcome.
 git clone https://github.com/djfrsn/ofs-runtime.git
 cd ofs-runtime
 npm install
+npm install --prefix ui
 npm run check
 ```
 
-`npm run check` runs the typecheck, the linter and the deterministic tests. They need no model,
+`npm run check` is the quality gate: the typecheck, the formatter, the linter and the other
+pinned checks, the deterministic tests with a coverage floor, and the gate of the page's package
+in `ui/`. [`docs/quality.md`](docs/quality.md) says what each part rejects and how the pins work:
+new code meets every rule, and the count of old findings may only fall. They need no model,
 no network and no sign-in: agents are played by a scripted fake agent (`src/exec/fake-agent.ts`)
 and a mock ACP agent (`test/harness/fixtures/mock-agent.ts`). CI runs the same on every push.
 
@@ -36,6 +40,8 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 | `src/measure` | Scorers and benchmarks |
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code plugin and its eval suite |
+| `src/ui`, `ui/` | The control room: its server and current page, and the new page's package |
+| `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
@@ -50,3 +56,6 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 - **Say what was run.** `docs/status.md` and the adapter table in the README list real results
   only. Mark anything not run as not run.
 - Every new CLI command needs a section in `docs/cli.md` (a test checks this).
+- **The gate is a control.** Never raise a pin, add a comment that switches a check off, or
+  loosen a configuration file of the gate to get a change through. Fix the code, then run
+  `npm run pins:lower` when your change removed a pinned finding.

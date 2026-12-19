@@ -23,12 +23,19 @@
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.web.json && node scripts/copy-ui-assets.mjs",
     "prepare": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
-    "lint": "eslint .",
+    "lint": "node quality/ratchet.ts check lint lint-types",
+    "pins": "node quality/ratchet.ts check",
+    "pins:lower": "node quality/ratchet.ts lower",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:floor": "node quality/verify-floor.ts",
     "test:real": "vitest run --config vitest.real.config.ts",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",
-    "check": "npm run typecheck && npm run lint && npm test"
+    "check:ui": "npm --prefix ui run check",
+    "check": "npm run typecheck && npm run format:check && npm run pins && npm run test:coverage && npm run test:floor && npm run check:ui"
   },
   "repository": {
     "type": "git",
@@ -46,14 +53,17 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
+    "@biomejs/biome": "2.5.4",
+    "@oxlint/plugins": "1.78.0",
     "@types/node": "24.19.5",
     "@types/semver": "7.8.0",
+    "@vitest/coverage-v8": "5.1.2",
     "axe-core": "4.14.1",
-    "eslint": "10.17.0",
+    "knip": "6.29.0",
+    "oxlint": "1.78.0",
+    "oxlint-tsgolint": "7.0.2001",
     "playwright": "1.66.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"
   }
 }

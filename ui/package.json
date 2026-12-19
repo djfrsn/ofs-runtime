@@ -1,0 +1,44 @@
+{
+  "name": "ofs-runtime-ui",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "oxlint --report-unused-disable-directives-severity=error --config .oxlintrc.json src quality/source-rules.ts quality/verify-floor.ts vite.config.ts vitest.config.ts && oxlint --type-aware --config .oxlintrc.type-aware.json src && node quality/source-rules.ts",
+    "unused": "knip --no-progress",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:floor": "node quality/verify-floor.ts",
+    "check": "npm run typecheck && npm run lint && npm run unused && npm run format:check && npm run test:coverage && npm run test:floor && npm run build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.5.4",
+    "@oxlint/plugins": "1.78.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "happy-dom": "21.0.4",
+    "knip": "6.29.0",
+    "oxlint": "1.78.0",
+    "oxlint-tsgolint": "7.0.2001",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

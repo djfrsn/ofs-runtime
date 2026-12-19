@@ -19,8 +19,9 @@
     "sourceMap": true,
     "rootDir": ".",
     "outDir": "dist-all",
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "test", "*.ts"],
-  "exclude": ["src/ui/web"]
+  "include": ["src", "test", "quality", "*.ts"],
+  "exclude": ["src/ui/web", "quality/fixtures"]
 }

@@ -395,12 +395,14 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
+| [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 
 ## Development
 
 ```sh
-npm run check      # typecheck, lint, and the deterministic tests (no model, no network)
+npm install --prefix ui  # once: the new page's package has its own dependencies
+npm run check      # the quality gate: types, format, pinned lint, tests with a coverage floor
 npm run test:real  # drives real agents; spends model credit; never runs in CI
 npm run test:browser # the control room in your installed Chrome (see docs/ui.md)
 ```

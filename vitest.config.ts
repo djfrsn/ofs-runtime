@@ -20,5 +20,19 @@ export default defineConfig({
       "test/helpers/no-agent-markers.ts",
     ],
     testTimeout: 20_000,
+    // The floor of `npm run test:coverage` (docs/quality.md). The page's own code under
+    // src/ui/web runs in a browser and is covered by `npm run test:browser`, not here.
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: ["src/ui/web/**"],
+      reporter: ["text-summary", "json-summary"],
+      thresholds: {
+        branches: 80,
+        functions: 90,
+        lines: 90,
+        statements: 90,
+      },
+    },
   },
 });

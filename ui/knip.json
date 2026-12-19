@@ -1,0 +1,6 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["src/**/*.test.{ts,tsx}", "quality/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "quality/*.ts", "*.ts"],
+  "ignoreDependencies": ["@oxlint/plugins", "tailwindcss"]
+}
