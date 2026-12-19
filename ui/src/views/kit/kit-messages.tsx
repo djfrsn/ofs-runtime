@@ -21,6 +21,14 @@ export function Messages() {
         text="What is missing, and the command that fixes it."
         commands={["ofs register <path-to-factory>"]}
       />
+      <EmptyState
+        title="Empty state with children"
+        text="A link or a note goes under the text."
+      >
+        <p className="m-0 mt-xs text-sm">
+          <a href="#/kit">Back to the kit</a>
+        </p>
+      </EmptyState>
       <ErrorBox title="Error box" message="404 Not Found: no task t-zz" />
       <Callout>
         <p className="m-0">
@@ -35,6 +43,9 @@ export function Messages() {
         <TextBlock>
           {"Text kept as written.\n<script>alert(1)</script> stays text."}
         </TextBlock>
+      </Disclosure>
+      <Disclosure summary="Disclosure, open at first" open>
+        <p className="m-0 mt-xs text-sm">What it hides shows at once.</p>
       </Disclosure>
     </Group>
   );

@@ -80,6 +80,9 @@ function Badges() {
         </Badge>
         <CountBadge count={3} what="open gates" />
         <CountBadge count={0} what="failed tasks" />
+        <Badge slot="kit-own-badge" tone="outline" icon="kit">
+          slot="kit-own-badge"
+        </Badge>
       </Specimen>
       <Specimen name="StatusBadge">
         {TASK_STATUSES.map((status) => (
@@ -89,6 +92,11 @@ function Badges() {
       </Specimen>
       <Specimen name="StatusBadge with meaning">
         <StatusBadge status="failed" meaning />
+      </Specimen>
+      <Specimen name="StatusBadge wrap, in a narrow cell">
+        <span className="w-40 frame border-line p-2xs">
+          <StatusBadge status="running" stale wrap />
+        </span>
       </Specimen>
     </Group>
   );

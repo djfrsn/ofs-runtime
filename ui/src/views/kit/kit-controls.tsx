@@ -2,12 +2,14 @@
 import { useState } from "react";
 import { Button } from "../../kit/button.tsx";
 import { CommandBox } from "../../kit/command.tsx";
+import { Icon } from "../../kit/icons.tsx";
 import { SegmentedControl } from "../../kit/segmented.tsx";
 import { Group, Specimen } from "./kit-parts.tsx";
 
 export function Controls() {
   const [range, setRange] = useState<"today" | "7d" | "30d" | "all">("7d");
   const [presses, setPresses] = useState(0);
+  const [layout, setLayout] = useState<"list" | "board">("list");
   return (
     <Group id="kit-controls" title="Controls">
       <Specimen name="Button">
@@ -23,6 +25,14 @@ export function Controls() {
         <Button pressed onPress={() => setPresses(0)}>
           Toggled on
         </Button>
+        <Button
+          variant="quiet"
+          iconNode={<Icon name="person" />}
+          data-kit="own-icon"
+          onPress={() => setPresses(0)}
+        >
+          Icon given as a node
+        </Button>
       </Specimen>
       <Specimen name="SegmentedControl">
         <SegmentedControl
@@ -34,6 +44,15 @@ export function Controls() {
             { value: "7d", label: "7 days" },
             { value: "30d", label: "30 days" },
             { value: "all", label: "All" },
+          ]}
+        />
+        <SegmentedControl
+          label="Layout"
+          value={layout}
+          onChange={setLayout}
+          segments={[
+            { value: "list", label: "List", icon: "list" },
+            { value: "board", label: "Board", icon: "kit" },
           ]}
         />
       </Specimen>

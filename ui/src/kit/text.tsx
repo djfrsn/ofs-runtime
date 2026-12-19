@@ -60,15 +60,33 @@ export function TextBlock(props: { readonly children: string }) {
   );
 }
 
-/** A summary that opens on what it hides; the browser's own `details`, so the keyboard works. */
+/**
+ * A summary that opens on what it hides; the browser's own `details`, so the keyboard works.
+ * `open` starts it open; `onToggle` tells a view that remembers the choice. `slot` names it for a
+ * theme when it is a disclosure of a kind of its own (`disclosure` by default); its summary is
+ * always `disclosure-summary`.
+ */
 export function Disclosure(props: {
-  readonly summary: string;
+  readonly summary: ReactNode;
+  readonly open?: boolean;
+  readonly onToggle?: (open: boolean) => void;
+  readonly slot?: string;
   readonly children: ReactNode;
 }) {
+  const { onToggle } = props;
   return (
-    <details className="mt-sm" data-slot="disclosure">
+    <details
+      open={props.open}
+      onToggle={
+        onToggle === undefined
+          ? undefined
+          : (event) => onToggle(event.currentTarget.open)
+      }
+      className="mt-sm"
+      data-slot={props.slot ?? "disclosure"}
+    >
       <summary
-        className="w-fit cursor-pointer text-sm text-ink-2"
+        className="focus-ring w-fit cursor-pointer text-sm text-ink-2"
         data-slot="disclosure-summary"
       >
         {props.summary}

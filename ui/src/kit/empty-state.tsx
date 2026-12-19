@@ -1,4 +1,5 @@
-/** An empty view or list: what is missing, and the commands that fix it. */
+/** An empty view or list: what is missing, the commands that fix it, and anything else under the text. */
+import type { ReactNode } from "react";
 import { CommandBox } from "./command.tsx";
 
 export function EmptyState(props: {
@@ -7,6 +8,8 @@ export function EmptyState(props: {
   readonly commands?: readonly string[];
   /** The heading level: 1 when the empty state is the whole view. */
   readonly level?: 1 | 2;
+  /** Shown under the text and the commands: a link, a note. */
+  readonly children?: ReactNode;
 }) {
   const titleClass = "m-0 mb-xs text-md";
   return (
@@ -29,6 +32,7 @@ export function EmptyState(props: {
       {(props.commands ?? []).map((command) => (
         <CommandBox key={command} command={command} />
       ))}
+      {props.children}
     </section>
   );
 }

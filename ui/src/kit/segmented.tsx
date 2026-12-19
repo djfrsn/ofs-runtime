@@ -1,15 +1,28 @@
 /**
  * Segmented control: one choice of a few, side by side (a range, a split, a theme). It is a
  * radio group: Tab enters it on the chosen option, the arrow keys move the choice, Home and End
- * go to the ends.
+ * go to the ends. A segment may carry an icon beside its word, never instead of it.
  */
-import { type KeyboardEvent, useRef } from "react";
+import { type KeyboardEvent, type ReactNode, useRef } from "react";
 import { cx } from "./cx.ts";
+import { Icon, type IconName } from "./icons.tsx";
 
 export interface Segment<V extends string> {
   readonly value: V;
   readonly label: string;
   readonly title?: string;
+  /** One of the kit's icons, shown before the label. */
+  readonly icon?: IconName;
+  /** An icon drawn by the view, shown before the label (it wins over `icon`). */
+  readonly iconNode?: ReactNode;
+}
+
+function SegmentIcon<V extends string>(props: {
+  readonly segment: Segment<V>;
+}) {
+  const { icon, iconNode } = props.segment;
+  if (iconNode !== undefined) return iconNode;
+  return icon === undefined ? null : <Icon name={icon} />;
 }
 
 function nextIndex(key: string, index: number, count: number): number | null {
@@ -72,12 +85,13 @@ export function SegmentedControl<V extends string>(props: {
             data-selected={checked ? "true" : undefined}
             onClick={() => props.onChange(segment.value)}
             className={cx(
-              "focus-ring cursor-pointer rounded-segment frame px-sm text-sm",
+              "focus-ring inline-flex cursor-pointer items-center gap-2xs rounded-segment frame px-sm text-sm",
               checked
                 ? "border-line bg-segment font-semibold text-ink shadow-elevated"
                 : "border-transparent bg-transparent text-muted hover:text-ink",
             )}
           >
+            <SegmentIcon segment={segment} />
             {segment.label}
           </button>
         );
