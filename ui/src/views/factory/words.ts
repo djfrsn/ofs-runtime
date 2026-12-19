@@ -1,6 +1,7 @@
 /**
  * The map's words, in one place, as the current page says them: a stage's title, what it runs
- * on, how a gate opens, and the whole name a screen reader hears on a stage box.
+ * on, how a gate opens, and the whole name a screen reader hears on a stage box; and its
+ * addresses and paths.
  */
 import type {
   MapEdgeView,
@@ -79,17 +80,17 @@ export function mapAddress(factoryId: string, stage: string | null): string {
   return `#/factory/${encodeURIComponent(factoryId)}${query}`;
 }
 
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
+/**
+ * Where a factory's tasks are (`/api/factory/<id>/live`), or with `?stage=` that stage's recent
+ * visits as well; ids are encoded.
+ */
+export function livePath(factoryId: string, stage: string | null): string {
+  const query = stage === null ? "" : `?stage=${encodeURIComponent(stage)}`;
+  return `/api/factory/${encodeURIComponent(factoryId)}/live${query}`;
 }
 
-/** A local date and time to the second, "2026-03-08 09:15:04", as the current page's `stamp`. */
-export function stamp(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  return `${date} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
-}
+/** The live layer waits this long after an event of its factory and reloads once for all of them. */
+export const LIVE_DEBOUNCE_MS = 250;
 
 /** The address of a task's page. */
 export function taskAddress(taskId: string): string {

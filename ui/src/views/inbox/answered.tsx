@@ -4,21 +4,22 @@
  * words, and who gave it: an answer from a script, a test, CI or a bot, or one recorded as
  * non-interactive, is labelled "not a person", never as one.
  *
- * Each further page is its own resource, so it follows the event feed as the first page does,
- * and a reload keeps every page the reader opened.
+ * Each further page is asked for once, on the press (`useOnDemand`), as the current page did; a
+ * reload of the first page keeps every page the reader opened, each gate is shown once, and a
+ * page that failed is asked for again on the next press.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import type {
   AnsweredGateView,
   InboxResponse,
 } from "../../../../src/ui/web/api-types.ts";
-import { age, plural } from "../../format.ts";
+import { type Resource, useOnDemand } from "../../data/services.tsx";
+import { actor, age, plural } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
 import { Button } from "../../kit/button.tsx";
-import { type Resource, useResource } from "../../data/services.tsx";
+import { StateMark } from "../../kit/state-mark.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { inboxSchema } from "./schema.ts";
-import { actor } from "./words.ts";
 
 /** Answered gates per page, as the current page asks for them. */
 const ANSWERED_PAGE = 20;
@@ -36,12 +37,13 @@ function Who(props: { readonly gate: AnsweredGateView }) {
       data-person={who.person ? "true" : "false"}
       className="m-0 mt-xs flex flex-wrap items-center gap-xs text-sm text-muted"
     >
-      <Badge
+      <StateMark
+        frame="badge"
+        slot="who-badge"
         tone={who.person ? "outline" : "neutral"}
-        icon={who.person ? "person" : "code"}
-      >
-        {who.person ? "person" : "not a person"}
-      </Badge>
+        symbol={who.person ? "person" : "code"}
+        word={who.person ? "person" : "not a person"}
+      />
       {who.text}
     </p>
   );
@@ -109,17 +111,6 @@ function AnsweredRow(props: {
   );
 }
 
-/** Loads one further page and reports it; it draws nothing itself. */
-function PageLoader(props: {
-  readonly offset: number;
-  readonly onPage: (offset: number, page: Resource<InboxResponse>) => void;
-}) {
-  const page = useResource(inboxPath(props.offset), inboxSchema);
-  const { offset, onPage } = props;
-  useEffect(() => onPage(offset, page), [offset, onPage, page]);
-  return null;
-}
-
 /** The rows of the first page and every page loaded after it, each gate once. */
 function combine(
   first: InboxResponse,
@@ -149,31 +140,26 @@ function combine(
 
 export function AnsweredGates(props: { readonly data: InboxResponse }) {
   const { data } = props;
+  const onDemand = useOnDemand();
+  // The offsets asked for, in order, and what each gave (or that it is still loading).
   const [offsets, setOffsets] = useState<readonly number[]>([]);
-  // A press after a page failed to load asks for it again: its loader starts anew.
-  const [attempt, setAttempt] = useState(0);
   const [pages, setPages] = useState<
     ReadonlyMap<number, Resource<InboxResponse>>
   >(new Map());
-  const onPage = useCallback(
-    (offset: number, page: Resource<InboxResponse>) =>
-      setPages((now) => new Map(now).set(offset, page)),
-    [],
-  );
   const { rows, next, loading, error } = combine(data, offsets, pages);
+  const ask = (offset: number) => {
+    if (!offsets.includes(offset)) setOffsets([...offsets, offset]);
+    setPages((now) => new Map(now).set(offset, { kind: "loading" }));
+    void onDemand.json(inboxPath(offset), inboxSchema).then((page) => {
+      setPages((now) => new Map(now).set(offset, page));
+    });
+  };
   return (
     <section aria-labelledby="inbox-answered-title" data-slot="answered">
       <SectionTitle id="inbox-answered-title">
         Answered gates
         <CountBadge count={data.answeredTotal} what="answered gates" />
       </SectionTitle>
-      {offsets.map((offset) => (
-        <PageLoader
-          key={`${offset}:${attempt}`}
-          offset={offset}
-          onPage={onPage}
-        />
-      ))}
       {data.answeredTotal === 0 ? (
         <p className="m-0 text-muted">
           No gate of any factory has been answered yet.
@@ -198,10 +184,7 @@ export function AnsweredGates(props: { readonly data: InboxResponse }) {
             <Button
               variant="quiet"
               disabled={loading}
-              onPress={() => {
-                if (offsets.includes(next)) setAttempt((n) => n + 1);
-                else setOffsets([...offsets, next]);
-              }}
+              onPress={() => ask(next)}
             >
               Show more answered gates
             </Button>

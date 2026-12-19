@@ -3,8 +3,8 @@
  * declared as producing the server's own type, so the compiler fails here when they drift apart.
  */
 import { z } from "zod";
+import { factoryRefSchema as factoryRef } from "../../data/schemas.ts";
 import type {
-  FactoryRefView,
   ImproveChangeView,
   ImproveEventRefView,
   ImprovePatternView,
@@ -14,11 +14,6 @@ import type {
   ImproveRollupMemberView,
   ImproveWhereView,
 } from "../../../../src/ui/web/api-types.ts";
-
-const factoryRef: z.ZodType<FactoryRefView> = z.object({
-  id: z.string(),
-  name: z.string(),
-});
 
 const rollupMember: z.ZodType<ImproveRollupMemberView> = z.object({
   id: z.string(),

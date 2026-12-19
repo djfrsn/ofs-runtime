@@ -201,14 +201,14 @@ test("every chart has its table form with the same values, and a value not repor
     if (table === null) {
       throw new Error("a chart with no table");
     }
-    const drawn = [
-      ...chart.querySelectorAll('[data-slot="numbers-chart-row"]'),
-    ].map((row) => [
-      row.querySelector("title")?.textContent,
-      row.querySelector('[data-slot="numbers-chart-value"]')?.textContent,
-    ]);
+    const drawn = [...chart.querySelectorAll('[data-slot="chart-row"]')].map(
+      (row) => [
+        row.querySelector("title")?.textContent,
+        row.querySelector('[data-slot="chart-value"]')?.textContent,
+      ],
+    );
     const listed = [...table.querySelectorAll("tbody tr")]
-      .map((row) => Array.from(row.querySelectorAll("td")))
+      .map((row) => Array.from(row.querySelectorAll("th, td")))
       .filter((cells) => cells[1]?.textContent !== "not reported")
       .map((cells) => [
         cells[0]?.querySelector('[data-slot="denial-name"]')?.textContent ??
@@ -248,11 +248,11 @@ test("a split shows each group in its own block and a stacked chart of how its t
   ).toBeTruthy();
   const split = screen.getByRole("region", { name: "By adapter" });
   const chart = within(split).getByRole("img");
-  const totals = [
-    ...chart.querySelectorAll('[data-slot="numbers-chart-value"]'),
-  ].map((text) => text.textContent);
+  const totals = [...chart.querySelectorAll('[data-slot="chart-value"]')].map(
+    (text) => text.textContent,
+  );
   expect(totals).toEqual(["5", "2"]);
-  const legend = split.querySelector('[data-slot="numbers-legend"]');
+  const legend = split.querySelector('[data-slot="chart-legend"]');
   expect(legend?.textContent).toBe("completedfailedcancelled");
   const rows = [...split.querySelectorAll("tbody tr")].map((row) =>
     [...row.querySelectorAll("td")].map((cell) => cell.textContent),
@@ -262,18 +262,17 @@ test("a split shows each group in its own block and a stacked chart of how its t
     ["codex", "2", "2", "0", "0"],
   ]);
   // Each part of a bar is the cell of its row and its column, and the value beside it the Tasks.
-  const drawn = [
-    ...chart.querySelectorAll('[data-slot="numbers-chart-row"]'),
-  ].map((row) =>
-    [
-      row.querySelector("text title")?.textContent,
-      row.querySelector('[data-slot="numbers-chart-value"]')?.textContent,
-    ].concat(
-      Array.from(
-        row.querySelectorAll('rect[data-slot="numbers-bar"]'),
-        (rect) => rect.querySelector("title")?.textContent?.split(": ")[1],
+  const drawn = [...chart.querySelectorAll('[data-slot="chart-row"]')].map(
+    (row) =>
+      [
+        row.querySelector("text title")?.textContent,
+        row.querySelector('[data-slot="chart-value"]')?.textContent,
+      ].concat(
+        Array.from(
+          row.querySelectorAll('rect[data-slot="chart-bar"]'),
+          (rect) => rect.querySelector("title")?.textContent?.split(": ")[1],
+        ),
       ),
-    ),
   );
   expect(drawn).toEqual([
     [
@@ -398,4 +397,32 @@ test("under a split, a group whose count was not reported is listed under the ch
     within(split).getByText("Not drawn, not reported: not recorded"),
   ).toBeTruthy();
   expect(within(split).getAllByText("not reported").length).toBeGreaterThan(0);
+});
+
+test("the median cost says what it is over once; the named tables keep their captions for a screen reader only", () => {
+  render(<NumbersBody data={sampleNumbers()} />);
+  expect(tile("costMedian").querySelector('[data-slot="number-note"]')).toBe(
+    null,
+  );
+  const captions = [
+    ...document.querySelectorAll('[data-number] [data-slot="table-caption"]'),
+  ];
+  expect(captions.map((caption) => caption.className)).toEqual([
+    "sr-only",
+    "sr-only",
+    "sr-only",
+  ]);
+  expect(
+    screen.getByRole("table", { name: "Failed checks by name" }),
+  ).toBeTruthy();
+});
+
+test("the link to a wider range is inside the empty state", () => {
+  render(
+    <NumbersBody
+      data={emptyNumbers({ wider: { kind: "7d", label: "7 days", tasks: 7 } })}
+    />,
+  );
+  const link = screen.getByRole("link", { name: "Show 7 days" });
+  expect(link.closest('[data-slot="empty"]')).not.toBeNull();
 });

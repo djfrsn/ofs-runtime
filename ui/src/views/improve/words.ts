@@ -1,25 +1,13 @@
 /**
- * The Improve view's words and addresses, as pure functions: the time stamp, what the report left
- * out, the summary line, and the links to the task list and a task's timeline. The words are
- * those of the current page (`src/ui/web/views/improve.ts`, `src/ui/web/format.ts`).
+ * The Improve view's words and addresses, as pure functions: what the report left out, the
+ * summary line, and the links to the task list and a task's timeline. The words are those of the
+ * current page (`src/ui/web/views/improve.ts`, `src/ui/web/format.ts`).
  */
 import type {
   ImproveProposalRowView,
   ImproveResponse,
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-/** Local date and time, to the second: "2026-03-02 09:15:04". A time that cannot be read is shown as given. */
-export function stamp(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  const date = `${at.getFullYear()}-${pad2(at.getMonth() + 1)}-${pad2(at.getDate())}`;
-  return `${date} ${pad2(at.getHours())}:${pad2(at.getMinutes())}:${pad2(at.getSeconds())}`;
-}
 
 /** What was left out of the report, in words; null when nothing was. */
 export function leftOut(excluded: ImproveResponse["excluded"]): string | null {

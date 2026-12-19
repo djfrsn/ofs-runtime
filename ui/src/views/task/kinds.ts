@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
-import type { TimelineIconName } from "./task-icons.tsx";
+import type { IconName } from "../../kit/icons.tsx";
 
 /** The event schema version this page reads. */
 export const KNOWN_SCHEMA = 1;
@@ -30,7 +30,7 @@ export type Kind =
 export interface KindChip {
   readonly kind: Kind;
   readonly label: string;
-  readonly icon: TimelineIconName;
+  readonly icon: IconName;
   /** Hidden until the reader shows it: runtime bookkeeping. */
   readonly hidden: boolean;
 }
@@ -70,7 +70,7 @@ export const KIND_ICON = {
   lifecycle: "stage",
   runtime: "runtime",
   other: "unknown",
-} satisfies { readonly [K in Kind]: TimelineIconName };
+} satisfies { readonly [K in Kind]: IconName };
 
 const KIND_OF = new Map<string, Kind>([
   ["turn.started", "turn"],

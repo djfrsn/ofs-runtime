@@ -252,7 +252,7 @@ test("text from the log that holds markup is shown as text", async () => {
   ).toBeTruthy();
 });
 
-test("a new event reloads the report and the proposal, and keeps the reader's place", async () => {
+test("a new event reloads the report, not the open proposal, and keeps the reader's place", async () => {
   const { answers, source, fetcher } = show(
     "#/improve?factory=f-2&proposal=p-limit-2",
     [
@@ -270,7 +270,7 @@ test("a new event reloads the report and the proposal, and keeps the reader's pl
   answers.set(DOCS, json(report({ signals: 9 })));
   act(() => source.connection().onFactories());
   await screen.findByText("9 signals counted · 2 candidates · 3 proposals");
-  expect(fetcher.asked.filter((path) => path === OPEN)).toHaveLength(2);
+  expect(fetcher.asked.filter((path) => path === OPEN)).toHaveLength(1);
   expect(document.activeElement).toBe(copy);
   expect(screen.getByRole("region", { name: "Proposal p-limit-2" })).toBe(
     panel,
@@ -283,6 +283,32 @@ test("a new event reloads the report and the proposal, and keeps the reader's pl
   expect(
     screen.getByText("9 signals counted · 2 candidates · 3 proposals"),
   ).toBeTruthy();
+});
+
+/** One event of the feed, from a task of the factory `factoryId`. */
+function event(factoryId: string): string {
+  return JSON.stringify({
+    factoryId,
+    seq: 1,
+    taskId: "t-a",
+    type: "turn.completed",
+  });
+}
+
+test("only an event of the factory the report is of reloads it", async () => {
+  const { answers, source, fetcher } = show("#/improve?factory=f-2", [
+    [DOCS, json(report())],
+  ]);
+  await screen.findByText("Candidates");
+  answers.set(DOCS, json(report({ signals: 9 })));
+  await act(async () => {
+    source.connection().onAppend(event("f-1"));
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  });
+  expect(fetcher.asked.filter((path) => path === DOCS)).toHaveLength(1);
+  act(() => source.connection().onAppend(event("f-2")));
+  await screen.findByText("9 signals counted · 2 candidates · 3 proposals");
+  expect(fetcher.asked.filter((path) => path === DOCS)).toHaveLength(2);
 });
 
 test("a link to another place of the view moves it there, and opens a proposal only with its own factory", async () => {

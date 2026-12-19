@@ -123,8 +123,14 @@ function Page(props: {
   }, [route.view, route.id, route.eventId]);
 
   // A new address: focus on the view for a keyboard or screen-reader user, unless something
-  // already holds it.
+  // already holds it. Not when the page opens: the first Tab of a page belongs to the skip link.
+  const address = useRef<string | null>(null);
   useEffect(() => {
+    const next = JSON.stringify([route.path, route.eventId]);
+    const first = address.current === null;
+    if (next === address.current) return;
+    address.current = next;
+    if (first) return;
     if (document.activeElement === document.body) {
       main.current?.focus({ preventScroll: true });
     }

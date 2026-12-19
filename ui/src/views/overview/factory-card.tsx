@@ -93,7 +93,7 @@ export function FactoryCard(props: { readonly factory: FactoryCardView }) {
     <Card labelledBy={titleId}>
       <CardHeader>
         <span className="flex items-baseline gap-sm">
-          <CardTitle id={titleId}>
+          <CardTitle id={titleId} verbatim>
             <a
               href={`#/tasks?factory=${encodeURIComponent(factory.id)}`}
               className="no-underline hover:underline"

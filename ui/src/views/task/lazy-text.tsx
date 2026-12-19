@@ -6,10 +6,25 @@
  */
 import { useState } from "react";
 import type { TextRefView } from "../../../../src/ui/web/api-types.ts";
-import { Icon } from "../../kit/icons.tsx";
+import { byteSize } from "../../format.ts";
+import { useOnDemand } from "../../data/services.tsx";
+import { Button } from "../../kit/button.tsx";
 import { cx } from "../../kit/cx.ts";
-import { byteSize } from "./task-format.ts";
-import { readTextPage, textPath, useTextFetcher } from "./text-source.tsx";
+import { Icon } from "../../kit/icons.tsx";
+import { TextBlock } from "../../kit/text.tsx";
+
+/** The size of a page this page asks for, in bytes. */
+const PAGE_BYTES = 64 * 1024;
+
+/**
+ * The path of one text of one event of a task:
+ * `/api/task/<id>/text/<event-id>?path=&offset=&limit=`, plain text a page at a time.
+ */
+export function textPath(taskId: string, eventId: string, at: string): string {
+  const task = encodeURIComponent(taskId);
+  const event = encodeURIComponent(eventId);
+  return `/api/task/${task}/text/${event}?path=${encodeURIComponent(at)}`;
+}
 
 type Loaded =
   | { readonly kind: "idle" }
@@ -33,10 +48,6 @@ function kilobytes(n: number): number {
   return Math.round(n / 1024);
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function LoadedText(props: {
   readonly loaded: Loaded;
   readonly onMore: (offset: number) => void;
@@ -52,12 +63,9 @@ function LoadedText(props: {
   return (
     <div data-slot="lazy-text-out" className="mt-2xs w-full">
       {loaded.text === "" ? null : (
-        <pre
-          data-slot="text-block"
-          className="m-0 max-h-120 overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
-        >
+        <TextBlock mono height="tall">
           {loaded.text}
-        </pre>
+        </TextBlock>
       )}
       {status === null ? null : (
         <p role="status" className="m-0 mt-3xs text-sm text-muted">
@@ -86,14 +94,9 @@ function MoreButton(props: {
       <span data-slot="cut-mark">
         cut: {kilobytes(next)} of {kilobytes(total)} KB shown
       </span>
-      <button
-        type="button"
-        data-slot="load-more"
-        className={QUIET_BUTTON}
-        onClick={() => props.onMore(next)}
-      >
+      <Button variant="quiet" onPress={() => props.onMore(next)}>
         Load more ({kilobytes(next)} of {kilobytes(total)} KB shown)
-      </button>
+      </Button>
     </p>
   );
 }
@@ -107,7 +110,7 @@ export function LazyText(props: {
   readonly label: string;
   readonly textRef: TextRefView | undefined;
 }) {
-  const fetcher = useTextFetcher();
+  const onDemand = useOnDemand();
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded>({ kind: "idle" });
   if (props.textRef !== undefined && props.textRef.size === 0) {
@@ -120,17 +123,22 @@ export function LazyText(props: {
   const path = textPath(props.taskId, props.eventId, props.at);
   const load = (offset: number, before: string) => {
     setLoaded({ kind: "loading", text: before });
-    readTextPage(fetcher, path, offset).then(
-      (page) =>
+    void onDemand
+      .text(`${path}&offset=${offset}&limit=${PAGE_BYTES}`)
+      .then((page) => {
+        if (page.kind === "failed") {
+          setLoaded({ kind: "failed", text: before, message: page.message });
+          return;
+        }
+        const { text, totalSize, nextOffset } = page.data;
         setLoaded({
           kind: "shown",
-          text: before + page.text,
-          total: page.total,
-          next: page.next,
-        }),
-      (error: unknown) =>
-        setLoaded({ kind: "failed", text: before, message: messageOf(error) }),
-    );
+          text: before + text,
+          // A text whose size the server does not say is as long as what came.
+          total: totalSize ?? offset + text.length,
+          next: nextOffset,
+        });
+      });
   };
   const toggle = () => {
     if (!open && loaded.kind === "idle") load(0, "");

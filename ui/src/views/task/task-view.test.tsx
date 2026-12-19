@@ -10,6 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { parseRoute } from "../../shell/routes.ts";
+import { TitleProvider } from "../../shell/title.tsx";
 import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
 import { TaskView } from "./task-view.tsx";
 import { ev, eventsPage, REPLY_REF, response, TASK } from "./test-data.ts";
@@ -376,4 +377,44 @@ test("a long request is folded until the reader opens it", async () => {
   fireEvent.click(button);
   expect(button.textContent).toBe("Show less");
   expect(button.getAttribute("aria-expanded")).toBe("true");
+});
+
+/** Lets the feed's batch (150 ms) pass and the requests it starts settle. */
+async function feedBatch(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  });
+}
+
+test("only an event of this task reloads it, and the document's title is the task's id", async () => {
+  const titles: Array<string | null> = [];
+  const fakes = fakeServices(new Map(standard()));
+  const view = render(
+    <ServicesProvider services={fakes.services}>
+      <TitleProvider onTitle={(title) => titles.push(title)}>
+        <TaskView route={parseRoute(`#/task/${TASK}`)} />
+      </TitleProvider>
+    </ServicesProvider>,
+  );
+  await screen.findByText("Task created");
+  expect(titles.at(-1)).toBe(TASK);
+  const reads = () => fakes.fetcher.asked.filter((path) => path === TASK_PATH);
+  expect(reads()).toHaveLength(1);
+  const append = (taskId: string) =>
+    fakes.source.connection().onAppend(
+      JSON.stringify({
+        factoryId: "storefront-1",
+        seq: 99,
+        taskId,
+        type: "x",
+      }),
+    );
+  append("t-other");
+  await feedBatch();
+  expect(reads()).toHaveLength(1);
+  append(TASK);
+  await feedBatch();
+  expect(reads()).toHaveLength(2);
+  view.unmount();
+  expect(titles.at(-1)).toBeNull();
 });

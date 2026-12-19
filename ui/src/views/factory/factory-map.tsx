@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FactoryMapResponse } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
-import type { Route } from "../../shell/routes.ts";
+import { replaceAddress, type Route } from "../../shell/routes.ts";
 import { BlueprintSection } from "./blueprint-section.tsx";
 import {
   Diagnostics,
@@ -18,7 +18,8 @@ import {
 import { LivePanel } from "./live-panel.tsx";
 import type { DrawingState } from "./map-drawing.tsx";
 import { factoryLiveSchema } from "./schema.ts";
-import { StagePanel } from "./stage-panel.tsx";
+import { LIVE_DEBOUNCE_MS, livePath } from "./words.ts";
+import { focusStagePanel, StagePanel } from "./stage-panel.tsx";
 import { mapAddress } from "./words.ts";
 
 /** Where the keyboard goes after the open stage changes. */
@@ -47,10 +48,10 @@ export function FactoryMap(props: {
 }) {
   const { data, route } = props;
   const id = data.factory.id;
-  const live = useResource(
-    `/api/factory/${encodeURIComponent(id)}/live`,
-    factoryLiveSchema,
-  );
+  const live = useResource(livePath(id, null), factoryLiveSchema, {
+    filter: { factoryId: id },
+    debounceMs: LIVE_DEBOUNCE_MS,
+  });
   const [selected, choose] = useOpenStage(route);
   const stages = useMemo(
     () => new Map((data.blueprint?.stages ?? []).map((s) => [s.name, s])),
@@ -58,23 +59,21 @@ export function FactoryMap(props: {
   );
   const open = selected === null ? undefined : stages.get(selected);
   const boxes = useRef(new Map<string, SVGGElement>());
-  const panel = useRef<HTMLElement>(null);
   const focusMove = useRef<FocusMove | null>(null);
 
   // The address says which factory and which stage are shown, in the factory's own id.
   const address = mapAddress(id, open === undefined ? null : open.name);
   useEffect(() => {
-    // The map loads after its address was typed. A person who has gone to another view by then
-    // has an address that is no longer the map's, and it is theirs: never write over it.
-    if (!window.location.hash.startsWith("#/factory")) return;
-    if (window.location.hash !== address)
-      window.history.replaceState(null, "", address);
+    // The map loads after its address was typed: `replaceAddress` never writes over the address
+    // of a person who has gone to another view by then. Run again on a new route, so a link back
+    // to `#/factory` writes the factory's own address.
+    replaceAddress("factory", address);
   }, [address, route]);
 
   useEffect(() => {
     const move = focusMove.current;
     focusMove.current = null;
-    if (move?.to === "panel") panel.current?.focus({ preventScroll: true });
+    if (move?.to === "panel") focusStagePanel();
     if (move?.to === "box") boxes.current.get(move.stage)?.focus();
   }, [selected]);
 
@@ -82,7 +81,7 @@ export function FactoryMap(props: {
   const onOpen = useCallback(
     (stage: string) => {
       // The stage already open: nothing changes, so the keyboard moves to its definition now.
-      if (stage === shown) panel.current?.focus({ preventScroll: true });
+      if (stage === shown) focusStagePanel();
       else focusMove.current = { to: "panel" };
       choose(stage);
     },
@@ -110,7 +109,7 @@ export function FactoryMap(props: {
   return (
     <div
       data-slot="map-cols"
-      className="grid items-start gap-md lg:grid-cols-[minmax(0,1fr)_var(--factory-side-width)]"
+      className="grid items-start gap-md lg:grid-cols-[minmax(0,1fr)_var(--ofs-diagram-side-width)]"
     >
       <BlueprintSection data={data} state={state} />
       <aside
@@ -119,13 +118,7 @@ export function FactoryMap(props: {
         className="flex min-w-0 flex-col gap-sm [&>[data-slot=panel]]:mt-0"
       >
         {open === undefined ? null : (
-          <StagePanel
-            stage={open}
-            data={data}
-            live={live}
-            onClose={onClose}
-            panelRef={panel}
-          />
+          <StagePanel stage={open} data={data} live={live} onClose={onClose} />
         )}
         <Readiness data={data} />
         <LivePanel live={live} />

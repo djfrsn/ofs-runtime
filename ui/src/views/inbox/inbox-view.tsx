@@ -3,14 +3,15 @@
  * every factory, oldest first, with what a person needs to answer it and the exact `ofs answer`
  * commands; then the failed tasks with their `ofs retry` command; then the answered gates, most
  * recent first. Nothing here answers a gate or retries a task: the page is read-only and says so.
- * Follows the event feed: a new event reloads it, and the reader's place stays.
+ * Follows the event feed: a new event reloads it, and the reader's place stays; the failed tasks
+ * are read again only on a task's own events.
  */
 import type {
   FailedTaskView,
   InboxResponse,
 } from "../../../../src/ui/web/api-types.ts";
 import { overviewSchema } from "../../data/schemas.ts";
-import { useResource } from "../../data/services.tsx";
+import { type ResourceOptions, useResource } from "../../data/services.tsx";
 import { ErrorBox } from "../../kit/alert.tsx";
 import type { Route } from "../../shell/routes.ts";
 import { CountBadge } from "../../kit/badge.tsx";
@@ -102,10 +103,19 @@ function Inbox(props: {
   );
 }
 
+/**
+ * The overview is read here for its failed tasks only, so it is read again only on a task's own
+ * events (`task.*`): `task.failed` (a task fails, with its reason; the runtime's one way to fail a
+ * task appends it), `task.retried` and `task.cancelled` (it stops being failed), and
+ * `task.override` (a person's change to a task). The other `task.*` events are few, one or two
+ * per task, so naming the types one by one would save little and risk missing a new one.
+ */
+const FAILED_ONLY = { filter: { types: ["task."] } } satisfies ResourceOptions;
+
 /** The inbox has no address parameters; `route` is what every view is given. */
 export function InboxView(_props: { readonly route: Route }) {
   const inbox = useResource(inboxPath(0), inboxSchema);
-  const overview = useResource("/api/overview", overviewSchema);
+  const overview = useResource("/api/overview", overviewSchema, FAILED_ONLY);
   switch (inbox.kind) {
     case "loading":
       return (

@@ -4,15 +4,48 @@
  * the record states or "not reported", when it was started, and the first line of its summary.
  */
 import type { ImproveProposalRowView } from "../../../../src/ui/web/api-types.ts";
+import { NOT_REPORTED, stamp } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
+import type { IconName } from "../../kit/icons.tsx";
+import { StateMark } from "../../kit/state-mark.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
-import { ProposalStateBadge } from "./state-badge.tsx";
-import { stamp } from "./words.ts";
+import { STATE_MEANING, STATE_WORDS } from "./words.ts";
+
+type ProposalState = ImproveProposalRowView["state"];
+
+/** Each state's own symbol, so a state never relies on colour. */
+const STATE_SYMBOL = {
+  open: "ring-half",
+  merged: "disc-tick",
+  dismissed: "ring-slash",
+  refused: "square-cross",
+} satisfies { readonly [S in ProposalState]: IconName };
+
+/**
+ * A proposal's state: a symbol and a word. An open proposal is the one that waits for a person,
+ * so it alone takes the accent.
+ */
+export function ProposalStateMark(props: { readonly state: ProposalState }) {
+  const { state } = props;
+  return (
+    <StateMark
+      frame="status"
+      slot="proposal-state"
+      wordSlot="proposal-state-label"
+      data-state={state}
+      symbol={STATE_SYMBOL[state]}
+      meaning={`proposal-${state}`}
+      emphasis={state === "open" ? "attention" : "plain"}
+      title={STATE_MEANING[state]}
+      word={STATE_WORDS[state]}
+    />
+  );
+}
 
 /** The record's cost, or the words that say it was not reported (never a zero). */
 export function CostText(props: { readonly cost: string }) {
-  const missing = props.cost === "not reported";
+  const missing = props.cost === NOT_REPORTED;
   return (
     <span
       data-slot="proposal-cost"
@@ -57,7 +90,7 @@ function Row(props: {
       className="frame-t border-line px-md py-xs first:border-t-0"
     >
       <div className="flex flex-wrap items-center gap-x-sm gap-y-3xs text-sm text-ink-2">
-        <ProposalStateBadge state={row.state} />
+        <ProposalStateMark state={row.state} />
         <button
           type="button"
           data-slot="proposal-open"

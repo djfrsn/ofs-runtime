@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { plural, timeOfDay } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
 import { SectionTitle } from "../../kit/text.tsx";
@@ -14,8 +14,7 @@ import type { BodyContext } from "./event-parts.tsx";
 import { EventRow } from "./event-row.tsx";
 import { type Group, groupEvents } from "./groups.ts";
 import { type Kind, KINDS, kindOf } from "./kinds.ts";
-import { TimelineIcon } from "./task-icons.tsx";
-import { timeOfDay } from "./task-format.ts";
+import { Icon } from "../../kit/icons.tsx";
 import { useReveal } from "./use-reveal.ts";
 
 /** Events drawn per step while a long log is drawn. */
@@ -58,7 +57,7 @@ function GroupHead(props: { readonly group: Group }) {
         {rework ? (
           <>
             {" · "}
-            <TimelineIcon name="kickback" size={11} /> rework
+            <Icon name="kickback" size={11} /> rework
           </>
         ) : null}
       </span>
@@ -141,7 +140,7 @@ function Chips(props: {
               count === 0 && "text-faint",
             )}
           >
-            <TimelineIcon name={chip.icon} size={12} />
+            <Icon name={chip.icon} size={12} />
             <span>{chip.label}</span>
             <span className="font-mono text-xs tabular-nums">{count}</span>
           </button>

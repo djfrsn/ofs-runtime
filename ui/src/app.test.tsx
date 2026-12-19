@@ -144,6 +144,11 @@ test("the page goes back to the top for another view or another id, not for a qu
   expect(scrolled).toHaveBeenLastCalledWith({ top: 0 });
 });
 
+test("the page opens without taking the focus, so the first Tab reaches the skip link", () => {
+  renderApp("#/measure");
+  expect(document.activeElement).toBe(document.body);
+});
+
 test("a change of address still moves the focus to the view when nothing holds it", () => {
   renderApp("#/measure");
   const main = screen.getByRole("main");

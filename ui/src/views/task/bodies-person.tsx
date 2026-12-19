@@ -6,8 +6,9 @@
 import { z } from "zod";
 import { type BodyProps, PersonCard, Words } from "./event-parts.tsx";
 import { Badge } from "../../kit/badge.tsx";
+import { TextBlock } from "../../kit/text.tsx";
 import { flag, lenient, named, pretty, text } from "./payload.ts";
-import { actor } from "./task-format.ts";
+import { actor } from "../../format.ts";
 
 const who = {
   by: text,
@@ -33,10 +34,7 @@ const answered = lenient(
 function TaskCancelled(props: BodyProps) {
   const p = cancelled.parse(props.event.payload);
   return (
-    <PersonCard
-      title="Task cancelled"
-      who={actor(p.by, p.channel, p.interactive)}
-    >
+    <PersonCard title="Task cancelled" who={actor(p)}>
       <Words>{p.reason}</Words>
     </PersonCard>
   );
@@ -45,10 +43,7 @@ function TaskCancelled(props: BodyProps) {
 function TaskRetried(props: BodyProps) {
   const p = retried.parse(props.event.payload);
   return (
-    <PersonCard
-      title="Task retried"
-      who={actor(p.by, p.channel, p.interactive)}
-    >
+    <PersonCard title="Task retried" who={actor(p)}>
       <p className="m-0 mt-3xs text-sm text-muted">
         It had failed: {p.previousFailure}
       </p>
@@ -60,17 +55,11 @@ function TaskRetried(props: BodyProps) {
 function TaskOverride(props: BodyProps) {
   const p = override.parse(props.event.payload);
   return (
-    <PersonCard
-      title="Task overridden by hand"
-      who={actor(p.by, p.channel, p.interactive)}
-    >
+    <PersonCard title="Task overridden by hand" who={actor(p)}>
       <Words>{p.text}</Words>
-      <pre
-        data-slot="text-block"
-        className="m-0 mt-2xs overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
-      >
+      <TextBlock mono height="none">
         {pretty(p.change)}
-      </pre>
+      </TextBlock>
     </PersonCard>
   );
 }
@@ -83,7 +72,7 @@ function GateAnswer(props: BodyProps) {
       : `Answer to gate ${p.gate} refused (${p.reason})`;
   const none = p.choice === undefined && p.text === undefined;
   return (
-    <PersonCard title={title} who={actor(p.by, p.channel, p.interactive)}>
+    <PersonCard title={title} who={actor(p)}>
       {p.choice === undefined ? null : (
         <p className="m-0 mt-3xs flex items-center gap-xs">
           Answer

@@ -11,6 +11,7 @@ import type {
 import { plural } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
+import { Disclosure } from "../../kit/text.tsx";
 import { StagePart } from "./parts.tsx";
 
 /** Where a rule comes from, in words. */
@@ -95,18 +96,11 @@ function Rules(props: { readonly rules: readonly MapPermissionRuleView[] }) {
   const [open, setOpen] = useState(true);
   const { rules } = props;
   return (
-    <details
+    <Disclosure
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-      data-slot="disclosure"
-      className="mt-xs"
+      onToggle={setOpen}
+      summary={`The ${plural(rules.length, "rule")}, in order`}
     >
-      <summary
-        data-slot="disclosure-summary"
-        className="w-fit cursor-pointer text-sm text-muted"
-      >
-        {`The ${plural(rules.length, "rule")}, in order`}
-      </summary>
       <ol data-slot="map-rule-list" className="m-0 mt-xs list-none p-0">
         {rules
           .map((rule, ordinal) => ({ rule, n: ordinal + 1 }))
@@ -114,7 +108,7 @@ function Rules(props: { readonly rules: readonly MapPermissionRuleView[] }) {
             <Rule key={n} rule={rule} ordinal={n} />
           ))}
       </ol>
-    </details>
+    </Disclosure>
   );
 }
 

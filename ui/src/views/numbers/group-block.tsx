@@ -10,8 +10,9 @@ import type {
   SplitKindView,
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
+import { StatGrid, StatTile } from "../../kit/stat-tile.tsx";
 import { type Column, Table } from "../../kit/table.tsx";
-import { SectionTitle } from "../../kit/text.tsx";
+import { SectionTitle, Verbatim } from "../../kit/text.tsx";
 import { StackChart } from "./charts.tsx";
 import { tasksHref } from "./controls.ts";
 import { NamedNumbers } from "./named-numbers.tsx";
@@ -22,10 +23,10 @@ import {
   definitionOf,
   finishedSpecs,
   interventionSpecs,
+  type NumberSpec,
   reworkSpecs,
   timeSpecs,
 } from "./number-specs.ts";
-import { type NumberSpec, NumberGrid, NumberTile } from "./number-tile.tsx";
 import { countText } from "./numbers-format.ts";
 
 function Section(props: {
@@ -43,27 +44,55 @@ function Section(props: {
   );
 }
 
+/**
+ * One number: its label, its value (a link to the tasks it counted), a note, its sample, why it
+ * could not be computed when it could not, and the one line of its definition the server sent.
+ */
+function NumberTile(props: { readonly spec: NumberSpec }) {
+  const { spec } = props;
+  const link =
+    spec.measure.tasks.length > 0
+      ? {
+          href: tasksHref(spec.measure.tasks),
+          linkLabel: `${spec.label}: ${spec.value}. Show the tasks behind it.`,
+        }
+      : {};
+  return (
+    <StatTile
+      slot="number"
+      data-number={spec.id}
+      labelFirst
+      link="value"
+      {...link}
+      label={spec.label}
+      value={spec.value}
+      missing={spec.measure.value === null}
+      why={spec.why}
+      note={spec.note}
+      sample={spec.sample}
+      definition={spec.definition}
+    />
+  );
+}
+
 function Grid(props: {
   readonly label: string;
   readonly specs: readonly NumberSpec[];
 }) {
   return (
-    <NumberGrid label={props.label}>
+    <StatGrid label={props.label} columns="fit" slot="number-grid">
       {props.specs.map((spec) => (
         <NumberTile key={spec.id} spec={spec} />
       ))}
-    </NumberGrid>
+    </StatGrid>
   );
 }
 
 function SubTitle(props: { readonly children: string }) {
   return (
-    <h4
-      data-slot="numbers-subtitle"
-      className="m-0 mt-md mb-xs text-sm font-semibold text-ink-2"
-    >
+    <SectionTitle level={4} slot="numbers-subtitle">
       {props.children}
-    </h4>
+    </SectionTitle>
   );
 }
 
@@ -167,12 +196,18 @@ function splitWord(split: SplitKindView): string {
   return SPLIT_WORD[split];
 }
 
-/** The heading of one group of a split: "Adapter: codex — 2 tasks". */
-export function groupTitle(
-  group: NumbersGroupView,
-  split: SplitKindView,
-): string {
-  return `${splitWord(split)}: ${group.key} — ${plural(group.tasks, "task")}`;
+/** The heading of one group of a split: "Adapter: codex — 2 tasks", the key as it is. */
+export function GroupTitle(props: {
+  readonly group: NumbersGroupView;
+  readonly split: SplitKindView;
+}) {
+  const { group, split } = props;
+  return (
+    <span>
+      {splitWord(split)}: <Verbatim>{group.key}</Verbatim> —{" "}
+      {plural(group.tasks, "task")}
+    </span>
+  );
 }
 
 type Outcome = "completed" | "failed" | "cancelled";
@@ -209,7 +244,11 @@ function splitColumns(
     {
       key: "group",
       header: word,
-      cell: (group) => <span className="font-mono">{group.key}</span>,
+      cell: (group) => (
+        <span className="font-mono">
+          <Verbatim>{group.key}</Verbatim>
+        </span>
+      ),
     },
     {
       key: "tasks",

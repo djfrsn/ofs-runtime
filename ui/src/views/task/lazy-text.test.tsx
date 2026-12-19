@@ -1,9 +1,17 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
+import type { ReactNode } from "react";
 import type { Fetcher } from "../../data/api.ts";
-import { LazyText } from "./lazy-text.tsx";
-import { TextFetcherProvider, textPath } from "./text-source.tsx";
+import { ServicesProvider } from "../../data/services.tsx";
+import { fakeServices } from "../../testing/fakes.ts";
+import { LazyText, textPath } from "./lazy-text.tsx";
 import { REPLY_REF, TASK } from "./test-data.ts";
+
+/** The page's services, with the test's own server. */
+function withServer(fetcher: Fetcher, children: ReactNode) {
+  const services = { ...fakeServices(new Map()).services, fetcher };
+  return <ServicesProvider services={services}>{children}</ServicesProvider>;
+}
 
 /** The text route answers plain text with its size and the next page's offset in headers. */
 function textServer(pages: ReadonlyMap<number, string>, total: number) {
@@ -27,15 +35,16 @@ function textServer(pages: ReadonlyMap<number, string>, total: number) {
 
 function renderReply(fetcher: Fetcher) {
   render(
-    <TextFetcherProvider fetcher={fetcher}>
+    withServer(
+      fetcher,
       <LazyText
         taskId={TASK}
         eventId="e-1"
         at="payload.reply"
         label="reply"
         textRef={REPLY_REF}
-      />
-    </TextFetcherProvider>,
+      />,
+    ),
   );
 }
 
@@ -78,17 +87,32 @@ const wholeText: Fetcher = () => Promise.resolve(new Response("whole"));
 
 test("a text with no size header is as long as what came", async () => {
   render(
-    <TextFetcherProvider fetcher={wholeText}>
+    withServer(
+      wholeText,
       <LazyText
         taskId={TASK}
         eventId="e-2"
         at="payload.prompt"
         label="prompt"
         textRef={undefined}
-      />
-    </TextFetcherProvider>,
+      />,
+    ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Show prompt" }));
   await screen.findByText("whole");
   expect(screen.queryByRole("button", { name: /Load more/ })).toBeNull();
+});
+
+test("a cut text whose size the server does not say counts what came as its size", async () => {
+  const page = "b".repeat(2048);
+  const cutText: Fetcher = () =>
+    Promise.resolve(
+      new Response(page, { headers: { "X-Next-Offset": String(page.length) } }),
+    );
+  renderReply(cutText);
+  fireEvent.click(screen.getByRole("button", { name: /Show reply/ }));
+  await screen.findByText("cut: 2 of 2 KB shown");
+  expect(
+    screen.getByRole("button", { name: "Load more (2 of 2 KB shown)" }),
+  ).toBeTruthy();
 });
