@@ -43,6 +43,12 @@ export function Controls() {
           <CommandBox command={`ofs run --factory web-app "<request>"`} />
         </div>
       </Specimen>
+      <Specimen name="CommandBox, long: wraps at spaces, breaks only a word too wide for it">
+        <div className="w-full max-w-100">
+          <CommandBox command="ofs bench smoke --factory /Users/someone/work/factories/docs-site --runs 3 --scorer exact-match" />
+          <CommandBox command="ofs answer g-0123456789abcdef0123456789abcdef0123456789abcdef yes" />
+        </div>
+      </Specimen>
     </Group>
   );
 }
