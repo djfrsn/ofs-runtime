@@ -5,20 +5,9 @@
  */
 import { z } from "zod";
 import type { EventView, TextRefView } from "../web/api-types.js";
+import { isJsonObject, type JsonObject, type JsonValue } from "./json.js";
 
 const PREVIEW = 160;
-
-/** A value `JSON.parse` returns. */
-export type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | JsonObject;
-interface JsonObject {
-  [key: string]: JsonValue;
-}
 
 /** JSON with every `TextRef` in it reduced to a `TextRefView`. */
 type SlimValue =
@@ -57,11 +46,6 @@ function preview(ref: TextRef): string {
   const source = ref.text ?? ref.excerpt?.head ?? "";
   const flat = source.replace(/\s+/g, " ").trim();
   return flat.length > PREVIEW ? `${flat.slice(0, PREVIEW - 1)}…` : flat;
-}
-
-/** An object of parsed JSON: not an array, not null, not a string, number or boolean. */
-function isJsonObject(value: JsonValue): value is JsonObject {
-  return value instanceof Object && !Array.isArray(value);
 }
 
 function slimObject(obj: JsonObject): SlimObject | TextRefView {

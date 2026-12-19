@@ -30,6 +30,7 @@ import {
 } from "../../../numbers/index.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
+  AgreementView,
   BenchCellView,
   BenchConfigurationView,
   BenchRunRowView,
@@ -39,25 +40,23 @@ import type {
   MeasureResponse,
   ScorerRowView,
 } from "../../web/api-types.js";
+import {
+  EMPTY_REPORT,
+  readBenchReport,
+  type BenchReport,
+  type BenchReportOverride,
+  type BenchReportSummary,
+  type BenchReportTarget,
+  type BenchReportTrial,
+} from "../bench-report.js";
 import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
+import type { JsonValue } from "../json.js";
 import type { Route } from "../routes.js";
 
 // ---------------------------------------------------------------------------
 // Reading what a factory keeps on disk
 // ---------------------------------------------------------------------------
-
-const asObject = (value: unknown): Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-const asList = (value: unknown): Record<string, unknown>[] =>
-  Array.isArray(value) ? value.map(asObject) : [];
-const asText = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-const asNumber = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) ? value : null;
-const asCount = (value: unknown): number => asNumber(value) ?? 0;
 
 /** A factory whose state folder this runtime can name. */
 interface FactoryDir {
@@ -88,10 +87,11 @@ function factoryDirs(ctx: UiContext): FactoryDir[] {
 }
 
 /** A JSON file, or undefined when it is not there or holds nothing this version can parse. */
-function readJsonFile(file: string): unknown {
+function readJsonFile(file: string): JsonValue | undefined {
   if (!existsSync(file)) return undefined;
   try {
-    return JSON.parse(readFileSync(file, "utf8"));
+    const json: JsonValue = JSON.parse(readFileSync(file, "utf8"));
+    return json;
   } catch {
     return undefined;
   }
@@ -136,16 +136,16 @@ function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
     last: tally.last.map((v) => ({ ...v })),
   };
   if (record !== undefined) {
-    row.agreement = {
+    const agreement: AgreementView = {
       n: record.n,
       agreement: record.agreement,
       kappa: record.kappa,
       minSamples: record.minSamples,
       minAgreement: record.minAgreement,
-      ...(record.computedAt !== undefined
-        ? { computedAt: record.computedAt }
-        : {}),
     };
+    if (record.computedAt !== undefined)
+      agreement.computedAt = record.computedAt;
+    row.agreement = agreement;
   }
   return row;
 }
@@ -179,7 +179,7 @@ function scorerRows(
 interface RunFile {
   dir: FactoryDir;
   runId: string;
-  report?: Record<string, unknown>;
+  report?: BenchReport;
   problem?: string;
   startedAt?: string;
 }
@@ -198,31 +198,29 @@ function readRunFile(dir: FactoryDir, runId: string): RunFile {
       problem: "the report file of this run (report.json) cannot be opened",
     };
   }
-  let raw: unknown;
+  let raw: JsonValue;
   try {
     raw = JSON.parse(text);
   } catch (error) {
+    // `JSON.parse` throws a SyntaxError, whose message says where the text stops being JSON.
+    const reason = error instanceof Error ? error.message : String(error);
     return {
       dir,
       runId,
-      problem: `the report file of this run cannot be read: ${(error as Error).message}`,
+      problem: `the report file of this run cannot be read: ${reason}`,
     };
   }
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+  const report = readBenchReport(raw);
+  if (report === undefined) {
     return {
       dir,
       runId,
       problem: "the report file of this run is not a benchmark report",
     };
   }
-  const report = raw as Record<string, unknown>;
-  const startedAt = asText(report["startedAt"]);
-  return {
-    dir,
-    runId,
-    report,
-    ...(startedAt !== undefined ? { startedAt } : {}),
-  };
+  const run: RunFile = { dir, runId, report };
+  if (report.startedAt !== undefined) run.startedAt = report.startedAt;
+  return run;
 }
 
 /** Every run under every factory's `bench/runs/`, newest first. */
@@ -247,17 +245,14 @@ function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
 }
 
 function runRow(run: RunFile): BenchRunRowView {
-  const report = run.report ?? {};
+  const report = run.report ?? EMPTY_REPORT;
   const row: BenchRunRowView = {
     factory: run.dir.ref,
     runId: run.runId,
-    suite:
-      asText(asObject(report["suite"])["name"]) ??
-      asText(asObject(report["suite"])["slug"]) ??
-      "—",
-    configurations: asList(report["configurations"]).length,
-    tasks: asList(report["tasks"]).length,
-    trials: asList(report["trials"]).length,
+    suite: report.suite.name ?? report.suite.slug ?? "—",
+    configurations: report.configurations.length,
+    tasks: report.tasks.length,
+    trials: report.trials.length,
   };
   if (run.startedAt !== undefined) row.startedAt = run.startedAt;
   if (run.problem !== undefined) row.problem = run.problem;
@@ -265,90 +260,79 @@ function runRow(run: RunFile): BenchRunRowView {
 }
 
 /** What a configuration overrode, in the words the report's own Markdown uses. */
-function overridesText(overrides: unknown): string {
-  const list = asList(overrides);
-  if (list.length === 0) return "factory as declared";
-  return list
+function overridesText(overrides: readonly BenchReportOverride[]): string {
+  if (overrides.length === 0) return "factory as declared";
+  return overrides
     .map((o) => {
-      const worker = asText(o["worker"]) ?? "?";
-      const model = asText(o["model"]);
-      if (model !== undefined) return `${worker}: ${model}`;
-      const harness = asObject(o["harness"]);
-      return `${worker}: ${[asText(harness["type"]) ?? "(inherited type)", asText(harness["model"]) ?? ""].join(" ").trim()}`;
+      const worker = o.worker ?? "?";
+      if (o.model !== undefined) return `${worker}: ${o.model}`;
+      return `${worker}: ${[o.harness.type ?? "(inherited type)", o.harness.model ?? ""].join(" ").trim()}`;
     })
     .join("; ");
 }
 
-function targetText(target: unknown): string {
-  const t = asObject(target);
-  const kind = asText(t["kind"]);
-  if (kind === "worker") return `worker ${asText(t["worker"]) ?? "?"}`;
-  if (kind === "stage") return `stage ${asText(t["stage"]) ?? "?"}`;
+function targetText(target: BenchReportTarget): string {
+  if (target.kind === "worker") return `worker ${target.worker ?? "?"}`;
+  if (target.kind === "stage") return `stage ${target.stage ?? "?"}`;
   return "the whole task (scopeMode: task)";
 }
 
-function judgeText(judge: Record<string, unknown>): string | undefined {
-  const label = asText(judge["label"]);
-  if (label !== undefined) return `${label}, unvalidated`;
-  const notRun = asText(judge["notRun"]);
-  return notRun !== undefined ? `not run (${notRun})` : undefined;
+function judgeText(judge: BenchReportTrial["judge"]): string | undefined {
+  if (judge.label !== undefined) return `${judge.label}, unvalidated`;
+  return judge.notRun !== undefined ? `not run (${judge.notRun})` : undefined;
 }
 
-function trialView(trial: Record<string, unknown>): BenchTrialView {
-  const judge = judgeText(asObject(trial["judge"]));
-  const reason = asText(trial["reason"]);
+function trialView(trial: BenchReportTrial): BenchTrialView {
+  const judge = judgeText(trial.judge);
   const view: BenchTrialView = {
-    trial: asCount(trial["trial"]),
-    outcome: asText(trial["outcome"]) ?? "unknown",
-    ran: trial["ran"] === true,
-    durationMs: asNumber(trial["durationMs"]),
-    costUsd: asNumber(asObject(trial["usage"])["costUsd"]),
+    trial: trial.trial,
+    outcome: trial.outcome ?? "unknown",
+    ran: trial.ran,
+    durationMs: trial.durationMs,
+    costUsd: trial.usage.costUsd,
   };
-  if (reason !== undefined) view.reason = reason;
+  if (trial.reason !== undefined) view.reason = trial.reason;
   if (judge !== undefined) view.judge = judge;
   return view;
 }
 
 function configurationView(
-  summary: Record<string, unknown>,
+  summary: BenchReportSummary,
 ): BenchConfigurationView {
-  const cost = asObject(summary["cost"]);
-  const reported = asCount(cost["reported"]);
-  const notRunReason = asText(summary["notRunReason"]);
+  const reported = summary.cost.reported;
   const view: BenchConfigurationView = {
-    name: asText(summary["configuration"]) ?? "—",
-    overrides: overridesText(summary["overrides"]),
-    trials: asCount(summary["trials"]),
-    ran: asCount(summary["ran"]),
-    pass: asCount(summary["pass"]),
-    fail: asCount(summary["fail"]),
-    codePassRate: asNumber(summary["codePassRate"]),
+    name: summary.configuration ?? "—",
+    overrides: overridesText(summary.overrides),
+    trials: summary.trials,
+    ran: summary.ran,
+    pass: summary.pass,
+    fail: summary.fail,
+    codePassRate: summary.codePassRate,
     // The sum of nothing is not zero dollars: a configuration no adapter reported a cost for has
     // no cost at all (docs/measure.md, "The report").
-    costUsd: reported === 0 ? null : asNumber(cost["usd"]),
+    costUsd: reported === 0 ? null : summary.cost.usd,
     costReported: reported,
-    meanDurationMs: asNumber(summary["meanDurationMs"]),
+    meanDurationMs: summary.meanDurationMs,
   };
-  if (notRunReason !== undefined) view.notRunReason = notRunReason;
+  if (summary.notRunReason !== undefined)
+    view.notRunReason = summary.notRunReason;
   return view;
 }
 
 function runDetail(run: RunFile): BenchRunView {
-  const report = run.report ?? {};
-  const suite = asObject(report["suite"]);
-  const trials = asList(report["trials"]);
-  const tasks = asList(report["tasks"]).map((t) => ({
-    slug: asText(t["slug"]) ?? "—",
-    title: asText(t["title"]) ?? "",
+  const report = run.report ?? EMPTY_REPORT;
+  const suite = report.suite;
+  const trials = report.trials;
+  const tasks = report.tasks.map((t) => ({
+    slug: t.slug ?? "—",
+    title: t.title ?? "",
   }));
-  const configurations = asList(report["summary"]).map(configurationView);
+  const configurations = report.summary.map(configurationView);
   const cells: BenchCellView[] = [];
   for (const configuration of configurations) {
     for (const task of tasks) {
       const mine = trials.filter(
-        (t) =>
-          asText(t["configuration"]) === configuration.name &&
-          asText(t["task"]) === task.slug,
+        (t) => t.configuration === configuration.name && t.task === task.slug,
       );
       cells.push({
         configuration: configuration.name,
@@ -360,12 +344,10 @@ function runDetail(run: RunFile): BenchRunView {
   // A verdict is a label the judge gave; whether its adapter reported what the turn cost is a
   // separate question, so the two are counted apart (decision 136). The cost is summed over every
   // judge turn that reported one, a turn that gave no valid label included: it was spent all the same.
-  const judged = trials.filter(
-    (t) => asText(asObject(t["judge"])["label"]) !== undefined,
-  );
+  const judged = trials.filter((t) => t.judge.label !== undefined);
   const judgeCosts = trials
-    .map((t) => asNumber(asObject(asObject(t["judge"])["usage"])["costUsd"]))
-    .filter((c): c is number => c !== null);
+    .map((t) => t.judge.usage.costUsd)
+    .filter((c) => c !== null);
   const rows: CostPassRow[] = configurations.map((c) => ({
     configuration: c.name,
     costUsd: c.costUsd,
@@ -373,17 +355,16 @@ function runDetail(run: RunFile): BenchRunView {
     ran: c.ran,
   }));
   const startedAt = run.startedAt;
-  const endedAt = asText(report["endedAt"]);
-  const judgeModel = asText(report["judgeModel"]);
+  const { endedAt, judgeModel } = report;
   const view: BenchRunView = {
     factory: run.dir.ref,
     runId: run.runId,
     suite: {
-      slug: asText(suite["slug"]) ?? "—",
-      name: asText(suite["name"]) ?? asText(suite["slug"]) ?? "—",
+      slug: suite.slug ?? "—",
+      name: suite.name ?? suite.slug ?? "—",
     },
-    target: targetText(suite["target"]),
-    trialsPerTask: asCount(report["trialsPerTask"]),
+    target: targetText(suite.target),
+    trialsPerTask: report.trialsPerTask,
     configurations,
     tasks,
     cells,

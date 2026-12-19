@@ -9,9 +9,6 @@
     "src/ui/server/api/improve.ts": {
       "type assertion": 1
     },
-    "src/ui/server/api/measure.ts": {
-      "type assertion": 3
-    },
     "src/ui/server/api/overview.ts": {
       "type assertion": 2
     },
@@ -128,13 +125,6 @@
     "src/ui/server/api/inbox.ts": {
       "anti-slop(no-runtime-typeof)": 1,
       "eslint(complexity)": 1
-    },
-    "src/ui/server/api/measure.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 8,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/ui/server/api/numbers.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
@@ -351,7 +341,7 @@
   },
   "unused": {
     "src/ui/web/api-types.ts": {
-      "exported type": 7
+      "exported type": 6
     },
     "src/ui/web/api.ts": {
       "export": 1

@@ -29,7 +29,8 @@ import type { Route } from "../routes.js";
 import { gateView } from "./overview.js";
 import { sendBlob, sendPage, SHA256 } from "./blobs.js";
 import { readEventBody } from "../event-body.js";
-import { slimEvent, valueAt, type JsonValue } from "../slim.js";
+import type { JsonValue } from "../json.js";
+import { slimEvent, valueAt } from "../slim.js";
 import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
