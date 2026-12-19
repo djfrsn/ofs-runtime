@@ -8,13 +8,14 @@ import type { EventView } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
+import { TextBlock } from "../../kit/text.tsx";
 import { EventBody } from "./bodies.tsx";
 import type { BodyContext } from "./event-parts.tsx";
 import { KIND_ICON, type Kind, kindOf } from "./kinds.ts";
 import { pretty } from "./payload.ts";
 import { rawEventSchema } from "./schema.ts";
-import { stamp, timeOfDay } from "./task-format.ts";
-import { TimelineIcon } from "./task-icons.tsx";
+import { stamp, timeOfDay } from "../../format.ts";
+import { Icon } from "../../kit/icons.tsx";
 import { eventFlag } from "./event-flags.ts";
 
 /**
@@ -50,7 +51,9 @@ function RawEvent(props: {
 }) {
   const task = encodeURIComponent(props.taskId);
   const event = encodeURIComponent(props.eventId);
-  const raw = useResource(`/api/task/${task}/event/${event}`, rawEventSchema);
+  const raw = useResource(`/api/task/${task}/event/${event}`, rawEventSchema, {
+    follow: false,
+  });
   const shown =
     raw.kind === "ready"
       ? pretty(raw.data.event)
@@ -58,12 +61,9 @@ function RawEvent(props: {
         ? `Could not load: ${raw.message}`
         : "Loading…";
   return (
-    <pre
-      data-slot="event-raw"
-      className="m-0 mt-xs max-h-120 overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
-    >
+    <TextBlock mono height="tall">
       {shown}
-    </pre>
+    </TextBlock>
   );
 }
 
@@ -92,7 +92,7 @@ function Side(props: {
         aria-label={`Link to event ${event.id}`}
         className="focus-ring inline-flex rounded-button p-3xs text-muted hover:text-ink"
       >
-        <TimelineIcon name="link" size={12} />
+        <Icon name="link" size={12} />
       </a>
       <button
         type="button"
@@ -101,7 +101,7 @@ function Side(props: {
         onClick={props.onRaw}
         className="focus-ring inline-flex cursor-pointer items-center gap-3xs rounded-button frame-button border-transparent bg-transparent px-2xs text-sm text-muted hover:bg-surface-alt hover:text-ink"
       >
-        <TimelineIcon name="code" size={12} />
+        <Icon name="code" size={12} />
         JSON
       </button>
     </div>
@@ -140,7 +140,7 @@ function EventRowInner(props: {
           flag === null ? "text-muted" : "text-accent-ink",
         )}
       >
-        <TimelineIcon name={KIND_ICON[kind]} />
+        <Icon name={KIND_ICON[kind]} size={13} />
       </span>
       <div data-slot="event-body" className="min-w-0">
         {target ? (

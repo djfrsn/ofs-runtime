@@ -3,6 +3,7 @@
  * `schemaVersion`, is shown as a plain row with the event as stored: never dropped.
  */
 import type { ReactNode } from "react";
+import { TextBlock } from "../../kit/text.tsx";
 import { FLOW_BODIES } from "./bodies-flow.tsx";
 import { LIFECYCLE_BODIES } from "./bodies-lifecycle.tsx";
 import { PERSON_BODIES } from "./bodies-person.tsx";
@@ -37,12 +38,7 @@ function StoredBody(props: BodyProps) {
             : " · this page does not know it; shown as stored"}
         </Aside>
       </Title>
-      <pre
-        data-slot="text-block"
-        className="m-0 mt-2xs max-h-80 overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
-      >
-        {pretty(event)}
-      </pre>
+      <TextBlock mono>{pretty(event)}</TextBlock>
     </>
   );
 }

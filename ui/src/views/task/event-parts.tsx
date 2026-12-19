@@ -6,8 +6,9 @@
 import type { ReactNode } from "react";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
 import { Badge } from "../../kit/badge.tsx";
-import { TimelineIcon } from "./task-icons.tsx";
-import type { Actor } from "./task-format.ts";
+import { StateMark } from "../../kit/state-mark.tsx";
+import { Verbatim } from "../../kit/text.tsx";
+import type { Actor } from "../../format.ts";
 
 /** What an event body is drawn from: the event, and what the timeline knows beside it. */
 export interface BodyContext {
@@ -83,14 +84,24 @@ export function Words(props: { readonly children: string }) {
   );
 }
 
-/** A short marked word after a title: "validated", "unvalidated", a reviewer's independence. */
+/**
+ * A short marked word after a title: "validated", "unvalidated", a reviewer's independence.
+ * `verbatim` when the word is the log's own (a theme that sets badges in capitals leaves it as is).
+ */
 export function Tag(props: {
   readonly tone: "neutral" | "accent";
+  readonly verbatim?: boolean;
   readonly children: string;
 }) {
   return (
     <span data-slot="event-tag" className="ml-xs">
-      <Badge tone={props.tone}>{props.children}</Badge>
+      <Badge tone={props.tone}>
+        {props.verbatim === true ? (
+          <Verbatim>{props.children}</Verbatim>
+        ) : (
+          props.children
+        )}
+      </Badge>
     </span>
   );
 }
@@ -98,15 +109,15 @@ export function Tag(props: {
 /** Whether a person acted, said by an icon and a word: never by colour alone. */
 function WhoBadge(props: { readonly person: boolean }) {
   return (
-    <span
-      data-slot="who-badge"
-      data-person={props.person ? "true" : "false"}
-      className="ml-xs"
-    >
-      <Badge tone={props.person ? "accent" : "outline"}>
-        <TimelineIcon name={props.person ? "person" : "code"} size={12} />
-        {props.person ? "person" : "not a person"}
-      </Badge>
+    <span className="ml-xs">
+      <StateMark
+        frame="badge"
+        slot="who-badge"
+        data-person={props.person ? "true" : "false"}
+        symbol={props.person ? "person" : "code"}
+        tone={props.person ? "accent" : "outline"}
+        word={props.person ? "person" : "not a person"}
+      />
     </span>
   );
 }

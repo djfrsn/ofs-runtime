@@ -6,7 +6,7 @@
 import { z } from "zod";
 import { Aside, type BodyProps, Reason, Title } from "./event-parts.tsx";
 import { lenient, named, numbered, text, yes } from "./payload.ts";
-import { shortSha } from "./task-format.ts";
+import { shortSha } from "../../format.ts";
 
 const created = lenient(
   z.object({ entryStage: text, risk: text, request: z.string().catch("") }),

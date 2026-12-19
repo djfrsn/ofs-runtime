@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { duration, plural } from "../../format.ts";
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 import {
   Aside,
@@ -27,7 +27,6 @@ import {
   textRef,
   yes,
 } from "./payload.ts";
-import { duration } from "./task-format.ts";
 
 const score = lenient(
   z.object({
@@ -208,7 +207,9 @@ function ReviewAssigned(props: BodyProps) {
       <Title>
         Reviewer {p.adapter} / {p.model}
         <Aside> · role {p.role}</Aside>
-        <Tag tone="neutral">{p.independence}</Tag>
+        <Tag tone="neutral" verbatim>
+          {p.independence}
+        </Tag>
       </Title>
       <p className="m-0 mt-3xs text-sm">
         Author {p.author} on {p.authorAdapter} / {p.authorModel}

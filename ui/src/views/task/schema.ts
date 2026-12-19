@@ -1,54 +1,24 @@
 /**
  * The task page's responses, parsed where they enter the page. Each schema produces the API's
- * own type, so the compiler fails here when the two drift apart. The cost and gate schemas copy
- * the private ones of `data/schemas.ts`, which does not export them.
+ * own type, so the compiler fails here when the two drift apart. The factory, cost, gate and
+ * status come from `data/schemas.ts`.
  */
 import { z } from "zod";
 import type {
-  CostView,
   EventsPageResponse,
   EventView,
-  GateView,
   RepositoryView,
   StageVisitView,
   TaskDetailView,
   TaskResponse,
-  TaskStatus,
   TurnInProgressView,
 } from "../../../../src/ui/web/api-types.ts";
-
-const cost: z.ZodType<CostView> = z.object({
-  usd: z.number().nullable(),
-  reported: z.number(),
-  notReported: z.number(),
-  inputTokens: z.number().nullable(),
-  outputTokens: z.number().nullable(),
-});
-
-const gate: z.ZodType<GateView> = z.object({
-  factory: z.object({ id: z.string(), name: z.string() }),
-  id: z.string(),
-  taskId: z.string(),
-  taskTitle: z.string(),
-  stage: z.string(),
-  gate: z.string(),
-  question: z.string(),
-  presented: z.string(),
-  expectedOutputs: z.string(),
-  answers: z.array(z.string()).exactOptional(),
-  mode: z.enum(["requested", "completion"]),
-  openedAt: z.string(),
-  answerCommands: z.array(z.string()),
-});
-
-const status: z.ZodType<TaskStatus> = z.enum([
-  "queued",
-  "running",
-  "waiting_gate",
-  "completed",
-  "failed",
-  "cancelled",
-]);
+import {
+  costSchema,
+  factoryRefSchema,
+  gateSchema,
+  taskStatusSchema,
+} from "../../data/schemas.ts";
 
 const repository: z.ZodType<RepositoryView> = z.object({
   repository: z.string(),
@@ -99,20 +69,20 @@ const stageVisit: z.ZodType<StageVisitView> = z.object({
       failedBefore: z.boolean(),
     }),
   ),
-  cost,
+  cost: costSchema,
   turns: z.number(),
 });
 
 const taskDetail: z.ZodType<TaskDetailView> = z.object({
-  factory: z.object({ id: z.string(), name: z.string() }),
+  factory: factoryRefSchema,
   id: z.string(),
   title: z.string(),
-  status,
+  status: taskStatusSchema,
   stage: z.string().exactOptional(),
   createdAt: z.string(),
   statusSince: z.string().exactOptional(),
   finishedAt: z.string().exactOptional(),
-  cost,
+  cost: costSchema,
   rework: z.number(),
   request: z.string(),
   failureReason: z.string().exactOptional(),
@@ -126,7 +96,7 @@ const taskDetail: z.ZodType<TaskDetailView> = z.object({
   durationMs: z.number(),
   visits: z.record(z.string(), z.number()),
   stageVisits: z.array(stageVisit),
-  openGates: z.array(gate),
+  openGates: z.array(gateSchema),
   eventCount: z.number(),
   turnInProgress: turnInProgress.exactOptional(),
   runtimeAlive: z.boolean(),

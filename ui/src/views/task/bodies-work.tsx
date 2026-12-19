@@ -6,7 +6,6 @@
  */
 import { z } from "zod";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
 import {
   Aside,
   type BodyProps,
@@ -27,7 +26,8 @@ import {
   textRef,
   yes,
 } from "./payload.ts";
-import { duration, money, shortSha, tokens } from "./task-format.ts";
+import { duration, money, plural, shortSha, tokens } from "../../format.ts";
+import { Disclosure, TextBlock } from "../../kit/text.tsx";
 
 const usage = lenient(
   z.object({ inputTokens: count, outputTokens: count, costUsd: count }),
@@ -228,20 +228,9 @@ function OutputAccepted(props: BodyProps) {
       <Title>
         Outputs accepted<Aside> · attempt {p.attempt}</Aside>
       </Title>
-      <details data-slot="disclosure" className="mt-3xs">
-        <summary
-          data-slot="disclosure-summary"
-          className="w-fit cursor-pointer text-sm text-ink-2"
-        >
-          Outputs
-        </summary>
-        <pre
-          data-slot="text-block"
-          className="m-0 mt-2xs max-h-80 overflow-auto rounded-command frame border-line bg-command px-md py-sm font-mono text-sm whitespace-pre-wrap break-words"
-        >
-          {pretty(p.outputs)}
-        </pre>
-      </details>
+      <Disclosure summary="Outputs">
+        <TextBlock mono>{pretty(p.outputs)}</TextBlock>
+      </Disclosure>
     </>
   );
 }
