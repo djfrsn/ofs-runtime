@@ -17,6 +17,7 @@ import {
   toolLocation,
   toolName,
 } from "../model/commands.js";
+import { fieldsOf, numberOf, textOf } from "../numbers/payload.js";
 
 export { commandClass, firstCommandWords, scrubPaths, toolLocation, toolName };
 
@@ -142,20 +143,28 @@ interface AcceptedOutput {
   text?: string;
 }
 
+/** What `deniedRequestClass` reads of a refused request. */
+type DeniedRequest = Parameters<typeof deniedRequestClass>[0];
+
+/** The edge a task last took, until the visit it leads to is counted. */
+interface ChosenEdge {
+  id: string;
+  from: string;
+  to: string;
+  kickback: boolean;
+  when?: string;
+  reason?: string;
+}
+
+/** What a signal that leaves a stage gives of the stage's last accepted output. */
+interface SentOutput {
+  related: string[];
+  text?: string;
+}
+
 const EXCERPT_LIMIT = 500;
 /** Characters of the sending stage's accepted output given with a loop or a kickback. */
 const OUTPUT_LIMIT = 1500;
-
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
-
-const str = (v: unknown): string | undefined =>
-  typeof v === "string" ? v : undefined;
-const num = (v: unknown): number | undefined =>
-  typeof v === "number" ? v : undefined;
 
 function clip(
   text: string | undefined,
@@ -197,25 +206,23 @@ export function reasonClass(text: string): string {
 function outputsText(outputs: unknown): string | undefined {
   if (outputs === undefined) return undefined;
   const text =
-    typeof outputs === "string"
-      ? outputs
-      : JSON.stringify(outputs, null, 1).replace(/\n\s*/g, " ");
+    textOf(outputs) ?? JSON.stringify(outputs, null, 1).replace(/\n\s*/g, " ");
   return cut(text.trim(), OUTPUT_LIMIT);
 }
 
-function textOf(ref: unknown): string | undefined {
-  const text = str(field(ref, "text"));
+function refText(ref: unknown): string | undefined {
+  const text = textOf(fieldsOf(ref)["text"]);
   if (text !== undefined) return text;
-  const excerpt = field(ref, "excerpt");
-  const head = str(field(excerpt, "head")) ?? "";
-  const tail = str(field(excerpt, "tail")) ?? "";
+  const excerpt = fieldsOf(ref)["excerpt"];
+  const head = textOf(fieldsOf(excerpt)["head"]) ?? "";
+  const tail = textOf(fieldsOf(excerpt)["tail"]) ?? "";
   const joined = tail === "" ? head : `${head}\n…\n${tail}`;
   return joined === "" ? undefined : joined;
 }
 
 /** The last part of a check's output (where the failure usually is). */
 function outputTail(ref: unknown): string | undefined {
-  const text = textOf(ref);
+  const text = refText(ref);
   if (text === undefined) return undefined;
   const t = text.trim();
   return t.length > 400 ? `…${t.slice(-399)}` : t;
@@ -235,38 +242,21 @@ export function extractSignals(
   // Per task: when each stage was first entered (graph order), the last edge chosen, and each
   // stage's last accepted output.
   const firstEntered = new Map<string, number>();
-  const lastEdge = new Map<
-    string,
-    {
-      id: string;
-      from: string;
-      to: string;
-      kickback: boolean;
-      when?: string;
-      reason?: string;
-    }
-  >();
+  const lastEdge = new Map<string, ChosenEdge>();
   const lastOutput = new Map<string, AcceptedOutput>();
-  const sender = (
-    taskId: string,
-    stageName: string,
-  ): { related: string[]; text?: string } => {
+  const sender = (taskId: string, stageName: string): SentOutput => {
     const o = lastOutput.get(`${taskId}|${stageName}`);
     if (!o) return { related: [] };
-    return {
-      related: [o.id],
-      ...(o.text !== undefined
-        ? {
-            text: `${stageName}'s accepted output${o.visit !== undefined ? ` (visit ${o.visit})` : ""}: ${o.text}`,
-          }
-        : {}),
-    };
+    const sent: SentOutput = { related: [o.id] };
+    if (o.text !== undefined)
+      sent.text = `${stageName}'s accepted output${o.visit !== undefined ? ` (visit ${o.visit})` : ""}: ${o.text}`;
+    return sent;
   };
   // The output.rejected that follows a failed check in the same attempt is the same problem.
   const failedCheck = new Set<string>();
   const sorted = [...events].toSorted((a, b) => a.seq - b.seq);
   for (const e of sorted) {
-    const p = e.payload;
+    const p = fieldsOf(e.payload);
     const stage = e.stage ?? stageOf.get(e.taskId);
     const base = (kind: SignalKind, extra: SignalFields = {}): Signal => {
       const s: Signal = {
@@ -278,9 +268,13 @@ export function extractSignals(
       };
       if (stage !== undefined) s.stage = stage;
       if (e.worker !== undefined) s.worker = e.worker;
-      for (const [k, v] of Object.entries(extra))
-        if (v !== undefined) (s as unknown as Record<string, unknown>)[k] = v;
-      return s;
+      // In the order `extra` gives them; a field `s` has already keeps its place.
+      return Object.assign(
+        s,
+        Object.fromEntries(
+          Object.entries(extra).filter(([, v]) => v !== undefined),
+        ),
+      );
     };
     switch (e.type) {
       case "stage.started":
@@ -289,16 +283,16 @@ export function extractSignals(
       case "output.accepted":
         if (stage !== undefined) {
           const accepted: AcceptedOutput = { id: e.id };
-          const visit = num(field(p, "visit"));
+          const visit = numberOf(p["visit"]);
           if (visit !== undefined) accepted.visit = visit;
-          const text = outputsText(field(p, "outputs"));
+          const text = outputsText(p["outputs"]);
           if (text !== undefined) accepted.text = text;
           lastOutput.set(`${e.taskId}|${stage}`, accepted);
         }
         break;
       case "gate.answered": {
-        const choice = str(field(p, "choice"));
-        const text = str(field(p, "text"));
+        const choice = textOf(p["choice"]);
+        const text = textOf(p["text"]);
         const words = [
           choice !== undefined ? `answer ${JSON.stringify(choice)}` : undefined,
           text,
@@ -307,32 +301,28 @@ export function extractSignals(
         break;
       }
       case "edge.chosen": {
-        const from = str(field(p, "from"));
-        const to = str(field(p, "to"));
-        const kickback = field(p, "kickback") === true;
+        const from = textOf(p["from"]);
+        const to = textOf(p["to"]);
+        const kickback = p["kickback"] === true;
         if (from !== undefined && to !== undefined) {
-          const edgeOptions = field(p, "options");
+          const edgeOptions = p["options"];
           const chosen = Array.isArray(edgeOptions)
-            ? edgeOptions.find((o) => str(field(o, "to")) === to)
+            ? edgeOptions.find((o) => textOf(fieldsOf(o)["to"]) === to)
             : undefined;
-          const when = str(field(chosen, "when"));
-          const reason = str(field(p, "reason"));
-          lastEdge.set(e.taskId, {
-            id: e.id,
-            from,
-            to,
-            kickback,
-            ...(when !== undefined ? { when } : {}),
-            ...(reason !== undefined ? { reason } : {}),
-          });
+          const when = textOf(fieldsOf(chosen)["when"]);
+          const reason = textOf(p["reason"]);
+          const edge: ChosenEdge = { id: e.id, from, to, kickback };
+          if (when !== undefined) edge.when = when;
+          if (reason !== undefined) edge.reason = reason;
+          lastEdge.set(e.taskId, edge);
         }
         if (!kickback) break;
         const answer = lastAnswer.get(e.taskId);
-        const sent =
+        const sent: SentOutput =
           from !== undefined ? sender(e.taskId, from) : { related: [] };
         out.push(
           base("kickback", {
-            ...(from !== undefined ? { stage: from } : {}),
+            stage: from,
             detail: `back to ${to ?? "?"}`,
             excerpt:
               [clip(answer?.text), sent.text].filter(Boolean).join("\n") ||
@@ -350,9 +340,9 @@ export function extractSignals(
           base("retried", {
             excerpt: clip(
               [
-                str(field(p, "note")),
-                str(field(p, "previousFailure")) &&
-                  `previous failure: ${str(field(p, "previousFailure"))}`,
+                textOf(p["note"]),
+                textOf(p["previousFailure"]) &&
+                  `previous failure: ${textOf(p["previousFailure"])}`,
               ]
                 .filter(Boolean)
                 .join("\n"),
@@ -361,25 +351,25 @@ export function extractSignals(
         );
         break;
       case "task.cancelled":
-        out.push(base("cancelled", { excerpt: clip(str(field(p, "reason"))) }));
+        out.push(base("cancelled", { excerpt: clip(textOf(p["reason"])) }));
         break;
       case "check.ran": {
-        if (field(p, "passed") !== false) break;
+        if (p["passed"] !== false) break;
         failedCheck.add(
-          `${e.taskId}|${stage ?? ""}|${num(field(p, "visit")) ?? ""}|${num(field(p, "attempt")) ?? ""}`,
+          `${e.taskId}|${stage ?? ""}|${numberOf(p["visit"]) ?? ""}|${numberOf(p["attempt"]) ?? ""}`,
         );
-        const command = str(field(p, "command"));
+        const command = textOf(p["command"]);
         const exit =
-          field(p, "timedOut") === true
+          p["timedOut"] === true
             ? "timed out"
-            : `exit ${String(field(p, "exitCode"))}`;
+            : `exit ${String(p["exitCode"])}`;
         out.push(
           base("check-failed", {
-            detail: str(field(p, "name")) ?? "(unnamed check)",
+            detail: textOf(p["name"]) ?? "(unnamed check)",
             excerpt: clip(
               [
                 command !== undefined ? `\`${command}\` ${exit}` : exit,
-                outputTail(field(p, "output")),
+                outputTail(p["output"]),
               ]
                 .filter(Boolean)
                 .join("\n"),
@@ -389,9 +379,9 @@ export function extractSignals(
         break;
       }
       case "output.rejected": {
-        const key = `${e.taskId}|${stage ?? ""}|${num(field(p, "visit")) ?? ""}|${num(field(p, "attempt")) ?? ""}`;
+        const key = `${e.taskId}|${stage ?? ""}|${numberOf(p["visit"]) ?? ""}|${numberOf(p["attempt"]) ?? ""}`;
         if (failedCheck.has(key)) break;
-        const reason = str(field(p, "reason")) ?? "";
+        const reason = textOf(p["reason"]) ?? "";
         out.push(
           base("output-rejected", {
             detail: reasonClass(reason),
@@ -402,7 +392,7 @@ export function extractSignals(
       }
       case "edge.rejected":
       case "gate.rejected": {
-        const reason = str(field(p, "reason")) ?? "";
+        const reason = textOf(p["reason"]) ?? "";
         out.push(
           base(e.type === "edge.rejected" ? "edge-rejected" : "gate-rejected", {
             detail: reasonClass(reason),
@@ -412,11 +402,11 @@ export function extractSignals(
         break;
       }
       case "visit.counted": {
-        const visit = num(field(p, "visit"));
+        const visit = numberOf(p["visit"]);
         if (stage !== undefined && !firstEntered.has(`${e.taskId}|${stage}`))
           firstEntered.set(`${e.taskId}|${stage}`, e.seq);
         if (visit === undefined || visit <= 1) break;
-        const counts = `visit ${visit} of ${stage ?? "the stage"}, at most ${String(field(p, "maxVisits"))}`;
+        const counts = `visit ${visit} of ${stage ?? "the stage"}, at most ${String(p["maxVisits"])}`;
         const edge = lastEdge.get(e.taskId);
         if (edge === undefined || edge.to !== stage) {
           out.push(base("rework", { excerpt: counts }));
@@ -458,39 +448,32 @@ export function extractSignals(
       case "visit.limit":
         out.push(
           base("visit-limit", {
-            excerpt: `visit ${String(field(p, "visit"))} would exceed maxVisits ${String(field(p, "maxVisits"))}`,
+            excerpt: `visit ${String(p["visit"])} would exceed maxVisits ${String(p["maxVisits"])}`,
           }),
         );
         break;
       case "permission.decided": {
-        if (field(p, "decision") !== "denied") break;
-        const command = str(field(p, "command"));
-        const title = str(field(p, "tool"));
-        const detail = deniedRequestClass({
-          ...(command !== undefined ? { command } : {}),
-          ...(title !== undefined ? { tool: title } : {}),
-          ...(str(field(p, "toolKind")) !== undefined
-            ? { toolKind: str(field(p, "toolKind")) as string }
-            : {}),
-          taskId: e.taskId,
-          ...(options.workspaceOf !== undefined
-            ? { workspaceRoots: options.workspaceOf(e.taskId) }
-            : {}),
-        });
-        const target = command ?? title;
+        if (p["decision"] !== "denied") break;
+        const command = textOf(p["command"]);
+        const title = textOf(p["tool"]);
+        const toolKind = textOf(p["toolKind"]);
+        const request: DeniedRequest = { taskId: e.taskId };
+        if (command !== undefined) request.command = command;
+        if (title !== undefined) request.tool = title;
+        if (toolKind !== undefined) request.toolKind = toolKind;
+        if (options.workspaceOf !== undefined)
+          request.workspaceRoots = options.workspaceOf(e.taskId);
+        const detail = deniedRequestClass(request);
         out.push(
-          base("permission-denied", {
-            detail,
-            ...(target !== undefined ? { target } : {}),
-          }),
+          base("permission-denied", { detail, target: command ?? title }),
         );
         break;
       }
       case "task.failed": {
-        const reason = str(field(p, "reason"));
+        const reason = textOf(p["reason"]);
         out.push(
           base("task-failed", {
-            detail: str(field(p, "step")) ?? "(unknown step)",
+            detail: textOf(p["step"]) ?? "(unknown step)",
             excerpt: clip(reason),
           }),
         );
@@ -499,28 +482,26 @@ export function extractSignals(
       case "error":
         out.push(
           base("error", {
-            detail: str(field(p, "during")) ?? "(unknown phase)",
-            excerpt: clip(str(field(p, "message"))),
+            detail: textOf(p["during"]) ?? "(unknown phase)",
+            excerpt: clip(textOf(p["message"])),
           }),
         );
         break;
       case "score.recorded": {
-        if (field(p, "passed") !== false) break;
-        const slug = str(field(p, "slug"));
+        if (p["passed"] !== false) break;
+        const slug = textOf(p["slug"]);
         if (slug === undefined || !options.improveScorers.has(slug)) break;
-        const validated = field(p, "validated") === true;
+        const validated = p["validated"] === true;
         if (!validated && options.includeUnvalidated !== true) break;
-        const target = field(p, "target");
-        const kind = str(field(target, "kind"));
-        const name = str(field(target, "name"));
-        const label = str(field(p, "label"));
-        const reason = str(field(p, "reason"));
+        const target = p["target"];
+        const kind = textOf(fieldsOf(target)["kind"]);
+        const name = textOf(fieldsOf(target)["name"]);
+        const label = textOf(p["label"]);
+        const reason = textOf(p["reason"]);
         out.push(
           base("judge-failed", {
-            ...(kind === "stage" && name !== undefined ? { stage: name } : {}),
-            ...(kind === "worker" && name !== undefined
-              ? { worker: name }
-              : {}),
+            stage: kind === "stage" ? name : undefined,
+            worker: kind === "worker" ? name : undefined,
             detail: slug,
             excerpt: clip(
               [
