@@ -373,6 +373,17 @@ work below; the rest is under "Not planned".
   the worktree after it (decisions 283 to 288).
 - A review is told which review it is and what the earlier ones found (decision 272).
 
+`v0.2.4` holds, on top of `v0.2.3`:
+
+- Patch 0.2.4 below, built as three tasks: the runtime pushes a task's branch and opens or
+  updates its pull request (decisions 290 to 299), writes the description (decisions 300 to
+  306), and delivers a task started on top of another one as a stacked pull request (decisions
+  307 to 319). Each part was run once for real on a scratch repository.
+- Of E6, the entry rule of a delivering stage. The other half, this repository's `ship` gate
+  deciding against the base from the log, is not built.
+- The codex preset says that it does not ask for permission, and `ofs validate` warns
+  (decision 289).
+
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
 [Issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) asks for a factory that runs a team's
@@ -527,9 +538,9 @@ items are pulled into the patch; the rest stays in 0.3.
 Built as three tasks, because two requests of this size failed at the visit limit: (1) the push
 and the pull request with a plain description, and the entry rule of E6; (2) the description of
 decision 251; (3) stacks. The other half of E6, this repository's `ship` gate deciding against
-the base from the log, is in none of them yet.
+the base from the log, is in none of them and is still open.
 
-**Parts 1 and 2 are on `main`, untagged** (decisions 290 to 306; [`delivery.md`](delivery.md)),
+**All three parts are in `v0.2.4`** (decisions 290 to 319; [`delivery.md`](delivery.md)),
 and each was run once for real on 2026-12-19, on a private scratch repository with the
 implementer on `gpt-6.1-terra` and the reviewer on Sonnet: the runtime pushed the task's branch
 and opened the pull request, the remote's `main` did not move, and the second run's description
@@ -537,19 +548,29 @@ held the summary, the ticket line, the approach with one key function linked to 
 delivered commit, a test plan of one ticked check, and the review section. Not run for real: an
 update of an open pull request, a remote that moved, a restart mid-delivery, a proof plan's
 criteria in the test plan, a key function that does not check out. Seen in that run and open:
-the review section gives the last review's findings and the number of reviews, not what the
-earlier reviews found — **part 3 fixes that**. Part 3 (stacks, with `ofs run --onto` and the
-review section's earlier findings) is built and not run for real yet: the foreman runs it on a
-scratch repository after it is merged.
+the review section gave the last review's findings and the number of reviews, not what the
+earlier reviews found; part 3 changed that (decision 312).
+
+Part 3 (stacks) was run once for real the same day, with the same models: one task opened its
+pull request against `main`, a second task started with `ofs run --onto <the first>` was prepared
+from the first one's branch, its pull request was opened against that branch with only its own
+two files in the diff, its description said which pull request it is stacked on, and
+`gh stack link` with the two logged URLs made the stack (GitHub reports the second pull request
+as position 2 of a stack of 2). No other branch of the remote moved.
+Not run for real: a chain of three, a parent merged or closed before the child is delivered, the
+extension missing, a failing `gh stack link`. Added at the merge: agents are denied every
+`gh stack` subcommand, because the extension pushes a branch it is given by name (decision 318).
 
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
   request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and
-  `start_task` take a base branch for stacked pull requests.
+  `start_task` take the task a new task is started on top of (`--onto <task>`, decision 307), for
+  stacked pull requests.
 - **Stacks (the owner's direction; decision 250).** A pull request opened on another task's
   branch is put into a GitHub stack with `gh stack`, the extension `github/gh-stack`, which is
   not part of `gh`. The runtime uses one command of it, `gh stack link`, after its own push and
   its own `gh pr create --base <parent>`, and gives it the pull requests' URLs, bottom to top
-  (the number of an existing stack first, to add to it). A URL is always read as a pull request;
+  (the same command adds to a stack that exists; the runtime does not give a stack's number,
+  decision 311). A URL is always read as a pull request;
   a bare number that matches no pull request is read as a branch name, and a branch name makes
   the extension push that branch and open a pull request by itself, so the runtime gives it
   neither. The runtime never runs `gh stack submit`, `sync`, `push` or `rebase`: they push every

@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.3. This page says, for each published tag, what that version holds
+The current version is 0.2.4. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -16,6 +16,7 @@ never run in CI.
 | `v0.2.1` | `0159d3e` | M6b Control room, M6c Improve, the dogfood record, smaller changes listed below | 994, 2 skipped; and 59 browser tests |
 | `v0.2.2` | `53910c4` | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
 | `v0.2.3` | `e5c8ccd` | Running a command again later and steps that run when a task ends, the two guards delivery rests on (a gate's answer, the factory's files), documents attached to a task, permissions by the kind of the turn, the review told where it stands | Linux: 1549, 14 skipped, 419 of the page's own and 71 browser tests. Windows: 1551, 12 skipped, 419 of the page's own |
+| `v0.2.4` | `TAGHASH` | Delivery by the runtime: it pushes a task's branch and opens or updates its pull request, writes the description, and delivers a task started on top of another one as a stacked pull request | Linux: 1682, 14 skipped, 421 of the page's own and 71 browser tests. Windows: 1684, 12 skipped, 421 of the page's own |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
@@ -297,3 +298,37 @@ USD reported ([`dogfood.md`](dogfood.md)). Both ran before the review was told w
 - A real task under the new permission rules and the new review prompt.
 - Any real-model run on Windows or Linux.
 - A person at any gate.
+
+## v0.2.4: delivery by the runtime
+
+The third patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+0.2.4; [`delivery.md`](delivery.md)). It was built as three tasks on this repository's own
+factory.
+
+| Part | Eval | Result |
+| --- | --- | --- |
+| The push and the pull request | Deterministic tests with a fake `gh` and a local bare remote: only the task's branch is pushed and every other ref of the remote is unchanged, a pull request is opened once and updated after, a remote that moved, a restart mid-delivery, `gh` missing or not signed in, the repository `gh` is told to use, the agents' policy (`test/deliver`, `test/runtime/deliver-*.test.ts`, `test/harness`). One real run | **Passed.** Real run: a pull request opened on a private scratch repository; its `main` did not move. |
+| The description | Tests of each section, of the escaping of text an agent wrote, of the ticket key, of key functions checked against the delivered commit, of the test plan from the log's own checks (`test/deliver`). One real run | **Passed.** Real run: summary, ticket line, approach with a linked key function, one ticked check, the review section. The Review section's earlier findings (decision 312) have deterministic tests only. |
+| Stacks | Tests of each refusal of `--onto`, a child prepared from its parent's branch, a child delivered against it and linked with URLs only and in order, three tasks in a chain, a parent merged or never delivered, the extension missing and then present, no other `gh stack` subcommand ever called (`test/deliver/stack.test.ts`, `test/runtime/deliver-stack*.test.ts`). One real run | **Passed.** Real run: two tasks, the second with `--onto`; its pull request was opened against the first one's branch with only its own files in the diff, and `gh stack link` made the stack. |
+
+**Smaller changes in 0.2.4:**
+
+- The codex preset says that it does not ask for permission, and `ofs validate` warns that the
+  permission policy cannot apply to its turns (decision 289).
+- Agents are denied `gh api` with a field or a body and every `gh stack` subcommand.
+- The deterministic suite runs at most 10 test files at a time (decision 315).
+- This repository's factory lets a task enter a stage six times, not four.
+
+**Real use.** Four tasks on this repository through its own factory, on 2026-12-19: three ended
+at the gate after one or two reviews and one failed at the limit of four visits and was merged by
+hand; 273.07 USD reported ([`dogfood.md`](dogfood.md)). The three real deliveries ran on a
+scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
+
+**Not run for 0.2.4.**
+
+- For real: an update of an open pull request, a remote that moved, a restart mid-delivery, a
+  proof plan's criteria in the test plan, a chain of three tasks, a parent merged or closed before
+  its child is delivered, a missing extension, a failing `gh stack link`.
+- A delivery from this repository's own factory: its `ship` gate still leaves the merge to a
+  person, and the gate does not yet decide against the base from the log (the open half of E6).
+- Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.

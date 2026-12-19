@@ -355,6 +355,19 @@ of six: implement ×1, review ×1, approved with no finding, 53.68 USD reported.
 the code before answering the gate and changed one thing: a line of one or two `=` or `-` under
 an agent's text still made a heading.
 
+`t-v4xagv` (patch 0.2.4, part 3: stacked pull requests) completed as well: implement ×2, review
+×2, 78.02 USD reported. The first review sent it back for one high finding (an update of an open
+pull request did not set its target branch, so a child stayed on a parent's branch after the
+parent merged) and one medium (a chain of parents was cut at 20 without saying so); the second
+approved with two low findings listed, which were left: `ofs doctor` looks for a task started
+with `--onto` by a search of the log's text, and the Review section of a description folds
+findings of earlier reviews past 30 lines into one count. The foreman read the code before
+answering the gate and added one thing: agents may not run `gh stack` (decision 318). The first
+run of the whole check on the merge had two tests fail because their child processes were killed
+while the machine was loaded; both passed alone and the whole check passed on the next run.
+
+Both tasks run since the limit was raised to six ended at the gate, in one and two reviews.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.

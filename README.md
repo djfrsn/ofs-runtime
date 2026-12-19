@@ -41,7 +41,7 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 
 The runtime is generic: it holds no workflow of its own. The factory files decide everything.
 
-**Status:** v0.2.3. It runs real factories on real models, on one machine. It is young: read
+**Status:** v0.2.4. It runs real factories on real models, on one machine. It is young: read
 [Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
 
 ## Requirements
@@ -407,8 +407,8 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   changes a pull request stay denied to agents, while reading one is allowed.
   A factory that declares no delivery leaves its result as commits on a local branch. A task
   started on top of another one (`ofs run --onto <task>`) is delivered against its parent's branch
-  and put into a GitHub stack with `gh stack link` (the `github/gh-stack` extension); that has not
-  been run against GitHub yet. Not yet: a force push (never in this version), reviews posted on a
+  and put into a GitHub stack with `gh stack link` (the `github/gh-stack` extension); that was
+  run once against GitHub, with two tasks. Not yet: a force push (never in this version), reviews posted on a
   pull request, any forge but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
