@@ -77,7 +77,8 @@ function noisyFactory(): EffectiveFactory {
             checks: [
               {
                 name: "loud",
-                run: "test -f ok.txt || { yes NOISE | head -n 2000; exit 1; }",
+                // node, so that sh and cmd.exe (Windows) run it alike.
+                run: `node -e "if (require('fs').existsSync('ok.txt')) process.exit(0); console.log(Array(2000).fill('NOISE').join(String.fromCharCode(10))); process.exit(1)"`,
               },
             ],
           },

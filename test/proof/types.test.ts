@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { AGENT_SESSION_MARKER } from "../../src/harness/env.js";
 import { HUMAN_NON_INTERACTIVE } from "../../src/cli/shared.js";
 import { readBlob } from "../../src/proof/blobs.js";
 import { proofSummary } from "../../src/proof/summary.js";
@@ -40,7 +41,8 @@ describe("command proofs", () => {
           crit("c1", {
             type: "command",
             // The plan check refuses a command that names the variable in full (242).
-            run: 'test "$OFS_AGENT_SESSION" = 1 && ! env | grep -q HUMAN_NON_INTERACTIVE=',
+            // node, so that sh and cmd.exe (Windows) run it alike.
+            run: `node -e "const named = Object.keys(process.env).some((k) => k.endsWith('HUMAN_NON_INTERACTIVE')); process.exit(process.env.${AGENT_SESSION_MARKER} === '1' && named === false ? 0 : 1)"`,
           }),
         ],
       });
@@ -60,7 +62,9 @@ describe("command proofs", () => {
     ];
     for (const k of keys) vi.stubEnv(k, "placeholder-not-a-credential");
     try {
-      const run = keys.map((k) => `test -z "$${k}"`).join(" && ");
+      // node, so that sh and cmd.exe (Windows) run it alike.
+      const unset = keys.map((k) => `(process.env.${k} || '') === ''`);
+      const run = `node -e "process.exit(${unset.join(" && ")} ? 0 : 1)"`;
       const h = setup({ criteria: [crit("c1", { type: "command", run })] });
       const { events } = await runTask(h);
       expect(evidenceById(events).get("c1")?.status).toBe("passed");

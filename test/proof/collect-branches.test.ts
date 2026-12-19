@@ -142,7 +142,8 @@ describe("metrics", () => {
   });
 
   it("a metric whose base cannot be measured passes on its head value alone, unless it must improve on the base", async () => {
-    const run = "test $(cat value.txt) = 2 && echo 7";
+    // node, so that sh and cmd.exe (Windows) run it alike: 7 when value.txt holds 2, else exit 1.
+    const run = `node -e "if (require('fs').readFileSync('value.txt', 'utf8').trim() === '2') console.log(7); else process.exit(1)"`;
     expect(
       await collect([
         { type: "metric", run, direction: "higher", bound: 5 },
