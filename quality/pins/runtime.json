@@ -648,9 +648,7 @@
       "eslint(complexity)": 2
     },
     "src/proof/summary.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 5
     },
     "src/proof/validate.ts": {
       "anti-slop(no-runtime-typeof)": 4,
