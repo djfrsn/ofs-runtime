@@ -16,7 +16,11 @@ export class ScoresIndex {
   /** By scorer slug. */
   readonly scorers = new Map<string, ScorerTally>();
 
-  constructor(private readonly store: Store) {}
+  private readonly store: Store;
+
+  constructor(store: Store) {
+    this.store = store;
+  }
 
   /** Reads the events appended since the last call. Returns the new highest sequence number. */
   refresh(): number {

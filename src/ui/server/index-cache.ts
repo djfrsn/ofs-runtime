@@ -37,7 +37,11 @@ export class FactoryIndex {
   /** How each gate of this factory was answered, by gate id (the gate table has no `interactive`). */
   readonly gateAnswers = new Map<string, GateAnswerFact>();
 
-  constructor(private readonly store: Store) {}
+  private readonly store: Store;
+
+  constructor(store: Store) {
+    this.store = store;
+  }
 
   /** Reads the events appended since the last call. Returns the new highest sequence number. */
   refresh(): number {
@@ -83,7 +87,10 @@ export class FactoryIndex {
           typeof event.payload === "object" && event.payload !== null
             ? (event.payload as Record<string, unknown>)
             : {};
-        this.turns.push({ at: Date.parse(event.time), usage: payload.usage });
+        this.turns.push({
+          at: Date.parse(event.time),
+          usage: payload["usage"],
+        });
       }
     }
     this.lastSeq = max;

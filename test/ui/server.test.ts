@@ -63,13 +63,13 @@ describe("routes", () => {
     const o = await json<OverviewResponse>(port, "/api/overview");
     expect(o.now).toBe("2026-03-08T15:00:00.000Z");
     expect(o.gates.map((g) => g.id)).toEqual([
-      gates().waitingShip,
-      gates().proofWaitingPublish,
-      gates().docsWaitingPlan,
+      gates()["waitingShip"],
+      gates()["proofWaitingPublish"],
+      gates()["docsWaitingPlan"],
     ]);
     expect(o.gates[0]?.answerCommands).toEqual([
-      `ofs answer ${gates().waitingShip} approve`,
-      `ofs answer ${gates().waitingShip} reject`,
+      `ofs answer ${gates()["waitingShip"]} approve`,
+      `ofs answer ${gates()["waitingShip"]} reject`,
     ]);
     expect(o.failed.map((f) => f.id)).toEqual([tasks().failed]);
     expect(
@@ -165,7 +165,7 @@ describe("routes", () => {
     const id = tasks().waiting;
     const t = await json<TaskResponse>(port, `/api/task/${id}`);
     expect(t.task.status).toBe("waiting_gate");
-    expect(t.task.openGates.map((g) => g.id)).toEqual([gates().waitingShip]);
+    expect(t.task.openGates.map((g) => g.id)).toEqual([gates()["waitingShip"]]);
     const page1 = await json<EventsPageResponse>(
       port,
       `/api/task/${id}/events?limit=10`,
@@ -318,8 +318,9 @@ describe("routes", () => {
   });
 
   it("task: a review stage names the reviewer the review policy chose", async () => {
-    const proof = (await json<TaskResponse>(port, `/api/task/${tasks().proof}`))
-      .task;
+    const proof = (
+      await json<TaskResponse>(port, `/api/task/${tasks()["proof"]}`)
+    ).task;
     const review = proof.stageVisits.find((v) => v.stage === "review");
     expect(review?.reviewer).toMatchObject({
       adapter: "codex",
@@ -382,7 +383,7 @@ describe("read-only surface", () => {
       ]) {
         const r = await http(port, path, { method });
         expect(r.status, `${method} ${path}`).toBe(405);
-        expect(r.headers.allow).toBe("GET");
+        expect(r.headers["allow"]).toBe("GET");
       }
     }
   });

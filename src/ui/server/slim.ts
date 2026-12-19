@@ -9,18 +9,18 @@ const PREVIEW = 160;
 
 function isTextRef(v: Record<string, unknown>): boolean {
   return (
-    typeof v.sha256 === "string" &&
-    /^[0-9a-f]{64}$/.test(v.sha256) &&
-    typeof v.size === "number" &&
-    (typeof v.text === "string" || typeof v.blob === "string")
+    typeof v["sha256"] === "string" &&
+    /^[0-9a-f]{64}$/.test(v["sha256"]) &&
+    typeof v["size"] === "number" &&
+    (typeof v["text"] === "string" || typeof v["blob"] === "string")
   );
 }
 
 function preview(v: Record<string, unknown>): string {
-  const excerpt = v.excerpt as { head?: unknown } | undefined;
+  const excerpt = v["excerpt"] as { head?: unknown } | undefined;
   const source =
-    typeof v.text === "string"
-      ? v.text
+    typeof v["text"] === "string"
+      ? v["text"]
       : typeof excerpt?.head === "string"
         ? excerpt.head
         : "";
@@ -34,9 +34,9 @@ export function slimValue(value: unknown): unknown {
   const obj = value as Record<string, unknown>;
   if (isTextRef(obj)) {
     const ref: TextRefView = {
-      sha256: obj.sha256 as string,
-      size: obj.size as number,
-      blob: typeof obj.blob === "string",
+      sha256: obj["sha256"] as string,
+      size: obj["size"] as number,
+      blob: typeof obj["blob"] === "string",
       preview: preview(obj),
       $text: true,
     };
@@ -64,7 +64,7 @@ export function slimEvent(seq: number, type: string, body: string): EventView {
     ...event,
     seq,
     type,
-    id: typeof event.id === "string" ? event.id : `seq-${seq}`,
+    id: typeof event["id"] === "string" ? event["id"] : `seq-${seq}`,
   } as EventView;
 }
 

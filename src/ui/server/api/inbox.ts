@@ -184,7 +184,7 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/sheet$/,
     handle: ({ ctx, params, res }) => {
-      const { store, task } = findTask(ctx, params.task ?? "");
+      const { store, task } = findTask(ctx, params["task"] ?? "");
       const events = store.events(task.id);
       if (proofSummary(events).plan?.approved !== true)
         throw new HttpError(

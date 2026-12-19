@@ -39,8 +39,9 @@ describe("permission denials of a tool call", () => {
   it("are grouped by the task’s own workspace folder, however the path is spelled", async () => {
     const entry = ui.home.factories().find((e) => e.name === "storefront");
     if (!entry) throw new Error("the fixture has no storefront factory");
-    const taskId = (fixture.manifest.tasks as Record<string, string>)
-      .completed as string;
+    const taskId = (fixture.manifest.tasks as Record<string, string>)[
+      "completed"
+    ] as string;
     const paths = factoryPaths(
       { name: entry.name, root: entry.path },
       fixture.env,

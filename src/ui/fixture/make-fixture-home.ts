@@ -859,7 +859,7 @@ function operatorEnv(extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     marker = agentMarker(env)
   )
     delete env[marker];
-  delete env.OFS_AGENT_SESSION;
+  delete env["OFS_AGENT_SESSION"];
   return { ...env, ...extra };
 }
 
@@ -995,13 +995,13 @@ export async function makeFixtureHome(
     // Its first implement result leaves out the summary the stage's output schema requires, so
     // the runtime sends it back (`output.rejected`) and takes the second attempt.
     clock.at(-6, 9);
-    tasks.completed = await start(
+    tasks["completed"] = await start(
       "storefront",
       "Add a size guide to the product page\n\nShow a table of sizes under the size picker.",
       true,
     );
     let summarised = false;
-    script.byTask.set(tasks.completed, (turn) => {
+    script.byTask.set(tasks["completed"], (turn) => {
       if (turn.meta.stage !== "implement" || summarised) return undefined;
       summarised = true;
       return {
@@ -1015,10 +1015,10 @@ export async function makeFixtureHome(
         usage: COST(0.0218, 2600, 190),
       };
     });
-    await continueTask(runtime, tasks.completed);
+    await continueTask(runtime, tasks["completed"]);
     // The one answer of the fixture a person typed at a terminal; every other one is a script's.
-    gates.completedShip = await answer(
-      tasks.completed,
+    gates["completedShip"] = await answer(
+      tasks["completed"],
       "approve",
       undefined,
       INTERACTIVE,
@@ -1026,28 +1026,28 @@ export async function makeFixtureHome(
 
     // Day -5: a kickback: a person rejects at ship, the work goes back to plan, then ships.
     clock.at(-5, 10);
-    tasks.kickback = await start(
+    tasks["kickback"] = await start(
       "storefront",
       "Show the delivery estimate on the cart page",
       true,
     );
-    script.kickback.add(tasks.kickback);
-    await continueTask(runtime, tasks.kickback);
-    gates.kickbackReject = await answer(
-      tasks.kickback,
+    script.kickback.add(tasks["kickback"]);
+    await continueTask(runtime, tasks["kickback"]);
+    gates["kickbackReject"] = await answer(
+      tasks["kickback"],
       "reject",
       "The estimate must use the warehouse zone, not the browser locale.",
     );
-    gates.kickbackApprove = await answer(tasks.kickback, "approve");
+    gates["kickbackApprove"] = await answer(tasks["kickback"], "approve");
 
     // Day -4: a failed task: the check fails on both attempts; a permission is denied.
     clock.at(-4, 11);
-    tasks.failed = await start(
+    tasks["failed"] = await start(
       "storefront",
       'Rename the checkout button to "Pay now"',
       true,
     );
-    script.byTask.set(tasks.failed, (turn) =>
+    script.byTask.set(tasks["failed"], (turn) =>
       turn.meta.stage === "implement"
         ? {
             ...reply.done(
@@ -1073,17 +1073,17 @@ export async function makeFixtureHome(
           }
         : undefined,
     );
-    await continueTask(runtime, tasks.failed);
+    await continueTask(runtime, tasks["failed"]);
 
     // Day -3: a retry: fails, a person retries, then it reaches the ship gate and is approved.
     clock.at(-3, 9, 30);
-    tasks.retried = await start(
+    tasks["retried"] = await start(
       "storefront",
       "Fix the currency rounding in order totals",
       true,
     );
     let fixed = false;
-    script.byTask.set(tasks.retried, (turn) =>
+    script.byTask.set(tasks["retried"], (turn) =>
       turn.meta.stage === "implement" && !fixed
         ? {
             ...reply.done(
@@ -1094,49 +1094,49 @@ export async function makeFixtureHome(
           }
         : undefined,
     );
-    await continueTask(runtime, tasks.retried);
+    await continueTask(runtime, tasks["retried"]);
     fixed = true;
     clock.at(-3, 14);
-    retryTask(runtime, tasks.retried, {
+    retryTask(runtime, tasks["retried"], {
       ...NON_INTERACTIVE,
       note: "The rounding helper is fixed upstream; try again.",
     });
-    await continueTask(runtime, tasks.retried);
-    gates.retriedShip = await answer(tasks.retried, "approve");
+    await continueTask(runtime, tasks["retried"]);
+    gates["retriedShip"] = await answer(tasks["retried"], "approve");
 
     // Day -2: a cancelled task: it reached its gate and a person cancelled it.
     clock.at(-2, 16);
-    tasks.cancelled = await start(
+    tasks["cancelled"] = await start(
       "storefront",
       "Move product images to the new image host",
     );
-    gates.cancelledShip = openGateOf(tasks.cancelled);
-    cancelTask(runtime, tasks.cancelled, {
+    gates["cancelledShip"] = openGateOf(tasks["cancelled"]);
+    cancelTask(runtime, tasks["cancelled"], {
       ...NON_INTERACTIVE,
       reason: "Superseded by the image pipeline work.",
     });
 
     // Day -1, docs-site: a proof plan approved at a gate, evidence collected, a reviewer assigned.
     clock.at(-1, 9);
-    tasks.proof = await start("docs-site", "Document the API rate limits");
-    gates.proofPlan = await answer(tasks.proof, "approve");
-    gates.proofPublish = await answer(tasks.proof, "publish");
+    tasks["proof"] = await start("docs-site", "Document the API rate limits");
+    gates["proofPlan"] = await answer(tasks["proof"], "approve");
+    gates["proofPublish"] = await answer(tasks["proof"], "publish");
     clock.at(-1, 13);
-    tasks.proofSecond = await start(
+    tasks["proofSecond"] = await start(
       "docs-site",
       "Explain how rate limits reset",
     );
-    gates.proofSecondPlan = await answer(tasks.proofSecond, "approve");
-    gates.proofSecondPublish = await answer(tasks.proofSecond, "publish");
+    gates["proofSecondPlan"] = await answer(tasks["proofSecond"], "approve");
+    gates["proofSecondPublish"] = await answer(tasks["proofSecond"], "publish");
 
     // Today: a gate left open whose reply holds markup, and a second open gate in docs-site.
     clock.at(0, 8, 15);
-    tasks.waiting = await start(
+    tasks["waiting"] = await start(
       "storefront",
       "Add a gift message field to checkout",
       true,
     );
-    script.byTask.set(tasks.waiting, (turn) =>
+    script.byTask.set(tasks["waiting"], (turn) =>
       turn.meta.stage === "implement"
         ? {
             ...reply.done(
@@ -1152,39 +1152,39 @@ export async function makeFixtureHome(
           }
         : undefined,
     );
-    await continueTask(runtime, tasks.waiting);
-    gates.waitingShip = openGateOf(tasks.waiting);
+    await continueTask(runtime, tasks["waiting"]);
+    gates["waitingShip"] = openGateOf(tasks["waiting"]);
 
     // Today: a docs task whose proof plan a person approved, left at the publish gate. Its
     // evidence sheet is what the inbox shows in a frame.
     clock.at(0, 9);
-    tasks.proofWaiting = await start(
+    tasks["proofWaiting"] = await start(
       "docs-site",
       "Document the webhook retry limits",
     );
-    gates.proofWaitingPlan = await answer(tasks.proofWaiting, "approve");
-    gates.proofWaitingPublish = openGateOf(tasks.proofWaiting);
+    gates["proofWaitingPlan"] = await answer(tasks["proofWaiting"], "approve");
+    gates["proofWaitingPublish"] = openGateOf(tasks["proofWaiting"]);
 
     clock.at(0, 10);
-    tasks.docsWaiting = await start(
+    tasks["docsWaiting"] = await start(
       "docs-site",
       "Fix the broken links in the API guide",
     );
-    gates.docsWaitingPlan = openGateOf(tasks.docsWaiting);
+    gates["docsWaitingPlan"] = openGateOf(tasks["docsWaiting"]);
 
     // Today: a task left running (its runner died mid-turn, so its implement turn is still in
     // flight: a `turn.started` with no `turn.completed`), and a queued one.
     clock.at(0, 11);
-    tasks.running = await start(
+    tasks["running"] = await start(
       "storefront",
       "Speed up the search results page",
       true,
     );
-    script.byTask.set(tasks.running, (turn) =>
+    script.byTask.set(tasks["running"], (turn) =>
       turn.meta.stage === "implement" ? { crash: true } : undefined,
     );
     try {
-      await continueTask(runtime, tasks.running);
+      await continueTask(runtime, tasks["running"]);
     } catch (error) {
       if (
         !isSimulatedCrash(error) &&
@@ -1193,7 +1193,7 @@ export async function makeFixtureHome(
         throw error;
     }
     clock.at(0, 12);
-    tasks.queued = await start(
+    tasks["queued"] = await start(
       "storefront",
       "Translate the footer into German",
       true,
@@ -1216,9 +1216,9 @@ export async function makeFixtureHome(
     return out;
   };
   clock.at(-1, 18);
-  await cli(["score", tasks.proof as string, "--factory", "docs-site"]);
+  await cli(["score", tasks["proof"] as string, "--factory", "docs-site"]);
   const labels = join(root, "labels.yaml");
-  writeFileSync(labels, stringify({ [tasks.proof as string]: "solid" }));
+  writeFileSync(labels, stringify({ [tasks["proof"] as string]: "solid" }));
   await cli([
     "score",
     "agreement",
@@ -1229,7 +1229,12 @@ export async function makeFixtureHome(
     "docs-site",
   ]);
   clock.at(0, 9);
-  await cli(["score", tasks.proofSecond as string, "--factory", "docs-site"]);
+  await cli([
+    "score",
+    tasks["proofSecond"] as string,
+    "--factory",
+    "docs-site",
+  ]);
   // A benchmark run (its trial tasks live in the factory's separate benchmark area).
   clock.at(0, 9, 30);
   await cli(["bench", "smoke", "--factory", "docs-site"]);
@@ -1239,7 +1244,7 @@ export async function makeFixtureHome(
   const injected = injectEvents(
     shopPaths.stateDb,
     shop.id,
-    tasks.completed as string,
+    tasks["completed"] as string,
   );
 
   // The improve loop of docs-site: signals that repeat, and three proposals (no model is asked).
@@ -1249,20 +1254,23 @@ export async function makeFixtureHome(
     entry: docs,
     tasks: {
       candidate: [
-        tasks.proof as string,
-        tasks.proofSecond as string,
-        tasks.proofWaiting as string,
+        tasks["proof"] as string,
+        tasks["proofSecond"] as string,
+        tasks["proofWaiting"] as string,
       ],
-      underThreshold: [tasks.proof as string, tasks.docsWaiting as string],
+      underThreshold: [
+        tasks["proof"] as string,
+        tasks["docsWaiting"] as string,
+      ],
       visitLimit: [
-        tasks.proof as string,
-        tasks.proof as string,
-        tasks.proofSecond as string,
+        tasks["proof"] as string,
+        tasks["proof"] as string,
+        tasks["proofSecond"] as string,
       ],
       dismissed: [
-        tasks.proof as string,
-        tasks.proofSecond as string,
-        tasks.proofWaiting as string,
+        tasks["proof"] as string,
+        tasks["proofSecond"] as string,
+        tasks["proofWaiting"] as string,
       ],
     },
   });

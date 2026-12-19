@@ -269,7 +269,7 @@ describe("both routes", () => {
       for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
         const r = await http(port, path, { method });
         expect(r.status, `${method} ${path}`).toBe(405);
-        expect(r.headers.allow).toBe("GET");
+        expect(r.headers["allow"]).toBe("GET");
       }
       for (const host of [
         "evil.example",

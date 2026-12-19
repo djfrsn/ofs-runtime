@@ -147,7 +147,7 @@ describe("the control room writes nothing", () => {
       expect(() => store.putText("x")).toThrow();
       expect(() =>
         store.append(
-          fixture.manifest.tasks.queued as string,
+          fixture.manifest.tasks["queued"] as string,
           [{ type: "deploy.announced", payload: {} } as never],
           { runId: "r" },
         ),
@@ -237,7 +237,7 @@ describe("the control room writes nothing", () => {
     const ui = await serve(fixture);
     const entry = ui.home.factories().find((f) => f.name === "storefront");
     if (!entry) throw new Error("storefront");
-    const taskId = fixture.manifest.tasks.queued as string;
+    const taskId = fixture.manifest.tasks["queued"] as string;
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },

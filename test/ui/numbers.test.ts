@@ -57,13 +57,13 @@ describe("GET /api/numbers", () => {
     expect(n.finishedEver).toBe(7);
     expect(n.groups).toEqual([]);
     expect(n.total.completed.value).toBe(5);
-    expect(n.total.failed.tasks).toEqual([tasks().failed]);
-    expect(n.total.cancelled.tasks).toEqual([tasks().cancelled]);
+    expect(n.total.failed.tasks).toEqual([tasks()["failed"]]);
+    expect(n.total.cancelled.tasks).toEqual([tasks()["cancelled"]]);
     expect(n.total.cost.sum.value).toBe(0.7313);
     expect(n.total.cost.turnsNotReported.value).toBe(9);
     expect(n.total.interventions.gateAnswers.count.value).toBe(8);
     expect(n.total.interventions.gateAnswersPerson.count.tasks).toEqual([
-      tasks().completed,
+      tasks()["completed"],
     ]);
     expect(n.total.clean.share.value).toBe(0.6);
     expect(n.total.timeToCompletion.p90.value).toBe(16_230_000);
@@ -201,7 +201,7 @@ describe("GET /api/numbers", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       const r = await http(port, "/api/numbers", { method });
       expect(r.status, method).toBe(405);
-      expect(r.headers.allow).toBe("GET");
+      expect(r.headers["allow"]).toBe("GET");
     }
     for (const host of [
       "evil.example",

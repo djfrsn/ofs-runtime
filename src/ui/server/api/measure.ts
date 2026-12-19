@@ -216,7 +216,7 @@ function readRunFile(dir: FactoryDir, runId: string): RunFile {
     };
   }
   const report = raw as Record<string, unknown>;
-  const startedAt = asText(report.startedAt);
+  const startedAt = asText(report["startedAt"]);
   return {
     dir,
     runId,
@@ -252,12 +252,12 @@ function runRow(run: RunFile): BenchRunRowView {
     factory: run.dir.ref,
     runId: run.runId,
     suite:
-      asText(asObject(report.suite).name) ??
-      asText(asObject(report.suite).slug) ??
+      asText(asObject(report["suite"])["name"]) ??
+      asText(asObject(report["suite"])["slug"]) ??
       "—",
-    configurations: asList(report.configurations).length,
-    tasks: asList(report.tasks).length,
-    trials: asList(report.trials).length,
+    configurations: asList(report["configurations"]).length,
+    tasks: asList(report["tasks"]).length,
+    trials: asList(report["trials"]).length,
   };
   if (run.startedAt !== undefined) row.startedAt = run.startedAt;
   if (run.problem !== undefined) row.problem = run.problem;
@@ -270,39 +270,39 @@ function overridesText(overrides: unknown): string {
   if (list.length === 0) return "factory as declared";
   return list
     .map((o) => {
-      const worker = asText(o.worker) ?? "?";
-      const model = asText(o.model);
+      const worker = asText(o["worker"]) ?? "?";
+      const model = asText(o["model"]);
       if (model !== undefined) return `${worker}: ${model}`;
-      const harness = asObject(o.harness);
-      return `${worker}: ${[asText(harness.type) ?? "(inherited type)", asText(harness.model) ?? ""].join(" ").trim()}`;
+      const harness = asObject(o["harness"]);
+      return `${worker}: ${[asText(harness["type"]) ?? "(inherited type)", asText(harness["model"]) ?? ""].join(" ").trim()}`;
     })
     .join("; ");
 }
 
 function targetText(target: unknown): string {
   const t = asObject(target);
-  const kind = asText(t.kind);
-  if (kind === "worker") return `worker ${asText(t.worker) ?? "?"}`;
-  if (kind === "stage") return `stage ${asText(t.stage) ?? "?"}`;
+  const kind = asText(t["kind"]);
+  if (kind === "worker") return `worker ${asText(t["worker"]) ?? "?"}`;
+  if (kind === "stage") return `stage ${asText(t["stage"]) ?? "?"}`;
   return "the whole task (scopeMode: task)";
 }
 
 function judgeText(judge: Record<string, unknown>): string | undefined {
-  const label = asText(judge.label);
+  const label = asText(judge["label"]);
   if (label !== undefined) return `${label}, unvalidated`;
-  const notRun = asText(judge.notRun);
+  const notRun = asText(judge["notRun"]);
   return notRun !== undefined ? `not run (${notRun})` : undefined;
 }
 
 function trialView(trial: Record<string, unknown>): BenchTrialView {
-  const judge = judgeText(asObject(trial.judge));
-  const reason = asText(trial.reason);
+  const judge = judgeText(asObject(trial["judge"]));
+  const reason = asText(trial["reason"]);
   const view: BenchTrialView = {
-    trial: asCount(trial.trial),
-    outcome: asText(trial.outcome) ?? "unknown",
-    ran: trial.ran === true,
-    durationMs: asNumber(trial.durationMs),
-    costUsd: asNumber(asObject(trial.usage).costUsd),
+    trial: asCount(trial["trial"]),
+    outcome: asText(trial["outcome"]) ?? "unknown",
+    ran: trial["ran"] === true,
+    durationMs: asNumber(trial["durationMs"]),
+    costUsd: asNumber(asObject(trial["usage"])["costUsd"]),
   };
   if (reason !== undefined) view.reason = reason;
   if (judge !== undefined) view.judge = judge;
@@ -312,22 +312,22 @@ function trialView(trial: Record<string, unknown>): BenchTrialView {
 function configurationView(
   summary: Record<string, unknown>,
 ): BenchConfigurationView {
-  const cost = asObject(summary.cost);
-  const reported = asCount(cost.reported);
-  const notRunReason = asText(summary.notRunReason);
+  const cost = asObject(summary["cost"]);
+  const reported = asCount(cost["reported"]);
+  const notRunReason = asText(summary["notRunReason"]);
   const view: BenchConfigurationView = {
-    name: asText(summary.configuration) ?? "—",
-    overrides: overridesText(summary.overrides),
-    trials: asCount(summary.trials),
-    ran: asCount(summary.ran),
-    pass: asCount(summary.pass),
-    fail: asCount(summary.fail),
-    codePassRate: asNumber(summary.codePassRate),
+    name: asText(summary["configuration"]) ?? "—",
+    overrides: overridesText(summary["overrides"]),
+    trials: asCount(summary["trials"]),
+    ran: asCount(summary["ran"]),
+    pass: asCount(summary["pass"]),
+    fail: asCount(summary["fail"]),
+    codePassRate: asNumber(summary["codePassRate"]),
     // The sum of nothing is not zero dollars: a configuration no adapter reported a cost for has
     // no cost at all (docs/measure.md, "The report").
-    costUsd: reported === 0 ? null : asNumber(cost.usd),
+    costUsd: reported === 0 ? null : asNumber(cost["usd"]),
     costReported: reported,
-    meanDurationMs: asNumber(summary.meanDurationMs),
+    meanDurationMs: asNumber(summary["meanDurationMs"]),
   };
   if (notRunReason !== undefined) view.notRunReason = notRunReason;
   return view;
@@ -335,20 +335,20 @@ function configurationView(
 
 function runDetail(run: RunFile): BenchRunView {
   const report = run.report ?? {};
-  const suite = asObject(report.suite);
-  const trials = asList(report.trials);
-  const tasks = asList(report.tasks).map((t) => ({
-    slug: asText(t.slug) ?? "—",
-    title: asText(t.title) ?? "",
+  const suite = asObject(report["suite"]);
+  const trials = asList(report["trials"]);
+  const tasks = asList(report["tasks"]).map((t) => ({
+    slug: asText(t["slug"]) ?? "—",
+    title: asText(t["title"]) ?? "",
   }));
-  const configurations = asList(report.summary).map(configurationView);
+  const configurations = asList(report["summary"]).map(configurationView);
   const cells: BenchCellView[] = [];
   for (const configuration of configurations) {
     for (const task of tasks) {
       const mine = trials.filter(
         (t) =>
-          asText(t.configuration) === configuration.name &&
-          asText(t.task) === task.slug,
+          asText(t["configuration"]) === configuration.name &&
+          asText(t["task"]) === task.slug,
       );
       cells.push({
         configuration: configuration.name,
@@ -361,10 +361,10 @@ function runDetail(run: RunFile): BenchRunView {
   // separate question, so the two are counted apart (decision 136). The cost is summed over every
   // judge turn that reported one, a turn that gave no valid label included: it was spent all the same.
   const judged = trials.filter(
-    (t) => asText(asObject(t.judge).label) !== undefined,
+    (t) => asText(asObject(t["judge"])["label"]) !== undefined,
   );
   const judgeCosts = trials
-    .map((t) => asNumber(asObject(asObject(t.judge).usage).costUsd))
+    .map((t) => asNumber(asObject(asObject(t["judge"])["usage"])["costUsd"]))
     .filter((c): c is number => c !== null);
   const rows: CostPassRow[] = configurations.map((c) => ({
     configuration: c.name,
@@ -373,17 +373,17 @@ function runDetail(run: RunFile): BenchRunView {
     ran: c.ran,
   }));
   const startedAt = run.startedAt;
-  const endedAt = asText(report.endedAt);
-  const judgeModel = asText(report.judgeModel);
+  const endedAt = asText(report["endedAt"]);
+  const judgeModel = asText(report["judgeModel"]);
   const view: BenchRunView = {
     factory: run.dir.ref,
     runId: run.runId,
     suite: {
-      slug: asText(suite.slug) ?? "—",
-      name: asText(suite.name) ?? asText(suite.slug) ?? "—",
+      slug: asText(suite["slug"]) ?? "—",
+      name: asText(suite["name"]) ?? asText(suite["slug"]) ?? "—",
     },
-    target: targetText(suite.target),
-    trialsPerTask: asCount(report.trialsPerTask),
+    target: targetText(suite["target"]),
+    trialsPerTask: asCount(report["trialsPerTask"]),
     configurations,
     tasks,
     cells,

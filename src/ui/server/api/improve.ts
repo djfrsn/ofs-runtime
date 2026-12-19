@@ -276,6 +276,6 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/improve\/proposal\/(?<id>[^/]+)$/,
     handle: ({ ctx, url, params }) =>
-      improveProposal(ctx, url, params.id ?? ""),
+      improveProposal(ctx, url, params["id"] ?? ""),
   },
 ];

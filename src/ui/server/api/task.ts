@@ -107,7 +107,6 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   const inFlight = turnInProgress(
-    ctx,
     task.status,
     facts.openTurn,
     view.runtimeAlive,
@@ -123,7 +122,6 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
  * now (docs/ui.md).
  */
 function turnInProgress(
-  ctx: UiContext,
   status: string,
   open: OpenTurn | undefined,
   runtimeAlive: boolean,
@@ -178,16 +176,21 @@ function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
 export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)$/,
-    handle: ({ ctx, params }) => taskDetailView(ctx, params.task ?? ""),
+    handle: ({ ctx, params }) => taskDetailView(ctx, params["task"] ?? ""),
   },
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/events$/,
-    handle: ({ ctx, params, url }) => eventsPage(ctx, params.task ?? "", url),
+    handle: ({ ctx, params, url }) =>
+      eventsPage(ctx, params["task"] ?? "", url),
   },
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/event\/(?<event>[^/]+)$/,
     handle: ({ ctx, params }) => {
-      const { row } = rawEvent(ctx, params.task ?? "", params.event ?? "");
+      const { row } = rawEvent(
+        ctx,
+        params["task"] ?? "",
+        params["event"] ?? "",
+      );
       // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
       try {
         return { seq: row.seq, event: JSON.parse(row.body) as unknown };
@@ -201,8 +204,8 @@ export const routes: Route[] = [
     handle: ({ ctx, params, url, res }) => {
       const { entry, row } = rawEvent(
         ctx,
-        params.task ?? "",
-        params.event ?? "",
+        params["task"] ?? "",
+        params["event"] ?? "",
       );
       const path = url.searchParams.get("path") ?? "";
       if (!TEXT_PATH.test(path))
@@ -220,8 +223,8 @@ export const routes: Route[] = [
         typeof ref === "object" && ref !== null
           ? (ref as Record<string, unknown>)
           : undefined;
-      if (r && typeof r.text === "string") {
-        const bytes = Buffer.from(r.text, "utf8");
+      if (r && typeof r["text"] === "string") {
+        const bytes = Buffer.from(r["text"], "utf8");
         sendPage(
           res,
           (start, length) => bytes.subarray(start, start + length),
@@ -231,8 +234,8 @@ export const routes: Route[] = [
         return undefined;
       }
       const sha =
-        r && typeof r.blob === "string"
-          ? /^blobs\/([0-9a-f]{64})$/.exec(r.blob)?.[1]
+        r && typeof r["blob"] === "string"
+          ? /^blobs\/([0-9a-f]{64})$/.exec(r["blob"])?.[1]
           : undefined;
       if (sha === undefined || !SHA256.test(sha))
         throw new HttpError(404, "no text at that path");

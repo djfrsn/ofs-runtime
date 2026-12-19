@@ -114,8 +114,8 @@ export const routes: Route[] = [
       sendBlob(
         ctx,
         res,
-        decodeURIComponent(params.factory ?? ""),
-        decodeURIComponent(params.sha ?? ""),
+        decodeURIComponent(params["factory"] ?? ""),
+        decodeURIComponent(params["sha"] ?? ""),
         url,
       );
       return undefined;

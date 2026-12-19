@@ -399,82 +399,11 @@
     }
   },
   "types": {
-    "src/ui/fixture/make-fixture-home.ts": {
-      "TS4111": 69
-    },
-    "src/ui/server/api/blobs.ts": {
-      "TS4111": 2
-    },
-    "src/ui/server/api/factory.ts": {
-      "TS4111": 2
-    },
-    "src/ui/server/api/improve.ts": {
-      "TS4111": 1
-    },
-    "src/ui/server/api/inbox.ts": {
-      "TS4111": 1
-    },
-    "src/ui/server/api/measure.ts": {
-      "TS4111": 58
-    },
-    "src/ui/server/api/task.ts": {
-      "TS4111": 10,
-      "TS6133": 1
-    },
-    "src/ui/server/context.ts": {
-      "TS1294": 3
-    },
-    "src/ui/server/factory-map.ts": {
-      "TS4111": 1
-    },
-    "src/ui/server/http.ts": {
-      "TS1294": 2
-    },
-    "src/ui/server/index-cache.ts": {
-      "TS1294": 1,
-      "TS4111": 1
-    },
-    "src/ui/server/live.ts": {
-      "TS1294": 2
-    },
-    "src/ui/server/measure-index.ts": {
-      "TS1294": 1
-    },
-    "src/ui/server/numbers-index.ts": {
-      "TS1294": 2
-    },
-    "src/ui/server/server.ts": {
-      "TS1294": 1
-    },
-    "src/ui/server/slim.ts": {
-      "TS4111": 13
-    },
     "test/browser/helpers.ts": {
       "TS4111": 1
     },
     "test/browser/ui.test.ts": {
       "TS4111": 1
-    },
-    "test/ui/denials.test.ts": {
-      "TS4111": 1
-    },
-    "test/ui/factory.test.ts": {
-      "TS4111": 11
-    },
-    "test/ui/improve.test.ts": {
-      "TS4111": 1
-    },
-    "test/ui/measure.test.ts": {
-      "TS4111": 4
-    },
-    "test/ui/numbers.test.ts": {
-      "TS4111": 4
-    },
-    "test/ui/readonly.test.ts": {
-      "TS4111": 2
-    },
-    "test/ui/server.test.ts": {
-      "TS4111": 8
     }
   },
   "unused": {

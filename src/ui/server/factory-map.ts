@@ -317,7 +317,7 @@ function ruleView(
 function factoryPermissionOverride(ext: JsonObject): Json | undefined {
   const xofs = ext["x-ofs"];
   return typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
-    ? xofs.permissions
+    ? xofs["permissions"]
     : undefined;
 }
 

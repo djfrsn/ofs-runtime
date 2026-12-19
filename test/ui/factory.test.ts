@@ -391,7 +391,7 @@ describe("readiness refuses what a run refuses", () => {
   it("says the factory was renamed when factory.yaml no longer names what the registry does", async () => {
     const m = await withFactoryYaml(
       "release-train",
-      (data) => (data.name = "release-train-renamed"),
+      (data) => (data["name"] = "release-train-renamed"),
       () => map(ids().release.id),
     );
     expect(m.readiness.canRun).toBe(false);
@@ -414,9 +414,11 @@ describe("readiness refuses what a run refuses", () => {
       (data) => {
         // The schema allows `outputSchema: true`; the executor's reader wants a mapping.
         const stages = (
-          data.blueprint as { stages: Record<string, Record<string, unknown>> }
+          data["blueprint"] as {
+            stages: Record<string, Record<string, unknown>>;
+          }
         ).stages;
-        (stages.triage as Record<string, unknown>)["x-ofs"] = {
+        (stages["triage"] as Record<string, unknown>)["x-ofs"] = {
           maxVisits: 3,
           outputSchema: true,
         };
@@ -445,14 +447,18 @@ describe("GET /api/factory/<id>/live", () => {
     // The queued task never started a stage, so it is nowhere; the others sit where they stopped.
     expect(live.positions.map((p) => [p.id, p.stage, p.status]).sort()).toEqual(
       [
-        [fixture.manifest.tasks.running as string, "implement", "running"],
-        [fixture.manifest.tasks.waiting as string, "implement", "waiting_gate"],
+        [fixture.manifest.tasks["running"] as string, "implement", "running"],
+        [
+          fixture.manifest.tasks["waiting"] as string,
+          "implement",
+          "waiting_gate",
+        ],
       ].sort(),
     );
-    expect(live.stages.implement?.here).toBe(2);
-    expect(live.stages.implement?.entries).toBeGreaterThanOrEqual(7);
-    expect(live.stages.plan?.here).toBe(0);
-    expect(live.stages.report?.entries).toBeGreaterThanOrEqual(3);
+    expect(live.stages["implement"]?.here).toBe(2);
+    expect(live.stages["implement"]?.entries).toBeGreaterThanOrEqual(7);
+    expect(live.stages["plan"]?.here).toBe(0);
+    expect(live.stages["report"]?.entries).toBeGreaterThanOrEqual(3);
     expect(live.visits).toEqual([]);
   });
 
@@ -471,7 +477,7 @@ describe("GET /api/factory/<id>/live", () => {
     }
     // The kickback task entered `plan` twice.
     const kickback = live.visits.filter(
-      (v) => v.taskId === fixture.manifest.tasks.kickback,
+      (v) => v.taskId === fixture.manifest.tasks["kickback"],
     );
     expect(kickback.map((v) => v.visit).sort()).toEqual([1, 2]);
   });
@@ -495,7 +501,7 @@ describe("the permission policy of a machine that overrides it", () => {
         readFileSync(join(home, "config.yaml"), "utf8"),
       ) as Record<string, unknown>;
       // `replace` drops the runtime's rules; the one rule left is the machine's.
-      config.permissions = {
+      config["permissions"] = {
         default: "allow",
         mode: "replace",
         rules: [

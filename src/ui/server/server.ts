@@ -32,10 +32,13 @@ export const DEFAULT_UI_PORT = 7419;
 
 /** The port is taken on 127.0.0.1. */
 export class UiPortBusyError extends Error {
-  constructor(readonly port: number) {
+  readonly port: number;
+
+  constructor(port: number) {
     super(
       `port ${port} on 127.0.0.1 is in use; choose another with --port <n> (or --port 0 for a free one)`,
     );
+    this.port = port;
   }
 }
 

@@ -16,15 +16,17 @@ import {
 export class NumbersIndex {
   private lastSeq = 0;
   readonly tasks = new Map<string, TaskNumbers>();
+  private readonly store: Store;
+  private readonly options: NumbersOptions;
 
   /**
    * `options.workspaceOf` says where each task's workspace is, so a refused tool call is grouped
    * by whether it aimed inside it — the very thing the improvement report is told (decision 190).
    */
-  constructor(
-    private readonly store: Store,
-    private readonly options: NumbersOptions = {},
-  ) {}
+  constructor(store: Store, options: NumbersOptions = {}) {
+    this.store = store;
+    this.options = options;
+  }
 
   /** Reads the events appended since the last call. Returns the new highest sequence number. */
   refresh(): number {

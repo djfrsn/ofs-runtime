@@ -65,7 +65,10 @@ describe("GET /api/measure: the scorers", () => {
     expect(quality?.last[0]?.label).toBe("solid");
     expect(quality?.last[0]?.reason).toMatch(/correct/);
     expect(quality?.last.map((v) => v.taskId).sort()).toEqual(
-      [fixture.manifest.tasks.proof, fixture.manifest.tasks.proofSecond].sort(),
+      [
+        fixture.manifest.tasks["proof"],
+        fixture.manifest.tasks["proofSecond"],
+      ].sort(),
     );
     // Newest first.
     expect((quality?.last[0]?.at ?? "") >= (quality?.last[1]?.at ?? "")).toBe(
@@ -147,7 +150,7 @@ describe("GET /api/measure: the scorers", () => {
     // agreement record can no longer be tied to the scorer's latest score, so it validates nothing.
     const entry = ui.home.factories().find((f) => f.name === "docs-site");
     if (!entry) throw new Error("docs-site");
-    const taskId = fixture.manifest.tasks.proof as string;
+    const taskId = fixture.manifest.tasks["proof"] as string;
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },
@@ -400,7 +403,7 @@ describe("GET /api/measure: the benchmark runs", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       const r = await http(port, "/api/measure", { method });
       expect(r.status, method).toBe(405);
-      expect(r.headers.allow).toBe("GET");
+      expect(r.headers["allow"]).toBe("GET");
     }
     for (const host of [
       "evil.example",

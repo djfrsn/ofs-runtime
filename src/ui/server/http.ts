@@ -35,12 +35,17 @@ export function allowedHosts(port: number): Set<string> {
 }
 
 export class HttpError extends Error {
+  readonly status: number;
+  readonly headers: Record<string, string>;
+
   constructor(
-    readonly status: number,
+    status: number,
     message: string,
-    readonly headers: Record<string, string> = {},
+    headers: Record<string, string> = {},
   ) {
     super(message);
+    this.status = status;
+    this.headers = headers;
   }
 }
 

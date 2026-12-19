@@ -134,11 +134,12 @@ export const routes: Route[] = [
   { pattern: /^\/api\/factory$/, handle: ({ ctx }) => firstMap(ctx) },
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)$/,
-    handle: ({ ctx, params }) => factoryMap(ctx, entry(ctx, params.id ?? "")),
+    handle: ({ ctx, params }) =>
+      factoryMap(ctx, entry(ctx, params["id"] ?? "")),
   },
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/live$/,
     handle: ({ ctx, params, url }) =>
-      factoryLive(ctx, params.id ?? "", url.searchParams.get("stage")),
+      factoryLive(ctx, params["id"] ?? "", url.searchParams.get("stage")),
   },
 ];
