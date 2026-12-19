@@ -45,6 +45,11 @@
             "type": "string",
             "minLength": 1
           },
+          "ticket": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker."
+          },
           "documents": {
             "type": "array",
             "items": {

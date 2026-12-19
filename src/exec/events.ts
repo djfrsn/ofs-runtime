@@ -63,6 +63,8 @@ export interface PayloadMap extends ModulePayloads {
     request: string;
     entryStage?: string;
     risk?: RiskTier;
+    /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
+    ticket?: string;
     position: Position;
     factoryDigest?: string;
   };
@@ -163,6 +165,12 @@ export interface PayloadMap extends ModulePayloads {
     attempt: number;
     visit?: number;
     trees?: TreeSnapshot[];
+    /**
+     * A turn of a delivering stage (`x-ofs.deliver`), which may not change files as a review
+     * stage's turn may not: so a crash during it is put back with the right reason. Written
+     * only when it is true.
+     */
+    deliver?: boolean;
   };
   "turn.completed": {
     kind: TurnKind;

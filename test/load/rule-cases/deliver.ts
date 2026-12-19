@@ -83,4 +83,34 @@ export const DELIVER_CASES: Case[] = [
     mutate: (f) => f.set(F, [...STAGES, "wrapup", "x-ofs"], { deliver: true }),
     expect: [["x-ofs/deliver-several-repositories", F]],
   },
+  {
+    name: "tracker: a name and an https address with one {key} is valid",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["x-ofs", "tracker"], {
+        name: "Jira",
+        url: "https://example.atlassian.net/browse/{key}",
+      }),
+    expect: [],
+  },
+  {
+    name: "tracker: an address without the key's place",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["x-ofs", "tracker"], {
+        name: "Jira",
+        url: "https://example.atlassian.net/browse/",
+      }),
+    expect: [["x-ofs/invalid-tracker", F]],
+  },
+  {
+    name: "tracker: an address that is not https",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["x-ofs", "tracker"], {
+        name: "Jira",
+        url: "http://example.atlassian.net/browse/{key}",
+      }),
+    expect: [["x-ofs/invalid-tracker", F]],
+  },
 ];

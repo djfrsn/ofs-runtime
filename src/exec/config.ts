@@ -258,8 +258,8 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     settings.session = "fresh";
     settings.outputSchema = REVIEW_RESULT_SCHEMA;
   }
-  // A delivering stage's outputs are the runtime's too: the title and the summary of the pull
-  // request. `ofs validate` refuses `x-ofs.outputSchema` beside `x-ofs.deliver`.
+  // A delivering stage's outputs are the runtime's too: the parts of the pull request's
+  // description an agent supplies. `ofs validate` refuses `x-ofs.outputSchema` beside it.
   const deliver = setting(() => deliverSettings(x["deliver"], where));
   if (deliver) {
     settings.deliver = deliver;

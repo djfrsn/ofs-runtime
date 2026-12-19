@@ -61,6 +61,8 @@ import {
   type StageSettings,
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
+import { deliverPrompt } from "../deliver/prompt.js";
+import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByOutput } from "./edge-output.js";
 import {
   checkFactoryDigest,
@@ -122,6 +124,7 @@ import {
 } from "./workspace.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
+  deliverUndoneReason,
   guardAfter,
   guardBefore,
   reviewUndoneReason,
@@ -274,6 +277,8 @@ interface TurnAsk {
   limits: TurnLimits;
   /** A review stage's turn: it may not change files (docs/review.md). */
   review?: boolean;
+  /** A delivering stage's turn: it may not change files either (docs/delivery.md). */
+  deliver?: boolean;
 }
 
 /** A turn's result, its transcript row and events, and what the guard undid (docs/execution.md). */
@@ -447,6 +452,8 @@ export class Executor {
     options: {
       entryStage?: string;
       risk?: RiskTier;
+      /** The ticket key of the task; checked against the pattern before this is called. */
+      ticket?: string;
       documents?: readonly DocumentCandidate[];
     } = {},
   ): TaskRecord {
@@ -485,6 +492,7 @@ export class Executor {
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
+      if (options.ticket !== undefined) created.ticket = options.ticket;
       this.store.append(
         taskId,
         [
@@ -1331,7 +1339,8 @@ export class Executor {
           requestable,
           documents,
         }) +
-        proofPrompt(this.factory, stage, () => this.store.events(rs.task.id));
+        proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
+        deliverPrompt(settings.deliver !== undefined);
     const asked = await this.turn(rs, {
       kind: "stage",
       worker,
@@ -1347,6 +1356,7 @@ export class Executor {
       },
       limits: turnLimits(settings.turn),
       review: settings.review !== undefined,
+      deliver: settings.deliver !== undefined,
     });
     const reject = (reason: string): Commit =>
       this.reject(rs, pos, {
@@ -1357,9 +1367,15 @@ export class Executor {
         events: asked.events,
         turn: asked.turn,
       });
-    // A review that changed files is rejected like a failed check; its changes were undone.
-    if (asked.undone !== undefined)
-      return reject(reviewUndoneReason(asked.undone));
+    // A review or a delivery that changed files is rejected like a failed check; its changes
+    // were undone (decisions 285 to 287).
+    if (asked.undone !== undefined) {
+      return reject(
+        settings.deliver === undefined
+          ? reviewUndoneReason(asked.undone)
+          : deliverUndoneReason(asked.undone),
+      );
+    }
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -1918,7 +1934,17 @@ export class Executor {
     const delivered = await this.deliver(
       rs,
       stage,
-      { visit, attempt, outputs },
+      {
+        visit,
+        attempt,
+        outputs,
+        pending: [
+          ...events,
+          ...committed,
+          ...evidence.events,
+          ...documents.events,
+        ],
+      },
       ctx,
     );
     if (delivered.failed !== undefined) {
@@ -2267,30 +2293,45 @@ export class Executor {
   // Turns
   // -------------------------------------------------------------------------
 
-  private async turn(rs: RunState, ask: TurnAsk): Promise<AskedTurn> {
-    const { kind, worker, sessionKey, prompt, context, meta, limits } = ask;
-    const cleanMeta: TurnRequest["meta"] = defined(meta);
+  /** The request of one turn, as the driver gets it. */
+  private turnRequest(
+    rs: RunState,
+    ask: TurnAsk,
+    meta: TurnRequest["meta"],
+    replay: string | undefined,
+  ): TurnRequest {
     const request: TurnRequest = {
       taskId: rs.task.id,
-      kind,
-      worker,
-      sessionKey,
+      kind: ask.kind,
+      worker: ask.worker,
+      sessionKey: ask.sessionKey,
       cwd: rs.workspace.cwd,
-      prompt,
-      meta: cleanMeta,
-      limits,
+      prompt: ask.prompt,
+      meta,
+      limits: ask.limits,
       signal: rs.signal,
     };
+    // A turn that may not change files says so to the driver, which refuses its edits, deletes
+    // and moves whatever the permission policy says (docs/harness.md).
     if (ask.review) request.review = true;
+    if (ask.deliver) request.deliver = true;
+    if (replay !== undefined) request.replayContext = replay;
+    return request;
+  }
+
+  private async turn(rs: RunState, ask: TurnAsk): Promise<AskedTurn> {
+    const { kind, sessionKey, prompt, context, meta } = ask;
+    const cleanMeta: TurnRequest["meta"] = defined(meta);
     const earlier = this.store.turns(rs.task.id, sessionKey);
     const replay = replayContext(earlier);
-    if (replay !== undefined) request.replayContext = replay;
+    const request = this.turnRequest(rs, ask, cleanMeta, replay);
     if (rs.signal.aborted) throw rs.signal.reason;
     // A turn that may not change files: its worktrees before it, to compare after it.
     const guard = this.turnGuard(rs);
     const guarded = {
       kind,
       review: ask.review,
+      deliver: ask.deliver,
       sessionKey,
       attempt: meta.attempt ?? 1,
       visit: meta.visit,
@@ -2304,6 +2345,7 @@ export class Executor {
       attempt: meta.attempt ?? 1,
       visit: meta.visit,
       trees,
+      deliver: ask.deliver === true ? true : undefined,
     });
     this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
     let result: TurnResult;
@@ -2417,7 +2459,13 @@ export class Executor {
   private async deliver(
     rs: RunState,
     stage: Stage,
-    at: { visit: number; attempt: number; outputs: Json },
+    at: {
+      visit: number;
+      attempt: number;
+      outputs: Json;
+      /** The events of this step, which is not stored yet: the test plan is built from them too. */
+      pending: readonly NewEvent[];
+    },
     ctx: EventContext,
   ): Promise<DeliveryOutcome> {
     const spec = this.settings(stage).deliver;
@@ -2432,6 +2480,8 @@ export class Executor {
         spec,
         outputs: at.outputs,
         events: this.store.events(rs.task.id),
+        pending: at.pending,
+        tracker: factoryTracker(this.factory),
         commands: this.commands,
         // On its own, before anything is pushed: a start with no end says the runtime died
         // mid-delivery, and the next process delivers again (docs/delivery.md).

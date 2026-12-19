@@ -258,8 +258,11 @@ task ends, however it ends, without changing its result;
 A stage can also **deliver** (`x-ofs.deliver`): when its checks pass and the runtime has made its
 commit, the runtime pushes the task's branch and opens the pull request with `gh`, or updates the
 one that is already open — so a retried task and a restart after a crash never open a second one.
-The stage's agent supplies only the title and the summary; `git push` and every `gh` command that
-opens or changes a pull request stay denied to agents.
+The description has a fixed form: the summary, the ticket, the approach with the key functions of
+the change as links to their lines, the test plan the runtime builds from its own log, and the
+factory's own review when it asks for one. The stage's agent supplies the words, never a ticked
+box or a link; `git push` and every `gh` command that opens or changes a pull request stay denied
+to agents, and a delivering stage's turn may not change files.
 [`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
 delivers. Details: [`docs/delivery.md`](docs/delivery.md).
 
@@ -403,9 +406,8 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or
   changes a pull request stay denied to agents, while reading one is allowed.
   A factory that declares no delivery leaves its result as commits on a local branch. Not yet:
-  a description with the ticket, the approach and the test plan (part 2 of patch 0.2.4), stacked
-  pull requests, a force push (never in this version), reviews posted on a pull request, any
-  forge but GitHub, and a task whose change spans several repositories.
+  stacked pull requests, a force push (never in this version), reviews posted on a pull request,
+  any forge but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.

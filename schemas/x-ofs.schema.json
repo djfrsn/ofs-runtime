@@ -133,7 +133,7 @@
       }
     },
     "deliver": {
-      "description": "This leaf stage delivers its work: when its checks have passed and the runtime has made its commit, the runtime pushes the task's branch and opens the pull request, or updates the one that exists (docs/delivery.md). `true` is the same as `{}`. The runtime sets the stage's outputs (a title and a summary), so `x-ofs.outputSchema` beside it is refused, as are `x-ofs.run`, `x-ofs.review` and nested stages.",
+      "description": "This leaf stage delivers its work: when its checks have passed and the runtime has made its commit, the runtime pushes the task's branch and opens the pull request, or updates the one that exists (docs/delivery.md). `true` is the same as `{}`. The runtime sets the stage's outputs (the title, the summary, the approach and the key functions of the description), so `x-ofs.outputSchema` beside it is refused, as are `x-ofs.run`, `x-ofs.review` and nested stages.",
       "oneOf": [
         {
           "type": "boolean"
@@ -149,6 +149,10 @@
             "draft": {
               "type": "boolean",
               "description": "Open the pull request as a draft (default false). An update never changes the draft state of a pull request that exists."
+            },
+            "review": {
+              "type": "boolean",
+              "description": "Close the description with the outcome of the factory's own review: the verdict, how many reviews there were and what the last one found, read from the task's log (default false)."
             }
           }
         }
@@ -610,6 +614,25 @@
                 "$ref": "#/$defs/nonEmptyString"
               },
               "description": "Globs of test files, for testFilesChanged (default: *.test.*, *.spec.*, test/**, tests/**, **/__tests__/**)."
+            }
+          }
+        },
+        "tracker": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "url"
+          ],
+          "description": "The issue tracker of this factory (docs/delivery.md). A task's ticket key (ofs run --ticket, start_task's ticket) becomes one line of the pull request's description, with the key as a link.",
+          "properties": {
+            "name": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "How the ticket line starts, for example Jira."
+            },
+            "url": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "The https address of a key, with {key} exactly once where the key goes, for example https://example.atlassian.net/browse/{key}."
             }
           }
         },

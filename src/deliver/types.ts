@@ -28,8 +28,10 @@ export type DeliverCause =
   | "push-failed"
   /** A `gh` command failed for another reason. */
   | "gh-failed"
-  /** The stage's outputs do not carry a title and a summary. */
-  | "bad-outputs";
+  /** The stage's outputs do not carry the parts of the description an agent supplies. */
+  | "bad-outputs"
+  /** A key function the stage named is not in the delivered commit (docs/delivery.md). */
+  | "bad-key-functions";
 
 /** The stage visit and attempt a delivery belongs to. */
 interface DeliverAt {

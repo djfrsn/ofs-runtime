@@ -5,12 +5,7 @@
  * force push with lease at a gate belongs to the part of 0.2.4 that needs it).
  */
 import { tail } from "./programs.js";
-import {
-  stopped,
-  type DeliveryTarget,
-  type RunTool,
-  type Step,
-} from "./target.js";
+import type { DeliveryTarget, RunTool, Step } from "./target.js";
 
 /** Never run the user's hooks, and never let git ask for anything. */
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
@@ -18,8 +13,12 @@ const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 /** What git says when the remote holds commits the branch being pushed does not. */
 const NOT_FAST_FORWARD = /non-fast-forward|fetch first|stale info|\[rejected]/i;
 
-/** The commit the task's branch points at: what a push would put on the remote. */
-async function branchCommit(
+/**
+ * The commit the task's branch points at: what a push would put on the remote, and the commit
+ * the description is written for. It is read before anything is pushed, because the key functions
+ * of the description are checked against it and a bad one still fails the attempt.
+ */
+export async function branchCommit(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
@@ -49,9 +48,9 @@ export async function pushTaskBranch(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
+  commit: string,
 ): Promise<Step<{ commit: string }>> {
-  const head = await branchCommit(git, target, run);
-  if (stopped(head)) return head;
+  const head = { commit };
   const ref = `refs/heads/${target.branch}`;
   const pushed = await run(
     git,

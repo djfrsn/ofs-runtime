@@ -16,6 +16,17 @@ export const DELIVER_LOG_TYPES = [
   "deliver.failed",
 ] as const;
 
+/**
+ * The ticket key of the task, from `task.created`: the key a person gave with `ofs run --ticket`
+ * or the MCP tool `start_task`. It is checked against the pattern before the task exists, so a
+ * log holds no key that does not fit; it is checked again where it is used.
+ */
+export function taskTicket(events: readonly OfsEvent[]): string | undefined {
+  for (const event of events)
+    if (event.type === "task.created") return event.payload.ticket;
+  return undefined;
+}
+
 /** The pull request the task delivered, from the last `deliver.pull_request` of its log. */
 export function taskDelivery(
   events: readonly OfsEvent[],

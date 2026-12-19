@@ -8,6 +8,7 @@
  * reach them.
  */
 import { deliveryEntryRefusal } from "../deliver/entry.js";
+import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -108,6 +109,12 @@ export interface StartOptions extends RunHooks {
   /** A declared risk tier for review stages (docs/review.md). It can raise the tier, never lower it. */
   risk?: RiskTier;
   /**
+   * The ticket this task belongs to, as the key of the factory's tracker (`ofs run --ticket`,
+   * the `ticket` field of `start_task`). A key that does not fit the pattern is refused before
+   * the task exists (docs/delivery.md).
+   */
+  ticket?: string;
+  /**
    * Documents the person attaches to the task (`ofs run --attach`, the MCP tool `start_task`).
    * A batch that breaks a rule of docs/execution.md throws before the task is created.
    */
@@ -161,12 +168,20 @@ async function startOn(
     );
     if (refused !== undefined) throw new LookupError(refused);
   }
+  // A key is checked before it can reach an address of the tracker, and before the task exists:
+  // a task with a key nothing may link to would carry it to every later delivery.
+  if (options.ticket !== undefined && !isTicketKey(options.ticket)) {
+    throw new LookupError(
+      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${TICKET_KEY_RULE}`,
+    );
+  }
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
   > = {};
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
+  if (options.ticket !== undefined) createOptions.ticket = options.ticket;
   if (options.documents !== undefined)
     createOptions.documents = options.documents;
   const task = prepared.executor.createTask(options.request, createOptions);

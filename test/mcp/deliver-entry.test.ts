@@ -63,6 +63,32 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
     }
   });
 
+  it("refuses a ticket key the pattern does not allow, before the task exists", async () => {
+    const { home, repo } = await registered();
+    const mcp = await connect({ home, spawnPid: process.pid });
+    try {
+      const refused = await mcp.call("start_task", {
+        request: "Add a greeting",
+        cwd: repo,
+        ticket: "OFS 13/../x",
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain("is not a ticket key");
+      expect((await mcp.call("list_tasks", {})).text).not.toContain(
+        "Add a greeting",
+      );
+      const taken = await mcp.call("start_task", {
+        request: "Add a greeting",
+        cwd: repo,
+        ticket: "OFS-13",
+      });
+      expect(taken.isError).toBeFalsy();
+      expect(StartResult.parse(taken.json).task.status).toBe("queued");
+    } finally {
+      await mcp.close();
+    }
+  });
+
   it("still lets a task start at a stage of a factory that delivers nothing", async () => {
     const f = await twoFactories(temp);
     const mcp = await connect({ home: f.home, spawnPid: process.pid });

@@ -76,10 +76,20 @@ export function commitOnRemote(
   return git(work, "rev-parse", "HEAD");
 }
 
+/** The `review` stage of a factory that has its change reviewed before it delivers. */
+const REVIEW_STAGE = `    review:
+      worker: reviewer
+      prompt: Pay attention to inputs the tests do not cover.
+      x-ofs:
+        review: true
+      to: deliver
+`;
+
 /**
- * A factory that delivers, with no role on any worker (so this machine needs no role mapping):
- * implement -> deliver -> verify, and `verify` can send the task back to `deliver` once, which
- * is how a second visit of a delivering stage is tested.
+ * A factory that delivers: implement -> deliver -> verify, and `verify` can send the task back to
+ * `deliver` once, which is how a second visit of a delivering stage is tested. Without
+ * `reviewStage` no worker declares a role, so the machine needs no role mapping; with it, the
+ * reviewer declares one and the test maps the roles (`mapRoles`).
  */
 export function writeDeliverFactory(
   dir: string,
@@ -88,6 +98,12 @@ export function writeDeliverFactory(
     draft?: boolean;
     /** The forge the repository declares; the delivery then checks the remote's forge too. */
     forge?: string;
+    /** The tracker the factory names (`x-ofs.tracker`). */
+    tracker?: { name: string; url: string };
+    /** Close the description with the outcome of the factory's own review. */
+    deliverReview?: boolean;
+    /** Have the change reviewed between `implement` and `deliver`. */
+    reviewStage?: boolean;
   },
 ): string {
   const write = (rel: string, text: string) => {
@@ -95,6 +111,14 @@ export function writeDeliverFactory(
     writeFileSync(join(dir, rel), text);
   };
   mkdirSync(dir, { recursive: true });
+  const tracker =
+    options.tracker === undefined
+      ? ""
+      : `x-ofs:
+  tracker:
+    name: ${options.tracker.name}
+    url: "${options.tracker.url}"
+`;
   write(
     "factory.yaml",
     `schemaVersion: "0.2.0"
@@ -106,7 +130,7 @@ repositories:
     name: demo-app${options.forge === undefined ? "" : `\n    codeForge: ${options.forge}`}
 workerDefaults:
   model: test-model
-blueprint:
+${tracker}blueprint:
   worker: foreman
   start:
     to: implement
@@ -115,15 +139,16 @@ blueprint:
       worker: implementer
       prompt: Make the change.
       outputs: A summary of the change.
-      to: deliver
-    deliver:
+      to: ${options.reviewStage === true ? "review" : "deliver"}
+${options.reviewStage === true ? REVIEW_STAGE : ""}    deliver:
       worker: implementer
-      prompt: Write the title and the summary of the pull request.
-      outputs: The title and the summary.
+      prompt: Write the pull request's description.
+      outputs: The parts of the description the runtime asks for.
       x-ofs:
         deliver:
           base: main
           draft: ${options.draft === true ? "true" : "false"}
+          review: ${options.deliverReview === true ? "true" : "false"}
       to: verify
     verify:
       worker: foreman
@@ -154,6 +179,11 @@ blueprint:
     "workers/implementer/worker.md",
     "---\ndescription: Implements changes.\n---\nYou implement changes.\n",
   );
+  if (options.reviewStage === true)
+    write(
+      "workers/reviewer/worker.md",
+      "---\ndescription: Reviews changes.\nx-role: reviewer\n---\nYou review changes.\n",
+    );
   return dir;
 }
 

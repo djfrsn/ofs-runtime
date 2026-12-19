@@ -47,14 +47,16 @@ interface UndoneTree extends Omit<TreeChange, "patch"> {
 }
 
 /**
- * A turn that may not change the task's worktrees (an edge or gate turn, or a review stage's turn)
- * changed one: the change is kept and the worktree is put back as it was before the turn. The
- * worker, adapter, model and stage are the envelope's.
+ * A turn that may not change the task's worktrees (an edge or gate turn, or the turn of a review
+ * stage or of a delivering stage) changed one: the change is kept and the worktree is put back as
+ * it was before the turn. The worker, adapter, model and stage are the envelope's.
  */
 export interface TurnChangesUndonePayload {
   kind: TurnKind;
   /** True for a turn of a review stage. */
   review: boolean;
+  /** True for a turn of a delivering stage (`x-ofs.deliver`). */
+  deliver?: boolean;
   sessionKey: string;
   attempt: number;
   visit?: number;

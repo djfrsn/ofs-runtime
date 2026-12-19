@@ -322,6 +322,12 @@ export interface TurnRequest {
    * (docs/harness.md). Omitted for every other turn.
    */
   review?: boolean;
+  /**
+   * A turn of a delivering stage (`x-ofs.deliver`): it writes the pull request's description and
+   * nothing else, so what is delivered is what was reviewed. Refused edits, deletes and moves
+   * like a review's (docs/delivery.md). Omitted for every other turn.
+   */
+  deliver?: boolean;
   /** The worker whose session runs this turn. */
   worker: EffectiveWorker;
   /**

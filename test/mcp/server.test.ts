@@ -150,6 +150,7 @@ describe("ofs MCP server: tool list", () => {
         "factory",
         "request",
         "stage",
+        "ticket",
       ]);
       expect(tools.find((t) => t.name === "list_gates")?.description).toContain(
         "must not run that command yourself",

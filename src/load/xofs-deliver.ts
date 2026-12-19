@@ -3,14 +3,16 @@
  * and that the task's workspace holds exactly one repository (docs/delivery.md,
  * docs/validation.md).
  */
+import { trackerUrlProblem } from "../deliver/tracker.js";
 import type {
   Diagnostic,
   EffectiveFactory,
+  Json,
   JsonObject,
   Scope,
 } from "../model/types.js";
 import { diag, type Code } from "./codes.js";
-import { isObject, pointer } from "./json.js";
+import { isObject, isString, pointer } from "./json.js";
 
 const KEY = "x-ofs";
 
@@ -19,7 +21,7 @@ const REFUSED: ReadonlyArray<readonly [string, Code, string]> = [
   [
     "run",
     "x-ofs/deliver-with-run",
-    "a command stage runs no agent turn, and the title and the summary of the pull request are a turn's outputs",
+    "a command stage runs no agent turn, and the words of the pull request's description are a turn's outputs",
   ],
   [
     "review",
@@ -29,7 +31,7 @@ const REFUSED: ReadonlyArray<readonly [string, Code, string]> = [
   [
     "outputSchema",
     "x-ofs/deliver-with-output-schema",
-    "the runtime sets the outputs of a delivering stage (a title and a summary), as it does for a review stage",
+    "the runtime sets the outputs of a delivering stage (the title, the summary, the approach and the key functions), as it does for a review stage",
   ],
 ];
 
@@ -65,6 +67,30 @@ export function checkStageDeliver(
     );
   }
   return out;
+}
+
+/**
+ * The factory's `x-ofs.tracker`: its address must be able to hold a ticket key, because a key of
+ * a task is put into it and the pull request's description links it. The schema has checked that
+ * it is a mapping with a name and a url.
+ */
+export function checkFactoryTracker(
+  value: Json,
+  file: string,
+  at: string,
+): Diagnostic[] {
+  const tracker = isObject(value) ? value["tracker"] : undefined;
+  const url = isObject(tracker) ? tracker["url"] : undefined;
+  if (!isString(url)) return [];
+  const problem = trackerUrlProblem(url);
+  if (problem === undefined) return [];
+  return [
+    diag(
+      "x-ofs/invalid-tracker",
+      `x-ofs.tracker.url cannot hold a ticket key: ${problem}. Write the address of a key with {key} where the key goes, for example https://example.atlassian.net/browse/{key}`,
+      { file, pointer: pointer(at, "tracker", "url") },
+    ),
+  ];
 }
 
 /** Whether `x-ofs.deliver` is set on the stage's extension fields. */

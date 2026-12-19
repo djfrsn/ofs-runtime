@@ -4,6 +4,7 @@
  * remote that moved refuses the push, and a missing or signed-out `gh` says what to do. A fake
  * `gh` and a local bare repository stand in for GitHub; nothing reaches the network.
  */
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { newEvent, type OfsEvent } from "../../src/exec/events.js";
@@ -52,7 +53,14 @@ const RULES: FakeRule[] = [
   {
     kind: "stage",
     stage: "deliver",
-    reply: reply.done({ title: "Add the greeting", summary: "Adds greet()." }),
+    reply: reply.done({
+      title: "Add the greeting",
+      summary: "Adds greet().",
+      approach: "Start at greet.js; nothing else calls it yet.",
+      keyFunctions: [
+        { path: "greet.js", name: "greet", why: "the greeting itself" },
+      ],
+    }),
   },
   {
     kind: "stage",
@@ -131,6 +139,15 @@ function logOf(home: string, factory: string, taskId: string): OfsEvent[] {
   return store(home, factory, (s) => readTaskLog(s, taskId));
 }
 
+/** The headings of the description a `gh` call was given, in order. */
+function sectionsOf(args: readonly string[]): string[] {
+  const body = readFileSync(
+    present(args[args.indexOf("--body-file") + 1], "the body file"),
+    "utf8",
+  );
+  return [...body.matchAll(/^#+ .*$/gm)].map((m) => m[0]);
+}
+
 describe("a delivery that is not the first", () => {
   it("updates the same pull request when the stage is visited again", async () => {
     const s = await setup({
@@ -147,6 +164,15 @@ describe("a delivery that is not the first", () => {
     const edit = present(s.gh.calls()[3], "the gh pr edit call").args;
     expect(edit[2]).toBe("11");
     expect(edit).toContain("--body-file");
+    // The description has the same form at creation and at the update.
+    const create = present(s.gh.calls()[1], "the gh pr create call").args;
+    expect(sectionsOf(edit)).toEqual(sectionsOf(create));
+    expect(sectionsOf(edit)).toEqual([
+      "## Summary",
+      "## Approach",
+      "### Key functions",
+      "## Test plan",
+    ]);
 
     const events = logOf(s.home, s.factory, taskId);
     const delivered = events.filter((e) => e.type === "deliver.pull_request");

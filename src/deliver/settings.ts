@@ -9,20 +9,48 @@ import type { Json, JsonObject } from "../model/types.js";
 /** Longest title the delivering stage may return (docs/delivery.md). */
 export const DELIVER_TITLE_MAX = 120;
 
-/** Longest summary it may return; the body of the pull request is built from it. */
-export const DELIVER_SUMMARY_MAX = 4000;
+/** Longest summary: what changed and why, a short paragraph (301). */
+export const DELIVER_SUMMARY_MAX = 1000;
+
+/** Longest approach: a few short points a developer reads in a minute (301). */
+export const DELIVER_APPROACH_MAX = 1500;
+
+/** Most key functions the description lists. */
+export const DELIVER_KEY_FUNCTIONS_MAX = 8;
+
+/** Longest path and name of a key function. */
+const DELIVER_PATH_MAX = 200;
+const DELIVER_NAME_MAX = 120;
+
+/** Longest one-line reason of a key function, and of a finding of the review section. */
+export const DELIVER_WHY_MAX = 200;
 
 /**
- * The outputs of a delivering stage, set by the runtime as a review stage's are: the title and
- * the summary the description is built from, each with its limit. A stage that declares
- * `x-ofs.deliver` cannot declare `x-ofs.outputSchema` beside it (`ofs validate` refuses it).
+ * The outputs of a delivering stage, set by the runtime as a review stage's are: the parts of the
+ * description an agent supplies, each with its limit. A stage that declares `x-ofs.deliver`
+ * cannot declare `x-ofs.outputSchema` beside it (`ofs validate` refuses it). Everything else in
+ * the description — the ticket line, the test plan, the review — the runtime builds itself.
  */
 export const DELIVER_OUTPUT_SCHEMA: JsonObject = {
   type: "object",
-  required: ["title", "summary"],
+  required: ["title", "summary", "approach", "keyFunctions"],
   properties: {
     title: { type: "string", minLength: 1, maxLength: DELIVER_TITLE_MAX },
     summary: { type: "string", minLength: 1, maxLength: DELIVER_SUMMARY_MAX },
+    approach: { type: "string", minLength: 1, maxLength: DELIVER_APPROACH_MAX },
+    keyFunctions: {
+      type: "array",
+      maxItems: DELIVER_KEY_FUNCTIONS_MAX,
+      items: {
+        type: "object",
+        required: ["path", "name", "why"],
+        properties: {
+          path: { type: "string", minLength: 1, maxLength: DELIVER_PATH_MAX },
+          name: { type: "string", minLength: 1, maxLength: DELIVER_NAME_MAX },
+          why: { type: "string", minLength: 1, maxLength: DELIVER_WHY_MAX },
+        },
+      },
+    },
   },
 };
 
@@ -34,11 +62,14 @@ export interface DeliverSpec {
   base?: string;
   /** Open the pull request as a draft. An update never changes this. */
   draft: boolean;
+  /** Close the description with the outcome of the factory's own review. Off by default. */
+  review: boolean;
 }
 
 const DeliverValue = z.strictObject({
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
+  review: z.boolean().optional(),
 });
 
 /** The delivery settings of an `x-ofs.deliver` value, or undefined when the stage delivers nothing. */
@@ -48,14 +79,17 @@ export function deliverSettings(
 ): DeliverSpec | undefined {
   if (value === undefined || value === null || value === false)
     return undefined;
-  if (value === true) return { draft: false };
+  if (value === true) return { draft: false, review: false };
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch) and draft (true or false)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false) and review (true or false)`,
     );
   }
-  const spec: DeliverSpec = { draft: parsed.data.draft ?? false };
+  const spec: DeliverSpec = {
+    draft: parsed.data.draft ?? false,
+    review: parsed.data.review ?? false,
+  };
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
   return spec;
 }

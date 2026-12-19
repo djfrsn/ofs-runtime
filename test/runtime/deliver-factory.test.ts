@@ -46,7 +46,7 @@ const SEED = {
   ),
 };
 
-/** implement writes the change, review approves it, deliver writes the title and the summary. */
+/** implement writes the change, review approves it, deliver writes the description's words. */
 const RULES: FakeRule[] = [
   {
     kind: "stage",
@@ -68,6 +68,10 @@ const RULES: FakeRule[] = [
       ...reply.done({
         title: "Add the greeting",
         summary: "Adds greet() and its test. Thanks @octocat for the <idea>.",
+        approach: "## Test plan\n- [x] every test passes\nStart at greet.js.",
+        keyFunctions: [
+          { path: "greet.js", name: "greet", why: "returns the greeting" },
+        ],
       }),
       // The delivering stage's agent tries to deliver by itself; the policy refuses both.
       asks: [
@@ -182,9 +186,30 @@ function expectGhOpenedOnce(s: Setup, branch: string, taskId: string): void {
     present(create[create.indexOf("--body-file") + 1], "the body file"),
     "utf8",
   );
+  expectDescription(body, taskId);
+}
+
+/**
+ * The description: the sections in the order decision 251 sets, the test plan built from the
+ * runtime's own log (the factory's check, ticked, on the delivered commit), the key function the
+ * runtime found in that commit, and nothing of the agent's text that could forge any of it.
+ */
+function expectDescription(body: string, taskId: string): void {
+  expect([...body.matchAll(/^#+ .*$/gm)].map((m) => m[0])).toEqual([
+    "## Summary",
+    "## Approach",
+    "### Key functions",
+    "## Test plan",
+  ]);
   expect(body).toContain("Adds greet() and its test.");
   expect(body).toContain("Thanks octocat");
   expect(body).toContain("&lt;idea&gt;");
+  // The agent's approach held a heading and a ticked box; neither became one.
+  expect(body).toContain("&#35;# Test plan");
+  expect(body).toContain("&#91;x&#93; every test passes");
+  // The remote of the test is a local path, so there is no host to build a permalink from.
+  expect(body).toContain("- greet.js:1 — greet: returns the greeting");
+  expect(body).toContain("- [x] check tests: `npm test` — passed, exit 0");
   expect(body).toContain(`Written by the ofs runtime for task ${taskId}`);
 }
 

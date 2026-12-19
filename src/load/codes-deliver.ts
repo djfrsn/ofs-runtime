@@ -17,7 +17,7 @@ export const DELIVER_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.deliver` next to `x-ofs.run`: a command stage runs no turn, so nothing supplies the title and the summary of the pull request.",
+      "`x-ofs.deliver` next to `x-ofs.run`: a command stage runs no turn, so nothing supplies the words of the pull request's description.",
   },
   "x-ofs/deliver-with-review": {
     section: "x-ofs",
@@ -31,7 +31,14 @@ export const DELIVER_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "`x-ofs.deliver` next to `x-ofs.outputSchema`: the runtime sets the outputs of a delivering stage (a title and a summary).",
+      "`x-ofs.deliver` next to `x-ofs.outputSchema`: the runtime sets the outputs of a delivering stage (the title, the summary, the approach and the key functions).",
+  },
+  "x-ofs/invalid-tracker": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.tracker.url` cannot hold a ticket key: it is not an https address, or it does not hold `{key}` exactly once.",
   },
   "x-ofs/deliver-several-repositories": {
     section: "x-ofs",

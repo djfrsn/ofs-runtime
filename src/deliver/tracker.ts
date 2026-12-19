@@ -1,0 +1,101 @@
+/**
+ * The ticket of a task and the tracker a factory names (`x-ofs.tracker`, docs/delivery.md).
+ *
+ * No tracker is built in: the factory gives its name and the address a key is turned into, with
+ * the key's place marked (`https://example.atlassian.net/browse/{key}`). The key belongs to the
+ * task (`ofs run --ticket`, `start_task`'s `ticket`), is held to a strict pattern before it is
+ * ever put into an address, and is percent-encoded there.
+ */
+import { z } from "zod";
+import type { EffectiveFactory, Json, JsonObject } from "../model/types.js";
+
+/** Longest ticket key, in characters. */
+const TICKET_KEY_MAX = 64;
+
+/** What a ticket key may be: letters, digits, `-`, `_` and `#`. */
+const TICKET_KEY = /^[A-Za-z0-9_#-]+$/;
+
+/** The rule a key that does not fit is refused with, in one sentence for a person. */
+export const TICKET_KEY_RULE = `a ticket key is letters, digits, -, _ and #, at most ${TICKET_KEY_MAX} characters`;
+
+/** Whether `key` may be used as a task's ticket (and put into a tracker's address). */
+export function isTicketKey(key: string): boolean {
+  return key.length <= TICKET_KEY_MAX && TICKET_KEY.test(key);
+}
+
+/** The tracker a factory names: how a ticket line reads and where its key points. */
+export interface Tracker {
+  /** The tracker's name, as the ticket line starts (`Jira: …`). */
+  name: string;
+  /** The address of a key, with `{key}` where the key goes. */
+  url: string;
+}
+
+const TrackerValue = z.strictObject({
+  name: z.string().min(1).max(40),
+  url: z.string().min(1),
+});
+
+/** Whether the value is a YAML mapping. Its values are `Json` already, as every `ext` is. */
+function isMapping(value: Json | undefined): value is JsonObject {
+  return z.record(z.string(), z.unknown()).safeParse(value).success;
+}
+
+/**
+ * What is wrong with a tracker's address, or undefined when it can hold a key: an https address
+ * with exactly one `{key}`. Plain http is refused: a ticket link a reader follows from a pull
+ * request should not be one a network can read or rewrite.
+ */
+export function trackerUrlProblem(url: string): string | undefined {
+  const places = url.split("{key}").length - 1;
+  if (places !== 1)
+    return `it must hold the key's place exactly once as {key}, and it holds it ${places} time(s)`;
+  let parsed: URL;
+  try {
+    parsed = new URL(url.replace("{key}", "KEY"));
+  } catch {
+    return "it is not a URL";
+  }
+  if (parsed.protocol !== "https:")
+    return `it must be an https address, and its scheme is ${parsed.protocol.replace(":", "")}`;
+  return undefined;
+}
+
+/**
+ * The factory's `x-ofs.tracker`, or undefined when it names none. Throws when it is there and
+ * cannot be read; `ofs validate` reports the same thing as `x-ofs/invalid-tracker`.
+ */
+export function factoryTracker(factory: EffectiveFactory): Tracker | undefined {
+  const x = factory.ext["x-ofs"];
+  const value = isMapping(x) ? x["tracker"] : undefined;
+  if (value === undefined || value === null) return undefined;
+  const parsed = TrackerValue.safeParse(value);
+  if (!parsed.success) {
+    throw new Error(
+      "x-ofs.tracker must be a mapping with a name and a url (the address of a key, with {key} where the key goes)",
+    );
+  }
+  const problem = trackerUrlProblem(parsed.data.url);
+  if (problem !== undefined)
+    throw new Error(`x-ofs.tracker.url cannot hold a ticket key: ${problem}`);
+  return { name: parsed.data.name, url: parsed.data.url };
+}
+
+/** The address of one key at the tracker, with the key percent-encoded. */
+function ticketUrl(tracker: Tracker, key: string): string {
+  return tracker.url.replace("{key}", encodeURIComponent(key));
+}
+
+/**
+ * The description's ticket line: the tracker's name and the key as a link. A key the task has
+ * with no tracker declared is text, because the runtime has no address to point it at; a task
+ * without a key has no line at all.
+ */
+export function ticketLine(
+  key: string | undefined,
+  tracker: Tracker | undefined,
+): string | undefined {
+  if (key === undefined || !isTicketKey(key)) return undefined;
+  if (tracker === undefined) return `Ticket: ${key}`;
+  return `${tracker.name}: [${key}](${ticketUrl(tracker, key)})`;
+}

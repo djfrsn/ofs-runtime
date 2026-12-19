@@ -289,6 +289,11 @@ Logged in the review stage's run (see [`events.md`](events.md)):
 - `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing}`
 - `review.skipped {visit, tier, reason}`
 
+A factory that delivers can close the pull request's description with the outcome of its own
+review — the verdict, how many reviews there were and what the last one found — with
+`x-ofs.deliver.review: true` ([delivery.md](delivery.md#the-description)). It is read from these
+events and from the stage's accepted results, so it says what the task's log holds.
+
 The reviewer's `turn.completed` events carry the reviewer's adapter and model. After a crash,
 the reviewer is read back from `review.assigned`, so a repeated turn goes to the same model.
 

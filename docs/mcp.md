@@ -64,7 +64,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft) when the runtime delivered one ([`delivery.md`](delivery.md)). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -81,6 +81,12 @@ blueprint's start. It is refused, as a tool error that names the stage, when the
 (`x-ofs.deliver`) or reaches a delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
 review to a pull request.
+
+**The ticket** (`start_task`): `ticket` is the key of the ticket the task belongs to. The
+description of the pull request the runtime opens carries one line with it, as a link when the
+factory names its tracker ([`delivery.md`](delivery.md#the-description)). A key is letters,
+digits, `-`, `_` and `#`, at most 64 characters; anything else is a tool error before the task is
+created.
 
 **Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
 mock-up to the task, the same way `ofs run --attach <file>` does

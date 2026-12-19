@@ -16,7 +16,7 @@ stages.
 | Interfaces | `src/registry`, `src/runtime`, `src/cli`, `src/mcp` | the user, the user's agent | the machine config and registry, the assembled runtime, commands (docs/cli.md), MCP tools |
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
 | Documents | `src/documents` | files a person or a stage attached | `document.attached` events, the prompt section, the text of an HTML page (docs/execution.md) |
-| Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote and a pull request (docs/delivery.md) |
+| Deliver | `src/deliver` | a stage's commit, the task's log, `git` and `gh` | the task's branch on the remote, and a pull request whose description is built from the log (docs/delivery.md) |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
 
@@ -49,7 +49,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | --- | --- | --- |
 | stage | `x-ofs.checks` | List of `{ name, run, timeoutSeconds? }`. The runtime runs each command in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage; the stage does not advance. |
 | stage | `x-ofs.run` | `{ shell, command, cwd?, timeoutSeconds?, exitCodes?, env?, retry? }`: the stage's work is this command, run by the runtime instead of an agent turn. Its outputs are the JSON object it writes to `OFS_OUTPUTS_FILE`. `exitCodes` maps a code (or `default`) to `success`, `fail` or `retry`, and `retry` (`{ intervalSeconds, maxRuns?, timeoutSeconds? }`) runs the command again later, which is how a wait is written. Not combinable with `checks`, `review`, `evidence`, `turn` or nested stages. See [`execution.md`](execution.md). |
-| stage | `x-ofs.deliver` | `true` or `{ base?, draft? }`: when this leaf stage's checks pass and the runtime has made its commit, the runtime pushes the task's branch and opens the pull request, or updates the one that is open. The stage's turn supplies only its title and its summary. Not combinable with `run`, `review`, `outputSchema` or nested stages. See [`delivery.md`](delivery.md). |
+| stage | `x-ofs.deliver` | `true` or `{ base?, draft?, review? }`: when this leaf stage's checks pass and the runtime has made its commit, the runtime pushes the task's branch and opens the pull request, or updates the one that is open. The stage's turn supplies only the words of the description (the title, the summary, the approach and the key functions) and may not change files. Not combinable with `run`, `review`, `outputSchema` or nested stages. See [`delivery.md`](delivery.md). |
 | stage | `x-ofs.documents` | List of `{ path, name? }`: files of the folder the stage works in that the runtime attaches to the task as documents when the stage completes, with its commit. They are shown on the task page and given to later stages as text. Not combinable with `run` or nested stages. See [`execution.md`](execution.md#documents-of-a-task). |
 | blueprint | `x-ofs.finally` | An ordered list of `{ name, shell, command, cwd?, timeoutSeconds?, env? }`: steps the runtime runs once each time the task reaches an end, however it ends. A step that fails is logged and changes nothing about the task. See [`execution.md`](execution.md). |
 | stage | `x-ofs.maxAttempts` | How many times the stage is asked again in one visit after a failed check or an invalid output (default 3). After that the task fails. |
@@ -70,6 +70,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
+| factory | `x-ofs.tracker` | `{ name, url }`: the factory's issue tracker and the https address of a key, with `{key}` where the key goes. A task's ticket (`ofs run --ticket`) becomes one line of the pull request's description. See [`delivery.md`](delivery.md). |
 | scorer | `x-ofs.validation` | `{ minSamples, minAgreement }`: when human-label agreement validates the scorer (defaults 20 and 0.8). See [`measure.md`](measure.md). |
 | scorer | `x-ofs.maxAttempts` | Re-asks after a judge answer that is not one of the labels. |
 | scorer | `x-improve` | `true`: the scorer's failing scores, once it is validated, are signals for `ofs improve`. Warp's `selfImprovement` key maps to it and stays refused. See [`improve.md`](improve.md#judges). |

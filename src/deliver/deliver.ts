@@ -9,7 +9,6 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { z } from "zod";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import {
   newEvent,
@@ -20,12 +19,15 @@ import {
 import { slugify, taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { Json, Stage } from "../model/types.js";
-import { deliveryBody, deliveryTitle } from "./body.js";
+import { composeDescription, DeliverOutputs } from "./compose.js";
+import { deliveryTitle } from "./escape.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
 import { programPath } from "./programs.js";
-import { pushTaskBranch } from "./push.js";
-import { deliveryStartedWithoutEnd } from "./state.js";
-import type { DeliverSpec } from "./settings.js";
+import { branchCommit, pushTaskBranch } from "./push.js";
+import { deliveryStartedWithoutEnd, taskTicket } from "./state.js";
+import type { LogEvent } from "./test-plan.js";
+import type { Tracker } from "./tracker.js";
+import { DELIVER_TITLE_MAX, type DeliverSpec } from "./settings.js";
 import {
   deliveryTarget,
   stopped,
@@ -51,12 +53,6 @@ const TOOL_ENV: NodeJS.ProcessEnv = {
   NO_COLOR: "1",
 };
 
-/** The outputs a delivering stage returns (`DELIVER_OUTPUT_SCHEMA` already checked them). */
-const Outputs = z.looseObject({
-  title: z.string().min(1),
-  summary: z.string().min(1),
-});
-
 export interface DeliveryOutcome {
   events: NewEvent[];
   /** Set when the delivery did not finish: the stage's attempt fails with this reason. */
@@ -71,10 +67,18 @@ export interface DeliveryAsk {
   visit: number;
   attempt: number;
   spec: DeliverSpec;
-  /** The outputs the stage's visit ended with: its title and summary. */
+  /** The outputs the stage's visit ended with: the parts of the description an agent supplies. */
   outputs: Json;
   /** Every event of the task, for the crash rule and the workspace record. */
   events: readonly OfsEvent[];
+  /**
+   * The events of the step that is not stored yet (the last check, the commit, the evidence):
+   * the test plan is built from what the runtime ran on the delivered commit, and that is part
+   * of this very step.
+   */
+  pending: readonly NewEvent[];
+  /** The tracker the factory names (`x-ofs.tracker`); absent when it names none. */
+  tracker?: Tracker | undefined;
   /** The machine's rule for the environment of a command the runtime runs. */
   commands?: CommandEnvRule | undefined;
   /** Appends `deliver.started` in its own transaction, before anything is pushed. */
@@ -82,12 +86,46 @@ export interface DeliveryAsk {
 }
 
 /** The description of this delivery, written where only the runtime and `gh` read it. */
-function writeBodyFile(ask: DeliveryAsk, summary: string): string {
+function writeBodyFile(ask: DeliveryAsk, body: string): string {
   const dir = join(ask.paths.dir, "deliver", slugify(ask.taskId));
   mkdirSync(dir, { recursive: true });
   const path = join(dir, `${slugify(ask.stage.name)}-${ask.visit}.md`);
-  writeFileSync(path, deliveryBody({ taskId: ask.taskId, summary }));
+  writeFileSync(path, body);
   return path;
+}
+
+/** The events the description is built from: the task's log and this step's pending events. */
+function describeFrom(ask: DeliveryAsk): LogEvent[] {
+  const pending = ask.pending.map((event) => {
+    const stage = event.context?.stage;
+    return stage === undefined
+      ? { type: event.type, payload: event.payload }
+      : { type: event.type, stage, payload: event.payload };
+  });
+  return [...ask.events, ...pending];
+}
+
+/** The whole description of this delivery, or the problem that fails the stage's attempt. */
+async function describe(
+  ask: DeliveryAsk,
+  outputs: DeliverOutputs,
+  target: DeliveryTarget,
+  input: { commit: string; git: string; run: RunTool },
+): Promise<Step<{ body: string }>> {
+  return composeDescription({
+    taskId: ask.taskId,
+    stage: ask.stage.name,
+    outputs,
+    events: describeFrom(ask),
+    ticket: taskTicket(ask.events),
+    tracker: ask.tracker,
+    review: ask.spec.review,
+    dir: target.dir,
+    repo: target.repo,
+    commit: input.commit,
+    git: input.git,
+    run: input.run,
+  });
 }
 
 /** Opens the pull request of the task's branch, or updates the one that is open. */
@@ -145,12 +183,12 @@ async function deliver(
 ): Promise<
   Step<{ pushed: DeliverPushedPayload; pr: DeliverPullRequestPayload }>
 > {
-  const parsed = Outputs.safeParse(ask.outputs);
+  const parsed = DeliverOutputs.safeParse(ask.outputs);
   if (!parsed.success) {
     return {
       problem: {
         cause: "bad-outputs",
-        reason: `stage ${ask.stage.name} delivers, so its outputs must hold a title and a summary, and they do not`,
+        reason: `stage ${ask.stage.name} delivers, so its outputs must hold a title, a summary, an approach and a list of key functions, and they do not`,
       },
     };
   }
@@ -162,6 +200,16 @@ async function deliver(
     run: tools.run,
   });
   if (stopped(target)) return target;
+  // The commit and the description come before the push: a key function the delivered commit
+  // does not hold still fails the attempt, and nothing has reached the remote yet.
+  const head = await branchCommit(tools.git, target, tools.run);
+  if (stopped(head)) return head;
+  const described = await describe(ask, parsed.data, target, {
+    commit: head.commit,
+    git: tools.git,
+    run: tools.run,
+  });
+  if (stopped(described)) return described;
   const started: DeliverStartedPayload = {
     visit: ask.visit,
     attempt: ask.attempt,
@@ -171,14 +219,19 @@ async function deliver(
   };
   if (deliveryStartedWithoutEnd(ask.events)) started.again = true;
   ask.start(started);
-  const pushed = await pushTaskBranch(tools.git, target, tools.run);
+  const pushed = await pushTaskBranch(
+    tools.git,
+    target,
+    tools.run,
+    head.commit,
+  );
   if (stopped(pushed)) return pushed;
   const pr = await pullRequest({
     gh: tools.gh,
     target,
     ask,
-    title: deliveryTitle(parsed.data.title),
-    bodyFile: writeBodyFile(ask, parsed.data.summary),
+    title: deliveryTitle(parsed.data.title, DELIVER_TITLE_MAX),
+    bodyFile: writeBodyFile(ask, described.body),
     commit: pushed.commit,
     run: tools.run,
   });

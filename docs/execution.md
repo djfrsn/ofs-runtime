@@ -311,15 +311,19 @@ feedback the agent would have got next), so `retryTask` can continue from it.
 ### Turns that may not change files
 
 An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
-`judge` turn and every turn of a review stage (`x-ofs.review`,
-[review.md](review.md)) may not change the task's files. Two things hold them to it;
+`judge` turn, every turn of a review stage (`x-ofs.review`,
+[review.md](review.md)) and every turn of a delivering stage (`x-ofs.deliver`,
+[delivery.md](delivery.md)) may not change the task's files. A delivering stage's
+turn writes the pull request's description and nothing else, so what is delivered
+is the commit the review saw (305). Two things hold them to it;
 a judge turn only the first, because it runs outside the executor's turns, in an
 empty folder of its own (285).
 
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
-or judge turn may read and search inside the workspace and nothing else; a review
-stage's turn may not edit, delete or move. An override cannot loosen this. These
+or judge turn may read and search inside the workspace and nothing else; the turn
+of a review stage or of a delivering stage may not edit, delete or move. An
+override cannot loosen this. These
 rules only reach an agent that asks; Codex and OpenCode, as configured by the
 built-in presets, do not ask ([harness.md](harness.md#what-each-adapter-asks-about)),
 and the command rules let a reviewer's command write files (`sed -i`, a redirect
@@ -349,10 +353,13 @@ branch:
    content and come back as they were. Putting back that does not reach the
    recorded state is an error of the run (an `error` event; the run stops), and
    the next turn of the task tries again (below).
-3. A review stage's turn is rejected like a failed check: it uses an attempt and
-   the next attempt is told which files it changed and that they were undone.
-   An edge or gate turn is asked again the way an answer that cannot be read is
-   (`edge.rejected`, `gate.rejected`, bounded by `maxAttempts`; 286).
+3. The turn of a review stage or of a delivering stage is rejected like a failed
+   check: it uses an attempt and the next attempt is told which files it changed
+   and that they were undone. A reviewer is told to report what should change as
+   findings instead; a delivering stage is told that the commit which is pushed is
+   the one the review saw, and to let the task go back to the stage that makes the
+   change. An edge or gate turn is asked again the way an answer that cannot be
+   read is (`edge.rejected`, `gate.rejected`, bounded by `maxAttempts`; 286).
 
 **A crash between the turn and the putting back** (287). The next turn
 of the task, whatever its kind, first looks at the task's latest `turn.started`:
@@ -478,7 +485,8 @@ one that is open is updated. A delivery that cannot be finished fails the attemp
 check, with a message that names the cause and what to do. It comes after the checks, the commit,
 the evidence and the documents because it is the one step of a stage that reaches outside this
 machine: everything that can still reject the attempt has happened by then. The stage's own turn
-supplies only the title and the summary of the pull request; no agent pushes or runs `gh`.
+supplies only the words of the description and may not change files, so what is delivered is the
+commit the review saw; no agent pushes or runs `gh`.
 
 ### A command stage
 

@@ -19,16 +19,20 @@ import {
 } from "./permissions.js";
 
 /**
- * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move (a
- * review stage's turn). `read-only`: read and search inside the workspace, nothing else (a turn
- * that picks an edge, decides a gate or judges).
+ * `full`: the policy alone decides (a stage's work). `no-changes`: no edit, delete or move (the
+ * turn of a review stage or of a delivering stage). `read-only`: read and search inside the
+ * workspace, nothing else (a turn that picks an edge, decides a gate or judges).
  */
 type TurnAccess = "full" | "no-changes" | "read-only";
 
-/** The turn a permission request belongs to: its kind, and whether it is a review stage's. */
+/**
+ * The turn a permission request belongs to: its kind, and whether it is the turn of a review
+ * stage or of a delivering stage (both only write the stage's outputs).
+ */
 interface TurnOfRequest {
   kind: TurnKind;
   review?: boolean | undefined;
+  deliver?: boolean | undefined;
 }
 
 const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
@@ -50,11 +54,21 @@ const WHY = {
 } satisfies Record<Exclude<TurnKind, "stage">, string>;
 const REVIEW_WHY =
   "a review stage's turn does not change files: it reports findings and the implementer makes the changes";
+const DELIVER_WHY =
+  "a delivering stage's turn does not change files: it writes the pull request's description, and what is delivered is the commit the review saw";
 
-/** The access of a turn: read-only for edge, gate and judge turns, no changes for a review stage's turn. */
+/** Why a turn that may not change files may not: the sentence its agent is shown. */
+function noChangesWhy(turn: TurnOfRequest): string {
+  return turn.review === true ? REVIEW_WHY : DELIVER_WHY;
+}
+
+/**
+ * The access of a turn: read-only for edge, gate and judge turns, no changes for the turn of a
+ * review stage or of a delivering stage.
+ */
 export function turnAccess(turn: TurnOfRequest): TurnAccess {
   if (READ_ONLY_KINDS.has(turn.kind)) return "read-only";
-  return turn.review === true ? "no-changes" : "full";
+  return turn.review === true || turn.deliver === true ? "no-changes" : "full";
 }
 
 /** The deny these rules give a request, or undefined when the policy decides it. */
@@ -66,7 +80,7 @@ function turnDenial(
   const access = turnAccess(turn);
   if (access === "full") return undefined;
   if (access === "no-changes")
-    return CHANGE_KINDS.has(query.kind) ? REVIEW_WHY : undefined;
+    return CHANGE_KINDS.has(query.kind) ? noChangesWhy(turn) : undefined;
   if (turn.kind === "stage") return undefined;
   return READ_KINDS.has(query.kind) && inside() ? undefined : WHY[turn.kind];
 }

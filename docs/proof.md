@@ -271,6 +271,10 @@ value. It holds no time stamps; command output may hold whatever the commands pr
 
 ## Reading proofs from code
 
+The test plan of a pull request the runtime opens is built from the same events: one checkbox line
+per criterion of the approved plan, ticked only where the runtime proved it on the delivered
+commit ([`delivery.md`](delivery.md#the-description)).
+
 `proofSummary(events)` in [`src/proof/summary.ts`](../src/proof/summary.ts) is a pure function
 that returns the plan, each criterion with its status and latest evidence, the tamper flags, the
 commits and the "not proven" statements from a task's events. The event payloads are in

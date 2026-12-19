@@ -14,6 +14,7 @@ interface RunOptions {
   factory?: string;
   stage?: string;
   risk?: string;
+  ticket?: string;
   attach?: string[];
   detach?: boolean;
   json?: boolean;
@@ -25,11 +26,12 @@ function startOptions(request: string, opts: RunOptions): StartOptions {
   if (opts.factory !== undefined) start.factory = opts.factory;
   if (opts.stage !== undefined) start.entryStage = opts.stage;
   if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
+  if (opts.ticket !== undefined) start.ticket = opts.ticket;
   if (opts.detach) start.detach = true;
   return start;
 }
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--ticket K] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -50,6 +52,10 @@ export const runCommand: CliCommand = {
       .option(
         "--risk <tier>",
         "declare a risk tier for review stages: low, medium or high (it can raise the computed tier, never lower it)",
+      )
+      .option(
+        "--ticket <key>",
+        "the key of the ticket this task belongs to; the pull request's description links it through the factory's tracker (docs/delivery.md)",
       )
       .option(
         "--attach <file>",

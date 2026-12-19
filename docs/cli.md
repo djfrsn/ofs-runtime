@@ -174,7 +174,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--ticket K] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -186,6 +186,12 @@ asks for something this machine cannot enforce (for example hooks), or has a wor
 machine does not map. `--stage` is also refused (exit 2) when the stage delivers, or reaches a
 delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
+
+**`--ticket <key>`** records the ticket this task belongs to. The description of the pull request
+the runtime opens carries one line with it, as a link when the factory names its tracker
+(`x-ofs.tracker`) and as text when it does not ([`delivery.md`](delivery.md#the-description)). A
+key is letters, digits, `-`, `_` and `#`, at most 64 characters; anything else is a usage error
+(exit 2) before the task is created.
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
 given more than once ([`execution.md`](execution.md#documents-of-a-task)). The task page of the

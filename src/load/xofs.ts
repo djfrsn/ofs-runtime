@@ -21,7 +21,7 @@ import {
   refuseFinally,
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
-import { checkStageDeliver } from "./xofs-deliver.js";
+import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
 import { checkStageRun } from "./xofs-run.js";
 
 const KEY = "x-ofs";
@@ -189,7 +189,11 @@ function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const misplaced = refuseFinally(value, "the factory", file, at);
   return problems.length > 0
     ? [...problems, ...misplaced]
-    : [...misplaced, ...factoryTurn(value, file, at)];
+    : [
+        ...misplaced,
+        ...factoryTurn(value, file, at),
+        ...checkFactoryTracker(value, file, at),
+      ];
 }
 
 /** `x-ofs` on the `blueprint` object of factory.yaml: its shape, and the `finally` steps. */

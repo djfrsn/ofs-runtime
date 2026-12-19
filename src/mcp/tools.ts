@@ -103,6 +103,13 @@ export const schemas = {
       .describe(
         "Start at this stage of the blueprint instead of its start. Only when the user asks for it.",
       ),
+    ticket: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker.",
+      ),
     documents: z
       .array(
         z.object({
@@ -308,6 +315,7 @@ export async function startTaskTool(
     detach: true,
   };
   if (args.stage !== undefined) start.entryStage = args.stage;
+  if (args.ticket !== undefined) start.ticket = args.ticket;
   if (args.documents !== undefined && args.documents.length > 0) {
     const documents = args.documents.map((d) => ({
       name: d.name,

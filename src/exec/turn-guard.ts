@@ -34,16 +34,19 @@ export interface TurnGuardContext {
 export interface GuardedTurn {
   kind: TurnKind;
   review?: boolean | undefined;
+  deliver?: boolean | undefined;
   sessionKey: string;
   attempt: number;
   visit?: number | undefined;
 }
 
 /**
- * Whether a turn may not change the task's worktrees: an edge or gate turn, or a review stage's
- * turn (a judge's turn never comes through the executor).
+ * Whether a turn may not change the task's worktrees: an edge or gate turn, or the turn of a
+ * review stage or of a delivering stage (a judge's turn never comes through the executor).
  */
-function guardsTurn(turn: Pick<GuardedTurn, "kind" | "review">): boolean {
+function guardsTurn(
+  turn: Pick<GuardedTurn, "kind" | "review" | "deliver">,
+): boolean {
   return turnAccess(turn) !== "full";
 }
 
@@ -109,8 +112,12 @@ async function recoverInterrupted(g: TurnGuardContext): Promise<void> {
     if (value !== undefined) ctx[key] = value;
   }
   await undo(g, {
-    // Only a review stage's turn of kind `stage` is guarded, so its trees say it was one.
-    turn: { ...event.payload, review: event.payload.kind === "stage" },
+    // Of the turns of kind `stage`, only a review stage's and a delivering stage's are guarded,
+    // and `turn.started` says which this was.
+    turn: {
+      ...event.payload,
+      review: event.payload.kind === "stage" && event.payload.deliver !== true,
+    },
     before,
     changes,
     ctx,
@@ -140,6 +147,7 @@ async function undo(g: TurnGuardContext, u: Undo): Promise<void> {
     })),
   };
   if (u.turn.visit !== undefined) payload.visit = u.turn.visit;
+  if (u.turn.deliver === true) payload.deliver = true;
   g.store.append(
     g.workspace.taskId,
     [newEvent("turn.changes_undone", payload)],
@@ -155,9 +163,20 @@ const WHY = {
   stage: "a review stage's turn does not change files",
 } satisfies Record<TurnKind, string>;
 
+/** The same, for the turn of a delivering stage: it writes the description and nothing else. */
+const DELIVER_WHY = "a delivering stage's turn does not change files";
+
 /** The reason a review stage's result is rejected when its turn's changes were undone. */
 export function reviewUndoneReason(undone: string): string {
   return `The review was not accepted: ${undone}. Do not change files in a review: report what should change as findings.`;
+}
+
+/**
+ * The reason a delivering stage's result is rejected when its turn's changes were undone: what is
+ * delivered has to be what was reviewed, so the turn only writes the stage's outputs.
+ */
+export function deliverUndoneReason(undone: string): string {
+  return `The delivery was not accepted: ${undone}. A delivering stage's turn only writes the outputs of the pull request: the commit that is pushed is the one the review saw, so make no change here. If the change needs more work, say so and let the task go back to the stage that makes it.`;
 }
 
 /**
@@ -178,5 +197,6 @@ function undoneMessage(turn: GuardedTurn, changes: TreeChange[]): string {
   ]
     .filter((s) => s !== undefined)
     .join(" and ");
-  return `your turn changed ${what || "the worktree's index"}, but ${WHY[turn.kind]}; the runtime kept the changes in its log and put the worktree back as it was before your turn`;
+  const why = turn.deliver === true ? DELIVER_WHY : WHY[turn.kind];
+  return `your turn changed ${what || "the worktree's index"}, but ${why}; the runtime kept the changes in its log and put the worktree back as it was before your turn`;
 }
