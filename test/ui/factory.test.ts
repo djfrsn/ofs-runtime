@@ -31,7 +31,7 @@ import {
   json,
   makeFixture,
   serve,
-  STATIC_ROOT,
+  PAGE_ROOT,
   type Fixture,
   type Running,
   idOf,
@@ -524,7 +524,7 @@ describe("the permission policy of a machine that overrides it", () => {
       const server = await startUiServer({
         home: read,
         port: 0,
-        webRoot: STATIC_ROOT,
+        webRoot: PAGE_ROOT,
         now: () => FIXTURE_NOW,
         offsetMinutes: () => 0,
       });

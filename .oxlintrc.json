@@ -71,14 +71,6 @@
           25
         ]
       }
-    },
-    {
-      "files": [
-        "src/ui/web/**/*.ts"
-      ],
-      "env": {
-        "browser": true
-      }
     }
   ],
   "ignorePatterns": [

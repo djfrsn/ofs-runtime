@@ -2,7 +2,6 @@
   "$schema": "./node_modules/knip/schema.json",
   "entry": [
     "src/cli/main.ts",
-    "src/ui/web/main.ts",
     "src/ui/fixture/make-fixture-home.ts",
     "scripts/*.mjs",
     "test/**/*.test.ts",

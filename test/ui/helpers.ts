@@ -18,8 +18,11 @@ import type { Json, JsonObject } from "../../src/model/types.js";
 import { isJsonObject } from "../../src/ui/server/json.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-/** The page's static files straight from the source tree, so `npm test` needs no build. */
-export const STATIC_ROOT = join(ROOT, "src/ui/web/static");
+/**
+ * A stand-in for the built page (`index.html`, `app.css`, `favicon.svg`), so `npm test` needs no
+ * build: these tests are of the server, which serves whatever page folder it is given.
+ */
+export const PAGE_ROOT = join(ROOT, "test/ui/page");
 
 export interface Fixture {
   dir: string;
@@ -58,7 +61,7 @@ export async function serve(
   const server = await startUiServer({
     home,
     port: 0,
-    webRoot: STATIC_ROOT,
+    webRoot: PAGE_ROOT,
     now,
     offsetMinutes: () => 0,
     pollMs: options.pollMs ?? 100,

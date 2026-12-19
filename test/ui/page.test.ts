@@ -29,7 +29,7 @@ import {
   makeFixture,
   type Fixture,
   type Reply,
-  STATIC_ROOT,
+  PAGE_ROOT,
 } from "./helpers.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -145,11 +145,11 @@ describe("the page", () => {
   });
 
   it("serves the old page when asked (ofs ui --legacy-page)", async () => {
-    await withServer({ webRoot: STATIC_ROOT }, async (port) => {
+    await withServer({ webRoot: PAGE_ROOT }, async (port) => {
       const page = await http(port, "/");
       expect(page.status).toBe(200);
       expect(page.body).toBe(
-        readFileSync(join(STATIC_ROOT, "index.html"), "utf8"),
+        readFileSync(join(PAGE_ROOT, "index.html"), "utf8"),
       );
       expect(page.body).not.toBe(NEW_INDEX);
       expect((await http(port, "/app.css")).status).toBe(200);
