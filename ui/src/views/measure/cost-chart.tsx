@@ -1,86 +1,35 @@
 /**
- * Cost against pass rate, one point per configuration, drawn by the page's own code as SVG (no
- * library), laid out by `chart-layout.ts`. A configuration whose cost nobody reported is not a
- * point at zero: it stands under the chart with the reason. The same values stand in a table
- * beside it, so the drawing is never the only way to read them. The chart is greyscale: each
- * point carries its own name, so no colour has to tell two apart.
+ * Cost against pass rate, one point per configuration, drawn by the kit's point chart. A
+ * configuration whose cost nobody reported is not a point at zero: the server leaves it out, and
+ * it stands under the chart with the reason. The same values stand in a table beside it, so the
+ * drawing is never the only way to read them. Each point carries its own name, so no colour has
+ * to tell two apart.
  */
 import type { BenchRunView } from "../../../../src/ui/web/api-types.ts";
+import type { PointAxes } from "../../kit/chart-layout.ts";
+import { PointChart } from "../../kit/charts.tsx";
 import { type Column, Table } from "../../kit/table.tsx";
-import { type ChartLayout, chartLayout } from "./chart-layout.ts";
 import { benchCost, benchUsd, pctText } from "../../format.ts";
 
-/** Radius of a point, in the same units as the viewBox. */
-const POINT_R = 5;
-const TEXT = "fill-muted font-sans text-xs";
-
-function Axes(props: { readonly layout: ChartLayout }) {
-  const { plot, xTicks, yTicks, height } = props.layout;
-  const bottom = plot.y + plot.height;
-  return (
-    <g data-slot="chart-axes">
-      {yTicks.map((tick) => (
-        <g key={tick.label}>
-          <line
-            x1={plot.x}
-            x2={plot.x + plot.width}
-            y1={tick.at}
-            y2={tick.at}
-            className="stroke-line"
-          />
-          <text
-            x={plot.x - 8}
-            y={tick.at + 4}
-            textAnchor="end"
-            className={TEXT}
-          >
-            {tick.label}
-          </text>
-        </g>
-      ))}
-      {xTicks.map((tick) => (
-        <text
-          key={tick.label}
-          x={tick.at}
-          y={bottom + 16}
-          textAnchor="middle"
-          className={TEXT}
-        >
-          {tick.label}
-        </text>
-      ))}
-      <line
-        x1={plot.x}
-        x2={plot.x}
-        y1={plot.y}
-        y2={bottom}
-        className="stroke-line-strong"
-      />
-      <line
-        x1={plot.x}
-        x2={plot.x + plot.width}
-        y1={bottom}
-        y2={bottom}
-        className="stroke-line-strong"
-      />
-      <text
-        x={plot.x + plot.width / 2}
-        y={height - 6}
-        textAnchor="middle"
-        className={TEXT}
-      >
-        Cost of the trials that reported one (USD)
-      </text>
-      <text x={plot.x - 8} y={plot.y - 6} textAnchor="start" className={TEXT}>
-        Code pass rate
-      </text>
-    </g>
-  );
+/** A cost on the axis: enough decimals to tell two ticks apart. */
+function costTick(value: number, max: number): string {
+  const digits = max < 0.1 ? 4 : max < 10 ? 2 : 0;
+  return `$${value.toFixed(digits)}`;
 }
+
+/**
+ * The axes: cost from 0 to a round number at or above the highest cost, and the pass rate always
+ * the whole of 0 to 100%, because a share has a known range and a stretched one invites a reader
+ * to see a difference that is not there.
+ */
+export const COST_AXES: PointAxes = {
+  xTick: costTick,
+  yTick: (value) => pctText(value),
+  yMax: 1,
+};
 
 function Drawing(props: { readonly run: BenchRunView }) {
   const points = props.run.chart.points;
-  const layout = chartLayout(points);
   const summary = points
     .map(
       (p) =>
@@ -88,44 +37,19 @@ function Drawing(props: { readonly run: BenchRunView }) {
     )
     .join("; ");
   return (
-    <svg
-      data-slot="chart"
-      viewBox={`0 0 ${layout.width} ${layout.height}`}
-      width={layout.width}
-      height={layout.height}
-      role="img"
-      aria-label={`Cost against pass rate, one point per configuration. ${summary}`}
-      focusable="false"
-      className="block h-auto max-w-full rounded-table frame border-line bg-surface"
-    >
-      <Axes layout={layout} />
-      <g data-slot="chart-points">
-        {layout.points.map((point) => (
-          <g key={point.configuration}>
-            <circle
-              data-slot="chart-point"
-              data-point={point.configuration}
-              cx={point.x}
-              cy={point.y}
-              r={POINT_R}
-              strokeWidth={1.5}
-              className="fill-ink stroke-surface"
-            />
-            <text
-              x={point.x + POINT_R + 4}
-              y={point.y + 4}
-              textAnchor="start"
-              paintOrder="stroke"
-              strokeWidth={3}
-              strokeLinejoin="round"
-              className="fill-ink-2 stroke-surface font-sans text-xs"
-            >
-              {point.configuration}
-            </text>
-          </g>
-        ))}
-      </g>
-    </svg>
+    <PointChart
+      title="Cost against pass rate, one point per configuration"
+      tableNote={summary}
+      data={points.map((p) => ({
+        key: p.configuration,
+        label: p.configuration,
+        x: p.costUsd,
+        y: p.passRate,
+      }))}
+      axes={COST_AXES}
+      xName="Cost of the trials that reported one (USD)"
+      yName="Code pass rate"
+    />
   );
 }
 
@@ -162,7 +86,7 @@ export function CostChart(props: { readonly run: BenchRunView }) {
   return (
     <div
       data-slot="chart-box"
-      className="grid items-start gap-md lg:grid-cols-[minmax(0,max-content)_minmax(0,1fr)]"
+      className="grid items-start gap-md lg:grid-cols-2"
     >
       <div className="min-w-0">
         {run.chart.points.length > 0 ? (
