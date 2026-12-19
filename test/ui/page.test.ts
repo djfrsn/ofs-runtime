@@ -1,6 +1,6 @@
 /**
- * The page the control room serves: the new page at `/` from its build folder, the old page when
- * asked, the asset names it accepts, a person's own theme at `/theme.css` (read on every request,
+ * The page the control room serves: the page at `/` from its build folder, the asset names it
+ * accepts, a person's own theme at `/theme.css` (read on every request,
  * refused when too large or not a file), `/api/themes`, and that no request reads any other path.
  */
 import {
@@ -29,7 +29,6 @@ import {
   makeFixture,
   type Fixture,
   type Reply,
-  PAGE_ROOT,
 } from "./helpers.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -144,21 +143,8 @@ describe("the page", () => {
     });
   });
 
-  it("serves the old page when asked (ofs ui --legacy-page)", async () => {
-    await withServer({ webRoot: PAGE_ROOT }, async (port) => {
-      const page = await http(port, "/");
-      expect(page.status).toBe(200);
-      expect(page.body).toBe(
-        readFileSync(join(PAGE_ROOT, "index.html"), "utf8"),
-      );
-      expect(page.body).not.toBe(NEW_INDEX);
-      expect((await http(port, "/app.css")).status).toBe(200);
-    });
-  });
-
-  it("finds the new page in dist/ui/app and the old one in dist/ui/web, next to the server", () => {
-    expect(pageRoot(false)).toBe(join(ROOT, "src/ui/app"));
-    expect(pageRoot(true)).toBe(join(ROOT, "src/ui/web"));
+  it("finds the page in dist/ui/app, next to the server", () => {
+    expect(pageRoot()).toBe(join(ROOT, "src/ui/app"));
   });
 });
 
