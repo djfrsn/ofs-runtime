@@ -21,24 +21,17 @@ import {
   stageSettings,
   type CheckSpec,
   type Defaults,
+  type StageSettings,
 } from "../../exec/config.js";
 import { checkCapabilities } from "../../harness/capabilities.js";
 import { resolveAdapters } from "../../harness/adapters.js";
-import {
-  applyPolicyOverride,
-  defaultPermissionPolicy,
-  type PermissionPolicy,
-  type PermissionRule,
-} from "../../harness/permissions.js";
 import { validateFactory } from "../../load/index.js";
 import { sortDiagnostics } from "../../load/diagnostics.js";
 import type {
   Diagnostic,
   EffectiveFactory,
+  EffectiveHarness,
   EffectiveWorker,
-  Json,
-  JsonObject,
-  RepoRef,
   Scope,
   Stage,
 } from "../../model/types.js";
@@ -48,7 +41,7 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../../registry/config.js";
-import { checkoutFor, repoLabel } from "../../registry/remote.js";
+import { repoLabel } from "../../registry/remote.js";
 import { applyRoles, workerRole } from "../../review/roles.js";
 import {
   reviewerCandidates,
@@ -61,8 +54,6 @@ import type {
   MapCheckView,
   MapEdgeView,
   MapGateView,
-  MapPermissionRuleView,
-  MapPermissionsView,
   MapReadinessView,
   MapReviewerCandidateView,
   MapReviewerPlanView,
@@ -71,6 +62,8 @@ import type {
   MapWorkerView,
 } from "../web/api-types.js";
 import type { UiContext } from "./context.js";
+import { noPermissions, permissionsView } from "./map-permissions.js";
+import { readinessOf, renamed } from "./map-readiness.js";
 
 /** The factory folder is gone: nothing can be loaded from it. */
 function missingRoot(entry: RegisteredFactory): DiagnosticView {
@@ -164,6 +157,39 @@ function reviewerPlan(
   return plan;
 }
 
+/** The parts of a stage its declaration may leave out, in the order the view lists them. */
+function addDeclared(
+  view: MapStageView,
+  stage: Stage,
+  settings: StageSettings,
+  harness: EffectiveHarness | undefined,
+): void {
+  if (harness?.reasoningLevel !== undefined)
+    view.reasoningLevel = harness.reasoningLevel;
+  if (stage.displayName !== undefined) view.displayName = stage.displayName;
+  if (stage.description !== undefined) view.description = stage.description;
+  if (stage.inputs !== undefined) view.inputs = stage.inputs;
+  if (stage.outputs !== undefined) view.outputs = stage.outputs;
+  if (settings.outputSchema !== undefined)
+    view.outputSchema = settings.outputSchema;
+}
+
+/** A review stage's limits and the reviewers the policy would pick for its worker. */
+function addReview(
+  view: MapStageView,
+  settings: NonNullable<StageSettings["review"]>,
+  worker: EffectiveWorker | undefined,
+  config: MachineConfig,
+): void {
+  const review: NonNullable<MapStageView["review"]> = {
+    maxDiffBytes: settings.maxDiffBytes,
+  };
+  if (settings.author !== undefined) review.author = settings.author;
+  view.review = review;
+  const plan = reviewerPlan(worker, config);
+  if (plan) view.reviewers = plan;
+}
+
 function stageView(
   stage: Stage,
   scope: Scope,
@@ -190,24 +216,9 @@ function stageView(
     to: edgeViews(stage.to),
     prompt: stage.kind === "leaf" ? stage.prompt : "",
   };
-  if (harness?.reasoningLevel !== undefined)
-    view.reasoningLevel = harness.reasoningLevel;
-  if (stage.displayName !== undefined) view.displayName = stage.displayName;
-  if (stage.description !== undefined) view.description = stage.description;
-  if (stage.inputs !== undefined) view.inputs = stage.inputs;
-  if (stage.outputs !== undefined) view.outputs = stage.outputs;
-  if (settings.outputSchema !== undefined)
-    view.outputSchema = settings.outputSchema;
-  if (settings.review) {
-    const review: NonNullable<MapStageView["review"]> = {
-      maxDiffBytes: settings.review.maxDiffBytes,
-    };
-    if (settings.review.author !== undefined)
-      review.author = settings.review.author;
-    view.review = review;
-    const plan = reviewerPlan(factory.workers[stage.worker], config);
-    if (plan) view.reviewers = plan;
-  }
+  addDeclared(view, stage, settings, harness);
+  if (settings.review)
+    addReview(view, settings.review, factory.workers[stage.worker], config);
   const plan = proofPlanSettings(stage);
   if (plan) view.proofPlan = { gate: plan.gate, approve: plan.approve };
   if (collectsEvidence(stage)) view.collectsEvidence = true;
@@ -216,7 +227,7 @@ function stageView(
 }
 
 /** The blueprint as scopes and stages, in declaration order, root scope first. */
-export function blueprintView(
+function blueprintView(
   factory: EffectiveFactory,
   config: MachineConfig,
 ): MapBlueprintView | undefined {
@@ -289,117 +300,34 @@ function workerViews(
   });
 }
 
-/** The empty policy shown for a factory whose files could not be read at all. */
-function noPermissions(): MapPermissionsView {
-  return {
-    default: "deny",
-    rules: [],
-    machineReplaced: false,
-    factoryReplaced: false,
-  };
+/** The blueprint, and what made a setting in it unreadable. */
+interface BlueprintRead {
+  blueprint: MapBlueprintView | undefined;
+  settingDiagnostics: Diagnostic[];
 }
 
-function ruleView(
-  rule: PermissionRule,
-  from: MapPermissionRuleView["from"],
-): MapPermissionRuleView {
-  const view: MapPermissionRuleView = { action: rule.action, from };
-  if (rule.kinds !== undefined) view.kinds = [...rule.kinds];
-  if (rule.location !== undefined) view.location = rule.location;
-  if (rule.commands !== undefined) view.commands = [...rule.commands];
-  if (rule.tools !== undefined) view.tools = [...rule.tools];
-  if (rule.paths !== undefined) view.paths = [...rule.paths];
-  if (rule.reason !== undefined) view.reason = rule.reason;
-  return view;
-}
-
-/** The factory's `x-ofs.permissions`, or undefined. */
-function factoryPermissionOverride(ext: JsonObject): Json | undefined {
-  const xofs = ext["x-ofs"];
-  return typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
-    ? xofs.permissions
-    : undefined;
-}
-
-/**
- * The policy an agent of this factory runs under, built exactly as a run builds it: the runtime's
- * own policy, then the machine config's override, then the factory's `x-ofs.permissions`. Each
- * rule is tagged with the layer it came from; `applyPolicyOverride` keeps the rule objects of the
- * layer below, so identity says where each one is from.
- */
-function permissionsView(
-  factory: EffectiveFactory,
+/** The blueprint, or why a setting in it cannot be read (also counted against running it). */
+function readBlueprint(
+  mapped: EffectiveFactory,
   config: MachineConfig,
-): { permissions: MapPermissionsView; diagnostics: Diagnostic[] } {
-  const base = defaultPermissionPolicy();
-  const machine = applyPolicyOverride(
-    base,
-    config.permissions,
-    "config.yaml permissions",
-  );
-  const result = applyPolicyOverride(
-    machine.policy,
-    factoryPermissionOverride(factory.ext),
-    "x-ofs.permissions",
-  );
-  const policy: PermissionPolicy = result.policy;
-  const fromBase = new Set<PermissionRule>(base.rules);
-  const fromMachine = new Set<PermissionRule>(machine.policy.rules);
-  const permissions: MapPermissionsView = {
-    default: policy.default,
-    rules: policy.rules.map((rule) =>
-      ruleView(
-        rule,
-        fromBase.has(rule)
-          ? "runtime"
-          : fromMachine.has(rule)
-            ? "machine"
-            : "factory",
-      ),
-    ),
-    machineReplaced:
-      base.rules.length > 0 &&
-      !machine.policy.rules.some((rule) => fromBase.has(rule)),
-    factoryReplaced:
-      machine.policy.rules.length > 0 &&
-      !policy.rules.some((rule) => fromMachine.has(rule)),
-  };
-  return {
-    permissions,
-    diagnostics: [...machine.diagnostics, ...result.diagnostics],
-  };
-}
-
-/**
- * Every repository the factory declares that a task could not get a worktree of: one with no
- * checkout on this machine, and one whose checkout folder is gone. A run refuses on both
- * (`GitWorktreeWorkspaces.create`), so the map must not call either of them ready.
- */
-function missingCheckouts(
-  repositories: readonly RepoRef[],
-  config: MachineConfig,
-): MapReadinessView["missingCheckouts"] {
-  const out: MapReadinessView["missingCheckouts"] = [];
-  for (const repo of repositories) {
-    // A deferred repository is cloned when a task needs it, so it needs no checkout up front.
-    if (repo.deferred) continue;
-    const label = repoLabel(repo);
-    const checkout = checkoutFor(config.checkouts, repo);
-    // Only whether there is a usable checkout is shown: the directory is this machine's business.
-    if (checkout === undefined)
-      out.push({
-        repository: label,
-        reason: "unmapped",
-        command: `ofs checkout ${label} <directory>`,
-      });
-    else if (!existsSync(checkout))
-      out.push({
-        repository: label,
-        reason: "gone",
-        command: `ofs checkout ${label} <directory>`,
-      });
+  readiness: MapReadinessView,
+): BlueprintRead {
+  let blueprint: MapBlueprintView | undefined;
+  const settingDiagnostics: Diagnostic[] = [];
+  try {
+    blueprint = blueprintView(mapped, config);
+  } catch (error) {
+    // A setting the schema allows but the executor's reader refuses: say so instead of a blank page.
+    if (!(error instanceof ConfigError)) throw error;
+    settingDiagnostics.push({
+      code: "x-ofs/unreadable-setting",
+      severity: "error",
+      message: error.message,
+      file: "factory.yaml",
+    });
+    readiness.other.push(error.message);
   }
-  return out;
+  return { blueprint, settingDiagnostics };
 }
 
 /**
@@ -468,72 +396,15 @@ export async function factoryMap(
     ...policy.diagnostics,
   ];
 
-  const readiness: MapReadinessView = {
-    canRun: false,
-    unmappedRoles: [],
-    missingAdapters: [],
-    missingCheckouts: missingCheckouts(mapped.repositories, config),
-    other: [],
-  };
-  const byRole = new Map<string, string[]>();
-  const byAdapter = new Map<string, string[]>();
-  for (const worker of Object.values(mapped.workers)) {
-    const declared = workerRole(worker);
-    if (declared !== undefined && !(config.roles ?? {})[declared])
-      byRole.set(declared, [...(byRole.get(declared) ?? []), worker.id]);
-    if (!adapters[worker.harness.type])
-      byAdapter.set(worker.harness.type, [
-        ...(byAdapter.get(worker.harness.type) ?? []),
-        worker.id,
-      ]);
-  }
-  readiness.unmappedRoles = [...byRole].map(([role, workers]) => ({
-    role,
-    workers,
-  }));
-  readiness.missingAdapters = [...byAdapter].map(([adapter, workers]) => ({
-    adapter,
-    workers,
-  }));
-  readiness.other = machineDiagnostics
-    .filter(
-      (d) =>
-        d.severity === "error" &&
-        d.code !== "roles/unmapped" &&
-        d.code !== "harness/unknown-type",
-    )
-    .map((d) => d.message);
-
-  // factory.yaml was renamed after the factory was registered: a run refuses until it is
-  // registered again, so the map says so too.
-  const renameDiagnostics: Diagnostic[] = [];
-  if (mapped.name !== entry.name) {
-    readiness.renamed = { registeredAs: entry.name, nowNamed: mapped.name };
-    renameDiagnostics.push({
-      code: "factory/renamed",
-      severity: "error",
-      message: `factory.yaml now names the factory \`${mapped.name}\`, but it is registered as \`${entry.name}\`; register it again`,
-      file: "factory.yaml",
-      pointer: "/name",
-    });
-  }
+  const readiness = readinessOf(mapped, config, adapters, machineDiagnostics);
+  const renameDiagnostics = renamed(mapped, entry, readiness);
 
   const mappedRoles = new Set(Object.keys(config.roles ?? {}));
-  let blueprint: MapBlueprintView | undefined;
-  const settingDiagnostics: Diagnostic[] = [];
-  try {
-    blueprint = blueprintView(mapped, config);
-  } catch (error) {
-    // A setting the schema allows but the executor's reader refuses: say so instead of a blank page.
-    if (!(error instanceof ConfigError)) throw error;
-    settingDiagnostics.push({
-      code: "x-ofs/unreadable-setting",
-      severity: "error",
-      message: error.message,
-      file: "factory.yaml",
-    });
-    readiness.other.push(error.message);
-  }
+  const { blueprint, settingDiagnostics } = readBlueprint(
+    mapped,
+    config,
+    readiness,
+  );
   // Last, so that everything a run would refuse on is counted: the roles, the adapters, the
   // checkouts, the policy, the rename, and a setting the executor's readers cannot read.
   readiness.canRun =
@@ -549,15 +420,13 @@ export async function factoryMap(
     ...renameDiagnostics,
     ...settingDiagnostics,
   ]).map(diagnosticView);
+  const factoryView: FactoryMapResponse["factory"] = { ...base.factory };
+  if (mapped.description !== undefined)
+    factoryView.description = mapped.description;
+  factoryView.repositories = mapped.repositories.map(repoLabel);
   const response: FactoryMapResponse = {
     ...base,
-    factory: {
-      ...base.factory,
-      ...(mapped.description !== undefined
-        ? { description: mapped.description }
-        : {}),
-      repositories: mapped.repositories.map(repoLabel),
-    },
+    factory: factoryView,
     workers: workerViews(mapped, blueprint, mappedRoles),
     components: mapped.components.map((c) => ({
       kind: c.kind,

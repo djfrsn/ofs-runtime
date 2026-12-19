@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { factoryPaths, taskWorkspaceSpellings } from "../../src/exec/home.js";
 import { rootRunId } from "../../src/exec/ids.js";
+import { newEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import type { NumbersResponse } from "../../src/ui/web/api-types.js";
 import {
@@ -18,6 +19,8 @@ import {
   serve,
   type Fixture,
   type Running,
+  idOf,
+  itemAt,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -35,32 +38,34 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
+/** A `permission.decided` event that refused a read of `title`. */
+const deniedRead = (title: string) =>
+  newEvent("permission.decided", {
+    tool: `Read ${title}`,
+    toolKind: "read",
+    decision: "denied",
+  });
+
 describe("permission denials of a tool call", () => {
   it("are grouped by the task’s own workspace folder, however the path is spelled", async () => {
     const entry = ui.home.factories().find((e) => e.name === "storefront");
     if (!entry) throw new Error("the fixture has no storefront factory");
-    const taskId = (fixture.manifest.tasks as Record<string, string>)
-      .completed as string;
+    const taskId = idOf(fixture.manifest.tasks, "completed");
     const paths = factoryPaths(
       { name: entry.name, root: entry.path },
       fixture.env,
     );
     const roots = taskWorkspaceSpellings(paths, taskId);
-    const inside = `${roots[roots.length - 1] as string}/src/a.ts`;
+    const inside = `${itemAt(roots, roots.length - 1)}/src/a.ts`;
     // The same shape, in a home that is not this one: only a reader that knows the real root can
     // tell that this is outside the task's workspace.
     const planted = `/planted/factories/f-9/workspaces/${taskId}/secret.txt`;
-    const denied = (title: string) => ({
-      type: "permission.decided",
-      payload: { tool: `Read ${title}`, toolKind: "read", decision: "denied" },
-    });
-
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },
     );
     try {
-      writer.append(taskId, [denied(inside), denied(planted)] as never[], {
+      writer.append(taskId, [deniedRead(inside), deniedRead(planted)], {
         runId: rootRunId(taskId),
       });
     } finally {

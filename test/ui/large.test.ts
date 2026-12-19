@@ -62,7 +62,9 @@ describe("response times", () => {
 
   it("a factory with 500 tasks and a task with 5,000 events stay fast", async () => {
     const port = uiLarge.server.port;
-    const big = large.manifest.large?.bigTask as string;
+    if (large.manifest.large === undefined)
+      throw new Error("the fixture was made without its large case");
+    const big = large.manifest.large.bigTask;
     expect(large.manifest.large?.bigTaskEvents).toBeGreaterThanOrEqual(5000);
 
     const overview = await timed(() =>
@@ -97,7 +99,7 @@ describe("response times", () => {
         );
         n += page.events.length;
         if (page.done) return n;
-        after = page.next as number;
+        after = page.next;
       }
     });
     expect(all.value).toBe(header.value.task.eventCount);

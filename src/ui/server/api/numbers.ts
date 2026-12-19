@@ -81,9 +81,8 @@ function finishedSpan(
   };
 }
 
-export function numbers(ctx: UiContext, url: URL): NumbersResponse {
-  const kind = rangeParam(url);
-  const split = splitParam(url);
+/** The factory the numbers are scoped to, or null for every factory; 404 when it is not registered. */
+function factoryParam(ctx: UiContext, url: URL): string | null {
   // An empty `factory` means every factory, as an empty `range` means the default range.
   const factoryId =
     url.searchParams.get("factory") === ""
@@ -95,6 +94,28 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
     !ctx.home.registered().some((e) => e.id === factoryId)
   )
     throw new HttpError(404, "no such factory");
+  return factoryId;
+}
+
+function rangeViewOf(
+  kind: RangeKind,
+  range: { from: number; to: number },
+): NumbersResponse["range"] {
+  const rangeView: NumbersResponse["range"] = {
+    kind,
+    label: RANGE_LABEL[kind],
+    from: new Date(range.from).toISOString(),
+    to: new Date(range.to - 1).toISOString(),
+  };
+  // `all` starts at the epoch, which is no date a reader should be shown.
+  if (kind === "all") rangeView.allTime = true;
+  return rangeView;
+}
+
+function numbers(ctx: UiContext, url: URL): NumbersResponse {
+  const kind = rangeParam(url);
+  const split = splitParam(url);
+  const factoryId = factoryParam(ctx, url);
   const now = ctx.now();
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
@@ -107,14 +128,7 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
 
   const response: NumbersResponse = {
     now: ctx.nowIso(),
-    range: {
-      kind,
-      label: RANGE_LABEL[kind],
-      from: new Date(range.from).toISOString(),
-      to: new Date(range.to - 1).toISOString(),
-      // `all` starts at the epoch, which is no date a reader should be shown.
-      ...(kind === "all" ? { allTime: true } : {}),
-    },
+    range: rangeViewOf(kind, range),
     split,
     // Every **registered** factory, readable or not, so the scope control offers all of them.
     factories: ctx.home.registered().map((e) => ({ id: e.id, name: e.name })),

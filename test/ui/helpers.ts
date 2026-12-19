@@ -14,8 +14,10 @@ import {
 } from "../../src/ui/fixture/make-fixture-home.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
+import type { Json, JsonObject } from "../../src/model/types.js";
+import { isJsonObject } from "../../src/ui/server/json.js";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The page's static files straight from the source tree, so `npm test` needs no build. */
 export const STATIC_ROOT = join(ROOT, "src/ui/web/static");
 
@@ -118,6 +120,28 @@ export function http(
     req.on("error", reject);
     req.end();
   });
+}
+
+/** The id the fixture recorded under `role`; a test that names a role the fixture lacks fails here. */
+export function idOf(ids: Record<string, string>, role: string): string {
+  const id = ids[role];
+  if (id === undefined) throw new Error(`the fixture has no ${role}`);
+  return id;
+}
+
+/** The item at `index` of a list the test knows is long enough: it fails here when it is not. */
+export function itemAt<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined)
+    throw new Error(`no item at ${index} of ${list.length}`);
+  return item;
+}
+
+/** `value` when it is a JSON object; a test whose file holds something else fails here. */
+export function objectOf(value: Json | undefined, what: string): JsonObject {
+  if (value === undefined || !isJsonObject(value))
+    throw new Error(`${what} is not an object`);
+  return value;
 }
 
 export async function json<T>(port: number, path: string): Promise<T> {

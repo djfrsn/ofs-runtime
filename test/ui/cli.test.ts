@@ -70,7 +70,10 @@ describe("ofs ui", () => {
   it("exits 2 naming --port when the port is taken", async () => {
     const blocker = createServer();
     await new Promise<void>((r) => blocker.listen(0, "127.0.0.1", r));
-    const port = (blocker.address() as { port: number }).port;
+    const address = blocker.address();
+    // Listening on 127.0.0.1, the address is a TCP one, never the path of a pipe.
+    if (!(address instanceof Object)) throw new Error("not listening");
+    const port = address.port;
     try {
       const result = await ui(["--port", String(port)], scratchEnv());
       expect(result.code).toBe(2);

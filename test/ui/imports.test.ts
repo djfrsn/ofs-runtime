@@ -28,12 +28,17 @@ function reach(entries: string[], options: { types?: boolean } = {}): string[] {
       ),
       ...text.matchAll(/^\s*import\s+['"](\.[^'"]+)['"]/gm),
       ...text.matchAll(/\bimport\(\s*['"](\.[^'"]+)['"]\s*\)/g),
-    ].map((m) => m[1] as string);
+    ].map((m) => {
+      const spec = m[1];
+      // Every pattern above captures the specifier, so a match without one is a broken pattern.
+      if (spec === undefined) throw new Error(`no specifier in ${m[0]}`);
+      return spec;
+    });
     for (const spec of specs)
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };
   for (const entry of entries) visit(entry);
-  return [...seen].map((f) => f.slice(SRC.length + 1)).sort();
+  return [...seen].map((f) => f.slice(SRC.length + 1)).toSorted();
 }
 
 function files(dir: string, ext: RegExp): string[] {

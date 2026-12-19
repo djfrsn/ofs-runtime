@@ -11,6 +11,7 @@ import { rootRunId } from "../../src/exec/ids.js";
 import { Store } from "../../src/exec/store.js";
 import { COST_NOT_REPORTED } from "../../src/numbers/index.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
+import type { Json } from "../../src/model/types.js";
 import type { MeasureResponse } from "../../src/ui/web/api-types.js";
 import {
   http,
@@ -19,6 +20,9 @@ import {
   serve,
   type Fixture,
   type Running,
+  idOf,
+  itemAt,
+  objectOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -40,6 +44,31 @@ const measure = (query = ""): Promise<MeasureResponse> =>
   json<MeasureResponse>(port, `/api/measure${query}`);
 const scorerOf = (m: MeasureResponse, slug: string) =>
   m.scorers.find((s) => s.slug === slug);
+
+/** What the judge of a hand-written trial said. */
+interface HandWrittenJudge {
+  validated: boolean;
+  label?: string;
+  passed?: boolean;
+  notRun?: string;
+  usage?: { costUsd: number };
+}
+
+/** A passing trial of configuration "one" on task "only", as a benchmark report records it. */
+const handWrittenTrial = (trialNo: number, judge: HandWrittenJudge) => ({
+  configuration: "one",
+  task: "only",
+  trial: trialNo,
+  outcome: "pass",
+  ran: true,
+  checks: [],
+  judge,
+  turns: 1,
+  usage: {},
+  repos: [],
+  gateAnswers: [],
+  errors: [],
+});
 
 describe("GET /api/measure: the scorers", () => {
   it("gives one row per scorer of each factory, with its state, its pass rate and its verdicts", async () => {
@@ -64,8 +93,11 @@ describe("GET /api/measure: the scorers", () => {
     expect(quality?.last[0]?.target).toBe("worker implementer");
     expect(quality?.last[0]?.label).toBe("solid");
     expect(quality?.last[0]?.reason).toMatch(/correct/);
-    expect(quality?.last.map((v) => v.taskId).sort()).toEqual(
-      [fixture.manifest.tasks.proof, fixture.manifest.tasks.proofSecond].sort(),
+    expect(quality?.last.map((v) => v.taskId).toSorted()).toEqual(
+      [
+        fixture.manifest.tasks["proof"],
+        fixture.manifest.tasks["proofSecond"],
+      ].toSorted(),
     );
     // Newest first.
     expect((quality?.last[0]?.at ?? "") >= (quality?.last[1]?.at ?? "")).toBe(
@@ -104,10 +136,8 @@ describe("GET /api/measure: the scorers", () => {
       "docs-quality",
       "agreement.json",
     );
-    const real = JSON.parse(readFileSync(file, "utf8")) as Record<
-      string,
-      unknown
-    >;
+    const parsed: Json = JSON.parse(readFileSync(file, "utf8"));
+    const real = objectOf(parsed, file);
     try {
       // The same rubric, but no pair behind it — and a file that claims to be validated anyway.
       writeFileSync(
@@ -147,7 +177,7 @@ describe("GET /api/measure: the scorers", () => {
     // agreement record can no longer be tied to the scorer's latest score, so it validates nothing.
     const entry = ui.home.factories().find((f) => f.name === "docs-site");
     if (!entry) throw new Error("docs-site");
-    const taskId = fixture.manifest.tasks.proof as string;
+    const taskId = idOf(fixture.manifest.tasks, "proof");
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },
@@ -294,7 +324,7 @@ describe("GET /api/measure: the benchmark runs", () => {
 
   it("shows the run asked for, reports one it does not know, and refuses an id that is not one", async () => {
     const m = await measure();
-    const runId = m.runs[0]?.runId as string;
+    const runId = itemAt(m.runs, 0).runId;
     const asked = await measure(`?run=${runId}`);
     expect(asked.run?.runId).toBe(runId);
     expect(asked.runProblem).toBeUndefined();
@@ -307,25 +337,13 @@ describe("GET /api/measure: the benchmark runs", () => {
     expect((await http(port, "/api/measure?run=../../etc")).status).toBe(400);
     expect((await http(port, "/api/measure?run=")).status).toBe(200);
   });
+});
 
+describe("GET /api/measure: the benchmark runs", () => {
   it("counts a judge verdict by its label, and its cost over the turns that reported one", async () => {
     // A run of its own, written by hand: one trial whose judge gave a label and whose adapter
     // reported nothing, and one whose judge gave no label but whose turn cost money. The verdict
     // count follows the labels; the cost follows the turns that reported one.
-    const trial = (trialNo: number, judge: Record<string, unknown>) => ({
-      configuration: "one",
-      task: "only",
-      trial: trialNo,
-      outcome: "pass",
-      ran: true,
-      checks: [],
-      judge,
-      turns: 1,
-      usage: {},
-      repos: [],
-      gateAnswers: [],
-      errors: [],
-    });
     const report = {
       schemaVersion: 1,
       runId: "b-judgecount",
@@ -344,8 +362,8 @@ describe("GET /api/measure: the benchmark runs", () => {
         { slug: "only", title: "The only task", selected: true, checks: 1 },
       ],
       trials: [
-        trial(1, { validated: false, label: "pass", passed: true }),
-        trial(2, {
+        handWrittenTrial(1, { validated: false, label: "pass", passed: true }),
+        handWrittenTrial(2, {
           validated: false,
           notRun: "the judge gave no valid label",
           usage: { costUsd: 0.0009 },
@@ -400,7 +418,7 @@ describe("GET /api/measure: the benchmark runs", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       const r = await http(port, "/api/measure", { method });
       expect(r.status, method).toBe(405);
-      expect(r.headers.allow).toBe("GET");
+      expect(r.headers["allow"]).toBe("GET");
     }
     for (const host of [
       "evil.example",

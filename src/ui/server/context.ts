@@ -14,13 +14,17 @@ export class UiContext {
   private readonly numberIndexes = new Map<string, NumbersIndex>();
   private readonly scoreIndexes = new Map<string, ScoresIndex>();
 
-  constructor(
-    readonly home: ReadHome,
-    /** Clock in ms (ages, "today"). */
-    readonly now: () => number,
-    /** Minutes east of UTC that "today" is computed in (default: this machine's zone at `now`). */
-    readonly offsetMinutes: () => number,
-  ) {}
+  readonly home: ReadHome;
+  /** Clock in ms (ages, "today"). */
+  readonly now: () => number;
+  /** Minutes east of UTC that "today" is computed in (default: this machine's zone at `now`). */
+  readonly offsetMinutes: () => number;
+
+  constructor(home: ReadHome, now: () => number, offsetMinutes: () => number) {
+    this.home = home;
+    this.now = now;
+    this.offsetMinutes = offsetMinutes;
+  }
 
   /** The numbers index of a factory whose store is readable, refreshed to the end of its log. */
   index(entry: RegisteredFactory): FactoryIndex {

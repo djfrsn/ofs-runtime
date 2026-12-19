@@ -15,6 +15,7 @@ import {
   serve,
   type Fixture,
   type Running,
+  idOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -32,7 +33,7 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
-const tasks = () => fixture.manifest.tasks as Record<string, string>;
+const task = (role: string) => idOf(fixture.manifest.tasks, role);
 const numbers = (query = "") =>
   json<NumbersResponse>(port, `/api/numbers${query}`);
 
@@ -57,13 +58,13 @@ describe("GET /api/numbers", () => {
     expect(n.finishedEver).toBe(7);
     expect(n.groups).toEqual([]);
     expect(n.total.completed.value).toBe(5);
-    expect(n.total.failed.tasks).toEqual([tasks().failed]);
-    expect(n.total.cancelled.tasks).toEqual([tasks().cancelled]);
+    expect(n.total.failed.tasks).toEqual([task("failed")]);
+    expect(n.total.cancelled.tasks).toEqual([task("cancelled")]);
     expect(n.total.cost.sum.value).toBe(0.7313);
     expect(n.total.cost.turnsNotReported.value).toBe(9);
     expect(n.total.interventions.gateAnswers.count.value).toBe(8);
     expect(n.total.interventions.gateAnswersPerson.count.tasks).toEqual([
-      tasks().completed,
+      task("completed"),
     ]);
     expect(n.total.clean.share.value).toBe(0.6);
     expect(n.total.timeToCompletion.p90.value).toBe(16_230_000);
@@ -140,7 +141,9 @@ describe("GET /api/numbers", () => {
       "rm -rf build && npm run build",
     ]);
   });
+});
 
+describe("GET /api/numbers", () => {
   it("narrows to one factory, and a factory registered but never run has nothing to count", async () => {
     const shop = await numbers(
       `?range=all&factory=${fixture.manifest.factories.storefront.id}`,
@@ -170,7 +173,7 @@ describe("GET /api/numbers", () => {
       expect(n.groups.reduce((sum, g) => sum + g.tasks, 0)).toBe(n.tasks);
       // Most tasks first.
       expect(
-        [...n.groups].sort((a, b) => b.tasks - a.tasks).map((g) => g.key),
+        [...n.groups].toSorted((a, b) => b.tasks - a.tasks).map((g) => g.key),
       ).toEqual(n.groups.map((g) => g.key));
       for (const group of n.groups) expect(group.key).not.toBe("");
     }
@@ -201,7 +204,7 @@ describe("GET /api/numbers", () => {
     for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
       const r = await http(port, "/api/numbers", { method });
       expect(r.status, method).toBe(405);
-      expect(r.headers.allow).toBe("GET");
+      expect(r.headers["allow"]).toBe("GET");
     }
     for (const host of [
       "evil.example",

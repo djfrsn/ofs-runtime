@@ -15,13 +15,16 @@ import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
 import { routes as improveRoutes } from "./api/improve.js";
 
-export interface RouteRequest {
+interface RouteRequest {
   ctx: UiContext;
   url: URL;
   /** Named groups of the route's pattern. */
   params: Record<string, string>;
   res: ServerResponse;
 }
+
+/** A response body to send as JSON, or `undefined` when the route wrote the response itself. */
+type RouteAnswer = object | undefined;
 
 export interface Route {
   /**
@@ -32,11 +35,11 @@ export interface Route {
    * Returns a value to send as JSON, or `undefined` when it wrote the response itself. A promise
    * is awaited (the factory map reads and resolves the factory's files).
    */
-  handle(request: RouteRequest): unknown;
+  handle(request: RouteRequest): RouteAnswer | Promise<RouteAnswer>;
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [
+const ROUTES: readonly Route[] = [
   ...overviewRoutes,
   ...tasksRoutes,
   ...taskRoutes,
@@ -53,7 +56,7 @@ export function matchRoute(
 ): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {
     const m = route.pattern.exec(path);
-    if (m) return { route, params: { ...(m.groups ?? {}) } };
+    if (m) return { route, params: { ...m.groups } };
   }
   return undefined;
 }

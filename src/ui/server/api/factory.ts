@@ -65,7 +65,7 @@ function firstMap(
   };
 }
 
-export function factoryLive(
+function factoryLive(
   ctx: UiContext,
   id: string,
   stage: string | null,
@@ -86,18 +86,15 @@ export function factoryLive(
   for (const task of store.listTasks()) {
     titles.set(task.id, {
       title: titleOf(task.request),
-      status: task.status as TaskStatus,
+      status: task.status,
     });
     const facts = index.task(task.id);
-    if (
-      facts.stage === undefined ||
-      !UNFINISHED.includes(task.status as TaskStatusName)
-    )
+    if (facts.stage === undefined || !UNFINISHED.includes(task.status))
       continue;
     const position: MapTaskPositionView = {
       id: task.id,
       title: titleOf(task.request),
-      status: task.status as TaskStatus,
+      status: task.status,
       stage: facts.stage,
     };
     if (facts.statusSince !== undefined) position.since = facts.statusSince;
@@ -134,11 +131,12 @@ export const routes: Route[] = [
   { pattern: /^\/api\/factory$/, handle: ({ ctx }) => firstMap(ctx) },
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)$/,
-    handle: ({ ctx, params }) => factoryMap(ctx, entry(ctx, params.id ?? "")),
+    handle: ({ ctx, params }) =>
+      factoryMap(ctx, entry(ctx, params["id"] ?? "")),
   },
   {
     pattern: /^\/api\/factory\/(?<id>[^/]+)\/live$/,
     handle: ({ ctx, params, url }) =>
-      factoryLive(ctx, params.id ?? "", url.searchParams.get("stage")),
+      factoryLive(ctx, params["id"] ?? "", url.searchParams.get("stage")),
   },
 ];

@@ -18,6 +18,7 @@ import {
   type LayoutNode,
   type Rect,
 } from "../../src/ui/web/map-layout.js";
+import { itemAt } from "./helpers.js";
 
 function stage(
   name: string,
@@ -75,6 +76,9 @@ function small(): MapBlueprintView {
   };
 }
 
+/** The one edge from `step-<n>` to the step after it. */
+const toNextStep = (n: number): MapEdgeView[] => [{ to: `step-${n + 1}` }];
+
 /**
  * Forty leaf stages in five scopes (one of them two deep), with four scope stages on top: a chain
  * of sixteen steps at the root, a self-loop, three loops back to an earlier stage, a loop from the
@@ -85,7 +89,6 @@ function large(): MapBlueprintView {
   const stages: MapStageView[] = [];
   const step = (n: number, to: MapEdgeView[]): void =>
     void stages.push(stage(`step-${n}`, { to }));
-  const next = (n: number): MapEdgeView[] => [{ to: `step-${n + 1}` }];
 
   for (let i = 0; i < 16; i += 1) {
     if (i === 3)
@@ -125,7 +128,7 @@ function large(): MapBlueprintView {
         { to: "step-15", when: "The run is done." },
       ]);
     else if (i === 15) step(i, [{ to: "end" }]);
-    else step(i, next(i));
+    else step(i, toNextStep(i));
   }
   const rootStages = [
     "step-0",
@@ -157,7 +160,7 @@ function large(): MapBlueprintView {
     inner: string[],
     to: MapEdgeView[],
   ): void => {
-    scopes.push(scope(name, inner, [{ to: inner[0] as string }], depth));
+    scopes.push(scope(name, inner, [{ to: itemAt(inner, 0) }], depth));
     stages.push(
       stage(name, {
         scope: holder,
@@ -287,8 +290,8 @@ describe("layoutBlueprint", () => {
       const byId = rects(layout.nodes);
       for (let i = 0; i < layout.nodes.length; i += 1) {
         for (let j = i + 1; j < layout.nodes.length; j += 1) {
-          const a = layout.nodes[i] as LayoutNode;
-          const b = layout.nodes[j] as LayoutNode;
+          const a = itemAt(layout.nodes, i);
+          const b = itemAt(layout.nodes, j);
           if (holds(byId, a, b) || holds(byId, b, a)) continue;
           expect(overlaps(a, b), `${a.id} and ${b.id} overlap`).toBe(false);
         }
@@ -324,8 +327,8 @@ describe("layoutBlueprint", () => {
       expect(labels.length).toBeGreaterThanOrEqual(least);
       for (let i = 0; i < labels.length; i += 1) {
         for (let j = i + 1; j < labels.length; j += 1) {
-          const a = labels[i] as Rect & { text: string };
-          const b = labels[j] as Rect & { text: string };
+          const a = itemAt(labels, i);
+          const b = itemAt(labels, j);
           expect(overlaps(a, b), `"${a.text}" and "${b.text}" overlap`).toBe(
             false,
           );
@@ -346,7 +349,9 @@ describe("layoutBlueprint", () => {
       left,
     );
   });
+});
 
+describe("layoutBlueprint", () => {
   it("finds the loops of a large blueprint, including a stage that goes back to itself", () => {
     const layout = layoutBlueprint(large());
     const back = layout.edges
