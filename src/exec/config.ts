@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type {
   EffectiveFactory,
   Gate,
@@ -14,7 +15,7 @@ import { reviewSettings, type ReviewSettings } from "../review/settings.js";
  */
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
-export const DEFAULT_MAX_VISITS = 5;
+const DEFAULT_MAX_VISITS = 5;
 export const DEFAULT_CHECK_TIMEOUT_SECONDS = 600;
 
 export class ConfigError extends Error {}
@@ -48,50 +49,70 @@ export interface Defaults {
   commit: "auto" | "off";
 }
 
-function isObject(v: Json | undefined): v is JsonObject {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+/** A YAML mapping: not a list, a scalar or null. */
+const Mapping = z.record(z.string(), z.unknown());
+/** A shell command: text that is not blank. */
+const Command = z.string().refine((run) => run.trim() !== "");
+/** A check or openIf entry: a mapping with a command; its other keys are read one by one. */
+const CommandEntry = z.looseObject({ run: Command });
+const CheckName = z.string().min(1);
+const Answers = z.array(z.string().min(1)).min(1);
+const Session = z.enum(["worker", "fresh"]);
+
+/**
+ * The value as a mapping, or undefined when it is not one. Only this level is checked, and the
+ * mapping is returned as it was given (its values are `Json` already, as every `ext` is).
+ */
+function mapping(value: Json | undefined): JsonObject | undefined {
+  return isMapping(value) ? value : undefined;
+}
+
+function isMapping(value: Json | undefined): value is JsonObject {
+  return Mapping.safeParse(value).success;
 }
 
 function xofs(ext: JsonObject, where: string): JsonObject {
   const value = ext["x-ofs"];
   if (value === undefined || value === null) return {};
-  if (!isObject(value))
-    throw new ConfigError(`${where}: x-ofs must be a mapping`);
-  return value;
+  const x = mapping(value);
+  if (!x) throw new ConfigError(`${where}: x-ofs must be a mapping`);
+  return x;
 }
 
 function positiveInt(
-  value: Json | undefined,
+  value: unknown,
   where: string,
   fallback: number,
   min = 1,
 ): number {
   if (value === undefined || value === null) return fallback;
-  if (typeof value !== "number" || !Number.isInteger(value) || value < min) {
+  const parsed = z.number().min(min).refine(Number.isInteger).safeParse(value);
+  if (!parsed.success) {
     throw new ConfigError(`${where} must be an integer >= ${min}`);
   }
-  return value;
+  return parsed.data;
 }
 
 export function factoryDefaults(factory: EffectiveFactory): Defaults {
   const x = xofs(factory.ext, "factory");
-  const d = x.defaults;
-  if (d !== undefined && d !== null && !isObject(d))
+  const d = x["defaults"];
+  const given = mapping(d);
+  if (d !== undefined && d !== null && !given)
     throw new ConfigError("factory: x-ofs.defaults must be a mapping");
-  const defaults = isObject(d) ? d : {};
+  const defaults = given ?? {};
   return {
     maxAttempts: positiveInt(
-      defaults.maxAttempts,
+      defaults["maxAttempts"],
       "factory: x-ofs.defaults.maxAttempts",
       DEFAULT_MAX_ATTEMPTS,
       0,
     ),
     maxVisits: positiveInt(
-      defaults.maxVisits,
+      defaults["maxVisits"],
       "factory: x-ofs.defaults.maxVisits",
       DEFAULT_MAX_VISITS,
     ),
-    commit: commitMode(defaults.commit),
+    commit: commitMode(defaults["commit"]),
   };
 }
 
@@ -101,38 +122,39 @@ function commitMode(v: Json | undefined): "auto" | "off" {
   throw new ConfigError("factory: x-ofs.defaults.commit must be auto or off");
 }
 
+function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
+  if (value === undefined || value === null) return [];
+  const list = z.array(z.unknown()).safeParse(value);
+  if (!list.success)
+    throw new ConfigError(`${where}: x-ofs.checks must be a list`);
+  return list.data.map((c, i) => {
+    const entry = CommandEntry.safeParse(c);
+    if (!entry.success) {
+      throw new ConfigError(`${where}: x-ofs.checks[${i}] needs a run command`);
+    }
+    const name = CheckName.safeParse(entry.data["name"]);
+    return {
+      name: name.success ? name.data : `check-${i + 1}`,
+      run: entry.data.run,
+      timeoutSeconds: positiveInt(
+        entry.data["timeoutSeconds"],
+        `${where}: x-ofs.checks[${i}].timeoutSeconds`,
+        DEFAULT_CHECK_TIMEOUT_SECONDS,
+      ),
+    };
+  });
+}
+
 export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   const where = `stage ${stage.name}`;
   const x = xofs(stage.ext, where);
-  const checks: CheckSpec[] = [];
-  if (x.checks !== undefined && x.checks !== null) {
-    if (!Array.isArray(x.checks))
-      throw new ConfigError(`${where}: x-ofs.checks must be a list`);
-    x.checks.forEach((c, i) => {
-      if (!isObject(c) || typeof c.run !== "string" || c.run.trim() === "") {
-        throw new ConfigError(
-          `${where}: x-ofs.checks[${i}] needs a run command`,
-        );
-      }
-      checks.push({
-        name:
-          typeof c.name === "string" && c.name !== ""
-            ? c.name
-            : `check-${i + 1}`,
-        run: c.run,
-        timeoutSeconds: positiveInt(
-          c.timeoutSeconds,
-          `${where}: x-ofs.checks[${i}].timeoutSeconds`,
-          DEFAULT_CHECK_TIMEOUT_SECONDS,
-        ),
-      });
-    });
-  }
-  const session = x.session ?? "worker";
-  if (session !== "worker" && session !== "fresh")
+  const checks = checkSpecs(x["checks"], where);
+  const session = Session.safeParse(x["session"] ?? "worker");
+  if (!session.success)
     throw new ConfigError(`${where}: x-ofs.session must be worker or fresh`);
-  const schema = x.outputSchema;
-  if (schema !== undefined && schema !== null && !isObject(schema)) {
+  const schema = x["outputSchema"];
+  const outputSchema = mapping(schema);
+  if (schema !== undefined && schema !== null && !outputSchema) {
     throw new ConfigError(
       `${where}: x-ofs.outputSchema must be a JSON Schema object`,
     );
@@ -140,24 +162,26 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   const settings: StageSettings = {
     checks,
     maxAttempts: positiveInt(
-      x.maxAttempts,
+      x["maxAttempts"],
       `${where}: x-ofs.maxAttempts`,
       defaults.maxAttempts,
       0,
     ),
     maxVisits: positiveInt(
-      x.maxVisits,
+      x["maxVisits"],
       `${where}: x-ofs.maxVisits`,
       defaults.maxVisits,
     ),
-    session,
+    session: session.data,
   };
-  if (isObject(schema)) settings.outputSchema = schema;
+  if (outputSchema) settings.outputSchema = outputSchema;
   let review: ReviewSettings | undefined;
   try {
-    review = reviewSettings(x.review, where);
+    review = reviewSettings(x["review"], where);
   } catch (error) {
-    throw new ConfigError((error as Error).message);
+    throw new ConfigError(
+      error instanceof Error ? error.message : String(error),
+    );
   }
   if (review) {
     settings.review = review;
@@ -171,27 +195,24 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
   const where = `stage ${stage.name} gate ${gate.name}`;
   const x = xofs(gate.ext, where);
   const settings: GateSettings = {};
-  if (x.answers !== undefined && x.answers !== null) {
-    if (
-      !Array.isArray(x.answers) ||
-      x.answers.length === 0 ||
-      !x.answers.every((a) => typeof a === "string" && a !== "")
-    ) {
+  if (x["answers"] !== undefined && x["answers"] !== null) {
+    const answers = Answers.safeParse(x["answers"]);
+    if (!answers.success) {
       throw new ConfigError(
         `${where}: x-ofs.answers must be a non-empty list of strings`,
       );
     }
-    settings.answers = x.answers as string[];
+    settings.answers = answers.data;
   }
-  if (x.openIf !== undefined && x.openIf !== null) {
-    const o = x.openIf;
-    if (!isObject(o) || typeof o.run !== "string" || o.run.trim() === "") {
+  if (x["openIf"] !== undefined && x["openIf"] !== null) {
+    const openIf = CommandEntry.safeParse(x["openIf"]);
+    if (!openIf.success) {
       throw new ConfigError(`${where}: x-ofs.openIf needs a run command`);
     }
     settings.openIf = {
-      run: o.run,
+      run: openIf.data.run,
       timeoutSeconds: positiveInt(
-        o.timeoutSeconds,
+        openIf.data["timeoutSeconds"],
         `${where}: x-ofs.openIf.timeoutSeconds`,
         DEFAULT_CHECK_TIMEOUT_SECONDS,
       ),

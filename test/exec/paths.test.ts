@@ -21,33 +21,36 @@ function setup(overrides: FakeRule[] = []) {
   return { factory, store, agent, executor };
 }
 
+/** The payload fields `sequence` shows, by event type. */
+const SEQUENCE_KEYS = new Map<string, readonly string[]>([
+  ["edge.chosen", ["from", "to", "how", "choice", "kickback"]],
+  ["edge.rejected", ["from", "attempt"]],
+  ["stage.started", ["visit", "mode"]],
+  ["visit.counted", ["visit"]],
+  ["turn.started", ["kind", "attempt"]],
+  ["turn.completed", ["kind", "attempt", "gate", "afterGate"]],
+  ["output.rejected", ["attempt"]],
+  ["output.accepted", ["attempt"]],
+  ["check.ran", ["name", "passed", "exitCode"]],
+  ["gate.evaluated", ["gate", "how", "open"]],
+  ["gate.opened", ["gate", "mode"]],
+  ["gate.answered", ["gate", "choice", "text", "by", "channel"]],
+  ["gate.resumed", ["gate", "mode"]],
+  ["step.committed", ["step", "status"]],
+  ["scope.entered", ["scope"]],
+  ["scope.left", ["scope", "endedAt"]],
+  ["task.failed", ["reason"]],
+]);
+
 /** The event sequence with the key fields of each payload; no ids, times or sequence numbers. */
 function sequence(events: OfsEvent[]): string[] {
   return events.map((e) => {
-    const p = e.payload as unknown as Record<string, unknown>;
-    const keys: Record<string, string[]> = {
-      "edge.chosen": ["from", "to", "how", "choice", "kickback"],
-      "edge.rejected": ["from", "attempt"],
-      "stage.started": ["visit", "mode"],
-      "visit.counted": ["visit"],
-      "turn.started": ["kind", "attempt"],
-      "turn.completed": ["kind", "attempt", "gate", "afterGate"],
-      "output.rejected": ["attempt"],
-      "output.accepted": ["attempt"],
-      "check.ran": ["name", "passed", "exitCode"],
-      "gate.evaluated": ["gate", "how", "open"],
-      "gate.opened": ["gate", "mode"],
-      "gate.answered": ["gate", "choice", "text", "by", "channel"],
-      "gate.resumed": ["gate", "mode"],
-      "step.committed": ["step", "status"],
-      "scope.entered": ["scope"],
-      "scope.left": ["scope", "endedAt"],
-      "task.failed": ["reason"],
-    };
-    const fields = (keys[e.type] ?? [])
-      .filter((k) => p[k] !== undefined)
+    const p = new Map<string, unknown>(Object.entries(e.payload));
+    const fields = (SEQUENCE_KEYS.get(e.type) ?? [])
+      .filter((k) => p.get(k) !== undefined)
       .map(
-        (k) => `${k}=${typeof p[k] === "string" ? p[k] : JSON.stringify(p[k])}`,
+        (k) =>
+          `${k}=${typeof p.get(k) === "string" ? p.get(k) : JSON.stringify(p.get(k))}`,
       );
     return [e.type, e.stage ? `[${e.stage}]` : "", ...fields]
       .filter(Boolean)
@@ -419,7 +422,8 @@ describe("human answers", () => {
       error = e;
     }
     expect(error).toBeInstanceOf(GateAnswerError);
-    expect((error as GateAnswerError).code).toBe("already-answered");
+    if (!(error instanceof GateAnswerError)) throw error;
+    expect(error.code).toBe("already-answered");
     expect(store.getGate(id)).toMatchObject({
       choice: "ship",
       answeredBy: "first",

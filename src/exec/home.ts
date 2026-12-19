@@ -12,7 +12,7 @@ export interface FactoryIdentity {
 
 /** `$OFS_HOME`, default `~/.ofs`. Read from the environment each time it is called. */
 export function ofsHome(env: NodeJS.ProcessEnv = process.env): string {
-  const fromEnv = env.OFS_HOME;
+  const fromEnv = env["OFS_HOME"];
   return fromEnv && fromEnv.trim() !== ""
     ? resolve(fromEnv)
     : join(homedir(), ".ofs");
@@ -84,7 +84,7 @@ export function taskWorkspacePath(paths: FactoryPaths, taskId: string): string {
  * One implementation: the improvement report and the control room's numbers group a refused
  * request by the same rule, so they must agree on where the workspace is (decision 190).
  */
-export function workspaceSpellings(dir: string): string[] {
+function workspaceSpellings(dir: string): string[] {
   const out = [dir];
   try {
     const real = realpathSync(dir);

@@ -1,5 +1,5 @@
 import { UnknownTaskError } from "./errors.js";
-import { newEvent } from "./events.js";
+import { newEvent, type PayloadMap } from "./events.js";
 import { rootRunId } from "./ids.js";
 import type { Phase, Position } from "./position.js";
 import { TERMINAL_STATUSES, type Store } from "./store.js";
@@ -34,20 +34,15 @@ export function cancelTask(
     if (TERMINAL_STATUSES.includes(task.status)) {
       throw new InterventionError(`task ${taskId} is already ${task.status}`);
     }
-    store.append(
-      taskId,
-      [
-        newEvent("task.cancelled", {
-          reason: who.reason ?? "cancelled",
-          by: who.by,
-          channel: who.channel ?? "api",
-          ...(who.interactive !== undefined
-            ? { interactive: who.interactive }
-            : {}),
-        }),
-      ],
-      { runId: rootRunId(taskId) },
-    );
+    const payload: PayloadMap["task.cancelled"] = {
+      reason: who.reason ?? "cancelled",
+      by: who.by,
+      channel: who.channel ?? "api",
+    };
+    if (who.interactive !== undefined) payload.interactive = who.interactive;
+    store.append(taskId, [newEvent("task.cancelled", payload)], {
+      runId: rootRunId(taskId),
+    });
   });
 }
 
@@ -69,14 +64,7 @@ export function retryTask(
         `only a failed task can be retried (task ${taskId} is ${task.status})`,
       );
     const position = retryPosition(store.getPosition(taskId));
-    const payload: {
-      by: string;
-      channel: string;
-      interactive?: boolean;
-      previousFailure: string;
-      note?: string;
-      position: Position;
-    } = {
+    const payload: PayloadMap["task.retried"] = {
       by: who.by,
       channel: who.channel ?? "api",
       previousFailure: task.failureReason ?? "",

@@ -157,10 +157,10 @@ describe("concurrency within one factory", () => {
       s1
         .listTasks()
         .map((t) => t.id)
-        .sort(),
-    ).toEqual([t1.id, t2.id].sort());
+        .toSorted(),
+    ).toEqual([t1.id, t2.id].toSorted());
     const seqs = s1.allEvents().map((e) => e.seq);
-    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    expect(seqs).toEqual(seqs.toSorted((a, b) => a - b));
     expect(new Set(seqs).size).toBe(seqs.length);
     // Both tasks' run events are interleaved in the one factory log (creation events left out).
     const owners = s1
@@ -183,9 +183,9 @@ describe("concurrency within one factory", () => {
     const factory = sampleFactory(ctx.home);
     const sa = Store.open(factory);
     const sb = Store.open(factory, { now: () => Date.now() + 10 * 60_000 }); // past runner A's lease
-    let entered: () => void = () => undefined;
+    let entered: (() => void) | undefined;
     const inTurn = new Promise<void>((r) => (entered = r));
-    let release: () => void = () => undefined;
+    let release: (() => void) | undefined;
     const parked = new Promise<void>((r) => (release = r));
     const script = sampleScript();
     const ea = new Executor({
@@ -193,7 +193,7 @@ describe("concurrency within one factory", () => {
       store: sa,
       driver: new FakeAgent(async (t) => {
         if (t.meta.stage === "assess") {
-          entered();
+          entered?.();
           await parked;
         }
         return script(t);
@@ -209,7 +209,7 @@ describe("concurrency within one factory", () => {
     await inTurn;
     // Runner A looks dead: B takes over and gets the task to the release gate.
     expect((await eb.run(task.id)).status).toBe("waiting_gate");
-    release();
+    release?.();
     await expect(a).rejects.toBeInstanceOf(LeaseLostError);
     const events = sa.events(task.id);
     expect(

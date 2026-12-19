@@ -1,27 +1,9 @@
 {
   "assertions": {
-    "test/exec/crash.test.ts": {
-      "type assertion": 1
-    },
-    "test/exec/helpers.ts": {
-      "type assertion": 2
-    },
-    "test/exec/paths.test.ts": {
-      "type assertion": 3
-    },
-    "test/exec/store.test.ts": {
-      "type assertion": 3
-    },
-    "test/exec/turn-started.test.ts": {
-      "type assertion": 3
-    },
     "test/harness/driver.test.ts": {
       "type assertion": 3
     },
     "test/harness/fixtures/mock-agent.ts": {
-      "type assertion": 5
-    },
-    "test/hermetic-env.test.ts": {
       "type assertion": 5
     },
     "test/improve/imports.test.ts": {
@@ -128,38 +110,8 @@
     }
   },
   "lint": {
-    "test/exec/crash.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/exec/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "test/exec/interventions.test.ts": {
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "test/exec/isolation.test.ts": {
-      "unicorn(consistent-function-scoping)": 2,
-      "unicorn(no-array-sort)": 3
-    },
     "test/exec/paths.test.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "test/exec/store.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "test/exec/turn-started.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "test/harness/adapters-env.test.ts": {
       "unicorn(no-array-sort)": 3
@@ -175,19 +127,6 @@
     },
     "test/harness/helpers.ts": {
       "anti-slop(no-known-value-widening)": 1
-    },
-    "test/helpers/fixture.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "test/helpers/registry.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1
-    },
-    "test/hermetic-env.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 2
     },
     "test/improve/helpers.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
@@ -387,18 +326,7 @@
       "unicorn(no-array-sort)": 1
     }
   },
-  "lint-types": {
-    "test/exec/turn-started.test.ts": {
-      "typescript(no-misused-promises)": 1
-    }
-  },
   "types": {
-    "test/exec/helpers.ts": {
-      "TS4111": 4
-    },
-    "test/exec/interventions.test.ts": {
-      "TS4111": 1
-    },
     "test/harness/adapters-env.test.ts": {
       "TS4111": 8
     },
@@ -411,15 +339,6 @@
     "test/harness/fixtures/mock-agent.ts": {
       "TS4111": 11,
       "TS7027": 1
-    },
-    "test/helpers/fixture.ts": {
-      "TS1294": 1
-    },
-    "test/helpers/no-default-home.ts": {
-      "TS4111": 6
-    },
-    "test/helpers/registry.ts": {
-      "TS1294": 1
     },
     "test/numbers/numbers.test.ts": {
       "TS2379": 1
@@ -477,9 +396,6 @@
     }
   },
   "unused": {
-    "test/exec/helpers.ts": {
-      "exported type": 2
-    },
     "test/improve/helpers.ts": {
       "export": 1
     },

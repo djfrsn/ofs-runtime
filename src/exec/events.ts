@@ -42,7 +42,7 @@ export interface EdgeOption {
   when?: string;
 }
 
-export interface Usage {
+interface Usage {
   inputTokens?: number;
   outputTokens?: number;
   costUsd?: number;
@@ -56,7 +56,7 @@ export interface ScoreTarget {
 }
 
 /** One code check of a benchmark task (`x-ofs.checks` on the task), run after the trial. */
-export interface BenchCheckPayload {
+interface BenchCheckPayload {
   name: string;
   command: string;
   passed: boolean;
@@ -378,13 +378,4 @@ export function newEvent<T extends EventType>(
   context?: Partial<EventContext>,
 ): NewEvent {
   return (context ? { type, payload, context } : { type, payload }) as NewEvent;
-}
-
-export type EventOf<T extends EventType> = Extract<OfsEvent, { type: T }>;
-
-export function isEvent<T extends EventType>(
-  event: OfsEvent,
-  type: T,
-): event is EventOf<T> {
-  return event.type === type;
 }

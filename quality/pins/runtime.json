@@ -1,25 +1,13 @@
 {
   "assertions": {
-    "src/exec/config.ts": {
-      "type assertion": 2
-    },
     "src/exec/events.ts": {
       "type assertion": 1
     },
     "src/exec/executor.ts": {
-      "type assertion": 11
-    },
-    "src/exec/gates.ts": {
       "type assertion": 1
-    },
-    "src/exec/log.ts": {
-      "type assertion": 1
-    },
-    "src/exec/protocol.ts": {
-      "type assertion": 2
     },
     "src/exec/store.ts": {
-      "type assertion": 35
+      "type assertion": 6
     },
     "src/harness/acp-client.ts": {
       "type assertion": 3
@@ -59,9 +47,6 @@
     },
     "src/measure/report.ts": {
       "type assertion": 1
-    },
-    "src/model/commands.ts": {
-      "type assertion": 5
     },
     "src/numbers/cost.ts": {
       "type assertion": 2
@@ -161,10 +146,6 @@
     }
   },
   "lint": {
-    "src/exec/config.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "src/exec/errors.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
@@ -172,47 +153,14 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/exec/executor.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
-      "eslint(complexity)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2,
-      "eslint(max-params)": 4
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
+      "eslint(max-lines)": 1
     },
     "src/exec/fake-agent.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "eslint(complexity)": 2
-    },
-    "src/exec/gates.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/exec/interventions.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "src/exec/log.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/exec/protocol.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/exec/rebuild.ts": {
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/exec/store.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 35,
-      "eslint(complexity)": 1,
+      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(max-lines)": 1
     },
     "src/harness/acp-client.ts": {
@@ -360,11 +308,6 @@
     },
     "src/measure/suite.ts": {
       "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/model/commands.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1
     },
     "src/numbers/cost.ts": {
       "anti-slop(no-runtime-typeof)": 5,
@@ -624,36 +567,6 @@
     }
   },
   "types": {
-    "src/exec/config.ts": {
-      "TS4111": 33
-    },
-    "src/exec/errors.ts": {
-      "TS1294": 3
-    },
-    "src/exec/executor.ts": {
-      "TS2322": 1,
-      "TS2375": 3,
-      "TS2379": 2
-    },
-    "src/exec/fake-agent.ts": {
-      "TS1294": 2
-    },
-    "src/exec/gates.ts": {
-      "TS1294": 1
-    },
-    "src/exec/home.ts": {
-      "TS4111": 1
-    },
-    "src/exec/log.ts": {
-      "TS4111": 4
-    },
-    "src/exec/protocol.ts": {
-      "TS4111": 16
-    },
-    "src/exec/store.ts": {
-      "TS1294": 1,
-      "TS4111": 77
-    },
     "src/harness/adapters.ts": {
       "TS2322": 1,
       "TS4111": 1
@@ -757,28 +670,6 @@
     }
   },
   "unused": {
-    "src/exec/config.ts": {
-      "export": 1
-    },
-    "src/exec/events.ts": {
-      "export": 1,
-      "exported type": 2
-    },
-    "src/exec/executor.ts": {
-      "export": 1
-    },
-    "src/exec/home.ts": {
-      "export": 1
-    },
-    "src/exec/position.ts": {
-      "exported type": 2
-    },
-    "src/exec/prompts.ts": {
-      "export": 1
-    },
-    "src/exec/store.ts": {
-      "exported type": 1
-    },
     "src/harness/acp-client.ts": {
       "export": 1
     },

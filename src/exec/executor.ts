@@ -51,13 +51,19 @@ import {
   stagePrompt,
 } from "./prompts.js";
 import { ReviewPolicy } from "../review/policy.js";
-import { parseEdgeReply, parseGateReply, parseStageReply } from "./protocol.js";
+import {
+  parseEdgeReply,
+  parseGateReply,
+  parseStageReply,
+  type StageReply,
+} from "./protocol.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
   type NewTurn,
   type Store,
   type TaskRecord,
+  type TurnRecord,
   type TaskStatus,
 } from "./store.js";
 import {
@@ -77,7 +83,7 @@ import {
   stageEvidence,
 } from "../proof/hooks.js";
 
-export const DEFAULT_LEASE_TTL_MS = 60_000;
+const DEFAULT_LEASE_TTL_MS = 60_000;
 
 export interface StepInfo {
   taskId: string;
@@ -154,11 +160,99 @@ function withPhase(pos: Position, phase: Phase): Position {
   return next;
 }
 
+/** The `number`th (1-based) of the edges listed after `from`. */
+function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
+  const edge = edges[number - 1];
+  if (!edge) throw new Error(`edge ${number} of ${from} is not listed`);
+  return edge;
+}
+
+/** How an edge was chosen, the options it was chosen from, and the turn that chose it. */
+interface EdgeDecision {
+  choice: { how: "code" | "model"; choice?: number; reason?: string };
+  options: EdgeOption[];
+  /** The events of the turn that chose (none when code chose). */
+  turnEvents: NewEvent[];
+  turn: NewTurn | undefined;
+}
+
+/** One turn the executor asks of an agent. */
+interface TurnAsk {
+  kind: TurnKind;
+  worker: EffectiveWorker;
+  sessionKey: string;
+  prompt: string;
+  /** The context of the turn's events. */
+  context: EventContext;
+  meta: {
+    stage?: string | undefined;
+    scope?: string;
+    visit?: number;
+    attempt?: number;
+    gate?: string | undefined;
+  };
+}
+
+/** A result or a check a stage rejected: the next attempt is told why, or the task fails. */
+interface Rejection {
+  phase: {
+    stage: string;
+    visit: number;
+    attempt: number;
+    requested: string[];
+  };
+  stage: LeafStage;
+  settings: StageSettings;
+  reason: string;
+  /** More text for the next attempt, such as a check's output. */
+  details?: string | undefined;
+  events: NewEvent[];
+  turn?: NewTurn | undefined;
+}
+
+/** The outputs a stage's visit ended with, accepted, and the events that led to them. */
+interface AcceptedOutputs {
+  stage: Stage;
+  visit: number;
+  attempt: number;
+  outputs: Json;
+  /** The gates requested and answered in the visit. */
+  requested: string[];
+  events: NewEvent[];
+}
+
+/** A stage turn's reply that asks for a gate. */
+type GateAsked = Extract<StageReply, { status: "needs_gate" }>;
+
+/** A requested gate, opened (its event and the position that waits at it) or refused. */
+type GateRequest =
+  | { opened: PayloadMap["gate.opened"]; next: Position }
+  | { refused: string };
+
+/** This process's hold on a task while it runs it. */
+interface RunnerState {
+  owner: string;
+  /** The runner whose lease this one took over. */
+  takeover?: string;
+  /** Whether `runner.started` is in the log. */
+  started: boolean;
+}
+
+/** `T` with every key whose value may be undefined made optional and its undefined removed. */
+type Defined<T> = {
+  [K in keyof T as undefined extends T[K] ? never : K]: T[K];
+} & {
+  [K in keyof T as undefined extends T[K] ? K : never]?: Exclude<
+    T[K],
+    undefined
+  >;
+};
+
 /** Drops undefined values so payloads stay plain JSON. */
-function defined<T extends object>(value: T): T {
+function defined<T extends object>(value: T): Defined<T> {
   return Object.fromEntries(
     Object.entries(value).filter(([, v]) => v !== undefined),
-  ) as T;
+  ) as Defined<T>;
 }
 
 /**
@@ -217,7 +311,9 @@ export class Executor {
         );
       }
       const [first, ...rest] = this.graph.pathTo(options.entryStage);
-      phase = { kind: "enter", stage: first as string, path: rest };
+      if (first === undefined)
+        throw new Error(`entry stage ${options.entryStage} has no path`);
+      phase = { kind: "enter", stage: first, path: rest };
     }
     return this.store.transaction(() => {
       const taskId = this.store.newTaskId();
@@ -242,7 +338,7 @@ export class Executor {
         ],
         this.workerContext(runId, root.worker),
       );
-      return this.store.getTask(taskId) as TaskRecord;
+      return this.taskRecord(taskId);
     });
   }
 
@@ -252,8 +348,7 @@ export class Executor {
    * that was in flight is issued again).
    */
   async run(taskId: string): Promise<RunOutcome> {
-    const initial = this.store.getTask(taskId);
-    if (!initial) throw new UnknownTaskError(taskId);
+    const initial = this.taskRecord(taskId);
     if (TERMINAL_STATUSES.includes(initial.status)) return this.outcome(taskId);
 
     this.runs += 1;
@@ -274,7 +369,7 @@ export class Executor {
     );
     heartbeat.unref();
 
-    const runner: { owner: string; takeover?: string; started: boolean } = {
+    const runner: RunnerState = {
       owner,
       started: false,
     };
@@ -295,7 +390,7 @@ export class Executor {
         request: initial.request,
       });
       for (;;) {
-        const task = this.store.getTask(taskId) as TaskRecord;
+        const task = this.taskRecord(taskId);
         if (TERMINAL_STATUSES.includes(task.status)) break;
         const pos = this.store.getPosition(taskId);
         during = pos.phase.kind;
@@ -324,8 +419,7 @@ export class Executor {
   }
 
   outcome(taskId: string): RunOutcome {
-    const task = this.store.getTask(taskId);
-    if (!task) throw new UnknownTaskError(taskId);
+    const task = this.taskRecord(taskId);
     const outcome: RunOutcome = {
       taskId,
       status: task.status,
@@ -343,7 +437,7 @@ export class Executor {
   /** Appends the step's events and checkpoint. Returns false when the task was closed meanwhile. */
   private commit(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     before: Position,
     commit: Commit,
   ): boolean {
@@ -351,7 +445,7 @@ export class Executor {
       const lease = this.store.leaseOwner(taskId);
       if (!lease || lease.owner !== runner.owner)
         throw new LeaseLostError(taskId);
-      const task = this.store.getTask(taskId) as TaskRecord;
+      const task = this.taskRecord(taskId);
       // Cancelled while this step ran: drop the step, the loop stops.
       if (TERMINAL_STATUSES.includes(task.status)) return false;
       this.store.renewLease(taskId, runner.owner, this.leaseTtlMs);
@@ -376,7 +470,7 @@ export class Executor {
 
   private appendRunnerEvent(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     what: "started" | "stopped",
   ): void {
     const context = { runId: rootRunId(taskId) };
@@ -387,7 +481,7 @@ export class Executor {
         payload.takeover = { previousRunner: runner.takeover };
       this.store.append(taskId, [newEvent("runner.started", payload)], context);
     } else {
-      const status = (this.store.getTask(taskId) as TaskRecord).status;
+      const status = this.taskRecord(taskId).status;
       this.store.append(
         taskId,
         [newEvent("runner.stopped", { runner: runner.owner, status })],
@@ -398,7 +492,7 @@ export class Executor {
 
   private recordError(
     taskId: string,
-    runner: { owner: string; takeover?: string; started: boolean },
+    runner: RunnerState,
     during: string,
     error: unknown,
   ): void {
@@ -512,16 +606,12 @@ export class Executor {
     const ctx = this.scopeContext(pos, from?.name);
 
     if (edges.length === 1) {
-      const edge = edges[0] as Edge;
-      return this.follow(
-        rs,
-        pos,
-        edge.to,
-        { how: "code" },
+      return this.follow(rs, pos, edgeAt(edges, 1, fromName).to, {
+        choice: { how: "code" },
         options,
-        [],
-        undefined,
-      );
+        turnEvents: [],
+        turn: undefined,
+      });
     }
 
     const maxAttempts = from
@@ -537,19 +627,18 @@ export class Executor {
     };
     if (phase.followUp !== undefined)
       promptInput.retry = this.store.readText(phase.followUp);
-    const asked = await this.turn(
-      rs,
-      "edge",
+    const asked = await this.turn(rs, {
+      kind: "edge",
       worker,
-      this.workerKey(rs.task.id, worker.id),
-      edgePrompt(promptInput),
-      ctx,
-      {
+      sessionKey: this.workerKey(rs.task.id, worker.id),
+      prompt: edgePrompt(promptInput),
+      context: ctx,
+      meta: {
         stage: from?.name,
         scope: scope.name,
         attempt: phase.attempt,
       },
-    );
+    });
     const parsed = parseEdgeReply(asked.result.text, edges.length);
     if (!parsed.ok) {
       const events = [
@@ -591,21 +680,18 @@ export class Executor {
         turn: asked.turn,
       };
     }
-    const edge = edges[parsed.value.index - 1] as Edge;
+    const edge = edgeAt(edges, parsed.value.index, fromName);
     const choice = defined({
       how: "model" as const,
       choice: parsed.value.index,
       reason: parsed.value.reason,
     });
-    return this.follow(
-      rs,
-      pos,
-      edge.to,
+    return this.follow(rs, pos, edge.to, {
       choice,
       options,
-      asked.events,
-      asked.turn,
-    );
+      turnEvents: asked.events,
+      turn: asked.turn,
+    });
   }
 
   /** Takes an edge to `target` (a sibling stage, or `end` of the current scope). */
@@ -613,11 +699,9 @@ export class Executor {
     rs: RunState,
     pos: Position,
     target: string,
-    choice: { how: "code" | "model"; choice?: number; reason?: string },
-    options: EdgeOption[],
-    turnEvents: NewEvent[],
-    turn: NewTurn | undefined,
+    decision: EdgeDecision,
   ): Promise<Commit> {
+    const { choice, options, turnEvents, turn } = decision;
     const frame = top(pos);
     const from = pos.phase.kind === "edges" ? pos.phase.from : undefined;
     const fromVisit =
@@ -865,81 +949,42 @@ export class Executor {
         requestable,
       }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id));
-    const asked = await this.turn(
-      rs,
-      "stage",
+    const asked = await this.turn(rs, {
+      kind: "stage",
       worker,
-      this.stageKey(rs.task.id, stage, phase.visit, settings),
+      sessionKey: this.stageKey(rs.task.id, stage, phase.visit, settings),
       prompt,
-      ctx,
-      {
+      context: ctx,
+      meta: {
         stage: stage.name,
         scope: frame.scope,
         visit: phase.visit,
         attempt: phase.attempt,
         gate: phase.afterGate,
       },
-    );
+    });
     const reject = (reason: string): Commit =>
-      this.reject(
-        rs,
-        pos,
+      this.reject(rs, pos, {
         phase,
         stage,
         settings,
         reason,
-        undefined,
-        asked.events,
-        asked.turn,
-      );
+        events: asked.events,
+        turn: asked.turn,
+      });
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
     const reply = parsed.value;
     if (reply.status === "needs_gate") {
-      const declared = stage.gates.find((g) => g.name === reply.gate);
-      if (!declared) {
-        const names = stage.gates.map((g) => g.name);
-        return reject(
-          `gate ${reply.gate} is not declared on stage ${stage.name}${names.length ? ` (declared: ${names.join(", ")})` : " (it declares none)"}`,
-        );
-      }
-      if (phase.requested.includes(declared.name))
-        return reject(
-          `gate ${declared.name} was already asked and answered in this visit`,
-        );
-      const planGate = refuseGateRequest(stage, declared.name);
-      if (planGate !== undefined) return reject(planGate);
-      const gateId = this.store.newGateId();
-      const gs = gateSettings(stage, declared);
-      const opened: PayloadMap["gate.opened"] = {
-        gateId,
-        gate: declared.name,
-        mode: "requested",
-        prompt: declared.prompt,
-        expectedOutputs: declared.outputs,
-        presented: reply.question,
-        question: reply.question,
-      };
-      if (gs.answers) opened.answers = gs.answers;
-      const next = withPhase(pos, {
-        kind: "wait",
-        gateId,
-        stage: stage.name,
-        gate: declared.name,
-        visit: phase.visit,
-        mode: "requested",
-        attempt: phase.attempt,
-        index: -1,
-        requested: [...phase.requested, declared.name],
-        skip: [],
-      });
+      const request = this.gateRequest(pos, phase, stage, reply);
+      if ("refused" in request) return reject(request.refused);
       return {
         step: "gate.opened",
-        position: next,
+        position: request.next,
         status: "waiting_gate",
         turn: asked.turn,
-        events: [...asked.events, newEvent("gate.opened", opened, ctx)],
+        events: [...asked.events, newEvent("gate.opened", request.opened, ctx)],
       };
     }
 
@@ -961,17 +1006,14 @@ export class Executor {
     );
     const turnEvents = [...asked.events, ...proof.events];
     if (proof.reject !== undefined)
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
         stage,
         settings,
-        proof.reject,
-        undefined,
-        turnEvents,
-        asked.turn,
-      );
+        reason: proof.reject,
+        events: turnEvents,
+        turn: asked.turn,
+      });
     if (settings.checks.length > 0) {
       const next = withPhase(pos, {
         kind: "checks",
@@ -989,36 +1031,71 @@ export class Executor {
         events: turnEvents,
       };
     }
-    const done = await this.completeStage(
-      rs,
-      pos,
+    const done = await this.completeStage(rs, pos, {
       stage,
-      phase.visit,
-      phase.attempt,
-      reply.outputs,
-      phase.requested,
-      turnEvents,
-    );
+      visit: phase.visit,
+      attempt: phase.attempt,
+      outputs: reply.outputs,
+      requested: phase.requested,
+      events: turnEvents,
+    });
     return { ...done, turn: asked.turn };
   }
 
-  /** A rejected result or failed check: ask the same conversation again, or fail when out of attempts. */
-  private reject(
-    rs: RunState,
+  /**
+   * A gate the agent asked for in a stage turn: the gate is opened and the task waits at it, or the
+   * request is refused (a gate the stage does not declare, one already answered in this visit, or
+   * the proof plan's gate).
+   */
+  private gateRequest(
     pos: Position,
-    phase: {
-      stage: string;
-      visit: number;
-      attempt: number;
-      requested: string[];
-    },
+    phase: TurnPhase,
     stage: LeafStage,
-    settings: StageSettings,
-    reason: string,
-    details: string | undefined,
-    events: NewEvent[],
-    turn?: NewTurn,
-  ): Commit {
+    reply: GateAsked,
+  ): GateRequest {
+    const declared = stage.gates.find((g) => g.name === reply.gate);
+    if (!declared) {
+      const names = stage.gates.map((g) => g.name);
+      return {
+        refused: `gate ${reply.gate} is not declared on stage ${stage.name}${names.length ? ` (declared: ${names.join(", ")})` : " (it declares none)"}`,
+      };
+    }
+    if (phase.requested.includes(declared.name))
+      return {
+        refused: `gate ${declared.name} was already asked and answered in this visit`,
+      };
+    const planGate = refuseGateRequest(stage, declared.name);
+    if (planGate !== undefined) return { refused: planGate };
+    const gateId = this.store.newGateId();
+    const gs = gateSettings(stage, declared);
+    const opened: PayloadMap["gate.opened"] = {
+      gateId,
+      gate: declared.name,
+      mode: "requested",
+      prompt: declared.prompt,
+      expectedOutputs: declared.outputs,
+      presented: reply.question,
+      question: reply.question,
+    };
+    if (gs.answers) opened.answers = gs.answers;
+    const next = withPhase(pos, {
+      kind: "wait",
+      gateId,
+      stage: stage.name,
+      gate: declared.name,
+      visit: phase.visit,
+      mode: "requested",
+      attempt: phase.attempt,
+      index: -1,
+      requested: [...phase.requested, declared.name],
+      skip: [],
+    });
+    return { opened, next };
+  }
+
+  /** A rejected result or failed check: ask the same conversation again, or fail when out of attempts. */
+  private reject(rs: RunState, pos: Position, rejection: Rejection): Commit {
+    const { phase, stage, settings, reason, details, events, turn } = rejection;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const all = [
       ...events,
@@ -1077,16 +1154,14 @@ export class Executor {
     const settings = this.settings(stage);
     const check = settings.checks[phase.index];
     if (!check)
-      return this.completeStage(
-        rs,
-        pos,
+      return this.completeStage(rs, pos, {
         stage,
-        phase.visit,
-        phase.attempt,
-        phase.outputs,
-        phase.requested,
-        [],
-      );
+        visit: phase.visit,
+        attempt: phase.attempt,
+        outputs: phase.outputs,
+        requested: phase.requested,
+        events: [],
+      });
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: rs.workspace.cwd,
@@ -1113,16 +1188,14 @@ export class Executor {
       const why = run.timedOut
         ? `timed out after ${check.timeoutSeconds}s`
         : `exited with code ${run.exitCode ?? "none"}`;
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
         stage,
         settings,
-        `check ${check.name} failed: \`${check.run}\` ${why}`,
-        run.output,
-        [ran],
-      );
+        reason: `check ${check.name} failed: \`${check.run}\` ${why}`,
+        details: run.output,
+        events: [ran],
+      });
     }
     if (phase.index + 1 < settings.checks.length) {
       return {
@@ -1131,28 +1204,22 @@ export class Executor {
         events: [ran],
       };
     }
-    return this.completeStage(
-      rs,
-      pos,
+    return this.completeStage(rs, pos, {
       stage,
-      phase.visit,
-      phase.attempt,
-      phase.outputs,
-      phase.requested,
-      [ran],
-    );
+      visit: phase.visit,
+      attempt: phase.attempt,
+      outputs: phase.outputs,
+      requested: phase.requested,
+      events: [ran],
+    });
   }
 
   private async completeStage(
     rs: RunState,
     pos: Position,
-    stage: Stage,
-    visit: number,
-    attempt: number,
-    outputs: Json,
-    requested: string[],
-    events: NewEvent[],
+    accepted: AcceptedOutputs,
   ): Promise<Commit> {
+    const { stage, visit, attempt, outputs, requested, events } = accepted;
     const ctx = this.stageContext(rs.task.id, pos, stage, visit);
     const committed = await this.commitWork(rs, stage, visit, ctx);
     // Proof: an evidence stage proves the approved plan on the committed work before it ends.
@@ -1173,16 +1240,14 @@ export class Executor {
       const leaf = this.leaf(stage.name);
       const phase = { stage: stage.name, visit, attempt, requested };
       const all = [...events, ...committed, ...evidence.events];
-      return this.reject(
-        rs,
-        pos,
+      return this.reject(rs, pos, {
         phase,
-        leaf,
-        this.settings(leaf),
-        evidence.failed.reason,
-        evidence.failed.details,
-        all,
-      );
+        stage: leaf,
+        settings: this.settings(leaf),
+        reason: evidence.failed.reason,
+        details: evidence.failed.details,
+        events: all,
+      });
     }
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
@@ -1215,11 +1280,10 @@ export class Executor {
   /** Skips gates already answered in this visit; past the last gate, moves on to the edges. */
   private normalizeGates(stage: Stage, phase: GatesPhase): Phase {
     let index = phase.index;
-    while (
-      index < stage.gates.length &&
-      phase.skip.includes((stage.gates[index] as Gate).name)
-    )
+    for (const gate of stage.gates.slice(index)) {
+      if (!phase.skip.includes(gate.name)) break;
       index += 1;
+    }
     if (index >= stage.gates.length)
       return { kind: "edges", from: stage.name, attempt: 1 };
     return { ...phase, index };
@@ -1276,21 +1340,20 @@ export class Executor {
       };
       if (phase.followUp !== undefined)
         promptInput.retry = this.store.readText(phase.followUp);
-      const asked = await this.turn(
-        rs,
-        "gate",
+      const asked = await this.turn(rs, {
+        kind: "gate",
         worker,
-        this.workerKey(rs.task.id, worker.id),
-        gateDecisionPrompt(promptInput),
-        ctx,
-        {
+        sessionKey: this.workerKey(rs.task.id, worker.id),
+        prompt: gateDecisionPrompt(promptInput),
+        context: ctx,
+        meta: {
           stage: stage.name,
           scope: frame.scope,
           visit: phase.visit,
           attempt: phase.attempt,
           gate: gate.name,
         },
-      );
+      });
       turn = asked.turn;
       events.push(...asked.events);
       const parsed = parseGateReply(asked.result.text);
@@ -1346,24 +1409,8 @@ export class Executor {
       });
     }
 
-    const gateId = this.store.newGateId();
-    const opened: PayloadMap["gate.opened"] = {
-      gateId,
-      gate: gate.name,
-      mode: "completion",
-      // Proof: the plan gate shows the whole plan, every command included.
-      prompt:
-        planGatePrompt(this.factory, stage, gate, phase.visit, () =>
-          this.store.events(rs.task.id),
-        ) ?? gate.prompt,
-      expectedOutputs: gate.outputs,
-      presented: JSON.stringify(
-        frame.results[stage.name]?.outputs ?? null,
-        null,
-        2,
-      ),
-    };
-    if (gs.answers) opened.answers = gs.answers;
+    const opened = this.completionGate(rs, frame, phase, gate);
+    const gateId = opened.gateId;
     events.push(newEvent("gate.opened", opened, ctx));
     const next = withPhase(pos, {
       kind: "wait",
@@ -1383,6 +1430,35 @@ export class Executor {
       status: "waiting_gate",
       events,
     });
+  }
+
+  /** The `gate.opened` payload of a gate that opens when its stage completed. */
+  private completionGate(
+    rs: RunState,
+    frame: Frame,
+    phase: GatesPhase,
+    gate: Gate,
+  ): PayloadMap["gate.opened"] {
+    const stage = this.graph.stage(phase.stage);
+    const opened: PayloadMap["gate.opened"] = {
+      gateId: this.store.newGateId(),
+      gate: gate.name,
+      mode: "completion",
+      // Proof: the plan gate shows the whole plan, every command included.
+      prompt:
+        planGatePrompt(this.factory, stage, gate, phase.visit, () =>
+          this.store.events(rs.task.id),
+        ) ?? gate.prompt,
+      expectedOutputs: gate.outputs,
+      presented: JSON.stringify(
+        frame.results[stage.name]?.outputs ?? null,
+        null,
+        2,
+      ),
+    };
+    const { answers } = gateSettings(stage, gate);
+    if (answers) opened.answers = answers;
+    return opened;
   }
 
   private stepWait(
@@ -1496,20 +1572,10 @@ export class Executor {
 
   private async turn(
     rs: RunState,
-    kind: TurnKind,
-    worker: EffectiveWorker,
-    sessionKey: string,
-    prompt: string,
-    context: EventContext,
-    meta: {
-      stage?: string | undefined;
-      scope?: string;
-      visit?: number;
-      attempt?: number;
-      gate?: string | undefined;
-    },
+    ask: TurnAsk,
   ): Promise<{ result: TurnResult; turn: NewTurn; events: NewEvent[] }> {
-    const cleanMeta = defined(meta) as TurnRequest["meta"];
+    const { kind, worker, sessionKey, prompt, context, meta } = ask;
+    const cleanMeta: TurnRequest["meta"] = defined(meta);
     const request: TurnRequest = {
       taskId: rs.task.id,
       kind,
@@ -1536,50 +1602,17 @@ export class Executor {
     const result = await this.driver.runTurn(request);
     if (rs.signal.aborted) throw rs.signal.reason;
 
-    const turn: NewTurn = {
-      taskId: rs.task.id,
-      sessionKey,
-      kind,
-      prompt,
-      text: result.text,
-      toolCalls: result.toolCalls,
-      resumed: result.resumed,
-      ...cleanMeta,
-    };
-    if (result.sessionId !== undefined) turn.sessionId = result.sessionId;
-    if (result.usage) turn.usage = result.usage;
-    if (result.stopReason !== undefined) turn.stopReason = result.stopReason;
+    const turn = turnRecord(rs.task.id, ask, cleanMeta, result);
 
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
         : context;
-    const events: NewEvent[] = [];
-    const last = earlier[earlier.length - 1];
-    if (!last || !result.resumed) {
-      events.push(
-        newEvent(
-          "session.started",
-          {
-            sessionKey,
-            sessionId: result.sessionId ?? null,
-            replayed: replay !== undefined && !result.resumed,
-          },
-          ctx,
-        ),
-      );
-    } else if (
-      result.sessionId !== undefined &&
-      result.sessionId !== last.sessionId
-    ) {
-      events.push(
-        newEvent(
-          "session.resumed",
-          { sessionKey, sessionId: result.sessionId },
-          ctx,
-        ),
-      );
-    }
+    const events = sessionEvents(earlier.at(-1), result, {
+      sessionKey,
+      replayed: replay !== undefined,
+      ctx,
+    });
     const completed: PayloadMap["turn.completed"] = defined({
       kind,
       sessionKey,
@@ -1594,21 +1627,7 @@ export class Executor {
       stopReason: result.stopReason,
     });
     events.push(newEvent("turn.completed", completed, ctx));
-    for (const call of result.toolCalls) {
-      if (call.permission === undefined) continue;
-      events.push(
-        newEvent(
-          "permission.decided",
-          defined({
-            tool: call.title,
-            toolKind: call.kind,
-            command: call.command,
-            decision: call.permission,
-          }),
-          ctx,
-        ),
-      );
-    }
+    events.push(...permissionEvents(result, ctx));
     return { result, turn, events };
   }
 
@@ -1692,6 +1711,13 @@ export class Executor {
     return worker;
   }
 
+  /** The task's record; a task this store does not hold is an `UnknownTaskError`. */
+  private taskRecord(taskId: string): TaskRecord {
+    const task = this.store.getTask(taskId);
+    if (!task) throw new UnknownTaskError(taskId);
+    return task;
+  }
+
   private validator(stage: string, schema: JsonObject): ValidateFunction {
     let validate = this.validators.get(stage);
     if (!validate) {
@@ -1699,13 +1725,99 @@ export class Executor {
         validate = this.ajv.compile(schema);
       } catch (error) {
         throw new ConfigError(
-          `stage ${stage}: x-ofs.outputSchema is not a valid JSON Schema (${(error as Error).message})`,
+          `stage ${stage}: x-ofs.outputSchema is not a valid JSON Schema (${error instanceof Error ? error.message : String(error)})`,
         );
       }
       this.validators.set(stage, validate);
     }
     return validate;
   }
+}
+
+/** The turn as the store keeps it in the transcript. */
+function turnRecord(
+  taskId: string,
+  ask: TurnAsk,
+  meta: TurnRequest["meta"],
+  result: TurnResult,
+): NewTurn {
+  const turn: NewTurn = {
+    taskId,
+    sessionKey: ask.sessionKey,
+    kind: ask.kind,
+    prompt: ask.prompt,
+    text: result.text,
+    toolCalls: result.toolCalls,
+    resumed: result.resumed,
+    ...meta,
+  };
+  if (result.sessionId !== undefined) turn.sessionId = result.sessionId;
+  if (result.usage) turn.usage = result.usage;
+  if (result.stopReason !== undefined) turn.stopReason = result.stopReason;
+  return turn;
+}
+
+/** What `sessionEvents` needs to know of the turn besides its result. */
+interface SessionOfTurn {
+  sessionKey: string;
+  /** Whether the turn was sent with the replayed context of earlier turns. */
+  replayed: boolean;
+  ctx: EventContext;
+}
+
+/**
+ * `session.started` when the turn did not resume the session of the last turn, `session.resumed`
+ * when it resumed it under a new id, nothing otherwise.
+ */
+function sessionEvents(
+  last: TurnRecord | undefined,
+  result: TurnResult,
+  session: SessionOfTurn,
+): NewEvent[] {
+  const { sessionKey, replayed, ctx } = session;
+  if (!last || !result.resumed) {
+    return [
+      newEvent(
+        "session.started",
+        {
+          sessionKey,
+          sessionId: result.sessionId ?? null,
+          replayed: replayed && !result.resumed,
+        },
+        ctx,
+      ),
+    ];
+  }
+  if (result.sessionId !== undefined && result.sessionId !== last.sessionId) {
+    return [
+      newEvent(
+        "session.resumed",
+        { sessionKey, sessionId: result.sessionId },
+        ctx,
+      ),
+    ];
+  }
+  return [];
+}
+
+/** A `permission.decided` event for each tool call the policy decided. */
+function permissionEvents(result: TurnResult, ctx: EventContext): NewEvent[] {
+  return result.toolCalls.flatMap((call) =>
+    call.permission === undefined
+      ? []
+      : [
+          newEvent(
+            "permission.decided",
+            defined({
+              tool: call.title,
+              toolKind: call.kind,
+              command: call.command,
+              decision: call.permission,
+            }),
+            ctx,
+          ),
+        ],
+  );
 }
 
 function ordinal(n: number): string {

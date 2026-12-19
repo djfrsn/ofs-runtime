@@ -10,25 +10,25 @@ import { afterAll, expect } from "vitest";
 
 // Playwright finds its downloaded browsers under the home directory: keep that pointed at the real
 // one (browser tests with OFS_UI_BROWSER=chromium, as in CI).
-if (!process.env.PLAYWRIGHT_BROWSERS_PATH) {
+if (!process.env["PLAYWRIGHT_BROWSERS_PATH"]) {
   const realHome = homedir();
-  process.env.PLAYWRIGHT_BROWSERS_PATH =
+  process.env["PLAYWRIGHT_BROWSERS_PATH"] =
     process.platform === "darwin"
       ? join(realHome, "Library", "Caches", "ms-playwright")
       : process.platform === "win32"
         ? join(
-            process.env.LOCALAPPDATA ?? join(realHome, "AppData", "Local"),
+            process.env["LOCALAPPDATA"] ?? join(realHome, "AppData", "Local"),
             "ms-playwright",
           )
         : join(
-            process.env.XDG_CACHE_HOME ?? join(realHome, ".cache"),
+            process.env["XDG_CACHE_HOME"] ?? join(realHome, ".cache"),
             "ms-playwright",
           );
 }
 
 const fakeHome = mkdtempSync(join(tmpdir(), "ofs-test-userhome-"));
-process.env.HOME = fakeHome;
-process.env.USERPROFILE = fakeHome;
+process.env["HOME"] = fakeHome;
+process.env["USERPROFILE"] = fakeHome;
 
 afterAll(() => {
   const used = existsSync(join(fakeHome, ".ofs"));

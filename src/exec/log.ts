@@ -1,4 +1,5 @@
-import type { Json } from "../model/types.js";
+import { z } from "zod";
+import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef } from "./events.js";
 import type { Store } from "./store.js";
 
@@ -39,6 +40,11 @@ const RUNTIME_ONLY = new Set([
   "turn.started",
 ]);
 
+/** The prefix of a session key that names its task (`<taskId>:`). */
+function sessionKeyPrefix(taskId: string): string {
+  return `${taskId}:`;
+}
+
 /** Human-readable rendering, one line per event, indented by scope depth. */
 export function renderLogText(
   events: readonly OfsEvent[],
@@ -46,11 +52,10 @@ export function renderLogText(
 ): string {
   const lines: string[] = [];
   let depth = 0;
-  const taskPrefix = (taskId: string) => `${taskId}:`;
   for (const event of events) {
     if (event.type === "scope.left") depth = Math.max(0, depth - 1);
     if (options.deterministic && RUNTIME_ONLY.has(event.type)) continue;
-    const text = describe(event, taskPrefix(event.taskId));
+    const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     lines.push(`${prefix}${"  ".repeat(depth)}${text}`);
@@ -79,9 +84,32 @@ function textOf(ref: TextRef): string {
   return ref.text ?? ref.excerpt?.head ?? "";
 }
 
+/** What every line of the text log names besides the event: its stage, worker and task. */
+interface EventLabels {
+  stage: string;
+  worker: string;
+  /** The task's prefix of a session key (`<taskId>:`), left out of session names. */
+  taskPrefix: string;
+}
+
 function describe(e: OfsEvent, taskPrefix: string): string | undefined {
-  const stage = e.stage ?? "?";
-  const worker = e.worker ?? "?";
+  const labels: EventLabels = {
+    stage: e.stage ?? "?",
+    worker: e.worker ?? "?",
+    taskPrefix,
+  };
+  for (const describeFamily of DESCRIBERS) {
+    const text = describeFamily(e, labels);
+    if (text !== undefined) return text;
+  }
+  return undefined;
+}
+
+/** A task's own events, its runners and errors. */
+function describeTaskEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
   switch (e.type) {
     case "task.created":
       return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}`;
@@ -101,6 +129,18 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `runner stopped (${e.payload.status})`;
     case "error":
       return `error during ${e.payload.during}: ${e.payload.message}`;
+    default:
+      return undefined;
+  }
+}
+
+/** Scopes, visits, stages and the commits of their work. */
+function describeScopeEvent(
+  e: OfsEvent,
+  labels: EventLabels,
+): string | undefined {
+  const { stage, worker } = labels;
+  switch (e.type) {
     case "scope.entered":
       return `scope ${e.payload.scope} entered (worker ${worker})`;
     case "scope.left":
@@ -120,6 +160,18 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       const n = e.payload.pathCount;
       return `committed ${n} file${n === 1 ? "" : "s"} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
     }
+    default:
+      return undefined;
+  }
+}
+
+/** Edges and agent sessions. */
+function describeEdgeEvent(
+  e: OfsEvent,
+  labels: EventLabels,
+): string | undefined {
+  const { worker, taskPrefix } = labels;
+  switch (e.type) {
     case "edge.chosen": {
       const by =
         e.payload.how === "code"
@@ -133,6 +185,18 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `session ${e.payload.sessionKey.replace(taskPrefix, "")} started${e.payload.replayed ? " (replayed)" : ""}`;
     case "session.resumed":
       return `session ${e.payload.sessionKey.replace(taskPrefix, "")} resumed`;
+    default:
+      return undefined;
+  }
+}
+
+/** Agent turns and the permissions decided in them. */
+function describeTurnEvent(
+  e: OfsEvent,
+  labels: EventLabels,
+): string | undefined {
+  const { stage, worker } = labels;
+  switch (e.type) {
     case "turn.started": {
       const about = e.payload.kind === "stage" ? ` ${stage}` : "";
       return `turn ${e.payload.kind}${about} started by ${worker}, attempt ${e.payload.attempt}${e.adapter ? ` (${e.adapter}/${e.model ?? "?"})` : ""}`;
@@ -151,12 +215,35 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
     }
     case "permission.decided":
       return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;
+    default:
+      return undefined;
+  }
+}
+
+/** Outputs and checks. */
+function describeOutputEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
+  switch (e.type) {
     case "output.rejected":
       return `output rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
     case "output.accepted":
       return `outputs accepted (attempt ${e.payload.attempt}): ${compact(e.payload.outputs)}`;
     case "check.ran":
       return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+    default:
+      return undefined;
+  }
+}
+
+/** Gate decisions and steps. */
+function describeGateEvent(
+  e: OfsEvent,
+  labels: EventLabels,
+): string | undefined {
+  const { worker } = labels;
+  switch (e.type) {
     case "gate.evaluated": {
       const how =
         e.payload.how === "openIf"
@@ -170,6 +257,21 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `gate decision rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
     case "gate.opened":
       return `gate ${e.payload.gate} opened (${e.payload.mode})${e.payload.question ? `: ${quote(e.payload.question)}` : ""}${e.payload.answers ? ` [answers: ${e.payload.answers.join(", ")}]` : ""}`;
+    case "gate.resumed":
+      return `gate ${e.payload.gate} resumed`;
+    case "step.committed":
+      return `step ${e.payload.step} committed (${e.payload.status})`;
+    default:
+      return undefined;
+  }
+}
+
+/** Answers to gates, given or refused. */
+function describeAnswerEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
+  switch (e.type) {
     case "gate.answered": {
       const parts = [
         e.payload.choice !== undefined
@@ -192,10 +294,17 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
         .join(", ");
       return `gate ${e.payload.gate} answer refused (${parts || "empty"}) from ${e.payload.by} via ${e.payload.channel}: ${e.payload.reason}`;
     }
-    case "gate.resumed":
-      return `gate ${e.payload.gate} resumed`;
-    case "step.committed":
-      return `step ${e.payload.step} committed (${e.payload.status})`;
+    default:
+      return undefined;
+  }
+}
+
+/** Scores and benchmarks. */
+function describeMeasureEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
+  switch (e.type) {
     case "score.rejected":
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: judge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
     case "score.recorded":
@@ -206,12 +315,35 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `benchmark check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
     case "bench.trial.ended":
       return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ""}`;
+    default:
+      return undefined;
+  }
+}
+
+/** The review policy. */
+function describeReviewEvent(
+  e: OfsEvent,
+  labels: EventLabels,
+): string | undefined {
+  const { stage } = labels;
+  switch (e.type) {
     case "risk.computed":
       return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? "none"}, model ${e.payload.modelTier ?? "none"})`;
     case "review.assigned":
       return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""})`;
     case "review.skipped":
       return `${stage}: review skipped (${e.payload.reason})`;
+    default:
+      return undefined;
+  }
+}
+
+/** Proof plans and evidence. */
+function describeProofEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
+  switch (e.type) {
     case "proof.plan.recorded":
       return `proof plan recorded: ${e.payload.plan.criteria.length} criteria${e.payload.unproven.length ? `, unproven: ${e.payload.unproven.join(", ")}` : ""} (sha256 ${e.payload.planDigest.slice(0, 12)})`;
     case "proof.plan.approved":
@@ -222,8 +354,24 @@ function describe(e: OfsEvent, taskPrefix: string): string | undefined {
       return `proof ${e.payload.criterion}${e.payload.type ? ` (${e.payload.type})` : ""}: ${e.payload.status.replace("_", " ")}${e.payload.status === "failed" ? `: ${e.payload.reason}` : ""}`;
     case "proof.tamper.flagged":
       return `tamper flag: ${e.payload.criterion} test file ${e.payload.file} ${e.payload.change}`;
+    default:
+      return undefined;
   }
 }
+
+/** The describers of the event families, tried in turn. */
+const DESCRIBERS = [
+  describeTaskEvent,
+  describeScopeEvent,
+  describeEdgeEvent,
+  describeTurnEvent,
+  describeOutputEvent,
+  describeGateEvent,
+  describeAnswerEvent,
+  describeMeasureEvent,
+  describeReviewEvent,
+  describeProofEvent,
+];
 
 function targetText(target: { kind: string; name?: string }): string {
   return target.name !== undefined
@@ -237,6 +385,24 @@ function lastLine(text: string): string {
     .split("\n")
     .filter((l) => !l.startsWith("```"));
   return lines[lines.length - 1] ?? "";
+}
+
+/** An event read back from its JSON text: the fields `normalizeEvents` rewrites. */
+interface EventJson {
+  type: string;
+  payload: JsonObject;
+  factoryId?: string;
+}
+
+const StoredEventFields = z.looseObject({
+  type: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+  factoryId: z.string().optional(),
+});
+
+/** Whether parsed JSON is an event (its payload values are JSON, as `JSON.parse` gave them). */
+function isEventJson(value: unknown): value is EventJson {
+  return StoredEventFields.safeParse(value).success;
 }
 
 /**
@@ -264,17 +430,14 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
     const { id: _id, time: _time, seq: _seq, ...rest } = e;
     let json = JSON.stringify({ n: i + 1, ...rest });
     for (const [from, to] of replacements) json = json.split(from).join(to);
-    const out = JSON.parse(json) as {
-      type: string;
-      payload: Record<string, unknown>;
-      factoryId?: string;
-    };
+    const out: unknown = JSON.parse(json);
+    if (!isEventJson(out)) return out;
     delete out.factoryId;
-    if (out.type === "check.ran") out.payload.durationMs = 0;
+    if (out.type === "check.ran") out.payload["durationMs"] = 0;
     if (out.type === "runner.started" || out.type === "runner.stopped")
-      out.payload.runner = "R";
-    if (out.type === "runner.started" && out.payload.takeover)
-      out.payload.takeover = { previousRunner: "R" };
+      out.payload["runner"] = "R";
+    if (out.type === "runner.started" && out.payload["takeover"])
+      out.payload["takeover"] = { previousRunner: "R" };
     return out;
   });
 }

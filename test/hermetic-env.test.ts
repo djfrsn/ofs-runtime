@@ -31,7 +31,7 @@ function testFiles(): string[] {
     .filter((name) => name.endsWith(".ts"))
     .map((name) => `test/${name.split("\\").join("/")}`)
     .filter((name) => !SCANNED_EXCEPT.has(name))
-    .sort();
+    .toSorted();
 }
 
 /** `process.env.NAME` and `process.env?.NAME`. */
@@ -69,11 +69,11 @@ function accessKind(
 /** The marker names `source` spells out, as a string or as one of the runtime's constants. */
 function markersNamedIn(source: string): string[] {
   const names = new Set<string>();
-  for (const match of source.matchAll(STRING_LITERAL))
-    if (isAgentMarker(match[2] as string)) names.add(match[2] as string);
+  for (const [, , name = ""] of source.matchAll(STRING_LITERAL))
+    if (isAgentMarker(name)) names.add(name);
   for (const constant of MARKER_CONSTANTS)
     if (new RegExp(`\\b${constant}\\b`).test(source)) names.add(constant);
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 /**
@@ -90,13 +90,13 @@ function ambientMarkerReads(source: string): string[] {
   const spelled: Array<{ name: string; start: number; end: number }> = [];
   for (const match of source.matchAll(DOT_ACCESS))
     spelled.push({
-      name: match[1] as string,
+      name: match[1] ?? "",
       start: match.index,
       end: match.index + match[0].length,
     });
   for (const match of source.matchAll(LITERAL_INDEX))
     spelled.push({
-      name: match[2] as string,
+      name: match[2] ?? "",
       start: match.index,
       end: match.index + match[0].length,
     });
@@ -107,8 +107,8 @@ function ambientMarkerReads(source: string): string[] {
     )
       found.push(access.name);
   }
-  for (const match of source.matchAll(DESTRUCTURING)) {
-    for (const part of (match[1] as string).split(",")) {
+  for (const [, names = ""] of source.matchAll(DESTRUCTURING)) {
+    for (const part of names.split(",")) {
       const name = (part.split(":")[0] ?? "").trim();
       if (!name.startsWith("...") && isAgentMarker(name)) found.push(name);
     }
@@ -126,6 +126,27 @@ function ambientMarkerReads(source: string): string[] {
   }
   return found;
 }
+
+/** A read of a marker in each way a test could write it, and the marker it reads. */
+const SPELLED_READS: ReadonlyArray<readonly [string, string]> = [
+  ["const was = process.env.CLAUDECODE;", "CLAUDECODE"],
+  [
+    "if (process.env['OFS_AGENT_SESSION'] === '1') skip();",
+    "OFS_AGENT_SESSION",
+  ],
+  ['const was = process.env["CLAUDECODE"];', "CLAUDECODE"],
+  ["const was = process.env[`AI_AGENT`];", "AI_AGENT"],
+  ["const was = process.env?.AI_AGENT;", "AI_AGENT"],
+  ["const was = process.env?.['CODEX_THREAD_ID'];", "CODEX_THREAD_ID"],
+  ['const was = process.env[ "AIDER_MODEL" ];', "AIDER_MODEL"],
+  ["const { CLAUDECODE } = process.env;", "CLAUDECODE"],
+  [
+    "const { OFS_AGENT_SESSION: own, PATH } = process.env;",
+    "OFS_AGENT_SESSION",
+  ],
+  ["if (process.env.CLAUDECODE === undefined) skip();", "CLAUDECODE"],
+  ["process.env.CLAUDECODE ??= '1';", "CLAUDECODE"],
+];
 
 describe("the tests do not depend on the agent markers of the shell that runs them", () => {
   it("removes every marker the runtime knows, including the prefix ones", () => {
@@ -201,43 +222,8 @@ describe("the tests do not depend on the agent markers of the shell that runs th
   });
 
   it("finds a read however it is written", () => {
-    expect(ambientMarkerReads("const was = process.env.CLAUDECODE;")).toEqual([
-      "CLAUDECODE",
-    ]);
-    expect(
-      ambientMarkerReads(
-        "if (process.env['OFS_AGENT_SESSION'] === '1') skip();",
-      ),
-    ).toEqual(["OFS_AGENT_SESSION"]);
-    expect(
-      ambientMarkerReads('const was = process.env["CLAUDECODE"];'),
-    ).toEqual(["CLAUDECODE"]);
-    expect(ambientMarkerReads("const was = process.env[`AI_AGENT`];")).toEqual([
-      "AI_AGENT",
-    ]);
-    expect(ambientMarkerReads("const was = process.env?.AI_AGENT;")).toEqual([
-      "AI_AGENT",
-    ]);
-    expect(
-      ambientMarkerReads("const was = process.env?.['CODEX_THREAD_ID'];"),
-    ).toEqual(["CODEX_THREAD_ID"]);
-    expect(
-      ambientMarkerReads('const was = process.env[ "AIDER_MODEL" ];'),
-    ).toEqual(["AIDER_MODEL"]);
-    expect(ambientMarkerReads("const { CLAUDECODE } = process.env;")).toEqual([
-      "CLAUDECODE",
-    ]);
-    expect(
-      ambientMarkerReads(
-        "const { OFS_AGENT_SESSION: own, PATH } = process.env;",
-      ),
-    ).toEqual(["OFS_AGENT_SESSION"]);
-    expect(
-      ambientMarkerReads("if (process.env.CLAUDECODE === undefined) skip();"),
-    ).toEqual(["CLAUDECODE"]);
-    expect(ambientMarkerReads("process.env.CLAUDECODE ??= '1';")).toEqual([
-      "CLAUDECODE",
-    ]);
+    for (const [source, marker] of SPELLED_READS)
+      expect(ambientMarkerReads(source)).toEqual([marker]);
   });
 
   it("finds a read whose name is computed, when the file names a marker", () => {

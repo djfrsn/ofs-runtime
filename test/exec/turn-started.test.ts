@@ -4,12 +4,14 @@
  * same with it, without it, and on a log written before it existed.
  */
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
-import { FakeAgent } from "../../src/exec/fake-agent.js";
+import { FakeAgent, type FakeScript } from "../../src/exec/fake-agent.js";
 import { renderLogText, renderTrace } from "../../src/exec/log.js";
-import { rebuildTaskState } from "../../src/exec/rebuild.js";
+import { rebuildTaskState, type TaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
+import type { Json } from "../../src/model/types.js";
 import { taskFacts } from "../../src/numbers/index.js";
 import { drive, useTempHome } from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
@@ -26,43 +28,86 @@ const withoutStarted = (events: OfsEvent[]) =>
   events.filter((e) => e.type !== "turn.started");
 
 /** A rebuilt state with the ids that differ between two runs replaced. */
-function idsAside(state: unknown, taskId: string): unknown {
-  return JSON.parse(
-    JSON.stringify(state)
-      .split(taskId)
-      .join("T")
-      .replace(/g-[a-z0-9]{4,16}/g, "G"),
-  ) as unknown;
+function idsAside(state: unknown, taskId: string): Json {
+  return z.json().parse(
+    JSON.parse(
+      JSON.stringify(state)
+        .split(taskId)
+        .join("T")
+        .replace(/g-[a-z0-9]{4,16}/g, "G"),
+    ),
+  );
+}
+
+/**
+ * The sample script, reading the log through a second, read-only connection before it answers
+ * an implement turn: what it sees there is what a person watching the control room sees while
+ * the turn runs. Each read goes to `seen`.
+ */
+function watchingImplement(store: Store, seen: OfsEvent[][]): FakeScript {
+  const script = sampleScript();
+  return (turn) => {
+    if (turn.kind === "stage" && turn.meta.stage === "implement") {
+      const reader = Store.openReadOnly(store.paths);
+      seen.push(reader.events(turn.taskId));
+      reader.close();
+    }
+    return script(turn);
+  };
+}
+
+/** The sample script, except that the first implement turn crashes after writing its files. */
+function crashingOnceInImplement(): FakeScript {
+  const script = sampleScript();
+  let crash = true;
+  return async (turn) => {
+    if (crash && turn.kind === "stage" && turn.meta.stage === "implement") {
+      crash = false;
+      return { ...(await script(turn)), crash: true };
+    }
+    return script(turn);
+  };
+}
+
+/** A finished run of the sample: its task and the state its log rebuilds to. */
+interface FinishedRun {
+  taskId: string;
+  state: TaskState;
+}
+
+/** Runs the sample to the end with no crash. */
+async function runWithoutCrash(): Promise<FinishedRun> {
+  const factory = sampleFactory(ctx.home, "clean");
+  const store = Store.open(factory);
+  const executor = new Executor({
+    factory,
+    store,
+    driver: new FakeAgent(sampleScript(), { sessions: store.sessions }),
+  });
+  const task = executor.createTask(REQUEST);
+  await drive(executor, task.id, ANSWERS);
+  const state = rebuildTaskState(store.events(task.id));
+  store.close();
+  return { taskId: task.id, state };
 }
 
 describe("turn.started", () => {
   it("is in the log while the turn is still running, with the worker, adapter and model", async () => {
     const factory = sampleFactory(ctx.home, "in-flight");
     const store = Store.open(factory);
-    const script = sampleScript();
     const seen: OfsEvent[][] = [];
-    // The fake agent reads the log through a second, read-only connection before it answers: what
-    // it sees there is what a person watching the control room sees while the turn runs.
-    const agent = new FakeAgent(
-      (turn) => {
-        if (turn.kind === "stage" && turn.meta.stage === "implement") {
-          const reader = Store.openReadOnly(store.paths);
-          seen.push(reader.events(turn.taskId));
-          reader.close();
-        }
-        return script(turn);
-      },
-      { sessions: store.sessions },
-    );
+    const agent = new FakeAgent(watchingImplement(store, seen), {
+      sessions: store.sessions,
+    });
     const executor = new Executor({ factory, store, driver: agent });
     const task = executor.createTask(REQUEST);
     const { outcome } = await drive(executor, task.id, ANSWERS);
     expect(outcome.status).toBe("completed");
 
-    const mid = seen[0] as OfsEvent[];
-    const last = mid[mid.length - 1] as OfsEvent;
-    expect(last.type).toBe("turn.started");
-    if (last.type !== "turn.started")
+    const mid = seen[0] ?? [];
+    const last = mid.at(-1);
+    expect(last?.type).toBe("turn.started");
+    if (last?.type !== "turn.started")
       throw new Error("the last event mid-turn is turn.started");
     expect(last.payload).toEqual({
       kind: "stage",
@@ -132,43 +177,19 @@ describe("turn.started", () => {
   });
 
   it("a crash between it and the end of the step resumes to the state of a run without a crash", async () => {
-    const cleanFactory = sampleFactory(ctx.home, "clean");
-    const cleanStore = Store.open(cleanFactory);
-    const cleanExecutor = new Executor({
-      factory: cleanFactory,
-      store: cleanStore,
-      driver: new FakeAgent(sampleScript(), { sessions: cleanStore.sessions }),
-    });
-    const cleanTask = cleanExecutor.createTask(REQUEST);
-    await drive(cleanExecutor, cleanTask.id, ANSWERS);
-    const cleanState = rebuildTaskState(cleanStore.events(cleanTask.id));
-    cleanStore.close();
+    const clean = await runWithoutCrash();
 
     // The implement turn dies after it has been announced and has written its files.
     const factory = sampleFactory(ctx.home, "crashed");
     let offset = 0;
     const open = () => Store.open(factory, { now: () => Date.now() + offset });
     let store = open();
-    let crash = true;
-    const script = sampleScript();
+    const script = crashingOnceInImplement();
     const make = () =>
       new Executor({
         factory,
         store,
-        driver: new FakeAgent(
-          (turn) => {
-            if (
-              crash &&
-              turn.kind === "stage" &&
-              turn.meta.stage === "implement"
-            ) {
-              crash = false;
-              return { ...script(turn), crash: true };
-            }
-            return script(turn);
-          },
-          { sessions: store.sessions },
-        ),
+        driver: new FakeAgent(script, { sessions: store.sessions }),
       });
     const task = make().createTask(REQUEST);
     const { outcome } = await drive(make(), task.id, ANSWERS, () => {
@@ -201,13 +222,13 @@ describe("turn.started", () => {
     const state = rebuildTaskState(events);
     expect(state).toEqual(store.taskState(task.id));
     expect(idsAside(state, task.id)).toEqual(
-      idsAside(cleanState, cleanTask.id),
+      idsAside(clean.state, clean.taskId),
     );
     // Nothing counted the turn that died, and no turn is left in flight.
     const facts = taskFacts(task.id, events);
     expect(facts.openTurn).toBeUndefined();
     expect(facts.cost).toEqual(
-      taskFacts(cleanTask.id, withoutStarted(events)).cost,
+      taskFacts(clean.taskId, withoutStarted(events)).cost,
     );
     store.close();
   });

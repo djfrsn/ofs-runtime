@@ -7,7 +7,7 @@ import type { TextRef } from "./events.js";
  */
 
 /** Outputs of one stage in a scope run (the latest visit wins). */
-export interface StageResult {
+interface StageResult {
   visit: number;
   outputs: Json;
 }
@@ -40,7 +40,7 @@ export interface Frame {
 }
 
 /** Re-ask state shared by turns that the runtime may ask again. */
-export interface Retry {
+interface Retry {
   /** 1-based. Attempt 1 is the first ask; each re-ask adds one. */
   attempt: number;
   /**
