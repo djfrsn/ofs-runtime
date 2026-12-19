@@ -106,7 +106,7 @@ function types(): Finding[] {
     "false",
   ]);
   const findings: Finding[] = [];
-  for (const line of output.split("\n")) {
+  for (const line of output.split(/\r?\n/)) {
     const match = COMPILER_LINE.exec(line);
     if (match === null) continue;
     const [, file = "", lineNumber = "?", rule = "", message = ""] = match;
@@ -199,7 +199,7 @@ function unused(): Finding[] {
 /** The source files the checks own: tracked files under the linted folders. */
 function sourceFiles(): string[] {
   return run("git", ["ls-files", "--", ...LINT_PATHS])
-    .split("\n")
+    .split(/\r?\n/)
     .filter((file) => SOURCE_PATTERN.test(file))
     .filter((file) => !file.startsWith("quality/fixtures/"));
 }
