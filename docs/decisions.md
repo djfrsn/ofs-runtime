@@ -2,6 +2,12 @@
 
 Choices made while building, with the reason for each. Newest at the bottom.
 
+A change that is built beside others does not take the next number: two would take the same
+one. It writes a placeholder id in the number column and in every reference to the decision
+(`D-`, a word for the change, and a number, in lower case), and whoever merges it runs
+`node scripts/number-decisions.mjs`, which gives each placeholder the number after the table's
+highest and rewrites the references. `--check` fails while a placeholder is left.
+
 | # | Decision | Reason |
 | --- | --- | --- |
 | 1 | TypeScript on Node 24, npm, ESM. | Agreed up front. Node 24 ships `node:sqlite`, so the state store needs no native module. |

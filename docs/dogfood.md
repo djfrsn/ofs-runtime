@@ -252,7 +252,8 @@ cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10
   row" of `docs/decisions.md` from the `main` it started on, so three tasks each began at 221,
   and a pull request from another session took the same numbers twice. Every merge after the
   first needed the rows and every reference to them renumbered by hand. Since then a request
-  asks for placeholder ids (`D-wait-1`), and the numbers are given at merge in one replace. The
+  asks for placeholder ids (`D-`, a word for the change, a number), and
+  `scripts/number-decisions.mjs` gives them their numbers at merge. The
   general problem, tasks that meet on the same files, is patch 0.2.6 of the
   [roadmap](roadmap.md).
 - **A task can fail at the visit limit with almost nothing left.** `t-mvqf26` was sent back four

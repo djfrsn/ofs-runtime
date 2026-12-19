@@ -10,7 +10,10 @@ Rules of this repository:
 - Every behaviour change has a test. Tests are deterministic and call no real model; they use a
   scratch `OFS_HOME`, never the default one.
 - Update the documents the change makes wrong (`docs/`, `README.md`). A choice the spec leaves
-  open goes into `docs/decisions.md` as a new row with its reason.
+  open goes into `docs/decisions.md` as a new row with its reason. Do not take the next number:
+  other tasks run beside yours and would take the same one. Write a placeholder id in the number
+  column and in every reference to the row, in the form the head of that file describes, with
+  a word for your change. The numbers are given when your branch is merged.
 - Do not edit `docs/status.md` or `docs/dogfood.md`: they hold verified results only.
 - Do not commit and do not push: the runtime commits your work.
 
