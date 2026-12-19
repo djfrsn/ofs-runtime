@@ -210,21 +210,25 @@ describe("a person's own theme", () => {
     });
   });
 
-  it("refuses a file the server cannot read", async () => {
-    if (process.getuid?.() === 0) return; // root reads any file.
-    const file = join(scratch, "locked.css");
-    writeFileSync(file, THEME);
-    await withServer({ webRoot: appRoot, themeFile: file }, async (port) => {
-      chmodSync(file, 0o000);
-      try {
-        const r = await http(port, "/theme.css");
-        expect(r.status).toBe(500);
-        expect(r.body).toContain("cannot be read");
-      } finally {
-        chmodSync(file, 0o600);
-      }
-    });
-  });
+  // chmod cannot take read access away on Windows, so there the file stays readable.
+  it.skipIf(process.platform === "win32")(
+    "refuses a file the server cannot read (POSIX only: Windows ignores chmod's read bits)",
+    async () => {
+      if (process.getuid?.() === 0) return; // root reads any file.
+      const file = join(scratch, "locked.css");
+      writeFileSync(file, THEME);
+      await withServer({ webRoot: appRoot, themeFile: file }, async (port) => {
+        chmodSync(file, 0o000);
+        try {
+          const r = await http(port, "/theme.css");
+          expect(r.status).toBe(500);
+          expect(r.body).toContain("cannot be read");
+        } finally {
+          chmodSync(file, 0o600);
+        }
+      });
+    },
+  );
 });
 
 describe("/api/themes", () => {

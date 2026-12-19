@@ -1,4 +1,5 @@
-import { spawn, type ChildProcessByStdio } from "node:child_process";
+import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
+import { join } from "node:path";
 import type { Readable } from "node:stream";
 import type { ShellArgv } from "./shells.js";
 
@@ -62,6 +63,7 @@ export function runShellCommand(
       spawn(argv.file, argv.args, {
         cwd: options.cwd,
         env: options.env ?? process.env,
+        windowsVerbatimArguments: argv.verbatim === true,
         detached: POSIX,
         stdio: ["ignore", "pipe", "pipe"],
       }),
@@ -92,13 +94,7 @@ function watch(
     };
     const timer = setTimeout(() => {
       timedOut = true;
-      try {
-        if (POSIX && child.pid !== undefined)
-          process.kill(-child.pid, "SIGKILL");
-        else child.kill("SIGKILL");
-      } catch {
-        // already gone
-      }
+      stop(child);
     }, options.timeoutMs);
     child.stdout.on("data", append);
     child.stderr.on("data", append);
@@ -108,4 +104,45 @@ function watch(
     });
     child.on("close", (code) => finish(timedOut ? null : code));
   });
+}
+
+/** Kills the started process alone; it may be gone already. */
+function killOne(child: Started): void {
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    // already gone
+  }
+}
+
+/**
+ * Stops a command and what it started. On POSIX the command has a process group of its own,
+ * and the group is killed. Windows has no process groups: `taskkill /t /f` ends the shell and
+ * every process whose parent chain leads to it, and the shell alone is killed when `taskkill`
+ * cannot run. A descendant whose parent already exited is not in that chain and keeps running
+ * (docs/execution.md).
+ */
+function stop(child: Started): void {
+  const pid = child.pid;
+  if (pid === undefined) {
+    killOne(child);
+    return;
+  }
+  if (POSIX) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch {
+      killOne(child);
+    }
+    return;
+  }
+  const root = process.env["SystemRoot"] ?? "C:\\Windows";
+  execFile(
+    join(root, "System32", "taskkill.exe"),
+    ["/pid", String(pid), "/t", "/f"],
+    { windowsHide: true },
+    (error) => {
+      if (error) killOne(child);
+    },
+  );
 }

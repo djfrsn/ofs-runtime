@@ -6,7 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { toolEnvironment } from "./tools.ts";
+import { toolCommand, toolEnvironment } from "./tools.ts";
 
 interface Rejection {
   /** What the fixture gets wrong. */
@@ -88,7 +88,8 @@ const REJECTIONS: readonly Rejection[] = [
 ];
 
 function verify(rejection: Rejection): void {
-  const result = spawnSync(rejection.command, rejection.args, {
+  const { command, args } = toolCommand(rejection.command, rejection.args);
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     env: toolEnvironment(),
     stdio: "pipe",

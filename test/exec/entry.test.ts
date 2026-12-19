@@ -17,7 +17,9 @@ import {
   Store,
 } from "../../src/exec/index.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-exec-entry-")));
+const root = realpathSync.native(
+  mkdtempSync(join(tmpdir(), "ofs-exec-entry-")),
+);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("the reading API of docs/events.md, through src/exec/index.ts", () => {

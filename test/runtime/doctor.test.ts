@@ -102,8 +102,11 @@ describe("ofs doctor: where the state lives", () => {
     // The default is `~/.ofs`, so this test gives the process a home directory of its own
     // (the suite's setup points it at a throwaway one that no test may use).
     const userHome = temp("userhome");
+    // os.homedir() reads HOME on POSIX and USERPROFILE on Windows.
     const before = process.env["HOME"];
+    const beforeProfile = process.env["USERPROFILE"];
     process.env["HOME"] = userHome;
+    process.env["USERPROFILE"] = userHome;
     let out = "";
     try {
       const env = personEnv();
@@ -116,6 +119,8 @@ describe("ofs doctor: where the state lives", () => {
     } finally {
       if (before === undefined) delete process.env["HOME"];
       else process.env["HOME"] = before;
+      if (beforeProfile === undefined) delete process.env["USERPROFILE"];
+      else process.env["USERPROFILE"] = beforeProfile;
     }
     expect(out.split("\n")[0]).toBe(
       `ok    home: ${join(userHome, ".ofs")} (the default; set OFS_HOME to put it elsewhere)`,

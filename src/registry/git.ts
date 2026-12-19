@@ -91,9 +91,14 @@ export async function gitOk(
   return result.stdout;
 }
 
+/**
+ * The absolute, symlink-free path of `path`, in the form git prints. The native call matters on
+ * Windows: the JavaScript `realpathSync` keeps an 8.3 short name (`RUNNER~1`) that git expands,
+ * so the two would name one folder differently.
+ */
 export function realPath(path: string): string {
   try {
-    return realpathSync(resolve(path));
+    return realpathSync.native(resolve(path));
   } catch {
     return resolve(path);
   }

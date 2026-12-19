@@ -18,7 +18,6 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
-import { devNull } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -314,7 +313,9 @@ function git(cwd, args, env = {}) {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, GIT_CONFIG_GLOBAL: devNull, GIT_CONFIG_NOSYSTEM: '1', TZ: 'UTC', ...env },
+      // GIT_CONFIG_GLOBAL is the literal /dev/null, not the null device of node:os: Git for Windows
+      // maps /dev/null itself and refuses \\.\nul as a config file.
+      env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', TZ: 'UTC', ...env },
     },
   ).trim();
 }

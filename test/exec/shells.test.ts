@@ -1,16 +1,17 @@
 /**
  * The shells a command stage may name: how each one is started, and the check that refuses a
- * factory whose shell this machine does not have. `pwsh`, `powershell` and `cmd` are covered
- * here by their argument list only: nothing of this runtime has run on Windows
- * (docs/execution.md).
+ * factory whose shell this machine does not have. Each shell runs for real in
+ * command-shells.test.ts on a machine that has it (the Windows job has all five).
  */
 import { describe, expect, it } from "vitest";
 import {
   checkRunShells,
   shellArgv,
   shellFound,
+  shellPath,
 } from "../../src/exec/shells.js";
 import { makeFactory } from "./helpers.js";
+import { isAbsolute } from "node:path";
 
 /** A factory with one command stage, run with `shell`. */
 function factory(shell: string) {
@@ -33,35 +34,88 @@ function factory(shell: string) {
   });
 }
 
+/** A PATH that holds no shell. */
+const NOWHERE = { PATH: "/nowhere" };
+
+/** The command PowerShell is given, decoded from its `-EncodedCommand` argument. */
+function decoded(args: string[]): string {
+  return Buffer.from(args.at(-1) ?? "", "base64").toString("utf16le");
+}
+
 describe("how each shell is started", () => {
   it("gives the command as one argument, never through spawn's own shell", () => {
-    expect(shellArgv("sh", "a && b")).toEqual({
+    expect(shellArgv("sh", "a && b", NOWHERE, "linux")).toEqual({
       file: "sh",
       args: ["-c", "a && b"],
     });
-    expect(shellArgv("bash", "a && b")).toEqual({
+    expect(shellArgv("bash", "a && b", NOWHERE, "linux")).toEqual({
       file: "bash",
       args: ["-c", "a && b"],
     });
   });
 
-  it("builds the PowerShell argument lists without a profile and without a prompt", () => {
-    expect(shellArgv("pwsh", "Get-Item .")).toEqual({
-      file: "pwsh",
-      args: ["-NoProfile", "-NonInteractive", "-Command", "Get-Item ."],
-    });
-    expect(shellArgv("powershell", "Get-Item .")).toEqual({
-      file: "powershell",
-      args: ["-NoProfile", "-NonInteractive", "-Command", "Get-Item ."],
+  it("starts the program found on PATH, by its absolute path", () => {
+    const sh = shellArgv("sh", "true");
+    expect(sh.file).toBe(shellPath("sh"));
+    expect(isAbsolute(sh.file)).toBe(true);
+  });
+
+  it("gives PowerShell the command encoded, with lines that keep a native program's exit code", () => {
+    for (const shell of ["pwsh", "powershell"] as const) {
+      const argv = shellArgv(shell, 'Write-Output "a b"', NOWHERE, "linux");
+      expect(argv.file).toBe(shell);
+      expect(argv.args.slice(0, 3)).toEqual([
+        "-NoProfile",
+        "-NonInteractive",
+        "-EncodedCommand",
+      ]);
+      expect(argv.args.at(-1)).toMatch(/^[A-Za-z0-9+/=]+$/);
+      const script = decoded(argv.args);
+      expect(script.startsWith('Write-Output "a b"\n')).toBe(true);
+      expect(script).toContain("exit $LASTEXITCODE");
+    }
+  });
+
+  it("gives cmd the command in one pair of quotes, passed as written", () => {
+    expect(shellArgv("cmd", 'echo "a" > b', NOWHERE, "win32")).toEqual({
+      file: "cmd.exe",
+      args: ["/d", "/s", "/c", '"echo "a" > b"'],
+      verbatim: true,
     });
   });
 
-  it("builds the cmd argument list", () => {
-    expect(shellArgv("cmd", "dir /b")).toEqual({
-      file: "cmd.exe",
-      args: ["/d", "/s", "/c", "dir /b"],
-    });
+  it("looks for a program with the .exe Windows gives it", () => {
+    expect(shellArgv("pwsh", "x", NOWHERE, "win32").file).toBe("pwsh.exe");
+    expect(shellArgv("sh", "x", NOWHERE, "win32").file).toBe("sh.exe");
   });
+});
+
+describe("the shells of Windows", () => {
+  it.skipIf(process.platform !== "win32")(
+    "finds sh and bash outside the folders of WSL (Windows only)",
+    () => {
+      const root = (process.env["SystemRoot"] ?? "").toLowerCase();
+      for (const shell of ["sh", "bash"] as const) {
+        const path = shellPath(shell);
+        expect(path, shell).toBeDefined();
+        expect(path?.toLowerCase().startsWith(root)).toBe(false);
+      }
+    },
+  );
+
+  it.skipIf(process.platform !== "win32")(
+    "does not count WSL's bash when it is the only one (Windows only)",
+    () => {
+      const root = process.env["SystemRoot"] ?? "C:\\Windows";
+      const env = {
+        SystemRoot: root,
+        PATH: `${root}\\System32`,
+        PATHEXT: ".EXE",
+      };
+      expect(shellFound("bash", env)).toBe(false);
+      expect(shellFound("cmd", env)).toBe(true);
+    },
+  );
 });
 
 describe("whether a shell is on this machine", () => {

@@ -18,7 +18,9 @@ import { validateFactory } from "../../src/load/index.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
 import { edit, writeImproveFactory } from "./helpers.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-improve-reach-")));
+const root = realpathSync.native(
+  mkdtempSync(join(tmpdir(), "ofs-improve-reach-")),
+);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let n = 0;
 const F = "factory.yaml";

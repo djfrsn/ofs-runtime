@@ -5,7 +5,7 @@
  * opens, `inbox` shows it, `answer` continues the task to completion, `log` shows the events.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { Store } from "../../src/exec/store.js";
@@ -97,7 +97,9 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
       `ofs/${taskId}`,
     );
     expect(
-      gitIn(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+      resolve(
+        gitIn(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+      ),
     ).toBe(join(repo, ".git"));
     expect(readFileSync(join(cwd, "change.txt"), "utf8")).toBe("ready\n");
     expect(calls.every((c) => c.cwd === cwd)).toBe(true);

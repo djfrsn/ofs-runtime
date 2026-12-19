@@ -21,6 +21,7 @@ import {
   parseReportJson,
   useFixtureRepo,
 } from "./helpers.js";
+import { nodeCheck } from "../helpers/node-check.js";
 
 interface Ran {
   code: number;
@@ -371,7 +372,9 @@ describe("the environment of a benchmark task's checks", () => {
             checks: [
               {
                 name: "env",
-                run: 'test "$OFS_TEST_PASSED" = passed-value && test -z "$OFS_TEST_KEPT_OUT" && test -n "$OFS_BENCH_TASK"',
+                run: nodeCheck(
+                  "process.env.OFS_TEST_PASSED === 'passed-value' && (process.env.OFS_TEST_KEPT_OUT || '') === '' && (process.env.OFS_BENCH_TASK || '') !== ''",
+                ),
                 timeoutSeconds: 60,
               },
             ],

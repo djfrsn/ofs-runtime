@@ -21,6 +21,13 @@ const crit = (
   text = `criterion ${id}`,
 ): JsonObject => ({ id, text, proof });
 
+/**
+ * A check command that passes when the artifact holds `text`: node, so that sh and cmd.exe
+ * (Windows) run it alike.
+ */
+const hasInArtifact = (text: string): string =>
+  `node -e "const f = require('fs').readFileSync(process.env.OFS_ARTIFACT, 'utf8'); process.exit(f.includes('${text}') ? 0 : 1)"`;
+
 describe("artifact proofs", () => {
   const content = "artifact body\n";
   const digest = createHash("sha256").update(content).digest("hex");
@@ -63,7 +70,7 @@ describe("artifact proofs", () => {
           crit("c1", {
             type: "artifact",
             path: "dist/out.txt",
-            run: 'grep -q body "$OFS_ARTIFACT"',
+            run: hasInArtifact("body"),
           }),
         ],
       },
@@ -76,7 +83,7 @@ describe("artifact proofs", () => {
           crit("c1", {
             type: "artifact",
             path: "dist/out.txt",
-            run: 'grep -q nothing "$OFS_ARTIFACT"',
+            run: hasInArtifact("nothing"),
           }),
         ],
       },

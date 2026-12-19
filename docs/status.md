@@ -211,7 +211,8 @@ tasks, one trial each: not a ranking.
 - A run with `CLAUDE_CODE_OAUTH_TOKEN`. Every real run used the machine's existing Claude Code
   sign-in. That the token stays in the agent's environment while `ANTHROPIC_API_KEY` is removed
   is covered by a deterministic test only.
-- Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux.
+- Any real-model run on Linux or Windows. CI runs the deterministic tests on Linux and on
+  `windows-latest` (roadmap F9).
 - A person answering a gate by hand in a terminal (see M5). This includes the proof plan gate and
   all seven gates of the dogfood record.
 
@@ -220,4 +221,5 @@ tasks, one trial each: not a ranking.
 See "Known limits" in the [README](../README.md), and [`roadmap.md`](roadmap.md) for everything
 known to be missing, weak or unverified, with a proposed order. In short: local execution only; no
 network policy, hooks or secret injection (factories that declare them are rejected); automations
-are validated but never fired; no pull requests; Windows untested.
+are validated but never fired; no pull requests; on Windows only the deterministic tests have run
+(CI).

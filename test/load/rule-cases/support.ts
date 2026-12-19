@@ -5,6 +5,7 @@ import type { Code } from "../../../src/load/codes.js";
 import type { ValidateOptions } from "../../../src/load/index.js";
 import type { JsonObject } from "../../../src/model/types.js";
 import type { Base, Fixture } from "../../helpers/fixture.js";
+import { pathToFileURL } from "node:url";
 
 export const WORKER_X = "workers/x/worker.md";
 
@@ -39,7 +40,7 @@ export function cachedThenGone(f: Fixture): void {
   const repo = f.path("../git-registry");
   writeTestRegistry(repo);
   commitAll(repo, "registry", true);
-  const url = `file://${repo}`;
+  const url = pathToFileURL(repo).href;
   new GitSource(
     { git: url, ref: "main" },
     { cacheDir: f.path("../cache") },

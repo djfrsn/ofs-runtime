@@ -258,20 +258,24 @@ describe("the outputs file of a command stage", () => {
     result.store.close();
   });
 
-  it("fails the task when it cannot be read", async () => {
-    const result = await run({
-      shell: "sh",
-      command: `${write('{"files": 1}')} && chmod 000 "$OFS_OUTPUTS_FILE"`,
-    });
-    // Running as root, a mode of 000 still reads: then the outputs are simply accepted.
-    if (process.getuid?.() === 0) {
-      expect(result.failureReason).toBeUndefined();
-    } else {
-      expect(result.status).toBe("failed");
-      expect(result.failureReason).toContain("cannot be read");
-    }
-    result.store.close();
-  });
+  // chmod cannot take read access away on Windows.
+  it.skipIf(process.platform === "win32")(
+    "fails the task when it cannot be read (POSIX only: Windows ignores chmod's read bits)",
+    async () => {
+      const result = await run({
+        shell: "sh",
+        command: `${write('{"files": 1}')} && chmod 000 "$OFS_OUTPUTS_FILE"`,
+      });
+      // Running as root, a mode of 000 still reads: then the outputs are simply accepted.
+      if (process.getuid?.() === 0) {
+        expect(result.failureReason).toBeUndefined();
+      } else {
+        expect(result.status).toBe("failed");
+        expect(result.failureReason).toContain("cannot be read");
+      }
+      result.store.close();
+    },
+  );
 
   it("fails the task when it is JSON but not an object", async () => {
     const result = await run({ shell: "sh", command: write("[1, 2]") });

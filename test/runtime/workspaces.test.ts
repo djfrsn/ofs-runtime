@@ -3,7 +3,7 @@
  * side, recovery when a task's folder is gone, and the user's checkout left alone.
  */
 import { existsSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { factoryPaths } from "../../src/exec/home.js";
@@ -135,11 +135,13 @@ describe("git worktree workspaces", () => {
       `ofs/${taskId}`,
     );
     expect(
-      gitIn(
-        join(cwd, "api"),
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-common-dir",
+      resolve(
+        gitIn(
+          join(cwd, "api"),
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+        ),
       ),
     ).toBe(join(api, ".git"));
     for (const repo of [api, web]) {
@@ -198,7 +200,11 @@ describe("git worktree workspaces", () => {
     expect(again.baseCommit).toBe(first.baseCommit);
     expect(gitIn(again.cwd, "rev-parse", "HEAD")).toBe(taskHead);
     // The user's missing worktree is still registered: nothing was pruned.
-    expect(gitIn(repo, "worktree", "list", "--porcelain")).toContain(mine);
+    const listed = gitIn(repo, "worktree", "list", "--porcelain")
+      .split("\n")
+      .filter((l) => l.startsWith("worktree "))
+      .map((l) => resolve(l.slice("worktree ".length)));
+    expect(listed).toContain(mine);
   });
 
   it("names the task branch only when a worktree of the task is on one", async () => {

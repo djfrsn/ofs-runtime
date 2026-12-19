@@ -22,7 +22,7 @@ function shippedFactories(): string[] {
       return;
     }
     for (const entry of readdirSync(dir, { withFileTypes: true }))
-      if (entry.isDirectory()) walk(join(dir, entry.name));
+      if (entry.isDirectory()) walk(`${dir}/${entry.name}`);
   };
   walk("examples");
   return [...found, "factory"];

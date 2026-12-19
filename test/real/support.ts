@@ -42,7 +42,9 @@ interface TempRepo {
 }
 
 export function buggyRepo(): TempRepo {
-  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-")));
+  const dir = realpathSync.native(
+    mkdtempSync(path.join(os.tmpdir(), "ofs-real-")),
+  );
   writeFileSync(
     path.join(dir, "math.mjs"),
     [

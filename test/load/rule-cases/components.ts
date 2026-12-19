@@ -12,6 +12,7 @@ import {
   STAGES,
   type Case,
 } from "./support.js";
+import { pathToFileURL } from "node:url";
 
 export const COMPONENT_CASES: Case[] = [
   // ----- §4 hooks ------------------------------------------------------------
@@ -121,7 +122,7 @@ export const COMPONENT_CASES: Case[] = [
     mutate: (f) =>
       f
         .set(F, ["x-ofs"], {
-          sources: [{ git: `file://${f.path("../no-repo")}` }],
+          sources: [{ git: pathToFileURL(f.path("../no-repo")).href }],
         })
         .write(WORKER_X, extendsWorker("warp/crew/maker@^1")),
     options: (f) => ({ cacheDir: f.path("../cache") }),

@@ -19,6 +19,7 @@ import {
   RegistryWriter,
   writeTestRegistry,
 } from "../helpers/registry.js";
+import { pathToFileURL } from "node:url";
 
 let holder: string;
 let repo: string;
@@ -71,7 +72,7 @@ beforeAll(() => {
   git(["tag", "v1"], repo);
   git(["branch", "release"], repo);
   bumpMaker("1.2.0");
-  url = `file://${repo}`;
+  url = pathToFileURL(repo).href;
 });
 
 afterAll(() => {
@@ -140,7 +141,7 @@ function fetching(): void {
     writeTestRegistry(join(nested, "components"));
     commitAll(nested, "nested", true);
     const s = new GitSource(
-      { git: `file://${nested}`, path: "components" },
+      { git: pathToFileURL(nested).href, path: "components" },
       { cacheDir: join(holder, "cache-nested") },
     );
     expect(makerVersions(s)).toEqual(["1.1.0", "0.9.0"]);
@@ -154,7 +155,7 @@ function failuresAndFactoryUse(): void {
     const gone = join(holder, "gone-repo");
     writeTestRegistry(gone);
     commitAll(gone, "gone", true);
-    const spec = { git: `file://${gone}` };
+    const spec = { git: pathToFileURL(gone).href };
     const cacheDir = join(holder, "cache-offline");
     expect(
       new GitSource(spec, { cacheDir }).listVersions("worker", "crew/maker"),
@@ -227,6 +228,18 @@ function failuresAndFactoryUse(): void {
           ),
       ),
     ).toBe("extends/source-unavailable");
+  });
+
+  it("names a file: source by its last folder on every platform, without the machine path", () => {
+    const named = (address: string) =>
+      new GitSource({ git: address }, { cacheDir: join(holder, "c") })
+        .description;
+    // As pathToFileURL writes a Windows path, and as a person might type one.
+    expect(named("file:///C:/work/registry.git")).toBe("git:file:registry");
+    expect(named("file://C:\\work\\registry\\")).toBe("git:file:registry");
+    // A host in the URL: a share on Windows, not a local path elsewhere.
+    expect(named("file://server/share/registry")).toBe("git:file:registry");
+    expect(named("D:\\work\\registry")).toBe("git:local:registry");
   });
 
   it("resolves a factory through x-ofs.sources git entries and the cache directory option", async () => {

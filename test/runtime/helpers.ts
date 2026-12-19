@@ -50,7 +50,9 @@ export function useTemp(): (prefix: string) => string {
       rmSync(dir, { recursive: true, force: true });
   });
   return (prefix) => {
-    const dir = realpathSync(mkdtempSync(join(tmpdir(), `ofs-m5-${prefix}-`)));
+    const dir = realpathSync.native(
+      mkdtempSync(join(tmpdir(), `ofs-m5-${prefix}-`)),
+    );
     made.push(dir);
     return dir;
   };

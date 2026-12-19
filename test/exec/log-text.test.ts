@@ -21,7 +21,7 @@ import {
 } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-log-text-")));
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ofs-log-text-")));
 const store = Store.open(
   { name: "log-factory", root: join(root, "factory") },
   { env: { OFS_HOME: join(root, "home") } },
