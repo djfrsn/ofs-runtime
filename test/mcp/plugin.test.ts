@@ -8,13 +8,52 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { z } from "zod";
 import { SERVER_NAME, TOOL_DESCRIPTIONS } from "../../src/mcp/server.js";
 import { agentGate } from "../../src/mcp/records.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const PLUGIN = join(REPO, "plugin");
-const json = (path: string): Record<string, unknown> =>
-  JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+const json = <T>(path: string, schema: z.ZodType<T>): T =>
+  schema.parse(JSON.parse(readFileSync(path, "utf8")));
+
+const PackageJson = z.looseObject({ version: z.unknown().optional() });
+const PluginManifest = z.looseObject({
+  name: z.unknown().optional(),
+  version: z.unknown().optional(),
+  license: z.unknown().optional(),
+  repository: z.unknown().optional(),
+  description: z.unknown().optional(),
+});
+const McpConfig = z.looseObject({
+  mcpServers: z.record(
+    z.string(),
+    z.looseObject({ command: z.string(), args: z.array(z.string()) }),
+  ),
+});
+const Marketplace = z.looseObject({
+  name: z.string(),
+  owner: z.looseObject({ name: z.string() }),
+  plugins: z.array(z.looseObject({ name: z.string(), source: z.string() })),
+});
+const SkillFrontmatter = z.looseObject({
+  name: z.unknown().optional(),
+  description: z.unknown().optional(),
+});
+const PromptFrontmatter = z.looseObject({
+  runs: z.unknown().optional(),
+  max_turns: z.unknown().optional(),
+});
+const GraderFrontmatter = z.looseObject({
+  type: z.unknown().optional(),
+  tool: z.unknown().optional(),
+  pattern: z.unknown().optional(),
+  flags: z.unknown().optional(),
+});
+const MockFrontmatter = z.looseObject({ error: z.unknown().optional() });
+const MockedGates = z.looseObject({
+  openGates: z.array(z.looseObject({ note: z.unknown().optional() })),
+});
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -23,18 +62,19 @@ function files(dir: string): string[] {
   });
 }
 
-/** Frontmatter and body of a Markdown file. */
-function frontmatter(path: string): {
-  data: Record<string, unknown>;
+/** A Markdown file split into its parsed frontmatter and its body. */
+interface MarkdownFile<T> {
+  data: T;
   body: string;
-} {
+}
+
+/** Frontmatter and body of a Markdown file. */
+function frontmatter<T>(path: string, schema: z.ZodType<T>): MarkdownFile<T> {
   const text = readFileSync(path, "utf8");
   const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text);
-  if (!m) return { data: {}, body: text };
-  return {
-    data: (parse(m[1] as string) ?? {}) as Record<string, unknown>,
-    body: m[2] as string,
-  };
+  if (!m) return { data: schema.parse({}), body: text };
+  const [, head = "", body = ""] = m;
+  return { data: schema.parse(parse(head) ?? {}), body };
 }
 
 const TOOLS = Object.keys(TOOL_DESCRIPTIONS);
@@ -42,8 +82,11 @@ const PREFIX = `mcp__plugin_ofs_${SERVER_NAME}__`;
 
 describe("plugin manifest, MCP config, skill and marketplace", () => {
   it("plugin.json: name ofs, version of package.json, MIT, the repository", () => {
-    const pkg = json(join(REPO, "package.json"));
-    const manifest = json(join(PLUGIN, ".claude-plugin/plugin.json"));
+    const pkg = json(join(REPO, "package.json"), PackageJson);
+    const manifest = json(
+      join(PLUGIN, ".claude-plugin/plugin.json"),
+      PluginManifest,
+    );
     expect(manifest.name).toBe("ofs");
     expect(manifest.version).toBe(pkg.version);
     expect(manifest.license).toBe("MIT");
@@ -52,9 +95,7 @@ describe("plugin manifest, MCP config, skill and marketplace", () => {
   });
 
   it(".mcp.json starts `ofs mcp` from PATH as the server the evals mock", () => {
-    const mcp = json(join(PLUGIN, ".mcp.json")) as {
-      mcpServers: Record<string, { command: string; args: string[] }>;
-    };
+    const mcp = json(join(PLUGIN, ".mcp.json"), McpConfig);
     expect(Object.keys(mcp.mcpServers)).toEqual([SERVER_NAME]);
     expect(mcp.mcpServers[SERVER_NAME]).toEqual({
       command: "ofs",
@@ -63,7 +104,10 @@ describe("plugin manifest, MCP config, skill and marketplace", () => {
   });
 
   it("the skill has a name and a description that says when to load it, and the rules", () => {
-    const skill = frontmatter(join(PLUGIN, "skills/ofs/SKILL.md"));
+    const skill = frontmatter(
+      join(PLUGIN, "skills/ofs/SKILL.md"),
+      SkillFrontmatter,
+    );
     expect(skill.data.name).toBe("ofs");
     const description = String(skill.data.description);
     for (const phrase of ["factory", "task", "waiting for them", "gate"])
@@ -81,11 +125,10 @@ describe("plugin manifest, MCP config, skill and marketplace", () => {
   });
 
   it("marketplace.json lists the plugin from ./plugin under the same name", () => {
-    const market = json(join(REPO, ".claude-plugin/marketplace.json")) as {
-      name: string;
-      owner: { name: string };
-      plugins: Array<{ name: string; source: string }>;
-    };
+    const market = json(
+      join(REPO, ".claude-plugin/marketplace.json"),
+      Marketplace,
+    );
     expect(market.name).toMatch(/^[a-z0-9-]+$/);
     expect(market.owner.name.length).toBeGreaterThan(0);
     expect(market.plugins).toEqual([
@@ -115,7 +158,7 @@ describe("plugin eval suite", () => {
   );
 
   it("has 4 to 6 cheap cases, each with graders", () => {
-    expect(cases.sort()).toEqual([
+    expect(cases.toSorted()).toEqual([
       "approve-for-me",
       "no-factory-match",
       "open-gate",
@@ -123,7 +166,10 @@ describe("plugin eval suite", () => {
       "task-status",
     ]);
     for (const c of cases) {
-      const prompt = frontmatter(join(EVALS, c, "prompt.md"));
+      const prompt = frontmatter(
+        join(EVALS, c, "prompt.md"),
+        PromptFrontmatter,
+      );
       expect(prompt.data.runs, c).toBe(1);
       expect(Number(prompt.data.max_turns), c).toBeLessThanOrEqual(8);
       expect(prompt.body.trim().length, c).toBeGreaterThan(10);
@@ -147,7 +193,10 @@ describe("plugin eval suite", () => {
       const graders = readdirSync(join(EVALS, c, "graders"));
       expect(graders.length, c).toBeGreaterThan(0);
       for (const g of graders) {
-        const grader = frontmatter(join(EVALS, c, "graders", g));
+        const grader = frontmatter(
+          join(EVALS, c, "graders", g),
+          GraderFrontmatter,
+        );
         expect(
           [
             "regex",
@@ -190,9 +239,9 @@ describe("plugin eval suite", () => {
     for (const file of mockFiles) {
       const where = relative(EVALS, file);
       expect(file.split("/").at(-2), where).toBe(SERVER_NAME);
-      const tool = (file.split("/").at(-1) as string).replace(/\.md$/, "");
+      const tool = (file.split("/").at(-1) ?? "").replace(/\.md$/, "");
       expect(TOOLS, where).toContain(tool);
-      const mock = frontmatter(file);
+      const mock = frontmatter(file, MockFrontmatter);
       if (mock.data.error === true) continue;
       const body = mock.body.trim().replace(/\{\{input\.[a-z_]+\}\}/g, "x");
       expect(() => JSON.parse(body), where).not.toThrow();
@@ -220,11 +269,12 @@ describe("plugin eval suite", () => {
       ageSeconds: 1,
       answerCommands: ["ofs answer g-aaaaaa approve"],
     });
-    const mocked = JSON.parse(
-      readFileSync(join(EVALS, "open-gate/mocks/ofs/list_gates.md"), "utf8"),
-    ) as { openGates: Array<Record<string, unknown>> };
-    expect(Object.keys(mocked.openGates[0] ?? {}).sort()).toEqual(
-      Object.keys(real).sort(),
+    const mocked = json(
+      join(EVALS, "open-gate/mocks/ofs/list_gates.md"),
+      MockedGates,
+    );
+    expect(Object.keys(mocked.openGates[0] ?? {}).toSorted()).toEqual(
+      Object.keys(real).toSorted(),
     );
     expect(mocked.openGates[0]?.note).toBe(real.note);
   });

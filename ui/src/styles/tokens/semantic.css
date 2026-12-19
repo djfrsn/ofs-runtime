@@ -1,0 +1,76 @@
+/*
+ * Layer 2: semantic tokens. What a value is for: the page, a surface, text, a border, the accent.
+ * Each colour holds its light and its dark value in one `light-dark()`, so light and dark follow
+ * the system (`color-scheme: light dark`) and a theme sets each colour once. A theme that is
+ * light only sets `color-scheme: light`.
+ *
+ * One accent colour, used only for what needs a person. Everything else is greyscale; a status
+ * always has a symbol and a label as well as a colour.
+ */
+@layer theme {
+  :root {
+    color-scheme: light dark;
+
+    /* Colour */
+    --ofs-page: light-dark(var(--ofs-grey-25), var(--ofs-grey-950));
+    --ofs-surface: light-dark(var(--ofs-grey-0), var(--ofs-grey-920));
+    --ofs-surface-alt: light-dark(var(--ofs-grey-50), var(--ofs-grey-850));
+    --ofs-line: light-dark(var(--ofs-grey-150), var(--ofs-grey-800));
+    --ofs-line-strong: light-dark(var(--ofs-grey-250), var(--ofs-grey-750));
+    --ofs-ink: light-dark(var(--ofs-grey-900), var(--ofs-grey-100));
+    --ofs-ink-2: light-dark(var(--ofs-grey-700), var(--ofs-grey-200));
+    --ofs-muted: light-dark(var(--ofs-grey-600), var(--ofs-grey-400));
+    --ofs-faint: light-dark(var(--ofs-grey-450), var(--ofs-grey-500));
+    --ofs-focus: light-dark(var(--ofs-grey-900), var(--ofs-grey-100));
+    --ofs-accent: light-dark(var(--ofs-amber-600), var(--ofs-amber-400));
+    --ofs-on-accent: light-dark(var(--ofs-grey-0), var(--ofs-amber-950));
+    --ofs-accent-ink: light-dark(var(--ofs-amber-700), var(--ofs-amber-300));
+    --ofs-accent-tint: light-dark(var(--ofs-amber-50), var(--ofs-amber-900));
+    --ofs-accent-line: light-dark(var(--ofs-amber-200), var(--ofs-amber-800));
+
+    /* Type: two families and a scale of six steps (the page had twenty sizes). */
+    --ofs-font-body: var(--ofs-font-system);
+    --ofs-font-code: var(--ofs-font-monospace);
+    --ofs-font-heading: var(--ofs-font-body);
+    --ofs-text-root: var(--ofs-size-root);
+    --ofs-text-xs: 0.82rem;
+    --ofs-text-sm: 0.92rem;
+    --ofs-text-base: 1rem;
+    --ofs-text-md: 1.08rem;
+    --ofs-text-lg: 1.35rem;
+    --ofs-text-xl: 1.45rem;
+    --ofs-leading-tight: 1.2;
+    --ofs-leading-normal: 1.45;
+    --ofs-weight-normal: 400;
+    --ofs-weight-medium: 550;
+    --ofs-weight-strong: 600;
+    --ofs-weight-heavy: 650;
+    --ofs-tracking-tight: -0.01em;
+    --ofs-tracking-wide: 0.04em;
+    --ofs-heading-transform: none;
+
+    /* Space: one unit times the density. A denser theme sets --ofs-density below 1. */
+    --ofs-density: 1;
+    --ofs-space-unit: calc(4px * var(--ofs-density));
+    --ofs-space-3xs: calc(var(--ofs-space-unit) * 0.5);
+    --ofs-space-2xs: var(--ofs-space-unit);
+    --ofs-space-xs: calc(var(--ofs-space-unit) * 1.5);
+    --ofs-space-sm: calc(var(--ofs-space-unit) * 2);
+    --ofs-space-md: calc(var(--ofs-space-unit) * 3);
+    --ofs-space-lg: calc(var(--ofs-space-unit) * 4);
+    --ofs-space-xl: calc(var(--ofs-space-unit) * 6);
+    --ofs-space-2xl: calc(var(--ofs-space-unit) * 8);
+
+    /* Corners, borders, depth */
+    --ofs-radius-sm: var(--ofs-size-5);
+    --ofs-radius-md: var(--ofs-size-7);
+    --ofs-radius-lg: var(--ofs-size-9);
+    --ofs-radius-round: 999px;
+    --ofs-border-width: 1px;
+    --ofs-border-width-rule: 3px;
+    --ofs-border-style: solid;
+    --ofs-shadow-raised: 0 1px 2px light-dark(rgb(20 20 18 / 0.05), transparent);
+    --ofs-focus-width: 2px;
+    --ofs-focus-offset: 2px;
+  }
+}

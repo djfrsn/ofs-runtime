@@ -18,6 +18,14 @@ export interface CliOptions {
   interactive?: boolean;
 }
 
+/** The runtime options of one invocation: `runtime`, with `env` and `cwd` when they are set. */
+export function invocationRuntimeOptions(options: CliOptions): RuntimeOptions {
+  const out: RuntimeOptions = { ...options.runtime };
+  if (options.env) out.env = options.env;
+  if (options.cwd) out.cwd = options.cwd;
+  return out;
+}
+
 export interface CliContext {
   io: CliIO;
   /** Sets the process exit code for this invocation. */

@@ -1,10 +1,27 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
 import { Fixture } from "../helpers/fixture.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
+
+/** What `ofs validate --json` prints, as far as the tests read it. */
+const ValidateJson = z.looseObject({
+  valid: z.boolean(),
+  errors: z.number(),
+  warnings: z.number(),
+  diagnostics: z.array(
+    z.looseObject({ code: z.string(), file: z.string().optional() }),
+  ),
+});
+
+/** The exit status and the standard output of the built CLI. */
+interface CliRun {
+  status: number | null;
+  stdout: string;
+}
 const SAMPLE = fileURLToPath(
   new URL("../../examples/sample-factory", import.meta.url),
 );
@@ -67,12 +84,7 @@ describe("ofs validate (in process)", () => {
     const f = invalidFixture();
     const { code, out } = await run(["validate", f.root, "--json"]);
     expect(code).toBe(1);
-    const parsed = JSON.parse(out) as {
-      valid: boolean;
-      errors: number;
-      warnings: number;
-      diagnostics: { code: string; file?: string }[];
-    };
+    const parsed = ValidateJson.parse(JSON.parse(out));
     expect(parsed.valid).toBe(false);
     expect(parsed.errors).toBe(2);
     expect(parsed.warnings).toBe(1);
@@ -111,7 +123,7 @@ describe("ofs validate (built CLI, end to end)", () => {
     );
   }, 120_000);
 
-  function cli(args: string[]): { status: number | null; stdout: string } {
+  function cli(args: string[]): CliRun {
     const r = spawnSync(process.execPath, ["dist/cli/main.js", ...args], {
       cwd: REPO,
       encoding: "utf8",
@@ -129,7 +141,7 @@ describe("ofs validate (built CLI, end to end)", () => {
     const f = invalidFixture();
     const r = cli(["validate", f.root, "--json"]);
     expect(r.status).toBe(1);
-    expect((JSON.parse(r.stdout) as { errors: number }).errors).toBe(2);
+    expect(ValidateJson.parse(JSON.parse(r.stdout)).errors).toBe(2);
   });
 
   it("prints help and the version with exit code 0", () => {

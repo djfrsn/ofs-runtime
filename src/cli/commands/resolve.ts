@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import type { Command } from "commander";
 import { validateFactory } from "../../load/index.js";
 import { countBySeverity } from "../../load/diagnostics.js";
+import type { Diagnostic, JsonObject } from "../../model/types.js";
 import { renderEffective, renderEffectiveText } from "../../resolve/render.js";
 import type { SourceOptions, SourceSpec } from "../../resolve/sources/index.js";
 import { componentSourceOptions, readConfig } from "../../registry/config.js";
@@ -83,10 +84,19 @@ export function withSourceFlags(command: Command): Command {
       "--source <path-or-git>",
       "extra component source, after the factory's x-ofs.sources (repeatable): a directory, owner/repo[#ref] or a git URL",
       (v: string, all: string[]) => [...all, v],
-      [] as string[],
+      [],
     )
     .option("--refresh", "fetch git component sources again even when cached")
     .option("--offline", "never fetch; use only cached git component sources");
+}
+
+/** What `ofs resolve --json` prints; `factory` only when the factory resolved. */
+interface ResolveJson {
+  valid: boolean;
+  errors: number;
+  warnings: number;
+  diagnostics: readonly Diagnostic[];
+  factory?: JsonObject;
 }
 
 /** `ofs resolve <dir> [--json]`: prints the expanded factory; exit 0 only for a valid factory. */
@@ -105,14 +115,14 @@ export const resolveCommand: CliCommand = {
       try {
         options = sourceOptions(opts, cli.env ?? process.env);
       } catch (err) {
-        io.stderr(`${(err as Error).message}\n`);
+        io.stderr(`${err instanceof Error ? err.message : String(err)}\n`);
         setExitCode(2);
         return;
       }
       const { diagnostics, effective } = await validateFactory(dir, options);
       const { errors, warnings } = countBySeverity(diagnostics);
       if (opts.json) {
-        const out: Record<string, unknown> = {
+        const out: ResolveJson = {
           valid: errors === 0,
           errors,
           warnings,

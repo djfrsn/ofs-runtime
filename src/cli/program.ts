@@ -1,21 +1,21 @@
 import { readFileSync } from "node:fs";
 import { Command, CommanderError } from "commander";
+import { z } from "zod";
 import { commands } from "./commands/index.js";
 import type { CliIO, CliOptions } from "./context.js";
 import { EXIT } from "./exit.js";
 
+/** The part of `package.json` the CLI reads. */
+const PackageVersion = z.object({ version: z.string() });
+
 function packageVersion(): string {
   try {
-    const pkg: unknown = JSON.parse(
-      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    const pkg = PackageVersion.safeParse(
+      JSON.parse(
+        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+      ),
     );
-    if (
-      typeof pkg === "object" &&
-      pkg !== null &&
-      "version" in pkg &&
-      typeof pkg.version === "string"
-    )
-      return pkg.version;
+    if (pkg.success) return pkg.data.version;
   } catch {
     // fall through
   }

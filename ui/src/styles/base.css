@@ -1,0 +1,53 @@
+/* The page itself: what every element inherits. Values come from the tokens only. */
+@layer base {
+  html {
+    font-size: var(--ofs-text-root);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--ofs-page);
+    color: var(--ofs-ink);
+    font-family: var(--ofs-font-body);
+    line-height: var(--ofs-leading-normal);
+  }
+
+  a {
+    color: inherit;
+    text-decoration-line: underline;
+    text-decoration-color: var(--ofs-line-strong);
+    text-underline-offset: 2px;
+  }
+
+  a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  :focus-visible {
+    outline: var(--ofs-focus-width) solid var(--ofs-focus);
+    outline-offset: var(--ofs-focus-offset);
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--ofs-font-code);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--ofs-font-heading);
+    font-weight: var(--ofs-weight-strong);
+    letter-spacing: var(--ofs-tracking-tight);
+    text-transform: var(--ofs-heading-transform);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
