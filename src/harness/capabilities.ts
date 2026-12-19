@@ -73,6 +73,60 @@ function isNonEmptyObject(
   return value !== null && value !== undefined;
 }
 
+/** Hooks of the worker in formats the adapter cannot enforce. */
+function hookDiagnostics(
+  worker: EffectiveWorker,
+  caps: AdapterCapabilities,
+  type: string,
+): Diagnostic[] {
+  if (worker.hooks.length === 0) return [];
+  const formats = [
+    ...new Set(worker.hooks.map((h) => hookFormatSchema.parse(h["format"]))),
+  ];
+  const unsupported = formats.filter((f) => !caps.hooks.includes(f));
+  if (unsupported.length === 0) return [];
+  return [
+    diag(
+      "harness/hooks-unsupported",
+      `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
+      worker,
+      "/hooks",
+    ),
+  ];
+}
+
+/** MCP servers of the worker that have no transport, or one the adapter does not support. */
+function mcpDiagnostics(
+  worker: EffectiveWorker,
+  caps: AdapterCapabilities,
+  type: string,
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const [name, entry] of Object.entries(worker.mcpServers)) {
+    const transport = mcpTransport(entry);
+    if (!transport) {
+      out.push(
+        diag(
+          "harness/mcp-invalid",
+          `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`,
+          worker,
+          `/mcpServers/${name}`,
+        ),
+      );
+    } else if (!caps.mcp[transport]) {
+      out.push(
+        diag(
+          "harness/mcp-unsupported",
+          `Worker \`${worker.id}\`: MCP server \`${name}\` uses the ${transport} transport, which adapter \`${type}\` does not support.`,
+          worker,
+          `/mcpServers/${name}`,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */
 export function checkCapabilities(
   factory: Pick<EffectiveFactory, "workers">,
@@ -97,47 +151,8 @@ export function checkCapabilities(
     }
     const caps: AdapterCapabilities = adapter.capabilities;
 
-    if (worker.hooks.length > 0) {
-      const formats = [
-        ...new Set(
-          worker.hooks.map((h) => hookFormatSchema.parse(h["format"])),
-        ),
-      ];
-      const unsupported = formats.filter((f) => !caps.hooks.includes(f));
-      if (unsupported.length > 0) {
-        out.push(
-          diag(
-            "harness/hooks-unsupported",
-            `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
-            worker,
-            "/hooks",
-          ),
-        );
-      }
-    }
-
-    for (const [name, entry] of Object.entries(worker.mcpServers)) {
-      const transport = mcpTransport(entry);
-      if (!transport) {
-        out.push(
-          diag(
-            "harness/mcp-invalid",
-            `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`,
-            worker,
-            `/mcpServers/${name}`,
-          ),
-        );
-      } else if (!caps.mcp[transport]) {
-        out.push(
-          diag(
-            "harness/mcp-unsupported",
-            `Worker \`${worker.id}\`: MCP server \`${name}\` uses the ${transport} transport, which adapter \`${type}\` does not support.`,
-            worker,
-            `/mcpServers/${name}`,
-          ),
-        );
-      }
-    }
+    out.push(...hookDiagnostics(worker, caps, type));
+    out.push(...mcpDiagnostics(worker, caps, type));
 
     if (worker.harness.reasoningLevel && !caps.reasoningLevel) {
       out.push(

@@ -313,9 +313,6 @@
       "anti-slop(no-known-value-widening)": 1,
       "eslint(complexity)": 1
     },
-    "src/harness/capabilities.ts": {
-      "eslint(complexity)": 1
-    },
     "src/harness/driver.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 3,
       "eslint(complexity)": 2
@@ -658,9 +655,6 @@
     "src/registry/git.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
-    "src/registry/registry.ts": {
-      "eslint(complexity)": 1
-    },
     "src/registry/worktrees.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-params)": 1
@@ -797,10 +791,6 @@
     },
     "src/runtime/runtime.ts": {
       "eslint(max-params)": 1
-    },
-    "src/runtime/start.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 2
     }
   },
   "types": {

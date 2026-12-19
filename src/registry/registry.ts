@@ -104,6 +104,44 @@ export interface CheckoutResult {
   warnings: string[];
 }
 
+/** Throws when registered factories declare the repository of a key without forge on several forges. */
+async function refuseSeveralForges(
+  key: CheckoutKey,
+  config: MachineConfig,
+): Promise<void> {
+  const forges = new Set<string>();
+  for (const f of config.factories) {
+    for (const repo of await declaredRepositories(f.path)) {
+      if (keyMatches(key, repo) && repo.codeForge !== undefined)
+        forges.add(repo.codeForge.toLowerCase());
+    }
+  }
+  if (forges.size > 1) {
+    throw new RegistryError(
+      `${formatCheckoutKey(key)} is declared on several forges (${[...forges].toSorted().join(", ")}); name one: ${[
+        ...forges,
+      ]
+        .toSorted()
+        .map((f) => `${f}:${key.owner}/${key.name}`)
+        .join(" or ")}`,
+    );
+  }
+}
+
+/** The warning for a checkout none of whose remotes is the key's repository; undefined when one is. */
+function checkoutRemoteWarning(
+  key: CheckoutKey,
+  found: Awaited<ReturnType<typeof remotes>>,
+): string | undefined {
+  const probe: RepoRef = { owner: key.owner, name: key.name };
+  if (key.forge !== undefined) probe.codeForge = key.forge;
+  if (found.length === 0)
+    return "the checkout has no remote of a known form; it cannot be matched by its remote";
+  if (!found.some((r) => remoteMatches(probe, r.repo)))
+    return `no remote of the checkout is ${formatCheckoutKey(key)} (remotes: ${found.map((r) => `${r.remote} = ${describeRemote(r.repo)}`).join(", ")})`;
+  return undefined;
+}
+
 /**
  * Maps a repository to a local checkout. The directory must be a git work tree (its top level is
  * recorded). Warns when no remote of the checkout is that repository, and refuses a key without
@@ -129,38 +167,10 @@ export async function mapCheckout(
     warnings.push(`using the work tree's top level ${top}`);
 
   const config = readConfig(env);
-  if (key.forge === undefined) {
-    const forges = new Set<string>();
-    for (const f of config.factories) {
-      for (const repo of await declaredRepositories(f.path)) {
-        if (keyMatches(key, repo) && repo.codeForge !== undefined)
-          forges.add(repo.codeForge.toLowerCase());
-      }
-    }
-    if (forges.size > 1) {
-      throw new RegistryError(
-        `${formatCheckoutKey(key)} is declared on several forges (${[...forges].toSorted().join(", ")}); name one: ${[
-          ...forges,
-        ]
-          .toSorted()
-          .map((f) => `${f}:${key.owner}/${key.name}`)
-          .join(" or ")}`,
-      );
-    }
-  }
+  if (key.forge === undefined) await refuseSeveralForges(key, config);
 
-  const found = await remotes(top);
-  const probe: RepoRef = { owner: key.owner, name: key.name };
-  if (key.forge !== undefined) probe.codeForge = key.forge;
-  if (found.length === 0)
-    warnings.push(
-      "the checkout has no remote of a known form; it cannot be matched by its remote",
-    );
-  else if (!found.some((r) => remoteMatches(probe, r.repo))) {
-    warnings.push(
-      `no remote of the checkout is ${formatCheckoutKey(key)} (remotes: ${found.map((r) => `${r.remote} = ${describeRemote(r.repo)}`).join(", ")})`,
-    );
-  }
+  const remoteWarning = checkoutRemoteWarning(key, await remotes(top));
+  if (remoteWarning !== undefined) warnings.push(remoteWarning);
 
   const keyText = formatCheckoutKey(key);
   updateConfig(env, (c) => {
