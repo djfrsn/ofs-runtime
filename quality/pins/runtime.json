@@ -201,7 +201,6 @@
       "eslint(complexity)": 1
     },
     "src/cli/commands/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
       "eslint(complexity)": 2,
       "eslint(max-lines-per-function)": 1
     },

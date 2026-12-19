@@ -5,15 +5,22 @@ import {
   improveReport,
   listProposals,
   type FactoryImproveReport,
+  type ReportRequest,
 } from "../../improve/read.js";
 import type { ProposalRecord, ProposalView } from "../../improve/records.js";
-import { selectFactory } from "../../registry/registry.js";
+import { selectFactory, type SelectOptions } from "../../registry/registry.js";
 import { openReadHome } from "../../runtime/read.js";
 import { dismissImprovement, improveFactory } from "../../runtime/human.js";
 import { ImproveError } from "../../runtime/improve.js";
 import type { CliCommand, CliContext, CliIO } from "../context.js";
 import { EXIT, reportError } from "../exit.js";
 import { humanTerminal, json, withRuntime } from "../shared.js";
+
+/** What `improveFactory` takes: the factory, the pattern and the signals to count. */
+type ImproveRequest = Parameters<typeof improveFactory>[1];
+
+/** What `dismissImprovement` takes: the factory and the reason. */
+type DismissRequest = NonNullable<Parameters<typeof dismissImprovement>[2]>;
 
 interface ImproveFlags {
   report?: boolean;
@@ -157,11 +164,12 @@ async function readOnly(
   const env = context.options.env ?? process.env;
   const home = openReadHome({ env });
   try {
-    const entry = await selectFactory({
-      ...(factory !== undefined ? { factory } : {}),
+    const select: SelectOptions = {
       cwd: context.options.cwd ?? process.cwd(),
       env,
-    });
+    };
+    if (factory !== undefined) select.factory = factory;
+    const entry = await selectFactory(select);
     context.setExitCode(await fn(entry, home, env));
   } catch (error) {
     context.setExitCode(reportError(context.io, error));
@@ -230,11 +238,11 @@ export const improveCommand: CliCommand = {
           await readOnly(context, opts.factory, async (entry, home, env) => {
             const s = since(opts.since);
             const t = task(opts.task);
-            const report = await improveReport(home, entry, env, {
-              ...(s !== undefined ? { since: s } : {}),
-              ...(t !== undefined ? { task: t } : {}),
-              ...(opts.includeUnvalidated ? { includeUnvalidated: true } : {}),
-            });
+            const request: ReportRequest = {};
+            if (s !== undefined) request.since = s;
+            if (t !== undefined) request.task = t;
+            if (opts.includeUnvalidated) request.includeUnvalidated = true;
+            const report = await improveReport(home, entry, env, request);
             if (opts.json) json(io, report);
             else printReport(io, report);
             return EXIT.ok;
@@ -249,20 +257,15 @@ export const improveCommand: CliCommand = {
           );
           const s = since(opts.since);
           const t = task(opts.task);
-          const outcome = await improveFactory(
-            runtime,
-            {
-              ...(opts.factory !== undefined ? { factory: opts.factory } : {}),
-              ...(opts.pattern !== undefined ? { pattern: opts.pattern } : {}),
-              ...(s !== undefined ? { since: s } : {}),
-              ...(t !== undefined ? { task: t } : {}),
-              ...(opts.includeUnvalidated ? { includeUnvalidated: true } : {}),
-              ...(opts.json
-                ? {}
-                : { onProgress: (line: string) => io.stdout(`${line}\n`) }),
-            },
-            terminal,
-          );
+          const request: ImproveRequest = {};
+          if (opts.factory !== undefined) request.factory = opts.factory;
+          if (opts.pattern !== undefined) request.pattern = opts.pattern;
+          if (s !== undefined) request.since = s;
+          if (t !== undefined) request.task = t;
+          if (opts.includeUnvalidated) request.includeUnvalidated = true;
+          if (!opts.json)
+            request.onProgress = (line: string) => io.stdout(`${line}\n`);
+          const outcome = await improveFactory(runtime, request, terminal);
           if (outcome.kind === "none") {
             if (opts.json) json(io, { proposal: null, reason: outcome.reason });
             else
@@ -332,13 +335,13 @@ export const improveCommand: CliCommand = {
             runtime,
             "dismiss a factory proposal",
           );
+          const request: DismissRequest = {};
+          if (opts.factory !== undefined) request.factory = opts.factory;
+          if (opts.reason !== undefined) request.reason = opts.reason;
           const record = await dismissImprovement(
             runtime,
             id,
-            {
-              ...(opts.factory !== undefined ? { factory: opts.factory } : {}),
-              ...(opts.reason !== undefined ? { reason: opts.reason } : {}),
-            },
+            request,
             terminal,
           );
           if (opts.json) json(io, record);
