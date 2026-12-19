@@ -10,7 +10,7 @@ import type {
   MapStageView,
 } from "../../../../../src/ui/web/api-types.ts";
 
-export function stage(
+function stage(
   name: string,
   options: Partial<MapStageView> = {},
 ): MapStageView {
