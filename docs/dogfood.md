@@ -277,8 +277,9 @@ cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10
 
   **The rule since (owner's decision, 2026-12-19):** a high or a medium finding sends a change
   back — what a team would call P0 to P2 — and a low one never does: it is listed with the
-  approval for the person who merges. From the third review on only a high finding goes back,
-  as before, so that the loop ends. It is this factory's prompt
+  approval for the person who merges. On the last review the task may make (the fourth here)
+  only a high finding goes back, so that the loop ends with the work delivered; before this the
+  cut was at the third. It is this factory's prompt
   (`factory/stages/review.md`), not a rule of the runtime.
 - **The reviewer was wrong once in a way that mattered, and right once.** It asked for an
   outputs file that holds only blanks to fail the stage; the request said an empty file is `{}`,

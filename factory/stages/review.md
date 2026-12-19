@@ -20,7 +20,8 @@ change sees it and decides; the loop does not fix it.
 - **Low**: an input nobody is likely to give, a missing test for behaviour that works, a
   document out of step, naming and style. Do not rate one of these medium to have it fixed.
 
-The loop has to end. The prompt says which review this is. From the third review on, ask for
-changes only for a high finding or for a defect that an earlier fix introduced; give every
-other finding in the list with the verdict `approved`. Do not raise a finding that contradicts
+The loop has to end. The prompt says which review this is and how many times the task may
+enter this stage. On the last entry the task may make, ask for changes only for a high finding:
+asking then fails the task, and its work is not delivered. Give every other finding in the list
+with the verdict `approved`. In every review before the last, a medium finding goes back. Do not raise a finding that contradicts
 the request's own wording: say that the request is unclear instead.
