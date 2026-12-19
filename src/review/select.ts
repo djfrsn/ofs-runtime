@@ -37,11 +37,11 @@ export interface ReviewerChoice {
   independence: ReviewIndependence;
 }
 
-const RANK: Record<ReviewIndependence, number> = {
+const RANK = {
   "different-family": 3,
   "different-model": 2,
   "same-model-new-session": 1,
-};
+} satisfies Record<ReviewIndependence, number>;
 
 interface Listed {
   adapter: string;

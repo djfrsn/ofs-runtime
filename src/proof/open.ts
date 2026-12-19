@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
 
-/** The platform's command that opens a file with its default application. */
-function openerCommand(platform: NodeJS.Platform = process.platform): {
+/** A command that opens a file, and its arguments for that file. */
+interface Opener {
   command: string;
   args: (file: string) => string[];
-} {
+}
+
+/** The platform's command that opens a file with its default application. */
+function openerCommand(platform: NodeJS.Platform = process.platform): Opener {
   if (platform === "darwin") return { command: "open", args: (f) => [f] };
   if (platform === "win32")
     return { command: "cmd", args: (f) => ["/c", "start", '""', f] };

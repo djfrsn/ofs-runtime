@@ -357,10 +357,17 @@ function proofText(p: Proof | null): string {
   }
 }
 
+/** What the plan text says besides the plan: the approving answers, the setup command and the digest. */
+export interface PlanTextOptions {
+  approve: string[];
+  setup?: string;
+  digest: string;
+}
+
 /** The plan as a person reads it at the approval gate: every criterion and every command. */
 export function renderPlanText(
   plan: ProofPlan,
-  options: { approve: string[]; setup?: string; digest: string },
+  options: PlanTextOptions,
 ): string {
   const lines = ["Proof plan (sha256 " + options.digest + "):"];
   for (const c of plan.criteria)
