@@ -10,6 +10,8 @@ import {
   runTask,
   useProofTemp,
 } from "./helpers.js";
+import { AGENT_SESSION_MARKER } from "../../src/harness/env.js";
+import { nodeCheck } from "../helpers/node-check.js";
 
 const t = useProofTemp();
 const setup = proofTaskSetup(t);
@@ -30,7 +32,9 @@ describe("the environment of a proof command", () => {
     vi.stubEnv("OFS_TEST_KEPT_OUT", "kept-out-value");
     const h = setup(
       command(
-        'test "$OFS_TEST_PASSED" = passed-value && test -z "$OFS_TEST_KEPT_OUT" && test -n "$PATH"',
+        nodeCheck(
+          "process.env.OFS_TEST_PASSED === 'passed-value' && (process.env.OFS_TEST_KEPT_OUT || '') === '' && (process.env.PATH || '') !== ''",
+        ),
       ),
       { executor: { commands: { pass: ["OFS_TEST_PASSED"] } } },
     );
@@ -47,7 +51,9 @@ describe("the environment of a proof command", () => {
     };
     const h = setup(
       command(
-        'test "$OFS_TEST_PARENT_ONLY" = from-parent && test -z "$OFS_TEST_NOT_PASSED"',
+        nodeCheck(
+          "process.env.OFS_TEST_PARENT_ONLY === 'from-parent' && (process.env.OFS_TEST_NOT_PASSED || '') === ''",
+        ),
       ),
       {
         executor: { commands: { parent, pass: ["OFS_TEST_PARENT_ONLY"] } },
@@ -63,7 +69,9 @@ describe("the environment of a proof command", () => {
     // The plan check refuses a command that names the override in full (242).
     const h = setup(
       command(
-        'test -z "$ANTHROPIC_API_KEY" && ! env | grep -q HUMAN_NON_INTERACTIVE= && test "$OFS_AGENT_SESSION" = 1',
+        nodeCheck(
+          `(process.env.ANTHROPIC_API_KEY || '') === '' && Object.keys(process.env).every((k) => k.endsWith('HUMAN_NON_INTERACTIVE') === false) && process.env.${AGENT_SESSION_MARKER} === '1'`,
+        ),
       ),
       {
         executor: {

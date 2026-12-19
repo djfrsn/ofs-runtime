@@ -54,7 +54,9 @@ const CASES: ShellCase[] = [
   },
   ...(["pwsh", "powershell"] as const).map((shell) => ({
     shell,
-    writeOutputs: `Set-Content -LiteralPath $env:OFS_OUTPUTS_FILE -Value '{"files": 3}' -NoNewline`,
+    // A .NET call, not Set-Content: under Windows PowerShell 5.1 on the Windows runner a
+    // command with Set-Content ran past the test's 20 s, while the others took under 1 s.
+    writeOutputs: `[IO.File]::WriteAllText($env:OFS_OUTPUTS_FILE, '{"files": 3}')`,
     nativeExit3: NODE_EXIT_3,
     shellExit2: "exit 2",
     sleep: 'node -e "setTimeout(() => {}, 30000)"',

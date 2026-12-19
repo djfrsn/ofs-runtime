@@ -11,6 +11,7 @@ import {
   shellPath,
 } from "../../src/exec/shells.js";
 import { makeFactory } from "./helpers.js";
+import { isAbsolute } from "node:path";
 
 /** A factory with one command stage, run with `shell`. */
 function factory(shell: string) {
@@ -56,7 +57,7 @@ describe("how each shell is started", () => {
   it("starts the program found on PATH, by its absolute path", () => {
     const sh = shellArgv("sh", "true");
     expect(sh.file).toBe(shellPath("sh"));
-    expect(sh.file.endsWith("sh")).toBe(true);
+    expect(isAbsolute(sh.file)).toBe(true);
   });
 
   it("gives PowerShell the command encoded, with lines that keep a native program's exit code", () => {

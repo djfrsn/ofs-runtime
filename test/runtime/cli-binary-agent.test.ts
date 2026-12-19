@@ -151,7 +151,9 @@ function setup(implementPrompt: string, withGate: boolean): Setup {
 const taskIdOf = (out: string) =>
   present(/task (t-[a-z0-9]+)/.exec(out)?.[1], "a task id");
 
-describe("ofs (built CLI, real ACP child process)", () => {
+// Each test starts the built CLI and an agent child two or three times: on the Windows runner
+// one such start takes 5 to 11 s, beyond the default 20 s for a test.
+describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
   beforeAll(() => {
     rmSync(PKG, { recursive: true, force: true });
     mkdirSync(PKG, { recursive: true });
