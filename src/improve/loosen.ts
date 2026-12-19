@@ -21,6 +21,7 @@
  */
 import { factoryDefaults, stageSettings } from "../exec/config.js";
 import { effectiveScorers } from "../measure/scorers.js";
+import { mappingOf, textOf } from "../numbers/payload.js";
 import type {
   EffectiveFactory,
   Gate,
@@ -59,26 +60,19 @@ const REFUSED_DIRS = [
 export function promptFiles(factoryData: JsonObject): string[] {
   const out: string[] = [];
   const walk = (stages: Json | undefined) => {
-    if (typeof stages !== "object" || stages === null || Array.isArray(stages))
-      return;
+    if (!isObject(stages)) return;
     for (const stage of Object.values(stages)) {
-      if (typeof stage !== "object" || stage === null || Array.isArray(stage))
-        continue;
+      if (!isObject(stage)) continue;
       const prompt = stage["prompt"];
-      if (
-        typeof prompt === "object" &&
-        prompt !== null &&
-        !Array.isArray(prompt) &&
-        typeof prompt["file"] === "string"
-      ) {
-        out.push(prompt["file"].replace(/^\.\//, ""));
+      const file = isObject(prompt) ? textOf(prompt["file"]) : undefined;
+      if (file !== undefined) {
+        out.push(file.replace(/^\.\//, ""));
       }
       walk(stage["stages"]);
     }
   };
   const bp = factoryData["blueprint"];
-  if (typeof bp === "object" && bp !== null && !Array.isArray(bp))
-    walk(bp["stages"]);
+  if (isObject(bp)) walk(bp["stages"]);
   return out;
 }
 
@@ -129,8 +123,9 @@ export function checkPaths(
 // Helpers
 // ---------------------------------------------------------------------------
 
+/** An object that is not null and not an array (zod's test of an object is exactly that). */
 function isObject(v: unknown): v is JsonObject {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return mappingOf(v) !== undefined;
 }
 
 /** JSON with sorted keys, `undefined` dropped: for equality of plain data. */
@@ -242,15 +237,15 @@ function scopeView(scope: Scope, before: Scope | undefined): JsonObject {
 }
 
 /** What a worker must keep: everything but its prompt, description and harness adapter, model and reasoning level. */
-function workerView(w: EffectiveFactory["workers"][string]): JsonObject {
+function workerView(w: EffectiveFactory["workers"][string]) {
   return {
-    harnessAuth: (w.harness.auth ?? null) as Json,
+    harnessAuth: w.harness.auth ?? null,
     local: w.local,
     role: w.role,
     runner: w.runner ?? null,
     secrets: w.secrets,
     mcpServers: w.mcpServers,
-    requiredRepos: w.requiredRepos as unknown as Json,
+    requiredRepos: w.requiredRepos,
     hooks: w.hooks,
     networkPolicy: w.networkPolicy ?? null,
     sharedBase: w.sharedBase ?? null,
@@ -297,26 +292,25 @@ function controlView(
   f: EffectiveFactory,
   before: EffectiveFactory,
   workerIds: readonly string[],
-): JsonObject {
-  const workers: JsonObject = {};
+) {
+  const workers: Record<string, ReturnType<typeof workerView>> = {};
   for (const id of workerIds) {
     const w = f.workers[id];
     if (w) workers[id] = workerView(w);
   }
   return {
     name: f.name,
-    repositories: f.repositories as unknown as Json,
+    repositories: f.repositories,
     codeForges: f.codeForges,
     foreman: f.foreman,
-    components: f.components as unknown as Json,
+    components: f.components,
     "x-ofs": factoryXofsView(xofs(f.ext)),
     workers,
     blueprint: f.blueprint
       ? scopeView(f.blueprint.root, before.blueprint?.root)
       : null,
-    scorers: effectiveScorers(f).map((s) =>
-      omit(s as unknown as JsonObject, ["file"]),
-    ) as unknown as Json,
+    // Every field of each scorer but its file.
+    scorers: effectiveScorers(f).map(({ file: _file, ...scorer }) => scorer),
     loaded: loadedView(f),
   };
 }

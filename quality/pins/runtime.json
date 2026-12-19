@@ -54,9 +54,6 @@
     "src/harness/turn.ts": {
       "type assertion": 3
     },
-    "src/improve/loosen.ts": {
-      "type assertion": 11
-    },
     "src/improve/read.ts": {
       "type assertion": 1
     },
@@ -355,12 +352,9 @@
       "eslint(no-underscore-dangle)": 1
     },
     "src/improve/loosen.ts": {
-      "anti-slop(no-chained-type-assertions)": 5,
       "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(no-unknown-returns)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
       "eslint(complexity)": 3,
       "eslint(max-lines)": 1
     },
