@@ -42,9 +42,6 @@
     "test/browser/ui.test.ts": {
       "type assertion": 22
     },
-    "test/ui/denials.test.ts": {
-      "type assertion": 1
-    },
     "test/ui/helpers.ts": {
       "type assertion": 1
     },
@@ -197,9 +194,6 @@
       "unicorn(consistent-function-scoping)": 1,
       "unicorn(no-array-reverse)": 1,
       "unicorn(no-array-sort)": 2
-    },
-    "test/ui/denials.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/factory.test.ts": {
       "eslint(max-lines)": 1,

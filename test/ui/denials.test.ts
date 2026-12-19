@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { factoryPaths, taskWorkspaceSpellings } from "../../src/exec/home.js";
 import { rootRunId } from "../../src/exec/ids.js";
+import { newEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import type { NumbersResponse } from "../../src/ui/web/api-types.js";
 import {
@@ -38,10 +39,12 @@ afterAll(async () => {
 });
 
 /** A `permission.decided` event that refused a read of `title`. */
-const deniedRead = (title: string) => ({
-  type: "permission.decided",
-  payload: { tool: `Read ${title}`, toolKind: "read", decision: "denied" },
-});
+const deniedRead = (title: string) =>
+  newEvent("permission.decided", {
+    tool: `Read ${title}`,
+    toolKind: "read",
+    decision: "denied",
+  });
 
 describe("permission denials of a tool call", () => {
   it("are grouped by the task’s own workspace folder, however the path is spelled", async () => {
@@ -62,13 +65,9 @@ describe("permission denials of a tool call", () => {
       { env: fixture.env },
     );
     try {
-      writer.append(
-        taskId,
-        [deniedRead(inside), deniedRead(planted)] as never[],
-        {
-          runId: rootRunId(taskId),
-        },
-      );
+      writer.append(taskId, [deniedRead(inside), deniedRead(planted)], {
+        runId: rootRunId(taskId),
+      });
     } finally {
       writer.close();
     }
