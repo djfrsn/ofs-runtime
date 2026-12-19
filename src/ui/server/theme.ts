@@ -26,11 +26,11 @@ const CUSTOM_LABEL = "Custom";
 const LABEL_LINE = /^\/\*\s*theme:\s*([^*\s][^*\r\n]{0,39}?)\s*\*\//;
 
 /** The label of each built-in theme; the compiler holds this to `BuiltInThemeId`. */
-const BUILT_IN_LABELS: Readonly<Record<BuiltInThemeId, string>> = {
+const BUILT_IN_LABELS = {
   default: "Default",
   terminal: "Terminal",
   soft: "Soft",
-};
+} satisfies Record<BuiltInThemeId, string>;
 
 /** The built-in themes in the switcher's order (a test holds it to the page's own list). */
 export const BUILT_IN_THEME_IDS: readonly BuiltInThemeId[] = [

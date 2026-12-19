@@ -1013,9 +1013,9 @@ export interface LiveAppend {
 export type BuiltInThemeId = "default" | "terminal" | "soft";
 
 /** A theme the page can show: a built-in one, or the person's own file (`ofs ui --theme`). */
-export type ThemeChoiceId = BuiltInThemeId | "custom";
+type ThemeChoiceId = BuiltInThemeId | "custom";
 
-export interface ThemeEntry {
+interface ThemeEntry {
   id: ThemeChoiceId;
   label: string;
 }

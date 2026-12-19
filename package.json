@@ -20,7 +20,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.web.json && node scripts/copy-ui-assets.mjs",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.web.json && node scripts/copy-ui-assets.mjs && node scripts/build-ui-app.mjs",
     "prepare": "npm run build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "lint": "node quality/ratchet.ts check lint lint-types",
