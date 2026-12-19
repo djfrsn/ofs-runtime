@@ -24,19 +24,12 @@ import type {
   MapTaskPositionView,
   MapVisitView,
   MapWorkerView,
-  TaskStatus,
 } from "../../../../src/ui/web/api-types.ts";
+import { factoryRefSchema, taskStatusSchema } from "../../data/schemas.ts";
 
 const strings = z.array(z.string());
 
-const status: z.ZodType<TaskStatus> = z.enum([
-  "queued",
-  "running",
-  "waiting_gate",
-  "completed",
-  "failed",
-  "cancelled",
-]);
+const status = taskStatusSchema;
 
 const edge: z.ZodType<MapEdgeView> = z.object({
   to: z.string(),
@@ -190,7 +183,7 @@ export const factoryMapSchema: z.ZodType<FactoryMapResponse> = z.object({
     description: z.string().exactOptional(),
     repositories: strings,
   }),
-  factories: z.array(z.object({ id: z.string(), name: z.string() })),
+  factories: z.array(factoryRefSchema),
   blueprint: blueprint.exactOptional(),
   workers: z.array(worker),
   components: z.array(component),

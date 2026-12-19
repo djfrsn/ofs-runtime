@@ -13,7 +13,7 @@ import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
 import { single } from "./layout/test-blueprints.ts";
 import { FactoryView } from "./factory-view.tsx";
 import { answers, liveResponse, mapResponse } from "./test-data.ts";
-import { stamp } from "./words.ts";
+import { stamp } from "../../format.ts";
 
 function show(hash: string, table: Map<string, FakeAnswer> = answers()) {
   window.history.replaceState(null, "", hash);
@@ -260,7 +260,8 @@ test("a new event reloads the map and keeps the open stage, its focus and a fold
   table.set("/api/factory/f-1/live", json(liveResponse({ positions: [] })));
   const asked = fetcher.asked.length;
   act(() => source.connection().onFactories());
-  await waitFor(() => expect(fetcher.asked.length).toBeGreaterThan(asked + 2));
+  // The live layer and the stage's visits reload; the blueprint, drawn once, does not.
+  await waitFor(() => expect(fetcher.asked.length).toBeGreaterThan(asked + 1));
   await screen.findByText("0 unfinished tasks of this factory");
   expect(screen.getByRole("region", { name: "build" })).toBe(panel);
   expect(document.activeElement).toBe(prompt);

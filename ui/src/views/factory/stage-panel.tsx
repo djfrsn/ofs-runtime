@@ -4,22 +4,23 @@
  * permission policy its agent runs under, who reviews it, and its numbers: the tasks there now,
  * the entries into it over the log, and its recent visits with a link to each task.
  */
-import type { Ref } from "react";
 import type {
   FactoryLiveResponse,
   FactoryMapResponse,
   MapStageView,
 } from "../../../../src/ui/web/api-types.ts";
 import { type Resource, useResource } from "../../data/services.tsx";
-import { age, plural } from "../../format.ts";
+import { age, plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { Button } from "../../kit/button.tsx";
+import { Panel } from "../../kit/card.tsx";
+import { SectionTitle } from "../../kit/text.tsx";
 import { Permissions } from "./permissions.tsx";
 import { ScrollText, StagePart, TaskList, TaskRow } from "./parts.tsx";
 import { ReviewerPlan } from "./reviewers.tsx";
 import { factoryLiveSchema } from "./schema.ts";
 import { Checks, Gates, StageFacts, Transitions } from "./stage-parts.tsx";
-import { stageTitle, stamp } from "./words.ts";
+import { LIVE_DEBOUNCE_MS, livePath, stageTitle } from "./words.ts";
 
 function Visits(props: {
   readonly factoryId: string;
@@ -27,8 +28,9 @@ function Visits(props: {
   readonly live: Resource<FactoryLiveResponse>;
 }) {
   const visits = useResource(
-    `/api/factory/${encodeURIComponent(props.factoryId)}/live?stage=${encodeURIComponent(props.stage)}`,
+    livePath(props.factoryId, props.stage),
     factoryLiveSchema,
+    { filter: { factoryId: props.factoryId }, debounceMs: LIVE_DEBOUNCE_MS },
   );
   const live = props.live.kind === "ready" ? props.live.data : null;
   const counts = live?.stages[props.stage];
@@ -108,31 +110,26 @@ function Texts(props: { readonly stage: MapStageView }) {
   );
 }
 
+const PANEL_ID = "map-stage";
+
+/** Gives the keyboard to the open stage's definition, without scrolling the page. */
+export function focusStagePanel(): void {
+  document.getElementById(PANEL_ID)?.focus({ preventScroll: true });
+}
+
 export function StagePanel(props: {
   readonly stage: MapStageView;
   readonly data: FactoryMapResponse;
   readonly live: Resource<FactoryLiveResponse>;
   readonly onClose: () => void;
-  readonly panelRef: Ref<HTMLElement>;
 }) {
   const { stage, data } = props;
   return (
-    <section
-      id="map-stage"
-      ref={props.panelRef}
-      tabIndex={-1}
-      aria-labelledby="map-stage-title"
-      data-slot="map-stage"
-      className="focus-ring rounded-panel frame border-line-strong bg-surface p-panel"
-    >
-      <div className="flex flex-wrap items-center gap-xs">
-        <h2
-          id="map-stage-title"
-          data-slot="map-stage-title"
-          className="m-0 font-mono text-md break-all"
-        >
+    <Panel id={PANEL_ID} tabIndex={-1} labelledBy="map-stage-title">
+      <div className="flex flex-wrap items-center gap-xs [&>[data-slot=map-stage-title]]:my-0 [&>[data-slot=map-stage-title]]:break-all">
+        <SectionTitle id="map-stage-title" slot="map-stage-title" verbatim>
           {stageTitle(stage)}
-        </h2>
+        </SectionTitle>
         <Badge>{stage.kind}</Badge>
         <span className="ml-auto">
           <Button variant="quiet" onPress={props.onClose}>
@@ -159,6 +156,6 @@ export function StagePanel(props: {
         stage={stage.name}
         live={props.live}
       />
-    </section>
+    </Panel>
   );
 }

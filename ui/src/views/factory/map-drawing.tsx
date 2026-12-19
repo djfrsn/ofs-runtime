@@ -48,9 +48,9 @@ export interface DrawingState {
 
 function boxStroke(selected: boolean, busy: boolean): string {
   if (selected)
-    return "stroke-ink [stroke-width:var(--factory-map-selected-width)]";
-  if (busy) return "stroke-accent [stroke-width:var(--factory-map-busy-width)]";
-  return "stroke-line-strong [stroke-width:var(--factory-map-box-width)] group-hover:stroke-ink-2";
+    return "stroke-ink [stroke-width:var(--ofs-diagram-selected-width)]";
+  if (busy) return "stroke-accent [stroke-width:var(--ofs-diagram-busy-width)]";
+  return "stroke-line-strong [stroke-width:var(--ofs-diagram-box-width)] group-hover:stroke-ink-2";
 }
 
 function StageBox(props: {
@@ -92,7 +92,7 @@ function StageBox(props: {
         height={node.h}
         data-slot="map-box"
         className={cx(
-          "[rx:var(--factory-map-box-radius)] group-focus-visible:stroke-focus group-focus-visible:[stroke-width:var(--factory-map-focus-width)]",
+          "[rx:var(--ofs-diagram-box-radius)] group-focus-visible:stroke-focus group-focus-visible:[stroke-width:var(--ofs-diagram-focus-width)]",
           scope ? "fill-transparent [stroke-dasharray:4_3]" : "fill-surface",
           boxStroke(selected, here > 0),
         )}
@@ -104,7 +104,7 @@ function StageBox(props: {
           width={node.w}
           height={METRICS.scopeHeadH}
           data-slot="map-box-head"
-          className="fill-surface-alt stroke-line-strong [rx:var(--factory-map-box-radius)] [stroke-width:var(--factory-map-box-width)]"
+          className="fill-surface-alt stroke-line-strong [rx:var(--ofs-diagram-box-radius)] [stroke-width:var(--ofs-diagram-box-width)]"
         />
       ) : null}
     </g>
