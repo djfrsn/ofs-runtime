@@ -1,0 +1,56 @@
+/** Kit page: messages (empty state, error, callout, disclosure) and the views' compositions. */
+import { Callout, ErrorBox } from "../../kit/alert.tsx";
+import { EmptyState } from "../../kit/empty-state.tsx";
+import { Disclosure, TextBlock } from "../../kit/text.tsx";
+import { FactoryCard } from "../overview/factory-card.tsx";
+import { GateCard } from "../shared/gate-card.tsx";
+import { RetryCommand } from "../shared/retry-command.tsx";
+import { Group } from "./kit-parts.tsx";
+import {
+  SAMPLE_FACTORIES,
+  SAMPLE_FREE_GATE,
+  SAMPLE_GATE,
+  SAMPLE_NOW,
+} from "./samples.ts";
+
+export function Messages() {
+  return (
+    <Group id="kit-messages" title="Messages">
+      <EmptyState
+        title="Empty state"
+        text="What is missing, and the command that fixes it."
+        commands={["ofs register <path-to-factory>"]}
+      />
+      <ErrorBox title="Error box" message="404 Not Found: no task t-zz" />
+      <Callout>
+        <p className="m-0">
+          <strong>Callout:</strong> 2 queued tasks will not move until a runtime
+          process runs them.
+        </p>
+      </Callout>
+      <Callout tone="attention">
+        <p className="m-0">Callout, attention tone.</p>
+      </Callout>
+      <Disclosure summary="Disclosure: what the stage presented">
+        <TextBlock>
+          {"Text kept as written.\n<script>alert(1)</script> stays text."}
+        </TextBlock>
+      </Disclosure>
+    </Group>
+  );
+}
+
+export function Compositions() {
+  return (
+    <Group id="kit-compositions" title="Compositions from the views">
+      <GateCard gate={SAMPLE_GATE} now={SAMPLE_NOW} />
+      <GateCard gate={SAMPLE_FREE_GATE} now={SAMPLE_NOW} />
+      <RetryCommand taskId="t-c3" />
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-md">
+        {SAMPLE_FACTORIES.map((factory) => (
+          <FactoryCard key={factory.id} factory={factory} />
+        ))}
+      </div>
+    </Group>
+  );
+}

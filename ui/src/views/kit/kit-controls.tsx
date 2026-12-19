@@ -1,0 +1,48 @@
+/** Kit page: the controls (buttons, the segmented control, the command box). */
+import { useState } from "react";
+import { Button } from "../../kit/button.tsx";
+import { CommandBox } from "../../kit/command.tsx";
+import { SegmentedControl } from "../../kit/segmented.tsx";
+import { Group, Specimen } from "./kit-parts.tsx";
+
+export function Controls() {
+  const [range, setRange] = useState<"today" | "7d" | "30d" | "all">("7d");
+  const [presses, setPresses] = useState(0);
+  return (
+    <Group id="kit-controls" title="Controls">
+      <Specimen name="Button">
+        <Button onPress={() => setPresses((n) => n + 1)}>
+          Pressed {presses} times
+        </Button>
+        <Button variant="quiet" icon="chevron" onPress={() => setPresses(0)}>
+          Reset
+        </Button>
+        <Button disabled onPress={() => setPresses(0)}>
+          Disabled
+        </Button>
+        <Button pressed onPress={() => setPresses(0)}>
+          Toggled on
+        </Button>
+      </Specimen>
+      <Specimen name="SegmentedControl">
+        <SegmentedControl
+          label="Range"
+          value={range}
+          onChange={setRange}
+          segments={[
+            { value: "today", label: "Today" },
+            { value: "7d", label: "7 days" },
+            { value: "30d", label: "30 days" },
+            { value: "all", label: "All" },
+          ]}
+        />
+      </Specimen>
+      <Specimen name="CommandBox">
+        <div className="w-full max-w-180">
+          <CommandBox command="ofs answer g-sample yes" />
+          <CommandBox command={`ofs run --factory web-app "<request>"`} />
+        </div>
+      </Specimen>
+    </Group>
+  );
+}
