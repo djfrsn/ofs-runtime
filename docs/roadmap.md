@@ -557,6 +557,28 @@ items are pulled into the patch; the rest stays in 0.3.
     repository and on the scratch repository: pull requests read and write, contents read, no
     webhook; the key file stays outside every repository, and the machine config holds the App's
     id, the installation's id and the path of the key file.
+  - Pull request artifacts, an opt-in of the factory (the owner asked for it; GitHub's feature
+    is a public preview, so this is the part of the patch most likely to change). GitHub can
+    hold Markdown or HTML documents on a pull request, each tied to a commit, in an Artifacts
+    tab. A factory that turns it on has the runtime publish, after delivery and again after
+    every update push, the documents it already makes: the evidence sheet (one self-contained
+    HTML file per task), the review rendered the same way (verdict and findings), and the
+    documents attached to the task (U7). Publishing a name again replaces it, so each has one
+    fixed name.
+    - Done with `gh pr-artifact publish <pull request URL> <file>` of the extension
+      `github/gh-pr-artifact`, by the runtime and under the identity the step names; its README
+      says a publish is one request and works with an installation token. Like `gh stack` it is
+      an extension: `ofs doctor` checks for it when a factory uses it, and a failed publish is
+      recorded and reported and does not fail the delivery, because the pull request is the
+      delivery and a preview may be off for the repository or the account.
+    - An artifact is a document and not a review, so the rule against reviewing one's own pull
+      request should not apply: a factory with one identity would get its whole review on the
+      pull request this way. Not tested.
+    - Read from the extension's README on 2026-12-19 and not from a run: access to the preview
+      is granted per user, and a person sees the tab only after turning the preview on for
+      their account. Not found anywhere: limits of size and number, the permission a GitHub App
+      needs, how the HTML is sandboxed, GitHub Enterprise Server. The first step of the work is
+      one publish by hand on the scratch repository, which answers what a real run answers.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
