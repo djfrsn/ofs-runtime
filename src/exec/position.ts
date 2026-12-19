@@ -1,5 +1,6 @@
 import type { Json } from "../model/types.js";
-import type { TextRef } from "./events.js";
+import type { GateMode, TextRef } from "./events.js";
+import type { PendingLimitEdge } from "./visit-limit-types.js";
 
 /**
  * The executor's durable position inside a task. Serialized as JSON in the state store and
@@ -81,6 +82,11 @@ export type Phase =
       path?: string[];
       /** Set by `retryTask` after a visit-limit failure: enter once more without the limit. */
       force?: boolean;
+      /**
+       * Set when a person answered `again` at the `visit-limit` gate: this entry is one more than
+       * `maxVisits` allows, and `visit.counted` records it as such (docs/execution.md).
+       */
+      atLimitGate?: boolean;
     }
   /** Issue a stage turn for a leaf stage. */
   | ({
@@ -129,13 +135,19 @@ export type Phase =
       stage: string;
       gate: string;
       visit: number;
-      /** `requested`: the stage asked mid-work and continues after the answer. `completion`: next gate or edges. */
-      mode: "requested" | "completion";
+      /**
+       * `requested`: the stage asked mid-work and continues after the answer. `completion`: next
+       * gate or edges. `limit`: the runtime's own gate at a stage's visit limit, and the edge it
+       * holds is in `limit`.
+       */
+      mode: GateMode;
       /** For `requested`: the attempt to continue with. For `completion`: the index of this gate. */
       attempt: number;
       index: number;
       requested: string[];
       skip: string[];
+      /** `mode: limit`: the edge that was about to be taken when the stage reached its limit. */
+      limit?: PendingLimitEdge;
     }
   /** The task is finished; no step remains. */
   | { kind: "done" };

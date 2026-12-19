@@ -24,6 +24,10 @@ import {
 import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
 import { checkStageRun } from "./xofs-run.js";
 
+// The rules of `x-ofs.atVisitLimit` and of the gate name the runtime keeps live next door;
+// `src/resolve/check.ts` takes every x-ofs rule of the expanded graph from this module.
+export { checkVisitLimits } from "./xofs-visit-limit.js";
+
 const KEY = "x-ofs";
 
 /** Validates `x-ofs` on one stage object (shape and semantics). `stagePointer` points at the stage. */

@@ -96,6 +96,29 @@ describe("standingSection", () => {
     expect(text).toContain("may enter this stage 4 time(s)");
     expect(text).toContain("this is entry 1");
     expect(text).toContain("No earlier review of this change");
+    expect(text).not.toContain("the last review");
+  });
+
+  // The entry at the limit, and the extra one a person allows at the visit-limit gate, are both
+  // the last the stage may count on: the limit never changes (docs/execution.md, 342).
+  it("names the last entry the limit allows as the last review", () => {
+    const text = standingSection({ visit: 4, maxVisits: 4, earlier: [] }).join(
+      "\n",
+    );
+    expect(text).toContain("This is the last review this task may make.");
+    expect(text).not.toContain("one more than the limit allows");
+  });
+
+  it("tells an extra visit it is one more than the limit, and again the last", () => {
+    const text = standingSection({ visit: 5, maxVisits: 4, earlier: [] }).join(
+      "\n",
+    );
+    expect(text).toContain("may enter this stage 4 time(s)");
+    expect(text).toContain("this is entry 5");
+    expect(text).toContain(
+      "This entry is one more than the limit allows, let through by a person at the visit-limit gate.",
+    );
+    expect(text).toContain("This is the last review this task may make.");
   });
 
   it("numbers the review by the reviews made, not by the entries", () => {

@@ -150,7 +150,7 @@ function describeScopeEvent(
     case "scope.left":
       return `scope ${e.payload.scope} left at ${e.payload.endedAt}`;
     case "visit.counted":
-      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}`;
+      return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}${e.payload.atLimitGate ? ", allowed at the visit-limit gate" : ""}`;
     case "visit.limit":
       return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}`;
     case "stage.started": {

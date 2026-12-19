@@ -28,6 +28,29 @@ export interface EdgeOption {
 }
 
 /**
+ * How an edge was chosen, as `edge.chosen` records it: `code` (the only edge), `model` (the scope
+ * worker, with the number it picked), `output` (a condition on a stage's output or on a gate's
+ * answer), or `limit` (the runtime took the forward edge of a stage that reached its visit limit,
+ * after the `visit-limit` gate was answered `accept`).
+ */
+export interface EdgeChoice {
+  how: "code" | "model" | "output" | "limit";
+  /** `how: model`: the number the scope worker picked (1-based). */
+  choice?: number;
+  /** The reason the scope worker gave, when it gave one. */
+  reason?: string;
+  /** `how: output`: the condition that held, absent for the edge that carries none. */
+  condition?: EdgeConditionPayload;
+}
+
+/**
+ * How a gate opened: asked for by its stage mid-work, opened when the stage's work was done, or
+ * opened by the runtime itself at a stage's visit limit (`limit`, docs/execution.md) — the one
+ * mode no factory declares.
+ */
+export type GateMode = "requested" | "completion" | "limit";
+
+/**
  * The condition that chose an edge (`how: "output"`): the output key or the gate it read, the
  * stage it was read from, and the value seen. A value whose JSON text is longer than
  * `MAX_LOGGED_VALUE` characters is logged by digest and length instead.

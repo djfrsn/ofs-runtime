@@ -7,6 +7,7 @@ import { taskWorkspacePath } from "../exec/home.js";
 import {
   newEvent,
   type EventContext,
+  type GateMode,
   type NewEvent,
   type OfsEvent,
 } from "../exec/events.js";
@@ -179,7 +180,7 @@ export function planApproval(
   gate: {
     id: string;
     gate: string;
-    mode: "requested" | "completion";
+    mode: GateMode;
     choice?: string;
     answeredBy?: string;
     /** The delegate that answered, when one did; a delegate never approves a plan. */

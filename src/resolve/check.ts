@@ -12,7 +12,7 @@ import type {
 import { diag } from "../load/codes.js";
 import { isObject, isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
-import { checkStageChecks } from "../load/xofs.js";
+import { checkStageChecks, checkVisitLimits } from "../load/xofs.js";
 import { checkDeliverRepositories } from "../load/xofs-deliver.js";
 import { checkEdgeConditions } from "../load/xofs-edge.js";
 import { checkFinallyEnvStages } from "../load/xofs-finally.js";
@@ -489,6 +489,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkBlueprint(effective),
     ...checkStageReferences(effective),
     ...checkStageChecks(effective),
+    ...checkVisitLimits(effective),
     ...checkEdgeConditions(effective),
     ...checkDeliverRepositories(effective),
     ...checkRunEnvStages(effective),

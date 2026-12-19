@@ -43,7 +43,7 @@ const gate = z.object({
   presented: z.string(),
   expectedOutputs: z.string(),
   answers: z.array(z.string()).exactOptional(),
-  mode: z.enum(["requested", "completion"]),
+  mode: z.enum(["requested", "completion", "limit"]),
   openedAt: z.string(),
   answerCommands: z.array(z.string()),
 }) satisfies z.ZodType<GateView>;

@@ -97,9 +97,17 @@ function reviewLines(review: EarlierReview, number: number): string[] {
 /** The section of the review prompt that says where the review stands. */
 export function standingSection(standing: ReviewStanding): string[] {
   const { earlier, maxVisits, visit } = standing;
+  // An entry past the limit is one a person allowed at the visit-limit gate (docs/execution.md).
+  // It is again the last the stage may count on: the limit itself never changes (342).
+  const extra =
+    visit > maxVisits
+      ? " This entry is one more than the limit allows, let through by a person at the visit-limit gate."
+      : "";
+  const last =
+    visit >= maxVisits ? " This is the last review this task may make." : "";
   const lines = [
     "## Where this review stands",
-    `This is review ${earlier.length + 1} of this change in this task. The task may enter this stage ${maxVisits} time(s) and this is entry ${visit}. A task that goes past the limit of a stage fails, and its work is not delivered.`,
+    `This is review ${earlier.length + 1} of this change in this task. The task may enter this stage ${maxVisits} time(s) and this is entry ${visit}.${extra}${last} A task that goes past the limit of a stage does not go on by itself, and its work is not delivered unless a person lets it through.`,
   ];
   if (earlier.length === 0)
     lines.push("No earlier review of this change was made by this stage.");

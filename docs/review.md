@@ -118,7 +118,10 @@ worker must have a role. The runtime then:
     review on, ask for changes only for a high finding" is one it cannot follow. Earlier
     findings are given as claims to check against the change as it is now, each on one line, at
     most 500 characters and 30 per review; an entry skipped for low risk is not counted as a
-    review (decision 272);
+    review (decision 272). The last entry the limit allows is named as the last review the task
+    may make, and an entry a person let through at the visit-limit gate
+    ([execution.md](execution.md#the-gate-at-a-visit-limit)) is told it is one more than the limit
+    allows and again the last: the limit itself never changes (decision 342);
   - the acceptance criteria: the task's approved proof plan when there is one, else the task
     request;
   - the diff of the task's committed changes (`base..HEAD` of each repository), cut at

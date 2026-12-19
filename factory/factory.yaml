@@ -57,6 +57,11 @@ blueprint:
         file: stages/implement.md
       outputs: A summary of the change, the files changed, and how it was tested.
       x-ofs:
+        # At the limit the task asks the person instead of failing: take the work as it is (the
+        # task goes on to `ship`), allow one more round, or stop (docs/execution.md).
+        atVisitLimit:
+          gate: true
+          accept: ship
         checks:
           - name: install
             run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix ui

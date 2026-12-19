@@ -123,13 +123,13 @@ the message:
 | --- | --- | --- |
 | `scope.entered` | `scope` | the root scope at creation; a nested scope when its wrapper is entered |
 | `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
-| `visit.counted` | `visit`, `maxVisits` | a stage was entered (the counter's new value) |
+| `visit.counted` | `visit`, `maxVisits`, `atLimitGate?` (true when this entry is the extra one a person allowed at the `visit-limit` gate) | a stage was entered (the counter's new value) |
 | `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
 | `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` (from `workspace.prepared`) | a stage was entered |
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
 | `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended` |
 | `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
-| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output`), `choice?` (1-based), `reason?`, `condition?` (`output` or `gate`, `of`, the value), `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
+| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output` / `limit`), `choice?` (1-based), `reason?`, `condition?` (`output` or `gate`, `of`, the value), `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?`, `atVisitLimit?` (`answer`, `stage`, `visit`, `maxVisits`) | an edge was taken |
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
@@ -154,6 +154,14 @@ from nothing else (decision 254), so a `gate` condition and the log always agree
 
 The edge that carries no condition is taken when none of the others held; it has
 no `condition`, and its `reason` says so.
+
+An edge taken after the runtime's gate at a stage's visit limit
+([execution.md](execution.md#the-gate-at-a-visit-limit)) carries `atVisitLimit`:
+the `answer` the gate was given (`accept` or `again`), the `stage` that had
+reached its limit, the `visit` that would have been and the `maxVisits` that
+stopped it. For `again` the edge is the one that was held, so `how` and `choice`
+are what chose it in the first place; for `accept` the runtime took the forward
+edge the limited stage names, and `how` is `limit`.
 
 ### Agent turns
 
@@ -312,11 +320,29 @@ event.
 | --- | --- | --- |
 | `gate.evaluated` | `gate`, `open`, `how` (`unconditional` / `openIf` / `model`), `command?`, `exitCode?`, `reason?` | a gate was checked at stage completion |
 | `gate.rejected` | `gate`, `attempt`, `reason` | the worker's gate decision was not `{ "open": boolean }` |
-| `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion`), `prompt`, `expectedOutputs`, `answers?`, `answeredBy?` (`person` when the gate's `x-ofs.answeredBy` refuses delegates), `presented`, `question?` | a gate opened; the task waits |
+| `gate.opened` | `gateId`, `gate`, `mode` (`requested` / `completion` / `limit`), `prompt`, `expectedOutputs`, `answers?`, `answeredBy?` (`person` when the gate's `x-ofs.answeredBy` refuses delegates), `presented`, `question?`, `visitLimit?` (`mode: limit`: the facts below) | a gate opened; the task waits |
 | `gate.answered` | `gateId`, `gate`, `choice?`, `text?` (the answerer's exact words), `by` (`human` for a person, `delegate` for a delegate of one), `channel` (e.g. `cli`), `interactive?` (whether the command ran in an interactive terminal), `delegate?` (the delegate's name, when `by` is `delegate`), `rule?` (the `factory`, `gate`, `stage` and `answers` of the machine config's rule that allowed that delegate, as declared) | `answerGate` (a person) or `answerGateAsDelegate` (a delegate, 331) |
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `delegate?`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused an answer (an unknown gate id has no task to log it on) |
 | `gate.reopened` | `gateId`, `gate`, `differences` (the kinds `ofs verify` reported for the gate, e.g. `gate-answered-without-event`), `found` (`ofs verify`'s sentence for each, as it was before the row was cleared; a text by length and digest only), `reason` (which gate, and the commands a person runs) | the next `run` found the gate's row saying answered while the log does not hold that answer; the row's answer is cleared, the gate is open again and the task waits (decision 254). Its own step, `step.committed` with step `gate.reopened` and status `waiting_gate` |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
+
+`mode: limit` is the gate the runtime opens itself when an edge would enter a
+stage past its `maxVisits` and the stage asks for a gate
+(`x-ofs.atVisitLimit`, [execution.md](execution.md#the-gate-at-a-visit-limit)).
+No factory declares a gate of that name or that mode, and `ofs validate` refuses
+one that tries (`x-ofs/gate-name-reserved`). Its `answers` are always `accept`,
+`again` and `stop`, its `presented` is the outputs of the stage the edge leaves,
+and `visitLimit` holds the facts of the limit:
+
+| Field | Meaning |
+| --- | --- |
+| `from` | The stage the edge leaves, or `start` when it leaves a scope's `start` |
+| `to` | The stage that reached its limit: the edge's target |
+| `visit` | The visit that would have been: one more than `maxVisits` allows |
+| `maxVisits` | The limit, which no answer changes |
+| `accept` | The forward edge the answer `accept` takes (`x-ofs.atVisitLimit.accept`): a stage, or `end` |
+| `choice` | How the held edge was chosen: `how`, and `choice`, `reason` and `condition` as `edge.chosen` records them |
+| `options` | The edges the choice was made from (`[{ to, when? }]`, the full list) |
 
 ### Measure (scorers and benchmarks)
 

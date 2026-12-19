@@ -40,7 +40,7 @@ export interface GateView {
   presented: string;
   expectedOutputs: string;
   answers?: string[];
-  mode: "requested" | "completion";
+  mode: "requested" | "completion" | "limit";
   openedAt: string;
   /** The exact `ofs answer` commands (one per allowed answer, or one with free text). */
   answerCommands: string[];

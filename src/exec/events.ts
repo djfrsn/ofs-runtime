@@ -13,11 +13,16 @@ import type {
   ProofTamperFlaggedPayload,
 } from "../proof/types.js";
 import type {
+  PendingLimitEdge,
+  VisitLimitEdgePayload,
+} from "./visit-limit-types.js";
+import type {
   BenchCheckPayload,
   CommandOutcome,
-  EdgeConditionPayload,
+  EdgeChoice,
   EdgeOption,
   FinallyOutcome,
+  GateMode,
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
@@ -115,7 +120,8 @@ export interface PayloadMap extends ModulePayloads {
   // --- graph -----------------------------------------------------------------
   "scope.entered": { scope: string };
   "scope.left": { scope: string; endedAt: string; result: Json };
-  "visit.counted": { visit: number; maxVisits: number };
+  /** `atLimitGate`: the entry past `maxVisits` a person allowed at the `visit-limit` gate. */
+  "visit.counted": { visit: number; maxVisits: number; atLimitGate?: boolean };
   "visit.limit": { visit: number; maxVisits: number };
   "stage.started": {
     visit: number;
@@ -144,24 +150,17 @@ export interface PayloadMap extends ModulePayloads {
     paths: string[];
     pathCount: number;
   };
-  "edge.chosen": {
+  "edge.chosen": EdgeChoice & {
     scope: string;
     from: string;
     to: string;
-    /**
-     * `code`: the only edge. `model`: the scope worker chose. `output`: a condition on a stage's
-     * output or on a gate's answer did, with no model call.
-     */
-    how: "code" | "model" | "output";
-    choice?: number;
-    reason?: string;
-    /** `how: output`: the condition that held, absent for the edge that carries none. */
-    condition?: EdgeConditionPayload;
     options: EdgeOption[];
     /** The edge follows a human gate answer of `from` and sends work back to a stage already visited. */
     kickback: boolean;
     /** Gates of `from` answered by a human in this visit, as `<stage>/<gate>`. */
     afterGates?: string[];
+    /** The edge was taken after the runtime's `visit-limit` gate, and the answer it was given. */
+    atVisitLimit?: VisitLimitEdgePayload;
   };
   "edge.rejected": {
     scope: string;
@@ -320,7 +319,7 @@ export interface PayloadMap extends ModulePayloads {
   "gate.opened": {
     gateId: string;
     gate: string;
-    mode: "requested" | "completion";
+    mode: GateMode;
     prompt: string;
     expectedOutputs: string;
     answers?: string[];
@@ -329,6 +328,8 @@ export interface PayloadMap extends ModulePayloads {
     /** What the worker presented: the stage's outputs (completion) or its question (requested). */
     presented: string;
     question?: string;
+    /** `mode: limit`: the stage that reached its limit, the limit, and the edge that was held. */
+    visitLimit?: PendingLimitEdge;
   };
   "gate.answered": {
     gateId: string;
@@ -360,7 +361,7 @@ export interface PayloadMap extends ModulePayloads {
   "gate.resumed": {
     gateId: string;
     gate: string;
-    mode: "requested" | "completion";
+    mode: GateMode;
   };
   // --- measure: scorers and benchmarks (written after a task's run; never change task state) ---
   /** The judge answered with a label the scorer does not define, or no valid result; it is asked again. */

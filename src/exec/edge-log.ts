@@ -13,13 +13,29 @@ function sawValue(condition: EdgeConditionPayload): string {
 
 /**
  * `by code`, `by <worker>: 2 of 3`, `by output <stage>.<key> = <value>`, or
- * `by gate <name> = <answer>`; `by condition: none held` for the edge that carries none.
+ * `by gate <name> = <answer>`; `by condition: none held` for the edge that carries none. An edge
+ * taken after the runtime's gate at a visit limit names the answer that let it be taken
+ * (docs/execution.md).
  */
 export function describeEdgeChoice(
   payload: PayloadMap["edge.chosen"],
   worker: string,
 ): string {
+  const limit = payload.atVisitLimit;
+  if (limit === undefined) return choiceText(payload, worker);
+  const at = `${limit.answer} at the visit-limit gate of ${limit.stage}`;
+  return payload.how === "limit"
+    ? `by ${at}`
+    : `${choiceText(payload, worker)}, ${at}`;
+}
+
+/** The choice itself, without what the visit-limit gate added to it. */
+function choiceText(
+  payload: PayloadMap["edge.chosen"],
+  worker: string,
+): string {
   if (payload.how === "code") return "by code";
+  if (payload.how === "limit") return "by the visit-limit gate";
   if (payload.how === "model")
     return `by ${worker}: ${payload.choice} of ${payload.options.length}`;
   const condition = payload.condition;

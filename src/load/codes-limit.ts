@@ -1,0 +1,40 @@
+/**
+ * Diagnostic codes of the gate the runtime opens at a stage's visit limit
+ * (`x-ofs.atVisitLimit`, docs/execution.md) and of the gate name it keeps for itself.
+ * Part of the registry of diagnostic codes; see `codes.ts`.
+ */
+import type { CodeInfo } from "./code-info.js";
+
+export const LIMIT_CODES = {
+  "x-ofs/at-visit-limit-gate-accept": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.atVisitLimit`: `gate: true` needs an `accept` target, and an `accept` target needs `gate: true`. The gate offers the answer `accept`, so the forward edge it takes has to be named.",
+  },
+  "x-ofs/at-visit-limit-accept-unknown": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.atVisitLimit.accept` is neither `end` nor a stage of the limited stage's own scope: the runtime takes it as an edge of that scope.",
+    postExpansion: true,
+  },
+  "x-ofs/at-visit-limit-accept-self": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.atVisitLimit.accept` is the limited stage itself: accepting would enter the stage that just reached its limit.",
+    postExpansion: true,
+  },
+  "x-ofs/gate-name-reserved": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A gate named `visit-limit`: that name belongs to the gate the runtime opens at a stage's visit limit, and an edge condition could not tell the two apart.",
+    postExpansion: true,
+  },
+} as const satisfies Record<string, CodeInfo>;

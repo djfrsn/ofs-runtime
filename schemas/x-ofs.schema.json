@@ -314,6 +314,25 @@
           "$ref": "#/$defs/positiveInteger",
           "description": "How many times a task may enter the stage (default 5)."
         },
+        "atVisitLimit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "gate"
+          ],
+          "properties": {
+            "gate": {
+              "type": "boolean",
+              "description": "true: an edge that would enter this stage past maxVisits opens the runtime's visit-limit gate (answers accept, again, stop) instead of failing the task. false (the default): the task fails."
+            },
+            "accept": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The forward edge the answer accept takes: a stage of this stage's scope, or end. Required with gate: true."
+            }
+          },
+          "description": "What happens when an edge would enter this stage past maxVisits (docs/execution.md)."
+        },
         "turn": {
           "$ref": "#/$defs/turn",
           "description": "Limits of each turn of this stage; each key overrides the factory default."

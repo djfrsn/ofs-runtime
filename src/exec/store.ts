@@ -23,6 +23,7 @@ import {
   EVENT_SCHEMA_VERSION,
   type EventContext,
   type EventOf,
+  type GateMode,
   type EventType,
   type NewEvent,
   type OfsEvent,
@@ -68,8 +69,6 @@ export interface TaskRecord {
   createdAt: number;
   updatedAt: number;
 }
-
-type GateMode = "requested" | "completion";
 
 export interface GateRecord {
   id: string;

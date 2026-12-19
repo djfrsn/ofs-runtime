@@ -25,6 +25,7 @@ choice the spec does not make is marked **Choice**.
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
 | `edge-log.ts` | How an edge was chosen, in one phrase, for the text log |
+| `visit-limit.ts`, `visit-limit-types.ts` | `x-ofs.atVisitLimit`: the gate the runtime opens at a stage's visit limit, what it shows and what each answer does |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
@@ -915,6 +916,10 @@ outputs, the allowed answers and what the worker presented: the stage outputs,
 or the question). The task becomes `waiting_gate`; `run` returns. Calling `run`
 again while the gate is open does nothing and writes nothing.
 
+One gate is the runtime's own and is declared by no factory: `visit-limit`, which
+opens when a stage reaches its limit
+([The gate at a visit limit](#the-gate-at-a-visit-limit)).
+
 `x-ofs.answeredBy: person` on a gate says that **only a person** may answer it,
 never a delegate of one ([cli.md](cli.md#who-can-answer-a-gate)). `person` is the
 only value `ofs validate` accepts; left out, anyone the machine allows may
@@ -945,6 +950,65 @@ by an answer in code, with no model call
 Entering beyond `x-ofs.maxVisits` (default 5, factory default
 `x-ofs.defaults.maxVisits`) fails the task. Counters are per task, across scope
 runs, so they bound review loops even when a nested scope is entered again.
+
+### The gate at a visit limit
+
+A stage can ask for a **person** at its limit instead of failing the task:
+
+```yaml
+implement:
+  worker: implementer
+  prompt: ...
+  x-ofs:
+    maxVisits: 4
+    atVisitLimit:
+      gate: true
+      accept: ship
+```
+
+`x-ofs.atVisitLimit` is a mapping of `gate` and `accept`, and it is the whole
+setting: left out, or `{ gate: false }`, is today's behaviour, and a `gate: true`
+needs an `accept` target as an `accept` target needs `gate: true`
+(decision 337; `x-ofs/at-visit-limit-gate-accept`). `accept` is a stage of
+the limited stage's own scope, or `end`, and never that stage itself
+(`x-ofs/at-visit-limit-accept-unknown`, `x-ofs/at-visit-limit-accept-self`).
+
+With `gate: true`, an edge that would enter the stage one more time than
+`maxVisits` allows is **held before it is taken** (decision 338): no
+`edge.chosen` is written, and the runtime opens a gate named **`visit-limit`** on
+the stage the edge **leaves**, with the answers `accept`, `again` and `stop`. It
+is the runtime's own gate — `mode: limit`, a mode and a name no factory may
+declare ([events.md](events.md#gates), decision 341) — and **no turn of any
+agent is made to open it**: everything it shows comes from the task's log.
+
+What the person sees:
+
+- the stage that reached its limit, and the limit;
+- the edge that was about to be taken and who or what chose it: code, a condition
+  on an output or on a gate's answer, or the scope worker with the reason it gave;
+- the outputs of the stage the edge leaves, as they are in the log — for a review
+  stage, its verdict and findings. An edge that leaves a scope's `start` leaves no
+  stage, so it opens the gate on the limited stage itself (decision 340).
+
+The three answers:
+
+| Answer | What the task does |
+| --- | --- |
+| `accept` | Goes on as if the stage the edge leaves had chosen the **forward edge** the limited stage names (`accept`). `edge.chosen` says `how: limit` |
+| `again` | Takes the edge that was held: the limited stage is entered **once more**, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
+| `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
+
+The edge taken after the answer carries `atVisitLimit` on its `edge.chosen`: the
+answer, the stage that had reached its limit, the visit and the limit. The
+answer is **not** a gate answer of the stage it was shown on: no edge condition
+reads it, and it does not make the edge a kickback (decision 339). The
+task leaves the gate on the event in the log like any other gate (decision 254),
+and a **delegate** may answer it when a rule of the machine's `delegates` covers
+the gate name `visit-limit` ([cli.md](cli.md#who-can-answer-a-gate)).
+
+`x-ofs.maxVisits` is never changed by an answer, and no other limit is touched:
+`maxAttempts`, `x-ofs.run.retry.maxRuns` and the kickback count are what they
+were.
 
 ### Context of a stage turn
 
@@ -1018,7 +1082,9 @@ The result of a nested scope (and of the task) is
   continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
   next), and a stage that hit its visit limit may be
-  entered once more. Status goes back to `queued`.
+  entered once more. Status goes back to `queued`. A stage that asks for a person
+  at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
+  task waits at the gate instead of failing.
 - `task.override` is a reserved event type; no function writes it yet.
 
 ## Workspaces

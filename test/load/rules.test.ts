@@ -19,12 +19,14 @@ import { FINALLY_CASES } from "./rule-cases/finally.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
 import { type Case, ROOT } from "./rule-cases/support.js";
+import { VISIT_LIMIT_CASES } from "./rule-cases/visit-limit.js";
 import { XOFS_CASES } from "./rule-cases/xofs.js";
 
 const cases: Case[] = [
   ...FILE_CASES,
   ...SCHEMA_CASES,
   ...XOFS_CASES,
+  ...VISIT_LIMIT_CASES,
   ...COMMAND_CASES,
   ...EDGE_GATE_CASES,
   ...DELIVER_CASES,

@@ -1,5 +1,5 @@
 import type { Json } from "../model/types.js";
-import type { OfsEvent, TaskStatusValue } from "./events.js";
+import type { GateMode, OfsEvent, TaskStatusValue } from "./events.js";
 import type { Position } from "./position.js";
 import { resolutionOf, type TaskResolution } from "./resolution.js";
 
@@ -7,7 +7,7 @@ export interface GateState {
   id: string;
   stage: string;
   gate: string;
-  mode: "requested" | "completion";
+  mode: GateMode;
   status: "open" | "answered";
   choice?: string;
   text?: string;

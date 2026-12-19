@@ -20,6 +20,7 @@ import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import type { TaskResolution } from "../exec/resolution.js";
+import type { GateMode } from "../exec/events.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -118,7 +119,7 @@ export interface GateSummary {
   expectedOutputs: string;
   /** `x-ofs.answers`, when the gate restricts the answer. */
   answers?: string[];
-  mode: "requested" | "completion";
+  mode: GateMode;
   status: "open" | "answered";
   openedAt: string;
   ageSeconds: number;

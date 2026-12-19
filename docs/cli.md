@@ -486,6 +486,17 @@ A task a person finished by hand has its own line, with the commit when they nam
     task resolved by human via cli (commit 9f1c2b4e7a08 in example-org/web): "finished and merged by hand"
 ```
 
+A stage that reached its visit limit and asked a person
+([`execution.md`](execution.md#the-gate-at-a-visit-limit)) shows the gate, the answer, the edge it
+let through and the extra visit it allowed:
+
+```console
+    gate visit-limit opened (limit) [answers: accept, again, stop]
+    gate visit-limit answered by owner via cli: choice "again"
+    edge review -> implement (by foreman: 1 of 2, again at the visit-limit gate of implement)
+    visit implement #5 of 4, allowed at the visit-limit gate
+```
+
 ### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
 
 Rebuilds the task from its events and compares the result with the rows the runtime reads when
@@ -850,6 +861,22 @@ stage and answers of the rule that allowed it, as declared). `ofs log` prints
 the MCP task record and the control room's API carry the same words in `answerer`, beside
 `answeredBy` (the kind) and `delegate` (the name). A delegate answers **through the CLI only**:
 the MCP server has no tool for it, and the control room cannot answer at all.
+
+One gate is the runtime's own and no factory declares it: **`visit-limit`**, which opens when a
+stage reaches its visit limit and the stage asks for a person
+([`execution.md`](execution.md#the-gate-at-a-visit-limit)). It is answered like any other gate —
+`ofs answer <gate> accept | again | stop` — and a delegate may answer it when one of its rules
+covers the gate name `visit-limit`:
+
+```yaml
+delegates:
+  foreman-bot:
+    gates:
+      - factory: web-factory
+        gate: visit-limit
+        stage: review          # optional: only when the edge leaves that stage
+        answers: [again]       # optional: let one more round through, never accept or stop
+```
 
 What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
 What it is **not**: proof of identity. A process running as you can claim any name, as it can
