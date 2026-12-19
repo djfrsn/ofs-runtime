@@ -105,14 +105,8 @@ export function scorerModel(
   return isString(d) && d.trim() !== "" ? d : undefined;
 }
 
-function buildScorer(
-  factory: EffectiveFactory,
-  slug: string,
-  file: LoadedMarkdownFile,
-): EffectiveScorer {
-  const data = file.data;
-  const defaults = scorerDefaults(factory);
-  const labels: ScorerLabel[] = objectList(data["labels"]).map((l) => {
+function scorerLabels(data: JsonObject): ScorerLabel[] {
+  return objectList(data["labels"]).map((l) => {
     const label: ScorerLabel = {
       value: String(l["value"]),
       score: Number(l["score"]),
@@ -120,18 +114,44 @@ function buildScorer(
     if (isString(l["description"])) label.description = l["description"];
     return label;
   });
-  let target: ScorerTarget;
+}
+
+function scorerTarget(data: JsonObject): ScorerTarget {
   if (Array.isArray(data["workers"]))
-    target = { kind: "workers", workers: stringList(data["workers"]) };
-  else if (Array.isArray(data["stages"]))
-    target = { kind: "stages", stages: stringList(data["stages"]) };
-  else target = { kind: "task" };
-  const x = xofs(data);
+    return { kind: "workers", workers: stringList(data["workers"]) };
+  if (Array.isArray(data["stages"]))
+    return { kind: "stages", stages: stringList(data["stages"]) };
+  return { kind: "task" };
+}
+
+/** `x-ofs.validation`, each threshold defaulted on its own. */
+function validationThresholds(x: JsonObject): ValidationThresholds {
   const v = isObject(x["validation"]) ? x["validation"] : {};
+  return {
+    minSamples:
+      typeof v["minSamples"] === "number"
+        ? v["minSamples"]
+        : DEFAULT_VALIDATION.minSamples,
+    minAgreement:
+      typeof v["minAgreement"] === "number"
+        ? v["minAgreement"]
+        : DEFAULT_VALIDATION.minAgreement,
+  };
+}
+
+function buildScorer(
+  factory: EffectiveFactory,
+  slug: string,
+  file: LoadedMarkdownFile,
+): EffectiveScorer {
+  const data = file.data;
+  const defaults = scorerDefaults(factory);
+  const labels = scorerLabels(data);
+  const x = xofs(data);
   const scorer: EffectiveScorer = {
     slug,
     name: isString(data["name"]) ? data["name"] : slug,
-    target,
+    target: scorerTarget(data),
     labels,
     passingScore: Number(data["passingScore"]),
     samplingRate:
@@ -146,16 +166,7 @@ function buildScorer(
         : {},
     rubric: file.body,
     rubricDigest: rubricDigest(file.body, labels),
-    validation: {
-      minSamples:
-        typeof v["minSamples"] === "number"
-          ? v["minSamples"]
-          : DEFAULT_VALIDATION.minSamples,
-      minAgreement:
-        typeof v["minAgreement"] === "number"
-          ? v["minAgreement"]
-          : DEFAULT_VALIDATION.minAgreement,
-    },
+    validation: validationThresholds(x),
     maxAttempts:
       typeof x["maxAttempts"] === "number"
         ? x["maxAttempts"]
@@ -165,12 +176,8 @@ function buildScorer(
   if (isString(data["description"])) scorer.description = data["description"];
   const model = scorerModel(factory, data["model"]);
   if (model !== undefined) scorer.model = model;
-  const runner = isString(data["runner"])
-    ? data["runner"]
-    : isString(defaults["runner"])
-      ? defaults["runner"]
-      : undefined;
-  if (runner !== undefined) scorer.runner = runner;
+  if (isString(data["runner"])) scorer.runner = data["runner"];
+  else if (isString(defaults["runner"])) scorer.runner = defaults["runner"];
   return scorer;
 }
 

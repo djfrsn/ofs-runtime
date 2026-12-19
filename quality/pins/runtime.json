@@ -505,22 +505,14 @@
     "src/measure/agreement.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "src/measure/evidence.ts": {
-      "eslint(complexity)": 1
-    },
     "src/measure/report.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/scorers.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 5
     },
     "src/measure/suite.ts": {
       "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/measure/trial.ts": {
-      "eslint(complexity)": 1
     },
     "src/model/commands.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
@@ -1076,7 +1068,7 @@
     },
     "src/exec/events.ts": {
       "export": 1,
-      "exported type": 3
+      "exported type": 2
     },
     "src/exec/executor.ts": {
       "export": 1

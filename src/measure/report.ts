@@ -323,6 +323,90 @@ function usageText(t: TrialRecord): string {
   return tok;
 }
 
+function configurationRow(s: ConfigurationSummary): string {
+  const other = [
+    s.judgeOnly && `${s.judgeOnly} judge-only`,
+    s.needsHuman && `${s.needsHuman} needs_human`,
+    s.error && `${s.error} error`,
+    s.notRun && `${s.notRun} not run`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const code =
+    s.notRunReason !== undefined
+      ? "not run"
+      : ratio(s.pass, s.pass + s.fail, s.codePassRate);
+  const judge = `${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? " unvalidated" : ""}`;
+  return `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${code} | ${judge} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`;
+}
+
+/** One line per configuration that did not run, after a blank line; none when every one ran. */
+function notRunLines(summary: readonly ConfigurationSummary[]): string[] {
+  const lines = summary.flatMap((s) =>
+    s.notRunReason === undefined
+      ? []
+      : [
+          `Not run: \`${cell(s.configuration)}\` — ${cell(s.notRunReason)}. Its rows below are not failures of the tasks.`,
+        ],
+  );
+  return lines.length > 0 ? ["", ...lines] : [];
+}
+
+function trialCost(t: TrialRecord): string {
+  if (!t.ran) return "-";
+  return t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : "n/a";
+}
+
+function trialRow(t: TrialRecord): string {
+  return `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : "-"} | ${usageText(t)} | ${trialCost(t)} |`;
+}
+
+function taskLines(
+  task: BenchReport["tasks"][number],
+  trials: readonly TrialRecord[],
+): string[] {
+  const lines = [`### ${task.slug}: ${task.title}`, ""];
+  if (task.checks === 0)
+    lines.push(
+      "This task has no code checks: its outcome is `judge-only`.",
+      "",
+    );
+  lines.push(
+    "| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...trials.filter((x) => x.task === task.slug).map(trialRow),
+    "",
+  );
+  return lines;
+}
+
+function judgeUsageLines(trials: readonly TrialRecord[]): string[] {
+  const verdicts = trials.filter((t) => t.judge.usage !== undefined);
+  if (verdicts.length === 0) return [];
+  const judgeCost = verdicts.filter(
+    (t) => t.judge.usage?.costUsd !== undefined,
+  );
+  const usd = judgeCost.reduce((a, t) => a + (t.judge.usage?.costUsd ?? 0), 0);
+  return [
+    `Judge usage (not included in the figures above): ${verdicts.length} verdict(s), cost ${judgeCost.length === 0 ? "not reported" : `${usd.toFixed(4)} USD`}.`,
+    "",
+  ];
+}
+
+function errorLines(trials: readonly TrialRecord[]): string[] {
+  const errors = trials.filter((t) => t.errors.length > 0);
+  if (errors.length === 0) return [];
+  return [
+    "## Errors",
+    "",
+    ...errors.map(
+      (t) =>
+        `- ${t.configuration} / ${t.task} #${t.trial}: ${t.errors.map(cell).join("; ")}`,
+    ),
+    "",
+  ];
+}
+
 export function renderMarkdown(report: BenchReport): string {
   const lines: string[] = [
     `# Benchmark: ${report.suite.name}`,
@@ -336,74 +420,15 @@ export function renderMarkdown(report: BenchReport): string {
     "",
     "| Configuration | Overrides | Code pass rate | Judge pass rate (unvalidated) | Mean duration | Tokens in / out | Cost (USD) | Other outcomes |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    ...report.summary.map(configurationRow),
+    ...notRunLines(report.summary),
+    "",
+    "## Tasks",
+    "",
+    ...report.tasks.flatMap((task) => taskLines(task, report.trials)),
+    ...judgeUsageLines(report.trials),
+    ...errorLines(report.trials),
   ];
-  for (const s of report.summary) {
-    const other = [
-      s.judgeOnly && `${s.judgeOnly} judge-only`,
-      s.needsHuman && `${s.needsHuman} needs_human`,
-      s.error && `${s.error} error`,
-      s.notRun && `${s.notRun} not run`,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    lines.push(
-      `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${s.notRunReason !== undefined ? "not run" : ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? " unvalidated" : ""} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`,
-    );
-  }
-  const notRun = report.summary.flatMap((s) =>
-    s.notRunReason === undefined
-      ? []
-      : [{ configuration: s.configuration, reason: s.notRunReason }],
-  );
-  if (notRun.length > 0) {
-    lines.push("");
-    for (const s of notRun)
-      lines.push(
-        `Not run: \`${cell(s.configuration)}\` — ${cell(s.reason)}. Its rows below are not failures of the tasks.`,
-      );
-  }
-  lines.push("", "## Tasks", "");
-  for (const task of report.tasks) {
-    lines.push(`### ${task.slug}: ${task.title}`, "");
-    if (task.checks === 0)
-      lines.push(
-        "This task has no code checks: its outcome is `judge-only`.",
-        "",
-      );
-    lines.push(
-      "| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) |",
-      "| --- | --- | --- | --- | --- | --- | --- | --- |",
-    );
-    for (const t of report.trials.filter((x) => x.task === task.slug)) {
-      lines.push(
-        `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : "-"} | ${usageText(t)} | ${t.ran ? (t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : "n/a") : "-"} |`,
-      );
-    }
-    lines.push("");
-  }
-  const verdicts = report.trials.filter((t) => t.judge.usage !== undefined);
-  if (verdicts.length > 0) {
-    const judgeCost = verdicts.filter(
-      (t) => t.judge.usage?.costUsd !== undefined,
-    );
-    const usd = judgeCost.reduce(
-      (a, t) => a + (t.judge.usage?.costUsd ?? 0),
-      0,
-    );
-    lines.push(
-      `Judge usage (not included in the figures above): ${verdicts.length} verdict(s), cost ${judgeCost.length === 0 ? "not reported" : `${usd.toFixed(4)} USD`}.`,
-      "",
-    );
-  }
-  const errors = report.trials.filter((t) => t.errors.length > 0);
-  if (errors.length > 0) {
-    lines.push("## Errors", "");
-    for (const t of errors)
-      lines.push(
-        `- ${t.configuration} / ${t.task} #${t.trial}: ${t.errors.map(cell).join("; ")}`,
-      );
-    lines.push("");
-  }
   return lines.join("\n");
 }
 
