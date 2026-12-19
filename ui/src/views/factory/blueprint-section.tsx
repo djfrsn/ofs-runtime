@@ -55,7 +55,7 @@ function Broken(props: { readonly data: FactoryMapResponse }) {
   return (
     <div
       data-slot="map-broken"
-      className="mt-sm rounded-sm frame border-accent-line bg-accent-tint p-md [&>[data-slot=section-title]]:mt-0"
+      className="mt-sm rounded-sm frame border-accent-line bg-accent-tint p-md [&>[data-slot=section-title]]:mt-0 [&>[data-slot=section-title]]:text-accent-ink"
     >
       <SectionTitle level={3}>
         This factory does not load or does not validate, so there is no graph to

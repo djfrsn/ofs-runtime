@@ -126,7 +126,7 @@ export function StagePanel(props: {
   const { stage, data } = props;
   return (
     <Panel id={PANEL_ID} tabIndex={-1} labelledBy="map-stage-title">
-      <div className="flex flex-wrap items-center gap-xs [&>[data-slot=map-stage-title]]:my-0 [&>[data-slot=map-stage-title]]:break-all">
+      <div className="flex flex-wrap items-center gap-xs [&>[data-slot=map-stage-title]]:my-0 [&>[data-slot=map-stage-title]]:break-all [&>[data-slot=map-stage-title]]:font-mono">
         <SectionTitle id="map-stage-title" slot="map-stage-title" verbatim>
           {stageTitle(stage)}
         </SectionTitle>
