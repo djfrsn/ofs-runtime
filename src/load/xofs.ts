@@ -14,6 +14,8 @@ import { diag } from "./codes.js";
 import { indexedObjects, isObject, isString, pointer } from "./json.js";
 import { checkJsonSchema, validateXOfs } from "./schemas.js";
 import { checkTurn } from "./turn-settings.js";
+import { checkEdgeList } from "./xofs-edge.js";
+import { checkStageRun } from "./xofs-run.js";
 
 const KEY = "x-ofs";
 
@@ -28,7 +30,8 @@ export function checkStageXOfs(
   const at = pointer(stagePointer, KEY);
   const schemaProblems = validateXOfs("stage", value, file, at);
   if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
-  const out = duplicateCheckNames(value, file, at, "stage");
+  const out = checkStageRun(stage, file, stagePointer);
+  out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {
     const problem = checkJsonSchema(value["outputSchema"]);
@@ -174,9 +177,21 @@ export function checkMcpServersXOfs(
   return out;
 }
 
-/** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage and each gate. */
+/** The `start.to` list of one scope object (the blueprint root or a nested-scope stage). */
+function startEdges(
+  scope: Json | undefined,
+  at: string,
+  file: string,
+): Diagnostic[] {
+  const start = isObject(scope) ? scope["start"] : undefined;
+  if (!isObject(start)) return [];
+  return checkEdgeList(start["to"], file, pointer(at, "start", "to"));
+}
+
+/** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage, each gate and each edge. */
 export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const out = checkFactoryXOfs(factory, file);
+  out.push(...startEdges(factory["blueprint"], "/blueprint", file));
   out.push(...checkMcpServersXOfs(factory["mcpServers"], file, "/mcpServers"));
   const defaults = factory["workerDefaults"];
   if (isObject(defaults))
@@ -192,6 +207,10 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
     "/blueprint",
     ({ stage, pointer: stagePointer }) => {
       out.push(...checkStageXOfs(stage, file, stagePointer));
+      out.push(
+        ...checkEdgeList(stage["to"], file, pointer(stagePointer, "to")),
+        ...startEdges(stage, stagePointer, file),
+      );
       const gates = stage["gates"];
       if (!isObject(gates)) return;
       for (const [name, gate] of Object.entries(gates)) {

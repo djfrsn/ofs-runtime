@@ -12,6 +12,7 @@ import {
   type StepInfo,
 } from "../exec/executor.js";
 import { ofsHome } from "../exec/home.js";
+import { checkRunShells } from "../exec/shells.js";
 import { Store, type StoreOptions } from "../exec/store.js";
 import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
 import { checkCapabilities } from "../harness/capabilities.js";
@@ -287,9 +288,12 @@ export class Runtime {
       ...checkCapabilities(effective, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
       }),
+      // A command stage whose shell this machine lacks fails every visit, and there is nobody to
+      // ask again: the factory is refused before a task starts (docs/execution.md).
+      ...checkRunShells(effective, this.env),
     );
     const machinePolicy = applyPolicyOverride(
-      defaultPermissionPolicy(),
+      defaultPermissionPolicy(this.env),
       config.permissions,
       "config.yaml permissions",
     );

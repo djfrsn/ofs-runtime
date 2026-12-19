@@ -13,6 +13,8 @@ import { diag } from "../load/codes.js";
 import { isObject, isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
 import { checkStageChecks } from "../load/xofs.js";
+import { checkEdgeConditions } from "../load/xofs-edge.js";
+import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
 
 const RESERVED = new Set(["start", "end", "foreman"]);
@@ -485,6 +487,8 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkBlueprint(effective),
     ...checkStageReferences(effective),
     ...checkStageChecks(effective),
+    ...checkEdgeConditions(effective),
+    ...checkRunEnvStages(effective),
     ...checkProofSettings(effective),
     ...checkTurnSettings(effective),
   ];

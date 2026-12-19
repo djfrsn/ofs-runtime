@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ofs-runtime extension key (x-ofs)",
-  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate), #/$defs/mcpServer (an mcpServers entry), #/$defs/scorer (a scorer's frontmatter), #/$defs/benchmarkTask (a benchmark task file) or #/$defs/worker (a worker's frontmatter). Other tools ignore x- keys.",
+  "description": "Settings of the ofs-runtime under the `x-ofs` extension key. Validate a value with the definition for its location: #/$defs/factory (factory.yaml), #/$defs/stage (a blueprint stage), #/$defs/gate (a stage gate), #/$defs/edge (one entry of a `to` or `start.to` list), #/$defs/mcpServer (an mcpServers entry), #/$defs/scorer (a scorer's frontmatter), #/$defs/benchmarkTask (a benchmark task file) or #/$defs/worker (a worker's frontmatter). Other tools ignore x- keys.",
   "$defs": {
     "nonEmptyString": {
       "type": "string",
@@ -47,11 +47,102 @@
         }
       }
     },
+    "run": {
+      "type": "object",
+      "required": [
+        "shell",
+        "command"
+      ],
+      "additionalProperties": false,
+      "description": "The work of this leaf stage is a command the runtime runs, not an agent turn (docs/execution.md). The stage still declares a worker and a prompt; the prompt says in words what the command does and is never sent to an agent.",
+      "properties": {
+        "shell": {
+          "type": "string",
+          "enum": [
+            "sh",
+            "bash",
+            "pwsh",
+            "powershell",
+            "cmd"
+          ],
+          "description": "The shell program the command is given to. No default: the factory says which shell its command is written for."
+        },
+        "command": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The command, passed as one argument to that shell (`sh -c`, `cmd /d /s /c`, ...). `{{` is refused: a value of the task reaches the command through `env`, never as text."
+        },
+        "cwd": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Working directory: a path relative to the folder a check of this stage would run in, or an absolute one. Default: that folder."
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Kill the command after this many seconds (default 600, the checks' default)."
+        },
+        "exitCodes": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^-?[0-9]+$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "success",
+              "fail"
+            ]
+          },
+          "description": "Exit code to result. Default `{ 0: success }`; a code that is not listed fails the task."
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables for the command on top of the cleaned environment. Each value is a literal string or exactly one reference: {{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}."
+        }
+      }
+    },
+    "edgeWhen": {
+      "type": "object",
+      "required": [
+        "output"
+      ],
+      "additionalProperties": true,
+      "description": "A condition on a stage's output that the runtime follows with no model call (docs/execution.md). Exactly one of `equals` and `in`, compared strictly against a JSON scalar. The keys and the values are checked by code, so each mistake has its own diagnostic (docs/validation.md).",
+      "properties": {
+        "output": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "A top-level key of the stage's outputs."
+        },
+        "of": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The stage whose outputs are read, a stage of the same scope (default: the stage the edge leaves)."
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs on one entry of a `to` or `start.to` list.",
+      "properties": {
+        "when": {
+          "$ref": "#/$defs/edgeWhen",
+          "description": "The condition the runtime evaluates. The OFS `when` sentence stays beside it, for a reader and for other tools."
+        }
+      }
+    },
     "stage": {
       "type": "object",
       "additionalProperties": false,
       "description": "x-ofs on a blueprint stage.",
       "properties": {
+        "run": {
+          "$ref": "#/$defs/run",
+          "description": "Run a command instead of an agent turn. Not combinable with checks, review, evidence, turn or nested stages."
+        },
         "checks": {
           "type": "array",
           "items": {

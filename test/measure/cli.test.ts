@@ -10,10 +10,12 @@ import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
-import type { MeasureDeps } from "../../src/measure/index.js";
+import type { MeasureDeps, MeasureFactory } from "../../src/measure/index.js";
 import { useTempHome } from "../exec/helpers.js";
 import {
+  addSuite,
   claim,
+  defined,
   FIXTURE_KEY,
   loadBenchFactory,
   parseReportJson,
@@ -63,6 +65,7 @@ function cliDeps(
   factory: EffectiveFactory,
   judgeLabel: string,
   refused: string[],
+  opened: Pick<MeasureFactory, "env" | "commands"> = {},
 ): CliDeps {
   const selectors: Array<string | undefined> = [];
   const purposes: string[] = [];
@@ -74,6 +77,7 @@ function cliDeps(
         selectors.push(selector);
         const store = Store.open(factory);
         return {
+          ...opened,
           factory,
           store,
           checkouts: { [FIXTURE_KEY]: repoDir },
@@ -343,5 +347,53 @@ describe("ofs bench", () => {
       "fix-median",
     ]);
     expect(fine.code).toBe(0);
+  });
+});
+
+describe("the environment of a benchmark task's checks", () => {
+  useTempHome();
+  const repo = useFixtureRepo();
+
+  it("is the cleaned one: a name the machine passes, not the rest of the runtime's environment", async () => {
+    const factory = await loadBenchFactory();
+    const fixMedian = defined(
+      factory.loaded.benchmarks["fixture"]?.tasks["fix-median"],
+      "fix-median task",
+    );
+    addSuite(
+      factory,
+      "env",
+      { name: "Env", worker: "implementer", configurations: [{ name: "a" }] },
+      {
+        env: {
+          ...fixMedian.data,
+          "x-ofs": {
+            checks: [
+              {
+                name: "env",
+                run: 'test "$OFS_TEST_PASSED" = passed-value && test -z "$OFS_TEST_KEPT_OUT" && test -n "$OFS_BENCH_TASK"',
+                timeoutSeconds: 60,
+              },
+            ],
+          },
+        },
+      },
+    );
+    // As `ofs bench` gets it from the runtime: the runtime's whole environment, and the rule.
+    const env = {
+      ...process.env,
+      OFS_TEST_PASSED: "passed-value",
+      OFS_TEST_KEPT_OUT: "kept-out-value",
+    };
+    const d = cliDeps(repo.dir, factory, "solid", [], {
+      env,
+      commands: { parent: env, pass: ["OFS_TEST_PASSED"] },
+    });
+    const ran = await cli(d.deps, ["bench", "env", "--json"]);
+    const report = parseReportJson(ran.stdout);
+    expect(ran.stderr).toContain("a / env #1: pass");
+    expect(
+      report.summary.map((s) => [s.configuration, s.pass, s.fail]),
+    ).toEqual([["a", 1, 0]]);
   });
 });

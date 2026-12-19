@@ -63,7 +63,8 @@ export function useTempHome(): TempHome {
 // A compact way to write EffectiveFactory objects in tests
 // ---------------------------------------------------------------------------
 
-type EdgeSpec = string | Array<{ to: string; when: string }>;
+/** An edge: a target alone, or a list whose entries may carry a sentence and `x-ofs` settings. */
+type EdgeSpec = string | Array<{ to: string; when?: string; x?: JsonObject }>;
 
 interface GateSpec {
   when?: string;
@@ -99,9 +100,12 @@ export interface FactorySpec {
 }
 
 function edges(spec: EdgeSpec): Edge[] {
-  return Array.isArray(spec)
-    ? spec.map((e) => ({ to: e.to, when: e.when, ext: {} }))
-    : [{ to: spec, ext: {} }];
+  if (!Array.isArray(spec)) return [{ to: spec, ext: {} }];
+  return spec.map((e) => {
+    const edge: Edge = { to: e.to, ext: e.x ? { "x-ofs": e.x } : {} };
+    if (e.when !== undefined) edge.when = e.when;
+    return edge;
+  });
 }
 
 function gates(spec: Record<string, GateSpec> | undefined): Gate[] {

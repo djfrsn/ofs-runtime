@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import { Ajv, type ValidateFunction } from "ajv";
 import type {
   AgentDriver,
@@ -21,16 +22,28 @@ import {
   type TurnLimits,
 } from "../model/types.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
-import { runCommand } from "./commands.js";
+import {
+  commandEnv,
+  exitResult,
+  makeOutputsFile,
+  readOutputsFile,
+  startedWithoutEnd,
+} from "./command-stage.js";
+import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
+  edgeCondition,
   factoryDefaults,
   gateCondition,
   gateSettings,
+  runSettings,
   stageSettings,
   type Defaults,
+  type RunSpec,
   type StageSettings,
 } from "./config.js";
+import { chooseByOutput } from "./edge-output.js";
+import { shellArgv } from "./shells.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
@@ -39,6 +52,8 @@ import {
 } from "./errors.js";
 import {
   newEvent,
+  type CommandOutcome,
+  type EdgeConditionPayload,
   type EdgeOption,
   type EventContext,
   type NewEvent,
@@ -115,12 +130,16 @@ export interface ExecutorOptions {
   leaseTtlMs?: number;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
-  /** Extra environment for the commands the runtime runs (never logged). */
+  /**
+   * An embedder's extra environment for a check and a gate's `openIf` command (never logged).
+   * It does **not** reach a command stage (`x-ofs.run`): that one gets the cleaned environment
+   * and the variables the runtime resolved for it, and nothing else (docs/config.md).
+   */
   env?: NodeJS.ProcessEnv;
   /**
-   * The machine's rule for the environment of a check and an `openIf` command: which of the
-   * runtime's own variables reach them (`commands.env.pass`, docs/config.md). Default: the fixed
-   * list only.
+   * The machine's rule for the environment of every command the runtime runs for the factory
+   * (a check, an `openIf` command, a proof command, a command stage): which of the runtime's own
+   * variables reach them (`commands.env.pass`, docs/config.md). Default: the fixed list only.
    */
   commands?: CommandEnvRule;
   /**
@@ -158,6 +177,7 @@ interface RunState {
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
 type EnterPhase = Extract<Phase, { kind: "enter" }>;
 type TurnPhase = Extract<Phase, { kind: "turn" }>;
+type CommandPhase = Extract<Phase, { kind: "command" }>;
 type ChecksPhase = Extract<Phase, { kind: "checks" }>;
 type GatesPhase = Extract<Phase, { kind: "gates" }>;
 type WaitPhase = Extract<Phase, { kind: "wait" }>;
@@ -187,7 +207,12 @@ function edgeAt(edges: readonly Edge[], number: number, from: string): Edge {
 
 /** How an edge was chosen, the options it was chosen from, and the turn that chose it. */
 interface EdgeDecision {
-  choice: { how: "code" | "model"; choice?: number; reason?: string };
+  choice: {
+    how: "code" | "model" | "output";
+    choice?: number;
+    reason?: string;
+    condition?: EdgeConditionPayload;
+  };
   options: EdgeOption[];
   /** The events of the turn that chose (none when code chose). */
   turnEvents: NewEvent[];
@@ -239,6 +264,24 @@ interface AcceptedOutputs {
   /** The gates requested and answered in the visit. */
   requested: string[];
   events: NewEvent[];
+}
+
+/** What one run of a command stage ended as, and the outputs it leaves behind. */
+interface CommandEnd {
+  result: CommandOutcome;
+  outputs: Json;
+  /** Why the task fails; absent when the command ended successfully. */
+  reason?: string;
+}
+
+/** What `commandEnd` needs to read one run of a command stage. */
+interface CommandEndAsk {
+  stage: LeafStage;
+  spec: RunSpec;
+  result: CommandResult;
+  outputsFile: string;
+  /** Where the command's output is kept, for the reason a person reads. */
+  where: string;
 }
 
 /** A stage turn's reply that asks for a gate. */
@@ -664,6 +707,8 @@ export class Executor {
           return await this.stepEnter(rs, pos, phase);
         case "turn":
           return await this.stepTurn(rs, pos, phase);
+        case "command":
+          return await this.stepCommand(rs, pos, phase);
         case "checks":
           return await this.stepChecks(rs, pos, phase);
         case "gates":
@@ -703,14 +748,8 @@ export class Executor {
     );
     const ctx = this.scopeContext(pos, from?.name);
 
-    if (edges.length === 1) {
-      return this.follow(rs, pos, edgeAt(edges, 1, fromName).to, {
-        choice: { how: "code" },
-        options,
-        turnEvents: [],
-        turn: undefined,
-      });
-    }
+    const direct = await this.followWithoutTurn(rs, pos, edges, options);
+    if (direct) return direct;
 
     const maxAttempts = from
       ? this.settings(from).maxAttempts
@@ -791,6 +830,63 @@ export class Executor {
       options,
       turnEvents: asked.events,
       turn: asked.turn,
+    });
+  }
+
+  /**
+   * The edge lists the runtime follows with no turn at all: one whose edges carry conditions on
+   * a stage's output (whatever its length, decision 245), and a list of one unconditional edge
+   * (decision 17). Undefined when the scope worker has to choose.
+   */
+  private async followWithoutTurn(
+    rs: RunState,
+    pos: Position,
+    edges: readonly Edge[],
+    options: EdgeOption[],
+  ): Promise<Commit | undefined> {
+    if (edges.some((edge) => edgeCondition(edge) !== undefined))
+      return this.followByOutput(rs, pos, edges, options);
+    const only = edges.length === 1 ? edges[0] : undefined;
+    if (only === undefined) return undefined;
+    return this.follow(rs, pos, only.to, {
+      choice: { how: "code" },
+      options,
+      turnEvents: [],
+      turn: undefined,
+    });
+  }
+
+  /**
+   * Follows an edge list by the outputs of a stage (`x-ofs.when`): the first edge whose
+   * condition holds, else the edge without one, else the task fails with every condition and the
+   * value it saw. No turn is asked.
+   */
+  private async followByOutput(
+    rs: RunState,
+    pos: Position,
+    edges: readonly Edge[],
+    options: EdgeOption[],
+  ): Promise<Commit> {
+    const fromName =
+      (pos.phase.kind === "edges" ? pos.phase.from : undefined) ?? "start";
+    const picked = chooseByOutput(
+      edges,
+      fromName,
+      this.store.outputs(rs.task.id),
+    );
+    if ("failed" in picked) return this.fail(pos, pos, picked.failed, []);
+    const edge = edgeAt(edges, picked.choice, fromName);
+    const choice = defined({
+      how: "output" as const,
+      choice: picked.choice,
+      reason: picked.reason,
+      condition: picked.condition,
+    });
+    return this.follow(rs, pos, edge.to, {
+      choice,
+      options,
+      turnEvents: [],
+      turn: undefined,
     });
   }
 
@@ -946,7 +1042,10 @@ export class Executor {
       headCommit: await this.head(rs),
       baseCommit: rs.workspace.baseCommit,
     };
-    if (stage.kind === "leaf") started.session = settings.session;
+    // A command stage opens no session: the runtime runs a command instead of an agent turn.
+    const run = runSettings(stage);
+    if (stage.kind === "leaf" && run === undefined)
+      started.session = settings.session;
     const events: NewEvent[] = [
       newEvent(
         "visit.counted",
@@ -978,6 +1077,10 @@ export class Executor {
         ),
       );
       return { step: "scope.entered", position: next, events };
+    }
+    if (run !== undefined) {
+      next.phase = { kind: "command", stage: stage.name, visit: count };
+      return { step: "stage.started", position: next, events };
     }
     next.phase = {
       kind: "turn",
@@ -1141,6 +1244,162 @@ export class Executor {
       events: turnEvents,
     });
     return { ...done, turn: asked.turn };
+  }
+
+  /**
+   * A command stage (`x-ofs.run`): the runtime runs the command instead of asking for a turn.
+   * There is nobody to ask again, so anything but a successful end fails the task.
+   */
+  private async stepCommand(
+    rs: RunState,
+    pos: Position,
+    phase: CommandPhase,
+  ): Promise<Commit> {
+    const stage = this.leaf(phase.stage);
+    const spec = runSettings(stage);
+    if (spec === undefined) {
+      const reason = `internal: stage ${stage.name} is in the command step without x-ofs.run`;
+      return this.fail(pos, pos, reason, []);
+    }
+    const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const crashed = startedWithoutEnd(
+      this.store.events(rs.task.id),
+      stage.name,
+      phase.visit,
+    );
+    if (crashed) {
+      return this.fail(
+        pos,
+        pos,
+        `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
+        [],
+      );
+    }
+    const file = makeOutputsFile(
+      this.store.paths,
+      rs.task.id,
+      stage.name,
+      phase.visit,
+    );
+    const env = commandEnv(spec, {
+      taskId: rs.task.id,
+      stage: stage.name,
+      branch: rs.workspace.branch ?? "",
+      outputsFile: file.path,
+      outputs: this.store.outputs(rs.task.id),
+    });
+    if ("failed" in env)
+      return this.fail(pos, pos, `stage ${stage.name}: ${env.failed}`, []);
+    const started: PayloadMap["command.started"] = defined({
+      visit: phase.visit,
+      shell: spec.shell,
+      command: spec.command,
+      cwd: spec.cwd,
+      outputsFile: file.relative,
+    });
+    // Written on its own before the command starts: a log with no `command.ended` after it says
+    // the runtime died while the command ran (docs/execution.md).
+    this.store.append(rs.task.id, [newEvent("command.started", started)], ctx);
+    const began = Date.now();
+    const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
+      cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
+      timeoutMs: spec.timeoutSeconds * 1000,
+      // The cleaned environment and the variables the runtime resolved for this command, and
+      // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
+      // command stage (docs/config.md).
+      env: buildCommandEnv(this.commands, env.env),
+    });
+    const output = this.store.putText(result.output, { blob: true });
+    const end = this.commandEnd({
+      stage,
+      spec,
+      result,
+      outputsFile: file.path,
+      where: output.blob ?? "the event log",
+    });
+    const events = [
+      newEvent(
+        "command.ended",
+        defined({
+          visit: phase.visit,
+          exitCode: result.exitCode,
+          timedOut: result.timedOut,
+          durationMs: Date.now() - began,
+          result: end.result,
+          output,
+          reason: end.reason,
+        }),
+        ctx,
+      ),
+    ];
+    if (end.reason !== undefined)
+      return this.fail(pos, pos, `stage ${stage.name}: ${end.reason}`, events);
+    return this.completeStage(rs, pos, {
+      stage,
+      visit: phase.visit,
+      attempt: 1,
+      outputs: end.outputs,
+      requested: [],
+      events,
+    });
+  }
+
+  /**
+   * How one run of a command stage ended: its exit code read through `x-ofs.run.exitCodes`, and
+   * for a successful one the outputs file, which must be one JSON object that matches the
+   * stage's `x-ofs.outputSchema`.
+   */
+  private commandEnd(ask: CommandEndAsk): CommandEnd {
+    const { stage, spec, result, outputsFile, where } = ask;
+    const code = `exit code ${result.exitCode ?? "none"}`;
+    if (result.timedOut) {
+      return {
+        result: "timeout",
+        outputs: {},
+        reason: `the command was killed after ${spec.timeoutSeconds}s (${code}); its output is in ${where}`,
+      };
+    }
+    if (result.exitCode === null) {
+      return {
+        result: "not-started",
+        outputs: {},
+        reason: `the command could not be run with ${spec.shell} (${code}); the message is in ${where}`,
+      };
+    }
+    if (exitResult(spec, result.exitCode) === "fail") {
+      const listed = Object.keys(spec.exitCodes).join(", ");
+      const how = spec.exitCodes[String(result.exitCode)]
+        ? "which the stage maps to fail"
+        : `which the stage does not list (listed: ${listed})`;
+      return {
+        result: spec.exitCodes[String(result.exitCode)] ? "fail" : "unlisted",
+        outputs: {},
+        reason: `the command ended with ${code}, ${how}; its output is in ${where}`,
+      };
+    }
+    const outputs = readOutputsFile(outputsFile);
+    if ("failed" in outputs) {
+      return {
+        result: "bad-outputs",
+        outputs: {},
+        reason: `the command ended with ${code}, but ${outputs.failed}; its output is in ${where}`,
+      };
+    }
+    const settings = this.settings(stage);
+    if (settings.outputSchema) {
+      const validate = this.validator(stage.name, settings.outputSchema);
+      if (!validate(outputs.outputs)) {
+        const errors = this.ajv.errorsText(validate.errors, {
+          dataVar: "outputs",
+        });
+        return {
+          result: "bad-outputs",
+          outputs: {},
+          reason: `the command ended with ${code}, but its outputs file does not match the output schema: ${errors}; its output is in ${where}`,
+        };
+      }
+    }
+    return { result: "success", outputs: outputs.outputs };
   }
 
   /**
@@ -1332,7 +1591,8 @@ export class Executor {
       visit,
       attempt,
       workspace: rs.workspace,
-      env: this.proofEnv(rs, stage),
+      commands: this.commands,
+      env: this.ownEnv(rs, stage),
       context: ctx,
     });
     if (evidence.fatal !== undefined)
@@ -1791,14 +2051,6 @@ export class Executor {
    */
   private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
     return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
-  }
-
-  /**
-   * Proof commands keep their own rule (docs/proof.md): the runtime's whole environment minus the
-   * agents' model credentials, which `ProofCollector` removes. Not the rule above.
-   */
-  private proofEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
-    return { ...process.env, ...this.ownEnv(rs, stage) };
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */

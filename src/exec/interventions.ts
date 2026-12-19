@@ -91,6 +91,9 @@ function retryPosition(position: Position): Position {
       phase.force = true;
       break;
     case "wait":
+    // A command stage has no attempt to give back: `x-ofs.maxAttempts` does not apply to it,
+    // and a retry is exactly what runs its command again (docs/execution.md).
+    case "command":
       break;
     case "done":
       throw new InterventionError("the task has no step left to retry");

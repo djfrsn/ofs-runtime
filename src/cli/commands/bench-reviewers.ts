@@ -44,7 +44,7 @@ function machineReviewerBenchDeps(env: NodeJS.ProcessEnv): ReviewerBenchDeps {
       const config = readConfig(env);
       const { adapters } = resolveAdapters(config.adapters);
       const policy = applyPolicyOverride(
-        defaultPermissionPolicy(),
+        defaultPermissionPolicy(env),
         config.permissions,
         "config.yaml permissions",
       ).policy;

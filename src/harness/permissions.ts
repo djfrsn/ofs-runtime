@@ -11,7 +11,9 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { ofsHome } from "../exec/home.js";
 import type { Diagnostic } from "../model/types.js";
+import { runtimeStateRules } from "./permissions-state.js";
 
 type PermissionAction = "allow" | "deny";
 
@@ -33,6 +35,12 @@ export interface PermissionRule {
   tools?: string[] | undefined;
   /** Regular expressions searched in the request's paths (relative to the workspace when inside it). Matches when any path matches. */
   paths?: string[] | undefined;
+  /**
+   * Absolute folders. Matches when a path the request names is inside one of them and not inside
+   * the workspace (links resolved on both sides). A word with a shell expansion never matches.
+   * Used by the default policy for `$OFS_HOME`; not accepted in an override.
+   */
+  under?: string[] | undefined;
   /** Shown in transcripts and returned with the decision. */
   reason?: string | undefined;
 }
@@ -79,8 +87,13 @@ const DESTRUCTIVE_COMMANDS = [
   ">",
 ];
 
-/** The runtime's default policy. */
-export function defaultPermissionPolicy(): PermissionPolicy {
+/**
+ * The runtime's default policy. `env` decides `$OFS_HOME`, whose folders the policy keeps agents
+ * out of (decision 241); default `process.env`.
+ */
+export function defaultPermissionPolicy(
+  env: NodeJS.ProcessEnv = process.env,
+): PermissionPolicy {
   return {
     default: "deny",
     rules: [
@@ -146,6 +159,7 @@ export function defaultPermissionPolicy(): PermissionPolicy {
         commands: DESTRUCTIVE_COMMANDS,
         reason: "destructive command outside the workspace",
       },
+      ...runtimeStateRules(ofsHome(env), path.join(homedir(), ".ofs")),
     ],
   };
 }
@@ -177,15 +191,66 @@ export function canonicalPath(p: string): string {
   return path.join(real, ...rest);
 }
 
+/** Whether the canonical path `target` is `root` or inside it. */
+function within(target: string, root: string): boolean {
+  return target === root || target.startsWith(root + path.sep);
+}
+
+/** `file` resolved against the workspace, links resolved. */
+function resolveIn(file: string, workspace: string): string {
+  return canonicalPath(
+    path.isAbsolute(file) ? file : path.join(workspace, file),
+  );
+}
+
 function isInside(file: string, workspace: string): boolean {
   if (file === "/dev/null") return true;
   // A word with a shell expansion cannot be resolved here; treat it as outside.
   if (file.includes("$")) return false;
-  const target = canonicalPath(
-    path.isAbsolute(file) ? file : path.join(workspace, file),
-  );
-  const root = canonicalPath(workspace);
-  return target === root || target.startsWith(root + path.sep);
+  return within(resolveIn(file, workspace), canonicalPath(workspace));
+}
+
+/**
+ * Every place in `command` where one of `roots` is written, up to the end of that word: a path
+ * glued to an option or a prefix (`-d @/x`, `file:/x`) that `commandPaths` does not split out.
+ */
+function embeddedPaths(command: string, roots: string[]): string[] {
+  const found: string[] = [];
+  for (const root of roots) {
+    for (let at = command.indexOf(root); at !== -1; ) {
+      const word = /^[^\s;&|()<>`'"]+/.exec(command.slice(at))?.[0] ?? root;
+      found.push(word);
+      at = command.indexOf(root, at + root.length);
+    }
+  }
+  return found;
+}
+
+/**
+ * Whether a path of the query is inside one of `folders` and not inside the workspace. For a
+ * command only absolute paths count, and every spelling of a folder written anywhere in the
+ * command: the shell's current folder is not known here, so a relative `..` is not resolved.
+ */
+function namesUnder(query: PermissionQuery, folders: string[]): boolean {
+  const roots = folders.map((f) => canonicalPath(f));
+  const workspace = canonicalPath(query.workspace);
+  const named =
+    query.kind === "execute"
+      ? query.paths.filter((p) => path.isAbsolute(p))
+      : query.paths;
+  const written =
+    query.command === undefined
+      ? []
+      : embeddedPaths(query.command, [
+          ...new Set([...folders.map((f) => path.resolve(f)), ...roots]),
+        ]);
+  return [...named, ...written].some((file) => {
+    if (file.includes("$")) return false;
+    const target = resolveIn(file, query.workspace);
+    return (
+      !within(target, workspace) && roots.some((root) => within(target, root))
+    );
+  });
 }
 
 /**
@@ -223,6 +288,34 @@ function locate(query: PermissionQuery): PathLocation {
     : "outside";
 }
 
+/** `commands` and `tools` widen each other: a rule with both matches on either. A rule with neither matches. */
+function commandOrToolMatches(
+  rule: PermissionRule,
+  query: PermissionQuery,
+): boolean {
+  const tools = compile(rule.tools);
+  const commands = compile(rule.commands);
+  if (!commands && !tools) return true;
+  const name = query.toolName ?? query.title;
+  const byCommand =
+    commands !== undefined &&
+    query.command !== undefined &&
+    commands.some((r) => r.test(query.command ?? ""));
+  return byCommand || (tools !== undefined && tools.some((r) => r.test(name)));
+}
+
+/** A rule with `paths` matches when one of the request's paths matches one of them. */
+function pathsMatch(rule: PermissionRule, query: PermissionQuery): boolean {
+  const paths = compile(rule.paths);
+  if (!paths) return true;
+  const relative = query.paths.map((p) =>
+    path.isAbsolute(p)
+      ? path.relative(canonicalPath(query.workspace), canonicalPath(p))
+      : p,
+  );
+  return relative.some((p) => paths.some((r) => r.test(p)));
+}
+
 function ruleMatches(
   rule: PermissionRule,
   query: PermissionQuery,
@@ -230,28 +323,9 @@ function ruleMatches(
 ): boolean {
   if (rule.kinds && !rule.kinds.includes(query.kind)) return false;
   if (rule.location && rule.location !== location) return false;
-  const tools = compile(rule.tools);
-  const commands = compile(rule.commands);
-  // `commands` and `tools` widen each other: a rule with both matches on either.
-  if (commands || tools) {
-    const name = query.toolName ?? query.title;
-    const byCommand =
-      commands !== undefined &&
-      query.command !== undefined &&
-      commands.some((r) => r.test(query.command ?? ""));
-    const byTool = tools !== undefined && tools.some((r) => r.test(name));
-    if (!byCommand && !byTool) return false;
-  }
-  const paths = compile(rule.paths);
-  if (paths) {
-    const relative = query.paths.map((p) =>
-      path.isAbsolute(p)
-        ? path.relative(canonicalPath(query.workspace), canonicalPath(p))
-        : p,
-    );
-    if (!relative.some((p) => paths.some((r) => r.test(p)))) return false;
-  }
-  return true;
+  if (!commandOrToolMatches(rule, query)) return false;
+  if (rule.under && !namesUnder(query, rule.under)) return false;
+  return pathsMatch(rule, query);
 }
 
 /** Decides one request. Deny rules win over allow rules; `default` applies when nothing matches. */

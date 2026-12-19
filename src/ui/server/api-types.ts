@@ -501,6 +501,11 @@ export interface MapPermissionRuleView {
   tools?: string[];
   /** Regular expressions searched in the request's paths. */
   paths?: string[];
+  /**
+   * Folders, by name (`$OFS_HOME`, `~/.ofs`), never as a path of this machine: the rule matches a
+   * path inside one of them that is not inside the workspace.
+   */
+  under?: string[];
   reason?: string;
 }
 

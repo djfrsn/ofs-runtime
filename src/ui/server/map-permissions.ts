@@ -1,4 +1,7 @@
 /** The permission policy of a factory as the map shows it, layer by layer. */
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { ofsHome } from "../../exec/home.js";
 import {
   applyPolicyOverride,
   defaultPermissionPolicy,
@@ -25,6 +28,16 @@ export function noPermissions(): MapPermissionsView {
   };
 }
 
+/**
+ * A folder of a rule's `under`, as the page may show it: the map never sends a path of this
+ * machine. Only the default policy has such folders (`$OFS_HOME` and `~/.ofs`).
+ */
+function folderLabel(folder: string): string {
+  if (folder === ofsHome()) return "$OFS_HOME";
+  if (folder === join(homedir(), ".ofs")) return "~/.ofs";
+  return "a folder of this machine";
+}
+
 function ruleView(
   rule: PermissionRule,
   from: MapPermissionRuleView["from"],
@@ -35,6 +48,7 @@ function ruleView(
   if (rule.commands !== undefined) view.commands = [...rule.commands];
   if (rule.tools !== undefined) view.tools = [...rule.tools];
   if (rule.paths !== undefined) view.paths = [...rule.paths];
+  if (rule.under !== undefined) view.under = rule.under.map(folderLabel);
   if (rule.reason !== undefined) view.reason = rule.reason;
   return view;
 }

@@ -180,6 +180,8 @@ interface ProofTaskOptions extends ProofFactoryOptions {
   files?: Record<string, string | null>;
   extra?: FakeRule[];
   implementOutputs?: JsonObject;
+  /** Options of the executor (for example the machine's `commands` rule). */
+  executor?: Partial<ExecutorOptions>;
 }
 
 /**
@@ -203,6 +205,7 @@ export function proofTaskSetup(t: ProofTemp) {
         options.extra ?? [],
         options.implementOutputs,
       ),
+      options.executor ?? {},
     );
   };
 }

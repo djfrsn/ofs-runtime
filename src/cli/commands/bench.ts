@@ -135,7 +135,9 @@ export function createBenchCommand(
               if (opts.task.length > 0) run.tasks = opts.task;
               if (f.defaultHarnessType !== undefined)
                 run.defaultHarnessType = f.defaultHarnessType;
-              if (f.env) run.env = f.env;
+              // The runtime's environment is the parent of the cleaned one, never an extra that
+              // would win over it (decision 239).
+              if (f.commands) run.commands = f.commands;
               if (opts.keepWorkspaces) run.keepWorkspaces = true;
               const { report, files } = await runBenchmark(run);
               print(io, report, opts);

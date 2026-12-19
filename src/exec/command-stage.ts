@@ -1,0 +1,281 @@
+/**
+ * The parts of a command stage (`x-ofs.run`) that do not need the executor: where its outputs
+ * file lives, the variables it is given, how its exit code is read, what its outputs file may
+ * hold, and the crash rule. See docs/execution.md.
+ */
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { z } from "zod";
+import { AGENT_SESSION_MARKER } from "../harness/env.js";
+import type { Json, JsonObject } from "../model/types.js";
+import type { ExitResult, RunSpec } from "./config.js";
+import type { OfsEvent } from "./events.js";
+import { slugify, type FactoryPaths } from "./home.js";
+
+/** A larger outputs file is refused rather than parsed: outputs are a result, not a payload. */
+const MAX_OUTPUTS_BYTES = 1024 * 1024;
+
+/** A JSON object, decoded at the boundary (a list and a scalar are not one). */
+const JsonObjectSchema = z.record(z.string(), z.json());
+
+/** Outputs of the stages of one task, as the store keeps them. */
+export type StageOutputs = Record<string, { visit: number; outputs: Json }>;
+
+/** What the runtime knows about the task when it builds the command's environment. */
+export interface CommandContext {
+  taskId: string;
+  stage: string;
+  /** The task's branch, or the empty string when the task has no git worktree. */
+  branch: string;
+  /** Absolute path of the outputs file. */
+  outputsFile: string;
+  /** Latest outputs of each stage of this task. */
+  outputs: StageOutputs;
+}
+
+/** The outputs file of one visit of a command stage. */
+export interface OutputsFile {
+  /** Absolute path, as the command is given it. */
+  path: string;
+  /** The same file relative to the factory folder: what the log holds. */
+  relative: string;
+}
+
+/**
+ * Creates (or empties) the outputs file of this visit and returns where it is: under the
+ * factory, never inside a worktree, so a command that writes its outputs does not put them into
+ * the task's change.
+ */
+export function makeOutputsFile(
+  paths: FactoryPaths,
+  taskId: string,
+  stage: string,
+  visit: number,
+): OutputsFile {
+  const dir = join(paths.dir, "commands", slugify(taskId));
+  mkdirSync(dir, { recursive: true });
+  const name = `${slugify(stage)}-${visit}.json`;
+  const path = join(dir, name);
+  writeFileSync(path, "");
+  return { path, relative: `commands/${slugify(taskId)}/${name}` };
+}
+
+/** What one `x-ofs.run.env` value says: a literal, one reference, or neither. */
+export type EnvValue =
+  | { kind: "literal"; value: string }
+  | { kind: "task.id" }
+  | { kind: "task.branch" }
+  | { kind: "outputs"; stage: string; key: string }
+  | { kind: "invalid" };
+
+const REFERENCE = /^\{\{([^{}]+)\}\}$/;
+
+/**
+ * Reads one `x-ofs.run.env` value: a literal string, exactly one reference, or invalid. A value
+ * that holds `{{` anywhere else is invalid — nothing of a task is spliced into text. A reference
+ * is written exactly as the three forms are, with no spaces inside the braces, so there is one
+ * spelling of each and no guessing at what a near miss meant.
+ * `{{outputs.<stage>.<key>}}` splits at the last dot, so a stage name may hold a dot and a
+ * key may not.
+ */
+export function envValue(value: string): EnvValue {
+  const match = REFERENCE.exec(value);
+  if (!match)
+    return value.includes("{{")
+      ? { kind: "invalid" }
+      : { kind: "literal", value };
+  const reference = match[1] ?? "";
+  if (reference === "task.id") return { kind: "task.id" };
+  if (reference === "task.branch") return { kind: "task.branch" };
+  if (!reference.startsWith("outputs.")) return { kind: "invalid" };
+  const rest = reference.slice("outputs.".length);
+  const dot = rest.lastIndexOf(".");
+  if (dot <= 0 || dot === rest.length - 1) return { kind: "invalid" };
+  return {
+    kind: "outputs",
+    stage: rest.slice(0, dot),
+    key: rest.slice(dot + 1),
+  };
+}
+
+/** The environment the command gets, or the reference that could not be resolved. */
+export type EnvResult = { env: Record<string, string> } | { failed: string };
+
+/** A value that is not a string is given as its JSON text. */
+function asText(value: Json): string {
+  const text = z.string().safeParse(value);
+  return text.success ? text.data : JSON.stringify(value);
+}
+
+/** One resolved value, or the reason the stage fails. */
+function resolveValue(
+  name: string,
+  value: EnvValue,
+  context: CommandContext,
+): { text: string } | { failed: string } {
+  if (value.kind === "literal") return { text: value.value };
+  if (value.kind === "task.id") return { text: context.taskId };
+  if (value.kind === "task.branch") return { text: context.branch };
+  if (value.kind === "invalid") {
+    return {
+      failed: `x-ofs.run.env.${name} is neither a literal string nor one of {{task.id}}, {{task.branch}} and {{outputs.<stage>.<key>}}`,
+    };
+  }
+  const outputs = JsonObjectSchema.safeParse(
+    context.outputs[value.stage]?.outputs,
+  );
+  const held = outputs.success ? outputs.data[value.key] : undefined;
+  if (held === undefined) {
+    return {
+      failed: `x-ofs.run.env.${name} reads {{outputs.${value.stage}.${value.key}}}, and stage ${value.stage} has no output ${value.key} in this task`,
+    };
+  }
+  return { text: asText(held) };
+}
+
+/**
+ * Variable names `x-ofs.run.env` may not set: the four the runtime owns for every command stage,
+ * and the agent-session marker, which is what stops a command the runtime started inside an agent
+ * session from answering its own gate (decision 222). `ofs validate` refuses them by name.
+ */
+export const RESERVED_ENV_NAMES: readonly string[] = [
+  "OFS_TASK_ID",
+  "OFS_STAGE",
+  "OFS_TASK_BRANCH",
+  "OFS_OUTPUTS_FILE",
+  AGENT_SESSION_MARKER,
+];
+
+/**
+ * The variables of one run: the stage's own `env`, then what the runtime sets, which wins. A
+ * reference to a key that is missing when the stage runs fails the stage, naming it.
+ *
+ * The order is the control: `ofs validate` refuses an `env` entry that names one of
+ * `RESERVED_ENV_NAMES`, and a factory that reaches the executor without that check (a graph built
+ * in code) still cannot move `OFS_OUTPUTS_FILE` or clear the session marker.
+ */
+export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
+  const env = new Map<string, string>();
+  for (const [name, value] of Object.entries(spec.env)) {
+    const resolved = resolveValue(name, envValue(value), context);
+    if ("failed" in resolved) return { failed: resolved.failed };
+    env.set(name, resolved.text);
+  }
+  env.set("OFS_TASK_ID", context.taskId);
+  env.set("OFS_STAGE", context.stage);
+  env.set("OFS_TASK_BRANCH", context.branch);
+  env.set("OFS_OUTPUTS_FILE", context.outputsFile);
+  env.delete(AGENT_SESSION_MARKER);
+  return { env: Object.fromEntries(env) };
+}
+
+/** What an exit code means for this stage; a code the map does not hold fails. */
+export function exitResult(spec: RunSpec, exitCode: number | null): ExitResult {
+  if (exitCode === null) return "fail";
+  return spec.exitCodes[String(exitCode)] ?? "fail";
+}
+
+/** The outputs the command wrote, or why the file is not outputs. */
+export type OutputsResult = { outputs: JsonObject } | { failed: string };
+
+/**
+ * What the outputs file is now: gone, a regular file of `size` bytes, something that is not a
+ * file, or something the runtime cannot look at (a folder above it that it may not enter).
+ */
+type OutputsFileState =
+  | { kind: "missing" }
+  | { kind: "file"; size: number }
+  | { kind: "other" }
+  | { kind: "unknown" };
+
+/**
+ * Reads the outputs file after a successful exit: one JSON object. An empty or missing file is
+ * `{}`; anything else fails the stage. A command that replaced the file with a folder, or left
+ * one that cannot be read, fails it too rather than throwing out of the step.
+ */
+export function readOutputsFile(path: string): OutputsResult {
+  const state = fileState(path);
+  if (state.kind === "missing") return { outputs: {} };
+  if (state.kind === "other") {
+    return {
+      failed: "the outputs file is not a regular file any more",
+    };
+  }
+  if (state.kind === "unknown")
+    return { failed: "the outputs file cannot be looked at" };
+  if (state.size === 0) return { outputs: {} };
+  if (state.size > MAX_OUTPUTS_BYTES) {
+    return {
+      failed: `the outputs file holds ${state.size} bytes, over the limit of ${MAX_OUTPUTS_BYTES}`,
+    };
+  }
+  const text = read(path);
+  if (text === undefined) return { failed: "the outputs file cannot be read" };
+  if (text.trim() === "") return { outputs: {} };
+  const value = parseJson(text);
+  if (value === undefined) return { failed: "the outputs file is not JSON" };
+  const object = JsonObjectSchema.safeParse(value);
+  if (!object.success)
+    return { failed: "the outputs file is JSON but not an object" };
+  return { outputs: object.data };
+}
+
+function fileState(path: string): OutputsFileState {
+  try {
+    const stat = statSync(path);
+    return stat.isFile()
+      ? { kind: "file", size: stat.size }
+      : { kind: "other" };
+  } catch (error) {
+    // Only a file that is not there is "missing", and so `{}`. Any other failure (no right to
+    // look, a broken link above it) is not known to be empty, and fails the stage.
+    return isNodeError(error) && error.code === "ENOENT"
+      ? { kind: "missing" }
+      : { kind: "unknown" };
+  }
+}
+
+function isNodeError(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && "code" in error;
+}
+
+/** The file's text, or undefined when it cannot be read (permissions, a race, a device). */
+function read(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/** The file's JSON, or undefined when it does not parse. */
+function parseJson(text: string): Json | undefined {
+  try {
+    const parsed = z.json().safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether the log holds a `command.started` of this stage visit with no `command.ended` after
+ * it: a crash while the command ran. The runtime does not run such a command again by itself —
+ * it may have had effects — and `ofs retry` clears the dangling start.
+ */
+export function startedWithoutEnd(
+  events: readonly OfsEvent[],
+  stage: string,
+  visit: number,
+): boolean {
+  let dangling = false;
+  for (const event of events) {
+    if (event.type === "task.retried") dangling = false;
+    else if (event.stage !== stage) continue;
+    else if (event.type === "command.started" && event.payload.visit === visit)
+      dangling = true;
+    else if (event.type === "command.ended" && event.payload.visit === visit)
+      dangling = false;
+  }
+  return dangling;
+}

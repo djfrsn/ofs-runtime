@@ -1,9 +1,11 @@
 /**
- * The environment of a command the runtime runs for a factory: a stage's `x-ofs.checks` and a
- * gate's `x-ofs.openIf`. Their output is logged and put into the agent's next prompt, so they
- * get a cleaned environment, never the runtime's own (docs/config.md).
+ * The environment of a command the runtime runs for a factory: a stage's `x-ofs.checks`, a
+ * gate's `x-ofs.openIf` and a command stage's `x-ofs.run`. Their output is logged and put into
+ * the agent's next prompt, so they get a cleaned environment, never the runtime's own
+ * (docs/config.md).
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   buildCommandEnv,
   commandEnvNames,
@@ -104,6 +106,82 @@ async function run(
   store.close();
   return result;
 }
+
+/** The same, for a stage whose work is a command (`x-ofs.run`). */
+const PRINT_NAMES_TO_FILE = `node -p 'JSON.stringify({ names: Object.keys(process.env).sort().join(" ") })' > "$OFS_OUTPUTS_FILE"`;
+
+/**
+ * Runs a factory whose one stage is a command stage and gives the names its command saw.
+ * `extra` is an embedder's `ExecutorOptions.env`: it reaches a check, never a command stage.
+ */
+async function runCommandStage(
+  pass: readonly string[],
+  extra: NodeJS.ProcessEnv = {},
+): Promise<string[]> {
+  const effective = factory(ctx.home, {
+    run: { shell: "sh", command: PRINT_NAMES_TO_FILE, env: { LABEL: "set" } },
+  });
+  const store = Store.open(effective);
+  const executor = new Executor({
+    factory: effective,
+    store,
+    driver: new FakeAgent(scriptTable([]), { sessions: store.sessions }),
+    commands: { pass },
+    env: extra,
+  });
+  const task = executor.createTask("Run the command.");
+  const { outcome } = await drive(executor, task.id, []);
+  expect(outcome.failureReason).toBeUndefined();
+  const accepted = store
+    .events(task.id)
+    .find((e) => e.type === "output.accepted");
+  const outputs =
+    accepted?.type === "output.accepted" ? accepted.payload.outputs : {};
+  const names = Names.parse(outputs).names;
+  store.close();
+  return names.split(" ");
+}
+
+/** The outputs the command wrote: the names of its environment, in one string. */
+const Names = z.object({ names: z.string() });
+
+describe("the environment of a command stage", () => {
+  it("does not hold a variable that is in neither group", async () => {
+    process.env["OFS_TEST_SECRET"] = "a-credential";
+    expect(await runCommandStage([])).not.toContain("OFS_TEST_SECRET");
+  });
+
+  it("holds the variables a shell and the common tools need", async () => {
+    const names = await runCommandStage([]);
+    expect(names).toContain("PATH");
+    expect(names).toContain("HOME");
+  });
+
+  it("holds a name the machine passes through", async () => {
+    process.env["OFS_TEST_PASSED"] = "1";
+    expect(await runCommandStage(["OFS_TEST_PASSED"])).toContain(
+      "OFS_TEST_PASSED",
+    );
+  });
+
+  it("holds what the runtime sets for the command and the stage's own env", async () => {
+    const names = await runCommandStage([]);
+    expect(names).toContain("OFS_TASK_ID");
+    expect(names).toContain("OFS_STAGE");
+    expect(names).toContain("OFS_TASK_BRANCH");
+    expect(names).toContain("OFS_OUTPUTS_FILE");
+    expect(names).toContain("LABEL");
+  });
+
+  // An embedder's extra (a benchmark trial passes the runtime's whole environment there) is for
+  // a check; a command stage gets the cleaned environment and the runtime's own variables only.
+  it("does not hold an embedder's extra environment", async () => {
+    const names = await runCommandStage([], {
+      OFS_TEST_SECRET: "a-credential",
+    });
+    expect(names).not.toContain("OFS_TEST_SECRET");
+  });
+});
 
 describe("the environment of a check command", () => {
   it("does not hold a variable that is in neither group", async () => {

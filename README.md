@@ -13,10 +13,16 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   work of its stage, or picks one of the edges the blueprint offers.
 - **Checks.** A stage can name commands (for example `npm test`). The runtime runs them itself;
   a stage is not done until they pass.
+- **Work without a model.** A stage's work can be a command instead of an agent turn: the
+  runtime runs it in the shell the factory names and takes the stage's outputs from a JSON file
+  the command writes. An edge can carry a condition on those outputs, and the runtime follows it
+  with no model call. Checks, those commands and the proof commands are the factory author's,
+  run by the runtime; they are not under the agents' permission policy.
 - **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
   no agent tool that answers a gate.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
-  applies to every agent; `git push`, `gh pr merge` and `sudo` are denied by default.
+  applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
+  anything that names the state folder outside the task's workspace are denied by default.
 - **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. The files and
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
   and a worktree entry.
@@ -378,7 +384,9 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   Codex and OpenCode asked nothing in the test runs, so only their own sandbox or settings
   limited them.
 - **The human-only guard is not a security boundary.** It stops a well-behaved agent and
-  accidents. A process that runs as your OS user could still write the state store. `ofs verify
+  accidents. The permission rules behind it match a command's text and the paths it names: a
+  script file or a variable gets past them ([`docs/harness.md`](docs/harness.md#permission-policy)
+  lists what they cover). A process that runs as your OS user could still write the state store. `ofs verify
   <task>` finds a state store written that way afterwards: it rebuilds the task from its events
   and reports every row that the events do not lead to. It reports only — a task still leaves a
   gate on the strength of its row.
@@ -390,6 +398,12 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 - **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
   (`limits.parallelRuns`, default 2).
+- **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs its command
+  once: there is no retry, no interval to wait on and no `finally` step, so anything but a
+  successful end fails the task and a person runs `ofs retry`. Its commands run as you, outside
+  the agents' permission policy, like checks: read the factory files before you run them.
+  `sh` and `bash` are tested; `pwsh`, `powershell` and `cmd` are built and refused when the shell
+  is missing, but no run of this runtime has happened on Windows.
 
 [`docs/decisions.md`](docs/decisions.md) lists every choice that the spec left open.
 

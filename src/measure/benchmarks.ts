@@ -1,6 +1,7 @@
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
 import { shortId } from "../exec/ids.js";
 import { describeError } from "../harness/errors.js";
+import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
 import { DEFAULT_HARNESS_TYPE } from "../resolve/effective.js";
 import {
@@ -47,8 +48,13 @@ export interface RunBenchmarkOptions {
   trials?: number;
   /** Harness type that `model: <id>` selects. Default `claude-code`. */
   defaultHarnessType?: string;
-  /** Extra environment for the agents' check commands and the outcome checks (never logged). */
+  /**
+   * What the runtime sets for every command of a trial: the stage checks and the outcome checks
+   * (never logged). It wins over `commands`, so it is never the runtime's whole environment.
+   */
   env?: NodeJS.ProcessEnv;
+  /** The machine's rule for the environment of those commands (`commands.env.pass`). Default: the fixed list. */
+  commands?: CommandEnvRule;
   /** Clock in ms (durations and report times). Default `Date.now`. */
   now?: () => number;
   /** Keep the trial worktrees (for inspection). Default false: each is removed after its trial. */
@@ -239,6 +245,7 @@ function trialContext(
   };
   if (options.judgeDriver) context.judgeDriver = options.judgeDriver;
   if (options.env) context.env = options.env;
+  if (options.commands) context.commands = options.commands;
   if (suite.target.kind === "stage") context.stage = suite.target.stage;
   return context;
 }

@@ -107,12 +107,26 @@ the message:
 | `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
 | `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended` |
 | `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
-| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model`), `choice?` (1-based), `reason?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
+| `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model` / `output`), `choice?` (1-based), `reason?`, `condition?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |
 | `edge.rejected` | `scope`, `from`, `attempt`, `reason`, `options` | the worker's edge answer was not a valid index |
 
 `kickback` is true when a human answered a gate of `from` in this visit
 (`afterGates` lists them) and `to` was visited before: a human sent the work
 back.
+
+`how` says who decided: `code` (the only edge), `model` (the scope worker chose
+`choice` of `options`), or `output` (a stage's output did, with no model call).
+For `output` the event carries `condition`, the condition that held:
+
+| Field | Meaning |
+| --- | --- |
+| `output` | The output key the condition read |
+| `of` | The stage it was read from (the stage the edge leaves, unless the condition named another) |
+| `value` | The value seen, as it is |
+| `digest`, `length` | Instead of `value` when its JSON text is longer than 200 characters: sha256 of that text, and its length |
+
+The edge that carries no condition is taken when none of the others held; it has
+no `condition`, and its `reason` says so.
 
 ### Agent turns
 
@@ -126,6 +140,32 @@ back.
 | `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
+
+### Command stages
+
+A stage with `x-ofs.run` ([execution.md](execution.md)) runs a command instead of
+an agent turn, so it has no `turn.*` and no `session.*` events of its own. Its
+accepted outputs are an ordinary `output.accepted`.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `command.started` | `visit`, `shell`, `command`, `cwd?` (`x-ofs.run.cwd` as written), `outputsFile` (the file of this run, relative to the factory folder) | right before the command starts |
+| `command.ended` | `visit`, `exitCode`, `timedOut`, `durationMs`, `result`, `output` (TextRef, always a blob), `reason?` | the command ended, however it ended |
+
+`result` is `success`, `fail` (a code the stage maps to fail), `unlisted` (a code
+it does not list), `timeout`, `not-started` (the shell could not be run) or
+`bad-outputs` (the outputs file cannot be read, is not one JSON object, or does
+not match `x-ofs.outputSchema`). Anything but `success` fails the task, and
+`reason` is what the task's failure says: which end it was, the exit code (`none`
+for a timeout and for a shell that never ran) and where the output is.
+
+`command.started` is written **before its step ends**, like `turn.started`, but
+it is not information only: a log that holds one with no `command.ended` after it
+says the runtime died while the command ran, and the runtime then refuses to run
+that command again by itself (the crash rule in
+[execution.md](execution.md#a-command-stage)). `ofs retry` clears it: a
+`task.retried` after a dangling start lets the command run again. For the same
+reason `renderTrace` keeps it, unlike `turn.started`.
 
 `turn.started` is **the one event written before its step ends**, in a
 transaction of its own. Every other event of a step is written when the step

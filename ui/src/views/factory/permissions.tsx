@@ -47,6 +47,7 @@ function Rule(props: {
     rule.commands,
     rule.tools,
     rule.paths,
+    rule.under,
   ].every((values) => (values ?? []).length === 0);
   const deny = rule.action === "deny";
   return (
@@ -83,6 +84,7 @@ function Rule(props: {
         <Condition label="command matches" values={rule.commands} />
         <Condition label="tool matches" values={rule.tools} />
         <Condition label="path matches" values={rule.paths} />
+        <Condition label="path under, not the workspace" values={rule.under} />
       </p>
       {rule.reason === undefined ? null : (
         <p className="m-0 mt-3xs text-sm text-muted">{rule.reason}</p>

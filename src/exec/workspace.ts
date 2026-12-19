@@ -29,6 +29,11 @@ export interface PreparedWorkspace {
   baseCommit: string | null;
   /** The git worktrees the provider prepared, with their bases (absent: the provider has none). */
   repos?: PreparedRepo[];
+  /**
+   * The task's branch, when the provider made one. A command stage is given it as
+   * `OFS_TASK_BRANCH` (docs/execution.md); a provider without branches leaves it out.
+   */
+  branch?: string;
 }
 
 /** What a provider gets to commit a stage's work. */

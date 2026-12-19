@@ -45,23 +45,40 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   other two settings on the same path were already refused on a nested scope before this change
   (`x-ofs.review` as `x-ofs/invalid-review`, `x-ofs.evidence` and `x-ofs.proofPlan` as
   `proof/invalid-evidence-stage` and `proof/invalid-plan-gate`). Nothing is open. Source: code.
-- **E3. Done in 0.2.2 for checks and `openIf`; proof commands are still open.** A check and an
-  `openIf` command now get a cleaned environment: a fixed list of what a shell and the common
-  tools need (`src/exec/command-env.ts`), the names the machine config passes through
-  (`commands.env.pass`), and what the runtime sets for the command itself. `ofs doctor` prints
-  the names. What is still open: proof commands keep their deny list of four credential names
-  (`src/proof/collect.ts`, `MODEL_CREDENTIALS`; decision 70), and the checks of a benchmark task
-  build their own environment from `process.env` (`src/measure/trial.ts`, `runChecks`). Source:
-  code.
-- **E4. The rule that keeps agents from answering gates matches plain spellings only.** It is a
-  regular expression over the command text (`src/harness/permissions.ts`, in a default policy
-  that allows any command not denied), and its tests try three plain spellings and one tool name
-  (`test/harness/permissions.test.ts`). Quoting, a variable or a script is not matched. No rule
-  covers `ofs cancel`, `ofs retry` or `ofs improve`, or commands that name `$OFS_HOME`, the state
-  store or the machine config; the policy also allowed `env -u OFS_AGENT_SESSION npm run check`.
-  Without a terminal, a process that sets `OFS_HUMAN_NON_INTERACTIVE=1` and removes the agent
-  markers is accepted (`src/cli/shared.ts`); the dogfood record did exactly that, on the owner's
-  instruction. The README says the guard is not a security boundary. Sources: code; README "Known
+- **E3. Done.** A check and an `openIf` command (0.2.2), a proof command and the checks of a
+  benchmark task get a cleaned environment: a fixed list of what a shell and the common tools
+  need (`src/exec/command-env.ts`), the names the machine config passes through
+  (`commands.env.pass`), and what the runtime sets for the command itself. A proof command also
+  never gets the agents' four model credentials, even when `commands.env.pass` names one
+  (decision 238). `ofs bench` used to hand the runtime's whole environment to a trial as
+  the "extra" environment, which wins over the rule; it now hands the rule instead (239). `ofs doctor`
+  prints the names. Not under the rule, on purpose: the runtime's own `git` commands (worktrees,
+  checkouts, fetching components), a reviewer benchmark's fixture generator, the program that
+  opens the evidence sheet or the control room, the runtime process that the MCP server starts,
+  and agent processes (`src/harness/env.ts`). None of them is a command a factory or an agent
+  writes. Source: code.
+- **E4. The rules that keep agents away from the human-only commands and the state folder match
+  spellings only.** They are regular expressions over the command text and a check of the paths a
+  request names (`src/harness/permissions.ts` and `src/harness/permissions-state.ts`, in a default
+  policy that allows any command not denied). What the default policy now denies (decisions
+  240 to 242): `ofs cancel`, `ofs retry` and the forms of `ofs improve` that change
+  state, as a command word, through `npx`, `npm exec`, `node …/cli/main.js` and with quotes
+  around the words (and text that is not a command but holds `ofs retry`, as a known
+  over-refusal); text that reads `$OFS_HOME`, or sets, reads or clears
+  `OFS_HUMAN_NON_INTERACTIVE` or `OFS_AGENT_SESSION` (setting `OFS_HOME=` to a scratch home stays
+  allowed; to the real home it is caught by the path rule) (so `env -u OFS_AGENT_SESSION npm run check` is denied now); `$HOME/.ofs`
+  and the home's layout written relative to it; and a file tool or a command that names an
+  absolute path inside `$OFS_HOME` or `~/.ofs` other than the session's folder (the task's
+  workspace lives inside the home). The tests
+  (`test/harness/permissions-state.test.ts`) list each covered spelling, and the ones that are
+  not covered as documented gaps: a script file, a variable, an `eval`, a word split by quotes
+  (`ofs can""cel`), a line continuation, a glob (`~/.of?/`), `cd ~ && ls .ofs`, `find / -name
+  state.db`, a relative path out of the workspace (`cat ../.ofs-workspace.json`, which E1 is
+  about), and an `ofs improve` whose other text holds ` --report`. Without a terminal, a
+  process that sets `OFS_HUMAN_NON_INTERACTIVE=1` and removes the agent markers is still accepted
+  (`src/cli/shared.ts`); the policy now refuses an agent's command that names the variable, not a
+  script that sets it. Codex and OpenCode send no permission request, so none of this applies to
+  them. The README says the guard is not a security boundary. Sources: code; README "Known
   limits"; [`dogfood.md`](dogfood.md) "Open".
 - **E5. A task leaves a gate on the strength of a table row.** A task waiting at a gate continues
   when the `gates` row says `answered` (`src/exec/executor.ts`, `stepWait`; `src/exec/store.ts`);
@@ -302,8 +319,9 @@ Since `v0.2.1`, `main` holds, untagged:
 - No limit on the wall time of a turn; a turn is cut when the agent is silent for too long
   (`x-ofs.turn.stallSeconds`).
 - Of patch 0.2.2 below: the cleaned environment of commands the runtime runs (E3, decision O1)
-  and the refusal of a check on a stage that holds nested stages (E2). Command stages and edges
-  decided by output are being built. The Windows job is not green (F9).
+  and the refusal of a check on a stage that holds nested stages (E2); command stages and edges
+  decided by output, run once for real with `examples/command-factory`. The Windows job is not
+  green (F9), so no command stage has run on Windows.
 - `ofs verify` (it reports a task whose rows differ from its log; E5 is detected, not yet
   enforced) and the first-use checks of `ofs doctor` (F1 to F3).
 
@@ -392,20 +410,29 @@ items are pulled into the patch; the rest stays in 0.3.
 
 #### 0.2.2: command stages and edges decided by output
 
-- **Changes.** A leaf stage can say in `x-ofs` that the runtime runs a command instead of an agent
-  turn: shell, folder, command, timeout, exit codes mapped to success or failure, and an outputs
-  file whose JSON becomes the stage's outputs (standard output and error go to the log only). An
-  edge can carry a condition on a stage's output (`equals`, `in`) in its `x-ofs`, which the
-  runtime follows with no model call. Issue parts 3 (without retry and `finally`) and the edge
-  condition of part 6.
-- **Pulled forward.** E3 with decision O1: every new command inherits the environment rule, so it
-  is settled before the first one. E2: a command stage inside a scope would meet the same silent
-  path, so a check or command on a stage with nested stages is rejected at validate. F9: a Windows
-  job for the deterministic tests.
-- **Eval.** Tests that fail today: a check on a stage with nested stages is rejected (today the
-  task completes with no `check.ran`); a check command does not see a variable outside the agreed
-  environment. New tests: outputs come from the file and never from standard output; each exit
-  code mapping; a conditional edge taken with no agent turn in the log. The Windows job runs.
+- **Built.** A leaf stage with `x-ofs.run` runs a command instead of an agent turn: shell (`sh`,
+  `bash`, `pwsh`, `powershell`, `cmd`, started with the command as one argument), folder, timeout,
+  exit codes mapped to success or failure, and an outputs file whose JSON object becomes the
+  stage's outputs (standard output and error go to the log as a blob only). Values of the task
+  reach the command as environment variables, never as text in it (decision 243); a crash while a
+  command ran fails the task rather than running it again (decision 244). An edge carries a
+  condition on a stage's output (`equals`, `in`) in its `x-ofs`, and the runtime follows such a
+  list with no model call (decision 245), saying in `edge.chosen` which condition held
+  (decision 246). Each combination that is refused, and each mistake in a condition, has its own
+  diagnostic code with an invalid fixture. `examples/command-factory` uses both, end to end in the
+  tests. Issue parts 3 (without retry and `finally`) and the edge condition of part 6.
+- **Pulled forward.** E3 with decision O1 (done): the command stage inherits the cleaned
+  environment of decision 221, `commands.env.pass` included, and takes no embedder extra on top
+  of it (decision 248). E2 (done in this patch's first part): a check, and now a command, on a
+  stage with nested stages is rejected at validate.
+- **Left.** F9, the Windows job for the deterministic tests. `pwsh`, `powershell` and `cmd` are
+  covered by tests of how the argument list is built; nothing of this runtime has run on Windows,
+  so a factory that names them is untested where it is meant to be used.
+- **Eval.** Done: a check on a stage with nested stages is rejected; a check command does not see a
+  variable outside the agreed environment; outputs come from the file and never from standard
+  output; each exit-code mapping, an unlisted code, a timeout, bad outputs and a missing `env`
+  reference; the crash rule and the retry after it; a conditional edge taken with no agent turn in
+  the log. Not run: the Windows job.
 - **Size.** Large for a patch: a new kind of stage in the executor. The Windows job is of unknown
   size, because nothing of this runtime has run on Windows yet.
 - **Depends on.** O1; O2. Not at the same time as the runtime cleanup (see "In flight").

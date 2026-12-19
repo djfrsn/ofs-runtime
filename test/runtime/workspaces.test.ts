@@ -207,6 +207,36 @@ describe("git worktree workspaces", () => {
     expect(listed).toContain(mine);
   });
 
+  it("names the task branch only when a worktree of the task is on one", async () => {
+    const home = temp("home");
+    const repo = makeRepo(
+      join(temp("repo"), "named"),
+      "git@github.com:acme-test/named.git",
+    );
+    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => repo });
+    const paths = factoryPaths(
+      { name: "branch-factory", root: join(home, "f") },
+      { OFS_HOME: home },
+    );
+    const withRepo = await provider.prepare({
+      paths,
+      repositories: [{ owner: "acme-test", name: "named" }],
+      taskId: "t-abcdef",
+      request: "x",
+    });
+    expect(withRepo.branch).toBe("ofs/t-abcdef");
+    // A factory with no repository of its own gets a plain folder: there is no task branch, and
+    // a command stage's `OFS_TASK_BRANCH` is then empty (docs/execution.md).
+    const withNone = await provider.prepare({
+      paths,
+      repositories: [],
+      taskId: "t-bcdefg",
+      request: "x",
+    });
+    expect(withNone.git).toBe(false);
+    expect(withNone.branch).toBeUndefined();
+  });
+
   it("fails clearly when a repository has no checkout", async () => {
     const home = temp("home");
     const provider = new GitWorktreeWorkspaces({
