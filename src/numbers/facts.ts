@@ -3,6 +3,7 @@
  * stage, visits per stage, rework, and the reported cost.
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
+import { fieldsOf, numberOf, textOf } from "./payload.js";
 
 /** The fields of an event the numbers read. `OfsEvent` fits it; so does an event of an unknown type. */
 export interface NumbersEvent {
@@ -28,16 +29,13 @@ export const TASK_STATUSES = [
 export type TaskStatusName = (typeof TASK_STATUSES)[number];
 
 /** The statuses a task does not leave on its own: it finished, one way or another. */
-export const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
+const TERMINAL_STATUSES = ["completed", "failed", "cancelled"] as const;
 export type TerminalStatus = (typeof TERMINAL_STATUSES)[number];
 
 export function isTerminalStatus(
   status: string | undefined,
 ): status is TerminalStatus {
-  return (
-    status !== undefined &&
-    (TERMINAL_STATUSES as readonly string[]).includes(status)
-  );
+  return TERMINAL_STATUSES.some((terminal) => terminal === status);
 }
 
 /** Event types that change a number of `TaskFacts`. Readers may fetch only these. */
@@ -105,13 +103,7 @@ export function emptyFacts(taskId: string): TaskFacts {
 }
 
 const isStatus = (v: unknown): v is TaskStatusName =>
-  typeof v === "string" && (TASK_STATUSES as readonly string[]).includes(v);
-
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
+  TASK_STATUSES.some((status) => status === v);
 
 function setStatus(
   facts: TaskFacts,
@@ -122,6 +114,42 @@ function setStatus(
     facts.status = status;
     facts.statusSince = time;
   }
+}
+
+/** `visit.counted`: the highest visit number of the stage. */
+function foldVisitCounted(facts: TaskFacts, event: NumbersEvent): void {
+  const visit = numberOf(fieldsOf(event.payload)["visit"]);
+  if (event.stage !== undefined && visit !== undefined)
+    facts.visits[event.stage] = Math.max(facts.visits[event.stage] ?? 0, visit);
+}
+
+/** The turn a `turn.started` announces. */
+function openTurnOf(event: NumbersEvent): OpenTurn {
+  const payload = fieldsOf(event.payload);
+  const visit = numberOf(payload["visit"]);
+  const open: OpenTurn = {
+    kind: textOf(payload["kind"]) ?? "stage",
+    sessionKey: textOf(payload["sessionKey"]) ?? "",
+    attempt: numberOf(payload["attempt"]) ?? 1,
+    startedAt: event.time,
+  };
+  if (visit !== undefined) open.visit = visit;
+  for (const key of ["stage", "worker", "adapter", "model"] as const) {
+    if (event[key] !== undefined) open[key] = event[key];
+  }
+  return open;
+}
+
+/** `turn.completed`: its cost, and the answer to the turn in flight. */
+function foldTurnCompleted(facts: TaskFacts, event: NumbersEvent): void {
+  const payload = fieldsOf(event.payload);
+  addTurnCost(facts.cost, payload["usage"]);
+  // The answer to the turn in flight: nothing is running on that conversation any more.
+  if (
+    facts.openTurn !== undefined &&
+    facts.openTurn.sessionKey === payload["sessionKey"]
+  )
+    delete facts.openTurn;
 }
 
 /** Folds one event into `facts` (mutates and returns it). Events must come in log order. */
@@ -136,7 +164,7 @@ export function foldTaskFacts(
       setStatus(facts, "queued", event.time);
       break;
     case "step.committed": {
-      const status = field(event.payload, "status");
+      const status = fieldsOf(event.payload)["status"];
       if (isStatus(status)) setStatus(facts, status, event.time);
       break;
     }
@@ -149,43 +177,16 @@ export function foldTaskFacts(
     case "stage.started":
       if (event.stage !== undefined) facts.stage = event.stage;
       break;
-    case "visit.counted": {
-      const visit = field(event.payload, "visit");
-      if (event.stage !== undefined && typeof visit === "number")
-        facts.visits[event.stage] = Math.max(
-          facts.visits[event.stage] ?? 0,
-          visit,
-        );
+    case "visit.counted":
+      foldVisitCounted(facts, event);
       break;
-    }
-    case "turn.started": {
-      const sessionKey = field(event.payload, "sessionKey");
-      const kind = field(event.payload, "kind");
-      const attempt = field(event.payload, "attempt");
-      const visit = field(event.payload, "visit");
-      const open: OpenTurn = {
-        kind: typeof kind === "string" ? kind : "stage",
-        sessionKey: typeof sessionKey === "string" ? sessionKey : "",
-        attempt: typeof attempt === "number" ? attempt : 1,
-        startedAt: event.time,
-      };
-      if (typeof visit === "number") open.visit = visit;
-      for (const key of ["stage", "worker", "adapter", "model"] as const) {
-        if (event[key] !== undefined) open[key] = event[key];
-      }
+    case "turn.started":
       // The latest announcement replaces any earlier one: an earlier turn without an answer is a
       // turn that died, because a task's turns are asked one at a time (see `OpenTurn`).
-      facts.openTurn = open;
+      facts.openTurn = openTurnOf(event);
       break;
-    }
     case "turn.completed":
-      addTurnCost(facts.cost, field(event.payload, "usage"));
-      // The answer to the turn in flight: nothing is running on that conversation any more.
-      if (
-        facts.openTurn !== undefined &&
-        facts.openTurn.sessionKey === field(event.payload, "sessionKey")
-      )
-        delete facts.openTurn;
+      foldTurnCompleted(facts, event);
       break;
     default:
       break;
@@ -221,13 +222,16 @@ export function timeInCurrentState(
 }
 
 /** Tasks per status; every status is present (0 when none). */
-export function countByStatus(
-  statuses: Iterable<string>,
-): Record<TaskStatusName, number> {
-  const out = Object.fromEntries(TASK_STATUSES.map((s) => [s, 0])) as Record<
-    TaskStatusName,
-    number
-  >;
+export function countByStatus(statuses: Iterable<string>) {
+  // In the order of `TASK_STATUSES`; `satisfies` makes every status present.
+  const out = {
+    queued: 0,
+    running: 0,
+    waiting_gate: 0,
+    completed: 0,
+    failed: 0,
+    cancelled: 0,
+  } satisfies Record<TaskStatusName, number>;
   for (const s of statuses) if (isStatus(s)) out[s] += 1;
   return out;
 }

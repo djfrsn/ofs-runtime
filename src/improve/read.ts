@@ -9,7 +9,11 @@ import type { OfsEvent } from "../exec/events.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { StoreSource } from "../runtime/records.js";
-import { buildReport, type ImproveReport } from "./patterns.js";
+import {
+  buildReport,
+  type ImproveReport,
+  type ReportOptions,
+} from "./patterns.js";
 import {
   readProposals,
   usedEventIds,
@@ -28,7 +32,7 @@ import {
   type SignalEvent,
 } from "./signals.js";
 
-export interface ImproveConfig {
+interface ImproveConfig {
   settings: ImproveSettings;
   /** Slugs of the scorers that declare `x-improve: true`. */
   improveScorers: string[];
@@ -37,7 +41,7 @@ export interface ImproveConfig {
 }
 
 /** The improve settings and the opted-in scorers, from the factory's files (no resolution, no network). */
-export async function readImproveConfig(root: string): Promise<ImproveConfig> {
+async function readImproveConfig(root: string): Promise<ImproveConfig> {
   const { loaded } = await loadFactory(root);
   if (!loaded)
     return {
@@ -48,12 +52,12 @@ export async function readImproveConfig(root: string): Promise<ImproveConfig> {
   const improveScorers = Object.entries(loaded.scorers)
     .filter(([, s]) => scorerOptsIn(s.data))
     .map(([slug]) => slug)
-    .sort();
+    .toSorted();
   return { settings: improveSettings(loaded.factory.data), improveScorers };
 }
 
 /** The events the signals read, of one factory's whole log, in order. Empty when the factory has no store yet. */
-export function signalEvents(
+function signalEvents(
   source: StoreSource,
   entry: RegisteredFactory,
 ): SignalEvent[] {
@@ -99,12 +103,13 @@ export async function improveReport(
     includeUnvalidated: request.includeUnvalidated === true,
   });
   const records = readProposals(stateDir(entry, env));
-  const report = buildReport(signals, {
+  const options: ReportOptions = {
     settings: config.settings,
     used: usedEventIds(records),
-    ...(request.since !== undefined ? { since: request.since } : {}),
-    ...(request.task !== undefined ? { task: request.task } : {}),
-  });
+  };
+  if (request.since !== undefined) options.since = request.since;
+  if (request.task !== undefined) options.task = request.task;
+  const report = buildReport(signals, options);
   const openProposals: Record<string, string[]> = {};
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).
@@ -130,10 +135,7 @@ export async function improveReport(
 }
 
 /** `$OFS_HOME/factories/<id>` of a registered factory. */
-export function stateDir(
-  entry: RegisteredFactory,
-  env: NodeJS.ProcessEnv,
-): string {
+function stateDir(entry: RegisteredFactory, env: NodeJS.ProcessEnv): string {
   return factoryPaths({ name: entry.name, root: entry.path }, env).dir;
 }
 

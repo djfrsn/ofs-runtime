@@ -12,20 +12,11 @@
     "src/harness/acp-client.ts": {
       "type assertion": 2
     },
-    "src/improve/loosen.ts": {
-      "type assertion": 11
-    },
-    "src/improve/patterns.ts": {
-      "type assertion": 4
-    },
     "src/improve/read.ts": {
       "type assertion": 1
     },
     "src/improve/records.ts": {
-      "type assertion": 2
-    },
-    "src/improve/signals.ts": {
-      "type assertion": 4
+      "type assertion": 1
     },
     "src/load/schemas.ts": {
       "type assertion": 2
@@ -34,33 +25,6 @@
       "type assertion": 1
     },
     "src/measure/report.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/cost.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/facts.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/gates.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/measure.ts": {
-      "type assertion": 2
-    },
-    "src/numbers/range.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/report.ts": {
-      "type assertion": 6
-    },
-    "src/numbers/stages.ts": {
-      "type assertion": 1
-    },
-    "src/numbers/stats.ts": {
-      "type assertion": 4
-    },
-    "src/numbers/visits.ts": {
       "type assertion": 1
     },
     "src/proof/checkout.ts": {
@@ -137,64 +101,15 @@
       "eslint(no-underscore-dangle)": 1
     },
     "src/improve/loosen.ts": {
-      "anti-slop(no-chained-type-assertions)": 5,
       "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
-      "eslint(complexity)": 3,
-      "eslint(max-lines)": 1,
-      "unicorn(consistent-function-scoping)": 2,
-      "unicorn(no-array-sort)": 3
-    },
-    "src/improve/patterns.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(no-array-sort)": 4
-    },
-    "src/improve/prompt.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/propose.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "eslint(complexity)": 1,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 4
+      "anti-slop(no-unsafe-dictionary-type)": 1
     },
     "src/improve/read.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/record-write.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/improve/records.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/improve/settings.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/improve/signals.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-conditional-empty-object-spread)": 13,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/load/fs.ts": {
       "anti-slop(no-runtime-typeof)": 1
@@ -232,62 +147,6 @@
     },
     "src/measure/suite.ts": {
       "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/numbers/cost.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/numbers/facts.ts": {
-      "anti-slop(no-runtime-typeof)": 7,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 1
-    },
-    "src/numbers/gates.ts": {
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/measure.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/numbers/range.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/report.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 4,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 5,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "unicorn(no-array-sort)": 6
-    },
-    "src/numbers/stages.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/numbers/stats.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/numbers/visits.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
     },
     "src/proof/checkout.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2
@@ -381,65 +240,9 @@
       "eslint(max-params)": 1
     }
   },
-  "types": {
-    "src/improve/loosen.ts": {
-      "TS4111": 46
-    },
-    "src/improve/prompt.ts": {
-      "TS4111": 7
-    },
-    "src/improve/settings.ts": {
-      "TS4111": 8
-    },
-    "src/improve/signals.ts": {
-      "TS2379": 10
-    },
-    "src/numbers/cost.ts": {
-      "TS4111": 8
-    },
-    "src/numbers/measure.ts": {
-      "TS4111": 19
-    }
-  },
   "unused": {
-    "src/improve/loosen.ts": {
-      "export": 1
-    },
-    "src/improve/patterns.ts": {
-      "export": 4
-    },
-    "src/improve/prompt.ts": {
-      "export": 1
-    },
-    "src/improve/propose.ts": {
-      "export": 2
-    },
-    "src/improve/read.ts": {
-      "export": 3,
-      "exported type": 1
-    },
-    "src/improve/records.ts": {
-      "export": 2,
-      "exported type": 1
-    },
     "src/improve/signals.ts": {
-      "export": 5
-    },
-    "src/numbers/facts.ts": {
-      "export": 1
-    },
-    "src/numbers/measure.ts": {
-      "exported type": 2
-    },
-    "src/numbers/report.ts": {
-      "export": 3,
-      "exported type": 6
-    },
-    "src/numbers/stages.ts": {
-      "exported type": 1
-    },
-    "src/numbers/visits.ts": {
-      "exported type": 2
+      "export": 2
     }
   }
 }

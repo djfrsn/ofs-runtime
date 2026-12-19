@@ -170,7 +170,9 @@ async function setup(
     expect(run.code, run.err).toBe(0);
     tasks.push(taskIdFrom(run.out));
   }
-  return { home, factory, tasks, ...(repo !== undefined ? { repo } : {}) };
+  const s: Setup = { home, factory, tasks };
+  if (repo !== undefined) s.repo = repo;
+  return s;
 }
 
 async function report(
@@ -185,17 +187,20 @@ async function report(
   return JSON.parse(r.out) as FactoryImproveReport;
 }
 
-async function improve(
-  s: Setup,
-  rules: FakeRule[],
-  extra: string[] = [],
-): Promise<{
+/** One `ofs improve --json` run: its exit code, output, the session's turns and the record. */
+interface ImproveRun {
   code: number;
   record?: ProposalRecord;
   out: string;
   err: string;
   calls: TurnRequest[];
-}> {
+}
+
+async function improve(
+  s: Setup,
+  rules: FakeRule[],
+  extra: string[] = [],
+): Promise<ImproveRun> {
   const drivers = fakeDrivers([...rules, ...WORK]);
   const r = await cli(["improve", "--json", "--factory", NAME, ...extra], {
     home: s.home,
@@ -205,13 +210,14 @@ async function improve(
     r.out.trim() !== ""
       ? (JSON.parse(r.out) as { proposal: ProposalRecord | null })
       : { proposal: null };
-  return {
+  const run: ImproveRun = {
     code: r.code,
     out: r.out,
     err: r.err,
     calls: drivers.calls().filter((c) => c.meta.stage === "improve"),
-    ...(parsed.proposal ? { record: parsed.proposal } : {}),
   };
+  if (parsed.proposal) run.record = parsed.proposal;
+  return run;
 }
 
 async function list(s: Setup): Promise<ProposalView[]> {
@@ -236,11 +242,11 @@ describe("ofs improve: a proposal", () => {
         s.tasks,
       ],
     ]);
-    const pattern = candidates[0]?.id as string;
+    const pattern = candidates[0]!.id;
 
     const run = await improve(s, [GOOD]);
     expect(run.code, run.err).toBe(0);
-    const record = run.record as ProposalRecord;
+    const record = run.record!;
     expect(record.id).toBe(`${pattern}-1`);
     expect(record.state).toBe("open");
     expect(record.mode).toBe("git");
@@ -270,15 +276,15 @@ describe("ofs improve: a proposal", () => {
 
     // The session got the pattern, the event ids and the rules; it worked in the factory folder of the worktree.
     expect(run.calls).toHaveLength(1);
-    const call = run.calls[0] as TurnRequest;
+    const call = run.calls[0]!;
     expect(call.cwd).toBe(record.git?.proposedFactory);
     for (const id of record.pattern.eventIds) expect(call.prompt).toContain(id);
     expect(call.prompt).toContain("removing a gate");
     expect(call.worker.prompt).toContain("You improve a software factory");
 
     // The branch: one commit on the base, only the factory file, the person's checkout untouched.
-    const g = record.git as NonNullable<ProposalRecord["git"]>;
-    const repo = s.repo as string;
+    const g = record.git!;
+    const repo = s.repo!;
     expect(g.repository).toBe(repo);
     expect(g.branch).toBe(`ofs/improve-${record.id}`);
     expect(git(repo, "rev-parse", g.branch)).toBe(g.commit);
@@ -336,7 +342,9 @@ describe("ofs improve: a proposal", () => {
     expect(none.code).toBe(0);
     expect(none.out).toContain("every candidate already has an open proposal");
   });
+});
 
+describe("ofs improve: a proposal", () => {
   it("with no benchmark suite, the record says so", async () => {
     const s = await setup({ suite: false });
     const run = await improve(s, [GOOD]);
@@ -347,13 +355,7 @@ describe("ofs improve: a proposal", () => {
       note: "the factory has no benchmark suite (benchmarks/<suite>/suite.yaml), so there is nothing to compare the two on; read the diff, or add a suite to the factory first",
     });
     const text = await cli(
-      [
-        "improve",
-        "--factory",
-        NAME,
-        "--pattern",
-        run.record?.pattern.id as string,
-      ],
+      ["improve", "--factory", NAME, "--pattern", run.record!.pattern.id],
       { home: s.home, driverFactory: fakeDrivers([GOOD, ...WORK]).factory },
     );
     expect(text.code, text.err).toBe(0);
@@ -376,11 +378,11 @@ describe("ofs improve: a proposal", () => {
       },
     ]);
     expect(run.code, run.err).toBe(0);
-    const record = run.record as ProposalRecord;
+    const record = run.record!;
     expect(record.mode).toBe("patch");
     expect(record.git).toBeUndefined();
     expect(record.cost).toEqual({ reported: false, text: "not reported" });
-    const patch = readFileSync(record.patch?.file as string, "utf8");
+    const patch = readFileSync(record.patch!.file, "utf8");
     expect(patch).toContain(
       "diff --git a/workers/implementer/worker.md b/workers/implementer/worker.md",
     );
@@ -389,13 +391,11 @@ describe("ofs improve: a proposal", () => {
     expect(
       readFileSync(join(s.factory, "workers/implementer/worker.md"), "utf8"),
     ).not.toContain("Before you finish");
-    execFileSync("git", ["apply", "--check", record.patch?.file as string], {
+    execFileSync("git", ["apply", "--check", record.patch!.file], {
       cwd: s.factory,
     });
     expect(record.bench.commands[1]).toBe(`ofs register ${record.patch?.copy}`);
-    expect(existsSync(join(record.patch?.copy as string, "factory.yaml"))).toBe(
-      true,
-    );
+    expect(existsSync(join(record.patch!.copy, "factory.yaml"))).toBe(true);
   });
 });
 
@@ -438,8 +438,7 @@ function rewrite(cwd: string, rel: string, from: string, to: string): void {
 describe("ofs improve: refusals", () => {
   it("refuses each loosening change and a non-factory file; the agent is told why and its retry is accepted", async () => {
     const s = await setup();
-    const pattern = (await report(s)).patterns.find((p) => p.candidate)
-      ?.id as string;
+    const pattern = (await report(s)).patterns.find((p) => p.candidate)!.id;
     const yaml = readFileSync(join(s.factory, "factory.yaml"), "utf8");
     const restore = (cwd: string) =>
       writeFileSync(join(cwd, "factory.yaml"), yaml);
@@ -573,7 +572,7 @@ describe("ofs improve: refusals", () => {
         pattern,
       ]);
       expect(run.code, `${name}: ${run.err}`).toBe(0);
-      const record = run.record as ProposalRecord;
+      const record = run.record!;
       expect(record.state, name).toBe("open");
       expect(
         record.turns[0]?.refused?.map((r) => r.message).join("\n"),
@@ -591,9 +590,9 @@ describe("ofs improve: refusals", () => {
       expect(run.calls[1]?.prompt, name).toContain(reason);
       expect(run.calls[1]?.sessionKey, name).toBe(run.calls[0]?.sessionKey);
       // Only the good change is on the branch.
-      const g = record.git as NonNullable<ProposalRecord["git"]>;
+      const g = record.git!;
       expect(
-        git(s.repo as string, "diff", "--name-only", `${g.base}..${g.branch}`),
+        git(s.repo!, "diff", "--name-only", `${g.base}..${g.branch}`),
         name,
       ).toBe("factory/workers/implementer/worker.md");
     }
@@ -618,18 +617,16 @@ describe("ofs improve: refusals", () => {
     };
     const run = await improve(s, [bad]);
     expect(run.code).toBe(1);
-    const record = run.record as ProposalRecord;
+    const record = run.record!;
     expect(record.state).toBe("refused");
     expect(record.turns.map((t) => t.turn)).toEqual([1, 2]);
     expect(record.turns[1]?.refused?.[0]?.message).toContain(
       "changes the allowed answers of gate implement/ship",
     );
     expect(run.calls).toHaveLength(2);
-    expect(git(s.repo as string, "branch", "--list", "ofs/improve-*")).toBe("");
-    expect(existsSync(record.git?.worktree as string)).toBe(false);
-    expect(git(s.repo as string, "worktree", "list").split("\n")).toHaveLength(
-      1,
-    );
+    expect(git(s.repo!, "branch", "--list", "ofs/improve-*")).toBe("");
+    expect(existsSync(record.git!.worktree)).toBe(false);
+    expect(git(s.repo!, "worktree", "list").split("\n")).toHaveLength(1);
     expect((await list(s)).map((v) => v.current)).toEqual(["refused"]);
     const again = await report(s);
     expect(again.excluded.used).toBe(0);
@@ -674,9 +671,9 @@ describe("ofs improve: a new prompt file", () => {
 describe("ofs improve: used signals", () => {
   it("are not counted again after a merge", async () => {
     const s = await setup();
-    const record = (await improve(s, [GOOD])).record as ProposalRecord;
-    const repo = s.repo as string;
-    git(repo, "merge", "-q", "--ff-only", record.git?.branch as string);
+    const record = (await improve(s, [GOOD])).record!;
+    const repo = s.repo!;
+    git(repo, "merge", "-q", "--ff-only", record.git!.branch);
     expect((await list(s)).map((v) => v.current)).toEqual(["merged"]);
     const after = await report(s);
     expect(after.excluded.used).toBe(3);
@@ -692,7 +689,7 @@ describe("ofs improve: used signals", () => {
 
   it("are not counted again after a dismissal", async () => {
     const s = await setup();
-    const record = (await improve(s, [GOOD])).record as ProposalRecord;
+    const record = (await improve(s, [GOOD])).record!;
     const dismissed = await cli(
       [
         "improve",
@@ -742,14 +739,14 @@ describe("ofs improve: used signals", () => {
 describe("ofs improve: who may run it", () => {
   it("improve and dismiss refuse inside an agent session, a coding agent, or without a terminal; --report and list do not", async () => {
     const s = await setup();
-    const record = (await improve(s, [GOOD])).record as ProposalRecord;
+    const record = (await improve(s, [GOOD])).record!;
     const drivers = fakeDrivers([GOOD, ...WORK]);
     for (const env of [
       { OFS_AGENT_SESSION: "1" },
       { CLAUDECODE: "1" },
       { CODEX_THREAD_ID: "x" },
     ]) {
-      const name = Object.keys(env)[0] as string;
+      const name = Object.keys(env)[0]!;
       const refused = await cli(
         ["improve", "--factory", NAME, "--pattern", record.pattern.id],
         { home: s.home, env, driverFactory: drivers.factory },
@@ -830,7 +827,7 @@ describe("ofs improve: who may run it", () => {
     gitIn(repo, "init", "-q", "-b", "main");
     const factory = writeE2EFactory(join(repo, "factory"));
     expect((await cli(["register", factory], { home })).code).toBe(0);
-    const before = readdirSync(home).sort();
+    const before = readdirSync(home).toSorted();
     const r = await cli(["improve", "--report", "--factory", NAME], {
       home,
       env: { OFS_AGENT_SESSION: "1" },
@@ -841,7 +838,7 @@ describe("ofs improve: who may run it", () => {
     expect(
       (await cli(["improve", "list", "--factory", NAME], { home })).out,
     ).toBe(`no proposals for ${NAME}\n`);
-    expect(readdirSync(home).sort()).toEqual(before);
+    expect(readdirSync(home).toSorted()).toEqual(before);
     expect(existsSync(join(home, "factories"))).toBe(false);
   });
 });
@@ -860,7 +857,7 @@ describe("ofs improve: log text stays local", () => {
         )
       ).code,
     ).toBe(0);
-    const task = s.tasks[2] as string;
+    const task = s.tasks[2]!;
     expect(
       (
         await cli(["cancel", task, "--reason", `cancelled ${MARKER}`], {
@@ -869,15 +866,14 @@ describe("ofs improve: log text stays local", () => {
       ).code,
     ).toBe(0);
     const r = await report(s, ["--task", task]);
-    const pattern = r.patterns.find((p) => p.key.kind === "check-failed")
-      ?.id as string;
+    const pattern = r.patterns.find((p) => p.key.kind === "check-failed")!.id;
     const run = await improve(
       s,
       [GOOD],
       ["--task", task, "--pattern", pattern],
     );
     expect(run.code, run.err).toBe(0);
-    const record = run.record as ProposalRecord;
+    const record = run.record!;
     // The marker is in the log (so the test means something), and it reached the agent's prompt.
     const log = await cli(["log", task, "--json"], { home: s.home });
     expect(log.out).toContain(MARKER);
@@ -888,14 +884,14 @@ describe("ofs improve: log text stays local", () => {
         "--task",
         task,
         "--pattern",
-        r.patterns.find((p) => p.key.kind === "cancelled")?.id as string,
+        r.patterns.find((p) => p.key.kind === "cancelled")!.id,
       ],
     );
     expect(all.calls[0]?.prompt).toContain(`cancelled ${MARKER}`);
     // ... and nowhere in the branches' commits: message, author, tree, diff.
-    const repo = s.repo as string;
-    for (const rec of [record, all.record as ProposalRecord]) {
-      const g = rec.git as NonNullable<ProposalRecord["git"]>;
+    const repo = s.repo!;
+    for (const rec of [record, all.record!]) {
+      const g = rec.git!;
       const shown = git(
         repo,
         "log",

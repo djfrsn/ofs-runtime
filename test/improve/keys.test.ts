@@ -11,15 +11,17 @@ import {
   patternId,
   scrubPaths,
   toolLocation,
-  type Pattern,
 } from "../../src/improve/index.js";
 import {
   firstPrompt,
   promptSignals,
   signalText,
 } from "../../src/improve/prompt.js";
+import type { SignalOptions } from "../../src/improve/signals.js";
 import { commandClass as sharedCommandClass } from "../../src/model/commands.js";
+import type { JsonObject } from "../../src/model/types.js";
 import { taskNumbers } from "../../src/numbers/index.js";
+import { fieldsOf } from "../../src/numbers/payload.js";
 import { ev } from "./helpers.js";
 
 const OPTS = { improveScorers: new Set<string>() };
@@ -68,7 +70,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     const sorted = report.patterns
       .filter((p) => !p.rollup)
       .map((p) => [p.label, p.count, p.taskIds]);
-    expect([sorted[0], ...sorted.slice(1).sort()]).toEqual([
+    expect([sorted[0], ...sorted.slice(1).toSorted()]).toEqual([
       [
         "permission denied: tool Read, outside the workspace (stage implement, worker implementer)",
         3,
@@ -92,7 +94,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     ]);
     const read = report.patterns.find(
       (p) => p.key.detail === "tool Read, outside the workspace",
-    ) as Pattern;
+    )!;
     expect(read.id).toBe(
       patternId({
         kind: "permission-denied",
@@ -104,7 +106,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     // The whole title stays in the signal, under `target`, for the session.
     expect(read.signals.map((s) => s.target)).toEqual(
       [log[0]?.payload, log[1]?.payload, log[2]?.payload].map(
-        (p) => (p as { tool: string }).tool,
+        (p) => fieldsOf(p)["tool"],
       ),
     );
   });
@@ -228,9 +230,11 @@ describe("command denials: the class of a command, and roll-ups", () => {
     // Both sides are told where the workspace is, or neither is: what they must never do is
     // disagree, which is what happened while only the report knew the roots.
     const of = (
-      payload: Record<string, unknown>,
+      payload: JsonObject,
       workspaceOf?: (task: string) => readonly string[],
     ) => {
+      const options: SignalOptions = { ...OPTS };
+      if (workspaceOf) options.workspaceOf = workspaceOf;
       const signal = extractSignals(
         [
           ev(
@@ -240,7 +244,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
             at,
           ),
         ],
-        { ...OPTS, ...(workspaceOf ? { workspaceOf } : {}) },
+        options,
       )[0];
       const numbers = taskNumbers(
         taskId,
@@ -256,7 +260,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
       );
       return [signal?.detail, Object.keys(numbers.denials)[0]];
     };
-    const payloads = [
+    const payloads: JsonObject[] = [
       { tool: "Terminal", toolKind: "execute", command: "env VAR=1 npm test" },
       {
         tool: "Terminal",
@@ -284,12 +288,10 @@ describe("command denials: the class of a command, and roll-ups", () => {
       }
     }
     // And the roots are what decide: the planted path is outside the workspace once they are known.
-    expect(of(payloads[5] as Record<string, unknown>, rooted)[1]).toBe(
+    expect(of(payloads[5]!, rooted)[1]).toBe(
       "tool Read, outside the workspace",
     );
-    expect(of(payloads[5] as Record<string, unknown>)[1]).toBe(
-      "tool Read, inside the workspace",
-    );
+    expect(of(payloads[5]!)[1]).toBe("tool Read, inside the workspace");
   });
 
   // The real report: 15 denials over 4 tasks in implement, no single command at the threshold.
@@ -320,7 +322,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     expect(report.signals).toBe(16);
     const candidates = report.patterns.filter((p) => p.candidate);
     expect(candidates).toHaveLength(1);
-    const roll = candidates[0] as Pattern;
+    const roll = candidates[0]!;
     expect(roll.id).toBe(
       patternId({
         kind: "permission-denied",
@@ -348,7 +350,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
         t.label.replace(" (stage implement, worker implementer)", ""),
         t.count,
       ]) ?? [];
-    expect(top.slice(0, 3).sort()).toEqual([
+    expect(top.slice(0, 3).toSorted()).toEqual([
       ["permission denied: cat", 2],
       ["permission denied: rm", 2],
       ["permission denied: sed", 2],
@@ -358,7 +360,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
       report.patterns
         .filter((p) => !p.rollup)
         .map((p) => p.key.detail)
-        .sort(),
+        .toSorted(),
     ).toEqual([
       "cat",
       "cd",
@@ -403,14 +405,14 @@ describe("command denials: the class of a command, and roll-ups", () => {
   it("a signal used through the roll-up is used for its member, and the other way round", () => {
     const signals = extractSignals(log(), OPTS);
     const first = buildReport(signals, SETTINGS);
-    const roll = first.patterns.find((p) => p.rollup) as Pattern;
+    const roll = first.patterns.find((p) => p.rollup)!;
     const afterRoll = buildReport(signals, {
       ...SETTINGS,
       used: new Set(roll.eventIds),
     });
     expect(afterRoll.excluded.used).toBe(16);
     expect(afterRoll.patterns).toEqual([]);
-    const cat = first.patterns.find((p) => p.key.detail === "cat") as Pattern;
+    const cat = first.patterns.find((p) => p.key.detail === "cat")!;
     const afterCat = buildReport(signals, {
       ...SETTINGS,
       used: new Set(cat.eventIds),
@@ -423,7 +425,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     const roll = buildReport(
       extractSignals(log(), OPTS),
       SETTINGS,
-    ).patterns.find((p) => p.rollup) as Pattern;
+    ).patterns.find((p) => p.rollup)!;
     const shown = promptSignals(roll);
     expect(new Set(shown.map((s) => s.detail)).size).toBe(13);
     const prompt = firstPrompt({
@@ -442,7 +444,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
     const big = buildReport(
       extractSignals([...many, ...log()], OPTS),
       SETTINGS,
-    ).patterns.find((p) => p.rollup) as Pattern;
+    ).patterns.find((p) => p.rollup)!;
     expect(new Set(promptSignals(big).map((s) => s.detail)).size).toBe(13);
     expect(promptSignals(big)).toHaveLength(30);
   });
@@ -566,7 +568,7 @@ describe("a review loop: one pattern, keyed by the edge that sent the work back"
         true,
       ],
     ]);
-    const p = report.patterns[0] as Pattern;
+    const p = report.patterns[0]!;
     expect(p.id).toBe(
       patternId({
         kind: "rework",
@@ -618,7 +620,7 @@ describe("a review loop: one pattern, keyed by the edge that sent the work back"
       [deniedCommand("t-aaaaaa", `cat <<EOF\n${"y".repeat(5000)}\nEOF`)],
       OPTS,
     );
-    const line = signalText(s as NonNullable<typeof s>, 40_000);
+    const line = signalText(s!, 40_000);
     expect(line).toMatch(
       /target: cat <<EOF[\s\S]*… \[cut: \d+ more characters\]$/,
     );

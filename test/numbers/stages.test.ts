@@ -37,7 +37,7 @@ describe("stageFacts", () => {
       started("build", "t-a", 2, "2026-03-01T09:03:00.000Z"),
     ]);
     expect(facts.entries).toEqual({ plan: 2, build: 2 });
-    expect(facts.recent.build?.map((e) => [e.taskId, e.visit])).toEqual([
+    expect(facts.recent["build"]?.map((e) => [e.taskId, e.visit])).toEqual([
       ["t-a", 2],
       ["t-a", 1],
     ]);
@@ -53,10 +53,10 @@ describe("stageFacts", () => {
       ),
     );
     const facts = stageFacts(events);
-    expect(facts.entries.plan).toBe(RECENT_ENTRIES + 7);
-    expect(facts.recent.plan).toHaveLength(RECENT_ENTRIES);
-    expect(facts.recent.plan?.[0]?.taskId).toBe(`t-${RECENT_ENTRIES + 6}`);
-    expect(facts.recent.plan?.at(-1)?.taskId).toBe(`t-7`);
+    expect(facts.entries["plan"]).toBe(RECENT_ENTRIES + 7);
+    expect(facts.recent["plan"]).toHaveLength(RECENT_ENTRIES);
+    expect(facts.recent["plan"]?.[0]?.taskId).toBe(`t-${RECENT_ENTRIES + 6}`);
+    expect(facts.recent["plan"]?.at(-1)?.taskId).toBe(`t-7`);
   });
 
   it("obeys a smaller keep", () => {
@@ -68,7 +68,7 @@ describe("stageFacts", () => {
       ],
       2,
     );
-    expect(facts.recent.plan?.map((e) => e.taskId)).toEqual(["t-c", "t-b"]);
+    expect(facts.recent["plan"]?.map((e) => e.taskId)).toEqual(["t-c", "t-b"]);
   });
 
   it("skips anything but stage.started, and an event with no stage", () => {
@@ -106,10 +106,10 @@ describe("stageFacts", () => {
         payload: { visit: "three" },
       },
     ]);
-    expect(facts.entries.plan).toBe(3);
-    expect(facts.recent.plan?.map((e) => e.visit)).toEqual([1, 1, 1]);
+    expect(facts.entries["plan"]).toBe(3);
+    expect(facts.recent["plan"]?.map((e) => e.visit)).toEqual([1, 1, 1]);
     // An event with no task id still counts; the id is empty, not guessed.
-    expect(facts.recent.plan?.[0]?.taskId).toBe("");
+    expect(facts.recent["plan"]?.[0]?.taskId).toBe("");
   });
 
   it("names the one event type a reader has to fetch", () => {

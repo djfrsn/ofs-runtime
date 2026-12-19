@@ -1,0 +1,311 @@
+/**
+ * The numbers of one task for the Numbers view (docs/ui.md, "Numbers"), folded from its events
+ * in log order: the first of the two steps `report.ts` describes. `numbersReport` aggregates
+ * these over a range and a split.
+ */
+import { deniedRequestClass } from "../model/commands.js";
+import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
+import {
+  isTerminalStatus,
+  TASK_STATUSES,
+  type NumbersEvent,
+  type TaskStatusName,
+} from "./facts.js";
+import { isPersonAction } from "./gates.js";
+import { fieldsOf, numberOf, textOf, type PayloadFields } from "./payload.js";
+
+/** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
+export const REPORT_EVENT_TYPES: readonly string[] = [
+  "task.created",
+  "step.committed",
+  "task.cancelled",
+  "task.retried",
+  "visit.counted",
+  "turn.completed",
+  "gate.opened",
+  "gate.answered",
+  "edge.chosen",
+  "check.ran",
+  "output.rejected",
+  "permission.decided",
+];
+
+/** How many example requests a denial group keeps, and how long each one may be. */
+export const DENIAL_EXAMPLES = 3;
+const DENIAL_EXAMPLE_CHARS = 300;
+
+/** Refused requests of one class: how many, and up to `DENIAL_EXAMPLES` of them as they were asked. */
+interface DenialGroup {
+  count: number;
+  /** The request as the log holds it (a command line, or a tool call's title), each cut at `DENIAL_EXAMPLE_CHARS`. */
+  examples: string[];
+}
+
+/** Everything the report needs of one task, folded from its events. */
+export interface TaskNumbers {
+  taskId: string;
+  /** Time of `task.created`. */
+  createdAt?: string;
+  /** Latest status in the log. */
+  status?: TaskStatusName;
+  /** Time of the event that set the current status; for a finished task, its last terminal event. */
+  statusSince?: string;
+  /** Cost over every agent turn of the task (judge turns included). */
+  cost: CostSum;
+  /** Highest visit number per stage. */
+  visits: Record<string, number>;
+  /** Gate answers, by whether a person gave them and whether the worker asked for the gate. */
+  gateAnswers: {
+    total: number;
+    person: number;
+    nonInteractive: number;
+    requested: number;
+  };
+  /** Edges that followed a gate answer back to a stage already visited. */
+  kickbacks: number;
+  retries: number;
+  cancels: number;
+  /** `output.rejected` events: a stage result the runtime sent back. */
+  rejectedOutputs: number;
+  /** Checks that did not pass, by check name. */
+  failedChecks: Record<string, number>;
+  /**
+   * Tool requests refused, by the **class** of the request (`model/commands.ts`, the rule the
+   * improvement report groups by): the first simple command of the line, or the tool and whether
+   * its target was inside the task's workspace. Each group keeps a few requests as they were
+   * asked, as examples.
+   */
+  denials: Record<string, DenialGroup>;
+  /** Worker, adapter and model of the task's last stage turn; absent when the log records none. */
+  worker?: string;
+  adapter?: string;
+  model?: string;
+  /** How each gate of the task opened, by gate id: `completion` or `requested`. */
+  gateModes: Record<string, string>;
+}
+
+export function emptyTaskNumbers(taskId: string): TaskNumbers {
+  return {
+    taskId,
+    cost: emptyCost(),
+    visits: {},
+    gateAnswers: { total: 0, person: 0, nonInteractive: 0, requested: 0 },
+    kickbacks: 0,
+    retries: 0,
+    cancels: 0,
+    rejectedOutputs: 0,
+    failedChecks: {},
+    denials: {},
+    gateModes: {},
+  };
+}
+
+/** A string that is not empty. */
+function text(value: unknown): string | undefined {
+  const t = textOf(value);
+  return t === "" ? undefined : t;
+}
+
+/** What `deniedRequestClass` reads of a refused request. */
+type DeniedRequest = Parameters<typeof deniedRequestClass>[0];
+
+function bump(counts: Record<string, number>, key: string): void {
+  counts[key] = (counts[key] ?? 0) + 1;
+}
+
+/**
+ * Takes the worker, the adapter and the model of one stage turn, all three together: a field the
+ * turn does not record is cleared, so the task is grouped under `not recorded` for that split
+ * rather than under what some earlier turn happened to say.
+ */
+function setStageWho(t: TaskNumbers, event: NumbersEvent): void {
+  for (const key of ["worker", "adapter", "model"] as const) {
+    const value = event[key];
+    if (value === undefined || value === "") delete t[key];
+    else t[key] = value;
+  }
+}
+
+function setStatus(t: TaskNumbers, status: TaskStatusName, time: string): void {
+  if (t.status === status) return;
+  t.status = status;
+  t.statusSince = time;
+}
+
+/**
+ * What a reader can tell the fold about the task that the events themselves do not say.
+ * `workspaceOf` gives every spelling of a task's workspace folder, so a refused tool call is
+ * grouped by whether it aimed **inside** that folder or outside it. Without it the fold falls
+ * back to reading `…/workspaces/<task-id>/…` out of the path, which a workspace reached through a
+ * link, or a path of that shape somewhere else, would get wrong. The improvement report is given
+ * the same function, so both group one request the same way (decision 190).
+ */
+export interface NumbersOptions {
+  workspaceOf?: (taskId: string) => readonly string[];
+}
+
+/** How one type of event changes a task's numbers. */
+type Fold = (
+  t: TaskNumbers,
+  event: NumbersEvent,
+  payload: PayloadFields,
+  options: NumbersOptions,
+) => void;
+
+/** `permission.decided` with the decision denied: one more refused request of its class. */
+function foldDenial(
+  t: TaskNumbers,
+  payload: PayloadFields,
+  options: NumbersOptions,
+): void {
+  if (payload["decision"] !== "denied") return;
+  const command = text(payload["command"]);
+  const tool = text(payload["tool"]);
+  const toolKind = text(payload["toolKind"]);
+  // One rule for the whole runtime: the class of the command, or the tool and where it aimed.
+  // The workspace roots are the reader's to supply; the events do not carry them.
+  const request: DeniedRequest = { taskId: t.taskId };
+  if (command !== undefined) request.command = command;
+  if (tool !== undefined) request.tool = tool;
+  if (toolKind !== undefined) request.toolKind = toolKind;
+  if (options.workspaceOf !== undefined)
+    request.workspaceRoots = options.workspaceOf(t.taskId);
+  const key = deniedRequestClass(request);
+  const group = (t.denials[key] ??= { count: 0, examples: [] });
+  group.count += 1;
+  const asked = command ?? tool;
+  if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES)
+    group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
+}
+
+/** `gate.answered`: who answered, and whether the worker had asked for the gate. */
+function foldGateAnswer(t: TaskNumbers, payload: PayloadFields): void {
+  t.gateAnswers.total += 1;
+  if (isPersonAction(payload)) t.gateAnswers.person += 1;
+  else t.gateAnswers.nonInteractive += 1;
+  const gateId = text(payload["gateId"]);
+  if (gateId !== undefined && t.gateModes[gateId] === "requested")
+    t.gateAnswers.requested += 1;
+}
+
+/** The fold of each event type the numbers read; any other type changes nothing. */
+const FOLDS = new Map<string, Fold>([
+  [
+    "task.created",
+    (t, event) => {
+      t.createdAt = event.time;
+      setStatus(t, "queued", event.time);
+    },
+  ],
+  [
+    "step.committed",
+    (t, event, payload) => {
+      const status = TASK_STATUSES.find((s) => s === payload["status"]);
+      if (status !== undefined) setStatus(t, status, event.time);
+    },
+  ],
+  [
+    "task.cancelled",
+    (t, event) => {
+      t.cancels += 1;
+      setStatus(t, "cancelled", event.time);
+    },
+  ],
+  [
+    "task.retried",
+    (t, event) => {
+      t.retries += 1;
+      setStatus(t, "queued", event.time);
+    },
+  ],
+  [
+    "visit.counted",
+    (t, event, payload) => {
+      const visit = numberOf(payload["visit"]);
+      if (event.stage !== undefined && visit !== undefined)
+        t.visits[event.stage] = Math.max(t.visits[event.stage] ?? 0, visit);
+    },
+  ],
+  [
+    "turn.completed",
+    (t, event, payload) => {
+      addTurnCost(t.cost, payload["usage"]);
+      // The split follows the stage turns only: a judge's turn is written after the task
+      // finished and says nothing about who did the work. All three fields come from that one
+      // turn: a field it does not record is not recorded, not whatever an earlier turn said.
+      if (payload["kind"] === "stage") setStageWho(t, event);
+    },
+  ],
+  [
+    "gate.opened",
+    (t, _event, payload) => {
+      const gateId = text(payload["gateId"]);
+      const mode = text(payload["mode"]);
+      if (gateId !== undefined && mode !== undefined)
+        t.gateModes[gateId] = mode;
+    },
+  ],
+  ["gate.answered", (t, _event, payload) => foldGateAnswer(t, payload)],
+  [
+    "edge.chosen",
+    (t, _event, payload) => {
+      if (payload["kickback"] === true) t.kickbacks += 1;
+    },
+  ],
+  [
+    "check.ran",
+    (t, _event, payload) => {
+      if (payload["passed"] === false)
+        bump(t.failedChecks, text(payload["name"]) ?? "unnamed check");
+    },
+  ],
+  [
+    "output.rejected",
+    (t) => {
+      t.rejectedOutputs += 1;
+    },
+  ],
+  [
+    "permission.decided",
+    (t, _event, payload, options) => foldDenial(t, payload, options),
+  ],
+]);
+
+/** Folds one event into `t` (mutates and returns it). Events must come in log order. */
+export function foldTaskNumbers(
+  t: TaskNumbers,
+  event: NumbersEvent,
+  options: NumbersOptions = {},
+): TaskNumbers {
+  FOLDS.get(event.type)?.(t, event, fieldsOf(event.payload), options);
+  return t;
+}
+
+/** The numbers of one task from its events. */
+export function taskNumbers(
+  taskId: string,
+  events: readonly NumbersEvent[],
+  options: NumbersOptions = {},
+): TaskNumbers {
+  const t = emptyTaskNumbers(taskId);
+  for (const event of events) foldTaskNumbers(t, event, options);
+  return t;
+}
+
+/**
+ * How many of `tasks` have finished, whatever the range: the number an empty range reports, so a
+ * reader knows whether to widen it or to run something.
+ */
+export function finishedCount(tasks: Iterable<TaskNumbers>): number {
+  let n = 0;
+  for (const t of tasks) if (terminalAt(t) !== undefined) n += 1;
+  return n;
+}
+
+/** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
+export function terminalAt(t: TaskNumbers): number | undefined {
+  if (!isTerminalStatus(t.status) || t.statusSince === undefined)
+    return undefined;
+  const ms = Date.parse(t.statusSince);
+  return Number.isNaN(ms) ? undefined : ms;
+}

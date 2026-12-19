@@ -55,7 +55,7 @@ describe("numbers: unit", () => {
     expect(timeInCurrentState(facts, Date.parse("2026-03-01T11:00:12Z"))).toBe(
       10_000,
     );
-    expect(timeInCurrentState({ statusSince: undefined }, 0)).toBeUndefined();
+    expect(timeInCurrentState({}, 0)).toBeUndefined();
     expect(
       taskFacts("t-1", [
         ...events,
@@ -145,7 +145,9 @@ describe("numbers: unit", () => {
     expect(costOf(turns, week).usd).toBe(6);
     expect(costOf(turns).usd).toBe(7);
   });
+});
 
+describe("numbers: unit", () => {
   it("the turn in flight is the latest turn.started, unless its session key was answered after it", () => {
     const started = (
       time: string,
@@ -258,16 +260,16 @@ describe("numbers: exact values on the fixture home", () => {
       : store.events(taskId);
   };
   const facts = (factory: string, role: string) => {
-    const id = fixture.manifest.tasks[role] as string;
+    const id = fixture.manifest.tasks[role]!;
     return taskFacts(id, eventsOf(factory, id));
   };
 
   it("task counts by status", () => {
     const statuses = (name: string) =>
       home
-        .store(home.factories().find((f) => f.name === name) as never)
+        .store(home.factories().find((f) => f.name === name)!)
         .listTasks()
-        .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status as string);
+        .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status!);
     expect(countByStatus(statuses("storefront"))).toEqual({
       queued: 1,
       running: 1,

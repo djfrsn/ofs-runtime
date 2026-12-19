@@ -9,7 +9,6 @@ import { describe, expect, it } from "vitest";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { FactoryImproveReport } from "../../src/improve/read.js";
 import type { ProposalRecord } from "../../src/improve/records.js";
-import type { TurnRequest } from "../../src/model/types.js";
 import { cli, fakeDrivers, taskIdFrom, useTemp } from "../runtime/helpers.js";
 import { LOOP_NAME, loopRules, writeLoopFactory } from "./loop-helpers.js";
 
@@ -65,7 +64,7 @@ async function setup(): Promise<{ home: string; tasks: string[] }> {
               {
                 kind: "execute",
                 title: "Terminal",
-                command: COMMANDS[i] as string,
+                command: COMMANDS[i]!,
                 permission: "denied",
               },
             ]
@@ -103,7 +102,7 @@ async function improve(
   const calls = drivers.calls().filter((c) => c.meta.stage === "improve");
   return {
     record: (JSON.parse(r.out) as { proposal: ProposalRecord }).proposal,
-    prompt: (calls[0] as TurnRequest).prompt,
+    prompt: calls[0]!.prompt,
   };
 }
 
@@ -135,7 +134,7 @@ describe("improve on a real loop log", () => {
       ],
     ]);
     // Ties are ordered by id. A read in the task's own workspace (its real path) is inside.
-    expect(rows.slice(2, 4).sort()).toEqual([
+    expect(rows.slice(2, 4).toSorted()).toEqual([
       [
         "permission denied: tool Read, inside the workspace (stage implement, worker implementer)",
         3,
@@ -151,7 +150,7 @@ describe("improve on a real loop log", () => {
         "threshold",
       ],
     ]);
-    expect(rows.slice(4).sort()).toEqual([
+    expect(rows.slice(4).toSorted()).toEqual([
       [
         "permission denied: cat (stage implement, worker implementer)",
         1,
@@ -210,13 +209,15 @@ describe("improve on a real loop log", () => {
       .map((s) => s.target ?? "");
     expect(targets.filter((t) => t.includes(PLANTED))).toHaveLength(6); // 3 in their pattern, 3 again in the roll-up
   });
+});
 
+describe("improve on a real loop log", () => {
   it("the loop's session gets the reviewer's accepted output of each visit that sent the work back", async () => {
     const { home } = await setup();
     const loop = (await report(home)).patterns.find(
       (p) => p.key.kind === "rework",
     );
-    const { record, prompt } = await improve(home, loop?.id as string);
+    const { record, prompt } = await improve(home, loop!.id);
     expect(record.state).toBe("open");
     expect(prompt).toContain(
       "work sent back: review -> implement (stage review): 4 signals from 3 tasks",
@@ -234,7 +235,7 @@ describe("improve on a real loop log", () => {
   it("a roll-up can be proposed on; the session sees every member; dismissing it uses the members too", async () => {
     const { home } = await setup();
     const roll = (await report(home)).patterns.find((p) => p.rollup);
-    const { record, prompt } = await improve(home, roll?.id as string);
+    const { record, prompt } = await improve(home, roll!.id);
     expect(record.pattern).toMatchObject({
       id: roll?.id,
       why: "rollup",

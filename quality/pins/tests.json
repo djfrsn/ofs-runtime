@@ -3,29 +3,11 @@
     "test/harness/fixtures/mock-agent.ts": {
       "type assertion": 4
     },
-    "test/improve/imports.test.ts": {
-      "type assertion": 1
-    },
-    "test/improve/keys.test.ts": {
-      "type assertion": 11
-    },
     "test/improve/loop.test.ts": {
-      "type assertion": 8
-    },
-    "test/improve/propose.test.ts": {
-      "type assertion": 34
-    },
-    "test/improve/report.test.ts": {
-      "type assertion": 2
-    },
-    "test/numbers/measure.test.ts": {
       "type assertion": 4
     },
-    "test/numbers/numbers.test.ts": {
+    "test/improve/propose.test.ts": {
       "type assertion": 3
-    },
-    "test/numbers/report.test.ts": {
-      "type assertion": 5
     },
     "test/proof/cli.test.ts": {
       "type assertion": 3
@@ -64,65 +46,28 @@
       "eslint(complexity)": 1,
       "eslint(no-underscore-dangle)": 2
     },
-    "test/improve/helpers.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1
-    },
-    "test/improve/imports.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
-    },
     "test/improve/keys.test.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2,
-      "unicorn(no-array-sort)": 3
+      "eslint(max-lines-per-function)": 2
     },
     "test/improve/loop.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 8,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "test/improve/loosen.test.ts": {
       "eslint(max-lines-per-function)": 1
     },
     "test/improve/propose.test.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 34,
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 3,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-lines-per-function)": 2
     },
     "test/improve/report.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 2
-    },
-    "test/numbers/gates.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1
-    },
-    "test/numbers/measure.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-lines-per-function)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "test/numbers/numbers.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
     "test/numbers/report.test.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2,
-      "unicorn(consistent-function-scoping)": 3,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-lines-per-function)": 1
     },
     "test/proof/cli.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3
@@ -182,22 +127,6 @@
     },
     "test/runtime/workspaces.test.ts": {
       "eslint(max-lines-per-function)": 1
-    }
-  },
-  "types": {
-    "test/numbers/numbers.test.ts": {
-      "TS2379": 1
-    },
-    "test/numbers/stages.test.ts": {
-      "TS4111": 9
-    }
-  },
-  "unused": {
-    "test/improve/helpers.ts": {
-      "export": 1
-    },
-    "test/improve/loop-helpers.ts": {
-      "export": 1
     }
   }
 }

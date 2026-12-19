@@ -34,6 +34,14 @@ const ev = (
 const committed = (status: string, time: string) =>
   ev("step.committed", time, { payload: { status } });
 
+const iso = (n: number) => new Date(n).toISOString();
+
+const shareOf = (t: TaskNumbers) =>
+  numbersReport([t], {}).total.clean.share.value;
+
+const sums = (groups: NumbersGroup[]) =>
+  groups.reduce((n, g) => n + g.tasks, 0);
+
 describe("numbers of the report: unit", () => {
   it("the middle value and the 90th percentile by nearest rank; an empty list has neither", () => {
     expect(median([])).toBeNull();
@@ -62,7 +70,7 @@ describe("numbers of the report: unit", () => {
       committed("completed", "2026-03-03T09:00:00Z"),
     ]);
     expect(again.status).toBe("completed");
-    expect(new Date(terminalAt(again) as number).toISOString()).toBe(
+    expect(new Date(terminalAt(again)!).toISOString()).toBe(
       "2026-03-03T09:00:00.000Z",
     );
     // A task that failed and is running again has no terminal time at all.
@@ -78,7 +86,6 @@ describe("numbers of the report: unit", () => {
 
   it("the ranges: today from local midnight, 7 and 30 calendar days back, all from the epoch", () => {
     const now = Date.parse("2026-03-08T15:00:00Z");
-    const iso = (n: number) => new Date(n).toISOString();
     expect(iso(rangeOf("today", now, 0).from)).toBe("2026-03-08T00:00:00.000Z");
     expect(iso(rangeOf("7d", now, 0).from)).toBe("2026-03-02T00:00:00.000Z");
     expect(iso(rangeOf("30d", now, 0).from)).toBe("2026-02-07T00:00:00.000Z");
@@ -125,7 +132,9 @@ describe("numbers of the report: unit", () => {
       ).toBe(true);
     }
   });
+});
 
+describe("numbers of the report: unit", () => {
   it("the split follows the last stage turn; a judge turn and a task with no turn say nothing", () => {
     const turn = (kind: string, time: string, who: Partial<NumbersEvent>) =>
       ev("turn.completed", time, {
@@ -199,8 +208,6 @@ describe("numbers of the report: unit", () => {
         ...extra,
         committed("completed", "2026-03-01T12:00:00Z"),
       ]);
-    const shareOf = (t: TaskNumbers) =>
-      numbersReport([t], {}).total.clean.share.value;
     const gateOpened = (mode: string) =>
       ev("gate.opened", "2026-03-01T11:00:00Z", {
         payload: { gateId: "g-1", gate: "ship", mode },
@@ -248,7 +255,9 @@ describe("numbers of the report: unit", () => {
       ).total.clean.share.value,
     ).toBeNull();
   });
+});
 
+describe("numbers of the report: unit", () => {
   it("counts the named numbers by stage, by check and by command, and never adds a missing cost as zero", () => {
     const t = taskNumbers("t-1", [
       ev("task.created", "2026-03-01T10:00:00Z"),
@@ -400,12 +409,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
       const store = home.store(entry);
       const of = store
         .listTasks()
-        .map((task) =>
-          taskNumbers(
-            task.id,
-            store.events(task.id) as unknown as NumbersEvent[],
-          ),
-        );
+        .map((task) => taskNumbers(task.id, store.events(task.id)));
       byFactory.set(entry.name, of);
       all.push(...of);
     }
@@ -415,7 +419,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     fixture?.cleanup();
   });
 
-  const t = (role: string) => fixture.manifest.tasks[role] as string;
+  const t = (role: string) => fixture.manifest.tasks[role]!;
   const report = (
     kind: "today" | "7d" | "30d" | "all",
     split: "none" | "worker" | "model" | "adapter" = "none",
@@ -425,7 +429,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     const byId = new Map(
       Object.entries(fixture.manifest.tasks).map(([role, id]) => [id, role]),
     );
-    return ids.map((id) => byId.get(id) ?? id).sort();
+    return ids.map((id) => byId.get(id) ?? id).toSorted();
   };
 
   it("says how many tasks have finished, in each scope, whatever the range", () => {
@@ -549,7 +553,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
       {
         name: "change-file",
         value: 6,
-        tasks: [t("failed"), t("retried")].sort(),
+        tasks: [t("failed"), t("retried")].toSorted(),
       },
     ]);
   });
@@ -574,8 +578,6 @@ describe("numbers of the report: exact values on the fixture home", () => {
   });
 
   it("splits by worker, by model and by adapter; the groups add up to the whole", () => {
-    const sums = (groups: NumbersGroup[]) =>
-      groups.reduce((n, g) => n + g.tasks, 0);
     const worker = report("all", "worker");
     expect(worker.groups.map((g) => [g.key, g.tasks])).toEqual([
       ["foreman", 3],
@@ -602,7 +604,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
     for (const r of [worker, model, adapter])
       expect(sums(r.groups)).toBe(r.tasks);
     // The codex group is the two docs-site tasks a reviewer finished: both clean, no kickback.
-    const codex = adapter.groups.find((g) => g.key === "codex") as NumbersGroup;
+    const codex = adapter.groups.find((g) => g.key === "codex")!;
     expect(codex.clean.share.value).toBe(1);
     expect(codex.interventions.kickbacks.count.value).toBe(0);
     expect(report("all").groups).toEqual([]);

@@ -12,6 +12,7 @@
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import type { NumbersEvent } from "./facts.js";
+import { fieldsOf, finiteOf, textOf, type PayloadFields } from "./payload.js";
 
 /** The fields of an event these rows read; `OfsEvent` fits it. */
 export interface VisitEvent extends NumbersEvent {
@@ -30,7 +31,7 @@ export const VISIT_EVENT_TYPES: readonly string[] = [
 ];
 
 /** One check of a stage visit, with the result that stood in the end. */
-export interface VisitCheck {
+interface VisitCheck {
   name: string;
   /** The result of its last run in this visit. */
   passed: boolean;
@@ -41,7 +42,7 @@ export interface VisitCheck {
 }
 
 /** The reviewer the review policy chose for a visit of a review stage (`review.assigned`). */
-export interface VisitReviewer {
+interface VisitReviewer {
   adapter: string;
   model: string;
   role?: string;
@@ -75,16 +76,11 @@ export interface StageVisit {
   turns: number;
 }
 
-function field(payload: unknown, key: string): unknown {
-  return typeof payload === "object" && payload !== null
-    ? (payload as Record<string, unknown>)[key]
-    : undefined;
-}
-
-const str = (v: unknown): string | undefined =>
-  typeof v === "string" && v !== "" ? v : undefined;
-const num = (v: unknown): number | undefined =>
-  typeof v === "number" && Number.isFinite(v) ? v : undefined;
+/** A string that is not empty. */
+const str = (v: unknown): string | undefined => {
+  const text = textOf(v);
+  return text === "" ? undefined : text;
+};
 
 function emptyVisit(stage: string, visit: number, at: string): StageVisit {
   return {
@@ -97,6 +93,62 @@ function emptyVisit(stage: string, visit: number, at: string): StageVisit {
   };
 }
 
+/** The row a `stage.started` of `stage` begins. */
+function startedVisit(
+  stage: string,
+  event: VisitEvent,
+  payload: PayloadFields,
+): StageVisit {
+  const row = emptyVisit(stage, finiteOf(payload["visit"]) ?? 1, event.time);
+  if (event.id !== undefined) row.eventId = event.id;
+  if (event.worker !== undefined) row.worker = event.worker;
+  return row;
+}
+
+/** One of the stage's own turns: its cost, and who ran it. */
+function foldStageTurn(
+  current: StageVisit,
+  event: VisitEvent,
+  payload: PayloadFields,
+): void {
+  addTurnCost(current.cost, payload["usage"]);
+  current.turns += 1;
+  // The adapter and model of the turn that ran: for a review stage, the reviewer's.
+  if (event.adapter !== undefined) current.adapter = event.adapter;
+  if (event.model !== undefined) current.model = event.model;
+  if (event.worker !== undefined) current.worker = event.worker;
+}
+
+/** One run of a check in the visit. */
+function foldCheck(current: StageVisit, payload: PayloadFields): void {
+  const name = str(payload["name"]) ?? "(unnamed check)";
+  const passed = payload["passed"] === true;
+  const seen = current.checks.find((c) => c.name === name);
+  if (seen === undefined) {
+    current.checks.push({ name, passed, runs: 1, failedBefore: false });
+    return;
+  }
+  // The last run decides; an earlier run that did not pass is kept, so a check that failed and
+  // then passed shows both.
+  if (!seen.passed) seen.failedBefore = true;
+  seen.passed = passed;
+  seen.runs += 1;
+}
+
+/** The reviewer a `review.assigned` names; none without an adapter and a model. */
+function reviewerOf(payload: PayloadFields): VisitReviewer | undefined {
+  const adapter = str(payload["adapter"]);
+  const model = str(payload["model"]);
+  if (adapter === undefined || model === undefined) return undefined;
+  const reviewer: VisitReviewer = { adapter, model };
+  const role = str(payload["role"]);
+  const independence = str(payload["independence"]);
+  if (role !== undefined) reviewer.role = role;
+  if (independence !== undefined) reviewer.independence = independence;
+  if (payload["escalated"] === true) reviewer.escalated = true;
+  return reviewer;
+}
+
 /**
  * Folds one event into `visits` (mutates and returns it). Events must come in log order; events
  * of other types, and events before the first `stage.started`, are skipped.
@@ -106,69 +158,32 @@ export function foldStageVisit(
   event: VisitEvent,
 ): StageVisit[] {
   const current = visits[visits.length - 1];
+  const payload = fieldsOf(event.payload);
+  if (event.type === "stage.started") {
+    if (event.stage !== undefined)
+      visits.push(startedVisit(event.stage, event, payload));
+    return visits;
+  }
+  // Every other event belongs to the visit in progress; before the first one there is none.
+  if (current === undefined) return visits;
   switch (event.type) {
-    case "stage.started": {
-      if (event.stage === undefined) break;
-      const row = emptyVisit(
-        event.stage,
-        num(field(event.payload, "visit")) ?? 1,
-        event.time,
-      );
-      if (event.id !== undefined) row.eventId = event.id;
-      if (event.worker !== undefined) row.worker = event.worker;
-      visits.push(row);
-      break;
-    }
     case "stage.ended":
-      if (current !== undefined && event.stage === current.stage)
-        current.endedAt = event.time;
+      if (event.stage === current.stage) current.endedAt = event.time;
       break;
-    case "turn.completed": {
-      if (current === undefined || field(event.payload, "kind") !== "stage")
-        break;
-      addTurnCost(current.cost, field(event.payload, "usage"));
-      current.turns += 1;
-      // The adapter and model of the turn that ran: for a review stage, the reviewer's.
-      if (event.adapter !== undefined) current.adapter = event.adapter;
-      if (event.model !== undefined) current.model = event.model;
-      if (event.worker !== undefined) current.worker = event.worker;
+    case "turn.completed":
+      if (payload["kind"] === "stage") foldStageTurn(current, event, payload);
       break;
-    }
-    case "check.ran": {
-      if (current === undefined) break;
-      const name = str(field(event.payload, "name")) ?? "(unnamed check)";
-      const passed = field(event.payload, "passed") === true;
-      const seen = current.checks.find((c) => c.name === name);
-      if (seen === undefined) {
-        current.checks.push({ name, passed, runs: 1, failedBefore: false });
-        break;
-      }
-      // The last run decides; an earlier run that did not pass is kept, so a check that failed and
-      // then passed shows both.
-      if (!seen.passed) seen.failedBefore = true;
-      seen.passed = passed;
-      seen.runs += 1;
+    case "check.ran":
+      foldCheck(current, payload);
       break;
-    }
     case "review.assigned": {
-      if (current === undefined) break;
-      const adapter = str(field(event.payload, "adapter"));
-      const model = str(field(event.payload, "model"));
-      if (adapter === undefined || model === undefined) break;
-      const reviewer: VisitReviewer = { adapter, model };
-      const role = str(field(event.payload, "role"));
-      const independence = str(field(event.payload, "independence"));
-      if (role !== undefined) reviewer.role = role;
-      if (independence !== undefined) reviewer.independence = independence;
-      if (field(event.payload, "escalated") === true) reviewer.escalated = true;
-      current.reviewer = reviewer;
+      const reviewer = reviewerOf(payload);
+      if (reviewer !== undefined) current.reviewer = reviewer;
       break;
     }
     case "review.skipped":
-      if (current !== undefined)
-        current.reviewSkipped =
-          str(field(event.payload, "reason")) ??
-          "the review policy skipped the review";
+      current.reviewSkipped =
+        str(payload["reason"]) ?? "the review policy skipped the review";
       break;
     default:
       break;

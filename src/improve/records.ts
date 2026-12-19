@@ -7,6 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { gitSync } from "../registry/git.js";
 import type { PatternKey, RollupInfo } from "./patterns.js";
 import type { Refusal } from "./loosen.js";
@@ -16,7 +17,7 @@ export const PROPOSAL_FILE = "proposal.json";
 export const PROPOSAL_ID = /^p-[0-9a-f]{8}-\d{1,4}$/;
 
 /** State on disk. `merged` is never stored: it is read from git. */
-export type StoredState = "open" | "dismissed" | "refused";
+type StoredState = "open" | "dismissed" | "refused";
 /** State as shown: `merged` when the proposal's commit is in the factory repository's current branch. */
 export type ProposalState = "open" | "merged" | "dismissed" | "refused";
 
@@ -105,7 +106,7 @@ export interface ProposalView extends ProposalRecord {
 }
 
 /** `factories/<id>/improve` under the given factory state directory. */
-export function improveDir(factoryStateDir: string): string {
+function improveDir(factoryStateDir: string): string {
   return join(factoryStateDir, "improve");
 }
 
@@ -130,20 +131,14 @@ export function readProposal(
  * of its signals (which is what counting used signals walks). A file that does not is not a
  * proposal — half-written, or another tool's — and no reader has to cope with it.
  */
+const RecordFields = z.looseObject({
+  id: z.string().regex(PROPOSAL_ID),
+  createdAt: z.string(),
+  pattern: z.looseObject({ id: z.string(), eventIds: z.array(z.unknown()) }),
+});
+
 function looksLikeRecord(record: ProposalRecord): boolean {
-  if (
-    typeof record.id !== "string" ||
-    !PROPOSAL_ID.test(record.id) ||
-    typeof record.createdAt !== "string"
-  )
-    return false;
-  const pattern = record.pattern as ProposalRecord["pattern"] | undefined;
-  return (
-    typeof pattern === "object" &&
-    pattern !== null &&
-    typeof pattern.id === "string" &&
-    Array.isArray(pattern.eventIds)
-  );
+  return RecordFields.safeParse(record).success;
 }
 
 /** Every proposal of a factory, oldest first. Unreadable files are skipped. */
@@ -160,7 +155,7 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
       // a half-written or foreign file: not a proposal
     }
   }
-  return out.sort(
+  return out.toSorted(
     (a, b) =>
       a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
   );
@@ -170,7 +165,7 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
  * Whether a git proposal was merged: its commit is an ancestor of the current branch (`HEAD`)
  * of the factory's repository. A squash or rebase merge makes a new commit and is not seen.
  */
-export function isMerged(record: ProposalRecord): boolean {
+function isMerged(record: ProposalRecord): boolean {
   const g = record.git;
   if (record.mode !== "git" || !g?.commit) return false;
   // The merge base of a commit and HEAD is the commit itself exactly when it is an ancestor of HEAD.

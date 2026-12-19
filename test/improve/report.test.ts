@@ -443,7 +443,7 @@ describe("signals from a fixture log", () => {
     );
     const judges = report.patterns.filter((p) => p.key.kind === "judge-failed");
     // Validated and unvalidated verdicts never share a pattern; the unvalidated one says so.
-    expect(judges.map((p) => p.label).sort()).toEqual([
+    expect(judges.map((p) => p.label).toSorted()).toEqual([
       "judge failed the run: quality (stage implement, worker implementer)",
       "judge failed the run: quality (stage implement, worker implementer) [unvalidated judge]",
     ]);
@@ -468,6 +468,9 @@ describe("signals from a fixture log", () => {
     expect(commandClass("  ")).toBe("(empty command)");
   });
 });
+
+const plain = (r: ReturnType<typeof buildReport>) =>
+  r.patterns.filter((p) => p.candidate && !p.rollup).map((p) => p.key.detail);
 
 describe("the report", () => {
   const signals = () => extractSignals(fixtureLog(), OPTS);
@@ -522,10 +525,6 @@ describe("the report", () => {
       }).patterns.map((p) => p.id),
     ).toEqual(report.patterns.map((p) => p.id));
     // Thresholds are settings: 2 signals from 2 tasks makes `git push` a candidate; 3 tasks needed leaves only `tests`.
-    const plain = (r: ReturnType<typeof buildReport>) =>
-      r.patterns
-        .filter((p) => p.candidate && !p.rollup)
-        .map((p) => p.key.detail);
     expect(
       plain(
         buildReport(signals(), { settings: { minSignals: 2, minTasks: 2 } }),
@@ -538,7 +537,7 @@ describe("the report", () => {
     ).toEqual(["tests"]);
     // Many signals from one task are not a candidate.
     const one = Array.from({ length: 5 }, (_, i) => ({
-      ...(signals()[0] as Signal),
+      ...signals()[0]!,
       eventId: `e-${i}`,
     }));
     expect(
@@ -559,7 +558,7 @@ describe("the report", () => {
           p.candidate && p.why === "task" && p.taskIds.join() === "t-bbbbbb",
       ),
     ).toBe(true);
-    expect(report.patterns.map((p) => p.key.kind).sort()).toEqual([
+    expect(report.patterns.map((p) => p.key.kind).toSorted()).toEqual([
       "check-failed",
       "output-rejected",
       "permission-denied",
@@ -577,7 +576,7 @@ describe("the report", () => {
   });
 
   it("--since leaves out older signals", () => {
-    const since = parseSince("2026-12-03", 0) as number;
+    const since = parseSince("2026-12-03", 0)!;
     const report = buildReport(signals(), {
       settings: { minSignals: 2, minTasks: 2 },
       since,
