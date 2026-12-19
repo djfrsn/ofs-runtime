@@ -64,9 +64,10 @@ ofs ui --theme ~/square-teal.css
 The server serves the file at `/theme.css`, and the page links it after its own stylesheet and
 outside every cascade layer, so what it sets wins. It is read again on every request: edit it and
 reload the page, no restart. The switcher lists it as **Custom**, or under the name a comment on
-the file's first line gives (`/* theme: Square teal */`, at most 40 characters), and starts with it:
-the order of choice is the address, then the file given with `--theme`, then the choice this
-browser remembers, then Default. Choosing it sets `data-theme="custom"` on the root element, so
+the file's first line gives (`/* theme: Square teal */`, at most 40 characters), and it is the
+default: the order of choice is the address, then the choice this browser remembers, then the
+file given with `--theme` (Default without one). If you once picked another theme in the
+switcher, pick yours there once. Choosing it sets `data-theme="custom"` on the root element, so
 write its rules for `:root[data-theme="custom"]` as above; a rule written for plain `:root` would
 apply under every theme. Without `--theme`, `/theme.css` is an empty stylesheet.
 

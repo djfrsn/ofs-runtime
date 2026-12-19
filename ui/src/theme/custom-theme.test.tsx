@@ -15,14 +15,17 @@ const WITH_CUSTOM: ThemeList = {
   default: "custom",
 };
 
-test("a theme from the command line comes after the address and before the stored choice", () => {
+test("a theme from the command line is the default: after the address and the stored choice", () => {
   const store = memoryThemeStore();
   expect(chooseTheme("", store, WITH_CUSTOM)).toBe("custom");
   store.write("soft");
-  expect(chooseTheme("", store, WITH_CUSTOM)).toBe("custom");
+  expect(chooseTheme("", store, WITH_CUSTOM)).toBe("soft");
   expect(chooseTheme("?theme=terminal", store, WITH_CUSTOM)).toBe("terminal");
   expect(chooseTheme("?theme=custom", store, WITH_CUSTOM)).toBe("custom");
+  store.write("custom");
+  expect(chooseTheme("", store, WITH_CUSTOM)).toBe("custom");
   // Without one, the stored choice and the default are as before.
+  store.write("soft");
   expect(chooseTheme("", store, BUILT_IN_LIST)).toBe("soft");
 });
 

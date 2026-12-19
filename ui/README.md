@@ -117,9 +117,9 @@ shadows, pill controls). They are the reference for what a theme can reach. A bu
 listed in `src/theme/themes.ts` with the tokens it claims to set; a test holds each theme file to
 its claims and fails if it sets a variable that is not a token.
 
-How a theme is chosen: the `theme` query parameter of the address, then a theme file given with
-`ofs ui --theme` (id `custom`), then the choice stored in this browser (`localStorage`, set by the
-switcher in the header), then `default`. The root element always carries `data-theme`, `default`
+How a theme is chosen: the `theme` query parameter of the address, then the choice stored in this
+browser (`localStorage`, set by the switcher in the header), then the server's default: a theme
+file given with `ofs ui --theme` (id `custom`), else `default`. The root element always carries `data-theme`, `default`
 included. The list the switcher offers comes from the server (`GET /api/themes`, read once at
 start; the built-in list if that fails), so the person's own theme appears in it under its label.
 

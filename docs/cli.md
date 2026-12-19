@@ -347,7 +347,7 @@ run in a terminal. Ctrl-C stops it.
 `--theme <file.css>` gives the page your own theme: one CSS file that sets the page's CSS
 variables for `:root[data-theme="custom"]` ([`ui.md`](ui.md#themes)). It is served at
 `/theme.css`, read again on every request (edit it and reload), and offered in the page's theme
-switcher as the theme to start with. A file that cannot be read, is not a regular file or is
+switcher as the default (the address and a choice the browser remembers come first). A file that cannot be read, is not a regular file or is
 larger than 256 KiB is an error that names `--theme` (exit 2).
 
 `--legacy-page` serves the old page instead of the new one. It is temporary: it is removed with

@@ -329,20 +329,19 @@ describe("no request reads another path", () => {
         "/api/task/..%2f..%2fpackage.json",
         "/api/blob/..%2f..%2f/package.json",
         "/favicon.ico/../package.json",
-        "//package.json",
         "/./package.json",
         "/package.json",
       ]) {
         const r = await http(port, path);
-        // A path that normalises to /theme.css or / is that route, never another file.
-        if (r.status === 200) {
-          expect([NEW_INDEX, THEME], path).toContain(r.body);
-          continue;
-        }
         expect([400, 404], `${path}: ${r.status}`).toContain(r.status);
         for (const other of others) expect(r.body, path).not.toBe(other);
         expectPolicy(r, path);
       }
+      // The one known exception: `//x` is read as a URL with host `x` and path `/`, so it is
+      // the page itself (as before this route existed), never the file it names.
+      const slashes = await http(port, "//package.json");
+      expect(slashes.status).toBe(200);
+      expect(slashes.body).toBe(NEW_INDEX);
     });
   });
 

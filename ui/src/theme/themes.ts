@@ -4,9 +4,10 @@
  * (`ofs ui --theme <file.css>`, id `custom`) is the stylesheet the server serves at `/theme.css`,
  * linked after the page's own. Choosing one is setting that attribute on the root element.
  *
- * Order of choice: the `theme` query parameter of the address, then a theme given on the command
- * line, then the choice stored in this browser, then the default. The list of themes comes from
- * the server (`/api/themes`), and is the built-in one until it has answered or when it cannot.
+ * Order of choice: the `theme` query parameter of the address, then the choice stored in this
+ * browser, then the default, which is the person's own theme when one was given. The list of
+ * themes comes from the server (`/api/themes`), and is the built-in one until it has answered or
+ * when it cannot.
  */
 import type {
   BuiltInThemeId,
@@ -142,18 +143,16 @@ export function browserThemeStore(storage: ThemeStorage): ThemeStore {
 }
 
 /**
- * The theme to show: the address's, else a theme given on the command line (the server's
- * default, when it is not the built-in one), else the stored one, else the list's default.
+ * The theme to show: the address's, else the stored one, else the list's default (the person's
+ * own theme when one was given with `ofs ui --theme`).
  */
 export function chooseTheme(
   search: string,
   store: ThemeStore,
   list: ThemeList,
 ): ThemeId {
-  const given = list.default === "default" ? null : list.default;
   return (
     themeFromAddress(search, list)?.id ??
-    given ??
     themeIn(list, store.read())?.id ??
     list.default
   );
