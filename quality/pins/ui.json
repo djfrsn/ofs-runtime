@@ -407,49 +407,6 @@
     }
   },
   "unused": {
-    "src/ui/server/api/blobs.ts": {
-      "export": 3
-    },
-    "src/ui/server/api/factory.ts": {
-      "export": 1
-    },
-    "src/ui/server/api/improve.ts": {
-      "export": 2
-    },
-    "src/ui/server/api/inbox.ts": {
-      "export": 4
-    },
-    "src/ui/server/api/measure.ts": {
-      "export": 1
-    },
-    "src/ui/server/api/numbers.ts": {
-      "export": 1
-    },
-    "src/ui/server/api/overview.ts": {
-      "export": 1
-    },
-    "src/ui/server/api/task.ts": {
-      "export": 3
-    },
-    "src/ui/server/api/tasks.ts": {
-      "export": 1
-    },
-    "src/ui/server/factory-map.ts": {
-      "export": 1
-    },
-    "src/ui/server/http.ts": {
-      "export": 2
-    },
-    "src/ui/server/routes.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/ui/server/server.ts": {
-      "export": 1
-    },
-    "src/ui/server/slim.ts": {
-      "export": 1
-    },
     "src/ui/web/api-types.ts": {
       "exported type": 8
     },
@@ -484,9 +441,6 @@
       "export": 1
     },
     "test/browser/helpers.ts": {
-      "export": 1
-    },
-    "test/ui/helpers.ts": {
       "export": 1
     }
   }

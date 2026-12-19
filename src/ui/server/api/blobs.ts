@@ -12,14 +12,14 @@ import { HttpError, intParam, sendText } from "../http.js";
 import type { Route } from "../routes.js";
 
 export const SHA256 = /^[0-9a-f]{64}$/;
-export const DEFAULT_PAGE = 64 * 1024;
-export const MAX_PAGE = 1024 * 1024;
+const DEFAULT_PAGE = 64 * 1024;
+const MAX_PAGE = 1024 * 1024;
 
 const isContinuation = (b: number | undefined) =>
   b !== undefined && (b & 0xc0) === 0x80;
 
 /** One page of `bytes` (a whole text) or of the file, cut on character boundaries. */
-export function page(
+function page(
   read: (start: number, length: number) => Buffer,
   size: number,
   offset: number,

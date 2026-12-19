@@ -15,7 +15,7 @@ import { routes as numbersRoutes } from "./api/numbers.js";
 import { routes as measureRoutes } from "./api/measure.js";
 import { routes as improveRoutes } from "./api/improve.js";
 
-export interface RouteRequest {
+interface RouteRequest {
   ctx: UiContext;
   url: URL;
   /** Named groups of the route's pattern. */
@@ -36,7 +36,7 @@ export interface Route {
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [
+const ROUTES: readonly Route[] = [
   ...overviewRoutes,
   ...tasksRoutes,
   ...taskRoutes,

@@ -81,7 +81,7 @@ function finishedSpan(
   };
 }
 
-export function numbers(ctx: UiContext, url: URL): NumbersResponse {
+function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const kind = rangeParam(url);
   const split = splitParam(url);
   // An empty `factory` means every factory, as an empty `range` means the default range.

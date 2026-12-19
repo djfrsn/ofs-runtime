@@ -34,8 +34,8 @@ import { gateView } from "./overview.js";
 import { findTask } from "./task.js";
 
 /** Answered gates sent in one page by default, and at most. */
-export const ANSWERED_PAGE = 20;
-export const MAX_ANSWERED_PAGE = 200;
+const ANSWERED_PAGE = 20;
+const MAX_ANSWERED_PAGE = 200;
 
 const BLOB_REF = /^blobs\/([0-9a-f]{64})$/;
 
@@ -132,7 +132,7 @@ function answeredView(
   return view;
 }
 
-export function inbox(ctx: UiContext, url: URL): InboxResponse {
+function inbox(ctx: UiContext, url: URL): InboxResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
   const now = ctx.now();
@@ -167,7 +167,7 @@ export function inbox(ctx: UiContext, url: URL): InboxResponse {
  * tasks. Their sum is the "Needs you" count of the overview, which the page also carries in the
  * document title, so one small request answers both.
  */
-export function inboxCount(ctx: UiContext): InboxCountResponse {
+function inboxCount(ctx: UiContext): InboxCountResponse {
   let open = 0;
   let failed = 0;
   for (const entry of ctx.home.factories()) {

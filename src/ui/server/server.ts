@@ -75,7 +75,7 @@ const TYPES: Record<string, string> = {
 /** Paths of the page's own files: lowercase names, no dots but the extension, no `..`. */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
 
-export function defaultWebRoot(): string {
+function defaultWebRoot(): string {
   return resolve(dirname(fileURLToPath(import.meta.url)), "../web");
 }
 

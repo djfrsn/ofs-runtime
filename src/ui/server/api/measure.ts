@@ -405,7 +405,7 @@ function runDetail(run: RunFile): BenchRunView {
 // The route
 // ---------------------------------------------------------------------------
 
-export function measure(ctx: UiContext, url: URL): MeasureResponse {
+function measure(ctx: UiContext, url: URL): MeasureResponse {
   const asked = url.searchParams.get("run");
   if (asked !== null && asked !== "" && !isBenchRunId(asked))
     throw new HttpError(

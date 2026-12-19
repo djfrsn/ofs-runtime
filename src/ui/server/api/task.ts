@@ -37,7 +37,7 @@ import { taskRow } from "./tasks.js";
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
 const EVENT_ID = /^e-[a-z0-9]{4,32}$/;
 const TEXT_PATH = /^payload(\.[A-Za-z0-9_-]{1,64}){1,6}$/;
-export const MAX_EVENTS_PAGE = 1000;
+const MAX_EVENTS_PAGE = 1000;
 
 /** The factory, store and record of a task id from a URL: 400 when it is not an id, 404 when unknown. */
 export function findTask(ctx: UiContext, taskId: string) {
@@ -74,7 +74,7 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
   return visits.map((v) => ({ ...v, cost: { ...v.cost } }));
 }
 
-export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
+function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   const { entry, store, task } = findTask(ctx, taskId);
   const detail = getTask(ctx.home, taskId, { transcriptCost: false });
   const facts = ctx.index(entry).task(taskId);
@@ -142,7 +142,7 @@ function turnInProgress(
   return view;
 }
 
-export function eventsPage(
+function eventsPage(
   ctx: UiContext,
   taskId: string,
   url: URL,

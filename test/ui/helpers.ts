@@ -15,7 +15,7 @@ import {
 import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The page's static files straight from the source tree, so `npm test` needs no build. */
 export const STATIC_ROOT = join(ROOT, "src/ui/web/static");
 

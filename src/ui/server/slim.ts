@@ -28,7 +28,7 @@ function preview(v: Record<string, unknown>): string {
   return flat.length > PREVIEW ? `${flat.slice(0, PREVIEW - 1)}…` : flat;
 }
 
-export function slimValue(value: unknown): unknown {
+function slimValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(slimValue);
   if (typeof value !== "object" || value === null) return value;
   const obj = value as Record<string, unknown>;

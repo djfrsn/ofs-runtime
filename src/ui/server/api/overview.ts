@@ -39,7 +39,7 @@ export function gateView(gate: GateSummary, request: string): GateView {
   return view;
 }
 
-export function overview(ctx: UiContext): OverviewResponse {
+function overview(ctx: UiContext): OverviewResponse {
   const { home } = ctx;
   const now = ctx.now();
   const ranges = standardRanges(now, ctx.offsetMinutes());

@@ -42,7 +42,7 @@ export function taskRow(
   return row;
 }
 
-export function tasks(ctx: UiContext, url: URL): TasksResponse {
+function tasks(ctx: UiContext, url: URL): TasksResponse {
   const factoryId = url.searchParams.get("factory");
   const status = url.searchParams.get("status");
   if (status !== null && !(TASK_STATUSES as readonly string[]).includes(status))

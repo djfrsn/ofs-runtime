@@ -216,7 +216,7 @@ function stageView(
 }
 
 /** The blueprint as scopes and stages, in declaration order, root scope first. */
-export function blueprintView(
+function blueprintView(
   factory: EffectiveFactory,
   config: MachineConfig,
 ): MapBlueprintView | undefined {

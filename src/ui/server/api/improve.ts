@@ -130,10 +130,7 @@ function candidateRule(report: FactoryImproveReport): string {
   return `A pattern is a candidate with at least ${minSignals} signal${minSignals === 1 ? "" : "s"} from ${minTasks} different task${minTasks === 1 ? "" : "s"} (x-ofs.improve).`;
 }
 
-export async function improve(
-  ctx: UiContext,
-  url: URL,
-): Promise<ImproveResponse> {
+async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
   const entry = pick(ctx, url);
   const factories = ctx.home
     .registered()
@@ -175,7 +172,7 @@ export async function improve(
   return response;
 }
 
-export function improveProposal(
+function improveProposal(
   ctx: UiContext,
   url: URL,
   id: string,

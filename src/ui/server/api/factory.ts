@@ -65,7 +65,7 @@ function firstMap(
   };
 }
 
-export function factoryLive(
+function factoryLive(
   ctx: UiContext,
   id: string,
   stage: string | null,
