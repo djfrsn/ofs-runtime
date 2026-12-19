@@ -35,7 +35,13 @@ const GIT_IDENTITY = [
 ];
 
 /** A throwaway git repository with a failing `node --test` test. */
-export function buggyRepo(): { dir: string; cleanup: () => void } {
+/** A temporary repository and the function that removes it. */
+interface TempRepo {
+  dir: string;
+  cleanup: () => void;
+}
+
+export function buggyRepo(): TempRepo {
   const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-")));
   writeFileSync(
     path.join(dir, "math.mjs"),

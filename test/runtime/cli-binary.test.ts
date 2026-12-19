@@ -28,11 +28,14 @@ const PKG = join(REPO, "node_modules", ".cache", "ofs-m5-cli-test");
 const OUT = join(PKG, "dist");
 const temp = useTemp();
 
-function bin(
-  args: string[],
-  home: string,
-  cwd = REPO,
-): { status: number | null; stdout: string; stderr: string } {
+/** The exit status and output of the built `ofs`. */
+interface BinRun {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function bin(args: string[], home: string, cwd = REPO): BinRun {
   const env = personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" });
   const r = spawnSync(process.execPath, [join(OUT, "cli/main.js"), ...args], {
     cwd,

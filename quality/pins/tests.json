@@ -170,9 +170,6 @@
       "eslint(complexity)": 1,
       "eslint(no-underscore-dangle)": 2
     },
-    "test/harness/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
     "test/helpers/fixture.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
@@ -339,9 +336,6 @@
     "test/real/proof.test.ts": {
       "eslint(complexity)": 1
     },
-    "test/real/support.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
     "test/resolve/effective.test.ts": {
       "anti-slop(no-unknown-returns)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -405,20 +399,14 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/runtime/cli-binary-agent.test.ts": {
-      "anti-slop(no-known-value-widening)": 2,
+      "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 2
-    },
-    "test/runtime/cli-binary.test.ts": {
-      "anti-slop(no-known-value-widening)": 1
     },
     "test/runtime/commit.test.ts": {
       "eslint(max-lines-per-function)": 1
     },
     "test/runtime/end-to-end.test.ts": {
       "eslint(max-lines-per-function)": 2
-    },
-    "test/runtime/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 2
     },
     "test/runtime/human.test.ts": {
       "eslint(max-lines-per-function)": 1

@@ -172,11 +172,14 @@ export function sampleRules(extra: FakeRule[] = []): FakeRule[] {
 }
 
 /** A driver factory that builds a fake agent per factory and keeps every instance. */
-export function fakeDrivers(rules: FakeRule[] = sampleRules()): {
+/** A driver factory of fake agents, the agents it made, and every turn they were given. */
+interface FakeDrivers {
   factory: DriverFactory;
   agents: FakeAgent[];
   calls: () => TurnRequest[];
-} {
+}
+
+export function fakeDrivers(rules: FakeRule[] = sampleRules()): FakeDrivers {
   const agents: FakeAgent[] = [];
   return {
     agents,
@@ -192,10 +195,13 @@ export function fakeDrivers(rules: FakeRule[] = sampleRules()): {
 }
 
 /** Wraps a driver to measure how many turns run at the same time (across every wrapped driver). */
-export function concurrencyProbe(delayMs: number): {
+/** Wraps drivers, and reports the most turns that ran at the same time. */
+interface ConcurrencyProbe {
   wrap: (inner: AgentDriver) => AgentDriver;
   max: () => number;
-} {
+}
+
+export function concurrencyProbe(delayMs: number): ConcurrencyProbe {
   let active = 0;
   let max = 0;
   return {

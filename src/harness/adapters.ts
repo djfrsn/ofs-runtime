@@ -195,10 +195,16 @@ function commandPath(
  * Whether an adapter's agent is installed here: its command, and for a Node entry script
  * (the Claude preset) that the script exists. `what` describes the result either way.
  */
+/** Whether an adapter's agent can be started here, and a sentence that says why or why not. */
+interface AdapterLocation {
+  found: boolean;
+  what: string;
+}
+
 export function locateAdapter(
   adapter: AdapterConfig,
   env: NodeJS.ProcessEnv,
-): { found: boolean; what: string } {
+): AdapterLocation {
   const command = commandPath(adapter.command, env);
   if (!command)
     return { found: false, what: `${adapter.command} not found on PATH` };
@@ -333,10 +339,15 @@ function mergeAdapter(
  * Builds the adapter table: built-in presets, then the machine config's `adapters` entries.
  * An entry with a preset's name overrides only the fields it sets; a new name must set `command`.
  */
-export function resolveAdapters(overrides: unknown = undefined): {
+/** The adapter table by harness type, and what was wrong with the machine config's entries. */
+interface ResolvedAdapters {
   adapters: Record<string, AdapterConfig>;
   diagnostics: Diagnostic[];
-} {
+}
+
+export function resolveAdapters(
+  overrides: unknown = undefined,
+): ResolvedAdapters {
   const adapters = builtinAdapters();
   const diagnostics: Diagnostic[] = [];
   if (overrides === undefined || overrides === null)

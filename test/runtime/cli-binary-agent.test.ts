@@ -102,10 +102,13 @@ function writeFactory(
   return dir;
 }
 
-function setup(
-  implementPrompt: string,
-  withGate: boolean,
-): { home: string; repo: string } {
+/** An OFS home with the factory registered, and the repository it drives. */
+interface Setup {
+  home: string;
+  repo: string;
+}
+
+function setup(implementPrompt: string, withGate: boolean): Setup {
   const home = temp("home");
   const state = temp("mock-state");
   const adapter = {

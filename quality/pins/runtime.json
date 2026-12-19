@@ -310,7 +310,7 @@
       "eslint(max-lines)": 1
     },
     "src/harness/adapters.ts": {
-      "anti-slop(no-known-value-widening)": 6,
+      "anti-slop(no-known-value-widening)": 1,
       "eslint(complexity)": 1
     },
     "src/harness/capabilities.ts": {

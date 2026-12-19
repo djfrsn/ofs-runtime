@@ -10,7 +10,13 @@ export const MOCK_AGENT = fileURLToPath(
   new URL("./fixtures/mock-agent.ts", import.meta.url),
 );
 
-export function tempDir(prefix: string): { dir: string; cleanup: () => void } {
+/** A temporary folder and the function that removes it. */
+interface TempDir {
+  dir: string;
+  cleanup: () => void;
+}
+
+export function tempDir(prefix: string): TempDir {
   const dir = mkdtempSync(path.join(os.tmpdir(), `ofs-harness-${prefix}-`));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
