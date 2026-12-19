@@ -28,3 +28,37 @@ jobs:
       - run: npm run test:browser
         env:
           OFS_UI_BROWSER: chromium
+
+  # Discovery: the deterministic gate on Windows, each part as its own step so that one failure
+  # does not hide the next. No browser tests.
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Keep line endings as committed
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            ui/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: ui
+      - name: Type check
+        if: always()
+        run: npm run typecheck
+      - name: Format check
+        if: always()
+        run: npm run format:check
+      - name: Unit tests
+        if: always()
+        run: npm test
+      - name: Build
+        if: always()
+        run: npm run build
+      - name: The ui package's check
+        if: always()
+        run: npm run check:ui
