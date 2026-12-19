@@ -24,11 +24,6 @@ function isJsonObject(value: Json): value is JsonObject {
   return AnObject.safeParse(value).success;
 }
 
-/** Whether a parsed value is JSON (always true for what `JSON.parse` returns). */
-function isJson(value: unknown): value is Json {
-  return z.json().safeParse(value).success;
-}
-
 export function lastResultBlock(text: string): Parsed<Json> {
   let body: string | undefined;
   for (const match of text.matchAll(BLOCK)) body = match[2];
@@ -37,18 +32,17 @@ export function lastResultBlock(text: string): Parsed<Json> {
       ok: false,
       error: "no ofs-result block found at the end of the reply",
     };
-  let value: unknown;
   try {
-    value = JSON.parse(body);
+    // JSON.parse gives only JSON values (a number too large for a double is Infinity, still a
+    // number to the Json type), so its result is declared as one.
+    const value: Json = JSON.parse(body);
+    return { ok: true, value };
   } catch (error) {
     return {
       ok: false,
       error: `the ofs-result block is not valid JSON (${error instanceof Error ? error.message : String(error)})`,
     };
   }
-  if (!isJson(value))
-    return { ok: false, error: "the ofs-result block is not valid JSON" };
-  return { ok: true, value };
 }
 
 /** The last `ofs-result` block's fields, or why the reply has none. */
