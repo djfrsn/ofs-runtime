@@ -277,7 +277,7 @@ function overridesText(overrides: WorkerOverride[]): string {
   return overrides
     .map(
       (o) =>
-        `${o.worker}: ${o.model ?? `${String(o.harness?.type ?? "(inherited type)")} ${String(o.harness?.model ?? "")}`.trim()}`,
+        `${o.worker}: ${o.model ?? `${String(o.harness?.["type"] ?? "(inherited type)")} ${String(o.harness?.["model"] ?? "")}`.trim()}`,
     )
     .join("; ");
 }

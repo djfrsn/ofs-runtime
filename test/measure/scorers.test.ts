@@ -145,9 +145,9 @@ describe("scorers", () => {
     expect(findScorer(factory, "Whole task").slug).toBe("whole-task");
     expect(() => findScorer(factory, "nope")).toThrow('no scorer "nope"');
 
-    delete factory.loaded.factory.data.scorerDefaults;
+    delete factory.loaded.factory.data["scorerDefaults"];
     expect(findScorer(factory, "change-quality").model).toBeUndefined();
-    expect(factory.loaded.factory.data.workerDefaults).toEqual({
+    expect(factory.loaded.factory.data["workerDefaults"]).toEqual({
       model: "claude-haiku-4-5",
     });
   });
@@ -354,7 +354,7 @@ describe("scorers", () => {
       }),
     ).rejects.toThrow("no task t-zzzzzz");
     const [done] = await completedTasks(factory, store, 1);
-    delete factory.loaded.factory.data.scorerDefaults;
+    delete factory.loaded.factory.data["scorerDefaults"];
     const results = await scoreTask({
       factory,
       store,

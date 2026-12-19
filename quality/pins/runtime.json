@@ -1004,27 +1004,6 @@
     "src/load/xofs.ts": {
       "TS4111": 11
     },
-    "src/measure/judge.ts": {
-      "TS4111": 5
-    },
-    "src/measure/no-work.ts": {
-      "TS4111": 1
-    },
-    "src/measure/report.ts": {
-      "TS4111": 2
-    },
-    "src/measure/scorers.ts": {
-      "TS4111": 42
-    },
-    "src/measure/suite.ts": {
-      "TS4111": 56
-    },
-    "src/measure/trial-workspace.ts": {
-      "TS1294": 2
-    },
-    "src/measure/trial.ts": {
-      "TS2412": 1
-    },
     "src/numbers/cost.ts": {
       "TS4111": 8
     },

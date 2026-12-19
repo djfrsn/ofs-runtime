@@ -113,7 +113,7 @@ describe("examples/bench fixture", () => {
     const provider = JSON.parse(
       readFileSync(join(BENCH_FACTORY, "..", "opencode.splash.json"), "utf8"),
     ) as { provider: Record<string, { options: Record<string, string> }> };
-    expect(provider.provider.splash?.options).toEqual({
+    expect(provider.provider["splash"]?.options).toEqual({
       baseURL: "http://127.0.0.1:8000/v1",
     });
   });
@@ -121,7 +121,7 @@ describe("examples/bench fixture", () => {
   it("is a valid factory, x-ofs included", async () => {
     const { diagnostics, effective } = await validateFactory(BENCH_FACTORY);
     expect(diagnostics).toEqual([]);
-    expect(effective?.workers.implementer?.harness).toEqual({
+    expect(effective?.workers["implementer"]?.harness).toEqual({
       type: "claude-code",
       model: "claude-haiku-4-5",
     });

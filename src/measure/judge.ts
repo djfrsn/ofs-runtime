@@ -37,9 +37,9 @@ export function parseJudgeReply(
   const v = block.value;
   if (typeof v !== "object" || v === null || Array.isArray(v))
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  if (typeof v.label !== "string" || v.label.trim() === "")
+  if (typeof v["label"] !== "string" || v["label"].trim() === "")
     return { ok: false, error: '"label" is missing' };
-  const label = v.label.trim();
+  const label = v["label"].trim();
   if (!labels.includes(label)) {
     return {
       ok: false,
@@ -48,7 +48,10 @@ export function parseJudgeReply(
   }
   return {
     ok: true,
-    value: { label, reason: typeof v.reason === "string" ? v.reason : "" },
+    value: {
+      label,
+      reason: typeof v["reason"] === "string" ? v["reason"] : "",
+    },
   };
 }
 

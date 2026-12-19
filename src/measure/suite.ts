@@ -94,17 +94,17 @@ export function parseStartingRef(value: Json): StartingRef {
   }
   if (
     isObject(value) &&
-    isString(value.owner) &&
-    isString(value.repo) &&
-    isString(value.ref)
+    isString(value["owner"]) &&
+    isString(value["repo"]) &&
+    isString(value["ref"])
   ) {
-    const forge = isString(value.codeForge) ? value.codeForge : "";
+    const forge = isString(value["codeForge"]) ? value["codeForge"] : "";
     return {
       codeForge: forge,
-      owner: value.owner,
-      name: value.repo,
-      commit: value.ref.toLowerCase(),
-      key: `${value.owner}/${value.repo}`,
+      owner: value["owner"],
+      name: value["repo"],
+      commit: value["ref"].toLowerCase(),
+      key: `${value["owner"]}/${value["repo"]}`,
     };
   }
   throw new MeasureError(
@@ -119,26 +119,27 @@ function taskXOfs(
   const x = data["x-ofs"];
   if (x === undefined || x === null) return { checks: [], gateAnswers: {} };
   if (!isObject(x)) throw new MeasureError(`${file}: x-ofs must be a mapping`);
-  const checks = objectList(x.checks).map((c, i): CheckSpec => {
-    if (!isString(c.run) || c.run.trim() === "")
+  const checks = objectList(x["checks"]).map((c, i): CheckSpec => {
+    if (!isString(c["run"]) || c["run"].trim() === "")
       throw new MeasureError(`${file}: x-ofs.checks[${i}] needs a run command`);
     return {
-      name: isString(c.name) && c.name !== "" ? c.name : `check-${i + 1}`,
-      run: c.run,
+      name:
+        isString(c["name"]) && c["name"] !== "" ? c["name"] : `check-${i + 1}`,
+      run: c["run"],
       timeoutSeconds:
-        typeof c.timeoutSeconds === "number" && c.timeoutSeconds > 0
-          ? c.timeoutSeconds
+        typeof c["timeoutSeconds"] === "number" && c["timeoutSeconds"] > 0
+          ? c["timeoutSeconds"]
           : DEFAULT_CHECK_TIMEOUT_SECONDS,
     };
   });
   const gateAnswers: Record<string, GateScript | string> = {};
-  if (isObject(x.gateAnswers)) {
-    for (const [gate, answer] of Object.entries(x.gateAnswers)) {
+  if (isObject(x["gateAnswers"])) {
+    for (const [gate, answer] of Object.entries(x["gateAnswers"])) {
       if (isString(answer)) gateAnswers[gate] = answer;
       else if (isObject(answer)) {
         const script: GateScript = {};
-        if (isString(answer.choice)) script.choice = answer.choice;
-        if (isString(answer.text)) script.text = answer.text;
+        if (isString(answer["choice"])) script.choice = answer["choice"];
+        if (isString(answer["text"])) script.text = answer["text"];
         gateAnswers[gate] = script;
       }
     }
@@ -153,13 +154,14 @@ function buildTask(
   const d = file.data;
   return {
     slug,
-    title: isString(d.title) ? d.title : slug,
-    prompt: isString(d.prompt) ? d.prompt : "",
-    successCriteria: isString(d.successCriteria) ? d.successCriteria : "",
-    tags: stringList(d.tags),
-    refs: (Array.isArray(d.startingRepoRefs) ? d.startingRepoRefs : []).map(
-      parseStartingRef,
-    ),
+    title: isString(d["title"]) ? d["title"] : slug,
+    prompt: isString(d["prompt"]) ? d["prompt"] : "",
+    successCriteria: isString(d["successCriteria"]) ? d["successCriteria"] : "",
+    tags: stringList(d["tags"]),
+    refs: (Array.isArray(d["startingRepoRefs"])
+      ? d["startingRepoRefs"]
+      : []
+    ).map(parseStartingRef),
     ...taskXOfs(d, file.file),
     file: file.file,
   };
@@ -173,7 +175,7 @@ export function loadSuite(
   const suites = Object.values(factory.loaded.benchmarks);
   const loaded: LoadedBenchmarkSuite | undefined =
     suites.find((s) => s.slug === selector) ??
-    suites.find((s) => s.suite.data.name === selector);
+    suites.find((s) => s.suite.data["name"] === selector);
   if (!loaded) {
     const known = suites
       .map((s) => s.slug)
@@ -185,25 +187,25 @@ export function loadSuite(
   }
   const d = loaded.suite.data;
   let target: BenchTarget;
-  if (isString(d.worker)) target = { kind: "worker", worker: d.worker };
-  else if (isString(d.stage)) target = { kind: "stage", stage: d.stage };
+  if (isString(d["worker"])) target = { kind: "worker", worker: d["worker"] };
+  else if (isString(d["stage"])) target = { kind: "stage", stage: d["stage"] };
   else target = { kind: "task" };
 
-  const declared = objectList(d.configurations);
+  const declared = objectList(d["configurations"]);
   const configurations: BenchConfiguration[] =
     declared.length === 0
       ? [{ name: "default", overrides: [], implicit: true }]
       : declared.map((c) => ({
-          name: String(c.name),
+          name: String(c["name"]),
           implicit: false,
-          overrides: objectList(c.workers).map((w) => {
-            const o: WorkerOverride = { worker: String(w.worker) };
-            if (isString(w.model)) o.model = w.model;
-            if (isObject(w.harness)) o.harness = w.harness;
+          overrides: objectList(c["workers"]).map((w) => {
+            const o: WorkerOverride = { worker: String(w["worker"]) };
+            if (isString(w["model"])) o.model = w["model"];
+            if (isObject(w["harness"])) o.harness = w["harness"];
             return o;
           }),
         }));
-  const order = stringList(d.tasks);
+  const order = stringList(d["tasks"]);
   const tasks = order
     .filter((slug) => loaded.tasks[slug])
     .map((slug) =>
@@ -211,14 +213,14 @@ export function loadSuite(
     );
   const suite: BenchSuite = {
     slug: loaded.slug,
-    name: isString(d.name) ? d.name : loaded.slug,
+    name: isString(d["name"]) ? d["name"] : loaded.slug,
     target,
     configurations,
     tasks,
   };
-  if (isString(d.description)) suite.description = d.description;
-  const cs = isObject(d.correctnessScorer) ? d.correctnessScorer : {};
-  const judgeModel = scorerModel(factory, cs.model);
+  if (isString(d["description"])) suite.description = d["description"];
+  const cs = isObject(d["correctnessScorer"]) ? d["correctnessScorer"] : {};
+  const judgeModel = scorerModel(factory, cs["model"]);
   if (judgeModel !== undefined) suite.judgeModel = judgeModel;
   return suite;
 }

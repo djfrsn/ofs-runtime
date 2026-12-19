@@ -73,7 +73,7 @@ describe("benchmarks on the fixture repository", () => {
   ): Promise<{
     report: BenchReport;
     bench: Store;
-    files?: { json: string; markdown: string };
+    files?: { json: string; markdown: string } | undefined;
     agents: FakeAgent[];
     judge: FakeAgent;
   }> {
@@ -735,7 +735,7 @@ describe("benchmarks on the fixture repository", () => {
     // plan (foreman, gate `approve`) -> implement (implementer) -> review (foreman) -> end
     const base = factory.blueprint?.root;
     if (!base) throw new Error("no blueprint");
-    const implement = base.stages.implement;
+    const implement = base.stages["implement"];
     if (!implement) throw new Error("no implement stage");
     factory.blueprint = {
       root: {

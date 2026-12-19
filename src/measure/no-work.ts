@@ -83,7 +83,7 @@ function errorPayload(text: string): string | undefined {
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
     return undefined;
-  const error = (parsed as Record<string, unknown>).error;
+  const error = (parsed as Record<string, unknown>)["error"];
   if (error === undefined || error === null) return undefined;
   return short(typeof error === "string" ? error : JSON.stringify(error));
 }

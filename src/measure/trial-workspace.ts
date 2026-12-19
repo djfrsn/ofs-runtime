@@ -56,10 +56,13 @@ export interface FinalRepoState {
 }
 
 export class TrialWorkspace implements WorkspaceProvider {
-  private constructor(
-    readonly cwd: string,
-    readonly repos: TrialRepo[],
-  ) {}
+  readonly cwd: string;
+  readonly repos: TrialRepo[];
+
+  private constructor(cwd: string, repos: TrialRepo[]) {
+    this.cwd = cwd;
+    this.repos = repos;
+  }
 
   /** Checks the checkout map and the commits, then creates the worktrees in `dir` (which must not exist). */
   static async create(

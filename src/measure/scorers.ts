@@ -84,14 +84,14 @@ export function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
 
 function factoryMaxAttempts(factory: EffectiveFactory): number {
   const x = factory.ext["x-ofs"];
-  const defaults = isObject(x) && isObject(x.defaults) ? x.defaults : {};
-  return typeof defaults.maxAttempts === "number"
-    ? defaults.maxAttempts
+  const defaults = isObject(x) && isObject(x["defaults"]) ? x["defaults"] : {};
+  return typeof defaults["maxAttempts"] === "number"
+    ? defaults["maxAttempts"]
     : DEFAULT_MAX_ATTEMPTS;
 }
 
 function scorerDefaults(factory: EffectiveFactory): JsonObject {
-  const d: Json | undefined = factory.loaded.factory.data.scorerDefaults;
+  const d: Json | undefined = factory.loaded.factory.data["scorerDefaults"];
   return isObject(d) ? d : {};
 }
 
@@ -101,7 +101,7 @@ export function scorerModel(
   own: Json | undefined,
 ): string | undefined {
   if (isString(own) && own.trim() !== "") return own;
-  const d = scorerDefaults(factory).model;
+  const d = scorerDefaults(factory)["model"];
   return isString(d) && d.trim() !== "" ? d : undefined;
 }
 
@@ -112,63 +112,63 @@ export function buildScorer(
 ): EffectiveScorer {
   const data = file.data;
   const defaults = scorerDefaults(factory);
-  const labels: ScorerLabel[] = objectList(data.labels).map((l) => {
+  const labels: ScorerLabel[] = objectList(data["labels"]).map((l) => {
     const label: ScorerLabel = {
-      value: String(l.value),
-      score: Number(l.score),
+      value: String(l["value"]),
+      score: Number(l["score"]),
     };
-    if (isString(l.description)) label.description = l.description;
+    if (isString(l["description"])) label.description = l["description"];
     return label;
   });
   let target: ScorerTarget;
-  if (Array.isArray(data.workers))
-    target = { kind: "workers", workers: stringList(data.workers) };
-  else if (Array.isArray(data.stages))
-    target = { kind: "stages", stages: stringList(data.stages) };
+  if (Array.isArray(data["workers"]))
+    target = { kind: "workers", workers: stringList(data["workers"]) };
+  else if (Array.isArray(data["stages"]))
+    target = { kind: "stages", stages: stringList(data["stages"]) };
   else target = { kind: "task" };
   const x = xofs(data);
-  const v = isObject(x.validation) ? x.validation : {};
+  const v = isObject(x["validation"]) ? x["validation"] : {};
   const scorer: EffectiveScorer = {
     slug,
-    name: isString(data.name) ? data.name : slug,
+    name: isString(data["name"]) ? data["name"] : slug,
     target,
     labels,
-    passingScore: Number(data.passingScore),
+    passingScore: Number(data["passingScore"]),
     samplingRate:
-      typeof data.samplingRate === "number" ? data.samplingRate : 100,
-    secrets: Array.isArray(data.secrets)
-      ? stringList(data.secrets)
-      : stringList(defaults.secrets),
-    mcpServers: isObject(data.mcpServers)
-      ? data.mcpServers
-      : isObject(defaults.mcpServers)
-        ? defaults.mcpServers
+      typeof data["samplingRate"] === "number" ? data["samplingRate"] : 100,
+    secrets: Array.isArray(data["secrets"])
+      ? stringList(data["secrets"])
+      : stringList(defaults["secrets"]),
+    mcpServers: isObject(data["mcpServers"])
+      ? data["mcpServers"]
+      : isObject(defaults["mcpServers"])
+        ? defaults["mcpServers"]
         : {},
     rubric: file.body,
     rubricDigest: rubricDigest(file.body, labels),
     validation: {
       minSamples:
-        typeof v.minSamples === "number"
-          ? v.minSamples
+        typeof v["minSamples"] === "number"
+          ? v["minSamples"]
           : DEFAULT_VALIDATION.minSamples,
       minAgreement:
-        typeof v.minAgreement === "number"
-          ? v.minAgreement
+        typeof v["minAgreement"] === "number"
+          ? v["minAgreement"]
           : DEFAULT_VALIDATION.minAgreement,
     },
     maxAttempts:
-      typeof x.maxAttempts === "number"
-        ? x.maxAttempts
+      typeof x["maxAttempts"] === "number"
+        ? x["maxAttempts"]
         : factoryMaxAttempts(factory),
     file: file.file,
   };
-  if (isString(data.description)) scorer.description = data.description;
-  const model = scorerModel(factory, data.model);
+  if (isString(data["description"])) scorer.description = data["description"];
+  const model = scorerModel(factory, data["model"]);
   if (model !== undefined) scorer.model = model;
-  const runner = isString(data.runner)
-    ? data.runner
-    : isString(defaults.runner)
-      ? defaults.runner
+  const runner = isString(data["runner"])
+    ? data["runner"]
+    : isString(defaults["runner"])
+      ? defaults["runner"]
       : undefined;
   if (runner !== undefined) scorer.runner = runner;
   return scorer;

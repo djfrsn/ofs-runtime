@@ -154,7 +154,8 @@ export function claim(turn: TurnRequest, fix: boolean): FakeReply {
     },
     usage: { inputTokens: 1000, outputTokens: 200, costUsd: 0.01 },
   };
-  if (fix && slug) reply.files = FIXES[slug];
+  const files = fix && slug ? FIXES[slug] : undefined;
+  if (files) reply.files = files;
   return reply;
 }
 

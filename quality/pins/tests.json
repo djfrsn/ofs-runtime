@@ -577,19 +577,6 @@
     "test/mcp/server.test.ts": {
       "TS4111": 5
     },
-    "test/measure/benchmarks.test.ts": {
-      "TS2375": 1,
-      "TS4111": 1
-    },
-    "test/measure/fixture.test.ts": {
-      "TS4111": 2
-    },
-    "test/measure/helpers.ts": {
-      "TS2412": 1
-    },
-    "test/measure/scorers.test.ts": {
-      "TS4111": 3
-    },
     "test/numbers/numbers.test.ts": {
       "TS2379": 1
     },

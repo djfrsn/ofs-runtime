@@ -214,7 +214,7 @@ async function runAndCheck(
   }
   record.durationMs = ctx.now() - started;
   const final = store.getTask(created.id);
-  record.runStatus = final?.status;
+  if (final !== undefined) record.runStatus = final.status;
   collectUsage(store, created.id, record);
   record.repos = await workspace.finalState();
 
