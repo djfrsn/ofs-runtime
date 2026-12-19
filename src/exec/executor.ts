@@ -5,6 +5,7 @@ import type {
   Edge,
   EffectiveFactory,
   EffectiveWorker,
+  Gate,
   Json,
   JsonObject,
   LeafStage,
@@ -50,7 +51,12 @@ import {
   stagePrompt,
 } from "./prompts.js";
 import { ReviewPolicy } from "../review/policy.js";
-import { parseEdgeReply, parseGateReply, parseStageReply } from "./protocol.js";
+import {
+  parseEdgeReply,
+  parseGateReply,
+  parseStageReply,
+  type StageReply,
+} from "./protocol.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -214,6 +220,14 @@ interface AcceptedOutputs {
   requested: string[];
   events: NewEvent[];
 }
+
+/** A stage turn's reply that asks for a gate. */
+type GateAsked = Extract<StageReply, { status: "needs_gate" }>;
+
+/** A requested gate, opened (its event and the position that waits at it) or refused. */
+type GateRequest =
+  | { opened: PayloadMap["gate.opened"]; next: Position }
+  | { refused: string };
 
 /** This process's hold on a task while it runs it. */
 interface RunnerState {
@@ -963,49 +977,14 @@ export class Executor {
 
     const reply = parsed.value;
     if (reply.status === "needs_gate") {
-      const declared = stage.gates.find((g) => g.name === reply.gate);
-      if (!declared) {
-        const names = stage.gates.map((g) => g.name);
-        return reject(
-          `gate ${reply.gate} is not declared on stage ${stage.name}${names.length ? ` (declared: ${names.join(", ")})` : " (it declares none)"}`,
-        );
-      }
-      if (phase.requested.includes(declared.name))
-        return reject(
-          `gate ${declared.name} was already asked and answered in this visit`,
-        );
-      const planGate = refuseGateRequest(stage, declared.name);
-      if (planGate !== undefined) return reject(planGate);
-      const gateId = this.store.newGateId();
-      const gs = gateSettings(stage, declared);
-      const opened: PayloadMap["gate.opened"] = {
-        gateId,
-        gate: declared.name,
-        mode: "requested",
-        prompt: declared.prompt,
-        expectedOutputs: declared.outputs,
-        presented: reply.question,
-        question: reply.question,
-      };
-      if (gs.answers) opened.answers = gs.answers;
-      const next = withPhase(pos, {
-        kind: "wait",
-        gateId,
-        stage: stage.name,
-        gate: declared.name,
-        visit: phase.visit,
-        mode: "requested",
-        attempt: phase.attempt,
-        index: -1,
-        requested: [...phase.requested, declared.name],
-        skip: [],
-      });
+      const request = this.gateRequest(pos, phase, stage, reply);
+      if ("refused" in request) return reject(request.refused);
       return {
         step: "gate.opened",
-        position: next,
+        position: request.next,
         status: "waiting_gate",
         turn: asked.turn,
-        events: [...asked.events, newEvent("gate.opened", opened, ctx)],
+        events: [...asked.events, newEvent("gate.opened", request.opened, ctx)],
       };
     }
 
@@ -1061,6 +1040,57 @@ export class Executor {
       events: turnEvents,
     });
     return { ...done, turn: asked.turn };
+  }
+
+  /**
+   * A gate the agent asked for in a stage turn: the gate is opened and the task waits at it, or the
+   * request is refused (a gate the stage does not declare, one already answered in this visit, or
+   * the proof plan's gate).
+   */
+  private gateRequest(
+    pos: Position,
+    phase: TurnPhase,
+    stage: LeafStage,
+    reply: GateAsked,
+  ): GateRequest {
+    const declared = stage.gates.find((g) => g.name === reply.gate);
+    if (!declared) {
+      const names = stage.gates.map((g) => g.name);
+      return {
+        refused: `gate ${reply.gate} is not declared on stage ${stage.name}${names.length ? ` (declared: ${names.join(", ")})` : " (it declares none)"}`,
+      };
+    }
+    if (phase.requested.includes(declared.name))
+      return {
+        refused: `gate ${declared.name} was already asked and answered in this visit`,
+      };
+    const planGate = refuseGateRequest(stage, declared.name);
+    if (planGate !== undefined) return { refused: planGate };
+    const gateId = this.store.newGateId();
+    const gs = gateSettings(stage, declared);
+    const opened: PayloadMap["gate.opened"] = {
+      gateId,
+      gate: declared.name,
+      mode: "requested",
+      prompt: declared.prompt,
+      expectedOutputs: declared.outputs,
+      presented: reply.question,
+      question: reply.question,
+    };
+    if (gs.answers) opened.answers = gs.answers;
+    const next = withPhase(pos, {
+      kind: "wait",
+      gateId,
+      stage: stage.name,
+      gate: declared.name,
+      visit: phase.visit,
+      mode: "requested",
+      attempt: phase.attempt,
+      index: -1,
+      requested: [...phase.requested, declared.name],
+      skip: [],
+    });
+    return { opened, next };
   }
 
   /** A rejected result or failed check: ask the same conversation again, or fail when out of attempts. */
@@ -1379,24 +1409,8 @@ export class Executor {
       });
     }
 
-    const gateId = this.store.newGateId();
-    const opened: PayloadMap["gate.opened"] = {
-      gateId,
-      gate: gate.name,
-      mode: "completion",
-      // Proof: the plan gate shows the whole plan, every command included.
-      prompt:
-        planGatePrompt(this.factory, stage, gate, phase.visit, () =>
-          this.store.events(rs.task.id),
-        ) ?? gate.prompt,
-      expectedOutputs: gate.outputs,
-      presented: JSON.stringify(
-        frame.results[stage.name]?.outputs ?? null,
-        null,
-        2,
-      ),
-    };
-    if (gs.answers) opened.answers = gs.answers;
+    const opened = this.completionGate(rs, frame, phase, gate);
+    const gateId = opened.gateId;
     events.push(newEvent("gate.opened", opened, ctx));
     const next = withPhase(pos, {
       kind: "wait",
@@ -1416,6 +1430,35 @@ export class Executor {
       status: "waiting_gate",
       events,
     });
+  }
+
+  /** The `gate.opened` payload of a gate that opens when its stage completed. */
+  private completionGate(
+    rs: RunState,
+    frame: Frame,
+    phase: GatesPhase,
+    gate: Gate,
+  ): PayloadMap["gate.opened"] {
+    const stage = this.graph.stage(phase.stage);
+    const opened: PayloadMap["gate.opened"] = {
+      gateId: this.store.newGateId(),
+      gate: gate.name,
+      mode: "completion",
+      // Proof: the plan gate shows the whole plan, every command included.
+      prompt:
+        planGatePrompt(this.factory, stage, gate, phase.visit, () =>
+          this.store.events(rs.task.id),
+        ) ?? gate.prompt,
+      expectedOutputs: gate.outputs,
+      presented: JSON.stringify(
+        frame.results[stage.name]?.outputs ?? null,
+        null,
+        2,
+      ),
+    };
+    const { answers } = gateSettings(stage, gate);
+    if (answers) opened.answers = answers;
+    return opened;
   }
 
   private stepWait(
