@@ -53,7 +53,7 @@ export function matchRoute(
 ): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {
     const m = route.pattern.exec(path);
-    if (m) return { route, params: { ...(m.groups ?? {}) } };
+    if (m) return { route, params: { ...m.groups } };
   }
   return undefined;
 }

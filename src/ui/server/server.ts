@@ -111,6 +111,23 @@ function listen(server: Server, port: number, host: string): Promise<void> {
   });
 }
 
+/** Answers a request that failed: its own status for an `HttpError`, 500 for anything else. */
+function fail(res: ServerResponse, error: unknown): void {
+  if (res.headersSent) {
+    res.end();
+    return;
+  }
+  sendError(
+    res,
+    error instanceof HttpError
+      ? error
+      : new HttpError(
+          500,
+          error instanceof Error ? error.message : String(error),
+        ),
+  );
+}
+
 export async function startUiServer(
   options: UiServerOptions,
 ): Promise<UiServer> {
@@ -121,22 +138,6 @@ export async function startUiServer(
   const ctx = new UiContext(options.home, now, offset);
   const hub = new LiveHub(ctx, options.pollMs ?? 500);
   let port = 0;
-
-  const fail = (res: ServerResponse, error: unknown) => {
-    if (res.headersSent) {
-      res.end();
-      return;
-    }
-    sendError(
-      res,
-      error instanceof HttpError
-        ? error
-        : new HttpError(
-            500,
-            error instanceof Error ? error.message : String(error),
-          ),
-    );
-  };
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     try {

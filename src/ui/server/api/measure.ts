@@ -164,7 +164,7 @@ function scorerRows(
       : new Map<string, ScorerTally>();
     const slugs = [
       ...new Set([...tallies.keys(), ...scorerFolders(dir.paths)]),
-    ].sort();
+    ].toSorted();
     for (const slug of slugs)
       rows.push(scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug)));
   }
@@ -239,7 +239,7 @@ function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
     }
     for (const runId of names) runs.push(readRunFile(dir, runId));
   }
-  return runs.sort(
+  return runs.toSorted(
     (a, b) =>
       (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
       b.runId.localeCompare(a.runId),
@@ -353,7 +353,7 @@ function runDetail(run: RunFile): BenchRunView {
       cells.push({
         configuration: configuration.name,
         task: task.slug,
-        trials: mine.map(trialView).sort((a, b) => a.trial - b.trial),
+        trials: mine.map(trialView).toSorted((a, b) => a.trial - b.trial),
       });
     }
   }

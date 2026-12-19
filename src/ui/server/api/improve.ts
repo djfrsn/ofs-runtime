@@ -159,7 +159,7 @@ async function improve(ctx: UiContext, url: URL): Promise<ImproveResponse> {
     signals: report.signals,
     excluded: report.excluded,
     patterns: report.patterns.map((p) => patternView(p, report, entry.name)),
-    proposals: listProposals(entry, ctx.home.env).map(rowOf).reverse(),
+    proposals: listProposals(entry, ctx.home.env).map(rowOf).toReversed(),
   };
   if (report.problem !== undefined) response.problem = report.problem;
   // A factory with no store *yet* is simply one nothing has run in; the empty report says that in

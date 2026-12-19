@@ -170,7 +170,7 @@ describe("GET /api/numbers", () => {
       expect(n.groups.reduce((sum, g) => sum + g.tasks, 0)).toBe(n.tasks);
       // Most tasks first.
       expect(
-        [...n.groups].sort((a, b) => b.tasks - a.tasks).map((g) => g.key),
+        [...n.groups].toSorted((a, b) => b.tasks - a.tasks).map((g) => g.key),
       ).toEqual(n.groups.map((g) => g.key));
       for (const group of n.groups) expect(group.key).not.toBe("");
     }

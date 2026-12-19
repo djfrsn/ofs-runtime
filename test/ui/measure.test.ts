@@ -41,6 +41,31 @@ const measure = (query = ""): Promise<MeasureResponse> =>
 const scorerOf = (m: MeasureResponse, slug: string) =>
   m.scorers.find((s) => s.slug === slug);
 
+/** What the judge of a hand-written trial said. */
+interface HandWrittenJudge {
+  validated: boolean;
+  label?: string;
+  passed?: boolean;
+  notRun?: string;
+  usage?: { costUsd: number };
+}
+
+/** A passing trial of configuration "one" on task "only", as a benchmark report records it. */
+const handWrittenTrial = (trialNo: number, judge: HandWrittenJudge) => ({
+  configuration: "one",
+  task: "only",
+  trial: trialNo,
+  outcome: "pass",
+  ran: true,
+  checks: [],
+  judge,
+  turns: 1,
+  usage: {},
+  repos: [],
+  gateAnswers: [],
+  errors: [],
+});
+
 describe("GET /api/measure: the scorers", () => {
   it("gives one row per scorer of each factory, with its state, its pass rate and its verdicts", async () => {
     const m = await measure();
@@ -64,11 +89,11 @@ describe("GET /api/measure: the scorers", () => {
     expect(quality?.last[0]?.target).toBe("worker implementer");
     expect(quality?.last[0]?.label).toBe("solid");
     expect(quality?.last[0]?.reason).toMatch(/correct/);
-    expect(quality?.last.map((v) => v.taskId).sort()).toEqual(
+    expect(quality?.last.map((v) => v.taskId).toSorted()).toEqual(
       [
         fixture.manifest.tasks["proof"],
         fixture.manifest.tasks["proofSecond"],
-      ].sort(),
+      ].toSorted(),
     );
     // Newest first.
     expect((quality?.last[0]?.at ?? "") >= (quality?.last[1]?.at ?? "")).toBe(
@@ -315,20 +340,6 @@ describe("GET /api/measure: the benchmark runs", () => {
     // A run of its own, written by hand: one trial whose judge gave a label and whose adapter
     // reported nothing, and one whose judge gave no label but whose turn cost money. The verdict
     // count follows the labels; the cost follows the turns that reported one.
-    const trial = (trialNo: number, judge: Record<string, unknown>) => ({
-      configuration: "one",
-      task: "only",
-      trial: trialNo,
-      outcome: "pass",
-      ran: true,
-      checks: [],
-      judge,
-      turns: 1,
-      usage: {},
-      repos: [],
-      gateAnswers: [],
-      errors: [],
-    });
     const report = {
       schemaVersion: 1,
       runId: "b-judgecount",
@@ -347,8 +358,8 @@ describe("GET /api/measure: the benchmark runs", () => {
         { slug: "only", title: "The only task", selected: true, checks: 1 },
       ],
       trials: [
-        trial(1, { validated: false, label: "pass", passed: true }),
-        trial(2, {
+        handWrittenTrial(1, { validated: false, label: "pass", passed: true }),
+        handWrittenTrial(2, {
           validated: false,
           notRun: "the judge gave no valid label",
           usage: { costUsd: 0.0009 },

@@ -445,7 +445,9 @@ describe("GET /api/factory/<id>/live", () => {
     );
     expect(live.now).toBe("2026-03-08T15:00:00.000Z");
     // The queued task never started a stage, so it is nowhere; the others sit where they stopped.
-    expect(live.positions.map((p) => [p.id, p.stage, p.status]).sort()).toEqual(
+    expect(
+      live.positions.map((p) => [p.id, p.stage, p.status]).toSorted(),
+    ).toEqual(
       [
         [fixture.manifest.tasks["running"] as string, "implement", "running"],
         [
@@ -453,7 +455,7 @@ describe("GET /api/factory/<id>/live", () => {
           "implement",
           "waiting_gate",
         ],
-      ].sort(),
+      ].toSorted(),
     );
     expect(live.stages["implement"]?.here).toBe(2);
     expect(live.stages["implement"]?.entries).toBeGreaterThanOrEqual(7);
@@ -469,7 +471,7 @@ describe("GET /api/factory/<id>/live", () => {
     );
     expect(live.visits.length).toBeGreaterThanOrEqual(5);
     const times = live.visits.map((v) => v.at);
-    expect([...times].sort().reverse()).toEqual(times);
+    expect([...times].toSorted().toReversed()).toEqual(times);
     for (const visit of live.visits) {
       expect(visit.taskId).toMatch(/^t-/);
       expect(visit.title).not.toBe("");
@@ -479,7 +481,7 @@ describe("GET /api/factory/<id>/live", () => {
     const kickback = live.visits.filter(
       (v) => v.taskId === fixture.manifest.tasks["kickback"],
     );
-    expect(kickback.map((v) => v.visit).sort()).toEqual([1, 2]);
+    expect(kickback.map((v) => v.visit).toSorted()).toEqual([1, 2]);
   });
 
   it("is empty for a factory that has never run, and never fails", async () => {

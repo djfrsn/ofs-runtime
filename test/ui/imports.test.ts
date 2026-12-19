@@ -33,7 +33,7 @@ function reach(entries: string[], options: { types?: boolean } = {}): string[] {
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };
   for (const entry of entries) visit(entry);
-  return [...seen].map((f) => f.slice(SRC.length + 1)).sort();
+  return [...seen].map((f) => f.slice(SRC.length + 1)).toSorted();
 }
 
 function files(dir: string, ext: RegExp): string[] {

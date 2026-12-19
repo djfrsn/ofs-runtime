@@ -75,7 +75,7 @@ function tasks(ctx: UiContext, url: URL): TasksResponse {
     now: ctx.nowIso(),
     tasks: rows,
     factories: entries.map((e) => ({ id: e.id, name: e.name })),
-    stages: [...stages].sort(),
+    stages: [...stages].toSorted(),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
     definitions: { rework: NUMBER_DEFINITIONS.rework },
   };

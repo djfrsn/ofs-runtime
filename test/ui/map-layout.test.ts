@@ -75,6 +75,9 @@ function small(): MapBlueprintView {
   };
 }
 
+/** The one edge from `step-<n>` to the step after it. */
+const toNextStep = (n: number): MapEdgeView[] => [{ to: `step-${n + 1}` }];
+
 /**
  * Forty leaf stages in five scopes (one of them two deep), with four scope stages on top: a chain
  * of sixteen steps at the root, a self-loop, three loops back to an earlier stage, a loop from the
@@ -85,7 +88,6 @@ function large(): MapBlueprintView {
   const stages: MapStageView[] = [];
   const step = (n: number, to: MapEdgeView[]): void =>
     void stages.push(stage(`step-${n}`, { to }));
-  const next = (n: number): MapEdgeView[] => [{ to: `step-${n + 1}` }];
 
   for (let i = 0; i < 16; i += 1) {
     if (i === 3)
@@ -125,7 +127,7 @@ function large(): MapBlueprintView {
         { to: "step-15", when: "The run is done." },
       ]);
     else if (i === 15) step(i, [{ to: "end" }]);
-    else step(i, next(i));
+    else step(i, toNextStep(i));
   }
   const rootStages = [
     "step-0",

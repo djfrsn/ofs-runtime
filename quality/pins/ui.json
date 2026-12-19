@@ -129,8 +129,7 @@
     },
     "src/ui/server/api/blobs.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(no-unmodified-loop-condition)": 1
+      "anti-slop(no-known-value-widening)": 1
     },
     "src/ui/server/api/factory.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3
@@ -139,8 +138,7 @@
       "anti-slop(no-conditional-empty-object-spread)": 3,
       "anti-slop(no-runtime-typeof)": 13,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-reverse)": 1
+      "eslint(complexity)": 1
     },
     "src/ui/server/api/inbox.ts": {
       "anti-slop(no-runtime-typeof)": 1,
@@ -151,8 +149,7 @@
       "anti-slop(no-runtime-typeof)": 4,
       "anti-slop(no-unknown-returns)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 8,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/ui/server/api/numbers.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
@@ -168,8 +165,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/ui/server/api/tasks.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/ui/server/factory-map.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
@@ -198,13 +194,11 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/ui/server/routes.ts": {
-      "anti-slop(no-unknown-returns)": 1,
-      "unicorn(no-useless-fallback-in-spread)": 1
+      "anti-slop(no-unknown-returns)": 1
     },
     "src/ui/server/server.ts": {
       "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "src/ui/server/slim.ts": {
       "anti-slop(no-known-value-widening)": 2,
@@ -340,51 +334,42 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/denials.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "test/ui/factory.test.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 5,
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-reverse)": 1,
-      "unicorn(no-array-sort)": 4
+      "eslint(max-lines-per-function)": 1
     },
     "test/ui/helpers.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/imports.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/improve.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "eslint(complexity)": 1
     },
     "test/ui/inbox.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/ui/large.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/ui/map-layout.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(max-lines-per-function)": 1
     },
     "test/ui/measure.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 2,
+      "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-lines-per-function)": 1
     },
     "test/ui/numbers.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(max-lines-per-function)": 1
     },
     "test/ui/readonly.test.ts": {
       "anti-slop(no-runtime-typeof)": 1,

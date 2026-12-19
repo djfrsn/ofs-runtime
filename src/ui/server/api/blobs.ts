@@ -33,13 +33,9 @@ function page(
   const windowEnd = Math.min(size, end0 + 3);
   const window = read(windowStart, windowEnd - windowStart);
   let start = 0;
-  while (
-    start < window.length &&
-    start < 3 &&
-    start0 > 0 &&
-    isContinuation(window[start])
-  )
-    start += 1;
+  if (start0 > 0)
+    while (start < window.length && start < 3 && isContinuation(window[start]))
+      start += 1;
   let end = end0 - windowStart;
   if (end0 < size) while (end > start && isContinuation(window[end])) end -= 1;
   const body = window.subarray(start, end);

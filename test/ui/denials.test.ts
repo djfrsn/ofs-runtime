@@ -35,6 +35,12 @@ afterAll(async () => {
   fixture?.cleanup();
 });
 
+/** A `permission.decided` event that refused a read of `title`. */
+const deniedRead = (title: string) => ({
+  type: "permission.decided",
+  payload: { tool: `Read ${title}`, toolKind: "read", decision: "denied" },
+});
+
 describe("permission denials of a tool call", () => {
   it("are grouped by the task’s own workspace folder, however the path is spelled", async () => {
     const entry = ui.home.factories().find((e) => e.name === "storefront");
@@ -51,19 +57,18 @@ describe("permission denials of a tool call", () => {
     // The same shape, in a home that is not this one: only a reader that knows the real root can
     // tell that this is outside the task's workspace.
     const planted = `/planted/factories/f-9/workspaces/${taskId}/secret.txt`;
-    const denied = (title: string) => ({
-      type: "permission.decided",
-      payload: { tool: `Read ${title}`, toolKind: "read", decision: "denied" },
-    });
-
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },
     );
     try {
-      writer.append(taskId, [denied(inside), denied(planted)] as never[], {
-        runId: rootRunId(taskId),
-      });
+      writer.append(
+        taskId,
+        [deniedRead(inside), deniedRead(planted)] as never[],
+        {
+          runId: rootRunId(taskId),
+        },
+      );
     } finally {
       writer.close();
     }

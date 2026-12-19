@@ -91,7 +91,7 @@ describe("GET /api/inbox", () => {
     const inbox = await json<InboxResponse>(port, "/api/inbox");
     expect(inbox.answeredTotal).toBe(9);
     const times = inbox.answered.map((a) => a.answeredAt ?? "");
-    expect([...times].sort((a, b) => b.localeCompare(a))).toEqual(times);
+    expect([...times].toSorted((a, b) => b.localeCompare(a))).toEqual(times);
     const reject = inbox.answered.find((a) => a.id === gates("kickbackReject"));
     expect(reject).toMatchObject({
       taskId: tasks("kickback"),
