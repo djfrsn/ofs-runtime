@@ -45,7 +45,8 @@ The runtime is generic: it holds no workflow of its own. The factory files decid
 - Node.js 24 or later, npm, git.
 - A coding agent you are already signed in to. Claude Code works out of the box: its ACP adapter
   is a dependency of this package. See [Agents](#agents) for Codex and OpenCode.
-- macOS or Linux. Windows is not tested.
+- macOS or Linux; Windows is tested by CI only: the deterministic tests run on `windows-latest`,
+  and no real-model run has been made there.
 
 ## Install
 
@@ -402,8 +403,8 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   once: there is no retry, no interval to wait on and no `finally` step, so anything but a
   successful end fails the task and a person runs `ofs retry`. Its commands run as you, outside
   the agents' permission policy, like checks: read the factory files before you run them.
-  `sh` and `bash` are tested; `pwsh`, `powershell` and `cmd` are built and refused when the shell
-  is missing, but no run of this runtime has happened on Windows.
+  Each of `sh`, `bash`, `pwsh`, `powershell` and `cmd` is tested by running it; on Windows `sh`
+  and `bash` are Git for Windows', never WSL's.
 
 [`docs/decisions.md`](docs/decisions.md) lists every choice that the spec left open.
 

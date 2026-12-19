@@ -175,52 +175,55 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   of the server's data routes (only the sheet's). A renamed factory is refused until it is
   registered again (`src/runtime/runtime.ts`, `build`); whether the old state folder stays behind
   was not checked. Source: code.
-- **F9. Windows does not work yet, and no real-model run was made on Linux.** CI runs the
-  deterministic tests on Linux only. A Windows job runs on a branch
-  ([pull request 5](https://github.com/djfrsn/ofs-runtime/pull/5), a draft, not for merge). Its
-  first run: 84 tests in 40 of 89 files failed. After the fixes of decisions D-win-1 and D-win-2
-  (and others: stores closed before a temp home is removed, one path separator in
-  comparisons, `file:` sources read with `node:url`, the quality scripts starting their tools
-  through node), the last run passes the type check, the format check, the build, the gate's
-  floor, the lint pins, the `ui` package's check and build, and 1238 of 1249 tests (4 skipped)
-  in 118 of 124 files (1 skipped), the same with the runner's 8.3 short TEMP and with TEMP on a
-  long path. `test/runtime/cli-binary.test.ts` timed out once at 20 s on Windows (one run of
-  four). What fails:
-  - 5 tests in 4 files (`test/exec/store.test.ts`, `test/proof/artifact.test.ts`,
-    `test/proof/collect-branches.test.ts`, `test/proof/types.test.ts`): a check or proof command
-    written for `sh` (`$VAR`, `$(...)`, `{ ...; }`) is run by `cmd.exe`
-    (`src/exec/commands.ts`, `spawn` with `shell: true`). The runner has Git's `usr\bin` on the
-    path, so a plain `grep -q 2 value.txt` passes there; an ordinary Windows machine would fail
-    more. Needs a design: which shell runs a factory's commands on Windows (a `shell` setting:
-    `sh` through an explicit Git for Windows `bash.exe`, not `System32\bash.exe`, which is WSL;
-    `pwsh`/`powershell` with `-NoProfile -NonInteractive` and the script as `-EncodedCommand`,
-    and `exit $LASTEXITCODE` so a native command's code is the result; `cmd` as `/d /s /c`), and
-    how variables are named to the command in each (`$OFS_ARTIFACT`, `$env:OFS_ARTIFACT`,
-    `%OFS_ARTIFACT%`). And how a command is stopped there: on timeout `runCommand` kills only
-    the shell (`child.kill` on win32), and its children keep running and keep the output pipes
-    open; `reapGroup` in `src/harness/acp-client.ts` returns at once on win32, so an agent CLI's
-    children outlive the adapter. Windows has no process groups: `taskkill /pid <pid> /t /f`
-    walks the parent-process tree (and misses a child whose parent already exited); a job object
-    with kill-on-close catches every descendant but needs native code or a helper program, since
-    Node has no API for it.
-  - 2 tests in `test/improve/propose.test.ts`: the commands `ofs improve` prints for a person to
-    paste are quoted for a POSIX shell (`shellQuote` in `src/improve/propose.ts`): a path with a
-    backslash gets single quotes, which `cmd.exe` does not strip and PowerShell reads without
-    the `'\''` escape. Needs a design: whose shell the printed commands are for.
-  - The coverage floor (`npm run test:coverage`) was not run on Windows.
-  - Skipped on Windows: the theme test that takes read access away with `chmod`
-    (`test/ui/page.test.ts`), which Windows ignores.
+- **F9. Windows runs the deterministic tests; no real-model run was made on Linux or Windows.**
+  CI runs the deterministic gate on Linux and on `windows-latest` (the `test-windows` job of
+  `.github/workflows/ci.yml`): type check, format check, lint pins, tests, the gate's floor,
+  build, and the `ui` package's check and build. The coverage floor and the browser tests run on
+  Linux only. The first Windows run failed 84 tests in 40 of 89 files. The last one
+  (run 50467631547) passes 1374 tests of 1384 in 132 files of 133; 10 are skipped:
+  - 3 skipped on every machine: the Warp compatibility suite (2, needs a clone) and one rule
+    fixture marked `skip`.
+  - 7 skipped on Windows: `chmod` cannot take read access away (`test/ui/page.test.ts`, the
+    unreadable outputs file in `test/exec/command-stage.test.ts`,
+    `test/exec/command-outputs-file.test.ts`); the 2 tests of the commands `ofs improve` prints
+    (`test/improve/propose.test.ts`, below); and 2 that need a shell this machine lacks, while
+    the runner has all five (`test/exec/command-stage.test.ts`,
+    `test/runtime/command-factory.test.ts`).
 
-  Also open, found on the way: (1) line endings. Git for Windows' system configuration sets
-  `core.autocrlf=true`, and the runtime's own git calls do not pin it, so on such a machine the
-  clean checkout a proof runs in holds CRLF where the commit holds LF: an artifact proof's
-  sha256 then differs from the one computed elsewhere, and `ofs improve`'s worktree differs from
-  the committed factory. The tests pin it in their throwaway home (D-win-2); the runtime needs a
-  choice (pin `core.autocrlf=false` in its checkouts, or digest the committed blob). (2) One
-  form for a path: `realPath` now returns the long form git prints (D-win-1), while
-  `src/exec/home.ts`, `src/harness/permissions.ts`, `src/harness/models.ts` and the `ui` server
-  still use the JavaScript `realpathSync`, which keeps an 8.3 short name; no test fails on it
-  today. Sources: README; status; the job's logs.
+  What was fixed: the decisions D-win-1 and D-win-2; stores closed before a temp home is
+  removed; one path separator in comparisons; `file:` sources read with `node:url`; the quality
+  scripts starting their tools through node and reading CRLF output; command stages started in
+  each named shell (`-EncodedCommand` for PowerShell, verbatim `/d /s /c` for `cmd`, Git for
+  Windows' `sh` and `bash`, never WSL's: [`execution.md`](execution.md)); a timed-out check or
+  command stopped with `taskkill /t /f`; the tests' check and proof commands written as `node -e`
+  so that `cmd.exe` runs them as `sh` does. Each of the five shells runs in
+  `test/exec/command-shells.test.ts` on the runner, a timeout included.
+
+  Open:
+  - (1) Checks, `openIf` and proof commands run through the machine's shell, `cmd.exe` on
+    Windows: a factory whose checks are written for `sh` does not run there. They have no
+    `shell` setting yet.
+  - (2) Stopping a process tree. `taskkill /pid <pid> /t /f` walks the parent-process tree and
+    misses a process whose parent already exited; a job object with kill-on-close would catch
+    every descendant but needs native code or a helper program. `reapGroup` in
+    `src/harness/acp-client.ts` returns at once on win32, so an agent CLI's children outlive the
+    adapter.
+  - (3) The commands `ofs improve` prints for a person to paste are quoted for a POSIX shell
+    (`shellQuote` in `src/improve/propose.ts`): a path with a backslash gets single quotes,
+    which `cmd.exe` does not strip and PowerShell reads without the `'\''` escape. Whose shell
+    they are for is open.
+  - (4) Line endings. Git for Windows' system configuration sets `core.autocrlf=true`, and the
+    runtime's own git calls do not pin it, so on such a machine the clean checkout a proof runs
+    in holds CRLF where the commit holds LF: an artifact proof's sha256 then differs from the
+    one computed elsewhere, and `ofs improve`'s worktree differs from the committed factory. The
+    tests pin it in their throwaway home (D-win-2); the runtime needs a choice (pin
+    `core.autocrlf=false` in its checkouts, or digest the committed blob).
+  - (5) One form for a path: `realPath` returns the long form git prints (D-win-1), while
+    `src/exec/home.ts`, `src/harness/permissions.ts`, `src/harness/models.ts` and the `ui`
+    server still use the JavaScript `realpathSync`, which keeps an 8.3 short name; no test fails
+    on it.
+  - (6) No real-model run, no control room in a browser, and no person has used the runtime on
+    Windows. Sources: README; status; the job's logs.
 - **F10. Shared components:** withdrawn releases and a lock file are not implemented. Sources:
   decision 28; README.
 
@@ -320,8 +323,8 @@ Since `v0.2.1`, `main` holds, untagged:
   (`x-ofs.turn.stallSeconds`).
 - Of patch 0.2.2 below: the cleaned environment of commands the runtime runs (E3, decision O1)
   and the refusal of a check on a stage that holds nested stages (E2); command stages and edges
-  decided by output, run once for real with `examples/command-factory`. The Windows job is not
-  green (F9), so no command stage has run on Windows.
+  decided by output, run once for real with `examples/command-factory`. Each of the five shells
+  runs in the deterministic tests on the Windows job (F9); no real-model run was made there.
 - `ofs verify` (it reports a task whose rows differ from its log; E5 is detected, not yet
   enforced) and the first-use checks of `ofs doctor` (F1 to F3).
 
@@ -429,16 +432,18 @@ items are pulled into the patch; the rest stays in 0.3.
   environment of decision 221, `commands.env.pass` included, and takes no embedder extra on top
   of it (decision 248). E2 (done in this patch's first part): a check, and now a command, on a
   stage with nested stages is rejected at validate.
-- **Left.** F9, the Windows job for the deterministic tests. `pwsh`, `powershell` and `cmd` are
-  covered by tests of how the argument list is built; nothing of this runtime has run on Windows,
-  so a factory that names them is untested where it is meant to be used.
+- **Left.** On Windows a check, `openIf` or proof command runs through `cmd.exe`, and a process
+  whose parent already exited outlives a timeout (F9 (1), (2)). No real-model run on Windows.
 - **Eval.** Done: a check on a stage with nested stages is rejected; a check command does not see a
   variable outside the agreed environment; outputs come from the file and never from standard
   output; each exit-code mapping, an unlisted code, a timeout, bad outputs and a missing `env`
   reference; the crash rule and the retry after it; a conditional edge taken with no agent turn in
-  the log. Not run: the Windows job.
-- **Size.** Large for a patch: a new kind of stage in the executor. The Windows job is of unknown
-  size, because nothing of this runtime has run on Windows yet.
+  the log. On the Windows job (run 50467631547): each of `sh`, `bash`, `pwsh`, `powershell`
+  and `cmd` writes the outputs file in its own syntax, returns a native program's exit code and
+  its own, and is stopped with the program it started at a 1 s timeout (25 tests); 1374 of 1384
+  tests pass there, 10 skipped (F9).
+- **Size.** Large for a patch: a new kind of stage in the executor. The Windows job took 14
+  fix commits and 5 to the job itself.
 - **Depends on.** O1; O2. Not at the same time as the runtime cleanup (see "In flight").
 
 #### 0.2.3: waits, retries and `finally`
