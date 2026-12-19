@@ -405,12 +405,7 @@ describe("numbers of the report: exact values on the fixture home", () => {
       const store = home.store(entry);
       const of = store
         .listTasks()
-        .map((task) =>
-          taskNumbers(
-            task.id,
-            store.events(task.id) as unknown as NumbersEvent[],
-          ),
-        );
+        .map((task) => taskNumbers(task.id, store.events(task.id)));
       byFactory.set(entry.name, of);
       all.push(...of);
     }

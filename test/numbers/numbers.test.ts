@@ -265,7 +265,7 @@ describe("numbers: exact values on the fixture home", () => {
   it("task counts by status", () => {
     const statuses = (name: string) =>
       home
-        .store(home.factories().find((f) => f.name === name) as never)
+        .store(home.factories().find((f) => f.name === name)!)
         .listTasks()
         .map((t) => taskFacts(t.id, eventsOf(name, t.id)).status!);
     expect(countByStatus(statuses("storefront"))).toEqual({

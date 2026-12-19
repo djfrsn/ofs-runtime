@@ -3,6 +3,7 @@
  * record gives it, and the cost-against-pass-rate points of a benchmark run.
  */
 import { describe, expect, it } from "vitest";
+import type { Json } from "../../src/model/types.js";
 import {
   COST_NOT_REPORTED,
   costAgainstPassRate,
@@ -19,15 +20,16 @@ import {
   type ScorerTally,
 } from "../../src/numbers/index.js";
 
+/** A payload as a test writes it: a field set to undefined is a field the log leaves out. */
+type Fields = { [key: string]: Json | undefined };
+
 const recorded = (
   at: string,
-  payload: Record<string, unknown>,
+  payload: Fields,
   taskId = "t-aaaa11",
 ): NumbersEvent => ({ type: "score.recorded", time: at, taskId, payload });
 
-const verdict = (
-  overrides: Record<string, unknown> = {},
-): Record<string, unknown> => ({
+const verdict = (overrides: Fields = {}) => ({
   scorer: "Docs quality",
   slug: "docs-quality",
   target: { kind: "worker", name: "implementer" },

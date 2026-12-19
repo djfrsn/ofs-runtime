@@ -17,8 +17,11 @@ import {
   promptSignals,
   signalText,
 } from "../../src/improve/prompt.js";
+import type { SignalOptions } from "../../src/improve/signals.js";
 import { commandClass as sharedCommandClass } from "../../src/model/commands.js";
+import type { JsonObject } from "../../src/model/types.js";
 import { taskNumbers } from "../../src/numbers/index.js";
+import { fieldsOf } from "../../src/numbers/payload.js";
 import { ev } from "./helpers.js";
 
 const OPTS = { improveScorers: new Set<string>() };
@@ -103,7 +106,7 @@ describe("tool denials: keyed by the tool and where the target is", () => {
     // The whole title stays in the signal, under `target`, for the session.
     expect(read.signals.map((s) => s.target)).toEqual(
       [log[0]?.payload, log[1]?.payload, log[2]?.payload].map(
-        (p) => (p as { tool: string }).tool,
+        (p) => fieldsOf(p)["tool"],
       ),
     );
   });
@@ -227,9 +230,11 @@ describe("command denials: the class of a command, and roll-ups", () => {
     // Both sides are told where the workspace is, or neither is: what they must never do is
     // disagree, which is what happened while only the report knew the roots.
     const of = (
-      payload: Record<string, unknown>,
+      payload: JsonObject,
       workspaceOf?: (task: string) => readonly string[],
     ) => {
+      const options: SignalOptions = { ...OPTS };
+      if (workspaceOf) options.workspaceOf = workspaceOf;
       const signal = extractSignals(
         [
           ev(
@@ -239,7 +244,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
             at,
           ),
         ],
-        { ...OPTS, ...(workspaceOf ? { workspaceOf } : {}) },
+        options,
       )[0];
       const numbers = taskNumbers(
         taskId,
@@ -255,7 +260,7 @@ describe("command denials: the class of a command, and roll-ups", () => {
       );
       return [signal?.detail, Object.keys(numbers.denials)[0]];
     };
-    const payloads = [
+    const payloads: JsonObject[] = [
       { tool: "Terminal", toolKind: "execute", command: "env VAR=1 npm test" },
       {
         tool: "Terminal",
@@ -283,12 +288,10 @@ describe("command denials: the class of a command, and roll-ups", () => {
       }
     }
     // And the roots are what decide: the planted path is outside the workspace once they are known.
-    expect(of(payloads[5] as Record<string, unknown>, rooted)[1]).toBe(
+    expect(of(payloads[5]!, rooted)[1]).toBe(
       "tool Read, outside the workspace",
     );
-    expect(of(payloads[5] as Record<string, unknown>)[1]).toBe(
-      "tool Read, inside the workspace",
-    );
+    expect(of(payloads[5]!)[1]).toBe("tool Read, inside the workspace");
   });
 
   // The real report: 15 denials over 4 tasks in implement, no single command at the threshold.

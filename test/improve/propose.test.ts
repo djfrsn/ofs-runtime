@@ -170,7 +170,9 @@ async function setup(
     expect(run.code, run.err).toBe(0);
     tasks.push(taskIdFrom(run.out));
   }
-  return { home, factory, tasks, ...(repo !== undefined ? { repo } : {}) };
+  const s: Setup = { home, factory, tasks };
+  if (repo !== undefined) s.repo = repo;
+  return s;
 }
 
 async function report(
@@ -185,17 +187,20 @@ async function report(
   return JSON.parse(r.out) as FactoryImproveReport;
 }
 
-async function improve(
-  s: Setup,
-  rules: FakeRule[],
-  extra: string[] = [],
-): Promise<{
+/** One `ofs improve --json` run: its exit code, output, the session's turns and the record. */
+interface ImproveRun {
   code: number;
   record?: ProposalRecord;
   out: string;
   err: string;
   calls: TurnRequest[];
-}> {
+}
+
+async function improve(
+  s: Setup,
+  rules: FakeRule[],
+  extra: string[] = [],
+): Promise<ImproveRun> {
   const drivers = fakeDrivers([...rules, ...WORK]);
   const r = await cli(["improve", "--json", "--factory", NAME, ...extra], {
     home: s.home,
@@ -205,13 +210,14 @@ async function improve(
     r.out.trim() !== ""
       ? (JSON.parse(r.out) as { proposal: ProposalRecord | null })
       : { proposal: null };
-  return {
+  const run: ImproveRun = {
     code: r.code,
     out: r.out,
     err: r.err,
     calls: drivers.calls().filter((c) => c.meta.stage === "improve"),
-    ...(parsed.proposal ? { record: parsed.proposal } : {}),
   };
+  if (parsed.proposal) run.record = parsed.proposal;
+  return run;
 }
 
 async function list(s: Setup): Promise<ProposalView[]> {
@@ -383,7 +389,7 @@ describe("ofs improve: a proposal", () => {
     expect(
       readFileSync(join(s.factory, "workers/implementer/worker.md"), "utf8"),
     ).not.toContain("Before you finish");
-    execFileSync("git", ["apply", "--check", record.patch?.file as string], {
+    execFileSync("git", ["apply", "--check", record.patch!.file], {
       cwd: s.factory,
     });
     expect(record.bench.commands[1]).toBe(`ofs register ${record.patch?.copy}`);
@@ -882,7 +888,7 @@ describe("ofs improve: log text stays local", () => {
     expect(all.calls[0]?.prompt).toContain(`cancelled ${MARKER}`);
     // ... and nowhere in the branches' commits: message, author, tree, diff.
     const repo = s.repo!;
-    for (const rec of [record, all.record as ProposalRecord]) {
+    for (const rec of [record, all.record!]) {
       const g = rec.git!;
       const shown = git(
         repo,
