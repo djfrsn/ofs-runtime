@@ -147,7 +147,9 @@ export function Gates(props: { readonly stage: MapStageView }) {
           >
             <div className="flex flex-wrap items-center gap-xs">
               <span className="font-mono font-semibold">{g.name}</span>
-              <Badge>{gateOpening(g)}</Badge>
+              <span data-slot="map-gate-opens" className="text-sm text-ink-2">
+                {gateOpening(g)}
+              </span>
             </div>
             {g.when === undefined ? null : (
               <p className="m-0 mt-3xs text-sm text-muted">{g.when}</p>

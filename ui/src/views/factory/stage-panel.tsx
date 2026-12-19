@@ -125,7 +125,7 @@ export function StagePanel(props: {
       <div className="flex flex-wrap items-center gap-xs">
         <h2
           id="map-stage-title"
-          data-slot="section-title"
+          data-slot="map-stage-title"
           className="m-0 font-mono text-md break-all"
         >
           {stageTitle(stage)}
