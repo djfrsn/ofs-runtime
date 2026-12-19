@@ -168,12 +168,6 @@
     "test/exec/paths.test.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
-    "test/exec/store.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
-    "test/exec/turn-started.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "test/harness/adapters-env.test.ts": {
       "unicorn(no-array-sort)": 3
     },
@@ -188,9 +182,6 @@
     },
     "test/harness/helpers.ts": {
       "anti-slop(no-known-value-widening)": 1
-    },
-    "test/hermetic-env.test.ts": {
-      "eslint(max-lines-per-function)": 1
     },
     "test/improve/helpers.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1

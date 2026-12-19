@@ -3,8 +3,13 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { EVENT_SCHEMA_VERSION } from "../../src/exec/events.js";
-import { Executor } from "../../src/exec/executor.js";
-import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
+import { Executor, type ExecutorOptions } from "../../src/exec/executor.js";
+import {
+  FakeAgent,
+  type FakeScript,
+  reply,
+  scriptTable,
+} from "../../src/exec/fake-agent.js";
 import {
   factoryId,
   factoryPaths,
@@ -23,10 +28,76 @@ import {
   SCHEMA_VERSION,
   Store,
 } from "../../src/exec/store.js";
+import type { EffectiveFactory } from "../../src/model/types.js";
 import { makeFactory, useTempHome } from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
 
 const ctx = useTempHome();
+
+/** An executor driven by the sample script, with `env` for the commands it runs when given. */
+function sampleExecutor(
+  factory: EffectiveFactory,
+  store: Store,
+  env?: NodeJS.ProcessEnv,
+): Executor {
+  const options: ExecutorOptions = {
+    factory,
+    store,
+    driver: new FakeAgent(sampleScript()),
+  };
+  if (env) options.env = env;
+  return new Executor(options);
+}
+
+/** The JSON text of every event, read from the state database file itself. */
+function eventBodies(stateDb: string): string[] {
+  const db = new DatabaseSync(stateDb);
+  const bodies = db
+    .prepare("SELECT body FROM events")
+    .all()
+    .map((r) => String(r["body"]));
+  db.close();
+  return bodies;
+}
+
+/** One stage whose check prints 2000 lines and fails until the stage wrote `ok.txt`. */
+function noisyFactory(): EffectiveFactory {
+  return makeFactory({
+    name: "noisy",
+    root: join(ctx.home, "checkouts", "noisy"),
+    workers: { foreman: { role: "foreman" } },
+    blueprint: {
+      worker: "foreman",
+      start: "work",
+      stages: {
+        work: {
+          worker: "foreman",
+          to: "end",
+          x: {
+            checks: [
+              {
+                name: "loud",
+                run: "test -f ok.txt || { yes NOISE | head -n 2000; exit 1; }",
+              },
+            ],
+          },
+        },
+      },
+    },
+  });
+}
+
+/** A stage agent that writes `ok.txt` on its second attempt only. */
+function fixedOnSecondAttempt(): FakeScript {
+  return scriptTable([
+    { kind: "stage", attempt: 1, reply: reply.done({}) },
+    {
+      kind: "stage",
+      attempt: 2,
+      reply: reply.done({}, { files: { "ok.txt": "ok\n" } }),
+    },
+  ]);
+}
 
 describe("home and ids", () => {
   it("derives the factory id from the name and the absolute root", () => {
@@ -71,11 +142,7 @@ describe("state store", () => {
   it("gives short, typeable task and gate ids", async () => {
     const factory = sampleFactory(ctx.home);
     const store = Store.open(factory);
-    const executor = new Executor({
-      factory,
-      store,
-      driver: new FakeAgent(sampleScript()),
-    });
+    const executor = sampleExecutor(factory, store);
     const task = executor.createTask("Add a --quiet flag.");
     expect(task.id).toMatch(TASK_ID_PATTERN);
     expect(task.id).toMatch(/^t-[a-hjkmnp-z2-9]{6}$/);
@@ -90,11 +157,7 @@ describe("event log", () => {
   it("rejects UPDATE and DELETE on the event table", async () => {
     const factory = sampleFactory(ctx.home);
     const store = Store.open(factory);
-    const executor = new Executor({
-      factory,
-      store,
-      driver: new FakeAgent(sampleScript()),
-    });
+    const executor = sampleExecutor(factory, store);
     executor.createTask("Add a --quiet flag.");
     const file = store.paths.stateDb;
     store.close();
@@ -114,11 +177,7 @@ describe("event log", () => {
     const store = Store.open(factory, {
       now: () => Date.UTC(2026, 0, 2, 3, 4, 5),
     });
-    const executor = new Executor({
-      factory,
-      store,
-      driver: new FakeAgent(sampleScript()),
-    });
+    const executor = sampleExecutor(factory, store);
     const task = executor.createTask("Add a --quiet flag.");
     await executor.run(task.id);
     const events = readTaskLog(store, task.id);
@@ -208,50 +267,14 @@ describe("event log", () => {
   });
 
   it("keeps long check output out of event bodies, reachable by digest", async () => {
-    const factory = makeFactory({
-      name: "noisy",
-      root: join(ctx.home, "checkouts", "noisy"),
-      workers: { foreman: { role: "foreman" } },
-      blueprint: {
-        worker: "foreman",
-        start: "work",
-        stages: {
-          work: {
-            worker: "foreman",
-            to: "end",
-            x: {
-              checks: [
-                {
-                  name: "loud",
-                  run: "test -f ok.txt || { yes NOISE | head -n 2000; exit 1; }",
-                },
-              ],
-            },
-          },
-        },
-      },
-    });
+    const factory = noisyFactory();
     const store = Store.open(factory);
-    const agent = new FakeAgent(
-      scriptTable([
-        { kind: "stage", attempt: 1, reply: reply.done({}) },
-        {
-          kind: "stage",
-          attempt: 2,
-          reply: reply.done({}, { files: { "ok.txt": "ok\n" } }),
-        },
-      ]),
-    );
+    const agent = new FakeAgent(fixedOnSecondAttempt());
     const executor = new Executor({ factory, store, driver: agent });
     const task = executor.createTask("Be loud.");
     expect((await executor.run(task.id)).status).toBe("completed");
     const output = "NOISE\n".repeat(2000);
-    const db = new DatabaseSync(store.paths.stateDb);
-    const bodies = db
-      .prepare("SELECT body FROM events")
-      .all()
-      .map((r) => String(r["body"]));
-    db.close();
+    const bodies = eventBodies(store.paths.stateDb);
     const needle = JSON.stringify("NOISE\n".repeat(100)).slice(1, -1); // as it would appear in a JSON body
     expect(bodies.some((b) => b.includes(needle))).toBe(false);
     expect(Math.max(...bodies.map((b) => b.length))).toBeLessThan(8000);
@@ -268,11 +291,8 @@ describe("event log", () => {
     const factory = sampleFactory(ctx.home);
     const store = Store.open(factory);
     const secret = "value-that-must-stay-out-of-the-log";
-    const executor = new Executor({
-      factory,
-      store,
-      driver: new FakeAgent(sampleScript()),
-      env: { OFS_TEST_SECRET: secret },
+    const executor = sampleExecutor(factory, store, {
+      OFS_TEST_SECRET: secret,
     });
     const task = executor.createTask("Add a --quiet flag.");
     await executor.run(task.id);
