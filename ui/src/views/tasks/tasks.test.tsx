@@ -352,6 +352,28 @@ test("the board has a column per stage in order, the unstarted last, and links p
   expect(screen.getByRole("table", { name: "Tasks" })).toBeTruthy();
 });
 
+test("ids, stages and factory names from the data keep their case in every theme", async () => {
+  show("#/tasks?view=board");
+  const board = await screen.findByRole("list", { name: "Tasks by stage" });
+  const verbatim = (text: string) =>
+    within(board)
+      .getAllByText(text)
+      .every((element) => element.getAttribute("data-verbatim") === "true");
+  expect(verbatim("plan")).toBe(true);
+  expect(verbatim("t-3")).toBe(true);
+  expect(verbatim("docs-site")).toBe(true);
+  expect(
+    within(board).getByText("not started").hasAttribute("data-verbatim"),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("radio", { name: "List" }));
+  const table = screen.getByRole("table", { name: "Tasks" });
+  for (const text of ["t-3", "plan", "docs-site"]) {
+    expect(within(table).getByText(text).getAttribute("data-verbatim")).toBe(
+      "true",
+    );
+  }
+});
+
 test("a long list draws a page of rows and the next page as its end comes into view", async () => {
   const callbacks: Array<
     (entries: Array<{ isIntersecting: boolean }>) => void
