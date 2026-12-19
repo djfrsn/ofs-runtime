@@ -36,6 +36,7 @@ blueprint:
           base: main      # optional; default: the default branch the remote reports
           draft: false    # optional; default false
           review: false   # optional; default false: close with the factory's own review
+          as: team-bot    # optional; default: this machine's own gh sign-in
       to: end
 ```
 
@@ -105,8 +106,97 @@ factory that declares none still takes a task's ticket — it is then shown as t
 
   The runtime never reads, prints or logs a token, and never writes a remote URL anywhere: a URL
   can carry a credential, so the log names a remote by its repository (`owner/name`), the remote's
-  name in the checkout and its host.
+  name in the checkout and its host. A stage that names an **identity** is the one exception to
+  "the same environment": its `git` runs without the variables that identity could speak through
+  ([below](#the-identity-a-delivery-acts-as)).
+- **An identity**, only for a factory whose delivering stage names one (`x-ofs.deliver.as`):
+  `identities` in the machine config says where that name's token comes from
+  ([below](#the-identity-a-delivery-acts-as)). A factory that names none needs nothing of it.
 - **A checkout of the repository** (`ofs checkout <owner>/<name> <dir>`), as every task needs.
+
+## The identity a delivery acts as
+
+A delivering stage can name the identity its `gh` commands act as:
+
+```yaml
+x-ofs:
+  deliver:
+    as: team-bot
+```
+
+A factory used by a team acts as a tool of the team, not as one person, and GitHub refuses
+"request changes" and "approve" from the account that opened the pull request, so a factory that
+reviews its own pull requests needs a second identity for that.
+
+**The factory holds the name only.** `ofs validate` accepts any well-formed name (letters, digits,
+`-` and `_`) wherever the factory is validated, so the same files are valid here and in CI. Where
+that name's token comes from is this machine's statement, in `identities` of
+`$OFS_HOME/config.yaml` ([`config.md`](config.md#fields)): the machine's own `gh` sign-in
+(`source: gh`), a variable of the runtime's own environment (`source: env`), a program that prints
+a token (`source: command`) or a GitHub App (`source: app`). The reserved name `default` always
+means the machine's own `gh` sign-in, and a stage that names no identity acts as it: `gh` uses its
+own sign-in exactly as it always has.
+
+**Which commands run as it.** Every `gh` command of that delivery: `pr list`, `pr create`,
+`pr edit`, `pr view` (of a parent's pull request), `extension list` and `stack link`. The token
+is `GH_TOKEN` in the environment of each of those processes, with `GH_HOST` beside it when the
+host is not `github.com`, and nothing else of the cleaned environment changes
+([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)).
+
+**`git push` is not changed by it, and cannot be.** The push keeps this machine's own git
+credentials, whatever identity the stage names. The push is git's, and whose credentials git uses
+is a separate question from which account opens a pull request: a token good for the API is not
+the credential helper of a checkout, and nothing in the delivery needs them to be the same. An
+identity for the push is its own decision and is not part of this patch (decision 325).
+
+So the `git` of a delivery that names an identity runs **without every variable that identity
+could speak through** (decision 330): `GH_TOKEN` and `GH_HOST`, which the runtime sets for
+that step's `gh`, and the variable an `env` source reads its token from, whatever the machine
+named it — even when `commands.env.pass` passes that name to the commands the runtime runs. All
+of them are known from the name alone, so the one `git` of the delivery runs without them from its
+first read of the remote on. Nothing else of the cleaned environment changes: `HOME`, a credential
+helper and an SSH agent reach git exactly as they do for a delivery that names no identity. A
+machine whose only git credential *is* `GH_TOKEN` (a `gh auth git-credential` helper with no
+stored sign-in) has to give git one of its own — `gh auth login`, so the sign-in is under `HOME`,
+or an SSH remote — for a factory that delivers under an identity.
+
+**Nothing else is given the token.** Not an agent, not a check, not a gate's `openIf`, not a proof
+command, not a command stage, not a `finally` step, not `git`, and not a `gh` call of a delivery
+that names no identity. The token lives in the runtime's memory only — per identity, repository
+and permissions, until shortly before the expiry the forge gave — and is never written to disk, to
+the state store, to an event or to a log. Every text of a `gh` run made with it goes through the
+runtime's credential scrub with that token and the App's JSON Web Token added to it, so neither
+can reach an event, a log line or the message of a failed attempt.
+
+One thing the runtime does **not** take back: a variable an `env` source names is a variable of
+this machine's own environment, and `commands.env.pass` is this machine's own separate statement
+about which of its variables every command the runtime runs may see. A machine that lists that
+name there has said that its checks may see it, and the runtime honours both statements as they
+are written — it adds no token of its own to any command, and it takes none of the machine's
+variables away from them. Where the two statements meet, `git` is the exception above, because
+there the runtime would otherwise be pushing under something it was told not to act as.
+
+**A GitHub App.** The runtime reads the App's key file only to sign a JSON Web Token (RS256, with
+`node:crypto`, issued a minute in the past and good for ten minutes), asks the forge for an
+installation access token
+(`POST /app/installations/{installationId}/access_tokens`) limited to the **one** repository the
+delivery acts on and to the permissions a delivery needs — `pull_requests: write` and
+`contents: read` — and uses that token. The address is the API of the delivery's own host:
+`github.com` is `https://api.github.com`, another host is `https://<host>/api/v3`. The key file
+must be absolute, must exist and must be outside every factory folder, task workspace and mapped
+checkout of this machine ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)).
+
+**An identity this machine does not declare** is an on-machine error, the way an unmapped role is
+([`review.md`](review.md)): `ofs validate` on this machine reports it as `identity/unmapped`,
+`ofs doctor` reports it for each registered factory that uses it, and a delivery that meets it
+**fails the stage's attempt before anything is pushed** (`unknown-identity`), with a message that
+names the identity and the file to declare it in. A declared identity whose source does not answer
+fails the attempt the same way (`identity-failed`), also before the push. The factory itself still
+runs: the identity is needed by the delivery and by nothing else (decision 326).
+
+`ofs doctor` names each identity a registered factory uses, the kind of source this machine
+declares for it and whether that source answers, and prints no token
+([`cli.md`](cli.md#ofs-doctor---no-sessions---offline---json)).
 
 ## The push
 
@@ -286,10 +376,13 @@ names the cause and what to do. `deliver.failed` carries the cause as one word:
 | `push-failed`, `gh-failed` | Anything else `git` or `gh` reported |
 | `bad-outputs` | The stage's outputs do not hold the parts of the description |
 | `bad-key-functions` | A key function the stage named is not in the delivered commit; the message names each one |
+| `unknown-identity` | The stage names an identity (`x-ofs.deliver.as`) this machine does not declare; the message names it and the file to declare it in |
+| `identity-failed` | The identity is declared and its source gave no token: the variable is not set, the program failed, the key file cannot be read or does not parse, or the forge refused the installation token |
 
 The push happens before `gh`, so a delivery that fails at the pull request has already put the
 work on the remote: nothing is lost. Everything that can still reject the attempt happens before
-the push, the whole description included: a `bad-key-functions` attempt never reaches the remote.
+the push, the whole description included: a `bad-key-functions` attempt never reaches the remote,
+and neither does one that could not act as the identity the stage names.
 
 The stack is made **after** the pull request, so a failure there is its own event,
 `deliver.stack_failed`, and not `deliver.failed`: the log keeps the `deliver.pull_request` of the

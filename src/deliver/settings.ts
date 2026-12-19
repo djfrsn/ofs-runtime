@@ -4,6 +4,7 @@
  * Read defensively; the loader validates the shape against `schemas/x-ofs.schema.json` first.
  */
 import { z } from "zod";
+import { IDENTITY_NAME } from "../identity/config.js";
 import type { Json, JsonObject } from "../model/types.js";
 
 /** Longest title the delivering stage may return (docs/delivery.md). */
@@ -64,12 +65,20 @@ export interface DeliverSpec {
   draft: boolean;
   /** Close the description with the outcome of the factory's own review. Off by default. */
   review: boolean;
+  /**
+   * The identity the `gh` commands of this delivery act as (`x-ofs.deliver.as`, docs/delivery.md).
+   * The factory holds the name only; this machine says where that name's token comes from
+   * (`identities` in `$OFS_HOME/config.yaml`). Absent means the reserved name `default`: `gh`
+   * uses its own sign-in, as it always has. `git push` is never changed by it.
+   */
+  as?: string;
 }
 
 const DeliverValue = z.strictObject({
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
   review: z.boolean().optional(),
+  as: z.string().regex(IDENTITY_NAME).optional(),
 });
 
 /** The delivery settings of an `x-ofs.deliver` value, or undefined when the stage delivers nothing. */
@@ -83,7 +92,7 @@ export function deliverSettings(
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false) and review (true or false)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false), review (true or false) and as (the name of an identity: letters, digits, - and _)`,
     );
   }
   const spec: DeliverSpec = {
@@ -91,6 +100,7 @@ export function deliverSettings(
     review: parsed.data.review ?? false,
   };
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
+  if (parsed.data.as !== undefined) spec.as = parsed.data.as;
   return spec;
 }
 

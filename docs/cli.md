@@ -97,7 +97,7 @@ Registered factories with their path, running and queued tasks, tasks waiting at
 waiting to run a command again ([`execution.md`](execution.md#running-a-command-again-later)),
 and open gates.
 
-### `ofs doctor [--no-sessions] [--json]`
+### `ofs doctor [--no-sessions] [--offline] [--json]`
 
 Its first line is the folder this machine's state is in and how that was chosen: the `OFS_HOME`
 variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it checks the Node
@@ -112,6 +112,31 @@ itself uses), with the `gh auth login` command when it is not
 started with `ofs run --onto` gets a line `<factory> stacks` as well: whether the `gh stack`
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
+
+For each **identity** a factory's delivering stages name (`x-ofs.deliver.as`,
+[`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) there is a line
+`<factory> identity <name>`: the kind of source this machine declares for it and `ok`, or the
+reason it does not answer — the variable of an `env` source is not set, the program of a
+`command` source failed, the key file of an `app` source cannot be read or does not parse, the
+forge refused the installation token, or this machine declares no identity of that name at all,
+with the file to declare it in. Never a token, never anything of a key file, and never the
+output of a program that prints one. The `app` check makes **one** request to the forge (the
+installation token of the factory's repository).
+
+**`--offline`** is the run that reaches nothing outside this machine. It leaves out every check
+that would, and says so in that check's own line instead of answering it:
+
+| Left out with `--offline` | Why |
+| --- | --- |
+| `<factory> delivery` (`gh auth status`) | it asks the host whether the sign-in is good, and `gh` also looks for a new release of itself on a run that is not told otherwise |
+| `<factory> stacks` (`gh extension list`) | the same `gh` run, for the same reason |
+| the installation token of an `app` identity | one request to the forge; the key file is still checked — that it is in an allowed place, can be read and parses as a private key |
+| the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
+| the `sign-in <adapter>` checks | each opens a session with the agent |
+
+What is left still answers the question that fails most often and needs nothing outside this
+machine: whether this machine declares each identity a factory names at all.
+
 A factory's own diagnostics are printed under it, one line each: the warnings of a factory that
 is fine, and the errors **and** warnings of one that cannot run here. Among them `roles/partial`,
 which names the workers that run on the factory's own adapter and model instead of a role
@@ -125,6 +150,8 @@ factory's workers or this machine's role mapping would use. Each opens one sessi
 Each adapter has the setup request timeout of the harness (120 s) and one adapter's failure
 does not stop the others; an adapter whose program was not found is left out, because the check
 above it already says so. `--no-sessions` skips the whole check, for a machine with no network.
+`--offline` skips it too, and with it every other check that leaves this machine (the table
+above).
 
 Under a heading of its own it then prints, by name and never by value, the variables a command
 the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
@@ -147,7 +174,7 @@ all checks passed
 
 With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, error?, used }],
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
-`--no-sessions`.
+`--no-sessions` and with `--offline`.
 
 ### `ofs models <adapter> [--json]`
 

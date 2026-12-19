@@ -7,11 +7,16 @@ import {
   deliveryHost,
   usesStacks,
 } from "../../deliver/doctor.js";
+import { DELIVER_PERMISSIONS } from "../../deliver/identity.js";
 import {
   locateAdapter,
   resolveAdapters,
   type AdapterConfig,
 } from "../../harness/adapters.js";
+import { checkIdentities } from "../../identity/doctor.js";
+import { machineIdentities } from "../../identity/machine.js";
+import type { IdentityScope } from "../../identity/tokens.js";
+import { identitiesUsed } from "../../identity/uses.js";
 import { describeError } from "../../harness/errors.js";
 import { listAdapterModels } from "../../harness/models.js";
 import { roleAdapters } from "../../review/roles.js";
@@ -125,6 +130,9 @@ async function checkRepositories(
   }
 }
 
+/** What `--offline` says instead of a check it did not run. */
+const NOT_OFFLINE = "not checked (--offline): it asks the host";
+
 /**
  * A factory that declares a delivery (`x-ofs.deliver`) needs `gh`, signed in for the host of the
  * remote a delivery would push to. That remote is chosen by the same rule the delivery uses
@@ -132,14 +140,18 @@ async function checkRepositories(
  * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. A
  * factory whose log holds a task started on top of another one needs the `gh stack` extension
  * too. No credential is read or printed (docs/delivery.md).
+ *
+ * `--offline` starts no `gh` at all: `gh auth status` asks the host whether the sign-in is good,
+ * and `gh` checks for a new release of itself on any run that is not told otherwise
+ * (decision 328).
  */
 async function checkDelivery(
   runtime: Runtime,
   config: MachineConfig,
-  name: string,
-  prepared: PreparedFactory,
+  at: { name: string; prepared: PreparedFactory; offline: boolean },
   add: AddCheck,
 ): Promise<void> {
+  const { name, prepared, offline } = at;
   if (!declaresDelivery(prepared.effective)) return;
   const env = buildCommandEnv({
     parent: runtime.env,
@@ -153,13 +165,62 @@ async function checkDelivery(
     if (checkout === undefined) continue;
     host = (await deliveryHost(checkout)) ?? host;
   }
-  const result = await checkGhSignIn(env, host, runtime.cwd);
-  add(result.status, `${name} delivery`, result.detail);
+  if (offline) add("ok", `${name} delivery`, `${NOT_OFFLINE}: gh auth status`);
+  else {
+    const result = await checkGhSignIn(env, host, runtime.cwd);
+    add(result.status, `${name} delivery`, result.detail);
+  }
+  await checkFactoryIdentities(
+    runtime,
+    config,
+    { name, prepared, host, offline },
+    add,
+  );
   // The extension is needed only where stacks are: a factory that has never started a task on
   // top of another one needs nothing of it, and nothing of it is run (docs/delivery.md).
   if (!usesStacks(prepared.store)) return;
+  if (offline) {
+    add("ok", `${name} stacks`, `${NOT_OFFLINE}: gh extension list`);
+    return;
+  }
   const stack = await checkGhStack(env, runtime.cwd);
   add(stack.status, `${name} stacks`, stack.detail);
+}
+
+/**
+ * The identities a factory's delivering stages name (`x-ofs.deliver.as`): whether this machine
+ * declares each one and whether its source answers. The name, the kind of source and `ok` or the
+ * reason — never a token and never anything of a key file (docs/delivery.md).
+ */
+async function checkFactoryIdentities(
+  runtime: Runtime,
+  config: MachineConfig,
+  at: {
+    name: string;
+    prepared: PreparedFactory;
+    host: string | undefined;
+    offline: boolean;
+  },
+  add: AddCheck,
+): Promise<void> {
+  const used = identitiesUsed(at.prepared.effective);
+  if (used.length === 0) return;
+  const repository = at.prepared.effective.repositories.find(
+    (r) => !r.deferred,
+  )?.name;
+  let scope: IdentityScope | undefined;
+  if (repository !== undefined) {
+    scope = { repository, permissions: DELIVER_PERMISSIONS };
+    if (at.host !== undefined) scope.host = at.host;
+  }
+  const checks = await checkIdentities({
+    identities: machineIdentities(config, runtime.env, runtime.forge),
+    used,
+    scope,
+    offline: at.offline,
+  });
+  for (const check of checks)
+    add(check.status, `${at.name} identity ${check.name}`, check.detail);
 }
 
 /** One registered factory: its folder, whether it is valid, and its repositories. Notes the harness types its workers use. */
@@ -167,7 +228,7 @@ async function checkFactory(
   runtime: Runtime,
   config: MachineConfig,
   entry: FactoryEntry,
-  used: Set<string>,
+  state: { used: Set<string>; offline: boolean },
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
@@ -178,7 +239,7 @@ async function checkFactory(
   try {
     const prepared = await runtime.prepare(entry);
     for (const w of Object.values(prepared.effective.workers))
-      used.add(w.harness.type);
+      state.used.add(w.harness.type);
     // Warnings are printed in full: one of them says which workers run on the factory's
     // own adapter and model instead of a role mapping (`roles/partial`, docs/review.md).
     const count = prepared.warnings.length;
@@ -191,7 +252,12 @@ async function checkFactory(
       ].join("\n"),
     );
     await checkRepositories(config, name, prepared, add);
-    await checkDelivery(runtime, config, name, prepared, add);
+    await checkDelivery(
+      runtime,
+      config,
+      { name, prepared, offline: state.offline },
+      add,
+    );
     await runtime.release(entry);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -337,51 +403,70 @@ export const doctorCommand: CliCommand = {
         "--no-sessions",
         "skip the sign-in check, which opens one session per adapter (for a machine with no network)",
       )
+      .option(
+        "--offline",
+        "make no request at all: skip the sign-in check and the one request the App check of an identity makes",
+      )
       .option("--json", "print as JSON")
-      .action((opts: { json?: boolean; sessions: boolean }) =>
-        withRuntime(context, async (runtime) => {
-          const checks: DoctorCheck[] = [];
-          const add: AddCheck = (status, check, detail) =>
-            void checks.push({ status, check, detail });
+      .action(
+        (opts: { json?: boolean; sessions: boolean; offline?: boolean }) =>
+          withRuntime(context, async (runtime) => {
+            const checks: DoctorCheck[] = [];
+            const add: AddCheck = (status, check, detail) =>
+              void checks.push({ status, check, detail });
 
-          const home = checkHome(runtime, add);
-          checkNode(add);
-          await checkGit(runtime, add);
-          const config = runtime.config();
-          add(
-            "ok",
-            "config",
-            `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}`,
-          );
-          const used = new Set<string>();
-          for (const entry of config.factories)
-            await checkFactory(runtime, config, entry, used, add);
-          checkAdapters(runtime, config, used, add);
-          const sessions = opts.sessions
-            ? await checkSessions(runtime, config, used, add)
-            : [];
-          if (!opts.sessions)
-            add("ok", "sign-in", "not checked (--no-sessions)");
-          const commandEnv = commandEnvNames({
-            parent: runtime.env,
-            pass: config.commands.env.pass,
-          });
-
-          const failed = checks.some((c) => c.status === "fail");
-          if (opts.json)
-            json(context.io, {
-              ok: !failed,
-              home,
-              sessions,
-              checks,
-              commandEnv,
+            const home = checkHome(runtime, add);
+            checkNode(add);
+            await checkGit(runtime, add);
+            const config = runtime.config();
+            add(
+              "ok",
+              "config",
+              `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}`,
+            );
+            const used = new Set<string>();
+            const offline = opts.offline === true;
+            for (const entry of config.factories)
+              await checkFactory(
+                runtime,
+                config,
+                entry,
+                // `--offline` makes no request at all, so the App check of an identity leaves out
+                // the one request to the forge it would otherwise make (docs/cli.md).
+                { used, offline },
+                add,
+              );
+            checkAdapters(runtime, config, used, add);
+            const openSessions = opts.sessions && !offline;
+            const sessions = openSessions
+              ? await checkSessions(runtime, config, used, add)
+              : [];
+            if (!openSessions)
+              add(
+                "ok",
+                "sign-in",
+                `not checked (${offline ? "--offline" : "--no-sessions"})`,
+              );
+            const commandEnv = commandEnvNames({
+              parent: runtime.env,
+              pass: config.commands.env.pass,
             });
-          else {
-            printChecks(context.io, checks, failed);
-            printCommandEnv(context.io, commandEnv);
-          }
-          return failed ? EXIT.failed : EXIT.ok;
-        }),
+
+            const failed = checks.some((c) => c.status === "fail");
+            if (opts.json)
+              json(context.io, {
+                ok: !failed,
+                home,
+                sessions,
+                checks,
+                commandEnv,
+              });
+            else {
+              printChecks(context.io, checks, failed);
+              printCommandEnv(context.io, commandEnv);
+            }
+            return failed ? EXIT.failed : EXIT.ok;
+          }),
       );
   },
 };

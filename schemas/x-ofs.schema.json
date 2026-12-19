@@ -153,6 +153,11 @@
             "review": {
               "type": "boolean",
               "description": "Close the description with the outcome of the factory's own review: the verdict, how many reviews there were and what the last one found, read from the task's log (default false)."
+            },
+            "as": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+              "description": "The identity the gh commands of this delivery act as (docs/delivery.md). The factory holds the name only; the machine config says where that name's token comes from (identities in $OFS_HOME/config.yaml). Default: the reserved name `default`, this machine's own gh sign-in. `git push` keeps the machine's own git credentials whatever this says."
             }
           }
         }

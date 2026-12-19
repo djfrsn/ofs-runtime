@@ -125,6 +125,13 @@ export function writeDeliverFactory(
     gate?: boolean;
     /** `x-ofs.maxAttempts` of the delivering stage (default: the factory's). */
     maxAttempts?: number;
+    /** `x-ofs.deliver.as`: the identity the delivery's `gh` commands act as. */
+    as?: string;
+    /**
+     * A check of the `implement` stage. How a test says what a command the runtime runs is given:
+     * a delivery's token reaches the one `gh` process and nothing else (docs/delivery.md).
+     */
+    check?: string;
   },
 ): string {
   const write = (rel: string, text: string) => {
@@ -160,14 +167,22 @@ ${tracker}blueprint:
       worker: implementer
       prompt: Make the change.
       outputs: A summary of the change.
-${options.gate === true ? GATE : ""}      to: ${options.reviewStage === true ? "review" : "deliver"}
+${
+  options.check === undefined
+    ? ""
+    : `      x-ofs:
+        checks:
+          - name: env
+            run: ${options.check}
+`
+}${options.gate === true ? GATE : ""}      to: ${options.reviewStage === true ? "review" : "deliver"}
 ${options.reviewStage === true ? REVIEW_STAGE : ""}    deliver:
       worker: implementer
       prompt: Write the pull request's description.
       outputs: The parts of the description the runtime asks for.
       x-ofs:
 ${options.maxAttempts === undefined ? "" : `        maxAttempts: ${options.maxAttempts}\n`}        deliver:
-${options.noBase === true ? "" : "          base: main\n"}          draft: ${options.draft === true ? "true" : "false"}
+${options.noBase === true ? "" : "          base: main\n"}${options.as === undefined ? "" : `          as: ${options.as}\n`}          draft: ${options.draft === true ? "true" : "false"}
           review: ${options.deliverReview === true ? "true" : "false"}
       to: verify
     verify:

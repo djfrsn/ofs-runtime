@@ -35,6 +35,7 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 | `src/load`, `src/resolve` | Reading a factory folder, validation, `extends` |
 | `src/exec` | The executor, the state store and event log, gates, the fake agent |
 | `src/harness` | The ACP client, adapters, the agent environment, the permission policy |
+| `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
 | `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
 | `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
 | `src/measure` | Scorers and benchmarks |

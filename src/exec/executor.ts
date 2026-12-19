@@ -60,6 +60,7 @@ import {
   type StageSettings,
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
+import type { Identities } from "../identity/tokens.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { taskOnto } from "../deliver/state.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
@@ -181,6 +182,12 @@ export interface ExecutorOptions {
    * variables reach them (`commands.env.pass`, docs/config.md). Default: the fixed list only.
    */
   commands?: CommandEnvRule;
+  /**
+   * The named GitHub identities of this machine (`identities`, docs/config.md): where the token
+   * of the name a delivering stage carries (`x-ofs.deliver.as`) comes from. Default: none, so
+   * every delivery runs `gh` with its own sign-in and a stage that names one fails its attempt.
+   */
+  identities?: Identities;
   /**
    * Complete the task as soon as this stage is done (after its checks and gates, before its
    * edges are followed). Used by benchmarks that target one stage. The result holds that stage's outputs.
@@ -415,6 +422,7 @@ export class Executor {
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
+  private readonly identities: Identities | undefined;
   private readonly stopAfterStage: string | undefined;
   private readonly reviews: ReviewPolicy;
   /** Digest of the factory this executor was built from (decision 256). */
@@ -436,6 +444,7 @@ export class Executor {
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
+    this.identities = options.identities;
     this.stopAfterStage = options.stopAfterStage;
     this.reviews = options.review ?? new ReviewPolicy();
     this.digest = options.factoryDigest ?? factoryDigest(options.factory);
@@ -2499,6 +2508,7 @@ export class Executor {
         pending: at.pending,
         tracker: factoryTracker(this.factory),
         commands: this.commands,
+        identities: this.identities,
         // The log of a parent task, for the stack of a task started on top of another one.
         logOf: (taskId) => this.store.events(taskId),
         // On its own, before anything is pushed: a start with no end says the runtime died

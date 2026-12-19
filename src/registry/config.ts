@@ -21,6 +21,7 @@ import { isAbsolute, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
+import { identitiesSchema } from "../identity/config.js";
 import { resolveAdapters } from "../harness/adapters.js";
 import {
   applyPolicyOverride,
@@ -167,6 +168,11 @@ const configSchema = z
         roleSchema,
       )
       .optional(),
+    /**
+     * Identity name -> where that name's token comes from, for a step that acts as a named
+     * GitHub identity (`x-ofs.deliver.as`, docs/config.md and docs/delivery.md).
+     */
+    identities: identitiesSchema.optional(),
   })
   .strict();
 
@@ -270,6 +276,11 @@ function serializable(config: MachineConfig): WrittenConfig {
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
   if (config.roles !== undefined && Object.keys(config.roles).length > 0)
     out.roles = config.roles;
+  if (
+    config.identities !== undefined &&
+    Object.keys(config.identities).length > 0
+  )
+    out.identities = config.identities;
   return out;
 }
 

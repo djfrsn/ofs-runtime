@@ -12,15 +12,20 @@ function where(payload: { repository: string; host?: string }): string {
     : `${payload.repository} on ${payload.host}`;
 }
 
+/** The identity `gh` acted as, when it was not the machine's own sign-in. The name only. */
+function as(payload: { identity?: string }): string {
+  return payload.identity === undefined ? "" : ` as ${payload.identity}`;
+}
+
 /** The push, the pull request and the stack of a delivery. */
 export function describeDeliverEvent(e: OfsEvent): string | undefined {
   switch (e.type) {
     case "deliver.started":
-      return `delivery started: branch ${e.payload.branch} of ${where(e.payload)} onto ${e.payload.base}${e.payload.again ? " (again: the last delivery has no end in the log)" : ""}`;
+      return `delivery started${as(e.payload)}: branch ${e.payload.branch} of ${where(e.payload)} onto ${e.payload.base}${e.payload.again ? " (again: the last delivery has no end in the log)" : ""}`;
     case "deliver.pushed":
       return `pushed ${e.payload.branch} (${e.payload.commit.slice(0, 12)}) to ${where(e.payload)}`;
     case "deliver.pull_request":
-      return `pull request #${e.payload.number} ${e.payload.action}${e.payload.draft ? " as a draft" : ""}: ${e.payload.head} into ${e.payload.base} (${e.payload.url})`;
+      return `pull request #${e.payload.number} ${e.payload.action}${e.payload.draft ? " as a draft" : ""}${as(e.payload)}: ${e.payload.head} into ${e.payload.base} (${e.payload.url})`;
     case "deliver.failed":
       return `delivery failed (${e.payload.cause}): ${e.payload.reason}`;
     case "deliver.stack_linked":

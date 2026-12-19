@@ -20,6 +20,7 @@ import {
   PROGRAM_TIMEOUT_MS,
   runProgram,
   tail,
+  withoutCredentials,
   type ProgramResult,
 } from "./programs.js";
 
@@ -68,12 +69,27 @@ export interface DeliveryTarget {
   base: string;
 }
 
-/** Builds the runner of `git` and `gh` for one delivery. */
+/**
+ * Builds the runner of `git` and `gh` for one delivery.
+ *
+ * `secrets` are removed from both output streams of every run, before anything reads them: a `gh`
+ * run made with the token of a named identity is given that token and the JSON Web Token it was
+ * asked for, so no message, URL or event built from its output can carry either (docs/delivery.md).
+ */
 export function toolRunner(
   env: NodeJS.ProcessEnv,
   timeoutMs = PROGRAM_TIMEOUT_MS,
+  secrets: readonly string[] = [],
 ): RunTool {
-  return (file, args, cwd) => runProgram(file, args, { cwd, env, timeoutMs });
+  return async (file, args, cwd) => {
+    const result = await runProgram(file, args, { cwd, env, timeoutMs });
+    if (secrets.length === 0) return result;
+    return {
+      code: result.code,
+      stdout: withoutCredentials(result.stdout, secrets),
+      stderr: withoutCredentials(result.stderr, secrets),
+    };
+  };
 }
 
 /**

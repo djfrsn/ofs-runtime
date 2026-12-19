@@ -32,6 +32,15 @@ export interface GhCall {
   cwd: string;
   /** Which scripted reply answered it (-1 when none did). */
   reply: number;
+  /**
+   * The identity variables of the process's environment, so a test can say what the runtime gave
+   * this one `gh` and what it did not (docs/delivery.md). Only these names are recorded.
+   */
+  env: {
+    GH_TOKEN?: string | undefined;
+    GH_HOST?: string | undefined;
+    GITHUB_TOKEN?: string | undefined;
+  };
 }
 
 /** One line of the fake's log, parsed where it enters the test. */
@@ -39,6 +48,11 @@ const GhCallLine: z.ZodType<GhCall> = z.object({
   args: z.array(z.string()),
   cwd: z.string(),
   reply: z.number(),
+  env: z.object({
+    GH_TOKEN: z.string().optional(),
+    GH_HOST: z.string().optional(),
+    GITHUB_TOKEN: z.string().optional(),
+  }),
 });
 
 /**
@@ -128,7 +142,11 @@ const index = replies.findIndex(
   (r, i) => r.match.every((word, k) => args[k] === word) && !(r.once && used.includes(i)),
 );
 const reply = replies[index];
-appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), reply: index }) + "\\n");
+// The identity variables of this process, so a test can see what this one gh was given.
+const env = {};
+for (const name of ["GH_TOKEN", "GH_HOST", "GITHUB_TOKEN"])
+  if (process.env[name] !== undefined) env[name] = process.env[name];
+appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), reply: index, env }) + "\\n");
 if (reply === undefined) {
   process.stderr.write("fake gh: no scripted reply for: " + args.join(" ") + "\\n");
   process.exit(9);
@@ -194,7 +212,7 @@ export function fakeGh(
       writeFileSync(script, JSON.stringify(next));
       appendFileSync(
         log,
-        `${JSON.stringify({ args: [], cwd: "", reply: SCRIPT_MARK })}\n`,
+        `${JSON.stringify({ args: [], cwd: "", reply: SCRIPT_MARK, env: {} })}\n`,
       );
     },
   };

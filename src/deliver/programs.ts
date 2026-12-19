@@ -110,13 +110,28 @@ export function runProgram(
   });
 }
 
+/** What a removed credential is written as, so a reader sees that something was taken out. */
+const REMOVED = "***";
+
 /**
  * Text with the user information of every URL removed (`https://user:token@host/…` becomes
  * `https://host/…`). Every message built from the output of `git` or `gh` goes through it, so a
  * remote URL that carries a credential never reaches the log (docs/delivery.md).
+ *
+ * `secrets` are removed outright wherever they appear: a `gh` run made with the token of a named
+ * identity passes that token and the JSON Web Token it was asked for, so neither can reach an
+ * event, a log line or a message of a failed attempt (docs/delivery.md).
  */
-export function withoutCredentials(text: string): string {
-  return text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, "$1");
+export function withoutCredentials(
+  text: string,
+  secrets: readonly string[] = [],
+): string {
+  let out = text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, "$1");
+  for (const secret of secrets) {
+    if (secret === "") continue;
+    out = out.split(secret).join(REMOVED);
+  }
+  return out;
 }
 
 /** The last `lines` non-empty lines of a program's output, without any credential. */

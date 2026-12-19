@@ -6,6 +6,7 @@
 import { existsSync } from "node:fs";
 import { resolveAdapters } from "../harness/adapters.js";
 import { permissionDiagnostics } from "../harness/capabilities.js";
+import { identityDiagnostics } from "../identity/uses.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import {
   configPath,
@@ -26,8 +27,10 @@ export function roleDiagnostics(
 /**
  * What `ofs validate` checks against this machine (step 6 of docs/validation.md):
  *
- * - the role diagnostics, only when this machine has a config file. Without one the factory files
- *   are validated alone (as in CI); `ofs register` and every run still check.
+ * - the role diagnostics and the identity diagnostics, only when this machine has a config file.
+ *   Without one the factory files are validated alone (as in CI); `ofs register` and every run
+ *   still check the roles, and `ofs doctor` and the delivery itself check the identities
+ *   (docs/delivery.md).
  * - `harness/permissions-not-enforced` for every worker that can run on an adapter which never
  *   asks. This one needs no config file: the presets are part of this runtime, so a worker on
  *   `codex` is silent wherever the factory is validated. A config is still read when there is
@@ -47,7 +50,12 @@ export function validateOnMachine(
   const roles = config?.roles ?? {};
   const mapped = applyRoles(effective, roles, adapters);
   return [
-    ...(config ? mapped.diagnostics : []),
+    ...(config
+      ? [
+          ...mapped.diagnostics,
+          ...identityDiagnostics(effective, config.identities, configPath(env)),
+        ]
+      : []),
     ...permissionDiagnostics(mapped.effective, adapters, {
       alsoRunsOn: workerRoleAdapters(effective, roles),
     }),

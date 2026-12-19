@@ -21,12 +21,18 @@ has severity `error`.
 5. **Post-expansion checks** (`src/resolve/check.ts`): staffing, routing and stage
    reference rules on the expanded graph. The resolver runs the same checks on
    imported graphs. The review policy's rules (`src/review/validate.ts`) run here too.
-6. **This machine** (`ofs validate` only; `src/review/machine.ts`). Two checks that depend on the
+6. **This machine** (`ofs validate` only; `src/review/machine.ts`). The checks that depend on the
    machine rather than on the files:
    - **Roles**, when `$OFS_HOME/config.yaml` exists: every role a worker declares must be mapped
      in the machine config. These diagnostics (`roles/unmapped`, `roles/unknown-adapter`) are
      errors; see [review.md](review.md). `roles/partial` — roles on some workers but not on all —
      comes from the files instead, so step 5 reports it with or without a machine config.
+   - **Identities**, when that file exists too: every identity a delivering stage names
+     (`x-ofs.deliver.as`) must be declared under `identities` in the machine config. That
+     diagnostic (`identity/unmapped`) is an error; `ofs doctor` reports it as well, and a delivery
+     that meets it fails the stage's attempt before anything is pushed. The name itself is checked
+     against the files alone, so a factory is valid with any well-formed one. See
+     [delivery.md](delivery.md#the-identity-a-delivery-acts-as).
    - **The permission policy cannot reach a worker**: `harness/permissions-not-enforced`, a
      warning, once for every worker that can run on an adapter which never sends
      `session/request_permission` (the `codex` preset; [harness.md](harness.md#what-each-adapter-asks-about)).

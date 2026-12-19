@@ -101,6 +101,25 @@ roles:
     candidates:                              # more reviewers; the most independent one is used
       - adapter: codex
         model: gpt-6.1-sol
+
+# Named GitHub identities (docs/delivery.md): a step the runtime runs with `gh` can act as one
+# (`x-ofs.deliver.as` on a delivering stage), and this file says where that name's token comes
+# from. The factory holds the name only. The reserved name `default` always means this machine's
+# own `gh` sign-in, declared or not, and is what a step that names none acts as.
+identities:
+  me:
+    source: gh              # this machine's own `gh auth login`: what has always happened
+  ci:
+    source: env             # the token is this variable of the runtime's own environment
+    name: OFS_GH_TOKEN
+  vault:
+    source: command         # the program is run without a shell; its trimmed stdout is the token
+    run: [print-github-token, --field, token]
+  team-bot:
+    source: app             # a GitHub App: the runtime makes a short-lived installation token
+    appId: 0
+    installationId: 0
+    keyFile: /path/outside/every/repository/app.pem
 ```
 
 ## Fields
@@ -119,6 +138,7 @@ roles:
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
 | `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
+| `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
 
 ## How the runtime uses it
 
@@ -175,6 +195,33 @@ top: a delivery runs with nobody at the terminal, and a credential of this machi
 only through the fixed list (`HOME`, and `USERPROFILE` and `APPDATA` on Windows, where a
 `gh auth login` keeps its sign-in) or a name in `commands.env.pass` (`GH_TOKEN`). The runtime
 never reads, prints or logs a token.
+
+**A delivery that acts as a named identity** (`identities` above, `x-ofs.deliver.as`) adds
+`GH_TOKEN` — and `GH_HOST` when the host is not `github.com` — to that same cleaned environment,
+for the `gh` processes of that one delivery and for nothing else. Nothing else of the environment
+changes, and no agent, check, `openIf`, proof command, command stage or `finally` step ever sees
+it. The token is held in
+this process's memory only, per identity, repository and permissions, until shortly before the
+expiry the forge gave; it is never written to disk, to the state store, to an event or to a log,
+and every text of a `gh` run made with it is scrubbed of it and of the App's JSON Web Token
+([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)).
+
+**The `git` of such a delivery** runs with that cleaned environment **minus** every variable the
+identity could speak through: `GH_TOKEN`, `GH_HOST`, and the variable an `env` source names — even
+when `commands.env.pass` lists it, because the push is git's own and may not act as the identity
+(decision 330). Everything else reaches git unchanged, so the push keeps this machine's own
+git credentials. A delivery that names no identity is not touched: git and `gh` get the same
+cleaned environment they always did.
+
+**The key file of an App identity** is read only to sign that JSON Web Token. It must be an
+absolute path, must exist and be readable, and must be **outside** every folder a task of this
+machine reaches: a registered factory's folder, the task workspaces under
+`$OFS_HOME/factories/<id>/workspaces`, and every checkout `checkouts` maps. Each of those is its
+own error, and no message ever names anything of the file's contents or its path.
+
+That rule is about the **file**, not about the path as it is written: every symbolic link of the
+key file, and of the folders it is held against, is resolved first, so a path that looks as if it
+were elsewhere but leads into one of those folders is refused like any other (decision 329).
 
 **Proof commands** (`src/proof/collect.ts`, [`proof.md`](proof.md)) and the **checks of a
 benchmark task** (`ofs bench`, `src/measure/trial.ts`) are under the same rule (decision

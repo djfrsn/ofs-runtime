@@ -3,7 +3,6 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
-import { z } from "zod";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { factoryDefaults } from "../exec/config.js";
 import {
@@ -22,11 +21,8 @@ import {
   type AcpAgentDriverOptions,
 } from "../harness/driver.js";
 import type { HarnessEventListener } from "../harness/events.js";
-import {
-  applyPolicyOverride,
-  defaultPermissionPolicy,
-  type PermissionPolicy,
-} from "../harness/permissions.js";
+import { factoryPermissionPolicy } from "../harness/factory-policy.js";
+import type { PermissionPolicy } from "../harness/permissions.js";
 import { validateFactory } from "../load/index.js";
 import {
   turnLimits,
@@ -43,6 +39,9 @@ import {
 } from "../registry/config.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
 import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
+import type { ForgeFetch } from "../identity/forge.js";
+import { machineIdentities } from "../identity/machine.js";
+import type { Identities } from "../identity/tokens.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import { ReviewPolicy } from "../review/policy.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
@@ -79,6 +78,8 @@ export interface RuntimeOptions {
   onHarnessEvent?: HarnessEventListener;
   /** Clock of the state stores (event times), in ms. Default `Date.now`. Fixtures pass a fixed clock. */
   now?: () => number;
+  /** The one request an App identity makes (docs/delivery.md). Default: the global fetch. */
+  forge?: ForgeFetch;
 }
 
 /** The factory cannot run: invalid files, unsupported capabilities, a bad policy or config. */
@@ -98,9 +99,6 @@ export class FactoryNotRunnableError extends Error {
   }
 }
 
-/** The `permissions` of a factory's `x-ofs` block (checked by `applyPolicyOverride`). */
-const xofsPermissionsSchema = z.object({ permissions: z.unknown() });
-
 /** Options of a `FactoryRuntime`, passed on to its executor. */
 interface FactoryRuntimeOptions {
   leaseTtlMs?: number;
@@ -108,6 +106,8 @@ interface FactoryRuntimeOptions {
   review?: ReviewPolicy;
   /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
   commands?: CommandEnvRule;
+  /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
+  identities?: Identities;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
   digest: string;
   /** The digest of the factory's files as they are now, read again (decision 260). */
@@ -178,6 +178,8 @@ export class FactoryRuntime {
     if (options.review !== undefined) executorOptions.review = options.review;
     if (options.commands !== undefined)
       executorOptions.commands = options.commands;
+    if (options.identities !== undefined)
+      executorOptions.identities = options.identities;
     this.executor = new Executor(executorOptions);
   }
 
@@ -190,6 +192,8 @@ export class FactoryRuntime {
 
 export class Runtime {
   readonly env: NodeJS.ProcessEnv;
+  /** The one request an App identity makes; `ofs doctor` makes it too (docs/delivery.md). */
+  readonly forge: ForgeFetch | undefined;
   readonly cwd: string;
   readonly pollMs: number;
   readonly machine: MachineState;
@@ -207,6 +211,7 @@ export class Runtime {
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
     this.env = options.env ?? process.env;
+    this.forge = options.forge;
     this.cwd = options.cwd ?? process.cwd();
     this.pollMs = options.pollMs ?? 500;
     this.machine = MachineState.open(this.env, options.timing);
@@ -412,19 +417,12 @@ export class Runtime {
       // ask again: the factory is refused before a task starts (docs/execution.md).
       ...checkRunShells(effective, this.env),
     );
-    const machinePolicy = applyPolicyOverride(
-      defaultPermissionPolicy(this.env),
-      config.permissions,
-      "config.yaml permissions",
-    );
-    const xofs = xofsPermissionsSchema.safeParse(effective.ext["x-ofs"]);
-    const factoryOverride = xofs.success ? xofs.data.permissions : undefined;
-    const factoryPolicy = applyPolicyOverride(
-      machinePolicy.policy,
-      factoryOverride,
-      "x-ofs.permissions",
-    );
-    problems.push(...machinePolicy.diagnostics, ...factoryPolicy.diagnostics);
+    const factoryPolicy = factoryPermissionPolicy({
+      factory: effective,
+      machine: config.permissions,
+      env: this.env,
+    });
+    problems.push(...factoryPolicy.diagnostics);
     const errors = problems.filter((d) => d.severity === "error");
     const warnings = [...diagnostics, ...problems].filter(
       (d) => d.severity === "warning",
@@ -477,6 +475,7 @@ export class Runtime {
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
+      identities: machineIdentities(config, this.env, this.forge),
     };
     if (this.options.leaseTtlMs !== undefined)
       runtimeOptions.leaseTtlMs = this.options.leaseTtlMs;

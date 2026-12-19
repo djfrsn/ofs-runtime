@@ -265,7 +265,9 @@ The description has a fixed form: the summary, the ticket, the approach with the
 the change as links to their lines, the test plan the runtime builds from its own log, and the
 factory's own review when it asks for one. The stage's agent supplies the words, never a ticked
 box or a link; `git push` and every `gh` command that opens or changes a pull request stay denied
-to agents, and a delivering stage's turn may not change files.
+to agents, and a delivering stage's turn may not change files. The stage can name the GitHub
+**identity** its `gh` commands act as (`x-ofs.deliver.as`) — a factory used by a team acts as a
+tool of the team — and the machine config says where that name's token comes from.
 [`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
 delivers. Details: [`docs/delivery.md`](docs/delivery.md).
 
@@ -400,8 +402,12 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   container or remote sandbox.
 - **No network policy.** A worker with a `networkPolicy` is rejected.
 - **No hooks.** A worker with `hooks` is rejected.
-- **No secret injection.** `harness.auth.source: secret` is rejected; the runtime never handles
-  credential values. Workers use the sign-in of the agent on this machine.
+- **No secret injection for agents.** `harness.auth.source: secret` is rejected and no credential
+  value ever reaches an agent, a check or a proof command. Workers use the sign-in of the agent on
+  this machine. The one credential the runtime handles itself is the token of a **named GitHub
+  identity** a delivering stage asks for (`x-ofs.deliver.as`): it goes to the `gh` processes of
+  that one delivery, is held in memory only, and is scrubbed out of every text that could reach an
+  event or a log ([`docs/delivery.md`](docs/delivery.md)).
 - **Automations, schedules and webhooks are validated but never fired.** Tasks start from the
   CLI or the MCP server.
 - **Code forges: one pull request per task, on GitHub.** A stage with `x-ofs.deliver` has the
@@ -411,8 +417,12 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   A factory that declares no delivery leaves its result as commits on a local branch. A task
   started on top of another one (`ofs run --onto <task>`) is delivered against its parent's branch
   and put into a GitHub stack with `gh stack link` (the `github/gh-stack` extension); that was
-  run once against GitHub, with two tasks. Not yet: a force push (never in this version), reviews posted on a
-  pull request, any forge but GitHub, and a task whose change spans several repositories.
+  run once against GitHub, with two tasks. A delivering stage can name the **identity** its `gh`
+  commands act as (`x-ofs.deliver.as`), and the machine config says where that name's token comes
+  from — the machine's own `gh` sign-in, a variable, a program that prints one, or a GitHub App;
+  that has not been run against GitHub yet. Not yet: a force push (never in this version), reviews
+  posted on a pull request, any forge but GitHub, and a task whose change spans several
+  repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.

@@ -18,7 +18,10 @@ import {
 } from "../exec/events.js";
 import { slugify, taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
+import { DEFAULT_IDENTITY } from "../identity/config.js";
+import type { Identities } from "../identity/tokens.js";
 import type { Json, Stage } from "../model/types.js";
+import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { composeDescription, DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
@@ -29,7 +32,7 @@ import {
   type StackPlan,
   type StackPullRequest,
 } from "./stack.js";
-import { programPath } from "./programs.js";
+import { PROGRAM_TIMEOUT_MS, programPath } from "./programs.js";
 import { branchCommit, pushTaskBranch } from "./push.js";
 import { deliveryStartedWithoutEnd, taskTicket } from "./state.js";
 import type { LogEvent } from "./test-plan.js";
@@ -66,6 +69,19 @@ export interface DeliveryOutcome {
   failed?: { reason: string };
 }
 
+/** The `git` and `gh` of one delivery, and how each is run. */
+interface DeliveryTools {
+  git: string;
+  gh: string;
+  /**
+   * Runs `git`, with the cleaned environment minus everything a named identity could speak
+   * through: the push is git's own and is never given a token (`gitEnvironment`).
+   */
+  run: RunTool;
+  /** The cleaned environment; the `gh` of a named identity adds its two variables to it. */
+  env: NodeJS.ProcessEnv;
+}
+
 /** What one delivery needs from the executor. */
 export interface DeliveryAsk {
   paths: FactoryPaths;
@@ -88,6 +104,12 @@ export interface DeliveryAsk {
   tracker?: Tracker | undefined;
   /** The machine's rule for the environment of a command the runtime runs. */
   commands?: CommandEnvRule | undefined;
+  /**
+   * The identities this machine declares (`identities`, docs/config.md): where the token of the
+   * name a delivering stage carries (`x-ofs.deliver.as`) comes from. Absent: every stage delivers
+   * with `gh`'s own sign-in, and a stage that names an identity fails the attempt.
+   */
+  identities?: Identities | undefined;
   /** Appends `deliver.started` in its own transaction, before anything is pushed. */
   start: (payload: DeliverStartedPayload) => void;
   /**
@@ -159,6 +181,8 @@ async function pullRequest(input: {
   /** The commit the branch was pushed at. */
   commit: string;
   run: RunTool;
+  /** The identity the `gh` commands act as, when it is not `default` (docs/events.md). */
+  identity: { identity?: string };
 }): Promise<Step<DeliverPullRequestPayload & { keptBase?: string }>> {
   const { gh, target, ask, title, bodyFile, run } = input;
   const open = await findPullRequest(gh, target, run);
@@ -189,6 +213,7 @@ async function pullRequest(input: {
     // A pull request that exists keeps the draft state it has; `x-ofs.deliver.draft` says only
     // how one is opened.
     draft: found === undefined ? ask.spec.draft : found.draft,
+    ...input.identity,
   };
   if (delivered.keptBase !== undefined) payload.keptBase = delivered.keptBase;
   return payload;
@@ -224,7 +249,7 @@ interface Delivered {
 /** The push, the pull request and the stack of one delivery. */
 async function deliver(
   ask: DeliveryAsk,
-  tools: { git: string; gh: string; run: RunTool },
+  tools: DeliveryTools,
 ): Promise<Step<Delivered>> {
   const parsed = DeliverOutputs.safeParse(ask.outputs);
   if (!parsed.success) {
@@ -243,6 +268,22 @@ async function deliver(
     run: tools.run,
   });
   if (stopped(found)) return found;
+  // The identity the `gh` commands of this delivery act as: its token is asked for now, when the
+  // one repository the step acts on is known, and reaches nothing but the `gh` processes below
+  // (docs/delivery.md). `tools.run`, which runs `git`, is never given it.
+  const acting = await actingIdentity({
+    as: ask.spec.as,
+    identities: ask.identities,
+    target: found,
+  });
+  if (stopped(acting)) return acting;
+  const runGh = toolRunner(
+    { ...tools.env, ...acting.env },
+    PROGRAM_TIMEOUT_MS,
+    acting.secrets,
+  );
+  const identity =
+    acting.name === DEFAULT_IDENTITY ? {} : { identity: acting.name };
   // A task on top of another task: which branch this pull request goes against depends on
   // whether the parent's own pull request is open, so the chain is read before anything is
   // pushed (docs/delivery.md).
@@ -252,7 +293,7 @@ async function deliver(
     declaredBase: ask.spec.base,
     gh: tools.gh,
     target: found,
-    run: tools.run,
+    run: runGh,
   });
   if (stopped(planned)) return planned;
   const { plan } = planned;
@@ -277,6 +318,7 @@ async function deliver(
     ...remoteOf(target),
     branch: target.branch,
     base: target.base,
+    ...identity,
   };
   if (deliveryStartedWithoutEnd(ask.events)) started.again = true;
   ask.start(started);
@@ -294,7 +336,8 @@ async function deliver(
     title: deliveryTitle(parsed.data.title, DELIVER_TITLE_MAX),
     bodyFile: writeBodyFile(ask, described.body),
     commit: pushed.commit,
-    run: tools.run,
+    run: runGh,
+    identity,
   });
   if (stopped(opened)) return opened;
   const { keptBase, ...pr } = opened;
@@ -309,7 +352,7 @@ async function deliver(
     asked: target.base,
     gh: tools.gh,
     target,
-    run: tools.run,
+    run: runGh,
   });
   return {
     pushed: {
@@ -324,10 +367,15 @@ async function deliver(
   };
 }
 
-/** `git` and `gh` as this machine has them, or why the delivery cannot run at all. */
+/**
+ * `git` and `gh` as this machine has them, or why the delivery cannot run at all. Both are looked
+ * up on the `PATH` of the cleaned environment; `git` is then run with `gitEnv`, which is that
+ * environment without anything a named identity could speak through (decision 330).
+ */
 function findTools(
   env: NodeJS.ProcessEnv,
-): Step<{ git: string; gh: string; run: RunTool }> {
+  gitEnv: NodeJS.ProcessEnv,
+): Step<DeliveryTools> {
   const git = programPath("git", env);
   if (git === undefined) {
     return {
@@ -348,7 +396,7 @@ function findTools(
       },
     };
   }
-  return { git, gh, run: toolRunner(env) };
+  return { git, gh, run: toolRunner(gitEnv), env };
 }
 
 /** The `deliver.failed` event and the reason the stage's attempt fails with. */
@@ -385,7 +433,19 @@ export async function stageDelivery(
   context: Partial<EventContext>,
 ): Promise<DeliveryOutcome> {
   const env = buildCommandEnv(ask.commands, TOOL_ENV);
-  const found = findTools(env);
+  // The name first, before the target is read and long before anything is pushed: a stage that
+  // names an identity this machine does not declare fails the attempt here (docs/delivery.md).
+  const unknown = unknownIdentity({
+    as: ask.spec.as,
+    identities: ask.identities,
+  });
+  if (unknown !== undefined) return failure(ask, unknown, context);
+  // `git` runs without anything the named identity could speak through, from the first read of
+  // the remote on: the push is git's own and never acts as the identity (docs/delivery.md).
+  const found = findTools(
+    env,
+    gitEnvironment({ env, as: ask.spec.as, identities: ask.identities }),
+  );
   if (stopped(found)) return failure(ask, found.problem, context);
   const result = await deliver(ask, found);
   if (stopped(result)) return failure(ask, result.problem, context);

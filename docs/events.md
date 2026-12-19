@@ -246,12 +246,18 @@ host. The URL of a pull request is public and is kept. No cache table is written
 these events, so `rebuildTaskState` and `ofs verify` have nothing more to compare
 (decision 295): the task's delivery *is* its last `deliver.pull_request`.
 
+**No token is ever in an event either.** A delivery that acts as a named identity
+([delivery.md](delivery.md#the-identity-a-delivery-acts-as)) carries the identity's **name** and
+nothing else of it: never a token, a key, a key's path or a JSON Web Token. Every text these
+events are built from comes out of a `gh` run that was scrubbed of the token and of that JSON Web
+Token first.
+
 | Type | Payload | When |
 | --- | --- | --- |
-| `deliver.started` | `visit`, `attempt`, `repository` (`owner/name`, with the forge when declared), `remote` (its name in the checkout), `host?` (absent when the remote's URL is not a forge URL), `branch` (the task's, from `workspace.prepared`), `base` (the target branch, never pushed), `again?` (`true` when the log holds a delivery with no end) | in its own transaction, right before anything is pushed |
+| `deliver.started` | `visit`, `attempt`, `repository` (`owner/name`, with the forge when declared), `remote` (its name in the checkout), `host?` (absent when the remote's URL is not a forge URL), `branch` (the task's, from `workspace.prepared`), `base` (the target branch, never pushed), `again?` (`true` when the log holds a delivery with no end), `identity?` (the name of the identity the delivery's `gh` commands act as, when it is not the reserved `default`) | in its own transaction, right before anything is pushed |
 | `deliver.pushed` | `visit`, `attempt`, `repository`, `remote`, `host?`, `branch`, `commit` (what the remote now holds) | the task's branch, and only it, reached the remote |
-| `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft` | `gh` opened the pull request, or updated the one that was open |
-| `deliver.failed` | `visit`, `attempt`, `cause` (`gh-missing`, `not-signed-in`, `remote-moved`, `bad-key-functions`, … — the table in [delivery.md](delivery.md#when-it-cannot-be-done)), `reason` (one sentence for a person, with no credential) | the delivery could not be finished; the stage's attempt fails with `reason` |
+| `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft`, `identity?` (as above) | `gh` opened the pull request, or updated the one that was open |
+| `deliver.failed` | `visit`, `attempt`, `cause` (`gh-missing`, `not-signed-in`, `remote-moved`, `bad-key-functions`, `unknown-identity`, … — the table in [delivery.md](delivery.md#when-it-cannot-be-done)), `reason` (one sentence for a person, with no credential) | the delivery could not be finished; the stage's attempt fails with `reason` |
 | `deliver.stack_linked` | `visit`, `attempt`, `onto` (the task this one is on top of), `urls` (the pull requests of the stack, bottom to top; the last one is this task's), `result` (`created` or `added`), `stack?` (the stack's own URL or number, when `gh stack link` printed one) | `gh stack link` made the stack, or added this pull request to the one that exists |
 | `deliver.stack_skipped` | `visit`, `attempt`, `onto`, `base` (the target branch it was opened against instead), `reason` (the parent has not been delivered, or its pull request is merged or closed) | the task is on top of another one and was delivered as an ordinary pull request |
 | `deliver.stack_failed` | `visit`, `attempt`, `cause` (`stack-extension-missing`, `stack-failed`), `reason`, `urls` (what the command was given, bottom to top) | the stack could not be made; the attempt fails and the pull request stays open |

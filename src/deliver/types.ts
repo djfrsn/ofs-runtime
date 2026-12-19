@@ -31,7 +31,11 @@ export type DeliverCause =
   /** The stage's outputs do not carry the parts of the description an agent supplies. */
   | "bad-outputs"
   /** A key function the stage named is not in the delivered commit (docs/delivery.md). */
-  | "bad-key-functions";
+  | "bad-key-functions"
+  /** The stage names an identity this machine does not declare (docs/config.md). */
+  | "unknown-identity"
+  /** The identity is declared and its source did not give a token. */
+  | "identity-failed";
 
 /** The stage visit and attempt a delivery belongs to. */
 interface DeliverAt {
@@ -61,6 +65,11 @@ export interface DeliverStartedPayload extends DeliverAt, DeliverRemote {
   base: string;
   /** This delivery repeats one the log holds without an end. */
   again?: true;
+  /**
+   * The identity the `gh` commands of this delivery act as (`x-ofs.deliver.as`), when it is not
+   * the reserved `default`. The name only: never a token, a key, a key's path or a JWT.
+   */
+  identity?: string;
 }
 
 /** The task's branch was pushed, and only that branch. */
@@ -83,6 +92,8 @@ export interface DeliverPullRequestPayload extends DeliverAt {
   commit: string;
   /** Whether it was opened as a draft (an update never changes this). */
   draft: boolean;
+  /** The identity `gh` acted as, when it is not the reserved `default`. The name only. */
+  identity?: string;
 }
 
 /** The delivery did not finish; the stage's attempt fails with this reason. */
