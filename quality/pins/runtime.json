@@ -184,9 +184,6 @@
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
-    "src/resolve/sources/git.ts": {
-      "typescript(no-non-null-assertion)": 1
-    },
     "src/review/bench/run.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },

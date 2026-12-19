@@ -18,6 +18,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, posix } from "node:path";
+import { fileURLToPath } from "node:url";
 import { walkPath } from "../../load/fs.js";
 import { ResolveError } from "../errors.js";
 import type { ComponentKind } from "../refs.js";
@@ -52,19 +53,39 @@ function gitUrl(git: string): string {
     : git;
 }
 
+/**
+ * The local path of a `file:` address, or undefined for any other address. A well-formed URL
+ * (`file:///C:/repo`, as `pathToFileURL` writes it) is read with `fileURLToPath`; a loose one
+ * (`file://C:\repo`, `file:///repo` with spaces) is taken as written after the `file://`.
+ */
+function filePath(url: string): string | undefined {
+  const rest = /^file:\/\/(.*)$/.exec(url)?.[1];
+  if (rest === undefined) return undefined;
+  try {
+    return fileURLToPath(url);
+  } catch {
+    return rest;
+  }
+}
+
+/** The last segment of a path in either separator, without trailing separators. */
+function lastSegment(path: string): string {
+  return posix.basename(path.replace(/\\/g, "/").replace(/\/+$/, ""));
+}
+
 /** Strips credentials and machine-local paths from a git address for display. */
 function describeGit(spec: GitSourceSpec): string {
   let where = spec.git;
   if (!OWNER_REPO.test(where)) {
-    const file = /^file:\/\/(.*)$/.exec(where);
-    if (file)
-      where = `file:${posix.basename(file[1]!.replace(/\/+$/, "").replace(/\.git$/, ""))}`;
+    const file = filePath(where);
+    if (file !== undefined)
+      where = `file:${lastSegment(file).replace(/\.git$/, "")}`;
     else if (
       where.startsWith("/") ||
       /^[A-Za-z]:[\\/]/.test(where) ||
       where.startsWith(".")
     )
-      where = `local:${posix.basename(where.replace(/\\/g, "/").replace(/\/+$/, ""))}`;
+      where = `local:${lastSegment(where)}`;
     else where = where.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^@/]*@/, "$1");
   }
   return `git:${where}${spec.ref ? `@${spec.ref}` : ""}${spec.path ? `#${spec.path}` : ""}`;
@@ -201,12 +222,20 @@ export class GitSource implements ComponentSource {
   private scrub(detail: string, paths: string[]): string {
     let out = detail;
     const url = gitUrl(this.spec.git);
-    const local = /^file:\/\/(.*)$/.exec(url)?.[1];
-    for (const value of [url, ...(local ? [local] : []), ...paths])
+    const local = filePath(url);
+    // git may print a Windows path with either separator.
+    const forms = local ? [local, local.replace(/\\/g, "/")] : [];
+    for (const value of [url, ...forms, ...paths])
       if (value !== "") out = out.split(value).join("<source>");
-    return out.replace(/(['"])?(\/[^\s'"]+)\1?/g, (m, _q, path: string) =>
-      path.split("/").length > 2 ? "<path>" : m,
-    );
+    return out
+      .replace(
+        /(?<![\w+.-])(['"])?([A-Za-z]:[\\/][^\s'"]+)\1?/g,
+        (m, _q, path: string) =>
+          path.split(/[\\/]/).length > 2 ? "<path>" : m,
+      )
+      .replace(/(['"])?(\/[^\s'"]+)\1?/g, (m, _q, path: string) =>
+        path.split("/").length > 2 ? "<path>" : m,
+      );
   }
 
   /** Fetches into a temporary directory and swaps it in, so a failed fetch never leaves a partial cache. */
