@@ -72,9 +72,6 @@
     "src/load/schemas.ts": {
       "type assertion": 2
     },
-    "src/load/yaml.ts": {
-      "type assertion": 1
-    },
     "src/mcp/records.ts": {
       "type assertion": 1
     },
@@ -444,9 +441,6 @@
     "src/load/json.ts": {
       "anti-slop(no-runtime-typeof)": 2
     },
-    "src/load/rules/index.ts": {
-      "eslint(complexity)": 1
-    },
     "src/load/rules/scorers.ts": {
       "anti-slop(no-runtime-typeof)": 2
     },
@@ -458,9 +452,7 @@
       "anti-slop(no-shape-in-symbol-names)": 8
     },
     "src/load/yaml.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/mcp/autostart.ts": {
       "anti-slop(no-known-value-widening)": 2
