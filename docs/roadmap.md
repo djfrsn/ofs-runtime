@@ -362,9 +362,10 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   device (item U1 stays open). Needed before 0.2.9.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
   the control room never show it as a person's answer to that gate. Needed before 0.2.8.
-- **O15. The identity that posts the factory's own review** on a pull request (see 0.2.5): a
-  GitHub App or a second account with a narrow token. Only the owner can create it. Without it
-  the review is a comment and cannot request changes. Needed for 0.2.5, not before.
+- **O15. A second identity for posting a factory's review on its own pull request** (see
+  0.2.5): a GitHub App or a second account with a narrow token, which only the owner can create.
+  Optional: without it such a review is a comment and cannot request changes, and a factory that
+  reviews other people's pull requests does not need it. Nothing waits for it.
 
 ### The patches
 
@@ -465,42 +466,47 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Changes.** An example factory and the tests for issue parts 6 and 7: a wait on the pull
   request's review state, a fix plan approved at a gate, edges on `validation` and on the review
   state, an update push to the same pull request. Little new runtime code if 0.2.2 to 0.2.4 hold.
-- **The factory's own review, on the pull request (a draft: the owner is still deciding how
-  reviews should work and wants it flexible; nothing is built from this entry until then).** The reviewer of a
-  factory posts its result as a GitHub review on the task's pull request: "request changes" with
-  one comment per finding on its file and line, or an approval. Today a review is an event in
-  the log and a prompt for the implementer, and nobody outside the machine sees it.
+- **The factory's own review, on the pull request: optional (a draft: the owner is still
+  deciding how reviews should work and wants it flexible; nothing is built from this entry until
+  then).** What the owner has said so far: the default stays as it is today, the findings stay
+  in the task and the runtime gives them back to the implementer; a factory can declare that its
+  review is also posted on the pull request as a GitHub review; the ability is wanted mainly for
+  a later factory that only reviews pull requests.
+  - Three modes a factory could choose from, as a setting in `x-ofs` on the review stage:
+    the review stays in the task (the default, and all that exists today); only the last review
+    is posted, as a record on the pull request; every round is posted ("request changes" with one
+    comment per finding on its file and line, or an approval).
   - What exists: the reviewer's output already holds a verdict and findings with `file`, `line`
     (in the new version of the file), `severity` and `description` (`src/review/prompt.ts`). That
     is the shape of GitHub's "create a review" call (`event`, and `comments` with `path`, `line`,
     `side: RIGHT`, `body`). `gh pr review` posts one body only, so the comments go through
     `gh api`.
-  - The order changes for a factory that opts in: the pull request has to exist before a review
-    can be posted, so the task delivers a draft pull request after `implement`, then reviews,
-    then posts; a later round updates the same pull request and posts again. A factory that does
-    not opt in keeps today's order.
-  - It is a step the runtime runs beside delivery (a setting in `x-ofs` on the review stage), not
-    a script each factory copies: a finding on a line that is not in the diff is refused by
-    GitHub for the whole review, so the runtime has to place such a finding in the review's body
-    instead, and that belongs in tested code.
-  - **A second identity is needed, and it is the owner's to create (decision O15).** GitHub
-    refuses "request changes" and "approve" from the account that opened the pull request, and
-    the runtime opens it. The review therefore needs another identity: a GitHub App, or a second
-    account with a fine-grained token limited to pull request reviews on the repository. Its
-    token is named in the machine config and handed to that one `gh api` command as its
-    `GH_TOKEN`; the runtime copies it by name and never logs or stores it, and no agent and no
-    other command gets it. With no reviewer identity configured the review is posted as a plain
-    comment review, which GitHub allows on one's own pull request, and its first line says that
-    it could not request changes and why.
+  - Order: nothing changes for the default or for "only the last review", which is posted after
+    delivery. Only a factory that posts every round needs the pull request before the review:
+    it delivers a draft pull request after `implement`, then reviews, then posts.
+  - The posting is a step the runtime runs, not a script each factory copies: a finding on a
+    line that is not in the diff makes GitHub refuse the whole review, so the runtime has to
+    place such a finding in the review's body, and that belongs in tested code.
+  - Who posts. GitHub refuses "request changes" and "approve" from the account that opened the
+    pull request. That only bites when the same sign-in opened the pull request and posts the
+    review, which is the case of a factory reviewing its own work: there the review is posted as
+    a comment review, whose first line says so, unless the machine config names a second
+    identity (a GitHub App, or a second account with a narrow token, handed to that one command
+    only and never logged or stored). A factory that reviews other people's pull requests posts
+    under the owner's own sign-in and needs nothing more. So the second identity (O15) is an
+    option, and nothing waits for it.
+  - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
+    each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
+    stage.
 - **Pulled forward.** Nothing.
 - **Eval.** The loop end to end with the fake agent and a fake `gh`: changes requested, fixed,
   pushed, approved; no stage after the plan gate re-decides the validation level. For the
-  factory's own review: the call the runtime makes for a verdict with findings, a finding outside
-  the diff moved to the body, the fallback to a comment review, and that the reviewer's token
-  reaches that command only. One real run on a scratch repository with a review that requests
-  changes, posted by the factory's reviewer once the owner has made the identity.
-- **Size.** Medium: the posting step and the changed order are new runtime code.
-- **Depends on.** 0.2.2, 0.2.3, 0.2.4; O15 for a review that can request changes.
+  factory's own review, if the owner keeps it in this patch: a factory that declares nothing
+  posts nothing; the call the runtime makes in each posting mode; a finding outside the diff
+  moved to the body; the comment review on one's own pull request. One real run on a scratch
+  repository with a review that requests changes.
+- **Size.** Small to medium without the posting step, medium with it.
+- **Depends on.** 0.2.2, 0.2.3, 0.2.4.
 
 #### 0.2.6: tasks that meet on the same files
 
