@@ -14,6 +14,7 @@ import { Table } from "../../kit/table.tsx";
 import { Note, SectionTitle } from "../../kit/text.tsx";
 import { CostFigure } from "../overview/factory-card.tsx";
 import { Group } from "./kit-parts.tsx";
+import { SortedTable } from "./kit-table.tsx";
 import { SAMPLE_COSTS, SAMPLE_ROWS, type SampleRow } from "./samples.ts";
 
 const COLUMNS = [
@@ -87,6 +88,7 @@ export function Structure() {
         rowKey={(row) => row.id}
         empty="No task matches the filter."
       />
+      <SortedTable />
       <StatGrid label="Stat tiles">
         <StatTile value="14" label="completed" href="#/kit" />
         <StatTile value="1" label="at a gate" attention />
