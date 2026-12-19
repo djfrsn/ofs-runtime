@@ -3,6 +3,7 @@ import { parseStageReply, resultBlock, type Parsed } from "../exec/protocol.js";
 import type { Pattern } from "./patterns.js";
 import { cut, type Signal } from "./signals.js";
 import type { ProposalChange } from "./records.js";
+import { fieldsOf, textOf } from "../numbers/payload.js";
 
 export const IMPROVE_SYSTEM_PROMPT = [
   "You improve a software factory: the files that tell coding agents how to work (prompts, worker",
@@ -169,8 +170,11 @@ export interface ProposalResult {
   changes: ProposalChange[];
 }
 
-const text = (v: unknown): string | undefined =>
-  typeof v === "string" && v.trim() !== "" ? v.trim() : undefined;
+/** A string with more than white space, trimmed. */
+function nonBlank(v: unknown): string | undefined {
+  const t = textOf(v)?.trim();
+  return t === "" ? undefined : t;
+}
 
 /** Reads the session's result block: `{ status: done, outputs: { summary, changes: [{ file, why, prevents }] } }`. */
 export function readProposalReply(reply: string): Parsed<ProposalResult> {
@@ -182,7 +186,7 @@ export function readProposalReply(reply: string): Parsed<ProposalResult> {
       error: 'a proposal cannot ask for a gate; reply with status "done"',
     };
   const o = parsed.value.outputs;
-  const summary = text(o["summary"]);
+  const summary = nonBlank(o["summary"]);
   if (summary === undefined)
     return { ok: false, error: '"outputs.summary" must be a non-empty string' };
   if (!Array.isArray(o["changes"]) || o["changes"].length === 0)
@@ -192,11 +196,10 @@ export function readProposalReply(reply: string): Parsed<ProposalResult> {
     };
   const changes: ProposalChange[] = [];
   for (const [i, c] of o["changes"].entries()) {
-    const obj =
-      typeof c === "object" && c !== null && !Array.isArray(c) ? c : {};
-    const file = text(obj["file"]);
-    const why = text(obj["why"]);
-    const prevents = text(obj["prevents"]);
+    const obj = fieldsOf(c);
+    const file = nonBlank(obj["file"]);
+    const why = nonBlank(obj["why"]);
+    const prevents = nonBlank(obj["prevents"]);
     if (file === undefined || why === undefined || prevents === undefined) {
       return {
         ok: false,

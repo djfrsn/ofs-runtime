@@ -72,8 +72,8 @@ export interface ImproveReport {
 
 /** Canonical JSON of a key: fixed field order, absent fields left out. */
 function canonicalKey(key: PatternKey): string {
-  const ordered: Record<string, unknown> = {};
-  for (const k of [
+  // The listed fields in this order; a field that is absent (undefined) is left out.
+  return JSON.stringify(key, [
     "kind",
     "stage",
     "worker",
@@ -81,17 +81,14 @@ function canonicalKey(key: PatternKey): string {
     "unvalidated",
     "task",
     "rollup",
-  ] as const) {
-    if (key[k] !== undefined) ordered[k] = key[k];
-  }
-  return JSON.stringify(ordered);
+  ]);
 }
 
 export function patternId(key: PatternKey): string {
   return `p-${createHash("sha256").update(canonicalKey(key)).digest("hex").slice(0, 8)}`;
 }
 
-const KIND_WORDS: Record<SignalKind, string> = {
+const KIND_WORDS = {
   kickback: "a person sent the work back",
   retried: "a person retried the task",
   cancelled: "a person cancelled the task",
@@ -105,7 +102,7 @@ const KIND_WORDS: Record<SignalKind, string> = {
   "task-failed": "task failed",
   error: "error",
   "judge-failed": "judge failed the run",
-};
+} satisfies Record<SignalKind, string>;
 
 function patternLabel(key: PatternKey): string {
   let label = KIND_WORDS[key.kind];
@@ -247,8 +244,8 @@ function rollups(
   }
   const out: Pattern[] = [];
   for (const members of groups.values()) {
-    if (members.length < 2) continue;
-    const first = members[0] as Pattern;
+    const first = members[0];
+    if (first === undefined || members.length < 2) continue;
     const key: PatternKey = { kind: first.key.kind, rollup: true };
     if (first.key.stage !== undefined) key.stage = first.key.stage;
     if (first.key.unvalidated) key.unvalidated = true;
@@ -272,11 +269,13 @@ function rollups(
       taskIds,
       eventIds: signals.map((s) => s.eventId),
       signals,
-      firstAt: members.map((m) => m.firstAt).toSorted()[0] as string,
-      lastAt: members
-        .map((m) => m.lastAt)
-        .toSorted()
-        .at(-1) as string,
+      // `members` is not empty, so neither falls back to the first member.
+      firstAt: members.map((m) => m.firstAt).toSorted()[0] ?? first.firstAt,
+      lastAt:
+        members
+          .map((m) => m.lastAt)
+          .toSorted()
+          .at(-1) ?? first.lastAt,
       candidate: true,
       why: "rollup",
       rollup: {
@@ -294,12 +293,18 @@ function rollups(
  * `--since`: an ISO 8601 date or time, or a duration back from `now`: `<n>m`, `<n>h`, `<n>d`,
  * `<n>w`. Returns ms, or undefined when the text is neither.
  */
+const UNIT_MS = new Map([
+  ["m", 60_000],
+  ["h", 3_600_000],
+  ["d", 86_400_000],
+  ["w", 604_800_000],
+]);
+
 export function parseSince(text: string, now: number): number | undefined {
   const rel = /^(\d+)([mhdw])$/.exec(text.trim());
   if (rel) {
-    const unit = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[
-      rel[2] as "m" | "h" | "d" | "w"
-    ];
+    // The pattern allows only these four units.
+    const unit = UNIT_MS.get(rel[2] ?? "") ?? Number.NaN;
     return now - Number(rel[1]) * unit;
   }
   if (!/^\d{4}-\d{2}-\d{2}/.test(text.trim())) return undefined;

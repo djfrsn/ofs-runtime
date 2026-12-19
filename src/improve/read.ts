@@ -9,7 +9,11 @@ import type { OfsEvent } from "../exec/events.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { StoreSource } from "../runtime/records.js";
-import { buildReport, type ImproveReport } from "./patterns.js";
+import {
+  buildReport,
+  type ImproveReport,
+  type ReportOptions,
+} from "./patterns.js";
 import {
   readProposals,
   usedEventIds,
@@ -99,12 +103,13 @@ export async function improveReport(
     includeUnvalidated: request.includeUnvalidated === true,
   });
   const records = readProposals(stateDir(entry, env));
-  const report = buildReport(signals, {
+  const options: ReportOptions = {
     settings: config.settings,
     used: usedEventIds(records),
-    ...(request.since !== undefined ? { since: request.since } : {}),
-    ...(request.task !== undefined ? { task: request.task } : {}),
-  });
+  };
+  if (request.since !== undefined) options.since = request.since;
+  if (request.task !== undefined) options.task = request.task;
+  const report = buildReport(signals, options);
   const openProposals: Record<string, string[]> = {};
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).

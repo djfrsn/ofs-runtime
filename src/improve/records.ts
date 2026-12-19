@@ -7,6 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { gitSync } from "../registry/git.js";
 import type { PatternKey, RollupInfo } from "./patterns.js";
 import type { Refusal } from "./loosen.js";
@@ -130,20 +131,14 @@ export function readProposal(
  * of its signals (which is what counting used signals walks). A file that does not is not a
  * proposal — half-written, or another tool's — and no reader has to cope with it.
  */
+const RecordFields = z.looseObject({
+  id: z.string().regex(PROPOSAL_ID),
+  createdAt: z.string(),
+  pattern: z.looseObject({ id: z.string(), eventIds: z.array(z.unknown()) }),
+});
+
 function looksLikeRecord(record: ProposalRecord): boolean {
-  if (
-    typeof record.id !== "string" ||
-    !PROPOSAL_ID.test(record.id) ||
-    typeof record.createdAt !== "string"
-  )
-    return false;
-  const pattern = record.pattern as ProposalRecord["pattern"] | undefined;
-  return (
-    typeof pattern === "object" &&
-    pattern !== null &&
-    typeof pattern.id === "string" &&
-    Array.isArray(pattern.eventIds)
-  );
+  return RecordFields.safeParse(record).success;
 }
 
 /** Every proposal of a factory, oldest first. Unreadable files are skipped. */

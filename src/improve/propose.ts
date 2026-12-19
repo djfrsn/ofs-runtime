@@ -180,17 +180,18 @@ async function gitWorkspace(
       `could not add a worktree for the proposal: ${added.stderr.trim().split("\n").slice(-2).join(" ")}`,
     );
   const factoryDir = factoryRel === "" ? worktree : join(worktree, factoryRel);
-  const info = (commit?: string): Pick<ProposalRecord, "git"> => ({
-    git: {
+  const info = (commit?: string): Pick<ProposalRecord, "git"> => {
+    const gitInfo: NonNullable<ProposalRecord["git"]> = {
       repository: repo,
       factoryDir: factoryRel,
       branch,
       base,
       worktree,
       proposedFactory: factoryDir,
-      ...(commit !== undefined ? { commit } : {}),
-    },
-  });
+    };
+    if (commit !== undefined) gitInfo.commit = commit;
+    return { git: gitInfo };
+  };
   return {
     mode: "git",
     factoryDir,
@@ -407,6 +408,21 @@ function diagnosticsText(result: ValidateResult): string[] {
     );
 }
 
+/** The pattern as the record keeps it; the signals come last, after a roll-up's members. */
+function recordedPattern(p: Pattern): ProposalRecord["pattern"] {
+  const pattern: Omit<ProposalRecord["pattern"], "signals"> = {
+    id: p.id,
+    key: p.key,
+    label: p.label,
+    count: p.count,
+    taskIds: p.taskIds,
+    eventIds: p.eventIds,
+    why: p.why ?? "threshold",
+  };
+  if (p.rollup) pattern.rollup = p.rollup;
+  return Object.assign(pattern, { signals: p.signals });
+}
+
 /** Runs the session and records the proposal (state `open`, or `refused` after the bound). */
 export async function propose(input: ProposeInput): Promise<ProposalRecord> {
   const now = input.now ?? (() => new Date());
@@ -521,17 +537,7 @@ export async function propose(input: ProposeInput): Promise<ProposalRecord> {
     channel: input.who.channel,
     interactive: input.who.interactive,
     state: accepted ? "open" : "refused",
-    pattern: {
-      id: p.id,
-      key: p.key,
-      label: p.label,
-      count: p.count,
-      taskIds: p.taskIds,
-      eventIds: p.eventIds,
-      why: p.why ?? "threshold",
-      ...(p.rollup ? { rollup: p.rollup } : {}),
-      signals: p.signals,
-    },
+    pattern: recordedPattern(p),
     session: {
       worker: input.workerId,
       adapter: input.worker.harness.type,
