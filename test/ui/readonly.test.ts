@@ -173,7 +173,9 @@ describe("the control room writes nothing", () => {
       rmSync(empty, { recursive: true, force: true });
     }
   });
+});
 
+describe("the control room writes nothing", () => {
   it("reports a store with a newer schema and does not migrate it; the other factories still show", async () => {
     const tmp = mkdtempSync(join(tmpdir(), "ofs-ui-schema-"));
     try {

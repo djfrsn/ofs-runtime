@@ -185,33 +185,20 @@
       "unicorn(no-array-sort)": 2
     },
     "test/ui/factory.test.ts": {
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
+      "eslint(max-lines)": 1
     },
     "test/ui/helpers.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
-    "test/ui/improve.test.ts": {
-      "eslint(complexity)": 1
-    },
-    "test/ui/map-layout.test.ts": {
-      "eslint(max-lines-per-function)": 1
-    },
     "test/ui/measure.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "test/ui/numbers.test.ts": {
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/readonly.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(max-lines-per-function)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/ui/server.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
+      "eslint(max-lines)": 1
     }
   },
   "types": {

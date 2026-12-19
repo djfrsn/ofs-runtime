@@ -349,7 +349,9 @@ describe("layoutBlueprint", () => {
       left,
     );
   });
+});
 
+describe("layoutBlueprint", () => {
   it("finds the loops of a large blueprint, including a stage that goes back to itself", () => {
     const layout = layoutBlueprint(large());
     const back = layout.edges

@@ -337,7 +337,9 @@ describe("GET /api/measure: the benchmark runs", () => {
     expect((await http(port, "/api/measure?run=../../etc")).status).toBe(400);
     expect((await http(port, "/api/measure?run=")).status).toBe(200);
   });
+});
 
+describe("GET /api/measure: the benchmark runs", () => {
   it("counts a judge verdict by its label, and its cost over the turns that reported one", async () => {
     // A run of its own, written by hand: one trial whose judge gave a label and whose adapter
     // reported nothing, and one whose judge gave no label but whose turn cost money. The verdict

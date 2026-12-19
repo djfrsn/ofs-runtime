@@ -141,7 +141,9 @@ describe("GET /api/numbers", () => {
       "rm -rf build && npm run build",
     ]);
   });
+});
 
+describe("GET /api/numbers", () => {
   it("narrows to one factory, and a factory registered but never run has nothing to count", async () => {
     const shop = await numbers(
       `?range=all&factory=${fixture.manifest.factories.storefront.id}`,

@@ -157,7 +157,9 @@ describe("routes", () => {
       404,
     );
   });
+});
 
+describe("routes", () => {
   it("task: header, events in pages, one event by id, text on demand; the list payload holds previews only", async () => {
     const id = task("waiting");
     const t = await json<TaskResponse>(port, `/api/task/${id}`);
@@ -278,7 +280,9 @@ describe("routes", () => {
       );
     }
   });
+});
 
+describe("routes", () => {
   it("task: one row per stage visit, with who ran it, its checks, its cost and the event to scroll to", async () => {
     const kickback = (
       await json<TaskResponse>(port, `/api/task/${task("kickback")}`)

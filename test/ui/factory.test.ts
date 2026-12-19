@@ -212,7 +212,9 @@ describe("GET /api/factory/<id>", () => {
     expect(workers.get("planner")?.runs).toEqual(["plan"]);
     expect(workers.get("planner")?.declaredRole).toBeUndefined();
   });
+});
 
+describe("GET /api/factory/<id>", () => {
   it("gives nested scopes, the gates a command opens, per-stage visit limits and what `extends` resolved to", async () => {
     const m = await map(ids().release.id);
     expect(m.blueprint?.scopes.map((s) => [s.name, s.worker, s.depth])).toEqual(
