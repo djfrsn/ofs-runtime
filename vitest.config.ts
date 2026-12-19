@@ -19,7 +19,10 @@ export default defineConfig({
       "test/helpers/no-default-home.ts",
       "test/helpers/no-agent-markers.ts",
     ],
-    testTimeout: 20_000,
+    // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
+    // process several times slower than Linux, and a loaded machine does too, and tests that
+    // run git and the built CLI went past 20 s there while passing.
+    testTimeout: 60_000,
     // A hook that builds a git repository commit by commit takes over the default 10 s on a
     // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
     hookTimeout: 60_000,
