@@ -21,8 +21,9 @@ one turn on that worker's own conversation. The answer goes back into the asking
 conversation, or the foreman passes the question to a person through a gate the stage declares.
 Build it with the turn protocol the executor already has for `needs_gate`, not with a tool whose
 call stays open. Do not build B (a mailbox with tools) or C (waiting calls and parallel workers)
-now. Schedule A after the 0.2.x patches, not before 0.2.4, because it rests on gates whose answer
-must come from the log (item E5 of the [roadmap](../roadmap.md)).
+now. Schedule A as the first slice after 0.3. If the owner wants it sooner, the earliest safe
+point is after 0.2.4, because A rests on gates whose answer must come from the log (item E5 of
+the [roadmap](../roadmap.md)).
 
 The dogfood record lists its frictions, and none is a worker that had no way to ask
 ([`dogfood.md`](../dogfood.md), read). So A is the right first step if the owner wants the
@@ -34,7 +35,7 @@ runs a turn on the recipient. Three findings speak against the waiting call, and
 tools as the first step:
 
 - Codex cuts an MCP tool call after 60 seconds by default, and its ACP adapter passes no other
-  limit (read). A turn on another worker rarely fits.
+  limit (read; not tried). A turn on another worker rarely fits.
 - OpenCode attaches a client's MCP server to the directory, not to the session (read). Two
   workers in one worktree share it, so a tool cannot tell who calls.
 - A waiting call needs two turns at once in one task. The executor does one thing per step, and a
@@ -120,8 +121,9 @@ There are three ways, not one.
    adapter it stops the current generation and the model continues with the new message (read).
    It is an underscore extension: the ACP protocol pages read for this document do not define it.
    What happens when no turn is running differs: the Claude adapter starts a new turn unless the
-   caller asks otherwise, OpenCode refuses and tells the caller to prompt, and the Codex adapter
-   starts a new turn (read, in each adapter's code). This runtime never calls it (read).
+   caller asks otherwise, and the Codex adapter starts a new turn (read, in the installed code);
+   OpenCode refuses and tells the caller to prompt (read, in the source of its development
+   branch, not of the installed 2.5.1). This runtime never calls it (read).
 3. **A second prompt.** It waits. The driver runs turns of one conversation one after another
    (`runTurn` in [`driver.ts`](../../src/harness/driver.ts), read), and the Claude adapter queues
    prompts too (read). So it is not a way into a running turn.
@@ -140,9 +142,9 @@ stdio stub, sent `initialize` and `tools/list` to both, and sent the header (ran
 
 | Adapter and version | Transports | Scope of the server | Limit on one tool call | Notes |
 | --- | --- | --- | --- | --- |
-| Claude adapter 0.66.0 | stdio, HTTP, SSE (ran) | The session: the adapter passes the servers into that session's options (read). | About 28 hours for the whole call; 30 minutes without progress on stdio, 5 minutes on HTTP; 60 seconds for an HTTP server to start answering (read, in Claude Code's documentation; that it applies through the adapter is inferred). | Tools are named `mcp__<server>__<tool>`. In `default` mode the agent asks permission for them, and the default policy allows such names ([`harness.md`](../harness.md), read). |
-| Codex adapter 1.1.7 | stdio, HTTP (ran). SSE and MCP over ACP are refused (read). | The session's Codex configuration (read). | 60 seconds by default (read, in Codex's documentation). The adapter writes only the command, arguments and environment, or the URL and headers, so no other limit can be passed (read). | A client server whose name is already in the user's Codex configuration is dropped without an error, unless an environment variable turns that filter off (read). Codex sent no permission request in any run of this repository ([`harness.md`](../harness.md)), so the policy does not see its tool calls. |
-| OpenCode 2.5.1 | stdio, HTTP (ran). No SSE (ran). | **The directory, for the life of the process.** Other sessions in that directory can use the server, and a server of the same name replaces the earlier one (read, in OpenCode's documentation and source on its development branch, 2.6). | Not found. | It sent no permission request in this repository's runs either. |
+| Claude adapter 0.66.0 | stdio and HTTP (ran). SSE is advertised (ran, `initialize` only). | The session: the adapter passes the servers into that session's options (read). | About 28 hours for the whole call; 30 minutes without progress on stdio, 5 minutes on HTTP; 60 seconds for an HTTP server to start answering (read, in Claude Code's documentation; that it applies through the adapter is inferred). | Tools are named `mcp__<server>__<tool>`. In `default` mode the agent asks permission for them, and the default policy allows such names ([`harness.md`](../harness.md), read). |
+| Codex adapter 1.1.7 | stdio and HTTP (ran). SSE and MCP over ACP are refused (read). | The session's Codex configuration (read). | 60 seconds by default (read, in Codex's documentation; that it applies through the adapter is inferred). The adapter writes only the command, arguments and environment, or the URL and headers, so no other limit can be passed (read). | A client server whose name is already in the user's Codex configuration is dropped without an error, unless an environment variable turns that filter off (read). Codex sent no permission request in any run of this repository ([`harness.md`](../harness.md)), so the policy does not see its tool calls. |
+| OpenCode 2.5.1 | stdio and HTTP (ran). SSE is not advertised (ran, `initialize` only). | **The directory, for the life of the process.** Other sessions in that directory can use the server, and a server of the same name replaces the earlier one (read, in OpenCode's documentation and source on its development branch, 2.6). | Not found. | It sent no permission request in this repository's runs either. |
 
 What this does not show: that the model sees the tools and calls them. Reading settles that the
 adapters hand the servers to the agent programs; it does not settle the model's side. The
@@ -156,8 +158,10 @@ Two consequences for any design that uses tools:
   environment (`processFor` in [`driver.ts`](../../src/harness/driver.ts), read). Two workers on
   OpenCode in one task therefore share one process and one directory, and so one set of MCP
   servers (inferred). A server that knows its caller by the session it was given to does not work
-  there. What works: one OpenCode process per conversation when the runtime supplies a server, by
-  adding the conversation key to the process key.
+  there. A likely fix is one OpenCode process per conversation when the runtime supplies a
+  server, by adding the conversation key to the process key (inferred, not tried: if OpenCode
+  keeps these servers in a background service that several of its processes share, two processes
+  in one directory would still share them).
 - **Codex.** The server needs a name the user's configuration cannot hold, and the runtime should
   fail the turn when the agent never connected, because the adapter gives no error.
 
@@ -263,7 +267,15 @@ stages:
 
 `x-ofs.ask` is `true` or `{ max?, gate? }`. Without it a stage cannot ask. Without `gate` a
 question never reaches a person. The gate is an ordinary OFS gate, so another tool reads a valid
-factory. The runtime opens it only for a passed question and skips it when the stage completes.
+factory. Three rules set it apart from the stage's other gates:
+
+- The runtime opens it only for a passed question. It is skipped when the stage completes.
+- The worker cannot ask for it with `needs_gate`. Today a stage may request any gate it declares
+  (`stepTurn`, and the `requestable` list in its prompt); the ask gate is taken out of that list
+  and a direct request is rejected, or the foreman would be bypassed.
+- It opens at most once per visit, as every gate does today (`requested` in the position). After
+  one pass in a visit the foreman is no longer offered the pass and must answer. So `max: 2`
+  means at most two questions, of which at most one goes to a person.
 
 **The protocol.** The stage's turn may end with:
 
@@ -302,7 +314,7 @@ A turn that answers is a `turn.completed` with `kind: answer`. A refused questio
 | `src/exec/prompts.ts` | `stageProtocol`, new `answerPrompt` and `afterAnswerPrompt` | Tell the stage it may ask; ask the scope's worker; continue the stage with the answer. |
 | `src/exec/position.ts` | `Phase` | A phase `answer` with the question's id and text reference. |
 | `src/exec/events.ts` | `PayloadMap` | The three events. |
-| `src/exec/executor.ts` | `stepTurn`, `step`, new `stepAnswer`, `normalizeGates` | Commit the question; run the answer turn; on an answer go back to phase `turn` with the follow-up and the same attempt; on a pass go to phase `wait`; skip the ask gate at completion. |
+| `src/exec/executor.ts` | `stepTurn`, `step`, new `stepAnswer`, `normalizeGates` | Commit the question; run the answer turn; on an answer go back to phase `turn` with the follow-up and the same attempt; on a pass go to phase `wait`; skip the ask gate at completion; leave the ask gate out of `requestable` and reject a `needs_gate` that names it. |
 | `src/model/types.ts` | `TurnKind` | Add `answer`. |
 | `src/exec/rebuild.ts`, `src/exec/log.ts` | `rebuildTaskState`, `renderLogText`, `renderTrace` | The new phase and events. |
 | `src/exec/fake-agent.ts` | `reply`, `scriptTable` | `reply.needsAnswer`, `reply.answer`, `reply.pass`; match on kind `answer`. |
@@ -321,6 +333,8 @@ the rows belong to the rebuilt page.
 - A question, an answer, and the stage continues in the same conversation with the same attempt.
 - A pass opens the named gate with the worker's question; the stage continues with the words of
   `gate.answered`, not with text from the foreman.
+- A `needs_gate` that names the ask gate is rejected. After one pass in a visit the answer prompt
+  offers no pass, and a second pass is refused.
 - A question on a stage without `x-ofs.ask` is rejected and uses an attempt. The third question
   with `max: 2` is rejected; the task fails at `maxAttempts` with the reason.
 - An answer turn that returns a question, or no valid result, is asked again and fails at the
@@ -335,10 +349,20 @@ the rows belong to the rebuilt page.
 **Size.** Medium: one phase, one turn kind, three events, three prompts, about the size of the
 path a requested gate takes today.
 
-**Depends on.** E5 of the roadmap, so that a passed question continues only on a `gate.answered`
-in the log (pulled into 0.2.4). It touches the files that 0.2.2 and 0.2.3 change in `src/exec`,
-so it should not be built at the same time. A turn limit per stage (C2) applies to answer turns
-as the asking stage's limit.
+**Depends on.**
+
+- E5, so that a passed question continues only on a `gate.answered` in the log (pulled into
+  0.2.4).
+- 0.2.2 and 0.2.3 change the same files of `src/exec`; A should not be built at the same time.
+- 0.2.7 lets one approval answer gates marked pre-approvable. An ask gate must never be one: its
+  question does not exist when the approval is given. A validation rule says so.
+- 0.2.8 lets a person answer on the page. A passed question is an ordinary open gate, so it can
+  be answered there with no further work.
+- U1 stays open. A passed question waits on the same channel as every gate, a terminal on the
+  machine. In the dogfood record that channel was the bottleneck: the owner was away and no gate
+  was answered by a person. A does not change that; it only lets the foreman settle the
+  questions that need no person.
+- A turn limit per stage (C2) applies to an answer turn as the asking stage's limit.
 
 **Goals.**
 
@@ -428,7 +452,7 @@ has an id.
 | `src/exec/executor.ts` | `turn`, `stepTurn`, `stepEdges`, `stepGates` | Offer no tools on a review turn; turn sent messages into events; add the delivery section. |
 | `src/exec/prompts.ts` | new `messagesSection` | The delivery section. |
 | `src/exec/store.ts` | | A cache table of messages and their delivery, written from the events. |
-| `src/ui/server/api/task.ts`, `factory-map.ts` | | Messages in the task's data; the declared routes on the map. |
+| `src/ui/server/api/task.ts`, `src/ui/server/factory-map.ts` | | Messages in the task's data; the declared routes on the map. |
 
 **What the control room shows.** A thread per task: sender, recipient, text, when it was
 delivered and into which turn, and every refusal with its reason. On the factory map, the
@@ -453,7 +477,7 @@ agents' processes, not in a file (see the loopback answer below).
 | Goal | Result | Why |
 | --- | --- | --- |
 | 1 | Not met for parallel work; delegate slightly wider | A worker can ask a specialist that is not its scope's worker. |
-| 2 | Partly | The same tools on all three adapters, but OpenCode needs its own process per conversation, and no model was shown to call them. Messages stay inside one task. |
+| 2 | Partly | The same tools on all three adapters, but OpenCode shares a client's servers across the sessions of a directory, and no model was shown to call them. Messages stay inside one task. |
 | 3 | Met | Delivery is the runtime's act at the next turn. `list_messages` exists for reading during a turn, not for waiting. |
 | 4 | Met inside a task | As in A. |
 | 5 | Met | Notes are addressed and logged. |
@@ -502,11 +526,25 @@ stages:
 - A tool call that outlives Codex's 60 seconds. With the adapter as it is, it cannot (read).
 - For news that should reach a running worker, steering, which is an extension outside the
   protocol pages and behaves differently per adapter when the session is idle.
-- One process per conversation on OpenCode, as in B, and a per-turn policy for the answering
-  turn.
+- A way to keep one conversation's server apart from another's on OpenCode, as in B, and a
+  per-turn policy for the answering turn.
 
 **Events.** Those of A and B, and `parallel.started`, `parallel.run.ended`, `parallel.joined` and
 `message.steered`.
+
+**Changes**, on top of B. The table names where the work falls; C is not designed to the level
+of A, because the recommendation is not to build it.
+
+| File | Symbol | Change |
+| --- | --- | --- |
+| `schemas/x-ofs.schema.json` | `$defs.stage` | `parallel`; `ask.wait`. |
+| `src/exec/position.ts` | `Position`, `Frame`, `Phase` | Several runs in flight, each with its own phase. |
+| `src/exec/executor.ts` | `run`, `step`, `commit`, every `step*` | Take a step per run; join; write a waiting question and its answer before the step ends. |
+| `src/exec/store.ts`, `src/exec/rebuild.ts` | leases, `rebuildTaskState` | A lease and counters per run; rebuild a set of runs. |
+| `src/registry/worktrees.ts` | the worktree provider's `prepare` and `commit` | A worktree and a branch per parallel run; the join. |
+| `src/harness/driver.ts` | `turn`, `answerPermission` | Keep a tool call open across another conversation's turn; a policy per turn. |
+| `src/harness/acp-client.ts` | new request | Call `_session/steering`. |
+| `src/harness/session-tools.ts` | | `ask_worker`, and the rules against deadlock. |
 
 **What the control room shows.** A task with several stages running, one lane per run, the open
 questions between lanes, and the join.
@@ -545,8 +583,8 @@ touched; a test holds it byte for byte. The question and the answer sit in the a
 foreman's conversations, which the reviewer never sees. One thing is new: the foreman's answer can
 steer the author, and the reviewer does not know it; the answer is in the log. B: a rule that
 names a reviewing worker is an error, a review turn is offered no tools, and on OpenCode the
-reviewer needs its own process, or it sees the author's server (inferred from OpenCode's
-directory scope).
+reviewer must not share the author's set of servers, or it sees the author's server (inferred
+from OpenCode's directory scope; whether a process of its own is enough was not tried).
 
 **The human-only gate channel.** Could a message answer a gate? In A there is no code path.
 
@@ -617,16 +655,17 @@ itself is worth building now is open, because the record shows no task that need
 
 ## Recommendation and decisions
 
-Build A. Place it after the 0.2.x patches of [issue 1](https://github.com/djfrsn/ofs-runtime/issues/1),
-which the owner has put first, and not before 0.2.4. The roadmap's 0.3 holds what remains of
-what was built; a new feature does not belong there unless the owner says so, so the proposal is
-the first slice after 0.3, or a slice of 0.3 if the owner wants it sooner.
+Build A, as the first slice after 0.3. The owner has put the patches of
+[issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) first, and the roadmap's 0.3 holds what
+remains of what was built; a new feature belongs in neither. If the owner wants it sooner, the
+earliest safe point is after 0.2.4, which closes E5.
 
 Decisions before any code:
 
 1. **Build it now, later or not at all?** Options: nothing until a real task shows the need; A
-   after 0.2.x; A and B together. Pick: A after 0.2.x. If the owner prefers evidence first, count
-   in the next real tasks how often a stage states an assumption it could not check.
+   alone; A and B together. Pick: A alone, at the point decision 8 names. If the owner prefers
+   evidence first, count in the next real tasks how often a stage states an assumption it could
+   not check.
 2. **How does a worker ask?** Options: a result that ends the turn (`needs_answer`); a tool whose
    call stays open. Pick: the result. It is the same on every adapter, it survives a crash, and a
    question for a person has to end the turn anyway.
@@ -642,8 +681,8 @@ Decisions before any code:
    never. The foreman's conversation holds the author's questions, and its answer could carry
    them to the reviewer.
 7. **The limits.** Options for `max`: 1, 2, 3 per visit. Pick: 2, and 4000 bytes per question.
-8. **The version.** Options: a patch at the end of 0.2.x; a slice of 0.3; the first slice after
-   0.3. Pick: the first slice after 0.3; the earliest safe point is after 0.2.4.
+8. **The version.** Options: a patch of 0.2.x after 0.2.4; a slice of 0.3; the first slice after
+   0.3. Pick: the first slice after 0.3.
 
 ## Why not A2A
 
@@ -727,7 +766,8 @@ Read on 2026-12-18.
   probe shows the connection and the tool list only. No model was called for this document.
 - Steering in use. Only its advertisement was run; its behaviour was read in the adapters' code.
 - OpenCode's directory scope for MCP servers on the installed version. It was read in the
-  documentation and source of a later version, and not tried with two sessions.
+  documentation and source of a later version, and not tried with two sessions. Whether one
+  process per conversation separates the servers was not tried either.
 - That Claude Code's time limits on MCP tool calls apply unchanged through the ACP adapter.
 - Whether an agent keeps a session's MCP token where another process can read it.
 - Any limit OpenCode puts on the length of one tool call.
