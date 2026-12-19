@@ -1,9 +1,15 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import type { FactoryPaths } from '../exec/home.js';
-import { benchRunDir } from './paths.js';
-import type { BenchTarget, WorkerOverride } from './suite.js';
-import type { FinalRepoState } from './trial-workspace.js';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import type { FactoryPaths } from "../exec/home.js";
+import { benchRunDir } from "./paths.js";
+import type { BenchTarget, WorkerOverride } from "./suite.js";
+import type { FinalRepoState } from "./trial-workspace.js";
 
 /** Benchmark reports: the record of every trial and a comparison of the configurations. */
 
@@ -15,7 +21,13 @@ import type { FinalRepoState } from './trial-workspace.js';
  *   measured nothing because the provider or the configuration refused (`ran` is false then).
  * - `not-run`: the combination was filtered out.
  */
-export type TrialOutcome = 'pass' | 'fail' | 'judge-only' | 'needs_human' | 'error' | 'not-run';
+export type TrialOutcome =
+  | "pass"
+  | "fail"
+  | "judge-only"
+  | "needs_human"
+  | "error"
+  | "not-run";
 
 export interface CheckResult {
   name: string;
@@ -30,7 +42,7 @@ export interface CheckResult {
 
 export interface JudgeResult {
   /** `pass` / `fail`, or absent when the judge did not run. */
-  label?: 'pass' | 'fail';
+  label?: "pass" | "fail";
   passed?: boolean;
   reason?: string;
   model?: string;
@@ -110,7 +122,12 @@ export interface ConfigurationSummary {
   /** pass / (pass + fail): trials decided by code checks only. Null when none was. */
   codePassRate: number | null;
   /** Judge verdicts: passed of judged. Unvalidated. */
-  judge: { passed: number; judged: number; rate: number | null; validated: false };
+  judge: {
+    passed: number;
+    judged: number;
+    rate: number | null;
+    validated: false;
+  };
   /** Over trials that ran. Null when none ran. */
   meanDurationMs: number | null;
   /** Sums over the trials that reported them; `reported` counts those trials. */
@@ -129,27 +146,48 @@ export interface BenchReport {
   /** Benchmark trials are tasks in this separate store, never in the factory's own task list. */
   store: string;
   judgeModel?: string;
-  configurations: Array<{ name: string; overrides: WorkerOverride[]; selected: boolean }>;
-  tasks: Array<{ slug: string; title: string; selected: boolean; checks: number }>;
+  configurations: Array<{
+    name: string;
+    overrides: WorkerOverride[];
+    selected: boolean;
+  }>;
+  tasks: Array<{
+    slug: string;
+    title: string;
+    selected: boolean;
+    checks: number;
+  }>;
   trials: TrialRecord[];
   summary: ConfigurationSummary[];
 }
 
-export function summarize(configurations: BenchReport['configurations'], trials: readonly TrialRecord[]): ConfigurationSummary[] {
+export function summarize(
+  configurations: BenchReport["configurations"],
+  trials: readonly TrialRecord[],
+): ConfigurationSummary[] {
   return configurations.map((c) => {
     const mine = trials.filter((t) => t.configuration === c.name);
-    const count = (o: TrialOutcome): number => mine.filter((t) => t.outcome === o).length;
-    const pass = count('pass');
-    const fail = count('fail');
+    const count = (o: TrialOutcome): number =>
+      mine.filter((t) => t.outcome === o).length;
+    const pass = count("pass");
+    const fail = count("fail");
     const judged = mine.filter((t) => t.judge.label !== undefined);
     const judgePassed = judged.filter((t) => t.judge.passed).length;
     const ran = mine.filter((t) => t.ran);
-    const durations = ran.map((t) => t.durationMs).filter((d): d is number => d !== undefined);
-    const tokenTrials = ran.filter((t) => t.usage.inputTokens !== undefined || t.usage.outputTokens !== undefined);
+    const durations = ran
+      .map((t) => t.durationMs)
+      .filter((d): d is number => d !== undefined);
+    const tokenTrials = ran.filter(
+      (t) =>
+        t.usage.inputTokens !== undefined || t.usage.outputTokens !== undefined,
+    );
     const costTrials = ran.filter((t) => t.usage.costUsd !== undefined);
-    const errors = mine.filter((t) => t.outcome === 'error');
+    const errors = mine.filter((t) => t.outcome === "error");
     // Nothing of this configuration ran, and it was not only the filters: say why, once.
-    const notRunReason = ran.length === 0 && errors.length > 0 ? (errors[0]?.reason ?? 'the trials ended with an error') : undefined;
+    const notRunReason =
+      ran.length === 0 && errors.length > 0
+        ? (errors[0]?.reason ?? "the trials ended with an error")
+        : undefined;
     return {
       configuration: c.name,
       overrides: c.overrides,
@@ -157,20 +195,34 @@ export function summarize(configurations: BenchReport['configurations'], trials:
       ran: ran.length,
       pass,
       fail,
-      judgeOnly: count('judge-only'),
-      needsHuman: count('needs_human'),
-      error: count('error'),
-      notRun: count('not-run'),
+      judgeOnly: count("judge-only"),
+      needsHuman: count("needs_human"),
+      error: count("error"),
+      notRun: count("not-run"),
       ...(notRunReason !== undefined ? { notRunReason } : {}),
       codePassRate: pass + fail === 0 ? null : pass / (pass + fail),
-      judge: { passed: judgePassed, judged: judged.length, rate: judged.length === 0 ? null : judgePassed / judged.length, validated: false },
-      meanDurationMs: durations.length === 0 ? null : durations.reduce((a, b) => a + b, 0) / durations.length,
+      judge: {
+        passed: judgePassed,
+        judged: judged.length,
+        rate: judged.length === 0 ? null : judgePassed / judged.length,
+        validated: false,
+      },
+      meanDurationMs:
+        durations.length === 0
+          ? null
+          : durations.reduce((a, b) => a + b, 0) / durations.length,
       tokens: {
         input: tokenTrials.reduce((a, t) => a + (t.usage.inputTokens ?? 0), 0),
-        output: tokenTrials.reduce((a, t) => a + (t.usage.outputTokens ?? 0), 0),
+        output: tokenTrials.reduce(
+          (a, t) => a + (t.usage.outputTokens ?? 0),
+          0,
+        ),
         reported: tokenTrials.length,
       },
-      cost: { usd: costTrials.reduce((a, t) => a + (t.usage.costUsd ?? 0), 0), reported: costTrials.length },
+      cost: {
+        usd: costTrials.reduce((a, t) => a + (t.usage.costUsd ?? 0), 0),
+        reported: costTrials.length,
+      },
     };
   });
 }
@@ -179,83 +231,106 @@ export function summarize(configurations: BenchReport['configurations'], trials:
 // Markdown
 // ---------------------------------------------------------------------------
 
-const pct = (rate: number | null): string => (rate === null ? 'n/a' : `${Math.round(rate * 100)}%`);
+const pct = (rate: number | null): string =>
+  rate === null ? "n/a" : `${Math.round(rate * 100)}%`;
 
 function ratio(num: number, den: number, rate: number | null): string {
-  return den === 0 ? 'n/a' : `${num}/${den} (${pct(rate)})`;
+  return den === 0 ? "n/a" : `${num}/${den} (${pct(rate)})`;
 }
 
 function seconds(ms: number | null | undefined): string {
-  return ms === null || ms === undefined ? 'n/a' : `${(ms / 1000).toFixed(1)} s`;
+  return ms === null || ms === undefined
+    ? "n/a"
+    : `${(ms / 1000).toFixed(1)} s`;
 }
 
 function tokens(s: ConfigurationSummary): string {
-  if (s.tokens.reported === 0) return 'not reported';
-  const partial = s.tokens.reported < s.ran ? ` (${s.tokens.reported} of ${s.ran} trials)` : '';
-  return `${s.tokens.input.toLocaleString('en-US')} / ${s.tokens.output.toLocaleString('en-US')}${partial}`;
+  if (s.tokens.reported === 0) return "not reported";
+  const partial =
+    s.tokens.reported < s.ran
+      ? ` (${s.tokens.reported} of ${s.ran} trials)`
+      : "";
+  return `${s.tokens.input.toLocaleString("en-US")} / ${s.tokens.output.toLocaleString("en-US")}${partial}`;
 }
 
 function cost(s: ConfigurationSummary): string {
-  if (s.cost.reported === 0) return 'not reported';
-  const partial = s.cost.reported < s.ran ? ` (${s.cost.reported} of ${s.ran} trials)` : '';
+  if (s.cost.reported === 0) return "not reported";
+  const partial =
+    s.cost.reported < s.ran ? ` (${s.cost.reported} of ${s.ran} trials)` : "";
   return `${s.cost.usd.toFixed(4)}${partial}`;
 }
 
 function cell(text: string): string {
-  return text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+  return text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 }
 
 function targetText(t: BenchTarget): string {
-  return t.kind === 'worker' ? `worker \`${t.worker}\`` : t.kind === 'stage' ? `stage \`${t.stage}\`` : 'the whole task (scopeMode: task)';
+  return t.kind === "worker"
+    ? `worker \`${t.worker}\``
+    : t.kind === "stage"
+      ? `stage \`${t.stage}\``
+      : "the whole task (scopeMode: task)";
 }
 
 function overridesText(overrides: WorkerOverride[]): string {
-  if (overrides.length === 0) return 'factory as declared';
+  if (overrides.length === 0) return "factory as declared";
   return overrides
-    .map((o) => `${o.worker}: ${o.model ?? `${String(o.harness?.type ?? '(inherited type)')} ${String(o.harness?.model ?? '')}`.trim()}`)
-    .join('; ');
+    .map(
+      (o) =>
+        `${o.worker}: ${o.model ?? `${String(o.harness?.type ?? "(inherited type)")} ${String(o.harness?.model ?? "")}`.trim()}`,
+    )
+    .join("; ");
 }
 
 function outcomeText(t: TrialRecord): string {
-  if (t.outcome === 'not-run') return `not run (${t.reason ?? 'filtered'})`;
-  if (t.outcome === 'error' && !t.ran) return `error, not run (${t.reason ?? ''})`;
-  if (t.outcome === 'error') return `error (${t.reason ?? ''})`;
-  if (t.outcome === 'needs_human') return `needs_human (${t.reason ?? ''})`;
+  if (t.outcome === "not-run") return `not run (${t.reason ?? "filtered"})`;
+  if (t.outcome === "error" && !t.ran)
+    return `error, not run (${t.reason ?? ""})`;
+  if (t.outcome === "error") return `error (${t.reason ?? ""})`;
+  if (t.outcome === "needs_human") return `needs_human (${t.reason ?? ""})`;
   return t.outcome;
 }
 
 function checksText(t: TrialRecord): string {
-  if (!t.ran || t.checks.length === 0) return t.ran && t.outcome !== 'needs_human' && t.outcome !== 'error' ? 'none' : '-';
-  return t.checks.map((c) => `${c.name}: ${c.passed ? 'pass' : c.timedOut ? 'timeout' : `fail (exit ${c.exitCode ?? 'none'})`}`).join(', ');
+  if (!t.ran || t.checks.length === 0)
+    return t.ran && t.outcome !== "needs_human" && t.outcome !== "error"
+      ? "none"
+      : "-";
+  return t.checks
+    .map(
+      (c) =>
+        `${c.name}: ${c.passed ? "pass" : c.timedOut ? "timeout" : `fail (exit ${c.exitCode ?? "none"})`}`,
+    )
+    .join(", ");
 }
 
 function judgeText(t: TrialRecord): string {
   if (t.judge.label !== undefined) return `${t.judge.label}, unvalidated`;
-  return t.judge.notRun !== undefined ? `not run (${t.judge.notRun})` : '-';
+  return t.judge.notRun !== undefined ? `not run (${t.judge.notRun})` : "-";
 }
 
 function usageText(t: TrialRecord): string {
-  if (!t.ran) return '-';
+  if (!t.ran) return "-";
   const tok =
     t.usage.inputTokens !== undefined || t.usage.outputTokens !== undefined
-      ? `${(t.usage.inputTokens ?? 0).toLocaleString('en-US')} / ${(t.usage.outputTokens ?? 0).toLocaleString('en-US')}`
-      : 'n/a';
+      ? `${(t.usage.inputTokens ?? 0).toLocaleString("en-US")} / ${(t.usage.outputTokens ?? 0).toLocaleString("en-US")}`
+      : "n/a";
   return tok;
 }
 
 export function renderMarkdown(report: BenchReport): string {
   const lines: string[] = [
     `# Benchmark: ${report.suite.name}`,
-    '',
+    "",
     `Run \`${report.runId}\` of suite \`${report.suite.slug}\` (factory ${report.factory}), target ${targetText(report.suite.target)}, ${report.trialsPerTask} trial(s) per task, ${report.startedAt} to ${report.endedAt}.`,
-    '',
-    'Outcomes come from the code checks of each task (exit codes). The judge column is an LLM verdict on the',
-    `task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ''}; it is **unvalidated** and reported separately.`,
-    '',
-    '## Configurations',
-    '',
-    '| Configuration | Overrides | Code pass rate | Judge pass rate (unvalidated) | Mean duration | Tokens in / out | Cost (USD) | Other outcomes |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    "",
+    "Outcomes come from the code checks of each task (exit codes). The judge column is an LLM verdict on the",
+    `task's success criteria${report.judgeModel ? ` (model ${report.judgeModel})` : ""}; it is **unvalidated** and reported separately.`,
+    "",
+    "## Configurations",
+    "",
+    "| Configuration | Overrides | Code pass rate | Judge pass rate (unvalidated) | Mean duration | Tokens in / out | Cost (USD) | Other outcomes |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const s of report.summary) {
     const other = [
@@ -265,44 +340,62 @@ export function renderMarkdown(report: BenchReport): string {
       s.notRun && `${s.notRun} not run`,
     ]
       .filter(Boolean)
-      .join(', ');
+      .join(", ");
     lines.push(
-      `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${s.notRunReason !== undefined ? 'not run' : ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? ' unvalidated' : ''} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || '-'} |`,
+      `| ${cell(s.configuration)} | ${cell(overridesText(s.overrides))} | ${s.notRunReason !== undefined ? "not run" : ratio(s.pass, s.pass + s.fail, s.codePassRate)} | ${ratio(s.judge.passed, s.judge.judged, s.judge.rate)}${s.judge.judged > 0 ? " unvalidated" : ""} | ${seconds(s.meanDurationMs)} | ${tokens(s)} | ${cost(s)} | ${other || "-"} |`,
     );
   }
   const notRun = report.summary.filter((s) => s.notRunReason !== undefined);
   if (notRun.length > 0) {
-    lines.push('');
-    for (const s of notRun) lines.push(`Not run: \`${cell(s.configuration)}\` — ${cell(s.notRunReason as string)}. Its rows below are not failures of the tasks.`);
+    lines.push("");
+    for (const s of notRun)
+      lines.push(
+        `Not run: \`${cell(s.configuration)}\` — ${cell(s.notRunReason as string)}. Its rows below are not failures of the tasks.`,
+      );
   }
-  lines.push('', '## Tasks', '');
+  lines.push("", "## Tasks", "");
   for (const task of report.tasks) {
-    lines.push(`### ${task.slug}: ${task.title}`, '');
-    if (task.checks === 0) lines.push('This task has no code checks: its outcome is `judge-only`.', '');
-    lines.push('| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) |', '| --- | --- | --- | --- | --- | --- | --- | --- |');
+    lines.push(`### ${task.slug}: ${task.title}`, "");
+    if (task.checks === 0)
+      lines.push(
+        "This task has no code checks: its outcome is `judge-only`.",
+        "",
+      );
+    lines.push(
+      "| Configuration | Trial | Outcome | Checks | Judge | Duration | Tokens in / out | Cost (USD) |",
+      "| --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
     for (const t of report.trials.filter((x) => x.task === task.slug)) {
       lines.push(
-        `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : '-'} | ${usageText(t)} | ${t.ran ? (t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : 'n/a') : '-'} |`,
+        `| ${cell(t.configuration)} | ${t.trial} | ${cell(outcomeText(t))} | ${cell(checksText(t))} | ${cell(judgeText(t))} | ${t.ran ? seconds(t.durationMs) : "-"} | ${usageText(t)} | ${t.ran ? (t.usage.costUsd !== undefined ? t.usage.costUsd.toFixed(4) : "n/a") : "-"} |`,
       );
     }
-    lines.push('');
+    lines.push("");
   }
   const verdicts = report.trials.filter((t) => t.judge.usage !== undefined);
   if (verdicts.length > 0) {
-    const judgeCost = verdicts.filter((t) => t.judge.usage?.costUsd !== undefined);
-    const usd = judgeCost.reduce((a, t) => a + (t.judge.usage?.costUsd ?? 0), 0);
+    const judgeCost = verdicts.filter(
+      (t) => t.judge.usage?.costUsd !== undefined,
+    );
+    const usd = judgeCost.reduce(
+      (a, t) => a + (t.judge.usage?.costUsd ?? 0),
+      0,
+    );
     lines.push(
-      `Judge usage (not included in the figures above): ${verdicts.length} verdict(s), cost ${judgeCost.length === 0 ? 'not reported' : `${usd.toFixed(4)} USD`}.`,
-      '',
+      `Judge usage (not included in the figures above): ${verdicts.length} verdict(s), cost ${judgeCost.length === 0 ? "not reported" : `${usd.toFixed(4)} USD`}.`,
+      "",
     );
   }
   const errors = report.trials.filter((t) => t.errors.length > 0);
   if (errors.length > 0) {
-    lines.push('## Errors', '');
-    for (const t of errors) lines.push(`- ${t.configuration} / ${t.task} #${t.trial}: ${t.errors.map(cell).join('; ')}`);
-    lines.push('');
+    lines.push("## Errors", "");
+    for (const t of errors)
+      lines.push(
+        `- ${t.configuration} / ${t.task} #${t.trial}: ${t.errors.map(cell).join("; ")}`,
+      );
+    lines.push("");
   }
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -316,18 +409,24 @@ function writeAtomic(file: string, text: string): void {
 }
 
 /** Writes `report.json` and `report.md` to `factories/<id>/bench/runs/<run-id>/`. */
-export function writeReport(bench: FactoryPaths, report: BenchReport): { json: string; markdown: string } {
+export function writeReport(
+  bench: FactoryPaths,
+  report: BenchReport,
+): { json: string; markdown: string } {
   const dir = benchRunDir(bench, report.runId);
   mkdirSync(dir, { recursive: true });
-  const json = join(dir, 'report.json');
-  const markdown = join(dir, 'report.md');
+  const json = join(dir, "report.json");
+  const markdown = join(dir, "report.md");
   writeAtomic(json, `${JSON.stringify(report, null, 2)}\n`);
   writeAtomic(markdown, renderMarkdown(report));
   return { json, markdown };
 }
 
-export function readReport(bench: FactoryPaths, runId: string): BenchReport | undefined {
-  const file = join(benchRunDir(bench, runId), 'report.json');
+export function readReport(
+  bench: FactoryPaths,
+  runId: string,
+): BenchReport | undefined {
+  const file = join(benchRunDir(bench, runId), "report.json");
   if (!existsSync(file)) return undefined;
-  return JSON.parse(readFileSync(file, 'utf8')) as BenchReport;
+  return JSON.parse(readFileSync(file, "utf8")) as BenchReport;
 }

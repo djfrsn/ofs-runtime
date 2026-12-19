@@ -4,12 +4,12 @@
  * `ofs start --drain` is spawned with the same Node binary. It runs the queued tasks and exits
  * when nothing is runnable. It shares no stdio with the MCP server and is not waited for.
  */
-import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { NESTED_SESSION_MARKERS } from '../harness/env.js';
-import { runtimeProcessAlive } from '../runtime/api.js';
-import type { Runtime } from '../runtime/runtime.js';
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { NESTED_SESSION_MARKERS } from "../harness/env.js";
+import { runtimeProcessAlive } from "../runtime/api.js";
+import type { Runtime } from "../runtime/runtime.js";
 
 export interface SpawnRequest {
   command: string;
@@ -23,24 +23,34 @@ export type SpawnDetached = (request: SpawnRequest) => { pid?: number };
 
 /** The real spawn: detached, no stdio, not referenced by this process's event loop. */
 export const spawnDetached: SpawnDetached = (request) => {
-  const child = spawn(request.command, request.args, { cwd: request.cwd, env: request.env, detached: true, stdio: 'ignore', windowsHide: true });
-  child.on('error', (error) => process.stderr.write(`ofs mcp: could not start the runtime process: ${error.message}\n`));
+  const child = spawn(request.command, request.args, {
+    cwd: request.cwd,
+    env: request.env,
+    detached: true,
+    stdio: "ignore",
+    windowsHide: true,
+  });
+  child.on("error", (error) =>
+    process.stderr.write(
+      `ofs mcp: could not start the runtime process: ${error.message}\n`,
+    ),
+  );
   child.unref();
   return child.pid !== undefined ? { pid: child.pid } : {};
 };
 
 /** This package's CLI entry (`dist/cli/main.js` in the built package). */
 export function defaultCliEntry(): string {
-  return fileURLToPath(new URL('../cli/main.js', import.meta.url));
+  return fileURLToPath(new URL("../cli/main.js", import.meta.url));
 }
 
 export type RuntimeProcessState =
   /** An `ofs start` process was already alive; it picks the task up. */
-  | 'already_running'
+  | "already_running"
   /** This call started `ofs start --drain`. */
-  | 'started'
+  | "started"
   /** None is alive and auto-start is off in the machine config: the user runs `ofs start`. */
-  | 'not_running';
+  | "not_running";
 
 export interface AutoStartOptions {
   spawn?: SpawnDetached;
@@ -50,9 +60,12 @@ export interface AutoStartOptions {
 }
 
 /** Makes sure a runtime process will pick up queued tasks, as far as the machine config allows. */
-export function ensureRuntimeProcess(runtime: Runtime, options: AutoStartOptions = {}): { state: RuntimeProcessState; pid?: number } {
-  if (runtimeProcessAlive(runtime)) return { state: 'already_running' };
-  if (!runtime.config().mcp.autoStart) return { state: 'not_running' };
+export function ensureRuntimeProcess(
+  runtime: Runtime,
+  options: AutoStartOptions = {},
+): { state: RuntimeProcessState; pid?: number } {
+  if (runtimeProcessAlive(runtime)) return { state: "already_running" };
+  if (!runtime.config().mcp.autoStart) return { state: "not_running" };
   mkdirSync(runtime.home, { recursive: true });
   // The server usually runs under a coding agent's session: the runtime process is not part of
   // it, so it does not inherit the session's markers (agents it starts drop them too).
@@ -60,9 +73,11 @@ export function ensureRuntimeProcess(runtime: Runtime, options: AutoStartOptions
   for (const name of NESTED_SESSION_MARKERS) delete env[name];
   const started = (options.spawn ?? spawnDetached)({
     command: options.nodePath ?? process.execPath,
-    args: [options.cliEntry ?? defaultCliEntry(), 'start', '--drain'],
+    args: [options.cliEntry ?? defaultCliEntry(), "start", "--drain"],
     cwd: runtime.home,
     env,
   });
-  return started.pid !== undefined ? { state: 'started', pid: started.pid } : { state: 'started' };
+  return started.pid !== undefined
+    ? { state: "started", pid: started.pid }
+    : { state: "started" };
 }

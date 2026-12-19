@@ -4,18 +4,35 @@
  * stored, for the raw view), `/api/task/<id>/text/<event-id>?path=&offset=&limit=` (the full text
  * of one `TextRef` of an event, paged).
  */
-import { foldStageVisit, reworkCount, VISIT_EVENT_TYPES, type OpenTurn, type StageVisit, type VisitEvent } from '../../../numbers/index.js';
-import { TERMINAL_STATUSES, type Store, type TaskStatus as StoreStatus } from '../../../exec/store.js';
-import { getTask, readTaskEventsPage } from '../../../runtime/read.js';
-import { locateTask, LookupError } from '../../../runtime/records.js';
-import type { EventsPageResponse, StageVisitView, TaskDetailView, TaskResponse, TurnInProgressView } from '../../web/api-types.js';
-import type { UiContext } from '../context.js';
-import { HttpError, intParam } from '../http.js';
-import type { Route } from '../routes.js';
-import { gateView } from './overview.js';
-import { sendBlob, sendPage, SHA256 } from './blobs.js';
-import { slimEvent, valueAt } from '../slim.js';
-import { taskRow } from './tasks.js';
+import {
+  foldStageVisit,
+  reworkCount,
+  VISIT_EVENT_TYPES,
+  type OpenTurn,
+  type StageVisit,
+  type VisitEvent,
+} from "../../../numbers/index.js";
+import {
+  TERMINAL_STATUSES,
+  type Store,
+  type TaskStatus as StoreStatus,
+} from "../../../exec/store.js";
+import { getTask, readTaskEventsPage } from "../../../runtime/read.js";
+import { locateTask, LookupError } from "../../../runtime/records.js";
+import type {
+  EventsPageResponse,
+  StageVisitView,
+  TaskDetailView,
+  TaskResponse,
+  TurnInProgressView,
+} from "../../web/api-types.js";
+import type { UiContext } from "../context.js";
+import { HttpError, intParam } from "../http.js";
+import type { Route } from "../routes.js";
+import { gateView } from "./overview.js";
+import { sendBlob, sendPage, SHA256 } from "./blobs.js";
+import { slimEvent, valueAt } from "../slim.js";
+import { taskRow } from "./tasks.js";
 
 const TASK_ID = /^t-[a-z0-9]{4,16}$/;
 const EVENT_ID = /^e-[a-z0-9]{4,32}$/;
@@ -24,7 +41,7 @@ export const MAX_EVENTS_PAGE = 1000;
 
 /** The factory, store and record of a task id from a URL: 400 when it is not an id, 404 when unknown. */
 export function findTask(ctx: UiContext, taskId: string) {
-  if (!TASK_ID.test(taskId)) throw new HttpError(400, 'not a task id');
+  if (!TASK_ID.test(taskId)) throw new HttpError(400, "not a task id");
   try {
     return locateTask(ctx.home, taskId);
   } catch (error) {
@@ -46,7 +63,12 @@ function stageVisitViews(store: Store, taskId: string): StageVisitView[] {
     } catch {
       continue;
     }
-    if (typeof event !== 'object' || event === null || typeof event.time !== 'string') continue;
+    if (
+      typeof event !== "object" ||
+      event === null ||
+      typeof event.time !== "string"
+    )
+      continue;
     foldStageVisit(visits, event);
   }
   return visits.map((v) => ({ ...v, cost: { ...v.cost } }));
@@ -57,7 +79,11 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   const detail = getTask(ctx.home, taskId, { transcriptCost: false });
   const facts = ctx.index(entry).task(taskId);
   const now = ctx.now();
-  const end = TERMINAL_STATUSES.includes(task.status as StoreStatus) && facts.statusSince !== undefined ? Date.parse(facts.statusSince) : now;
+  const end =
+    TERMINAL_STATUSES.includes(task.status as StoreStatus) &&
+    facts.statusSince !== undefined
+      ? Date.parse(facts.statusSince)
+      : now;
   const view: TaskDetailView = {
     ...taskRow(ctx, entry, task),
     request: task.request,
@@ -80,7 +106,12 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
-  const inFlight = turnInProgress(ctx, task.status, facts.openTurn, view.runtimeAlive);
+  const inFlight = turnInProgress(
+    ctx,
+    task.status,
+    facts.openTurn,
+    view.runtimeAlive,
+  );
   if (inFlight !== undefined) view.turnInProgress = inFlight;
   return { now: ctx.nowIso(), task: view };
 }
@@ -91,8 +122,13 @@ export function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
  * completed, has none. When no runtime process is alive the turn was started and nothing runs it
  * now (docs/ui.md).
  */
-function turnInProgress(ctx: UiContext, status: string, open: OpenTurn | undefined, runtimeAlive: boolean): TurnInProgressView | undefined {
-  if (open === undefined || status !== 'running') return undefined;
+function turnInProgress(
+  ctx: UiContext,
+  status: string,
+  open: OpenTurn | undefined,
+  runtimeAlive: boolean,
+): TurnInProgressView | undefined {
+  if (open === undefined || status !== "running") return undefined;
   const view: TurnInProgressView = {
     kind: open.kind,
     sessionKey: open.sessionKey,
@@ -108,31 +144,50 @@ function turnInProgress(ctx: UiContext, status: string, open: OpenTurn | undefin
   return view;
 }
 
-export function eventsPage(ctx: UiContext, taskId: string, url: URL): EventsPageResponse {
+export function eventsPage(
+  ctx: UiContext,
+  taskId: string,
+  url: URL,
+): EventsPageResponse {
   findTask(ctx, taskId);
-  const after = intParam(url, 'after', 0);
-  const limit = Math.max(1, intParam(url, 'limit', 500, MAX_EVENTS_PAGE));
-  const { rows, total } = readTaskEventsPage(ctx.home, taskId, { afterSeq: after, limit });
+  const after = intParam(url, "after", 0);
+  const limit = Math.max(1, intParam(url, "limit", 500, MAX_EVENTS_PAGE));
+  const { rows, total } = readTaskEventsPage(ctx.home, taskId, {
+    afterSeq: after,
+    limit,
+  });
   const events = rows.map((r) => slimEvent(r.seq, r.type, r.body));
   const last = rows[rows.length - 1];
-  return { events, next: last ? last.seq : after, done: rows.length < limit, total };
+  return {
+    events,
+    next: last ? last.seq : after,
+    done: rows.length < limit,
+    total,
+  };
 }
 
 function rawEvent(ctx: UiContext, taskId: string, eventId: string) {
   const { entry, store } = findTask(ctx, taskId);
-  if (!EVENT_ID.test(eventId)) throw new HttpError(400, 'not an event id');
+  if (!EVENT_ID.test(eventId)) throw new HttpError(400, "not an event id");
   const row = store.rawEvent(eventId);
-  if (!row || row.taskId !== taskId) throw new HttpError(404, 'no such event in this task');
+  if (!row || row.taskId !== taskId)
+    throw new HttpError(404, "no such event in this task");
   return { entry, row };
 }
 
 export const routes: Route[] = [
-  { pattern: /^\/api\/task\/(?<task>[^/]+)$/, handle: ({ ctx, params }) => taskDetailView(ctx, params.task ?? '') },
-  { pattern: /^\/api\/task\/(?<task>[^/]+)\/events$/, handle: ({ ctx, params, url }) => eventsPage(ctx, params.task ?? '', url) },
+  {
+    pattern: /^\/api\/task\/(?<task>[^/]+)$/,
+    handle: ({ ctx, params }) => taskDetailView(ctx, params.task ?? ""),
+  },
+  {
+    pattern: /^\/api\/task\/(?<task>[^/]+)\/events$/,
+    handle: ({ ctx, params, url }) => eventsPage(ctx, params.task ?? "", url),
+  },
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/event\/(?<event>[^/]+)$/,
     handle: ({ ctx, params }) => {
-      const { row } = rawEvent(ctx, params.task ?? '', params.event ?? '');
+      const { row } = rawEvent(ctx, params.task ?? "", params.event ?? "");
       // The stored text, parsed only to send it as JSON (an unreadable body is sent as a string).
       try {
         return { seq: row.seq, event: JSON.parse(row.body) as unknown };
@@ -144,23 +199,43 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/task\/(?<task>[^/]+)\/text\/(?<event>[^/]+)$/,
     handle: ({ ctx, params, url, res }) => {
-      const { entry, row } = rawEvent(ctx, params.task ?? '', params.event ?? '');
-      const path = url.searchParams.get('path') ?? '';
-      if (!TEXT_PATH.test(path)) throw new HttpError(400, 'path must name a text of the payload, such as payload.reply');
+      const { entry, row } = rawEvent(
+        ctx,
+        params.task ?? "",
+        params.event ?? "",
+      );
+      const path = url.searchParams.get("path") ?? "";
+      if (!TEXT_PATH.test(path))
+        throw new HttpError(
+          400,
+          "path must name a text of the payload, such as payload.reply",
+        );
       let ref: unknown;
       try {
         ref = valueAt(JSON.parse(row.body), path);
       } catch {
         ref = undefined;
       }
-      const r = typeof ref === 'object' && ref !== null ? (ref as Record<string, unknown>) : undefined;
-      if (r && typeof r.text === 'string') {
-        const bytes = Buffer.from(r.text, 'utf8');
-        sendPage(res, (start, length) => bytes.subarray(start, start + length), bytes.length, url);
+      const r =
+        typeof ref === "object" && ref !== null
+          ? (ref as Record<string, unknown>)
+          : undefined;
+      if (r && typeof r.text === "string") {
+        const bytes = Buffer.from(r.text, "utf8");
+        sendPage(
+          res,
+          (start, length) => bytes.subarray(start, start + length),
+          bytes.length,
+          url,
+        );
         return undefined;
       }
-      const sha = r && typeof r.blob === 'string' ? /^blobs\/([0-9a-f]{64})$/.exec(r.blob)?.[1] : undefined;
-      if (sha === undefined || !SHA256.test(sha)) throw new HttpError(404, 'no text at that path');
+      const sha =
+        r && typeof r.blob === "string"
+          ? /^blobs\/([0-9a-f]{64})$/.exec(r.blob)?.[1]
+          : undefined;
+      if (sha === undefined || !SHA256.test(sha))
+        throw new HttpError(404, "no text at that path");
       sendBlob(ctx, res, entry.id, sha, url);
       return undefined;
     },

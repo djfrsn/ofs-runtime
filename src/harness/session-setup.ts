@@ -2,32 +2,43 @@
  * Session setup helpers: the `_meta` and MCP servers sent with `session/new` and
  * `session/load`, the selection of mode, model and reasoning level, and the first prompt.
  */
-import type { McpServer, SessionConfigOption, SessionModeState } from '@agentclientprotocol/sdk';
-import type { EffectiveWorker, Json, JsonObject } from '../model/types.js';
-import type { AcpAgentProcess } from './acp-client.js';
-import type { AdapterConfig, SettingRoute } from './adapters.js';
-import { mcpTransport } from './capabilities.js';
-import { HarnessError } from './errors.js';
-import type { HarnessEventListener } from './events.js';
+import type {
+  McpServer,
+  SessionConfigOption,
+  SessionModeState,
+} from "@agentclientprotocol/sdk";
+import type { EffectiveWorker, Json, JsonObject } from "../model/types.js";
+import type { AcpAgentProcess } from "./acp-client.js";
+import type { AdapterConfig, SettingRoute } from "./adapters.js";
+import { mcpTransport } from "./capabilities.js";
+import { HarnessError } from "./errors.js";
+import type { HarnessEventListener } from "./events.js";
 
 function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** Deep merge of plain objects; arrays and scalars of `over` replace those of `base`. */
-export function mergeMeta(base: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+export function mergeMeta(
+  base: Record<string, unknown>,
+  over: Record<string, unknown>,
+): Record<string, unknown> {
   const out: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(over)) {
     const current = out[key];
-    out[key] = isObject(current) && isObject(value) ? mergeMeta(current, value) : value;
+    out[key] =
+      isObject(current) && isObject(value) ? mergeMeta(current, value) : value;
   }
   return out;
 }
 
 /** `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's system prompt for `meta` adapters. */
-export function sessionMeta(adapter: AdapterConfig, worker: EffectiveWorker): Record<string, unknown> | undefined {
+export function sessionMeta(
+  adapter: AdapterConfig,
+  worker: EffectiveWorker,
+): Record<string, unknown> | undefined {
   let meta: Record<string, unknown> = { ...adapter.sessionMeta };
-  if (adapter.systemPrompt === 'meta' && worker.prompt.trim()) {
+  if (adapter.systemPrompt === "meta" && worker.prompt.trim()) {
     meta = mergeMeta(meta, { systemPrompt: { append: worker.prompt } });
   }
   return Object.keys(meta).length > 0 ? meta : undefined;
@@ -36,7 +47,7 @@ export function sessionMeta(adapter: AdapterConfig, worker: EffectiveWorker): Re
 function stringMap(value: Json | undefined): { name: string; value: string }[] {
   if (!isObject(value)) return [];
   return Object.entries(value)
-    .filter((e): e is [string, string] => typeof e[1] === 'string')
+    .filter((e): e is [string, string] => typeof e[1] === "string")
     .map(([name, v]) => ({ name, value: v }));
 }
 
@@ -46,27 +57,48 @@ export function toAcpMcpServers(servers: JsonObject): McpServer[] {
   for (const [name, entry] of Object.entries(servers)) {
     if (!isObject(entry)) continue;
     const transport = mcpTransport(entry);
-    if (transport === 'stdio') {
-      const args = Array.isArray(entry.args) ? entry.args.filter((a): a is string => typeof a === 'string') : [];
-      out.push({ name, command: String(entry.command), args, env: stringMap(entry.env as Json) });
-    } else if (transport === 'http' || transport === 'sse') {
-      out.push({ type: transport, name, url: String(entry.url).trim(), headers: stringMap(entry.headers as Json) });
+    if (transport === "stdio") {
+      const args = Array.isArray(entry.args)
+        ? entry.args.filter((a): a is string => typeof a === "string")
+        : [];
+      out.push({
+        name,
+        command: String(entry.command),
+        args,
+        env: stringMap(entry.env as Json),
+      });
+    } else if (transport === "http" || transport === "sse") {
+      out.push({
+        type: transport,
+        name,
+        url: String(entry.url).trim(),
+        headers: stringMap(entry.headers as Json),
+      });
     }
   }
   return out;
 }
 
 /** Composes the first prompt of a new session: system prompt (for `prompt` adapters), replayed context, then the turn. */
-export function composeFirstPrompt(adapter: AdapterConfig, worker: EffectiveWorker, prompt: string, replayContext?: string): string {
+export function composeFirstPrompt(
+  adapter: AdapterConfig,
+  worker: EffectiveWorker,
+  prompt: string,
+  replayContext?: string,
+): string {
   const parts: string[] = [];
-  if (adapter.systemPrompt === 'prompt' && worker.prompt.trim()) {
-    parts.push(`<worker-instructions>\n${worker.prompt.trim()}\n</worker-instructions>`);
+  if (adapter.systemPrompt === "prompt" && worker.prompt.trim()) {
+    parts.push(
+      `<worker-instructions>\n${worker.prompt.trim()}\n</worker-instructions>`,
+    );
   }
   if (replayContext?.trim()) {
-    parts.push(`<earlier-context>\nThis conversation was restarted. What happened before:\n${replayContext.trim()}\n</earlier-context>`);
+    parts.push(
+      `<earlier-context>\nThis conversation was restarted. What happened before:\n${replayContext.trim()}\n</earlier-context>`,
+    );
   }
   if (parts.length === 0) return prompt;
-  return `${parts.join('\n\n')}\n\n${prompt}`;
+  return `${parts.join("\n\n")}\n\n${prompt}`;
 }
 
 /** One selectable value of a select option, with its label and the group it was listed under. */
@@ -78,12 +110,13 @@ export interface OptionChoice {
 
 /** All selectable values of a select option, with their labels (groups flattened). */
 export function optionChoices(option: SessionConfigOption): OptionChoice[] {
-  if (option.type !== 'select') return [];
+  if (option.type !== "select") return [];
   const choices: OptionChoice[] = [];
   for (const entry of option.options) {
-    if ('options' in entry && Array.isArray(entry.options)) {
-      for (const o of entry.options) choices.push({ value: o.value, name: o.name, group: entry.name });
-    } else if ('value' in entry) {
+    if ("options" in entry && Array.isArray(entry.options)) {
+      for (const o of entry.options)
+        choices.push({ value: o.value, name: o.name, group: entry.name });
+    } else if ("value" in entry) {
       choices.push({ value: entry.value, name: entry.name });
     }
   }
@@ -96,17 +129,26 @@ export function optionValues(option: SessionConfigOption): string[] {
 }
 
 /** The config option a setting route points at: the first id it lists, else the first of its category. */
-export function findOption(options: SessionConfigOption[], route: SettingRoute): SessionConfigOption | undefined {
+export function findOption(
+  options: SessionConfigOption[],
+  route: SettingRoute,
+): SessionConfigOption | undefined {
   for (const id of route.configOptions) {
     const found = options.find((o) => o.id === id);
     if (found) return found;
   }
-  return route.category ? options.find((o) => o.category === route.category) : undefined;
+  return route.category
+    ? options.find((o) => o.category === route.category)
+    : undefined;
 }
 
-function currentValue(option: SessionConfigOption | undefined): string | undefined {
+function currentValue(
+  option: SessionConfigOption | undefined,
+): string | undefined {
   if (!option) return undefined;
-  return typeof option.currentValue === 'string' ? option.currentValue : String(option.currentValue);
+  return typeof option.currentValue === "string"
+    ? option.currentValue
+    : String(option.currentValue);
 }
 
 export interface ConfigureContext {
@@ -123,85 +165,189 @@ export interface ConfigureContext {
   emit?: HarnessEventListener;
 }
 
-async function selectMode(ctx: ConfigureContext, options: SessionConfigOption[]): Promise<SessionConfigOption[]> {
+async function selectMode(
+  ctx: ConfigureContext,
+  options: SessionConfigOption[],
+): Promise<SessionConfigOption[]> {
   const wanted = ctx.adapter.mode;
   if (!wanted) return options;
-  const option = options.find((o) => o.id === 'mode' || o.category === 'mode');
+  const option = options.find((o) => o.id === "mode" || o.category === "mode");
   if (option) {
     if (currentValue(option) === wanted) return options;
     if (!optionValues(option).includes(wanted)) {
-      throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` does not offer session mode \`${wanted}\`; permission requests might not reach the runtime.`);
+      throw new HarnessError(
+        "config",
+        ctx.adapterName,
+        `Agent \`${ctx.adapterName}\` does not offer session mode \`${wanted}\`; permission requests might not reach the runtime.`,
+      );
     }
-    const updated = await ctx.process.setConfigOption(ctx.sessionId, option.id, wanted);
+    const updated = await ctx.process.setConfigOption(
+      ctx.sessionId,
+      option.id,
+      wanted,
+    );
     const now = currentValue(updated.find((o) => o.id === option.id));
     if (now !== wanted) {
-      throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` did not switch to session mode \`${wanted}\` (it reports \`${now}\`).`);
+      throw new HarnessError(
+        "config",
+        ctx.adapterName,
+        `Agent \`${ctx.adapterName}\` did not switch to session mode \`${wanted}\` (it reports \`${now}\`).`,
+      );
     }
-    ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'mode', requested: wanted, selected: wanted, via: 'configOption' });
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "mode",
+      requested: wanted,
+      selected: wanted,
+      via: "configOption",
+    });
     return updated;
   }
   if (ctx.modes) {
     if (ctx.modes.currentModeId === wanted) return options;
     if (!ctx.modes.availableModes.some((m) => m.id === wanted)) {
-      throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` does not offer session mode \`${wanted}\`.`);
+      throw new HarnessError(
+        "config",
+        ctx.adapterName,
+        `Agent \`${ctx.adapterName}\` does not offer session mode \`${wanted}\`.`,
+      );
     }
     await ctx.process.setMode(ctx.sessionId, wanted);
-    ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'mode', requested: wanted, selected: wanted, via: 'configOption' });
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "mode",
+      requested: wanted,
+      selected: wanted,
+      via: "configOption",
+    });
     return options;
   }
-  throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` reports no session modes, so mode \`${wanted}\` cannot be selected.`);
+  throw new HarnessError(
+    "config",
+    ctx.adapterName,
+    `Agent \`${ctx.adapterName}\` reports no session modes, so mode \`${wanted}\` cannot be selected.`,
+  );
 }
 
-async function selectModel(ctx: ConfigureContext, options: SessionConfigOption[]): Promise<SessionConfigOption[]> {
+async function selectModel(
+  ctx: ConfigureContext,
+  options: SessionConfigOption[],
+): Promise<SessionConfigOption[]> {
   const wanted = ctx.worker.harness.model;
   if (!wanted) return options;
   const option = findOption(options, ctx.adapter.modelVia);
   if (!option) {
     if (ctx.modelInEnv && ctx.adapter.modelVia.env) {
-      ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'model', requested: wanted, selected: wanted, via: 'env' });
+      ctx.emit?.({
+        type: "config",
+        sessionKey: ctx.sessionKey,
+        setting: "model",
+        requested: wanted,
+        selected: wanted,
+        via: "env",
+      });
       return options;
     }
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` offers no model option, so model \`${wanted}\` cannot be selected.`);
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` offers no model option, so model \`${wanted}\` cannot be selected.`,
+    );
   }
   if (currentValue(option) === wanted) {
-    ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'model', requested: wanted, selected: wanted, via: ctx.modelInEnv ? 'env' : 'configOption' });
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "model",
+      requested: wanted,
+      selected: wanted,
+      via: ctx.modelInEnv ? "env" : "configOption",
+    });
     return options;
   }
   let updated: SessionConfigOption[];
   try {
-    updated = await ctx.process.setConfigOption(ctx.sessionId, option.id, wanted);
+    updated = await ctx.process.setConfigOption(
+      ctx.sessionId,
+      option.id,
+      wanted,
+    );
   } catch (error) {
-    const values = optionValues(option).join(', ');
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` rejected model \`${wanted}\`. It offers: ${values}.`, { cause: error });
+    const values = optionValues(option).join(", ");
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` rejected model \`${wanted}\`. It offers: ${values}.`,
+      { cause: error },
+    );
   }
   const selected = currentValue(updated.find((o) => o.id === option.id));
   if (selected === undefined || selected === currentValue(option)) {
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` did not switch to model \`${wanted}\` (it reports \`${selected}\`).`);
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` did not switch to model \`${wanted}\` (it reports \`${selected}\`).`,
+    );
   }
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
-  ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'model', requested: wanted, selected, via: 'configOption' });
+  ctx.emit?.({
+    type: "config",
+    sessionKey: ctx.sessionKey,
+    setting: "model",
+    requested: wanted,
+    selected,
+    via: "configOption",
+  });
   return updated;
 }
 
-async function selectReasoning(ctx: ConfigureContext, options: SessionConfigOption[]): Promise<SessionConfigOption[]> {
+async function selectReasoning(
+  ctx: ConfigureContext,
+  options: SessionConfigOption[],
+): Promise<SessionConfigOption[]> {
   const wanted = ctx.worker.harness.reasoningLevel;
   if (!wanted) return options;
   const option = findOption(options, ctx.adapter.reasoningVia);
   if (!option) {
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` offers no reasoning level option for this model, so \`${wanted}\` cannot be selected.`);
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` offers no reasoning level option for this model, so \`${wanted}\` cannot be selected.`,
+    );
   }
   const values = optionValues(option);
   const value = values.find((v) => v.toLowerCase() === wanted.toLowerCase());
   if (!value) {
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` does not offer reasoning level \`${wanted}\`. It offers: ${values.join(', ')}.`);
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` does not offer reasoning level \`${wanted}\`. It offers: ${values.join(", ")}.`,
+    );
   }
   if (currentValue(option) === value) return options;
-  const updated = await ctx.process.setConfigOption(ctx.sessionId, option.id, value);
+  const updated = await ctx.process.setConfigOption(
+    ctx.sessionId,
+    option.id,
+    value,
+  );
   const selected = currentValue(updated.find((o) => o.id === option.id));
   if (selected !== value) {
-    throw new HarnessError('config', ctx.adapterName, `Agent \`${ctx.adapterName}\` did not switch to reasoning level \`${value}\` (it reports \`${selected}\`).`);
+    throw new HarnessError(
+      "config",
+      ctx.adapterName,
+      `Agent \`${ctx.adapterName}\` did not switch to reasoning level \`${value}\` (it reports \`${selected}\`).`,
+    );
   }
-  ctx.emit?.({ type: 'config', sessionKey: ctx.sessionKey, setting: 'reasoningLevel', requested: wanted, selected: value, via: 'configOption' });
+  ctx.emit?.({
+    type: "config",
+    sessionKey: ctx.sessionKey,
+    setting: "reasoningLevel",
+    requested: wanted,
+    selected: value,
+    via: "configOption",
+  });
   return updated;
 }
 
@@ -210,12 +356,17 @@ async function selectReasoning(ctx: ConfigureContext, options: SessionConfigOpti
  * Returns the model in use: the requested id when it went through the environment, else the value the agent
  * reports for its model option (its own name, e.g. `haiku`), when it reports one.
  */
-export async function configureSession(ctx: ConfigureContext): Promise<{ model?: string }> {
+export async function configureSession(
+  ctx: ConfigureContext,
+): Promise<{ model?: string }> {
   let options = ctx.configOptions;
   options = await selectMode(ctx, options);
   options = await selectModel(ctx, options);
   await selectReasoning(ctx, options);
   // A model passed in the environment selects the exact id; a config option may hold an alias.
-  const model = ctx.modelInEnv && ctx.worker.harness.model ? ctx.worker.harness.model : currentValue(findOption(options, ctx.adapter.modelVia));
+  const model =
+    ctx.modelInEnv && ctx.worker.harness.model
+      ? ctx.worker.harness.model
+      : currentValue(findOption(options, ctx.adapter.modelVia));
   return model !== undefined ? { model } : {};
 }

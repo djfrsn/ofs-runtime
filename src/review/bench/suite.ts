@@ -2,20 +2,29 @@
  * The reviewer catch-rate benchmark's suite: cases (`cases.yaml`) and reviewer configurations
  * (`configs.yaml`) in one directory, and the fixture repository the cases' SHAs come from.
  */
-import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parse } from 'yaml';
-import { z } from 'zod';
-import { git } from '../../registry/git.js';
+import { execFile } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
+import { z } from "zod";
+import { git } from "../../registry/git.js";
 
-const SHA = z.string().regex(/^[0-9a-f]{40}$/, 'must be a full 40-character commit SHA');
-const ID = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/, 'must be letters, digits, dots, dashes or underscores');
+const SHA = z
+  .string()
+  .regex(/^[0-9a-f]{40}$/, "must be a full 40-character commit SHA");
+const ID = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9_.-]*$/,
+    "must be letters, digits, dots, dashes or underscores",
+  );
 
 const bugSchema = z.strictObject({
   file: z.string().min(1),
-  lines: z.tuple([z.number().int().min(1), z.number().int().min(1)]).refine(([a, b]) => a <= b, 'the first line must not be after the last'),
+  lines: z
+    .tuple([z.number().int().min(1), z.number().int().min(1)])
+    .refine(([a, b]) => a <= b, "the first line must not be after the last"),
   description: z.string().min(1),
 });
 
@@ -40,7 +49,9 @@ const configSchema = z.strictObject({
   reasoningLevel: z.string().min(1).optional(),
 });
 
-const configsFileSchema = z.strictObject({ configs: z.array(configSchema).min(1) });
+const configsFileSchema = z.strictObject({
+  configs: z.array(configSchema).min(1),
+});
 
 export type BenchCase = z.output<typeof caseSchema>;
 export type ReviewerConfig = z.output<typeof configSchema>;
@@ -58,14 +69,18 @@ export interface ReviewerSuite {
 
 /** The suite shipped with the package: `examples/bench/reviewers`. */
 export function defaultSuiteDir(): string {
-  return fileURLToPath(new URL('../../../examples/bench/reviewers', import.meta.url));
+  return fileURLToPath(
+    new URL("../../../examples/bench/reviewers", import.meta.url),
+  );
 }
 
 function readYaml<T>(file: string, schema: z.ZodType<T>): T {
   if (!existsSync(file)) throw new Error(`${file} does not exist`);
-  const result = schema.safeParse(parse(readFileSync(file, 'utf8')));
+  const result = schema.safeParse(parse(readFileSync(file, "utf8")));
   if (!result.success) {
-    const issues = result.error.issues.map((i) => `  ${i.path.join('.') || '(root)'}: ${i.message}`).join('\n');
+    const issues = result.error.issues
+      .map((i) => `  ${i.path.join(".") || "(root)"}: ${i.message}`)
+      .join("\n");
     throw new Error(`${file} is invalid:\n${issues}`);
   }
   return result.data;
@@ -81,12 +96,20 @@ function unique(ids: string[], what: string, file: string): void {
 
 export function loadReviewerSuite(dir: string): ReviewerSuite {
   const root = resolve(dir);
-  const casesFile = join(root, 'cases.yaml');
-  const configsFile = join(root, 'configs.yaml');
+  const casesFile = join(root, "cases.yaml");
+  const configsFile = join(root, "configs.yaml");
   const cases = readYaml(casesFile, casesFileSchema);
   const configs = readYaml(configsFile, configsFileSchema);
-  unique(cases.cases.map((c) => c.id), 'case', casesFile);
-  unique(configs.configs.map((c) => c.name), 'config', configsFile);
+  unique(
+    cases.cases.map((c) => c.id),
+    "case",
+    casesFile,
+  );
+  unique(
+    configs.configs.map((c) => c.name),
+    "config",
+    configsFile,
+  );
   return {
     dir: root,
     generator: resolve(dirname(casesFile), cases.repository.generator),
@@ -98,11 +121,19 @@ export function loadReviewerSuite(dir: string): ReviewerSuite {
 }
 
 /** Keeps the named items, in the order given; an unknown name is an error. */
-export function pick<T>(items: readonly T[], names: readonly string[], key: (t: T) => string, what: string): T[] {
+export function pick<T>(
+  items: readonly T[],
+  names: readonly string[],
+  key: (t: T) => string,
+  what: string,
+): T[] {
   if (names.length === 0) return [...items];
   return names.map((name) => {
     const found = items.find((t) => key(t) === name);
-    if (!found) throw new Error(`no ${what} ${name} (known: ${items.map(key).join(', ')})`);
+    if (!found)
+      throw new Error(
+        `no ${what} ${name} (known: ${items.map(key).join(", ")})`,
+      );
     return found;
   });
 }
@@ -111,23 +142,42 @@ export function pick<T>(items: readonly T[], names: readonly string[], key: (t: 
  * Builds the fixture repository in `dir` (empty or missing) with the suite's generator, and checks
  * that every SHA the suite pins exists in it: a generator that no longer reproduces them fails here.
  */
-export async function buildSuiteRepo(suite: ReviewerSuite, dir: string): Promise<void> {
+export async function buildSuiteRepo(
+  suite: ReviewerSuite,
+  dir: string,
+): Promise<void> {
   await new Promise<void>((done, fail) => {
-    execFile(process.execPath, [suite.generator, dir], { timeout: 120_000 }, (error, _stdout, stderr) => {
-      if (error) fail(new Error(`the fixture generator failed: ${stderr.trim() || error.message}`));
-      else done();
-    });
+    execFile(
+      process.execPath,
+      [suite.generator, dir],
+      { timeout: 120_000 },
+      (error, _stdout, stderr) => {
+        if (error)
+          fail(
+            new Error(
+              `the fixture generator failed: ${stderr.trim() || error.message}`,
+            ),
+          );
+        else done();
+      },
+    );
   });
   await checkSuiteRepo(suite, dir);
 }
 
 /** Every pinned SHA is a commit of the repository in `dir`. */
-export async function checkSuiteRepo(suite: ReviewerSuite, dir: string): Promise<void> {
+export async function checkSuiteRepo(
+  suite: ReviewerSuite,
+  dir: string,
+): Promise<void> {
   const shas = [suite.base, ...suite.cases.flatMap((c) => [c.before, c.after])];
   const missing: string[] = [];
   for (const sha of shas) {
-    const r = await git(dir, ['cat-file', '-e', `${sha}^{commit}`]);
+    const r = await git(dir, ["cat-file", "-e", `${sha}^{commit}`]);
     if (r.code !== 0) missing.push(sha);
   }
-  if (missing.length > 0) throw new Error(`the fixture repository does not hold the pinned commits ${missing.map((s) => s.slice(0, 12)).join(', ')}`);
+  if (missing.length > 0)
+    throw new Error(
+      `the fixture repository does not hold the pinned commits ${missing.map((s) => s.slice(0, 12)).join(", ")}`,
+    );
 }

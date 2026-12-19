@@ -12,7 +12,7 @@
 // Diagnostics
 // ---------------------------------------------------------------------------
 
-export type Severity = 'error' | 'warning';
+export type Severity = "error" | "warning";
 
 export interface Diagnostic {
   /** Stable machine-readable code, e.g. `yaml/duplicate-key`, `blueprint/end-unreachable`. */
@@ -29,7 +29,13 @@ export interface Diagnostic {
 // Loaded (raw) factory
 // ---------------------------------------------------------------------------
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Json =
+  | null
+  | boolean
+  | number
+  | string
+  | Json[]
+  | { [key: string]: Json };
 export type JsonObject = { [key: string]: Json };
 
 export interface LoadedYamlFile {
@@ -150,13 +156,13 @@ interface StageBase {
 }
 
 export interface LeafStage extends StageBase {
-  kind: 'leaf';
+  kind: "leaf";
   /** Resolved prompt text: file contents loaded, shared-component parameters applied. */
   prompt: string;
 }
 
 export interface ScopeStage extends StageBase {
-  kind: 'scope';
+  kind: "scope";
   /** The nested scope. `scope.worker === worker`. */
   scope: Scope;
 }
@@ -199,7 +205,7 @@ export interface EffectiveFactory {
 }
 
 export interface ResolvedComponent {
-  kind: 'blueprint' | 'worker';
+  kind: "blueprint" | "worker";
   /** As authored, e.g. `warp/core@^1`. */
   ref: string;
   /** Selected version, e.g. `1.0.0`. */
@@ -215,13 +221,13 @@ export interface ResolvedComponent {
 /** What the runtime asks an agent session to do in one turn. */
 export type TurnKind =
   /** Do the work of a leaf stage and return its outputs. */
-  | 'stage'
+  | "stage"
   /** Scope worker: pick one of the allowed edges. */
-  | 'edge'
+  | "edge"
   /** Scope worker: decide whether a conditional gate opens. */
-  | 'gate'
+  | "gate"
   /** LLM judge (scorers, benchmark success criteria). */
-  | 'judge';
+  | "judge";
 
 export interface TurnRequest {
   taskId: string;
@@ -246,7 +252,13 @@ export interface TurnRequest {
    * For logs and traces. `gate`: for a `gate` turn, the gate being decided; for a `stage` turn, the gate the stage
    * asked for and that was just answered (the turn continues the stage with the answer).
    */
-  meta: { stage?: string; scope?: string; visit?: number; attempt?: number; gate?: string };
+  meta: {
+    stage?: string;
+    scope?: string;
+    visit?: number;
+    attempt?: number;
+    gate?: string;
+  };
   signal?: AbortSignal;
 }
 
@@ -257,7 +269,7 @@ export interface ToolCallRecord {
   /** For `execute`: the command line, when the adapter reports it. */
   command?: string;
   /** What the runtime's permission policy answered, when the agent asked. */
-  permission?: 'allowed' | 'denied';
+  permission?: "allowed" | "denied";
   status?: string;
 }
 

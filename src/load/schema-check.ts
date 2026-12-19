@@ -1,7 +1,12 @@
-import type { Diagnostic } from '../model/types.js';
-import type { FactoryTree } from './loader.js';
-import { type DocumentKind, validateDocument } from './schemas.js';
-import { checkAllXOfs, checkBenchmarkTaskXOfs, checkMcpServersXOfs, checkScorerXOfs } from './xofs.js';
+import type { Diagnostic } from "../model/types.js";
+import type { FactoryTree } from "./loader.js";
+import { type DocumentKind, validateDocument } from "./schemas.js";
+import {
+  checkAllXOfs,
+  checkBenchmarkTaskXOfs,
+  checkMcpServersXOfs,
+  checkScorerXOfs,
+} from "./xofs.js";
 
 export interface SchemaCheckResult {
   diagnostics: Diagnostic[];
@@ -13,33 +18,38 @@ export interface SchemaCheckResult {
 export function checkSchemas(tree: FactoryTree): SchemaCheckResult {
   const diagnostics: Diagnostic[] = [];
   const invalidFiles = new Set<string>();
-  const run = (kind: DocumentKind, doc: { file: string; data: Parameters<typeof validateDocument>[1] }): void => {
+  const run = (
+    kind: DocumentKind,
+    doc: { file: string; data: Parameters<typeof validateDocument>[1] },
+  ): void => {
     const found = validateDocument(kind, doc.data, doc.file);
     if (found.length > 0) invalidFiles.add(doc.file);
     diagnostics.push(...found);
   };
 
   if (tree.factory) {
-    run('factory', tree.factory);
+    run("factory", tree.factory);
     // x-ofs problems do not make the OFS document structurally invalid, so they do not
     // block cross-file checks or the effective factory.
     diagnostics.push(...checkAllXOfs(tree.factory.data, tree.factory.file));
   }
   for (const doc of Object.values(tree.workers)) {
-    run('worker', doc);
-    diagnostics.push(...checkMcpServersXOfs(doc.data.mcpServers, doc.file, '/mcpServers'));
+    run("worker", doc);
+    diagnostics.push(
+      ...checkMcpServersXOfs(doc.data.mcpServers, doc.file, "/mcpServers"),
+    );
   }
-  for (const doc of Object.values(tree.automations)) run('automation', doc);
-  for (const doc of Object.values(tree.runners)) run('runner', doc);
-  for (const doc of Object.values(tree.webhooks)) run('webhook', doc);
+  for (const doc of Object.values(tree.automations)) run("automation", doc);
+  for (const doc of Object.values(tree.runners)) run("runner", doc);
+  for (const doc of Object.values(tree.webhooks)) run("webhook", doc);
   for (const doc of Object.values(tree.scorers)) {
-    run('scorer', doc);
+    run("scorer", doc);
     diagnostics.push(...checkScorerXOfs(doc.data, doc.file));
   }
   for (const suite of Object.values(tree.benchmarks)) {
-    run('benchmark-suite', suite.suite);
+    run("benchmark-suite", suite.suite);
     for (const task of Object.values(suite.tasks)) {
-      run('benchmark-task', task);
+      run("benchmark-task", task);
       diagnostics.push(...checkBenchmarkTaskXOfs(task.data, task.file));
     }
   }

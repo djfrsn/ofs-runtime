@@ -1,4 +1,4 @@
-import type { SessionRecord, SessionTable } from '../model/types.js';
+import type { SessionRecord, SessionTable } from "../model/types.js";
 
 /** An in-memory `SessionTable` for tests and one-off runs. The state store implements the persistent one. */
 export class MemorySessionTable implements SessionTable {

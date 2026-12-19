@@ -11,13 +11,28 @@
  * about its environment. None of the functions runs the task: continue it with `continueTask`
  * or a runtime process.
  */
-import { answerGate as writeAnswer } from '../exec/gates.js';
-import { cancelTask as writeCancel, retryTask as writeRetry } from '../exec/interventions.js';
-import { AGENT_SESSION_MARKER } from '../harness/env.js';
-import type { ProposalRecord } from '../improve/records.js';
-import { dismissImprovement as writeDismiss, runImprove, type ImproveOptions, type ImproveOutcome } from './improve.js';
-import { gateSummary, locateGate, locateTask, taskSummary, type GateSummary, type TaskSummary } from './records.js';
-import type { Runtime } from './runtime.js';
+import { answerGate as writeAnswer } from "../exec/gates.js";
+import {
+  cancelTask as writeCancel,
+  retryTask as writeRetry,
+} from "../exec/interventions.js";
+import { AGENT_SESSION_MARKER } from "../harness/env.js";
+import type { ProposalRecord } from "../improve/records.js";
+import {
+  dismissImprovement as writeDismiss,
+  runImprove,
+  type ImproveOptions,
+  type ImproveOutcome,
+} from "./improve.js";
+import {
+  gateSummary,
+  locateGate,
+  locateTask,
+  taskSummary,
+  type GateSummary,
+  type TaskSummary,
+} from "./records.js";
+import type { Runtime } from "./runtime.js";
 
 /**
  * Environment variables that mark a command as run by a coding agent. A name ending in `*`
@@ -30,28 +45,30 @@ import type { Runtime } from './runtime.js';
  * profile is refused too, and the message names the variable to unset.
  */
 export const CODING_AGENT_MARKERS: readonly string[] = [
-  'CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT',
-  'AI_AGENT',
-  'CODEX_SANDBOX',
-  'CODEX_THREAD_ID',
-  'OPENCODE',
-  'CURSOR_AGENT',
-  'GEMINI_CLI',
-  'AIDER_*',
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "AI_AGENT",
+  "CODEX_SANDBOX",
+  "CODEX_THREAD_ID",
+  "OPENCODE",
+  "CURSOR_AGENT",
+  "GEMINI_CLI",
+  "AIDER_*",
 ];
 
 /** The first agent marker set (non-empty) in `env`: `OFS_AGENT_SESSION`, then the coding agents' markers. */
 export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
   const isSet = (name: string) => {
     const value = env[name];
-    return value !== undefined && value !== '';
+    return value !== undefined && value !== "";
   };
   if (isSet(AGENT_SESSION_MARKER)) return AGENT_SESSION_MARKER;
   for (const marker of CODING_AGENT_MARKERS) {
-    if (marker.endsWith('*')) {
+    if (marker.endsWith("*")) {
       const prefix = marker.slice(0, -1);
-      const found = Object.keys(env).find((name) => name.startsWith(prefix) && isSet(name));
+      const found = Object.keys(env).find(
+        (name) => name.startsWith(prefix) && isSet(name),
+      );
       if (found !== undefined) return found;
     } else if (isSet(marker)) {
       return marker;
@@ -62,7 +79,9 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
-    super(`refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, and starts or dismisses factory proposals; run the command in your own terminal.`);
+    super(
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels or retries tasks, and starts or dismisses factory proposals; run the command in your own terminal.`,
+    );
   }
 }
 
@@ -72,9 +91,20 @@ export class HumanOnlyError extends Error {
  */
 export function assertHuman(runtime: Runtime, action: string): void {
   const own = process.env[AGENT_SESSION_MARKER];
-  const marker = own !== undefined && own !== '' ? AGENT_SESSION_MARKER : agentMarker(runtime.env);
-  if (marker === AGENT_SESSION_MARKER) throw new HumanOnlyError(action, `this command runs inside an agent session (${AGENT_SESSION_MARKER} is set)`);
-  if (marker !== undefined) throw new HumanOnlyError(action, `this command runs inside a coding agent (${marker} is set)`);
+  const marker =
+    own !== undefined && own !== ""
+      ? AGENT_SESSION_MARKER
+      : agentMarker(runtime.env);
+  if (marker === AGENT_SESSION_MARKER)
+    throw new HumanOnlyError(
+      action,
+      `this command runs inside an agent session (${AGENT_SESSION_MARKER} is set)`,
+    );
+  if (marker !== undefined)
+    throw new HumanOnlyError(
+      action,
+      `this command runs inside a coding agent (${marker} is set)`,
+    );
 }
 
 export interface HumanActor {
@@ -87,54 +117,98 @@ export interface HumanActor {
 }
 
 /** Records the human's answer to an open gate. The task continues on its next run. */
-export function answerGate(runtime: Runtime, gateId: string, answer: { choice?: string; text?: string }, who: HumanActor = {}): GateSummary {
-  assertHuman(runtime, 'answer a gate');
+export function answerGate(
+  runtime: Runtime,
+  gateId: string,
+  answer: { choice?: string; text?: string },
+  who: HumanActor = {},
+): GateSummary {
+  assertHuman(runtime, "answer a gate");
   const { entry, store } = locateGate(runtime, gateId);
-  const input: { choice?: string; text?: string; channel: string; interactive?: boolean } = { channel: who.channel ?? 'cli' };
+  const input: {
+    choice?: string;
+    text?: string;
+    channel: string;
+    interactive?: boolean;
+  } = { channel: who.channel ?? "cli" };
   if (who.interactive !== undefined) input.interactive = who.interactive;
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
-  const gate = writeAnswer(store, gateId, input, who.by ?? 'human');
+  const gate = writeAnswer(store, gateId, input, who.by ?? "human");
   return gateSummary(entry, gate, store.now());
 }
 
 /** Cancels a task that has not finished. */
-export function cancelTask(runtime: Runtime, taskId: string, options: HumanActor & { reason?: string } = {}): TaskSummary {
-  assertHuman(runtime, 'cancel a task');
+export function cancelTask(
+  runtime: Runtime,
+  taskId: string,
+  options: HumanActor & { reason?: string } = {},
+): TaskSummary {
+  assertHuman(runtime, "cancel a task");
   const { entry, store } = locateTask(runtime, taskId);
   writeCancel(store, taskId, {
-    by: options.by ?? 'human',
-    channel: options.channel ?? 'cli',
-    ...(options.interactive !== undefined ? { interactive: options.interactive } : {}),
+    by: options.by ?? "human",
+    channel: options.channel ?? "cli",
+    ...(options.interactive !== undefined
+      ? { interactive: options.interactive }
+      : {}),
     ...(options.reason !== undefined ? { reason: options.reason } : {}),
   });
-  return taskSummary(entry, store.getTask(taskId) ?? locateTask(runtime, taskId).task);
+  return taskSummary(
+    entry,
+    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
+  );
 }
 
 /** Makes a failed task runnable again from the step that failed. */
-export function retryTask(runtime: Runtime, taskId: string, options: HumanActor & { note?: string } = {}): TaskSummary {
-  assertHuman(runtime, 'retry a task');
+export function retryTask(
+  runtime: Runtime,
+  taskId: string,
+  options: HumanActor & { note?: string } = {},
+): TaskSummary {
+  assertHuman(runtime, "retry a task");
   const { entry, store } = locateTask(runtime, taskId);
   writeRetry(store, taskId, {
-    by: options.by ?? 'human',
-    channel: options.channel ?? 'cli',
-    ...(options.interactive !== undefined ? { interactive: options.interactive } : {}),
+    by: options.by ?? "human",
+    channel: options.channel ?? "cli",
+    ...(options.interactive !== undefined
+      ? { interactive: options.interactive }
+      : {}),
     ...(options.note !== undefined ? { note: options.note } : {}),
   });
-  return taskSummary(entry, store.getTask(taskId) ?? locateTask(runtime, taskId).task);
+  return taskSummary(
+    entry,
+    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
+  );
 }
 
 /**
  * Runs one proposal session for a candidate pattern of the factory's log (`ofs improve`). It
  * spends the allowance, so only a person starts it. Merges nothing.
  */
-export function improveFactory(runtime: Runtime, options: Omit<ImproveOptions, 'who'>, who: HumanActor = {}): Promise<ImproveOutcome> {
-  assertHuman(runtime, 'propose a factory change');
-  return runImprove(runtime, { ...options, who: { by: who.by ?? 'human', channel: who.channel ?? 'cli', interactive: who.interactive ?? false } });
+export function improveFactory(
+  runtime: Runtime,
+  options: Omit<ImproveOptions, "who">,
+  who: HumanActor = {},
+): Promise<ImproveOutcome> {
+  assertHuman(runtime, "propose a factory change");
+  return runImprove(runtime, {
+    ...options,
+    who: {
+      by: who.by ?? "human",
+      channel: who.channel ?? "cli",
+      interactive: who.interactive ?? false,
+    },
+  });
 }
 
 /** Dismisses an open proposal (`ofs improve dismiss`): its signals are not counted again. */
-export function dismissImprovement(runtime: Runtime, id: string, options: { factory?: string; reason?: string } = {}, who: HumanActor = {}): Promise<ProposalRecord> {
-  assertHuman(runtime, 'dismiss a factory proposal');
-  return writeDismiss(runtime, id, { ...options, by: who.by ?? 'human' });
+export function dismissImprovement(
+  runtime: Runtime,
+  id: string,
+  options: { factory?: string; reason?: string } = {},
+  who: HumanActor = {},
+): Promise<ProposalRecord> {
+  assertHuman(runtime, "dismiss a factory proposal");
+  return writeDismiss(runtime, id, { ...options, by: who.by ?? "human" });
 }

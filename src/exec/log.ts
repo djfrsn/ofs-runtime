@@ -1,6 +1,6 @@
-import type { Json } from '../model/types.js';
-import type { OfsEvent, TextRef } from './events.js';
-import type { Store } from './store.js';
+import type { Json } from "../model/types.js";
+import type { OfsEvent, TextRef } from "./events.js";
+import type { Store } from "./store.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -11,7 +11,10 @@ export function readTaskLog(store: Store, taskId: string): OfsEvent[] {
 
 /** JSON Lines: one event per line, exactly as stored. */
 export function renderLogJsonl(events: readonly OfsEvent[]): string {
-  return events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : '');
+  return (
+    events.map((e) => JSON.stringify(e)).join("\n") +
+    (events.length ? "\n" : "")
+  );
 }
 
 export interface TextLogOptions {
@@ -27,23 +30,33 @@ export interface TextLogOptions {
  * flight, which `turn.completed` then records; a crash leaves one of them without the other, so a
  * trace that held it would differ between a run and the same run after a crash.
  */
-const RUNTIME_ONLY = new Set(['runner.started', 'runner.stopped', 'error', 'step.committed', 'visit.counted', 'turn.started']);
+const RUNTIME_ONLY = new Set([
+  "runner.started",
+  "runner.stopped",
+  "error",
+  "step.committed",
+  "visit.counted",
+  "turn.started",
+]);
 
 /** Human-readable rendering, one line per event, indented by scope depth. */
-export function renderLogText(events: readonly OfsEvent[], options: TextLogOptions = {}): string {
+export function renderLogText(
+  events: readonly OfsEvent[],
+  options: TextLogOptions = {},
+): string {
   const lines: string[] = [];
   let depth = 0;
   const taskPrefix = (taskId: string) => `${taskId}:`;
   for (const event of events) {
-    if (event.type === 'scope.left') depth = Math.max(0, depth - 1);
+    if (event.type === "scope.left") depth = Math.max(0, depth - 1);
     if (options.deterministic && RUNTIME_ONLY.has(event.type)) continue;
     const text = describe(event, taskPrefix(event.taskId));
     if (text === undefined) continue;
-    const prefix = options.deterministic ? '' : `${event.time} #${event.seq} `;
-    lines.push(`${prefix}${'  '.repeat(depth)}${text}`);
-    if (event.type === 'scope.entered') depth += 1;
+    const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
+    lines.push(`${prefix}${"  ".repeat(depth)}${text}`);
+    if (event.type === "scope.entered") depth += 1;
   }
-  return lines.join('\n') + (lines.length ? '\n' : '');
+  return lines.join("\n") + (lines.length ? "\n" : "");
 }
 
 /** The deterministic trace of a task: `renderLogText(events, { deterministic: true })`. */
@@ -56,143 +69,174 @@ function compact(value: Json): string {
 }
 
 function quote(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return JSON.stringify(flat.length > max ? `${flat.slice(0, max - 1)}…` : flat);
+  const flat = text.replace(/\s+/g, " ").trim();
+  return JSON.stringify(
+    flat.length > max ? `${flat.slice(0, max - 1)}…` : flat,
+  );
 }
 
 function textOf(ref: TextRef): string {
-  return ref.text ?? ref.excerpt?.head ?? '';
+  return ref.text ?? ref.excerpt?.head ?? "";
 }
 
 function describe(e: OfsEvent, taskPrefix: string): string | undefined {
-  const stage = e.stage ?? '?';
-  const worker = e.worker ?? '?';
+  const stage = e.stage ?? "?";
+  const worker = e.worker ?? "?";
   switch (e.type) {
-    case 'task.created':
-      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ''}`;
-    case 'task.completed':
+    case "task.created":
+      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}`;
+    case "task.completed":
       return `task completed`;
-    case 'task.failed':
+    case "task.failed":
       return `task failed: ${e.payload.reason}`;
-    case 'task.cancelled':
+    case "task.cancelled":
       return `task cancelled by ${e.payload.by} via ${e.payload.channel}: ${quote(e.payload.reason)}`;
-    case 'task.retried':
-      return `task retried by ${e.payload.by} via ${e.payload.channel}${e.payload.note ? `: ${quote(e.payload.note)}` : ''}`;
-    case 'task.override':
+    case "task.retried":
+      return `task retried by ${e.payload.by} via ${e.payload.channel}${e.payload.note ? `: ${quote(e.payload.note)}` : ""}`;
+    case "task.override":
       return `task overridden by ${e.payload.by} via ${e.payload.channel}: ${quote(e.payload.text)}`;
-    case 'runner.started':
-      return `runner started${e.payload.takeover ? ' (took over a stale lease)' : ''}`;
-    case 'runner.stopped':
+    case "runner.started":
+      return `runner started${e.payload.takeover ? " (took over a stale lease)" : ""}`;
+    case "runner.stopped":
       return `runner stopped (${e.payload.status})`;
-    case 'error':
+    case "error":
       return `error during ${e.payload.during}: ${e.payload.message}`;
-    case 'scope.entered':
+    case "scope.entered":
       return `scope ${e.payload.scope} entered (worker ${worker})`;
-    case 'scope.left':
+    case "scope.left":
       return `scope ${e.payload.scope} left at ${e.payload.endedAt}`;
-    case 'visit.counted':
+    case "visit.counted":
       return `visit ${stage} #${e.payload.visit} of ${e.payload.maxVisits}`;
-    case 'visit.limit':
+    case "visit.limit":
       return `visit limit: ${stage} would be visit ${e.payload.visit} of ${e.payload.maxVisits}`;
-    case 'stage.started': {
-      const how = e.payload.mode === 'inline' ? 'inline' : 'child run';
-      const session = e.payload.session === 'fresh' ? ', fresh session' : '';
+    case "stage.started": {
+      const how = e.payload.mode === "inline" ? "inline" : "child run";
+      const session = e.payload.session === "fresh" ? ", fresh session" : "";
       return `stage ${stage} started (visit ${e.payload.visit}, ${how}, worker ${worker}${session})`;
     }
-    case 'stage.ended':
+    case "stage.ended":
       return `stage ${stage} ended (visit ${e.payload.visit})`;
-    case 'workspace.committed': {
+    case "workspace.committed": {
       const n = e.payload.pathCount;
-      return `committed ${n} file${n === 1 ? '' : 's'} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
+      return `committed ${n} file${n === 1 ? "" : "s"} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
     }
-    case 'edge.chosen': {
+    case "edge.chosen": {
       const by =
-        e.payload.how === 'code' ? 'by code' : `by ${worker}: ${e.payload.choice} of ${e.payload.options.length}`;
-      return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? ' [kickback]' : ''}`;
+        e.payload.how === "code"
+          ? "by code"
+          : `by ${worker}: ${e.payload.choice} of ${e.payload.options.length}`;
+      return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? " [kickback]" : ""}`;
     }
-    case 'edge.rejected':
+    case "edge.rejected":
       return `edge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
-    case 'session.started':
-      return `session ${e.payload.sessionKey.replace(taskPrefix, '')} started${e.payload.replayed ? ' (replayed)' : ''}`;
-    case 'session.resumed':
-      return `session ${e.payload.sessionKey.replace(taskPrefix, '')} resumed`;
-    case 'turn.started': {
-      const about = e.payload.kind === 'stage' ? ` ${stage}` : '';
-      return `turn ${e.payload.kind}${about} started by ${worker}, attempt ${e.payload.attempt}${e.adapter ? ` (${e.adapter}/${e.model ?? '?'})` : ''}`;
+    case "session.started":
+      return `session ${e.payload.sessionKey.replace(taskPrefix, "")} started${e.payload.replayed ? " (replayed)" : ""}`;
+    case "session.resumed":
+      return `session ${e.payload.sessionKey.replace(taskPrefix, "")} resumed`;
+    case "turn.started": {
+      const about = e.payload.kind === "stage" ? ` ${stage}` : "";
+      return `turn ${e.payload.kind}${about} started by ${worker}, attempt ${e.payload.attempt}${e.adapter ? ` (${e.adapter}/${e.model ?? "?"})` : ""}`;
     }
-    case 'turn.completed': {
-      const about = e.payload.kind === 'gate' ? ` ${e.payload.gate ?? '?'}` : e.payload.kind === 'stage' ? ` ${stage}` : '';
-      const after = e.payload.afterGate ? ` after gate ${e.payload.afterGate}` : '';
+    case "turn.completed": {
+      const about =
+        e.payload.kind === "gate"
+          ? ` ${e.payload.gate ?? "?"}`
+          : e.payload.kind === "stage"
+            ? ` ${stage}`
+            : "";
+      const after = e.payload.afterGate
+        ? ` after gate ${e.payload.afterGate}`
+        : "";
       return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
     }
-    case 'permission.decided':
+    case "permission.decided":
       return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;
-    case 'output.rejected':
+    case "output.rejected":
       return `output rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
-    case 'output.accepted':
+    case "output.accepted":
       return `outputs accepted (attempt ${e.payload.attempt}): ${compact(e.payload.outputs)}`;
-    case 'check.ran':
-      return `check ${e.payload.name}: ${e.payload.passed ? 'passed' : e.payload.timedOut ? 'timed out' : `failed (exit ${e.payload.exitCode ?? 'none'})`}`;
-    case 'gate.evaluated': {
-      const how = e.payload.how === 'openIf' ? `openIf exit ${e.payload.exitCode ?? 'none'}` : e.payload.how === 'model' ? `decided by ${worker}` : 'unconditional';
-      return `gate ${e.payload.gate} ${e.payload.open ? 'opens' : 'stays closed'} (${how})`;
+    case "check.ran":
+      return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+    case "gate.evaluated": {
+      const how =
+        e.payload.how === "openIf"
+          ? `openIf exit ${e.payload.exitCode ?? "none"}`
+          : e.payload.how === "model"
+            ? `decided by ${worker}`
+            : "unconditional";
+      return `gate ${e.payload.gate} ${e.payload.open ? "opens" : "stays closed"} (${how})`;
     }
-    case 'gate.rejected':
+    case "gate.rejected":
       return `gate decision rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
-    case 'gate.opened':
-      return `gate ${e.payload.gate} opened (${e.payload.mode})${e.payload.question ? `: ${quote(e.payload.question)}` : ''}${e.payload.answers ? ` [answers: ${e.payload.answers.join(', ')}]` : ''}`;
-    case 'gate.answered': {
-      const parts = [e.payload.choice !== undefined ? `choice ${quote(e.payload.choice)}` : '', e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : '']
+    case "gate.opened":
+      return `gate ${e.payload.gate} opened (${e.payload.mode})${e.payload.question ? `: ${quote(e.payload.question)}` : ""}${e.payload.answers ? ` [answers: ${e.payload.answers.join(", ")}]` : ""}`;
+    case "gate.answered": {
+      const parts = [
+        e.payload.choice !== undefined
+          ? `choice ${quote(e.payload.choice)}`
+          : "",
+        e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : "",
+      ]
         .filter(Boolean)
-        .join(', ');
+        .join(", ");
       return `gate ${e.payload.gate} answered by ${e.payload.by} via ${e.payload.channel}: ${parts}`;
     }
-    case 'gate.answer_rejected': {
-      const parts = [e.payload.choice !== undefined ? `choice ${quote(e.payload.choice)}` : '', e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : '']
+    case "gate.answer_rejected": {
+      const parts = [
+        e.payload.choice !== undefined
+          ? `choice ${quote(e.payload.choice)}`
+          : "",
+        e.payload.text !== undefined ? `text ${quote(e.payload.text)}` : "",
+      ]
         .filter(Boolean)
-        .join(', ');
-      return `gate ${e.payload.gate} answer refused (${parts || 'empty'}) from ${e.payload.by} via ${e.payload.channel}: ${e.payload.reason}`;
+        .join(", ");
+      return `gate ${e.payload.gate} answer refused (${parts || "empty"}) from ${e.payload.by} via ${e.payload.channel}: ${e.payload.reason}`;
     }
-    case 'gate.resumed':
+    case "gate.resumed":
       return `gate ${e.payload.gate} resumed`;
-    case 'step.committed':
+    case "step.committed":
       return `step ${e.payload.step} committed (${e.payload.status})`;
-    case 'score.rejected':
+    case "score.rejected":
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: judge answer rejected (attempt ${e.payload.attempt}): ${e.payload.reason}`;
-    case 'score.recorded':
-      return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: ${e.payload.label} (${e.payload.score}, ${e.payload.passed ? 'pass' : 'fail'}${e.payload.validated ? '' : ', unvalidated'})`;
-    case 'score.failed':
+    case "score.recorded":
+      return `score ${e.payload.scorer} on ${targetText(e.payload.target)}: ${e.payload.label} (${e.payload.score}, ${e.payload.passed ? "pass" : "fail"}${e.payload.validated ? "" : ", unvalidated"})`;
+    case "score.failed":
       return `score ${e.payload.scorer} on ${targetText(e.payload.target)} failed: ${e.payload.reason}`;
-    case 'bench.check.ran':
-      return `benchmark check ${e.payload.name}: ${e.payload.passed ? 'passed' : e.payload.timedOut ? 'timed out' : `failed (exit ${e.payload.exitCode ?? 'none'})`}`;
-    case 'bench.trial.ended':
-      return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ''}`;
-    case 'risk.computed':
-      return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? 'none'}, model ${e.payload.modelTier ?? 'none'})`;
-    case 'review.assigned':
-      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ', escalated' : ''}${e.payload.escalationMissing ? ', no escalation model set' : ''})`;
-    case 'review.skipped':
+    case "bench.check.ran":
+      return `benchmark check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+    case "bench.trial.ended":
+      return `benchmark trial ${e.payload.configuration}/${e.payload.task}#${e.payload.trial}: ${e.payload.outcome}${e.payload.reason ? ` (${e.payload.reason})` : ""}`;
+    case "risk.computed":
+      return `${stage}: risk ${e.payload.tier} (mechanical ${e.payload.mechanicalTier}, declared ${e.payload.declaredTier ?? "none"}, model ${e.payload.modelTier ?? "none"})`;
+    case "review.assigned":
+      return `${stage}: reviewer ${e.payload.adapter}/${e.payload.model} (${e.payload.independence} from ${e.payload.author} on ${e.payload.authorAdapter}/${e.payload.authorModel}${e.payload.escalated ? ", escalated" : ""}${e.payload.escalationMissing ? ", no escalation model set" : ""})`;
+    case "review.skipped":
       return `${stage}: review skipped (${e.payload.reason})`;
-    case 'proof.plan.recorded':
-      return `proof plan recorded: ${e.payload.plan.criteria.length} criteria${e.payload.unproven.length ? `, unproven: ${e.payload.unproven.join(', ')}` : ''} (sha256 ${e.payload.planDigest.slice(0, 12)})`;
-    case 'proof.plan.approved':
+    case "proof.plan.recorded":
+      return `proof plan recorded: ${e.payload.plan.criteria.length} criteria${e.payload.unproven.length ? `, unproven: ${e.payload.unproven.join(", ")}` : ""} (sha256 ${e.payload.planDigest.slice(0, 12)})`;
+    case "proof.plan.approved":
       return `proof plan approved at gate ${e.payload.gate} (${e.payload.choice}) by ${e.payload.by}`;
-    case 'proof.agent_evidence.ignored':
-      return `evidence from the agent ignored: ${e.payload.keys.join(', ')}`;
-    case 'proof.evidence.collected':
-      return `proof ${e.payload.criterion}${e.payload.type ? ` (${e.payload.type})` : ''}: ${e.payload.status.replace('_', ' ')}${e.payload.status === 'failed' ? `: ${e.payload.reason}` : ''}`;
-    case 'proof.tamper.flagged':
+    case "proof.agent_evidence.ignored":
+      return `evidence from the agent ignored: ${e.payload.keys.join(", ")}`;
+    case "proof.evidence.collected":
+      return `proof ${e.payload.criterion}${e.payload.type ? ` (${e.payload.type})` : ""}: ${e.payload.status.replace("_", " ")}${e.payload.status === "failed" ? `: ${e.payload.reason}` : ""}`;
+    case "proof.tamper.flagged":
       return `tamper flag: ${e.payload.criterion} test file ${e.payload.file} ${e.payload.change}`;
   }
 }
 
 function targetText(target: { kind: string; name?: string }): string {
-  return target.name !== undefined ? `${target.kind} ${target.name}` : target.kind;
+  return target.name !== undefined
+    ? `${target.kind} ${target.name}`
+    : target.kind;
 }
 
 function lastLine(text: string): string {
-  const lines = text.trim().split('\n').filter((l) => !l.startsWith('```'));
-  return lines[lines.length - 1] ?? '';
+  const lines = text
+    .trim()
+    .split("\n")
+    .filter((l) => !l.startsWith("```"));
+  return lines[lines.length - 1] ?? "";
 }
 
 /**
@@ -206,8 +250,13 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
   let sessions = 0;
   for (const e of events) {
     if (!replacements.has(e.taskId)) replacements.set(e.taskId, `T${++tasks}`);
-    if (e.type === 'gate.opened' && !replacements.has(e.payload.gateId)) replacements.set(e.payload.gateId, `G${++gates}`);
-    if ((e.type === 'session.started' || e.type === 'session.resumed') && e.payload.sessionId && !replacements.has(e.payload.sessionId)) {
+    if (e.type === "gate.opened" && !replacements.has(e.payload.gateId))
+      replacements.set(e.payload.gateId, `G${++gates}`);
+    if (
+      (e.type === "session.started" || e.type === "session.resumed") &&
+      e.payload.sessionId &&
+      !replacements.has(e.payload.sessionId)
+    ) {
       replacements.set(e.payload.sessionId, `S${++sessions}`);
     }
   }
@@ -215,11 +264,17 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
     const { id: _id, time: _time, seq: _seq, ...rest } = e;
     let json = JSON.stringify({ n: i + 1, ...rest });
     for (const [from, to] of replacements) json = json.split(from).join(to);
-    const out = JSON.parse(json) as { type: string; payload: Record<string, unknown>; factoryId?: string };
+    const out = JSON.parse(json) as {
+      type: string;
+      payload: Record<string, unknown>;
+      factoryId?: string;
+    };
     delete out.factoryId;
-    if (out.type === 'check.ran') out.payload.durationMs = 0;
-    if (out.type === 'runner.started' || out.type === 'runner.stopped') out.payload.runner = 'R';
-    if (out.type === 'runner.started' && out.payload.takeover) out.payload.takeover = { previousRunner: 'R' };
+    if (out.type === "check.ran") out.payload.durationMs = 0;
+    if (out.type === "runner.started" || out.type === "runner.stopped")
+      out.payload.runner = "R";
+    if (out.type === "runner.started" && out.payload.takeover)
+      out.payload.takeover = { previousRunner: "R" };
     return out;
   });
 }

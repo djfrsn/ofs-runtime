@@ -1,5 +1,5 @@
-import type { AgentDriver, EffectiveFactory } from '../model/types.js';
-import type { Store } from '../exec/store.js';
+import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import type { Store } from "../exec/store.js";
 
 /**
  * What `ofs score` and `ofs bench` need from the runtime assembly (machine config, registry, the
@@ -8,9 +8,9 @@ import type { Store } from '../exec/store.js';
 
 export type DriverPurpose =
   /** Scorer judges and the benchmark correctness judge. */
-  | { kind: 'judge' }
+  | { kind: "judge" }
   /** The agents of one benchmark configuration. */
-  | { kind: 'trial'; configuration: string };
+  | { kind: "trial"; configuration: string };
 
 export interface MeasureFactory {
   factory: EffectiveFactory;
@@ -38,7 +38,9 @@ export interface MeasureDeps {
 
 export class NotWiredError extends Error {
   constructor() {
-    super('not wired: `ofs score` and `ofs bench` need the runtime assembly (machine config, registry, agent driver), which is not connected in this build');
+    super(
+      "not wired: `ofs score` and `ofs bench` need the runtime assembly (machine config, registry, agent driver), which is not connected in this build",
+    );
   }
 }
 

@@ -1,9 +1,9 @@
-import { chooseFactory, listTasks } from '../../runtime/api.js';
-import type { RegisteredFactory } from '../../registry/config.js';
-import { RegistryError } from '../../registry/registry.js';
-import type { CliCommand } from '../context.js';
-import { EXIT } from '../exit.js';
-import { json, withRuntime } from '../shared.js';
+import { chooseFactory, listTasks } from "../../runtime/api.js";
+import type { RegisteredFactory } from "../../registry/config.js";
+import { RegistryError } from "../../registry/registry.js";
+import type { CliCommand } from "../context.js";
+import { EXIT } from "../exit.js";
+import { json, withRuntime } from "../shared.js";
 
 /**
  * `ofs tasks [--factory F] [--json]`: the tasks of the factory chosen by `--factory` or the
@@ -12,14 +12,15 @@ import { json, withRuntime } from '../shared.js';
 export const tasksCommand: CliCommand = {
   register(program, context) {
     program
-      .command('tasks')
-      .description('List tasks (of one factory, or of all when none is chosen)')
-      .option('--factory <factory>', 'factory name, id or path')
-      .option('--json', 'print as JSON')
+      .command("tasks")
+      .description("List tasks (of one factory, or of all when none is chosen)")
+      .option("--factory <factory>", "factory name, id or path")
+      .option("--json", "print as JSON")
       .action((opts: { factory?: string; json?: boolean }) =>
         withRuntime(context, async (runtime) => {
           let factory: RegisteredFactory | undefined;
-          if (opts.factory !== undefined) factory = await chooseFactory(runtime, opts.factory);
+          if (opts.factory !== undefined)
+            factory = await chooseFactory(runtime, opts.factory);
           else {
             try {
               factory = await chooseFactory(runtime);
@@ -32,10 +33,15 @@ export const tasksCommand: CliCommand = {
             json(context.io, tasks);
             return EXIT.ok;
           }
-          if (tasks.length === 0) context.io.stdout(`no tasks${factory ? ` in ${factory.name}` : ''}\n`);
+          if (tasks.length === 0)
+            context.io.stdout(
+              `no tasks${factory ? ` in ${factory.name}` : ""}\n`,
+            );
           for (const t of tasks) {
-            const request = t.request.replace(/\s+/g, ' ').trim();
-            context.io.stdout(`${t.id}  ${t.status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`);
+            const request = t.request.replace(/\s+/g, " ").trim();
+            context.io.stdout(
+              `${t.id}  ${t.status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
+            );
           }
           return EXIT.ok;
         }),

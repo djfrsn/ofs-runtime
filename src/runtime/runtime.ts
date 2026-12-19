@@ -3,22 +3,36 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
-import { Executor, type StepInfo } from '../exec/executor.js';
-import { ofsHome } from '../exec/home.js';
-import { Store } from '../exec/store.js';
-import { resolveAdapters, type AdapterConfig } from '../harness/adapters.js';
-import { checkCapabilities } from '../harness/capabilities.js';
-import { AcpAgentDriver } from '../harness/driver.js';
-import type { HarnessEventListener } from '../harness/events.js';
-import { applyPolicyOverride, defaultPermissionPolicy, type PermissionPolicy } from '../harness/permissions.js';
-import { validateFactory } from '../load/index.js';
-import type { AgentDriver, Diagnostic, EffectiveFactory, SessionTable } from '../model/types.js';
-import { componentSourceOptions, readConfig, type MachineConfig, type RegisteredFactory } from '../registry/config.js';
-import { findCheckout, findFactory } from '../registry/registry.js';
-import { GitWorktreeWorkspaces } from '../registry/worktrees.js';
-import { MachineState, type MachineTiming } from './machine.js';
-import { ReviewPolicy } from '../review/policy.js';
-import { applyRoles } from '../review/roles.js';
+import { Executor, type StepInfo } from "../exec/executor.js";
+import { ofsHome } from "../exec/home.js";
+import { Store } from "../exec/store.js";
+import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
+import { checkCapabilities } from "../harness/capabilities.js";
+import { AcpAgentDriver } from "../harness/driver.js";
+import type { HarnessEventListener } from "../harness/events.js";
+import {
+  applyPolicyOverride,
+  defaultPermissionPolicy,
+  type PermissionPolicy,
+} from "../harness/permissions.js";
+import { validateFactory } from "../load/index.js";
+import type {
+  AgentDriver,
+  Diagnostic,
+  EffectiveFactory,
+  SessionTable,
+} from "../model/types.js";
+import {
+  componentSourceOptions,
+  readConfig,
+  type MachineConfig,
+  type RegisteredFactory,
+} from "../registry/config.js";
+import { findCheckout, findFactory } from "../registry/registry.js";
+import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
+import { MachineState, type MachineTiming } from "./machine.js";
+import { ReviewPolicy } from "../review/policy.js";
+import { applyRoles } from "../review/roles.js";
 
 /** What a driver factory gets to build the agent driver of one factory. */
 export interface DriverContext {
@@ -85,7 +99,11 @@ export class FactoryRuntime {
     /** Warnings from validation and the capability check. */
     readonly warnings: Diagnostic[],
     workspaces: GitWorktreeWorkspaces,
-    options: { leaseTtlMs?: number; env?: NodeJS.ProcessEnv; review?: ReviewPolicy },
+    options: {
+      leaseTtlMs?: number;
+      env?: NodeJS.ProcessEnv;
+      review?: ReviewPolicy;
+    },
   ) {
     this.executor = new Executor({
       factory: effective,
@@ -95,7 +113,9 @@ export class FactoryRuntime {
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },
-      ...(options.leaseTtlMs !== undefined ? { leaseTtlMs: options.leaseTtlMs } : {}),
+      ...(options.leaseTtlMs !== undefined
+        ? { leaseTtlMs: options.leaseTtlMs }
+        : {}),
       ...(options.env !== undefined ? { env: options.env } : {}),
       ...(options.review !== undefined ? { review: options.review } : {}),
     });
@@ -149,10 +169,20 @@ export class Runtime {
   store(entry: RegisteredFactory): Store {
     let store = this.stores.get(entry.id);
     if (!store) {
-      store = Store.open({ name: entry.name, root: entry.path }, { env: this.env, ...(this.options.now ? { now: this.options.now } : {}) });
+      store = Store.open(
+        { name: entry.name, root: entry.path },
+        {
+          env: this.env,
+          ...(this.options.now ? { now: this.options.now } : {}),
+        },
+      );
       if (store.factoryId !== entry.id) {
         store.close();
-        throw new FactoryNotRunnableError(entry, [], `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}`);
+        throw new FactoryNotRunnableError(
+          entry,
+          [],
+          `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}`,
+        );
       }
       this.stores.set(entry.id, store);
     }
@@ -192,11 +222,19 @@ export class Runtime {
 
   private async build(entry: RegisteredFactory): Promise<FactoryRuntime> {
     const config = this.config();
-    const { effective: validated, diagnostics } = await validateFactory(entry.path, {
-      defaultHarnessType: config.defaultHarness,
-      ...componentSourceOptions(config, this.env),
-    });
-    if (!validated) throw new FactoryNotRunnableError(entry, diagnostics, `factory ${entry.name} (${entry.id}) is not valid`);
+    const { effective: validated, diagnostics } = await validateFactory(
+      entry.path,
+      {
+        defaultHarnessType: config.defaultHarness,
+        ...componentSourceOptions(config, this.env),
+      },
+    );
+    if (!validated)
+      throw new FactoryNotRunnableError(
+        entry,
+        diagnostics,
+        `factory ${entry.name} (${entry.id}) is not valid`,
+      );
     if (validated.name !== entry.name) {
       throw new FactoryNotRunnableError(
         entry,
@@ -205,24 +243,47 @@ export class Runtime {
       );
     }
     const problems: Diagnostic[] = [];
-    const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(config.adapters);
+    const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(
+      config.adapters,
+    );
     problems.push(...adapterDiagnostics);
     // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
     const roles = applyRoles(validated, config.roles ?? {}, adapters);
     const effective = roles.effective;
     problems.push(...roles.diagnostics);
-    problems.push(...checkCapabilities(effective, adapters, { acknowledgeLocalRunner: config.acknowledgeLocalRunners }));
-    const machinePolicy = applyPolicyOverride(defaultPermissionPolicy(), config.permissions, 'config.yaml permissions');
-    const xofs = effective.ext['x-ofs'];
-    const factoryOverride = typeof xofs === 'object' && xofs !== null && !Array.isArray(xofs) ? xofs.permissions : undefined;
-    const factoryPolicy = applyPolicyOverride(machinePolicy.policy, factoryOverride, 'x-ofs.permissions');
+    problems.push(
+      ...checkCapabilities(effective, adapters, {
+        acknowledgeLocalRunner: config.acknowledgeLocalRunners,
+      }),
+    );
+    const machinePolicy = applyPolicyOverride(
+      defaultPermissionPolicy(),
+      config.permissions,
+      "config.yaml permissions",
+    );
+    const xofs = effective.ext["x-ofs"];
+    const factoryOverride =
+      typeof xofs === "object" && xofs !== null && !Array.isArray(xofs)
+        ? xofs.permissions
+        : undefined;
+    const factoryPolicy = applyPolicyOverride(
+      machinePolicy.policy,
+      factoryOverride,
+      "x-ofs.permissions",
+    );
     problems.push(...machinePolicy.diagnostics, ...factoryPolicy.diagnostics);
-    const errors = problems.filter((d) => d.severity === 'error');
-    const warnings = [...diagnostics, ...problems].filter((d) => d.severity === 'warning');
+    const errors = problems.filter((d) => d.severity === "error");
+    const warnings = [...diagnostics, ...problems].filter(
+      (d) => d.severity === "warning",
+    );
     if (errors.length > 0) {
       // The warnings go with the errors: a factory that cannot run here may also be leaving
       // workers on its own adapter and model (`roles/partial`), and that has to be said too.
-      throw new FactoryNotRunnableError(entry, [...errors, ...warnings], `factory ${entry.name} (${entry.id}) cannot run on this machine`);
+      throw new FactoryNotRunnableError(
+        entry,
+        [...errors, ...warnings],
+        `factory ${entry.name} (${entry.id}) cannot run on this machine`,
+      );
     }
 
     const store = this.store(entry);
@@ -233,7 +294,9 @@ export class Runtime {
       adapters,
       policy: factoryPolicy.policy,
       env: this.env,
-      ...(this.options.onHarnessEvent ? { onEvent: this.options.onHarnessEvent } : {}),
+      ...(this.options.onHarnessEvent
+        ? { onEvent: this.options.onHarnessEvent }
+        : {}),
     };
     const createDriver = (sessions: SessionTable): AgentDriver =>
       this.options.driverFactory
@@ -246,11 +309,23 @@ export class Runtime {
             ...(context.onEvent ? { onEvent: context.onEvent } : {}),
           });
     const driver = createDriver(store.sessions);
-    const workspaces = new GitWorktreeWorkspaces({ checkoutFor: (repo) => findCheckout(this.config(), repo) });
-    const prepared = new FactoryRuntime(entry, effective, store, driver, warnings, workspaces, {
-      ...(this.options.leaseTtlMs !== undefined ? { leaseTtlMs: this.options.leaseTtlMs } : {}),
-      review: new ReviewPolicy({ roles: config.roles ?? {} }),
+    const workspaces = new GitWorktreeWorkspaces({
+      checkoutFor: (repo) => findCheckout(this.config(), repo),
     });
+    const prepared = new FactoryRuntime(
+      entry,
+      effective,
+      store,
+      driver,
+      warnings,
+      workspaces,
+      {
+        ...(this.options.leaseTtlMs !== undefined
+          ? { leaseTtlMs: this.options.leaseTtlMs }
+          : {}),
+        review: new ReviewPolicy({ roles: config.roles ?? {} }),
+      },
+    );
     prepared.createDriver = createDriver;
     return prepared;
   }

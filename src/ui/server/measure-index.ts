@@ -3,8 +3,13 @@
  * only the events appended since the last read (the log is append-only, so nothing read changes).
  * Only the Measure route uses it, so the other views pay nothing for it.
  */
-import type { Store } from '../../exec/store.js';
-import { foldScore, SCORE_EVENT_TYPES, type NumbersEvent, type ScorerTally } from '../../numbers/index.js';
+import type { Store } from "../../exec/store.js";
+import {
+  foldScore,
+  SCORE_EVENT_TYPES,
+  type NumbersEvent,
+  type ScorerTally,
+} from "../../numbers/index.js";
 
 export class ScoresIndex {
   private lastSeq = 0;
@@ -17,7 +22,10 @@ export class ScoresIndex {
   refresh(): number {
     const max = this.store.maxSeq();
     if (max <= this.lastSeq) return this.lastSeq;
-    for (const row of this.store.rawEvents({ afterSeq: this.lastSeq, types: SCORE_EVENT_TYPES })) {
+    for (const row of this.store.rawEvents({
+      afterSeq: this.lastSeq,
+      types: SCORE_EVENT_TYPES,
+    })) {
       if (row.seq > max) break;
       let event: NumbersEvent;
       try {
@@ -25,7 +33,12 @@ export class ScoresIndex {
       } catch {
         continue;
       }
-      if (typeof event !== 'object' || event === null || typeof event.time !== 'string') continue;
+      if (
+        typeof event !== "object" ||
+        event === null ||
+        typeof event.time !== "string"
+      )
+        continue;
       foldScore(this.scorers, { ...event, taskId: event.taskId ?? row.taskId });
     }
     this.lastSeq = max;

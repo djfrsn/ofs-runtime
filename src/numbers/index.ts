@@ -14,12 +14,12 @@
  * per stage visit of a task (who ran it, its checks, its cost). A new number goes in one of them,
  * or in a file of its own re-exported here, never in the page.
  */
-export * from './facts.js';
-export * from './cost.js';
-export * from './gates.js';
-export * from './measure.js';
-export * from './range.js';
-export * from './report.js';
-export * from './stages.js';
-export * from './stats.js';
-export * from './visits.js';
+export * from "./facts.js";
+export * from "./cost.js";
+export * from "./gates.js";
+export * from "./measure.js";
+export * from "./range.js";
+export * from "./report.js";
+export * from "./stages.js";
+export * from "./stats.js";
+export * from "./visits.js";

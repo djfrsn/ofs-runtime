@@ -1,5 +1,5 @@
-import type { JsonObject } from '../model/types.js';
-import { isObject, pointer } from './json.js';
+import type { JsonObject } from "../model/types.js";
+import { isObject, pointer } from "./json.js";
 
 export interface RawStageVisit {
   name: string;
@@ -14,13 +14,21 @@ export interface RawStageVisit {
  * Visits every stage object of a raw (unvalidated) blueprint, depth first in declaration
  * order. Non-object values are skipped.
  */
-export function walkRawStages(blueprint: unknown, blueprintPointer: string, visit: (v: RawStageVisit) => void): void {
-  const walk = (scope: JsonObject, scopePointer: string, path: string[]): void => {
+export function walkRawStages(
+  blueprint: unknown,
+  blueprintPointer: string,
+  visit: (v: RawStageVisit) => void,
+): void {
+  const walk = (
+    scope: JsonObject,
+    scopePointer: string,
+    path: string[],
+  ): void => {
     const stages = scope.stages;
     if (!isObject(stages)) return;
     for (const [name, stage] of Object.entries(stages)) {
       if (!isObject(stage)) continue;
-      const at = pointer(scopePointer, 'stages', name);
+      const at = pointer(scopePointer, "stages", name);
       visit({ name, stage, pointer: at, path });
       walk(stage, at, [...path, name]);
     }

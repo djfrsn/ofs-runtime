@@ -16,24 +16,70 @@ const PATH_TOKEN = /(^|[\s(=:,'"`[])((?:~|[A-Za-z]:)?[/\\][^\s'"`(),;\]]*)/g;
  * a path of this machine.
  */
 export function scrubPaths(text: string): string {
-  return text.replace(PATH_TOKEN, (_m, pre: string, path: string) => (path.length > 1 ? `${pre}<path>` : `${pre}${path}`));
+  return text.replace(PATH_TOKEN, (_m, pre: string, path: string) =>
+    path.length > 1 ? `${pre}<path>` : `${pre}${path}`,
+  );
 }
 
 /** Programs whose second word is a subcommand (`git push`, `npm run`, `npx eslint`). */
-const SUBCOMMAND_PROGRAMS = new Set(['git', 'npm', 'npx', 'pnpm', 'yarn', 'bun', 'deno', 'uv', 'poetry', 'pip', 'pip3', 'cargo', 'go', 'gh', 'docker', 'kubectl', 'helm', 'terraform', 'brew', 'apt', 'apt-get', 'dotnet', 'make']);
+const SUBCOMMAND_PROGRAMS = new Set([
+  "git",
+  "npm",
+  "npx",
+  "pnpm",
+  "yarn",
+  "bun",
+  "deno",
+  "uv",
+  "poetry",
+  "pip",
+  "pip3",
+  "cargo",
+  "go",
+  "gh",
+  "docker",
+  "kubectl",
+  "helm",
+  "terraform",
+  "brew",
+  "apt",
+  "apt-get",
+  "dotnet",
+  "make",
+]);
 /** Words that run the next word as the command. */
-const WRAPPERS = new Set(['env', 'sudo', 'command', 'exec', 'nohup', 'time', 'nice', 'builtin']);
+const WRAPPERS = new Set([
+  "env",
+  "sudo",
+  "command",
+  "exec",
+  "nohup",
+  "time",
+  "nice",
+  "builtin",
+]);
 /** Shell words that start a compound command: the class is `shell <word>`. */
-const SHELL_KEYWORDS = new Set(['for', 'while', 'until', 'if', 'case', 'select', 'function', '{', '[[', '!']);
+const SHELL_KEYWORDS = new Set([
+  "for",
+  "while",
+  "until",
+  "if",
+  "case",
+  "select",
+  "function",
+  "{",
+  "[[",
+  "!",
+]);
 
 /** The words of the first simple command of a shell line (quotes removed; up to `|`, `&`, `;`, a newline or `(`). */
 export function firstCommandWords(line: string): string[] {
   const words: string[] = [];
-  let word = '';
+  let word = "";
   let has = false;
   const push = () => {
     if (has) words.push(word);
-    word = '';
+    word = "";
     has = false;
   };
   for (let i = 0; i < line.length; i += 1) {
@@ -47,21 +93,21 @@ export function firstCommandWords(line: string): string[] {
     } else if (c === '"') {
       i += 1;
       while (i < line.length && line[i] !== '"') {
-        if (line[i] === '\\' && i + 1 < line.length) i += 1;
+        if (line[i] === "\\" && i + 1 < line.length) i += 1;
         word += line[i];
         i += 1;
       }
       has = true;
-    } else if (c === '\\' && i + 1 < line.length) {
+    } else if (c === "\\" && i + 1 < line.length) {
       word += line[i + 1];
       has = true;
       i += 1;
-    } else if (/\s/.test(c) && c !== '\n') {
+    } else if (/\s/.test(c) && c !== "\n") {
       push();
-    } else if (c === '|' || c === '&' || c === ';' || c === '\n' || c === ')') {
+    } else if (c === "|" || c === "&" || c === ";" || c === "\n" || c === ")") {
       break;
-    } else if (c === '(') {
-      if (words.length === 0 && !has) return ['('];
+    } else if (c === "(") {
+      if (words.length === 0 && !has) return ["("];
       break;
     } else {
       word += c;
@@ -93,35 +139,44 @@ export function commandClass(command: string): string {
     if (w === undefined || !WRAPPERS.has(w)) break;
     wrapper = w;
     i += 1;
-    while (i < words.length && (words[i] as string).startsWith('-')) {
+    while (i < words.length && (words[i] as string).startsWith("-")) {
       // `env -u NAME` and `sudo -u user` take a value.
       const opt = words[i] as string;
-      i += opt === '-u' || opt === '-g' || opt === '-C' ? 2 : 1;
+      i += opt === "-u" || opt === "-g" || opt === "-C" ? 2 : 1;
     }
   }
   const first = words[i];
   // A wrapper alone runs itself: `env` prints the environment.
-  if (first === undefined) return wrapper ?? '(empty command)';
-  if (first === '(') return 'shell subshell';
+  if (first === undefined) return wrapper ?? "(empty command)";
+  if (first === "(") return "shell subshell";
   if (SHELL_KEYWORDS.has(first)) return `shell ${first}`;
   const program = first.split(/[/\\]/).pop() || first;
   const next = words[i + 1];
-  return SUBCOMMAND_PROGRAMS.has(program) && next !== undefined && /^[a-z][a-z0-9:_-]*$/.test(next) ? `${program} ${next}` : program;
+  return SUBCOMMAND_PROGRAMS.has(program) &&
+    next !== undefined &&
+    /^[a-z][a-z0-9:_-]*$/.test(next)
+    ? `${program} ${next}`
+    : program;
 }
 
 /** The tool a call used: the first word of its title when that is a name, else the ACP kind. */
-export function toolName(title: string | undefined, kind: string | undefined): string {
+export function toolName(
+  title: string | undefined,
+  kind: string | undefined,
+): string {
   const first = title?.trim().split(/\s+/)[0];
-  if (first !== undefined && /^[A-Za-z][A-Za-z0-9_]*$/.test(first)) return first;
-  return kind !== undefined && kind !== '' ? kind : 'unknown';
+  if (first !== undefined && /^[A-Za-z][A-Za-z0-9_]*$/.test(first))
+    return first;
+  return kind !== undefined && kind !== "" ? kind : "unknown";
 }
 
 /** Absolute paths in a tool call's title. */
 function pathsIn(title: string): string[] {
   const out: string[] = [];
   for (const m of title.matchAll(PATH_TOKEN)) {
-    const p = (m[2] as string).replace(/[.:]+$/, '');
-    if (p.length > 1 && !p.startsWith('//')) out.push(p.startsWith('~') ? `/~${p.slice(1)}` : p);
+    const p = (m[2] as string).replace(/[.:]+$/, "");
+    if (p.length > 1 && !p.startsWith("//"))
+      out.push(p.startsWith("~") ? `/~${p.slice(1)}` : p);
   }
   return out;
 }
@@ -130,14 +185,24 @@ function pathsIn(title: string): string[] {
  * Where a tool call was aimed: `inside` the task's workspace, `outside` it (any absolute path that
  * is not under it), or `no path` (the title names none).
  */
-export function toolLocation(title: string, taskId: string, roots: readonly string[] | undefined): 'inside' | 'outside' | 'no path' {
+export function toolLocation(
+  title: string,
+  taskId: string,
+  roots: readonly string[] | undefined,
+): "inside" | "outside" | "no path" {
   const paths = pathsIn(title);
-  if (paths.length === 0) return 'no path';
+  if (paths.length === 0) return "no path";
   const under = (p: string) => {
-    if (roots !== undefined && roots.length > 0) return roots.some((r) => p === r || p.startsWith(r.endsWith('/') ? r : `${r}/`));
-    return p.includes(`/workspaces/${taskId}/`) || p.endsWith(`/workspaces/${taskId}`);
+    if (roots !== undefined && roots.length > 0)
+      return roots.some(
+        (r) => p === r || p.startsWith(r.endsWith("/") ? r : `${r}/`),
+      );
+    return (
+      p.includes(`/workspaces/${taskId}/`) ||
+      p.endsWith(`/workspaces/${taskId}`)
+    );
   };
-  return paths.every(under) ? 'inside' : 'outside';
+  return paths.every(under) ? "inside" : "outside";
 }
 
 /**
@@ -145,9 +210,16 @@ export function toolLocation(title: string, taskId: string, roots: readonly stri
  * command — the tool and whether its target was inside or outside the task's workspace. One rule
  * for the improvement report and for the Numbers view, so a person reads the same groups in both.
  */
-export function deniedRequestClass(request: { command?: string; tool?: string; toolKind?: string; taskId: string; workspaceRoots?: readonly string[] }): string {
-  if (request.command !== undefined && request.command !== '') return commandClass(request.command);
-  const title = request.tool ?? '';
+export function deniedRequestClass(request: {
+  command?: string;
+  tool?: string;
+  toolKind?: string;
+  taskId: string;
+  workspaceRoots?: readonly string[];
+}): string {
+  if (request.command !== undefined && request.command !== "")
+    return commandClass(request.command);
+  const title = request.tool ?? "";
   const where = toolLocation(title, request.taskId, request.workspaceRoots);
-  return `tool ${toolName(title, request.toolKind)}, ${where === 'no path' ? 'no path' : `${where} the workspace`}`;
+  return `tool ${toolName(title, request.toolKind)}, ${where === "no path" ? "no path" : `${where} the workspace`}`;
 }

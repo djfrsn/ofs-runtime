@@ -2,18 +2,22 @@
  * Shared setup of the control room's tests: a fixture home in a temp folder, a server over it on
  * a free loopback port, and small HTTP helpers that send any method and any Host header.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { request } from 'node:http';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { FIXTURE_NOW, makeFixtureHome, type FixtureManifest } from '../../src/ui/fixture/make-fixture-home.js';
-import { ReadHome } from '../../src/runtime/read.js';
-import { startUiServer, type UiServer } from '../../src/ui/server/server.js';
+import { mkdtempSync, rmSync } from "node:fs";
+import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  FIXTURE_NOW,
+  makeFixtureHome,
+  type FixtureManifest,
+} from "../../src/ui/fixture/make-fixture-home.js";
+import { ReadHome } from "../../src/runtime/read.js";
+import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The page's static files straight from the source tree, so `npm test` needs no build. */
-export const STATIC_ROOT = join(ROOT, 'src/ui/web/static');
+export const STATIC_ROOT = join(ROOT, "src/ui/web/static");
 
 export interface Fixture {
   dir: string;
@@ -22,9 +26,11 @@ export interface Fixture {
   cleanup(): void;
 }
 
-export async function makeFixture(options: { large?: boolean } = {}): Promise<Fixture> {
-  const dir = mkdtempSync(join(tmpdir(), 'ofs-ui-fixture-'));
-  const manifest = await makeFixtureHome(join(dir, 'fx'), options);
+export async function makeFixture(
+  options: { large?: boolean } = {},
+): Promise<Fixture> {
+  const dir = mkdtempSync(join(tmpdir(), "ofs-ui-fixture-"));
+  const manifest = await makeFixtureHome(join(dir, "fx"), options);
   return {
     dir,
     manifest,
@@ -41,10 +47,20 @@ export interface Running {
 }
 
 /** A server over the fixture's home on a free port, with the fixture's clock (UTC for "today"). */
-export async function serve(fixture: Fixture, options: { now?: () => number; pollMs?: number } = {}): Promise<Running> {
+export async function serve(
+  fixture: Fixture,
+  options: { now?: () => number; pollMs?: number } = {},
+): Promise<Running> {
   const now = options.now ?? (() => FIXTURE_NOW);
   const home = new ReadHome({ env: fixture.env, now });
-  const server = await startUiServer({ home, port: 0, webRoot: STATIC_ROOT, now, offsetMinutes: () => 0, pollMs: options.pollMs ?? 100 });
+  const server = await startUiServer({
+    home,
+    port: 0,
+    webRoot: STATIC_ROOT,
+    now,
+    offsetMinutes: () => 0,
+    pollMs: options.pollMs ?? 100,
+  });
   return {
     server,
     home,
@@ -63,31 +79,50 @@ export interface Reply {
 }
 
 /** One HTTP request with full control of the method and the Host header. */
-export function http(port: number, path: string, options: { method?: string; host?: string; headers?: Record<string, string>; address?: string } = {}): Promise<Reply> {
+export function http(
+  port: number,
+  path: string,
+  options: {
+    method?: string;
+    host?: string;
+    headers?: Record<string, string>;
+    address?: string;
+  } = {},
+): Promise<Reply> {
   return new Promise((resolveReply, reject) => {
     const req = request(
       {
-        host: options.address ?? '127.0.0.1',
+        host: options.address ?? "127.0.0.1",
         port,
         path,
-        method: options.method ?? 'GET',
+        method: options.method ?? "GET",
         setHost: false,
-        headers: { Host: options.host ?? `127.0.0.1:${port}`, ...options.headers },
+        headers: {
+          Host: options.host ?? `127.0.0.1:${port}`,
+          ...options.headers,
+        },
       },
       (res) => {
         const chunks: Buffer[] = [];
-        res.on('data', (c: Buffer) => chunks.push(c));
-        res.on('end', () => resolveReply({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks).toString('utf8') }));
-        res.on('error', reject);
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () =>
+          resolveReply({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+        res.on("error", reject);
       },
     );
-    req.on('error', reject);
+    req.on("error", reject);
     req.end();
   });
 }
 
 export async function json<T>(port: number, path: string): Promise<T> {
   const reply = await http(port, path);
-  if (reply.status !== 200) throw new Error(`${path}: ${reply.status} ${reply.body}`);
+  if (reply.status !== 200)
+    throw new Error(`${path}: ${reply.status} ${reply.body}`);
   return JSON.parse(reply.body) as T;
 }

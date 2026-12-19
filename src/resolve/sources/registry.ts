@@ -9,47 +9,70 @@
  * Each directory holds one version, declared by `version` in the definition file.
  * Symlinks are never followed.
  */
-import { posix } from 'node:path';
-import semver from 'semver';
-import type { Diagnostic, JsonObject } from '../../model/types.js';
-import { parseMarkdownWithFrontmatter } from '../../load/frontmatter.js';
-import { entryKind, listEntries, readText, walkPath } from '../../load/fs.js';
-import { isString } from '../../load/json.js';
-import { parseYamlMapping } from '../../load/yaml.js';
-import { ResolveError } from '../errors.js';
-import type { ComponentKind } from '../refs.js';
-import type { ComponentSource, ComponentVersion } from './types.js';
+import { posix } from "node:path";
+import semver from "semver";
+import type { Diagnostic, JsonObject } from "../../model/types.js";
+import { parseMarkdownWithFrontmatter } from "../../load/frontmatter.js";
+import { entryKind, listEntries, readText, walkPath } from "../../load/fs.js";
+import { isString } from "../../load/json.js";
+import { parseYamlMapping } from "../../load/yaml.js";
+import { ResolveError } from "../errors.js";
+import type { ComponentKind } from "../refs.js";
+import type { ComponentSource, ComponentVersion } from "./types.js";
 
 const MAJOR_SUFFIX = /^(0|[1-9]\d*)$/;
 
 function firstProblem(diagnostics: Diagnostic[]): string {
   const d = diagnostics[0];
-  return d ? `${d.message}${d.pointer ? ` at ${d.pointer}` : ''}` : 'unknown problem';
+  return d
+    ? `${d.message}${d.pointer ? ` at ${d.pointer}` : ""}`
+    : "unknown problem";
 }
 
 /** Parses a component definition leniently: YAML or frontmatter, no schema. */
-export function parseDefinition(kind: ComponentKind, text: string, where: string): { data: JsonObject; body: string } {
+export function parseDefinition(
+  kind: ComponentKind,
+  text: string,
+  where: string,
+): { data: JsonObject; body: string } {
   const diagnostics: Diagnostic[] = [];
-  if (kind === 'blueprint') {
-    const data = parseYamlMapping(text, { file: where, emptyIsObject: false }, diagnostics);
-    if (data === undefined || diagnostics.some((d) => d.severity === 'error')) {
-      throw new ResolveError('extends/invalid-component', `${where}: ${firstProblem(diagnostics)}`);
+  if (kind === "blueprint") {
+    const data = parseYamlMapping(
+      text,
+      { file: where, emptyIsObject: false },
+      diagnostics,
+    );
+    if (data === undefined || diagnostics.some((d) => d.severity === "error")) {
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${where}: ${firstProblem(diagnostics)}`,
+      );
     }
-    return { data, body: '' };
+    return { data, body: "" };
   }
   const doc = parseMarkdownWithFrontmatter(text, where, diagnostics);
-  if (doc === undefined || diagnostics.some((d) => d.severity === 'error')) {
-    throw new ResolveError('extends/invalid-component', `${where}: ${firstProblem(diagnostics)}`);
+  if (doc === undefined || diagnostics.some((d) => d.severity === "error")) {
+    throw new ResolveError(
+      "extends/invalid-component",
+      `${where}: ${firstProblem(diagnostics)}`,
+    );
   }
   return doc;
 }
 
 /** A path relative to a component directory that stays inside it, or `undefined`. */
 function insideComponent(rel: string): string | undefined {
-  if (rel.startsWith('/') || rel.includes('\\') || /^[A-Za-z]:/.test(rel)) return undefined;
+  if (rel.startsWith("/") || rel.includes("\\") || /^[A-Za-z]:/.test(rel))
+    return undefined;
   const normalised = posix.normalize(rel);
-  if (normalised === '..' || normalised.startsWith('../') || normalised === '.' || normalised === '') return undefined;
-  return normalised.replace(/^\.\//, '');
+  if (
+    normalised === ".." ||
+    normalised.startsWith("../") ||
+    normalised === "." ||
+    normalised === ""
+  )
+    return undefined;
+  return normalised.replace(/^\.\//, "");
 }
 
 export class RegistrySource implements ComponentSource {
@@ -68,15 +91,27 @@ export class RegistrySource implements ComponentSource {
   private read(rel: string): string {
     const diagnostics: Diagnostic[] = [];
     const text = readText(this.root, rel, diagnostics);
-    if (text === undefined) throw new ResolveError('extends/invalid-component', `${this.description}: ${rel}: ${firstProblem(diagnostics)}`);
+    if (text === undefined)
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${this.description}: ${rel}: ${firstProblem(diagnostics)}`,
+      );
     return text;
   }
 
   private checkRoot(): void {
-    const kind = entryKind(this.root, '');
-    if (kind === 'dir') return;
-    const what = kind === 'missing' ? 'does not exist' : kind === 'symlink' ? 'is a symlink (symlinks are not followed)' : 'is not a readable directory';
-    throw new ResolveError('extends/source-unavailable', `component source ${this.description} ${what}`);
+    const kind = entryKind(this.root, "");
+    if (kind === "dir") return;
+    const what =
+      kind === "missing"
+        ? "does not exist"
+        : kind === "symlink"
+          ? "is a symlink (symlinks are not followed)"
+          : "is not a readable directory";
+    throw new ResolveError(
+      "extends/source-unavailable",
+      `component source ${this.description} ${what}`,
+    );
   }
 
   listVersions(kind: ComponentKind, name: string): ComponentVersion[] {
@@ -84,39 +119,68 @@ export class RegistrySource implements ComponentSource {
     const cached = this.cache.get(key);
     if (cached) return cached;
     this.checkRoot();
-    const parts = name.split('/');
+    const parts = name.split("/");
     const base = parts.pop()!;
-    const parent = kind === 'blueprint' ? 'blueprints' : `workers/${parts.join('/')}`;
-    const file = kind === 'blueprint' ? 'blueprint.yaml' : 'agent.md';
+    const parent =
+      kind === "blueprint" ? "blueprints" : `workers/${parts.join("/")}`;
+    const file = kind === "blueprint" ? "blueprint.yaml" : "agent.md";
     const found: ComponentVersion[] = [];
     const parentKind = walkPath(this.root, parent).kind;
-    if (parentKind === 'dir') {
+    if (parentKind === "dir") {
       const entries = listEntries(this.root, parent, []) ?? [];
       for (const entry of entries) {
-        const [entryName, suffix, extra] = entry.name.split('@');
+        const [entryName, suffix, extra] = entry.name.split("@");
         if (entryName !== base || extra !== undefined) continue;
         const dir = `${parent}/${entry.name}`;
-        if (entry.kind === 'symlink') throw new ResolveError('extends/invalid-component', `${this.description}: ${dir} is a symlink; symlinks are not followed`);
-        if (entry.kind !== 'dir') continue;
+        if (entry.kind === "symlink")
+          throw new ResolveError(
+            "extends/invalid-component",
+            `${this.description}: ${dir} is a symlink; symlinks are not followed`,
+          );
+        if (entry.kind !== "dir") continue;
         if (suffix !== undefined && !MAJOR_SUFFIX.test(suffix)) {
-          throw new ResolveError('extends/invalid-component', `${this.description}: ${dir}: a maintenance line is named <name>@<major> with a plain non-negative integer major`);
+          throw new ResolveError(
+            "extends/invalid-component",
+            `${this.description}: ${dir}: a maintenance line is named <name>@<major> with a plain non-negative integer major`,
+          );
         }
-        if (walkPath(this.root, `${dir}/${file}`).kind !== 'file') continue;
+        if (walkPath(this.root, `${dir}/${file}`).kind !== "file") continue;
         const where = `${this.description}: ${dir}/${file}`;
-        const { data } = parseDefinition(kind, this.read(`${dir}/${file}`), where);
+        const { data } = parseDefinition(
+          kind,
+          this.read(`${dir}/${file}`),
+          where,
+        );
         const version = data.version;
-        if (!isString(version) || semver.valid(version) === null || semver.clean(version) !== version) {
-          throw new ResolveError('extends/invalid-component', `${where}: \`version\` must be a semantic version such as "1.0.0"`);
+        if (
+          !isString(version) ||
+          semver.valid(version) === null ||
+          semver.clean(version) !== version
+        ) {
+          throw new ResolveError(
+            "extends/invalid-component",
+            `${where}: \`version\` must be a semantic version such as "1.0.0"`,
+          );
         }
         if (suffix !== undefined && semver.major(version) !== Number(suffix)) {
-          throw new ResolveError('extends/invalid-component', `${where}: version ${version} is not on the maintenance line @${suffix}`);
+          throw new ResolveError(
+            "extends/invalid-component",
+            `${where}: version ${version} is not on the maintenance line @${suffix}`,
+          );
         }
         const twin = found.find((v) => semver.eq(v.version, version));
-        if (twin) throw new ResolveError('extends/invalid-component', `${where}: version ${version} is also stored in ${twin.dir}`);
+        if (twin)
+          throw new ResolveError(
+            "extends/invalid-component",
+            `${where}: version ${version} is also stored in ${twin.dir}`,
+          );
         found.push({ version, dir, file });
       }
-    } else if (parentKind === 'symlink') {
-      throw new ResolveError('extends/invalid-component', `${this.description}: ${parent} is a symlink; symlinks are not followed`);
+    } else if (parentKind === "symlink") {
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${this.description}: ${parent} is a symlink; symlinks are not followed`,
+      );
     }
     found.sort((a, b) => semver.rcompare(a.version, b.version));
     this.cache.set(key, found);
@@ -126,7 +190,10 @@ export class RegistrySource implements ComponentSource {
   readFile(version: ComponentVersion, rel: string): string {
     const inside = insideComponent(rel);
     if (inside === undefined) {
-      throw new ResolveError('extends/invalid-component', `${this.description}: ${version.dir}: ${JSON.stringify(rel)} must be a relative path inside the component directory`);
+      throw new ResolveError(
+        "extends/invalid-component",
+        `${this.description}: ${version.dir}: ${JSON.stringify(rel)} must be a relative path inside the component directory`,
+      );
     }
     return this.read(`${version.dir}/${inside}`);
   }

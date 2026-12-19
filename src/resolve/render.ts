@@ -3,7 +3,16 @@
  * tests: workers with their resolved base, the expanded blueprint graph, and the resolved
  * components. Leaves out `root` and `loaded` (machine-local).
  */
-import type { Edge, EffectiveFactory, EffectiveWorker, Gate, Json, JsonObject, Scope, Stage } from '../model/types.js';
+import type {
+  Edge,
+  EffectiveFactory,
+  EffectiveWorker,
+  Gate,
+  Json,
+  JsonObject,
+  Scope,
+  Stage,
+} from "../model/types.js";
 
 function edge(e: Edge): JsonObject {
   const out: JsonObject = { to: e.to };
@@ -31,7 +40,7 @@ function stage(s: Stage, prompts: boolean): JsonObject {
   if (s.gates.length > 0) out.gates = s.gates.map(gate);
   out.to = s.to.map(edge);
   if (Object.keys(s.ext).length > 0) out.ext = s.ext;
-  if (s.kind === 'leaf') {
+  if (s.kind === "leaf") {
     if (prompts) out.prompt = s.prompt;
   } else {
     out.scope = scope(s.scope, prompts);
@@ -40,7 +49,12 @@ function stage(s: Stage, prompts: boolean): JsonObject {
 }
 
 function scope(s: Scope, prompts: boolean): JsonObject {
-  return { name: s.name, worker: s.worker, start: s.start.map(edge), stages: Object.values(s.stages).map((st) => stage(st, prompts)) };
+  return {
+    name: s.name,
+    worker: s.worker,
+    start: s.start.map(edge),
+    stages: Object.values(s.stages).map((st) => stage(st, prompts)),
+  };
 }
 
 function worker(w: EffectiveWorker, prompts: boolean): JsonObject {
@@ -65,12 +79,20 @@ export interface RenderOptions {
 }
 
 /** The expanded factory as plain JSON, in a stable order. */
-export function renderEffective(e: EffectiveFactory, options: RenderOptions = {}): JsonObject {
+export function renderEffective(
+  e: EffectiveFactory,
+  options: RenderOptions = {},
+): JsonObject {
   const prompts = options.prompts ?? true;
   const out: JsonObject = { name: e.name };
   if (e.description !== undefined) out.description = e.description;
   out.foreman = e.foreman;
-  out.components = e.components.map((c) => ({ kind: c.kind, ref: c.ref, version: c.version, source: c.source }));
+  out.components = e.components.map((c) => ({
+    kind: c.kind,
+    ref: c.ref,
+    version: c.version,
+    source: c.source,
+  }));
   out.workers = Object.keys(e.workers)
     .sort()
     .map((id) => worker(e.workers[id]!, prompts));
@@ -79,34 +101,44 @@ export function renderEffective(e: EffectiveFactory, options: RenderOptions = {}
 }
 
 function edgeText(edges: Edge[]): string {
-  return edges.map((e) => (e.when === undefined ? e.to : `${e.to}?`)).join(', ');
+  return edges
+    .map((e) => (e.when === undefined ? e.to : `${e.to}?`))
+    .join(", ");
 }
 
 function scopeLines(s: Scope, indent: string, lines: string[]): void {
   lines.push(`${indent}start -> ${edgeText(s.start)}`);
   for (const st of Object.values(s.stages)) {
-    const from = st.importedFrom ? `, from ${st.importedFrom}` : '';
-    const gates = st.gates.length > 0 ? `, gates: ${st.gates.map((g) => (g.when === undefined ? g.name : `${g.name}?`)).join(', ')}` : '';
-    lines.push(`${indent}${st.name} [${st.kind}, worker ${st.worker}${from}${gates}] -> ${edgeText(st.to)}`);
-    if (st.kind === 'scope') scopeLines(st.scope, `${indent}  `, lines);
+    const from = st.importedFrom ? `, from ${st.importedFrom}` : "";
+    const gates =
+      st.gates.length > 0
+        ? `, gates: ${st.gates.map((g) => (g.when === undefined ? g.name : `${g.name}?`)).join(", ")}`
+        : "";
+    lines.push(
+      `${indent}${st.name} [${st.kind}, worker ${st.worker}${from}${gates}] -> ${edgeText(st.to)}`,
+    );
+    if (st.kind === "scope") scopeLines(st.scope, `${indent}  `, lines);
   }
 }
 
 /** A short human-readable summary: components, workers and the graph (`?` marks a conditional edge or gate). */
 export function renderEffectiveText(e: EffectiveFactory): string {
   const lines: string[] = [`factory ${e.name}`, `foreman: ${e.foreman}`];
-  lines.push('components:');
-  if (e.components.length === 0) lines.push('  (none)');
-  for (const c of e.components) lines.push(`  ${c.kind} ${c.ref} -> ${c.version} (${c.source})`);
-  lines.push('workers:');
+  lines.push("components:");
+  if (e.components.length === 0) lines.push("  (none)");
+  for (const c of e.components)
+    lines.push(`  ${c.kind} ${c.ref} -> ${c.version} (${c.source})`);
+  lines.push("workers:");
   for (const id of Object.keys(e.workers).sort()) {
     const w = e.workers[id]!;
-    const base = w.sharedBase ? `, base ${w.sharedBase}` : '';
-    lines.push(`  ${id} [${w.local ? 'local' : 'shared'}, ${w.role}${base}] ${w.harness.type}/${w.harness.model}${w.harness.reasoningLevel ? ` (${w.harness.reasoningLevel})` : ''}`);
+    const base = w.sharedBase ? `, base ${w.sharedBase}` : "";
+    lines.push(
+      `  ${id} [${w.local ? "local" : "shared"}, ${w.role}${base}] ${w.harness.type}/${w.harness.model}${w.harness.reasoningLevel ? ` (${w.harness.reasoningLevel})` : ""}`,
+    );
   }
   if (e.blueprint) {
     lines.push(`blueprint (root worker ${e.blueprint.root.worker}):`);
-    scopeLines(e.blueprint.root, '  ', lines);
+    scopeLines(e.blueprint.root, "  ", lines);
   }
-  return lines.join('\n') + '\n';
+  return lines.join("\n") + "\n";
 }

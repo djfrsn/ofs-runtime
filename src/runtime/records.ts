@@ -2,13 +2,19 @@
  * Plain records the runtime API returns (no store or executor handles), and finding a task or
  * gate id across every registered factory.
  */
-import { GATE_ID_PATTERN, TASK_ID_PATTERN } from '../exec/ids.js';
-import { taskWorkspacePath } from '../exec/home.js';
-import type { Frame, Phase } from '../exec/position.js';
-import { TERMINAL_STATUSES, type GateRecord, type Store, type TaskRecord, type TaskStatus } from '../exec/store.js';
-import type { Json } from '../model/types.js';
-import type { RegisteredFactory } from '../registry/config.js';
-import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
+import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
+import { taskWorkspacePath } from "../exec/home.js";
+import type { Frame, Phase } from "../exec/position.js";
+import {
+  TERMINAL_STATUSES,
+  type GateRecord,
+  type Store,
+  type TaskRecord,
+  type TaskStatus,
+} from "../exec/store.js";
+import type { Json } from "../model/types.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 
 /**
  * Where the lookups find factories and their stores: the `Runtime` (read-write) or the read-only
@@ -52,8 +58,8 @@ export interface GateSummary {
   expectedOutputs: string;
   /** `x-ofs.answers`, when the gate restricts the answer. */
   answers?: string[];
-  mode: 'requested' | 'completion';
-  status: 'open' | 'answered';
+  mode: "requested" | "completion";
+  status: "open" | "answered";
   openedAt: string;
   ageSeconds: number;
   /** The exact commands that answer the gate (one per allowed answer). */
@@ -68,7 +74,7 @@ export interface TaskPosition {
   /** Scope names from the root down. */
   scopes: string[];
   /** Step machine phase: edges, enter, turn, checks, gates, wait, done. */
-  phase: Phase['kind'];
+  phase: Phase["kind"];
   /** The stage the phase concerns, when there is one. */
   stage?: string;
 }
@@ -95,7 +101,10 @@ export function factoryRef(entry: RegisteredFactory): FactoryRef {
   return { id: entry.id, name: entry.name };
 }
 
-export function taskSummary(entry: RegisteredFactory, task: TaskRecord): TaskSummary {
+export function taskSummary(
+  entry: RegisteredFactory,
+  task: TaskRecord,
+): TaskSummary {
   const out: TaskSummary = {
     factory: factoryRef(entry),
     id: task.id,
@@ -110,13 +119,21 @@ export function taskSummary(entry: RegisteredFactory, task: TaskRecord): TaskSum
 }
 
 /** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
-export function answerCommands(gate: Pick<GateRecord, 'id' | 'answers'>): string[] {
-  const quote = (s: string) => (/^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
-  if (gate.answers && gate.answers.length > 0) return gate.answers.map((a) => `ofs answer ${gate.id} ${quote(a)}`);
+export function answerCommands(
+  gate: Pick<GateRecord, "id" | "answers">,
+): string[] {
+  const quote = (s: string) =>
+    /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+  if (gate.answers && gate.answers.length > 0)
+    return gate.answers.map((a) => `ofs answer ${gate.id} ${quote(a)}`);
   return [`ofs answer ${gate.id} --text "<your answer>"`];
 }
 
-export function gateSummary(entry: RegisteredFactory, gate: GateRecord, now: number): GateSummary {
+export function gateSummary(
+  entry: RegisteredFactory,
+  gate: GateRecord,
+  now: number,
+): GateSummary {
   const out: GateSummary = {
     factory: factoryRef(entry),
     id: gate.id,
@@ -141,22 +158,39 @@ export function gateSummary(entry: RegisteredFactory, gate: GateRecord, now: num
 }
 
 function phaseStage(phase: Phase): string | undefined {
-  return 'stage' in phase && typeof phase.stage === 'string' ? phase.stage : 'from' in phase && typeof phase.from === 'string' ? phase.from : undefined;
+  return "stage" in phase && typeof phase.stage === "string"
+    ? phase.stage
+    : "from" in phase && typeof phase.from === "string"
+      ? phase.from
+      : undefined;
 }
 
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
  * transcript (the control room computes cost from the events instead).
  */
-export function taskDetail(entry: RegisteredFactory, store: Store, task: TaskRecord, options: { transcriptCost?: boolean } = {}): TaskDetail {
+export function taskDetail(
+  entry: RegisteredFactory,
+  store: Store,
+  task: TaskRecord,
+  options: { transcriptCost?: boolean } = {},
+): TaskDetail {
   const position = store.getPosition(task.id);
-  const gates = store.listGates({ taskId: task.id }).map((g) => gateSummary(entry, g, store.now()));
+  const gates = store
+    .listGates({ taskId: task.id })
+    .map((g) => gateSummary(entry, g, store.now()));
   const stage = phaseStage(position.phase);
   const detail: TaskDetail = {
     ...taskSummary(entry, task),
-    position: { scopes: position.stack.map((f: Frame) => f.scope), phase: position.phase.kind, ...(stage !== undefined ? { stage } : {}) },
+    position: {
+      scopes: position.stack.map((f: Frame) => f.scope),
+      phase: position.phase.kind,
+      ...(stage !== undefined ? { stage } : {}),
+    },
     // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
-    openGates: TERMINAL_STATUSES.includes(task.status) ? [] : gates.filter((g) => g.status === 'open'),
+    openGates: TERMINAL_STATUSES.includes(task.status)
+      ? []
+      : gates.filter((g) => g.status === "open"),
     gates,
     outputs: store.outputs(task.id),
     visits: store.visits(task.id),
@@ -183,29 +217,51 @@ export interface Located {
 }
 
 function stores(runtime: StoreSource): Located[] {
-  return runtime.factories().map((entry) => ({ entry, store: runtime.store(entry) }));
+  return runtime
+    .factories()
+    .map((entry) => ({ entry, store: runtime.store(entry) }));
 }
 
 function ambiguous(kind: string, id: string, found: Located[]): LookupError {
-  return new LookupError(`${kind} ${id} exists in several factories: ${found.map((f) => `${f.entry.name} (${f.entry.id})`).join(', ')}`);
+  return new LookupError(
+    `${kind} ${id} exists in several factories: ${found.map((f) => `${f.entry.name} (${f.entry.id})`).join(", ")}`,
+  );
 }
 
 /** The factory holding task `taskId`, looked up across every registered factory. */
-export function locateTask(runtime: StoreSource, taskId: string): Located & { task: TaskRecord } {
-  if (!TASK_ID_PATTERN.test(taskId)) throw new LookupError(`${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`);
-  const found = stores(runtime).filter((l) => l.store.getTask(taskId) !== undefined);
-  if (found.length === 0) throw new LookupError(`no task ${taskId} in any registered factory`);
-  if (found.length > 1) throw ambiguous('task', taskId, found);
+export function locateTask(
+  runtime: StoreSource,
+  taskId: string,
+): Located & { task: TaskRecord } {
+  if (!TASK_ID_PATTERN.test(taskId))
+    throw new LookupError(
+      `${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`,
+    );
+  const found = stores(runtime).filter(
+    (l) => l.store.getTask(taskId) !== undefined,
+  );
+  if (found.length === 0)
+    throw new LookupError(`no task ${taskId} in any registered factory`);
+  if (found.length > 1) throw ambiguous("task", taskId, found);
   const hit = found[0] as Located;
   return { ...hit, task: hit.store.getTask(taskId) as TaskRecord };
 }
 
 /** The factory holding gate `gateId`, looked up across every registered factory. */
-export function locateGate(runtime: StoreSource, gateId: string): Located & { gate: GateRecord } {
-  if (!GATE_ID_PATTERN.test(gateId)) throw new LookupError(`${JSON.stringify(gateId)} is not a gate id (gate ids look like g-x7cw2p)`);
-  const found = stores(runtime).filter((l) => l.store.getGate(gateId) !== undefined);
-  if (found.length === 0) throw new LookupError(`no gate ${gateId} in any registered factory`);
-  if (found.length > 1) throw ambiguous('gate', gateId, found);
+export function locateGate(
+  runtime: StoreSource,
+  gateId: string,
+): Located & { gate: GateRecord } {
+  if (!GATE_ID_PATTERN.test(gateId))
+    throw new LookupError(
+      `${JSON.stringify(gateId)} is not a gate id (gate ids look like g-x7cw2p)`,
+    );
+  const found = stores(runtime).filter(
+    (l) => l.store.getGate(gateId) !== undefined,
+  );
+  if (found.length === 0)
+    throw new LookupError(`no gate ${gateId} in any registered factory`);
+  if (found.length > 1) throw ambiguous("gate", gateId, found);
   const hit = found[0] as Located;
   return { ...hit, gate: hit.store.getGate(gateId) as GateRecord };
 }
@@ -216,7 +272,7 @@ export function allStores(runtime: StoreSource): Located[] {
 
 /** Open gates that can still be answered: those of tasks that have not finished. */
 export function answerableGates(store: Store): GateRecord[] {
-  return store.listGates({ status: 'open' }).filter((g) => {
+  return store.listGates({ status: "open" }).filter((g) => {
     const task = store.getTask(g.taskId);
     return task !== undefined && !TERMINAL_STATUSES.includes(task.status);
   });

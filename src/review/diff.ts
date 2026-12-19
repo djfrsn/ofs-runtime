@@ -4,11 +4,11 @@
  * committed work is in it (the runtime commits each leaf stage's work, unless the factory sets
  * `x-ofs.defaults.commit: off`).
  */
-import { taskWorkspacePath, type FactoryPaths } from '../exec/home.js';
-import type { PreparedWorkspace } from '../exec/workspace.js';
-import { git } from '../registry/git.js';
-import { taskWorktrees } from '../registry/worktrees.js';
-import type { ChangedFile, DiffStats } from './risk.js';
+import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import type { PreparedWorkspace } from "../exec/workspace.js";
+import { git } from "../registry/git.js";
+import { taskWorktrees } from "../registry/worktrees.js";
+import type { ChangedFile, DiffStats } from "./risk.js";
 
 export interface RepoDiff {
   /** `owner/name` of the repository, or null for a single workspace without a manifest. */
@@ -27,58 +27,112 @@ export interface TaskDiff {
 }
 
 /** Paths as written (no octal quoting); `-c` goes before the subcommand. */
-const CONFIG = ['-c', 'core.quotepath=off'];
-const DIFF_FLAGS = ['--no-color', '--no-ext-diff', '--no-renames'];
+const CONFIG = ["-c", "core.quotepath=off"];
+const DIFF_FLAGS = ["--no-color", "--no-ext-diff", "--no-renames"];
 
 /** Parses `git diff --numstat` output (binary files count as 0 lines). */
 export function parseNumstat(text: string): ChangedFile[] {
   const out: ChangedFile[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of text.split("\n")) {
     const m = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line);
     if (!m) continue;
-    out.push({ path: m[3] as string, added: m[1] === '-' ? 0 : Number(m[1]), removed: m[2] === '-' ? 0 : Number(m[2]) });
+    out.push({
+      path: m[3] as string,
+      added: m[1] === "-" ? 0 : Number(m[1]),
+      removed: m[2] === "-" ? 0 : Number(m[2]),
+    });
   }
   return out;
 }
 
 /** `git diff base head` in `cwd`: the patch and the changed files. */
-export async function gitDiff(cwd: string, base: string, head: string): Promise<{ text: string; files: ChangedFile[] }> {
-  const patch = await git(cwd, [...CONFIG, 'diff', ...DIFF_FLAGS, base, head]);
-  if (patch.code !== 0) throw new Error(`git diff ${base.slice(0, 12)} ${head.slice(0, 12)} failed: ${patch.stderr.trim()}`);
-  const numstat = await git(cwd, [...CONFIG, 'diff', '--numstat', '--no-renames', base, head]);
-  if (numstat.code !== 0) throw new Error(`git diff --numstat failed: ${numstat.stderr.trim()}`);
+export async function gitDiff(
+  cwd: string,
+  base: string,
+  head: string,
+): Promise<{ text: string; files: ChangedFile[] }> {
+  const patch = await git(cwd, [...CONFIG, "diff", ...DIFF_FLAGS, base, head]);
+  if (patch.code !== 0)
+    throw new Error(
+      `git diff ${base.slice(0, 12)} ${head.slice(0, 12)} failed: ${patch.stderr.trim()}`,
+    );
+  const numstat = await git(cwd, [
+    ...CONFIG,
+    "diff",
+    "--numstat",
+    "--no-renames",
+    base,
+    head,
+  ]);
+  if (numstat.code !== 0)
+    throw new Error(`git diff --numstat failed: ${numstat.stderr.trim()}`);
   return { text: patch.stdout, files: parseNumstat(numstat.stdout) };
 }
 
 async function headOf(cwd: string): Promise<string | undefined> {
-  const r = await git(cwd, ['rev-parse', 'HEAD']);
+  const r = await git(cwd, ["rev-parse", "HEAD"]);
   const sha = r.stdout.trim();
   return r.code === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : undefined;
 }
 
 /** The task's diff, from its workspace (one git worktree) or its manifest (several). */
-export async function taskDiff(workspace: PreparedWorkspace, paths: FactoryPaths, taskId: string): Promise<TaskDiff> {
+export async function taskDiff(
+  workspace: PreparedWorkspace,
+  paths: FactoryPaths,
+  taskId: string,
+): Promise<TaskDiff> {
   if (workspace.git && workspace.baseCommit) {
     const head = await headOf(workspace.cwd);
-    if (!head) return { available: false, reason: 'the task workspace has no HEAD commit', repos: [] };
+    if (!head)
+      return {
+        available: false,
+        reason: "the task workspace has no HEAD commit",
+        repos: [],
+      };
     const manifest = taskWorktrees(taskWorkspacePath(paths, taskId));
-    const repository = manifest.length === 1 ? (manifest[0]?.repository ?? null) : null;
-    return { available: true, repos: [{ repository, base: workspace.baseCommit, head, ...(await gitDiff(workspace.cwd, workspace.baseCommit, head)) }] };
+    const repository =
+      manifest.length === 1 ? (manifest[0]?.repository ?? null) : null;
+    return {
+      available: true,
+      repos: [
+        {
+          repository,
+          base: workspace.baseCommit,
+          head,
+          ...(await gitDiff(workspace.cwd, workspace.baseCommit, head)),
+        },
+      ],
+    };
   }
-  const worktrees = taskWorktrees(taskWorkspacePath(paths, taskId)).filter((w) => w.present);
-  if (worktrees.length === 0) return { available: false, reason: 'the task has no git worktree (a plain folder workspace)', repos: [] };
+  const worktrees = taskWorktrees(taskWorkspacePath(paths, taskId)).filter(
+    (w) => w.present,
+  );
+  if (worktrees.length === 0)
+    return {
+      available: false,
+      reason: "the task has no git worktree (a plain folder workspace)",
+      repos: [],
+    };
   const repos: RepoDiff[] = [];
   for (const wt of worktrees) {
     const head = await headOf(wt.path);
     if (!head) continue;
-    repos.push({ repository: wt.repository, base: wt.baseCommit, head, ...(await gitDiff(wt.path, wt.baseCommit, head)) });
+    repos.push({
+      repository: wt.repository,
+      base: wt.baseCommit,
+      head,
+      ...(await gitDiff(wt.path, wt.baseCommit, head)),
+    });
   }
   return { available: true, repos };
 }
 
 /** Changed files of every repository, for the risk rules. Paths are relative to each repository root. */
 export function diffStats(diff: TaskDiff): DiffStats {
-  return { available: diff.available, files: diff.repos.flatMap((r) => r.files) };
+  return {
+    available: diff.available,
+    files: diff.repos.flatMap((r) => r.files),
+  };
 }
 
 export interface RenderedDiff {
@@ -93,14 +147,31 @@ export interface RenderedDiff {
  * and lists every changed file, so the reviewer knows what it did not see.
  */
 export function renderDiff(diff: TaskDiff, maxBytes: number): RenderedDiff {
-  if (!diff.available) return { text: `No diff is available: ${diff.reason ?? 'unknown reason'}.`, truncated: false, bytes: 0 };
+  if (!diff.available)
+    return {
+      text: `No diff is available: ${diff.reason ?? "unknown reason"}.`,
+      truncated: false,
+      bytes: 0,
+    };
   const several = diff.repos.length > 1;
   const parts = diff.repos.map((r) => {
-    const title = several || r.repository ? `Repository ${r.repository ?? '(task workspace)'}: ` : '';
-    return { header: `${title}git diff ${r.base.slice(0, 12)}..${r.head.slice(0, 12)}`, patch: r.text, files: r.files };
+    const title =
+      several || r.repository
+        ? `Repository ${r.repository ?? "(task workspace)"}: `
+        : "";
+    return {
+      header: `${title}git diff ${r.base.slice(0, 12)}..${r.head.slice(0, 12)}`,
+      patch: r.text,
+      files: r.files,
+    };
   });
   const total = parts.reduce((n, p) => n + Buffer.byteLength(p.patch), 0);
-  if (total === 0) return { text: 'The diff is empty: the task changed no committed file.', truncated: false, bytes: 0 };
+  if (total === 0)
+    return {
+      text: "The diff is empty: the task changed no committed file.",
+      truncated: false,
+      bytes: 0,
+    };
   let budget = maxBytes;
   let truncated = false;
   const lines: string[] = [];
@@ -109,21 +180,26 @@ export function renderDiff(diff: TaskDiff, maxBytes: number): RenderedDiff {
     let patch = p.patch;
     if (Buffer.byteLength(patch) > budget) {
       truncated = true;
-      patch = Buffer.from(patch).subarray(0, Math.max(0, budget)).toString('utf8').replace(/�$/, '');
+      patch = Buffer.from(patch)
+        .subarray(0, Math.max(0, budget))
+        .toString("utf8")
+        .replace(/�$/, "");
       // End on a whole line.
-      const cut = patch.lastIndexOf('\n');
-      patch = cut >= 0 ? patch.slice(0, cut + 1) : '';
+      const cut = patch.lastIndexOf("\n");
+      patch = cut >= 0 ? patch.slice(0, cut + 1) : "";
     }
     budget -= Buffer.byteLength(patch);
-    lines.push('```diff', patch.trimEnd(), '```');
+    lines.push("```diff", patch.trimEnd(), "```");
   }
   if (truncated) {
     lines.push(
-      '',
+      "",
       `**The diff was truncated**: it has ${total} bytes and only the first ${maxBytes} are shown. Changed files (added/removed lines):`,
-      ...parts.flatMap((p) => p.files.map((f) => `- ${f.path} (+${f.added} -${f.removed})`)),
-      'Read the files in the workspace for the parts not shown.',
+      ...parts.flatMap((p) =>
+        p.files.map((f) => `- ${f.path} (+${f.added} -${f.removed})`),
+      ),
+      "Read the files in the workspace for the parts not shown.",
     );
   }
-  return { text: lines.join('\n'), truncated, bytes: total };
+  return { text: lines.join("\n"), truncated, bytes: total };
 }

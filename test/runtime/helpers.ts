@@ -2,24 +2,50 @@
  * Helpers for the runtime and CLI tests: temporary homes, git repositories and factories, the
  * fake agent wired in through the driver factory, and an in-process CLI.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach } from 'vitest';
-import { runCli } from '../../src/cli/program.js';
-import { FakeAgent, reply, scriptTable, type FakeRule } from '../../src/exec/fake-agent.js';
-import type { AgentDriver, TurnRequest, TurnResult } from '../../src/model/types.js';
-import { agentMarker } from '../../src/runtime/human.js';
-import type { DriverFactory, RuntimeOptions } from '../../src/runtime/runtime.js';
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach } from "vitest";
+import { runCli } from "../../src/cli/program.js";
+import {
+  FakeAgent,
+  reply,
+  scriptTable,
+  type FakeRule,
+} from "../../src/exec/fake-agent.js";
+import type {
+  AgentDriver,
+  TurnRequest,
+  TurnResult,
+} from "../../src/model/types.js";
+import { agentMarker } from "../../src/runtime/human.js";
+import type {
+  DriverFactory,
+  RuntimeOptions,
+} from "../../src/runtime/runtime.js";
 
-const GIT_IDENTITY = ['-c', 'user.name=ofs-test', '-c', 'user.email=ofs-test@example.invalid', '-c', 'commit.gpgsign=false'];
+const GIT_IDENTITY = [
+  "-c",
+  "user.name=ofs-test",
+  "-c",
+  "user.email=ofs-test@example.invalid",
+  "-c",
+  "commit.gpgsign=false",
+];
 
 /** Temp directories removed after each test. Paths are real paths (macOS: /private/var/...). */
 export function useTemp(): (prefix: string) => string {
   const made: string[] = [];
   afterEach(() => {
-    for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+    for (const dir of made.splice(0))
+      rmSync(dir, { recursive: true, force: true });
   });
   return (prefix) => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), `ofs-m5-${prefix}-`)));
@@ -29,17 +55,21 @@ export function useTemp(): (prefix: string) => string {
 }
 
 export function gitIn(dir: string, ...args: string[]): string {
-  return execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+  return execFileSync("git", [...GIT_IDENTITY, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: "pipe",
+  }).trim();
 }
 
 /** A git repository with one commit on `main` and an `origin` remote (never fetched). */
 export function makeRepo(dir: string, remote: string): string {
   mkdirSync(dir, { recursive: true });
-  gitIn(dir, 'init', '-q', '-b', 'main');
-  writeFileSync(join(dir, 'README.md'), '# test repository\n');
-  gitIn(dir, 'add', '.');
-  gitIn(dir, 'commit', '-q', '-m', 'initial');
-  gitIn(dir, 'remote', 'add', 'origin', remote);
+  gitIn(dir, "init", "-q", "-b", "main");
+  writeFileSync(join(dir, "README.md"), "# test repository\n");
+  gitIn(dir, "add", ".");
+  gitIn(dir, "commit", "-q", "-m", "initial");
+  gitIn(dir, "remote", "add", "origin", remote);
   return dir;
 }
 
@@ -62,16 +92,21 @@ export function writeFactory(dir: string, spec: FactoryFiles): string {
     writeFileSync(join(dir, rel), text);
   };
   const repos = spec.repositories.length
-    ? spec.repositories.map((r) => `  - owner: ${r.owner}\n    name: ${r.name}${r.codeForge ? `\n    codeForge: ${r.codeForge}` : ''}`).join('\n')
-    : '  []';
+    ? spec.repositories
+        .map(
+          (r) =>
+            `  - owner: ${r.owner}\n    name: ${r.name}${r.codeForge ? `\n    codeForge: ${r.codeForge}` : ""}`,
+        )
+        .join("\n")
+    : "  []";
   write(
-    'factory.yaml',
+    "factory.yaml",
     `schemaVersion: "0.2.0"
 name: ${spec.name}
-repositories:${spec.repositories.length ? '\n' : ' '}${spec.repositories.length ? repos : '[]'}
+repositories:${spec.repositories.length ? "\n" : " "}${spec.repositories.length ? repos : "[]"}
 workerDefaults:
   model: test-model
-${spec.factoryExtra ?? ''}blueprint:
+${spec.factoryExtra ?? ""}blueprint:
   worker: foreman
   start:
     to: implement
@@ -103,8 +138,14 @@ ${spec.factoryExtra ?? ''}blueprint:
       to: end
 `,
   );
-  write('workers/foreman/worker.md', '---\nworkerRole: foreman\n---\nYou run the factory.\n');
-  write('workers/implementer/worker.md', `---\ndescription: Implements changes.\n${spec.implementerExtra ?? ''}---\nYou implement changes.\n`);
+  write(
+    "workers/foreman/worker.md",
+    "---\nworkerRole: foreman\n---\nYou run the factory.\n",
+  );
+  write(
+    "workers/implementer/worker.md",
+    `---\ndescription: Implements changes.\n${spec.implementerExtra ?? ""}---\nYou implement changes.\n`,
+  );
   return dir;
 }
 
@@ -112,19 +153,36 @@ ${spec.factoryExtra ?? ''}blueprint:
 export function sampleRules(extra: FakeRule[] = []): FakeRule[] {
   return [
     ...extra,
-    { kind: 'stage', stage: 'implement', reply: reply.done({ summary: 'wrote change.txt' }, { files: { 'change.txt': 'ready\n' } }) },
-    { kind: 'stage', stage: 'report', reply: reply.done({ report: 'shipped' }) },
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: reply.done(
+        { summary: "wrote change.txt" },
+        { files: { "change.txt": "ready\n" } },
+      ),
+    },
+    {
+      kind: "stage",
+      stage: "report",
+      reply: reply.done({ report: "shipped" }),
+    },
   ];
 }
 
 /** A driver factory that builds a fake agent per factory and keeps every instance. */
-export function fakeDrivers(rules: FakeRule[] = sampleRules()): { factory: DriverFactory; agents: FakeAgent[]; calls: () => TurnRequest[] } {
+export function fakeDrivers(rules: FakeRule[] = sampleRules()): {
+  factory: DriverFactory;
+  agents: FakeAgent[];
+  calls: () => TurnRequest[];
+} {
   const agents: FakeAgent[] = [];
   return {
     agents,
     calls: () => agents.flatMap((a) => a.calls),
     factory: (ctx) => {
-      const agent = new FakeAgent(scriptTable(rules), { sessions: ctx.sessions });
+      const agent = new FakeAgent(scriptTable(rules), {
+        sessions: ctx.sessions,
+      });
       agents.push(agent);
       return agent;
     },
@@ -132,7 +190,10 @@ export function fakeDrivers(rules: FakeRule[] = sampleRules()): { factory: Drive
 }
 
 /** Wraps a driver to measure how many turns run at the same time (across every wrapped driver). */
-export function concurrencyProbe(delayMs: number): { wrap: (inner: AgentDriver) => AgentDriver; max: () => number } {
+export function concurrencyProbe(delayMs: number): {
+  wrap: (inner: AgentDriver) => AgentDriver;
+  max: () => number;
+} {
   let active = 0;
   let max = 0;
   return {
@@ -166,16 +227,28 @@ export interface CliRun {
  */
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
-  for (let marker = agentMarker(env); marker !== undefined; marker = agentMarker(env)) delete env[marker];
+  for (
+    let marker = agentMarker(env);
+    marker !== undefined;
+    marker = agentMarker(env)
+  )
+    delete env[marker];
   return { ...env, ...extra };
 }
 
 export async function cli(
   args: string[],
-  options: { home: string; cwd?: string; driverFactory?: DriverFactory; env?: NodeJS.ProcessEnv; runtime?: Omit<RuntimeOptions, 'env' | 'cwd'>; interactive?: boolean },
+  options: {
+    home: string;
+    cwd?: string;
+    driverFactory?: DriverFactory;
+    env?: NodeJS.ProcessEnv;
+    runtime?: Omit<RuntimeOptions, "env" | "cwd">;
+    interactive?: boolean;
+  },
 ): Promise<CliRun> {
-  let out = '';
-  let err = '';
+  let out = "";
+  let err = "";
   const env = personEnv({ ...options.env, OFS_HOME: options.home });
   const code = await runCli(
     args,
@@ -183,7 +256,13 @@ export async function cli(
     {
       env,
       ...(options.cwd ? { cwd: options.cwd } : {}),
-      runtime: { pollMs: 20, ...options.runtime, ...(options.driverFactory ? { driverFactory: options.driverFactory } : {}) },
+      runtime: {
+        pollMs: 20,
+        ...options.runtime,
+        ...(options.driverFactory
+          ? { driverFactory: options.driverFactory }
+          : {}),
+      },
       // A person at a terminal, unless the test says otherwise.
       interactive: options.interactive ?? true,
     },

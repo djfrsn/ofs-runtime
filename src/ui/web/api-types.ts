@@ -4,7 +4,13 @@
  * every response is the server's clock, which the page uses for ages (so a test clock works).
  */
 
-export type TaskStatus = 'queued' | 'running' | 'waiting_gate' | 'completed' | 'failed' | 'cancelled';
+export type TaskStatus =
+  | "queued"
+  | "running"
+  | "waiting_gate"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 export interface FactoryRefView {
   id: string;
@@ -32,7 +38,7 @@ export interface GateView {
   presented: string;
   expectedOutputs: string;
   answers?: string[];
-  mode: 'requested' | 'completion';
+  mode: "requested" | "completion";
   openedAt: string;
   /** The exact `ofs answer` commands (one per allowed answer, or one with free text). */
   answerCommands: string[];
@@ -61,7 +67,7 @@ export interface FactoryCardView {
 export interface FactoryProblemView {
   id: string;
   name: string;
-  kind: 'missing' | 'schema' | 'identity' | 'error';
+  kind: "missing" | "schema" | "identity" | "error";
   message: string;
 }
 
@@ -243,7 +249,13 @@ export interface StageVisitView {
   adapter?: string;
   model?: string;
   /** For a review stage: the reviewer the review policy chose for this visit. */
-  reviewer?: { adapter: string; model: string; role?: string; independence?: string; escalated?: boolean };
+  reviewer?: {
+    adapter: string;
+    model: string;
+    role?: string;
+    independence?: string;
+    escalated?: boolean;
+  };
   /** Set when the review policy skipped the review for this visit (low risk). */
   reviewSkipped?: string;
   checks: VisitCheckView[];
@@ -325,7 +337,7 @@ export interface EventsPageResponse {
 /** A validation diagnostic, as the load layer reports it. Paths are factory-relative, never absolute. */
 export interface DiagnosticView {
   code: string;
-  severity: 'error' | 'warning';
+  severity: "error" | "warning";
   message: string;
   file?: string;
   pointer?: string;
@@ -343,7 +355,7 @@ export interface MapEdgeView {
 export interface MapGateView {
   name: string;
   /** `always`: unconditional. `when`: the scope's worker decides. `openIf`: a command decides. */
-  opens: 'always' | 'when' | 'openIf';
+  opens: "always" | "when" | "openIf";
   /** The condition, for `opens: when`. */
   when?: string;
   /** The command, for `opens: openIf`. */
@@ -395,7 +407,7 @@ export interface MapStageView {
   description?: string;
   /** The scope that holds the stage: `root`, or the name of the scope stage. */
   scope: string;
-  kind: 'leaf' | 'scope';
+  kind: "leaf" | "scope";
   /** Effective worker id. */
   worker: string;
   /** The adapter and model the worker runs on this machine, after the machine's role mapping. */
@@ -403,9 +415,9 @@ export interface MapStageView {
   model: string;
   reasoningLevel?: string;
   /** `inline`: the stage's worker drives its scope too. `child`: the scope's worker opens a child run. */
-  session: 'inline' | 'child';
+  session: "inline" | "child";
   /** `x-ofs.session`: one conversation per task and worker, or a fresh one for each visit. */
-  conversation: 'worker' | 'fresh';
+  conversation: "worker" | "fresh";
   maxVisits: number;
   maxAttempts: number;
   gates: MapGateView[];
@@ -476,13 +488,13 @@ export interface MapWorkerView {
 
 /** One rule of the permission policy an agent of this factory runs under (docs/harness.md). */
 export interface MapPermissionRuleView {
-  action: 'allow' | 'deny';
+  action: "allow" | "deny";
   /** Where the rule comes from: the runtime's own policy, the machine config, or the factory. */
-  from: 'runtime' | 'machine' | 'factory';
+  from: "runtime" | "machine" | "factory";
   /** ACP tool kinds the rule is about; absent means any kind. */
   kinds?: string[];
   /** Where the request's paths are, relative to the task workspace; absent means anywhere. */
-  location?: 'inside' | 'outside';
+  location?: "inside" | "outside";
   /** Regular expressions searched in the command line. */
   commands?: string[];
   /** Regular expressions searched in the tool name. */
@@ -499,7 +511,7 @@ export interface MapPermissionRuleView {
  */
 export interface MapPermissionsView {
   /** What applies when no rule matches. */
-  default: 'allow' | 'deny';
+  default: "allow" | "deny";
   /** In order. A matching `deny` rule wins over any matching `allow` rule. */
   rules: MapPermissionRuleView[];
   /** The machine config's override dropped the rules before it (`mode: replace`). */
@@ -510,7 +522,7 @@ export interface MapPermissionsView {
 
 /** A shared component the factory resolved through `extends`. */
 export interface MapComponentView {
-  kind: 'blueprint' | 'worker';
+  kind: "blueprint" | "worker";
   /** As authored, e.g. `warp/core/triage@^1`. */
   ref: string;
   version: string;
@@ -529,7 +541,11 @@ export interface MapReadinessView {
    * Declared repositories a task could not get a worktree of, with the command that maps one.
    * `unmapped`: no checkout on this machine. `gone`: one is mapped but its folder is not there.
    */
-  missingCheckouts: Array<{ repository: string; reason: 'unmapped' | 'gone'; command: string }>;
+  missingCheckouts: Array<{
+    repository: string;
+    reason: "unmapped" | "gone";
+    command: string;
+  }>;
   /** Set when `factory.yaml` names the factory something else than the registry does. */
   renamed?: { registeredAs: string; nowNamed: string };
   /** Anything else that stops a run, in the words of the diagnostic. */
@@ -538,7 +554,12 @@ export interface MapReadinessView {
 
 export interface FactoryMapResponse {
   now: string;
-  factory: { id: string; name: string; description?: string; repositories: string[] };
+  factory: {
+    id: string;
+    name: string;
+    description?: string;
+    repositories: string[];
+  };
   /** Every registered factory, for the picker. */
   factories: FactoryRefView[];
   /** Absent when the factory does not load or does not validate: the diagnostics say why. */
@@ -587,9 +608,9 @@ export interface FactoryLiveResponse {
 // ---------------------------------------------------------------------------
 
 /** Which finishing times count. */
-export type RangeKindView = 'today' | '7d' | '30d' | 'all';
+export type RangeKindView = "today" | "7d" | "30d" | "all";
 /** What the numbers of a range may be split by. */
-export type SplitKindView = 'none' | 'worker' | 'model' | 'adapter';
+export type SplitKindView = "none" | "worker" | "model" | "adapter";
 
 /**
  * One number and the tasks behind it, computed by `src/numbers/report.ts`. `value` is null when
@@ -625,7 +646,12 @@ export interface NumbersGroupView {
   completed: MeasureView;
   failed: MeasureView;
   cancelled: MeasureView;
-  cost: { sum: MeasureView; median: MeasureView; tasksNotReported: MeasureView; turnsNotReported: MeasureView };
+  cost: {
+    sum: MeasureView;
+    median: MeasureView;
+    tasksNotReported: MeasureView;
+    turnsNotReported: MeasureView;
+  };
   interventions: {
     gateAnswers: InterventionView;
     gateAnswersPerson: InterventionView;
@@ -638,7 +664,11 @@ export interface NumbersGroupView {
   clean: { share: MeasureView; of: number };
   /** Milliseconds from `task.created` to the completing event. */
   timeToCompletion: { median: MeasureView; p90: MeasureView };
-  rework: { stages: NamedMeasureView[]; rejectedOutputs: MeasureView; failedChecks: NamedMeasureView[] };
+  rework: {
+    stages: NamedMeasureView[];
+    rejectedOutputs: MeasureView;
+    failedChecks: NamedMeasureView[];
+  };
 }
 
 export interface NumbersResponse {
@@ -648,7 +678,13 @@ export interface NumbersResponse {
    * counts everything), so it carries `allTime: true` and the page says "all time" with the dates
    * of the first and the last task that finished instead of the epoch.
    */
-  range: { kind: RangeKindView; label: string; from: string; to: string; allTime?: boolean };
+  range: {
+    kind: RangeKindView;
+    label: string;
+    from: string;
+    to: string;
+    allTime?: boolean;
+  };
   /** The first and last finishing times in this scope, whatever the range; absent when nothing has finished. */
   finished?: { first: string; last: string };
   /**
@@ -662,7 +698,7 @@ export interface NumbersResponse {
   /** The factory the numbers are of; absent when they are of all of them together. */
   factory?: string;
   /** Set when that factory's state cannot be read: there are no numbers, and this says why. */
-  unreadable?: { kind: FactoryProblemView['kind']; message: string };
+  unreadable?: { kind: FactoryProblemView["kind"]; message: string };
   /** Tasks that finished in the range and the scope. */
   tasks: number;
   /** Tasks that have finished in the scope, whatever the range (an empty range says so). */
@@ -873,14 +909,20 @@ export interface ImprovePatternView {
 
 /** Where a proposal's change is: a branch in the factory's repository, or a patch file. */
 export type ImproveWhereView =
-  | { kind: 'branch'; repository: string; branch: string; base: string; commit?: string }
-  | { kind: 'patch'; file: string }
-  | { kind: 'none' };
+  | {
+      kind: "branch";
+      repository: string;
+      branch: string;
+      base: string;
+      commit?: string;
+    }
+  | { kind: "patch"; file: string }
+  | { kind: "none" };
 
 /** One proposal as the list shows it. */
 export interface ImproveProposalRowView {
   id: string;
-  state: 'open' | 'merged' | 'dismissed' | 'refused';
+  state: "open" | "merged" | "dismissed" | "refused";
   pattern: { id: string; label: string };
   createdAt: string;
   where: ImproveWhereView;
@@ -911,7 +953,7 @@ export interface ImproveResponse {
   /** Why the factory's own files could not be read (the default thresholds then apply). */
   problem?: string;
   /** Set when the factory's state cannot be read: there are no signals, and this says why. */
-  unreadable?: { kind: FactoryProblemView['kind']; message: string };
+  unreadable?: { kind: FactoryProblemView["kind"]; message: string };
 }
 
 /** One change a proposal makes, in the agent's words. */

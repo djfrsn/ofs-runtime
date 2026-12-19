@@ -1,5 +1,5 @@
-import type { Json } from '../model/types.js';
-import type { TextRef } from './events.js';
+import type { Json } from "../model/types.js";
+import type { TextRef } from "./events.js";
 
 /**
  * The executor's durable position inside a task. Serialized as JSON in the state store and
@@ -52,10 +52,10 @@ export interface Retry {
 
 export type Phase =
   /** Choose the next stage: the scope's `start` edges (`from` absent) or a stage's `to` edges. */
-  | ({ kind: 'edges'; from?: string } & Retry)
+  | ({ kind: "edges"; from?: string } & Retry)
   /** Enter a stage: count the visit, then run a leaf or open a nested scope. */
   | {
-      kind: 'enter';
+      kind: "enter";
       stage: string;
       /**
        * For a task created with an entry stage inside nested scopes: the stages still to descend
@@ -67,7 +67,7 @@ export type Phase =
     }
   /** Issue a stage turn for a leaf stage. */
   | ({
-      kind: 'turn';
+      kind: "turn";
       stage: string;
       visit: number;
       /** Gates the stage asked for (and got answered) during this visit. */
@@ -77,7 +77,7 @@ export type Phase =
     } & Retry)
   /** Run the stage's checks, starting at `index`, on outputs that already passed validation. */
   | {
-      kind: 'checks';
+      kind: "checks";
       stage: string;
       visit: number;
       attempt: number;
@@ -86,16 +86,22 @@ export type Phase =
       outputs: Json;
     }
   /** Evaluate the stage's gates, starting at `index`. */
-  | ({ kind: 'gates'; stage: string; visit: number; index: number; skip: string[] } & Retry)
+  | ({
+      kind: "gates";
+      stage: string;
+      visit: number;
+      index: number;
+      skip: string[];
+    } & Retry)
   /** Waiting for a human answer to a gate row. */
   | {
-      kind: 'wait';
+      kind: "wait";
       gateId: string;
       stage: string;
       gate: string;
       visit: number;
       /** `requested`: the stage asked mid-work and continues after the answer. `completion`: next gate or edges. */
-      mode: 'requested' | 'completion';
+      mode: "requested" | "completion";
       /** For `requested`: the attempt to continue with. For `completion`: the index of this gate. */
       attempt: number;
       index: number;
@@ -103,7 +109,7 @@ export type Phase =
       skip: string[];
     }
   /** The task is finished; no step remains. */
-  | { kind: 'done' };
+  | { kind: "done" };
 
 export interface Position {
   stack: Frame[];

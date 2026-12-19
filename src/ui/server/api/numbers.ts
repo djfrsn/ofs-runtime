@@ -23,23 +23,25 @@ import {
   type RangeKind,
   type SplitKind,
   type TaskNumbers,
-} from '../../../numbers/index.js';
-import type { NumbersResponse } from '../../web/api-types.js';
-import type { UiContext } from '../context.js';
-import { HttpError } from '../http.js';
-import type { Route } from '../routes.js';
+} from "../../../numbers/index.js";
+import type { NumbersResponse } from "../../web/api-types.js";
+import type { UiContext } from "../context.js";
+import { HttpError } from "../http.js";
+import type { Route } from "../routes.js";
 
 function rangeParam(url: URL): RangeKind {
-  const raw = url.searchParams.get('range');
-  if (raw === null || raw === '') return '7d';
-  if (!isRangeKind(raw)) throw new HttpError(400, `unknown range ${JSON.stringify(raw)}`);
+  const raw = url.searchParams.get("range");
+  if (raw === null || raw === "") return "7d";
+  if (!isRangeKind(raw))
+    throw new HttpError(400, `unknown range ${JSON.stringify(raw)}`);
   return raw;
 }
 
 function splitParam(url: URL): SplitKind {
-  const raw = url.searchParams.get('split');
-  if (raw === null || raw === '') return 'none';
-  if (!isSplitKind(raw)) throw new HttpError(400, `unknown split ${JSON.stringify(raw)}`);
+  const raw = url.searchParams.get("split");
+  if (raw === null || raw === "") return "none";
+  if (!isSplitKind(raw))
+    throw new HttpError(400, `unknown split ${JSON.stringify(raw)}`);
   return raw;
 }
 
@@ -48,8 +50,15 @@ function splitParam(url: URL): SplitKind {
  * of only saying that it is empty. Ranges are offered narrowest first, so every kind after this
  * one is wider.
  */
-function widerRange(kind: RangeKind, tasks: readonly TaskNumbers[], now: number, offsetMinutes: number): { kind: RangeKind; label: string; tasks: number } | undefined {
-  const ends = tasks.map(terminalAt).filter((end): end is number => end !== undefined);
+function widerRange(
+  kind: RangeKind,
+  tasks: readonly TaskNumbers[],
+  now: number,
+  offsetMinutes: number,
+): { kind: RangeKind; label: string; tasks: number } | undefined {
+  const ends = tasks
+    .map(terminalAt)
+    .filter((end): end is number => end !== undefined);
   for (const wider of RANGE_KINDS.slice(RANGE_KINDS.indexOf(kind) + 1)) {
     const range = rangeOf(wider, now, offsetMinutes);
     const n = ends.filter((end) => inRange(end, range)).length;
@@ -59,19 +68,33 @@ function widerRange(kind: RangeKind, tasks: readonly TaskNumbers[], now: number,
 }
 
 /** When the first and the last task of this scope finished, whatever the range. */
-function finishedSpan(tasks: readonly TaskNumbers[]): { first: string; last: string } | undefined {
-  const ends = tasks.map(terminalAt).filter((end): end is number => end !== undefined);
+function finishedSpan(
+  tasks: readonly TaskNumbers[],
+): { first: string; last: string } | undefined {
+  const ends = tasks
+    .map(terminalAt)
+    .filter((end): end is number => end !== undefined);
   if (ends.length === 0) return undefined;
-  return { first: new Date(Math.min(...ends)).toISOString(), last: new Date(Math.max(...ends)).toISOString() };
+  return {
+    first: new Date(Math.min(...ends)).toISOString(),
+    last: new Date(Math.max(...ends)).toISOString(),
+  };
 }
 
 export function numbers(ctx: UiContext, url: URL): NumbersResponse {
   const kind = rangeParam(url);
   const split = splitParam(url);
   // An empty `factory` means every factory, as an empty `range` means the default range.
-  const factoryId = url.searchParams.get('factory') === '' ? null : url.searchParams.get('factory');
+  const factoryId =
+    url.searchParams.get("factory") === ""
+      ? null
+      : url.searchParams.get("factory");
   // A factory registered but never run has no store yet: its numbers are empty, not an error.
-  if (factoryId !== null && !ctx.home.registered().some((e) => e.id === factoryId)) throw new HttpError(404, 'no such factory');
+  if (
+    factoryId !== null &&
+    !ctx.home.registered().some((e) => e.id === factoryId)
+  )
+    throw new HttpError(404, "no such factory");
   const now = ctx.now();
   const range = rangeOf(kind, now, ctx.offsetMinutes());
 
@@ -90,7 +113,7 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
       from: new Date(range.from).toISOString(),
       to: new Date(range.to - 1).toISOString(),
       // `all` starts at the epoch, which is no date a reader should be shown.
-      ...(kind === 'all' ? { allTime: true } : {}),
+      ...(kind === "all" ? { allTime: true } : {}),
     },
     split,
     // Every **registered** factory, readable or not, so the scope control offers all of them.
@@ -113,10 +136,15 @@ export function numbers(ctx: UiContext, url: URL): NumbersResponse {
     // A factory whose store cannot be read has no numbers for a reason the page must say, rather
     // than an empty range. A factory with no store *yet* (`missing`) is simply one nothing has
     // run in, which the empty range already says in the right words.
-    const problem = ctx.home.problems().find(({ entry }) => entry.id === factoryId)?.problem;
-    if (problem !== undefined && problem.kind !== 'missing') response.unreadable = { kind: problem.kind, message: problem.message };
+    const problem = ctx.home
+      .problems()
+      .find(({ entry }) => entry.id === factoryId)?.problem;
+    if (problem !== undefined && problem.kind !== "missing")
+      response.unreadable = { kind: problem.kind, message: problem.message };
   }
   return response;
 }
 
-export const routes: Route[] = [{ pattern: /^\/api\/numbers$/, handle: ({ ctx, url }) => numbers(ctx, url) }];
+export const routes: Route[] = [
+  { pattern: /^\/api\/numbers$/, handle: ({ ctx, url }) => numbers(ctx, url) },
+];

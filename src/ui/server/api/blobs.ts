@@ -4,21 +4,27 @@
  * (cut on UTF-8 character boundaries). `X-Total-Size` gives the size, `X-Next-Offset` the next
  * page's offset when there is one.
  */
-import { closeSync, openSync, readSync, realpathSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
-import type { ServerResponse } from 'node:http';
-import type { UiContext } from '../context.js';
-import { HttpError, intParam, sendText } from '../http.js';
-import type { Route } from '../routes.js';
+import { closeSync, openSync, readSync, realpathSync, statSync } from "node:fs";
+import { join, sep } from "node:path";
+import type { ServerResponse } from "node:http";
+import type { UiContext } from "../context.js";
+import { HttpError, intParam, sendText } from "../http.js";
+import type { Route } from "../routes.js";
 
 export const SHA256 = /^[0-9a-f]{64}$/;
 export const DEFAULT_PAGE = 64 * 1024;
 export const MAX_PAGE = 1024 * 1024;
 
-const isContinuation = (b: number | undefined) => b !== undefined && (b & 0xc0) === 0x80;
+const isContinuation = (b: number | undefined) =>
+  b !== undefined && (b & 0xc0) === 0x80;
 
 /** One page of `bytes` (a whole text) or of the file, cut on character boundaries. */
-export function page(read: (start: number, length: number) => Buffer, size: number, offset: number, limit: number): { body: Buffer; next?: number } {
+export function page(
+  read: (start: number, length: number) => Buffer,
+  size: number,
+  offset: number,
+  limit: number,
+): { body: Buffer; next?: number } {
   if (offset >= size) return { body: Buffer.alloc(0) };
   // Look 3 bytes either side to move the cut points off the middle of a character.
   const start0 = offset;
@@ -27,7 +33,13 @@ export function page(read: (start: number, length: number) => Buffer, size: numb
   const windowEnd = Math.min(size, end0 + 3);
   const window = read(windowStart, windowEnd - windowStart);
   let start = 0;
-  while (start < window.length && start < 3 && start0 > 0 && isContinuation(window[start])) start += 1;
+  while (
+    start < window.length &&
+    start < 3 &&
+    start0 > 0 &&
+    isContinuation(window[start])
+  )
+    start += 1;
   let end = end0 - windowStart;
   if (end0 < size) while (end > start && isContinuation(window[end])) end -= 1;
   const body = window.subarray(start, end);
@@ -35,32 +47,50 @@ export function page(read: (start: number, length: number) => Buffer, size: numb
   return next < size ? { body, next } : { body };
 }
 
-export function sendPage(res: ServerResponse, read: (start: number, length: number) => Buffer, size: number, url: URL): void {
-  const offset = intParam(url, 'offset', 0);
-  const limit = Math.max(1, intParam(url, 'limit', DEFAULT_PAGE, MAX_PAGE));
+export function sendPage(
+  res: ServerResponse,
+  read: (start: number, length: number) => Buffer,
+  size: number,
+  url: URL,
+): void {
+  const offset = intParam(url, "offset", 0);
+  const limit = Math.max(1, intParam(url, "limit", DEFAULT_PAGE, MAX_PAGE));
   const { body, next } = page(read, size, offset, limit);
-  sendText(res, 200, body, { 'X-Total-Size': String(size), ...(next !== undefined ? { 'X-Next-Offset': String(next) } : {}) });
+  sendText(res, 200, body, {
+    "X-Total-Size": String(size),
+    ...(next !== undefined ? { "X-Next-Offset": String(next) } : {}),
+  });
 }
 
 /** Reads a blob of a registered factory by SHA-256; 404 when the factory or the file is not there. */
-export function sendBlob(ctx: UiContext, res: ServerResponse, factoryId: string, sha: string, url: URL): void {
-  if (!SHA256.test(sha)) throw new HttpError(400, 'a blob is named by its SHA-256 (64 lowercase hex characters)');
+export function sendBlob(
+  ctx: UiContext,
+  res: ServerResponse,
+  factoryId: string,
+  sha: string,
+  url: URL,
+): void {
+  if (!SHA256.test(sha))
+    throw new HttpError(
+      400,
+      "a blob is named by its SHA-256 (64 lowercase hex characters)",
+    );
   const entry = ctx.home.factories().find((f) => f.id === factoryId);
-  if (!entry) throw new HttpError(404, 'no such factory');
+  if (!entry) throw new HttpError(404, "no such factory");
   const dir = ctx.home.store(entry).blobDir;
   let file: string;
   let size: number;
   try {
     const realDir = realpathSync(dir);
     file = realpathSync(join(dir, sha));
-    if (!file.startsWith(realDir + sep)) throw new Error('outside');
+    if (!file.startsWith(realDir + sep)) throw new Error("outside");
     const stat = statSync(file);
-    if (!stat.isFile()) throw new Error('not a file');
+    if (!stat.isFile()) throw new Error("not a file");
     size = stat.size;
   } catch {
-    throw new HttpError(404, 'no such blob');
+    throw new HttpError(404, "no such blob");
   }
-  const fd = openSync(file, 'r');
+  const fd = openSync(file, "r");
   try {
     sendPage(
       res,
@@ -81,7 +111,13 @@ export const routes: Route[] = [
   {
     pattern: /^\/api\/blob\/(?<factory>[^/]+)\/(?<sha>[^/]+)$/,
     handle: ({ ctx, params, res, url }) => {
-      sendBlob(ctx, res, decodeURIComponent(params.factory ?? ''), decodeURIComponent(params.sha ?? ''), url);
+      sendBlob(
+        ctx,
+        res,
+        decodeURIComponent(params.factory ?? ""),
+        decodeURIComponent(params.sha ?? ""),
+        url,
+      );
       return undefined;
     },
   },

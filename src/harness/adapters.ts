@@ -4,12 +4,12 @@
  * config can add adapters or override preset fields, so any ACP agent works by config alone.
  * `locateAdapter` answers whether that agent is installed on this machine.
  */
-import { accessSync, constants, existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { delimiter, isAbsolute, join } from 'node:path';
-import { z } from 'zod';
-import type { Diagnostic, JsonObject } from '../model/types.js';
-import { DEFAULT_BILLING_KEYS } from './env.js';
+import { accessSync, constants, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { delimiter, isAbsolute, join } from "node:path";
+import { z } from "zod";
+import type { Diagnostic, JsonObject } from "../model/types.js";
+import { DEFAULT_BILLING_KEYS } from "./env.js";
 
 export interface McpTransportSupport {
   stdio: boolean;
@@ -62,7 +62,7 @@ export interface AdapterConfig {
    * `meta` sends it as `_meta.systemPrompt.append` on `session/new` and `session/load`
    * (the Claude adapter's mechanism); `prompt` prepends it to the first prompt of a new session.
    */
-  systemPrompt: 'meta' | 'prompt';
+  systemPrompt: "meta" | "prompt";
   /** Merged into `_meta` of every `session/new` and `session/load`. */
   sessionMeta: JsonObject;
   /** Session mode (config option `mode`) to select after a session is opened, e.g. one in which the agent asks for permission. */
@@ -71,15 +71,15 @@ export interface AdapterConfig {
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
 export const CLAUDE_ASK_TOOLS = [
-  'Bash',
-  'Read',
-  'Glob',
-  'Grep',
-  'Edit',
-  'Write',
-  'NotebookEdit',
-  'WebFetch',
-  'WebSearch',
+  "Bash",
+  "Read",
+  "Glob",
+  "Grep",
+  "Edit",
+  "Write",
+  "NotebookEdit",
+  "WebFetch",
+  "WebSearch",
 ];
 
 const FULL_MCP: McpTransportSupport = { stdio: true, http: true, sse: true };
@@ -87,18 +87,18 @@ const FULL_MCP: McpTransportSupport = { stdio: true, http: true, sse: true };
 /** Absolute path of the Claude ACP adapter entry point in this package's `node_modules`. */
 export function claudeAdapterEntry(): string {
   const require = createRequire(import.meta.url);
-  return require.resolve('@agentclientprotocol/claude-agent-acp/dist/index.js');
+  return require.resolve("@agentclientprotocol/claude-agent-acp/dist/index.js");
 }
 
 /** The built-in adapter presets. */
 export function builtinAdapters(): Record<string, AdapterConfig> {
   return {
-    'claude-code': {
+    "claude-code": {
       // The adapter is a Node script; start it with this Node binary, never from PATH.
       command: process.execPath,
       args: [claudeAdapterEntry()],
       env: {},
-      stripEnv: ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'],
+      stripEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"],
       capabilities: {
         loadSession: true,
         mcp: FULL_MCP,
@@ -107,9 +107,13 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         permissionRequests: true,
         hooks: [],
       },
-      modelVia: { configOptions: ['model'], category: 'model', env: 'ANTHROPIC_MODEL' },
-      reasoningVia: { configOptions: ['effort'], category: 'thought_level' },
-      systemPrompt: 'meta',
+      modelVia: {
+        configOptions: ["model"],
+        category: "model",
+        env: "ANTHROPIC_MODEL",
+      },
+      reasoningVia: { configOptions: ["effort"], category: "thought_level" },
+      systemPrompt: "meta",
       sessionMeta: {
         claudeCode: {
           options: {
@@ -121,13 +125,13 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
           },
         },
       },
-      mode: 'default',
+      mode: "default",
     },
     codex: {
-      command: 'codex-acp',
+      command: "codex-acp",
       args: [],
       env: {},
-      stripEnv: ['OPENAI_API_KEY'],
+      stripEnv: ["OPENAI_API_KEY"],
       capabilities: {
         loadSession: true,
         mcp: { stdio: true, http: true, sse: false },
@@ -136,14 +140,17 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         permissionRequests: true,
         hooks: [],
       },
-      modelVia: { configOptions: ['model'], category: 'model' },
-      reasoningVia: { configOptions: ['reasoning_effort'], category: 'thought_level' },
-      systemPrompt: 'prompt',
+      modelVia: { configOptions: ["model"], category: "model" },
+      reasoningVia: {
+        configOptions: ["reasoning_effort"],
+        category: "thought_level",
+      },
+      systemPrompt: "prompt",
       sessionMeta: {},
     },
     opencode: {
-      command: 'opencode',
-      args: ['acp'],
+      command: "opencode",
+      args: ["acp"],
       env: {},
       stripEnv: [...DEFAULT_BILLING_KEYS],
       capabilities: {
@@ -154,9 +161,9 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         permissionRequests: true,
         hooks: [],
       },
-      modelVia: { configOptions: ['model'], category: 'model' },
-      reasoningVia: { configOptions: ['effort'], category: 'thought_level' },
-      systemPrompt: 'prompt',
+      modelVia: { configOptions: ["model"], category: "model" },
+      reasoningVia: { configOptions: ["effort"], category: "thought_level" },
+      systemPrompt: "prompt",
       sessionMeta: {},
     },
   };
@@ -167,9 +174,12 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
 // ---------------------------------------------------------------------------
 
 /** The full path of `command`: itself when absolute and present, else the first hit on `PATH`. */
-export function commandPath(command: string, env: NodeJS.ProcessEnv): string | undefined {
+export function commandPath(
+  command: string,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
   if (isAbsolute(command)) return existsSync(command) ? command : undefined;
-  for (const dir of (env.PATH ?? '').split(delimiter).filter(Boolean)) {
+  for (const dir of (env.PATH ?? "").split(delimiter).filter(Boolean)) {
     const candidate = join(dir, command);
     try {
       accessSync(candidate, constants.X_OK);
@@ -185,12 +195,21 @@ export function commandPath(command: string, env: NodeJS.ProcessEnv): string | u
  * Whether an adapter's agent is installed here: its command, and for a Node entry script
  * (the Claude preset) that the script exists. `what` describes the result either way.
  */
-export function locateAdapter(adapter: AdapterConfig, env: NodeJS.ProcessEnv): { found: boolean; what: string } {
+export function locateAdapter(
+  adapter: AdapterConfig,
+  env: NodeJS.ProcessEnv,
+): { found: boolean; what: string } {
   const command = commandPath(adapter.command, env);
-  if (!command) return { found: false, what: `${adapter.command} not found on PATH` };
+  if (!command)
+    return { found: false, what: `${adapter.command} not found on PATH` };
   const script = adapter.args[0];
   if (script !== undefined && isAbsolute(script) && /\.[cm]?js$/.test(script)) {
-    return existsSync(script) ? { found: true, what: 'adapter entry found' } : { found: false, what: 'adapter entry script is missing (reinstall ofs-runtime)' };
+    return existsSync(script)
+      ? { found: true, what: "adapter entry found" }
+      : {
+          found: false,
+          what: "adapter entry script is missing (reinstall ofs-runtime)",
+        };
   }
   return { found: true, what: `${adapter.command} found` };
 }
@@ -213,7 +232,11 @@ const capabilitiesSchema = z
   .object({
     loadSession: z.boolean().optional(),
     mcp: z
-      .object({ stdio: z.boolean().optional(), http: z.boolean().optional(), sse: z.boolean().optional() })
+      .object({
+        stdio: z.boolean().optional(),
+        http: z.boolean().optional(),
+        sse: z.boolean().optional(),
+      })
       .strict()
       .optional(),
     modelSelection: z.boolean().optional(),
@@ -233,7 +256,7 @@ const adapterOverrideSchema = z
     capabilities: capabilitiesSchema.optional(),
     modelVia: settingRouteSchema.optional(),
     reasoningVia: settingRouteSchema.optional(),
-    systemPrompt: z.enum(['meta', 'prompt']).optional(),
+    systemPrompt: z.enum(["meta", "prompt"]).optional(),
     sessionMeta: jsonObject.optional(),
     mode: z.string().optional(),
   })
@@ -251,9 +274,14 @@ const NO_CAPABILITIES: AdapterCapabilities = {
   hooks: [],
 };
 
-function mergeRoute(base: SettingRoute, over: z.infer<typeof settingRouteSchema> | undefined): SettingRoute {
+function mergeRoute(
+  base: SettingRoute,
+  over: z.infer<typeof settingRouteSchema> | undefined,
+): SettingRoute {
   if (!over) return base;
-  const merged: SettingRoute = { configOptions: over.configOptions ?? base.configOptions };
+  const merged: SettingRoute = {
+    configOptions: over.configOptions ?? base.configOptions,
+  };
   const category = over.category ?? base.category;
   const env = over.env ?? base.env;
   if (category !== undefined) merged.category = category;
@@ -261,7 +289,10 @@ function mergeRoute(base: SettingRoute, over: z.infer<typeof settingRouteSchema>
   return merged;
 }
 
-function mergeAdapter(base: AdapterConfig, over: z.infer<typeof adapterOverrideSchema>): AdapterConfig {
+function mergeAdapter(
+  base: AdapterConfig,
+  over: z.infer<typeof adapterOverrideSchema>,
+): AdapterConfig {
   const caps = over.capabilities;
   const merged: AdapterConfig = {
     command: over.command ?? base.command,
@@ -280,13 +311,15 @@ function mergeAdapter(base: AdapterConfig, over: z.infer<typeof adapterOverrideS
       mcp: { ...base.capabilities.mcp, ...caps?.mcp },
       modelSelection: caps?.modelSelection ?? base.capabilities.modelSelection,
       reasoningLevel: caps?.reasoningLevel ?? base.capabilities.reasoningLevel,
-      permissionRequests: caps?.permissionRequests ?? base.capabilities.permissionRequests,
+      permissionRequests:
+        caps?.permissionRequests ?? base.capabilities.permissionRequests,
       hooks: caps?.hooks ?? base.capabilities.hooks,
     },
     modelVia: mergeRoute(base.modelVia, over.modelVia),
     reasoningVia: mergeRoute(base.reasoningVia, over.reasoningVia),
     systemPrompt: over.systemPrompt ?? base.systemPrompt,
-    sessionMeta: (over.sessionMeta as JsonObject | undefined) ?? base.sessionMeta,
+    sessionMeta:
+      (over.sessionMeta as JsonObject | undefined) ?? base.sessionMeta,
   };
   const mode = over.mode ?? base.mode;
   if (mode !== undefined) merged.mode = mode;
@@ -303,22 +336,28 @@ export function resolveAdapters(overrides: unknown = undefined): {
 } {
   const adapters = builtinAdapters();
   const diagnostics: Diagnostic[] = [];
-  if (overrides === undefined || overrides === null) return { adapters, diagnostics };
-  if (typeof overrides !== 'object' || Array.isArray(overrides)) {
+  if (overrides === undefined || overrides === null)
+    return { adapters, diagnostics };
+  if (typeof overrides !== "object" || Array.isArray(overrides)) {
     diagnostics.push({
-      code: 'adapters/invalid',
-      severity: 'error',
-      message: 'The machine config `adapters` must be a mapping from harness type to adapter settings.',
+      code: "adapters/invalid",
+      severity: "error",
+      message:
+        "The machine config `adapters` must be a mapping from harness type to adapter settings.",
     });
     return { adapters, diagnostics };
   }
-  for (const [name, raw] of Object.entries(overrides as Record<string, unknown>)) {
+  for (const [name, raw] of Object.entries(
+    overrides as Record<string, unknown>,
+  )) {
     const parsed = adapterOverrideSchema.safeParse(raw ?? {});
     if (!parsed.success) {
-      const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(entry)'}: ${i.message}`).join('; ');
+      const issues = parsed.error.issues
+        .map((i) => `${i.path.join(".") || "(entry)"}: ${i.message}`)
+        .join("; ");
       diagnostics.push({
-        code: 'adapters/invalid',
-        severity: 'error',
+        code: "adapters/invalid",
+        severity: "error",
         message: `Adapter \`${name}\` in the machine config is invalid: ${issues}`,
       });
       continue;
@@ -326,22 +365,22 @@ export function resolveAdapters(overrides: unknown = undefined): {
     const base = adapters[name];
     if (!base && !parsed.data.command) {
       diagnostics.push({
-        code: 'adapters/missing-command',
-        severity: 'error',
+        code: "adapters/missing-command",
+        severity: "error",
         message: `Adapter \`${name}\` is not a built-in preset, so it must set \`command\`.`,
       });
       continue;
     }
     adapters[name] = mergeAdapter(
       base ?? {
-        command: '',
+        command: "",
         args: [],
         env: {},
         stripEnv: [...DEFAULT_BILLING_KEYS],
         capabilities: NO_CAPABILITIES,
-        modelVia: { configOptions: ['model'], category: 'model' },
-        reasoningVia: { configOptions: [], category: 'thought_level' },
-        systemPrompt: 'prompt',
+        modelVia: { configOptions: ["model"], category: "model" },
+        reasoningVia: { configOptions: [], category: "thought_level" },
+        systemPrompt: "prompt",
         sessionMeta: {},
       },
       parsed.data,

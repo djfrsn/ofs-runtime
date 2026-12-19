@@ -2,19 +2,19 @@
  * A small factory with a review stage, a machine config with roles, and fake-agent rules, for
  * the review policy's end-to-end tests (registry, worktree, executor, CLI; no model).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { stringify } from 'yaml';
-import { expect } from 'vitest';
-import { reply, type FakeRule } from '../../src/exec/fake-agent.js';
-import type { Json, JsonObject } from '../../src/model/types.js';
-import { cli, makeRepo } from '../runtime/helpers.js';
-import type { Roles } from './machines.js';
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { stringify } from "yaml";
+import { expect } from "vitest";
+import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import type { Json, JsonObject } from "../../src/model/types.js";
+import { cli, makeRepo } from "../runtime/helpers.js";
+import type { Roles } from "./machines.js";
 
 /** Text only the implementer's conversation and outputs hold: a reviewer must never see it. */
-export const IMPLEMENTER_SUMMARY = 'IMPLEMENTER-SUMMARY-7f3a';
-export const IMPLEMENTER_CHAT = 'IMPLEMENTER-CHAT-91bc';
-export const REVIEW_INSTRUCTIONS = 'Check the greeting text carefully.';
+export const IMPLEMENTER_SUMMARY = "IMPLEMENTER-SUMMARY-7f3a";
+export const IMPLEMENTER_CHAT = "IMPLEMENTER-CHAT-91bc";
+export const REVIEW_INSTRUCTIONS = "Check the greeting text carefully.";
 
 export interface ReviewFactorySpec {
   /** `x-ofs.risk` of the factory. Default: medium for every change. */
@@ -28,70 +28,106 @@ export interface ReviewFactorySpec {
   foremanRole?: string | null;
 }
 
-export function writeReviewFactory(dir: string, spec: ReviewFactorySpec = {}): string {
+export function writeReviewFactory(
+  dir: string,
+  spec: ReviewFactorySpec = {},
+): string {
   const write = (rel: string, text: string) => {
     mkdirSync(dirname(join(dir, rel)), { recursive: true });
     writeFileSync(join(dir, rel), text);
   };
   const factory = {
-    schemaVersion: '0.2.0',
-    name: 'review-test',
-    repositories: [{ owner: 'example-test', name: 'app' }],
-    workerDefaults: { model: 'test-model' },
-    'x-ofs': { risk: spec.risk ?? { default: 'medium' } },
+    schemaVersion: "0.2.0",
+    name: "review-test",
+    repositories: [{ owner: "example-test", name: "app" }],
+    workerDefaults: { model: "test-model" },
+    "x-ofs": { risk: spec.risk ?? { default: "medium" } },
     blueprint: {
-      worker: 'foreman',
-      start: { to: 'implement' },
+      worker: "foreman",
+      start: { to: "implement" },
       stages: {
         implement: {
-          worker: 'implementer',
-          prompt: 'Make the change and write src/greet.js.',
-          outputs: 'A summary.',
-          to: 'review',
+          worker: "implementer",
+          prompt: "Make the change and write src/greet.js.",
+          outputs: "A summary.",
+          to: "review",
         },
         review: {
-          worker: 'reviewer',
+          worker: "reviewer",
           prompt: REVIEW_INSTRUCTIONS,
-          'x-ofs': spec.reviewXofs ?? { review: true },
+          "x-ofs": spec.reviewXofs ?? { review: true },
           to: [
-            { stage: 'implement', when: 'The review requested changes.' },
-            { stage: 'end', when: 'The review approved the change.' },
+            { stage: "implement", when: "The review requested changes." },
+            { stage: "end", when: "The review approved the change." },
           ],
         },
       },
     },
   };
-  write('factory.yaml', stringify(factory));
+  write("factory.yaml", stringify(factory));
   const role = (r: string | null | undefined, fallback: string | null) => {
     const value = r === undefined ? fallback : r;
-    return value === null ? '' : `x-role: ${value}\n`;
+    return value === null ? "" : `x-role: ${value}\n`;
   };
-  write('workers/foreman/worker.md', `---\nworkerRole: foreman\n${role(spec.foremanRole, null)}---\nYou run the factory.\n`);
-  write('workers/implementer/worker.md', `---\ndescription: Implements.\n${role(spec.implementerRole, 'worker')}---\nYou implement changes.\n`);
-  write('workers/reviewer/worker.md', `---\ndescription: Reviews.\n${role(spec.reviewerRole, 'reviewer')}---\nYou review changes.\n`);
+  write(
+    "workers/foreman/worker.md",
+    `---\nworkerRole: foreman\n${role(spec.foremanRole, null)}---\nYou run the factory.\n`,
+  );
+  write(
+    "workers/implementer/worker.md",
+    `---\ndescription: Implements.\n${role(spec.implementerRole, "worker")}---\nYou implement changes.\n`,
+  );
+  write(
+    "workers/reviewer/worker.md",
+    `---\ndescription: Reviews.\n${role(spec.reviewerRole, "reviewer")}---\nYou review changes.\n`,
+  );
   return dir;
 }
 
 /** Writes `$OFS_HOME/config.yaml` with these roles (before `ofs register`, which keeps them). */
 export function writeRoles(home: string, roles: Roles | undefined): void {
   mkdirSync(home, { recursive: true });
-  writeFileSync(join(home, 'config.yaml'), stringify(roles === undefined ? {} : { roles }));
+  writeFileSync(
+    join(home, "config.yaml"),
+    stringify(roles === undefined ? {} : { roles }),
+  );
 }
 
 /** Implement writes a file and claims things in its summary and its text; review approves; the foreman ends. */
-export function reviewRules(options: { implementOutputs?: JsonObject; review?: Json; extra?: FakeRule[] } = {}): FakeRule[] {
+export function reviewRules(
+  options: {
+    implementOutputs?: JsonObject;
+    review?: Json;
+    extra?: FakeRule[];
+  } = {},
+): FakeRule[] {
   return [
     ...(options.extra ?? []),
     {
-      kind: 'stage',
-      stage: 'implement',
+      kind: "stage",
+      stage: "implement",
       reply: reply.done(
         { summary: IMPLEMENTER_SUMMARY, ...options.implementOutputs },
-        { text: `${IMPLEMENTER_CHAT}: all done, the tests pass.`, files: { 'src/greet.js': "export const greet = (name) => `Hello, ${name}!`;\n" } },
+        {
+          text: `${IMPLEMENTER_CHAT}: all done, the tests pass.`,
+          files: {
+            "src/greet.js":
+              "export const greet = (name) => `Hello, ${name}!`;\n",
+          },
+        },
       ),
     },
-    { kind: 'stage', stage: 'review', reply: { result: { status: 'done', outputs: options.review ?? { verdict: 'approved', findings: [] } } } },
-    { kind: 'edge', stage: 'review', reply: reply.edge(2) },
+    {
+      kind: "stage",
+      stage: "review",
+      reply: {
+        result: {
+          status: "done",
+          outputs: options.review ?? { verdict: "approved", findings: [] },
+        },
+      },
+    },
+    { kind: "edge", stage: "review", reply: reply.edge(2) },
   ];
 }
 
@@ -105,8 +141,11 @@ export interface LogEvent {
 }
 
 export async function logOf(home: string, taskId: string): Promise<LogEvent[]> {
-  const out = await cli(['log', taskId, '--json'], { home });
-  return out.out.trim().split('\n').map((l) => JSON.parse(l) as LogEvent);
+  const out = await cli(["log", taskId, "--json"], { home });
+  return out.out
+    .trim()
+    .split("\n")
+    .map((l) => JSON.parse(l) as LogEvent);
 }
 
 /** A temp home with the roles, a checkout, and the factory registered. */
@@ -115,11 +154,17 @@ export async function registered(
   roles: Roles | undefined,
   spec: ReviewFactorySpec = {},
 ): Promise<{ home: string; repo: string; factory: string }> {
-  const home = temp('home');
+  const home = temp("home");
   writeRoles(home, roles);
-  const factory = writeReviewFactory(temp('factory'), spec);
-  const repo = makeRepo(join(temp('app'), 'app'), 'git@github.com:example-test/app.git');
-  const reg = await cli(['register', factory, '--checkout', `example-test/app=${repo}`], { home });
+  const factory = writeReviewFactory(temp("factory"), spec);
+  const repo = makeRepo(
+    join(temp("app"), "app"),
+    "git@github.com:example-test/app.git",
+  );
+  const reg = await cli(
+    ["register", factory, "--checkout", `example-test/app=${repo}`],
+    { home },
+  );
   expect(reg.code, reg.err + reg.out).toBe(0);
   return { home, repo, factory };
 }

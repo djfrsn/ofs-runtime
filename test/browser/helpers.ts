@@ -10,22 +10,31 @@
  * download), `msedge`, or `chromium` (Playwright's own build, which CI installs with
  * `npx playwright install --with-deps chromium`).
  */
-import { accessSync, constants, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import { ReadHome } from '../../src/runtime/read.js';
-import { FIXTURE_NOW, makeFixtureHome, type FixtureManifest } from '../../src/ui/fixture/make-fixture-home.js';
-import { startUiServer, type UiServer } from '../../src/ui/server/server.js';
+import { accessSync, constants, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from "playwright";
+import { ReadHome } from "../../src/runtime/read.js";
+import {
+  FIXTURE_NOW,
+  makeFixtureHome,
+  type FixtureManifest,
+} from "../../src/ui/fixture/make-fixture-home.js";
+import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The built page (`npm run test:browser` builds first). */
-export const WEB_ROOT = join(ROOT, 'dist/ui/web');
+export const WEB_ROOT = join(ROOT, "dist/ui/web");
 /** Git-ignored: one screenshot per view and colour scheme. */
-export const SHOTS = join(ROOT, 'test-output/ui-screenshots');
+export const SHOTS = join(ROOT, "test-output/ui-screenshots");
 /** Committed screenshots, written only when OFS_UI_DOCS_SCREENSHOTS=1. */
-export const DOC_SHOTS = join(ROOT, 'docs/images/ui');
+export const DOC_SHOTS = join(ROOT, "docs/images/ui");
 
 /**
  * Where a run's fixture folder is made: `/tmp` when the machine has a writable one, else the
@@ -34,8 +43,8 @@ export const DOC_SHOTS = join(ROOT, 'docs/images/ui');
  */
 export const TEMP_BASE = ((): string => {
   try {
-    accessSync('/tmp', constants.W_OK);
-    return '/tmp';
+    accessSync("/tmp", constants.W_OK);
+    return "/tmp";
   } catch {
     return tmpdir();
   }
@@ -56,15 +65,24 @@ export interface Setup {
 export async function setup(): Promise<Setup> {
   // A folder of this run's own: two runs at the same time never share one, and nothing outside it
   // is ever removed.
-  const root = mkdtempSync(join(TEMP_BASE, 'ofs-control-room-'));
-  const dir = join(root, 'fixture');
+  const root = mkdtempSync(join(TEMP_BASE, "ofs-control-room-"));
+  const dir = join(root, "fixture");
   const manifest = await makeFixtureHome(dir);
   const env = { ...process.env, OFS_HOME: manifest.home };
   const now = () => FIXTURE_NOW;
   const home = new ReadHome({ env, now });
-  const server = await startUiServer({ home, port: 0, webRoot: WEB_ROOT, now, offsetMinutes: () => 0, pollMs: 100 });
-  const channel = process.env.OFS_UI_BROWSER ?? 'chrome';
-  const browser = await chromium.launch(channel === 'chromium' ? {} : { channel });
+  const server = await startUiServer({
+    home,
+    port: 0,
+    webRoot: WEB_ROOT,
+    now,
+    offsetMinutes: () => 0,
+    pollMs: 100,
+  });
+  const channel = process.env.OFS_UI_BROWSER ?? "chrome";
+  const browser = await chromium.launch(
+    channel === "chromium" ? {} : { channel },
+  );
   return {
     dir,
     manifest,
@@ -97,18 +115,23 @@ export interface Watched {
  * A strict page: the server's CSP applies, every request that leaves the origin is recorded and
  * aborted, and console errors, page errors, dialogs and CSP violations are recorded.
  */
-export async function watchedPage(s: Setup, options: { colorScheme?: 'light' | 'dark'; clipboard?: boolean } = {}): Promise<Watched> {
+export async function watchedPage(
+  s: Setup,
+  options: { colorScheme?: "light" | "dark"; clipboard?: boolean } = {},
+): Promise<Watched> {
   const context = await s.browser.newContext({
     viewport: { width: 1360, height: 900 },
-    colorScheme: options.colorScheme ?? 'light',
-    timezoneId: 'UTC',
-    locale: 'en-US',
-    ...(options.clipboard ? { permissions: ['clipboard-read', 'clipboard-write'] } : {}),
+    colorScheme: options.colorScheme ?? "light",
+    timezoneId: "UTC",
+    locale: "en-US",
+    ...(options.clipboard
+      ? { permissions: ["clipboard-read", "clipboard-write"] }
+      : {}),
   });
   const outside: string[] = [];
   const consoleErrors: string[] = [];
   const dialogs: string[] = [];
-  await context.route('**/*', (route) => {
+  await context.route("**/*", (route) => {
     const url = route.request().url();
     if (new URL(url).origin !== s.base) {
       outside.push(url);
@@ -120,13 +143,20 @@ export async function watchedPage(s: Setup, options: { colorScheme?: 'light' | '
     "window.__csp = []; document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(e.violatedDirective + ' ' + e.blockedURI));",
   );
   const page = await context.newPage();
-  page.on('console', (m) => {
-    if (m.type() === 'error') consoleErrors.push(m.text());
+  page.on("console", (m) => {
+    if (m.type() === "error") consoleErrors.push(m.text());
   });
-  page.on('pageerror', (e) => consoleErrors.push(`pageerror: ${e.message}`));
-  page.on('dialog', (d) => {
+  page.on("pageerror", (e) => consoleErrors.push(`pageerror: ${e.message}`));
+  page.on("dialog", (d) => {
     dialogs.push(`${d.type()}: ${d.message()}`);
     void d.dismiss();
   });
-  return { context, page, outside, consoleErrors, dialogs, csp: () => page.evaluate('window.__csp') as Promise<string[]> };
+  return {
+    context,
+    page,
+    outside,
+    consoleErrors,
+    dialogs,
+    csp: () => page.evaluate("window.__csp") as Promise<string[]>,
+  };
 }

@@ -1,4 +1,4 @@
-import type { Code } from '../load/codes.js';
+import type { Code } from "../load/codes.js";
 
 /**
  * A shared-component resolution error. The resolver turns it into a diagnostic at the

@@ -3,8 +3,15 @@
  * by reading only the events appended since the last read (the log is append-only, so nothing
  * read changes). Only the Numbers route uses it, so the other views pay nothing for it.
  */
-import type { Store } from '../../exec/store.js';
-import { emptyTaskNumbers, foldTaskNumbers, REPORT_EVENT_TYPES, type NumbersEvent, type NumbersOptions, type TaskNumbers } from '../../numbers/index.js';
+import type { Store } from "../../exec/store.js";
+import {
+  emptyTaskNumbers,
+  foldTaskNumbers,
+  REPORT_EVENT_TYPES,
+  type NumbersEvent,
+  type NumbersOptions,
+  type TaskNumbers,
+} from "../../numbers/index.js";
 
 export class NumbersIndex {
   private lastSeq = 0;
@@ -23,7 +30,10 @@ export class NumbersIndex {
   refresh(): number {
     const max = this.store.maxSeq();
     if (max <= this.lastSeq) return this.lastSeq;
-    for (const row of this.store.rawEvents({ afterSeq: this.lastSeq, types: REPORT_EVENT_TYPES })) {
+    for (const row of this.store.rawEvents({
+      afterSeq: this.lastSeq,
+      types: REPORT_EVENT_TYPES,
+    })) {
       if (row.seq > max) break;
       let event: NumbersEvent;
       try {
@@ -31,7 +41,12 @@ export class NumbersIndex {
       } catch {
         continue;
       }
-      if (typeof event !== 'object' || event === null || typeof event.time !== 'string') continue;
+      if (
+        typeof event !== "object" ||
+        event === null ||
+        typeof event.time !== "string"
+      )
+        continue;
       let numbers = this.tasks.get(row.taskId);
       if (!numbers) {
         numbers = emptyTaskNumbers(row.taskId);

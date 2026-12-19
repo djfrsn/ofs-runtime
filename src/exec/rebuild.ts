@@ -1,13 +1,13 @@
-import type { Json } from '../model/types.js';
-import type { OfsEvent, TaskStatusValue } from './events.js';
-import type { Position } from './position.js';
+import type { Json } from "../model/types.js";
+import type { OfsEvent, TaskStatusValue } from "./events.js";
+import type { Position } from "./position.js";
 
 export interface GateState {
   id: string;
   stage: string;
   gate: string;
-  mode: 'requested' | 'completion';
-  status: 'open' | 'answered';
+  mode: "requested" | "completion";
+  status: "open" | "answered";
   choice?: string;
   text?: string;
   answeredBy?: string;
@@ -37,65 +37,76 @@ export interface TaskState {
  */
 export function rebuildTaskState(events: readonly OfsEvent[]): TaskState {
   const first = events[0];
-  if (!first || first.type !== 'task.created') throw new Error('a task log starts with task.created');
+  if (!first || first.type !== "task.created")
+    throw new Error("a task log starts with task.created");
   const state: TaskState = {
     taskId: first.taskId,
     request: first.payload.request,
-    status: 'queued',
+    status: "queued",
     position: first.payload.position,
     visits: {},
     gates: [],
     outputs: {},
   };
-  if (first.payload.entryStage !== undefined) state.entryStage = first.payload.entryStage;
+  if (first.payload.entryStage !== undefined)
+    state.entryStage = first.payload.entryStage;
   const gates = new Map<string, GateState>();
   for (const event of events.slice(1)) {
-    if (event.taskId !== state.taskId) throw new Error(`event ${event.id} belongs to another task`);
+    if (event.taskId !== state.taskId)
+      throw new Error(`event ${event.id} belongs to another task`);
     switch (event.type) {
-      case 'step.committed':
+      case "step.committed":
         state.status = event.payload.status;
         state.position = event.payload.position;
         break;
-      case 'task.failed':
+      case "task.failed":
         state.failureReason = event.payload.reason;
         break;
-      case 'task.completed':
+      case "task.completed":
         state.result = event.payload.result;
         break;
-      case 'task.cancelled':
-        state.status = 'cancelled';
+      case "task.cancelled":
+        state.status = "cancelled";
         state.failureReason = event.payload.reason;
         break;
-      case 'task.retried':
-        state.status = 'queued';
+      case "task.retried":
+        state.status = "queued";
         delete state.failureReason;
         state.position = event.payload.position;
         break;
-      case 'visit.counted':
-        if (event.stage !== undefined) state.visits[event.stage] = event.payload.visit;
+      case "visit.counted":
+        if (event.stage !== undefined)
+          state.visits[event.stage] = event.payload.visit;
         break;
-      case 'output.accepted':
+      case "output.accepted":
         if (event.stage !== undefined) {
-          state.outputs[event.stage] = { visit: event.payload.visit, outputs: event.payload.outputs };
+          state.outputs[event.stage] = {
+            visit: event.payload.visit,
+            outputs: event.payload.outputs,
+          };
         }
         break;
-      case 'gate.opened': {
+      case "gate.opened": {
         const gate: GateState = {
           id: event.payload.gateId,
-          stage: event.stage ?? '',
+          stage: event.stage ?? "",
           gate: event.payload.gate,
           mode: event.payload.mode,
-          status: 'open',
+          status: "open",
         };
         gates.set(gate.id, gate);
         state.gates.push(gate);
         break;
       }
-      case 'gate.answered': {
+      case "gate.answered": {
         const gate = gates.get(event.payload.gateId);
-        if (!gate) throw new Error(`gate ${event.payload.gateId} answered before it was opened`);
-        gate.status = 'answered';
-        if (event.payload.choice !== undefined) gate.choice = event.payload.choice;
+        if (!gate)
+          throw new Error(
+            `gate ${event.payload.gateId} answered before it was opened`,
+          );
+        gate.status = "answered";
+        if (event.payload.choice !== undefined)
+          gate.choice = event.payload.choice;
         if (event.payload.text !== undefined) gate.text = event.payload.text;
         gate.answeredBy = event.payload.by;
         gate.channel = event.payload.channel;

@@ -2,120 +2,230 @@
  * Git worktree workspaces: the default branch tip as the base, several repositories side by
  * side, recovery when a task's folder is gone, and the user's checkout left alone.
  */
-import { existsSync, readdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { factoryPaths } from '../../src/exec/home.js';
-import { GitWorktreeWorkspaces } from '../../src/registry/worktrees.js';
-import { cli, fakeDrivers, gateIdFrom, gitIn, makeRepo, taskIdFrom, useTemp, writeFactory } from './helpers.js';
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { factoryPaths } from "../../src/exec/home.js";
+import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
+import {
+  cli,
+  fakeDrivers,
+  gateIdFrom,
+  gitIn,
+  makeRepo,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+} from "./helpers.js";
 
 const temp = useTemp();
 
-describe('git worktree workspaces', () => {
-  it('cuts the task branch from the default branch tip, not the checkout’s current branch', async () => {
-    const home = temp('home');
+describe("git worktree workspaces", () => {
+  it("cuts the task branch from the default branch tip, not the checkout’s current branch", async () => {
+    const home = temp("home");
     // An upstream repository and a clone of it (the clone has origin/HEAD -> origin/main).
-    const upstream = makeRepo(join(temp('upstream'), 'tip'), 'https://github.com/acme-test/tip.git');
-    const bare = join(temp('bare'), 'tip.git');
-    gitIn(upstream, 'clone', '-q', '--bare', upstream, bare);
-    const clone = join(temp('clone'), 'tip');
-    gitIn(upstream, 'clone', '-q', bare, clone);
-    const mainTip = gitIn(clone, 'rev-parse', 'origin/main');
+    const upstream = makeRepo(
+      join(temp("upstream"), "tip"),
+      "https://github.com/acme-test/tip.git",
+    );
+    const bare = join(temp("bare"), "tip.git");
+    gitIn(upstream, "clone", "-q", "--bare", upstream, bare);
+    const clone = join(temp("clone"), "tip");
+    gitIn(upstream, "clone", "-q", bare, clone);
+    const mainTip = gitIn(clone, "rev-parse", "origin/main");
     // The user works on a feature branch with a commit of its own, and has uncommitted work.
-    gitIn(clone, 'checkout', '-q', '-b', 'feature');
-    gitIn(clone, 'commit', '-q', '--allow-empty', '-m', 'feature work');
-    const featureTip = gitIn(clone, 'rev-parse', 'HEAD');
+    gitIn(clone, "checkout", "-q", "-b", "feature");
+    gitIn(clone, "commit", "-q", "--allow-empty", "-m", "feature work");
+    const featureTip = gitIn(clone, "rev-parse", "HEAD");
     expect(featureTip).not.toBe(mainTip);
-    rmSync(join(clone, 'README.md'));
+    rmSync(join(clone, "README.md"));
 
-    const factory = writeFactory(temp('factory'), { name: 'tip-factory', repositories: [{ owner: 'acme-test', name: 'tip' }] });
+    const factory = writeFactory(temp("factory"), {
+      name: "tip-factory",
+      repositories: [{ owner: "acme-test", name: "tip" }],
+    });
     const drivers = fakeDrivers();
     const opts = { home, driverFactory: drivers.factory };
-    expect((await cli(['register', factory, '--checkout', `acme-test/tip=${clone}`], opts)).code).toBe(0);
+    expect(
+      (
+        await cli(
+          ["register", factory, "--checkout", `acme-test/tip=${clone}`],
+          opts,
+        )
+      ).code,
+    ).toBe(0);
     // The clone's remote is a local path (no forge): the mapped checkout path selects the factory.
-    const run = await cli(['run', 'work from main'], { ...opts, cwd: clone });
-    expect(run.err).toBe('');
+    const run = await cli(["run", "work from main"], { ...opts, cwd: clone });
+    expect(run.err).toBe("");
     expect(run.code).toBe(0);
     const taskId = taskIdFrom(run.out);
     const cwd = drivers.calls()[0]?.cwd as string;
-    expect(gitIn(cwd, 'merge-base', 'HEAD', mainTip)).toBe(mainTip);
-    expect(gitIn(cwd, 'rev-parse', `ofs/${taskId}~0`)).toBe(gitIn(cwd, 'rev-parse', 'HEAD'));
-    expect(() => gitIn(cwd, 'merge-base', '--is-ancestor', featureTip, 'HEAD')).toThrow();
+    expect(gitIn(cwd, "merge-base", "HEAD", mainTip)).toBe(mainTip);
+    expect(gitIn(cwd, "rev-parse", `ofs/${taskId}~0`)).toBe(
+      gitIn(cwd, "rev-parse", "HEAD"),
+    );
+    expect(() =>
+      gitIn(cwd, "merge-base", "--is-ancestor", featureTip, "HEAD"),
+    ).toThrow();
     // The user's checkout: still on feature, same commit, the uncommitted deletion still there.
-    expect(gitIn(clone, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('feature');
-    expect(gitIn(clone, 'rev-parse', 'HEAD')).toBe(featureTip);
-    expect(gitIn(clone, 'status', '--porcelain')).toBe('D README.md');
-    expect(existsSync(join(cwd, 'README.md'))).toBe(true);
+    expect(gitIn(clone, "rev-parse", "--abbrev-ref", "HEAD")).toBe("feature");
+    expect(gitIn(clone, "rev-parse", "HEAD")).toBe(featureTip);
+    expect(gitIn(clone, "status", "--porcelain")).toBe("D README.md");
+    expect(existsSync(join(cwd, "README.md"))).toBe(true);
   });
 
-  it('puts several repositories side by side and runs the agent in the workspace folder', async () => {
-    const home = temp('home');
-    const api = makeRepo(join(temp('api'), 'api'), 'git@github.com:acme-test/api.git');
-    const web = makeRepo(join(temp('web'), 'web'), 'git@github.com:acme-test/web.git');
-    const factory = writeFactory(temp('factory'), {
-      name: 'multi-factory',
+  it("puts several repositories side by side and runs the agent in the workspace folder", async () => {
+    const home = temp("home");
+    const api = makeRepo(
+      join(temp("api"), "api"),
+      "git@github.com:acme-test/api.git",
+    );
+    const web = makeRepo(
+      join(temp("web"), "web"),
+      "git@github.com:acme-test/web.git",
+    );
+    const factory = writeFactory(temp("factory"), {
+      name: "multi-factory",
       repositories: [
-        { owner: 'acme-test', name: 'api' },
-        { owner: 'acme-test', name: 'web' },
+        { owner: "acme-test", name: "api" },
+        { owner: "acme-test", name: "web" },
       ],
     });
     const drivers = fakeDrivers();
     const opts = { home, driverFactory: drivers.factory };
-    expect((await cli(['register', factory, '--checkout', `acme-test/api=${api}`, '--checkout', `acme-test/web=${web}`], opts)).code).toBe(0);
-    const run = await cli(['run', 'touch both'], { ...opts, cwd: web });
-    expect(run.err).toBe('');
+    expect(
+      (
+        await cli(
+          [
+            "register",
+            factory,
+            "--checkout",
+            `acme-test/api=${api}`,
+            "--checkout",
+            `acme-test/web=${web}`,
+          ],
+          opts,
+        )
+      ).code,
+    ).toBe(0);
+    const run = await cli(["run", "touch both"], { ...opts, cwd: web });
+    expect(run.err).toBe("");
     expect(run.code).toBe(0);
     const taskId = taskIdFrom(run.out);
     const cwd = drivers.calls()[0]?.cwd as string;
-    expect(readdirSync(cwd).sort()).toEqual(['.ofs-workspace.json', 'api', 'change.txt', 'web']);
-    expect(gitIn(join(cwd, 'api'), 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(`ofs/${taskId}`);
-    expect(gitIn(join(cwd, 'web'), 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(`ofs/${taskId}`);
-    expect(gitIn(join(cwd, 'api'), 'rev-parse', '--path-format=absolute', '--git-common-dir')).toBe(join(api, '.git'));
+    expect(readdirSync(cwd).sort()).toEqual([
+      ".ofs-workspace.json",
+      "api",
+      "change.txt",
+      "web",
+    ]);
+    expect(gitIn(join(cwd, "api"), "rev-parse", "--abbrev-ref", "HEAD")).toBe(
+      `ofs/${taskId}`,
+    );
+    expect(gitIn(join(cwd, "web"), "rev-parse", "--abbrev-ref", "HEAD")).toBe(
+      `ofs/${taskId}`,
+    );
+    expect(
+      gitIn(
+        join(cwd, "api"),
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+      ),
+    ).toBe(join(api, ".git"));
     for (const repo of [api, web]) {
-      expect(gitIn(repo, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe('main');
-      expect(gitIn(repo, 'status', '--porcelain')).toBe('');
+      expect(gitIn(repo, "rev-parse", "--abbrev-ref", "HEAD")).toBe("main");
+      expect(gitIn(repo, "status", "--porcelain")).toBe("");
     }
     // The workspace folder is not a git work tree of its own: no head commits are recorded.
-    const events = (await cli(['log', taskId, '--json'], opts)).out.trim().split('\n').map((l) => JSON.parse(l) as { type: string; payload: { baseCommit?: string | null } });
-    expect(events.filter((e) => e.type === 'stage.started').map((e) => e.payload.baseCommit)).toEqual([null]);
-    expect((await cli(['answer', gateIdFrom(run.out), 'approve'], opts)).out).toContain(`task ${taskId} completed`);
+    const events = (await cli(["log", taskId, "--json"], opts)).out
+      .trim()
+      .split("\n")
+      .map(
+        (l) =>
+          JSON.parse(l) as {
+            type: string;
+            payload: { baseCommit?: string | null };
+          },
+      );
+    expect(
+      events
+        .filter((e) => e.type === "stage.started")
+        .map((e) => e.payload.baseCommit),
+    ).toEqual([null]);
+    expect(
+      (await cli(["answer", gateIdFrom(run.out), "approve"], opts)).out,
+    ).toContain(`task ${taskId} completed`);
   });
 
-  it('recreates a deleted task folder on its branch, and leaves the user’s other worktrees alone', async () => {
-    const home = temp('home');
-    const repo = makeRepo(join(temp('repo'), 'keep'), 'git@github.com:acme-test/keep.git');
+  it("recreates a deleted task folder on its branch, and leaves the user’s other worktrees alone", async () => {
+    const home = temp("home");
+    const repo = makeRepo(
+      join(temp("repo"), "keep"),
+      "git@github.com:acme-test/keep.git",
+    );
     // The user's own worktree, whose folder is gone (git lists it as prunable).
-    const mine = join(temp('mine'), 'feature-wt');
-    gitIn(repo, 'worktree', 'add', '-q', '-b', 'mine', mine);
+    const mine = join(temp("mine"), "feature-wt");
+    gitIn(repo, "worktree", "add", "-q", "-b", "mine", mine);
     rmSync(mine, { recursive: true, force: true });
     const provider = new GitWorktreeWorkspaces({ checkoutFor: () => repo });
-    const paths = factoryPaths({ name: 'keep-factory', root: join(home, 'f') }, { OFS_HOME: home });
-    const request = { paths, repositories: [{ owner: 'acme-test', name: 'keep' }], taskId: 't-abcdef', request: 'x' };
+    const paths = factoryPaths(
+      { name: "keep-factory", root: join(home, "f") },
+      { OFS_HOME: home },
+    );
+    const request = {
+      paths,
+      repositories: [{ owner: "acme-test", name: "keep" }],
+      taskId: "t-abcdef",
+      request: "x",
+    };
     const first = await provider.prepare(request);
     expect(first.git).toBe(true);
-    gitIn(first.cwd, 'commit', '-q', '--allow-empty', '-m', 'task work');
-    const taskHead = gitIn(first.cwd, 'rev-parse', 'HEAD');
+    gitIn(first.cwd, "commit", "-q", "--allow-empty", "-m", "task work");
+    const taskHead = gitIn(first.cwd, "rev-parse", "HEAD");
     // Idempotent.
     expect(await provider.prepare(request)).toEqual(first);
     // The task folder disappears; the next run recreates it on the same branch, with the same base.
-    rmSync(join(paths.workspaces, 't-abcdef'), { recursive: true, force: true });
+    rmSync(join(paths.workspaces, "t-abcdef"), {
+      recursive: true,
+      force: true,
+    });
     const again = await provider.prepare(request);
     expect(again.cwd).toBe(first.cwd);
     expect(again.baseCommit).toBe(first.baseCommit);
-    expect(gitIn(again.cwd, 'rev-parse', 'HEAD')).toBe(taskHead);
+    expect(gitIn(again.cwd, "rev-parse", "HEAD")).toBe(taskHead);
     // The user's missing worktree is still registered: nothing was pruned.
-    expect(gitIn(repo, 'worktree', 'list', '--porcelain')).toContain(mine);
+    expect(gitIn(repo, "worktree", "list", "--porcelain")).toContain(mine);
   });
 
-  it('fails clearly when a repository has no checkout', async () => {
-    const home = temp('home');
-    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => undefined });
-    const paths = factoryPaths({ name: 'x', root: join(home, 'f') }, { OFS_HOME: home });
-    await expect(provider.prepare({ paths, repositories: [{ owner: 'acme-test', name: 'gone', codeForge: 'github' }], taskId: 't-abcdef', request: 'x' })).rejects.toThrow(
-      'repository github:acme-test/gone has no checkout on this machine. Map it with: ofs checkout github:acme-test/gone <dir>',
+  it("fails clearly when a repository has no checkout", async () => {
+    const home = temp("home");
+    const provider = new GitWorktreeWorkspaces({
+      checkoutFor: () => undefined,
+    });
+    const paths = factoryPaths(
+      { name: "x", root: join(home, "f") },
+      { OFS_HOME: home },
+    );
+    await expect(
+      provider.prepare({
+        paths,
+        repositories: [
+          { owner: "acme-test", name: "gone", codeForge: "github" },
+        ],
+        taskId: "t-abcdef",
+        request: "x",
+      }),
+    ).rejects.toThrow(
+      "repository github:acme-test/gone has no checkout on this machine. Map it with: ofs checkout github:acme-test/gone <dir>",
     );
     // A deferred repository needs no checkout: a plain folder.
-    const plain = await provider.prepare({ paths, repositories: [{ owner: 'acme-test', name: 'later', deferred: true }], taskId: 't-ghjkmn', request: 'x' });
+    const plain = await provider.prepare({
+      paths,
+      repositories: [{ owner: "acme-test", name: "later", deferred: true }],
+      taskId: "t-ghjkmn",
+      request: "x",
+    });
     expect(plain).toMatchObject({ git: false, baseCommit: null });
   });
 });

@@ -1,10 +1,21 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import type { AgentDriver, EffectiveWorker, TurnRequest, TurnResult } from '../model/types.js';
-import { newEvent, type EventContext, type NewEvent, type PayloadMap, type ScoreTarget } from '../exec/events.js';
-import { lastResultBlock, resultBlock, type Parsed } from '../exec/protocol.js';
-import type { Store } from '../exec/store.js';
-import type { ScorerLabel } from './scorers.js';
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import type {
+  AgentDriver,
+  EffectiveWorker,
+  TurnRequest,
+  TurnResult,
+} from "../model/types.js";
+import {
+  newEvent,
+  type EventContext,
+  type NewEvent,
+  type PayloadMap,
+  type ScoreTarget,
+} from "../exec/events.js";
+import { lastResultBlock, resultBlock, type Parsed } from "../exec/protocol.js";
+import type { Store } from "../exec/store.js";
+import type { ScorerLabel } from "./scorers.js";
 
 /**
  * The LLM judge: one `judge` turn on a synthetic judge worker, answered with an `ofs-result`
@@ -17,36 +28,58 @@ export interface JudgeVerdict {
   reason: string;
 }
 
-export function parseJudgeReply(text: string, labels: readonly string[]): Parsed<JudgeVerdict> {
+export function parseJudgeReply(
+  text: string,
+  labels: readonly string[],
+): Parsed<JudgeVerdict> {
   const block = lastResultBlock(text);
   if (!block.ok) return block;
   const v = block.value;
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return { ok: false, error: 'the ofs-result block must be a JSON object' };
-  if (typeof v.label !== 'string' || v.label.trim() === '') return { ok: false, error: '"label" is missing' };
+  if (typeof v !== "object" || v === null || Array.isArray(v))
+    return { ok: false, error: "the ofs-result block must be a JSON object" };
+  if (typeof v.label !== "string" || v.label.trim() === "")
+    return { ok: false, error: '"label" is missing' };
   const label = v.label.trim();
   if (!labels.includes(label)) {
-    return { ok: false, error: `"${label}" is not one of the labels (${labels.join(', ')})` };
+    return {
+      ok: false,
+      error: `"${label}" is not one of the labels (${labels.join(", ")})`,
+    };
   }
-  return { ok: true, value: { label, reason: typeof v.reason === 'string' ? v.reason : '' } };
+  return {
+    ok: true,
+    value: { label, reason: typeof v.reason === "string" ? v.reason : "" },
+  };
 }
 
-export function judgePrompt(input: { title: string; rubric: string; labels: ScorerLabel[]; evidence: string }): string {
+export function judgePrompt(input: {
+  title: string;
+  rubric: string;
+  labels: ScorerLabel[];
+  evidence: string;
+}): string {
   return [
     `# ${input.title}`,
-    '',
-    '## Rubric',
+    "",
+    "## Rubric",
     input.rubric.trim(),
-    '',
-    '## Labels',
-    ...input.labels.map((l) => `- \`${l.value}\` (score ${l.score})${l.description ? `: ${l.description.trim()}` : ''}`),
-    '',
-    '## Evidence',
+    "",
+    "## Labels",
+    ...input.labels.map(
+      (l) =>
+        `- \`${l.value}\` (score ${l.score})${l.description ? `: ${l.description.trim()}` : ""}`,
+    ),
+    "",
+    "## Evidence",
     input.evidence.trim(),
-    '',
-    '## Result protocol',
-    'Choose exactly one label from the list. End your reply with one fenced block in this form:',
-    resultBlock({ label: '<one of the labels>', reason: '<one or two sentences>' }),
-  ].join('\n');
+    "",
+    "## Result protocol",
+    "Choose exactly one label from the list. End your reply with one fenced block in this form:",
+    resultBlock({
+      label: "<one of the labels>",
+      reason: "<one or two sentences>",
+    }),
+  ].join("\n");
 }
 
 export interface JudgeTurn {
@@ -74,7 +107,7 @@ export interface JudgeRequest {
   maxAttempts: number;
   /** A scratch directory is created under this folder for the judge's working directory, then removed. */
   scratchDir: string;
-  meta?: TurnRequest['meta'];
+  meta?: TurnRequest["meta"];
   /** Called right before each judge turn is asked (`noteJudgeTurnStarted` writes `turn.started`). */
   onTurnStarted?: (attempt: number) => void;
 }
@@ -83,7 +116,7 @@ export interface JudgeRequest {
 export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
   mkdirSync(request.scratchDir, { recursive: true });
   // A judge is a tool-using agent: give it an empty directory, never a workspace it could change.
-  const cwd = mkdtempSync(join(request.scratchDir, 'judge-'));
+  const cwd = mkdtempSync(join(request.scratchDir, "judge-"));
   const turns: JudgeTurn[] = [];
   try {
     let prompt = request.prompt;
@@ -91,7 +124,7 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
       request.onTurnStarted?.(attempt);
       const result = await request.driver.runTurn({
         taskId: request.taskId,
-        kind: 'judge',
+        kind: "judge",
         worker: request.worker,
         sessionKey: request.sessionKey,
         cwd,
@@ -106,12 +139,19 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
       turns.push({ attempt, prompt, result, rejected: parsed.error });
       prompt = [
         `Your answer was not accepted: ${parsed.error}.`,
-        `Answer again with exactly one of: ${request.labels.map((l) => `\`${l}\``).join(', ')}, in an ofs-result block:`,
-        resultBlock({ label: '<one of the labels>', reason: '<one or two sentences>' }),
-      ].join('\n');
+        `Answer again with exactly one of: ${request.labels.map((l) => `\`${l}\``).join(", ")}, in an ofs-result block:`,
+        resultBlock({
+          label: "<one of the labels>",
+          reason: "<one or two sentences>",
+        }),
+      ].join("\n");
     }
-    const last = turns[turns.length - 1]?.rejected ?? 'no answer';
-    return { ok: false, reason: `no valid label after ${turns.length} judge turns: ${last}`, turns };
+    const last = turns[turns.length - 1]?.rejected ?? "no answer";
+    return {
+      ok: false,
+      reason: `no valid label after ${turns.length} judge turns: ${last}`,
+      turns,
+    };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -126,8 +166,16 @@ export function noteJudgeTurnStarted(
   input: { taskId: string; sessionKey: string; context: EventContext },
 ): (attempt: number) => void {
   return (attempt) => {
-    const started: PayloadMap['turn.started'] = { kind: 'judge', sessionKey: input.sessionKey, attempt };
-    store.append(input.taskId, [newEvent('turn.started', started)], input.context);
+    const started: PayloadMap["turn.started"] = {
+      kind: "judge",
+      sessionKey: input.sessionKey,
+      attempt,
+    };
+    store.append(
+      input.taskId,
+      [newEvent("turn.started", started)],
+      input.context,
+    );
   };
 }
 
@@ -145,29 +193,39 @@ export function recordJudgement(
     id: { scorer: string; slug: string };
     target: ScoreTarget;
     outcome: JudgeOutcome;
-    recorded?: Omit<PayloadMap['score.recorded'], 'scorer' | 'slug' | 'target' | 'attempts'>;
+    recorded?: Omit<
+      PayloadMap["score.recorded"],
+      "scorer" | "slug" | "target" | "attempts"
+    >;
   },
 ): void {
   const { outcome } = input;
   const events: NewEvent[] = [];
   store.transaction(() => {
     for (const turn of outcome.turns) {
-      const ctx: EventContext = turn.result.model !== undefined ? { ...input.context, model: turn.result.model } : input.context;
+      const ctx: EventContext =
+        turn.result.model !== undefined
+          ? { ...input.context, model: turn.result.model }
+          : input.context;
       store.insertTurn({
         taskId: input.taskId,
         sessionKey: input.sessionKey,
-        kind: 'judge',
+        kind: "judge",
         prompt: turn.prompt,
         text: turn.result.text,
         toolCalls: turn.result.toolCalls,
         resumed: turn.result.resumed,
         attempt: turn.attempt,
-        ...(turn.result.sessionId !== undefined ? { sessionId: turn.result.sessionId } : {}),
+        ...(turn.result.sessionId !== undefined
+          ? { sessionId: turn.result.sessionId }
+          : {}),
         ...(turn.result.usage ? { usage: turn.result.usage } : {}),
-        ...(turn.result.stopReason !== undefined ? { stopReason: turn.result.stopReason } : {}),
+        ...(turn.result.stopReason !== undefined
+          ? { stopReason: turn.result.stopReason }
+          : {}),
       });
-      const completed: PayloadMap['turn.completed'] = {
-        kind: 'judge',
+      const completed: PayloadMap["turn.completed"] = {
+        kind: "judge",
         sessionKey: input.sessionKey,
         attempt: turn.attempt,
         prompt: store.putText(turn.prompt),
@@ -175,32 +233,67 @@ export function recordJudgement(
         toolCalls: turn.result.toolCalls.length,
       };
       if (turn.result.usage) completed.usage = turn.result.usage;
-      if (turn.result.stopReason !== undefined) completed.stopReason = turn.result.stopReason;
-      events.push(newEvent('turn.completed', completed, ctx));
+      if (turn.result.stopReason !== undefined)
+        completed.stopReason = turn.result.stopReason;
+      events.push(newEvent("turn.completed", completed, ctx));
       if (turn.rejected !== undefined) {
         events.push(
-          newEvent('score.rejected', { ...input.id, target: input.target, attempt: turn.attempt, reason: turn.rejected }, ctx),
+          newEvent(
+            "score.rejected",
+            {
+              ...input.id,
+              target: input.target,
+              attempt: turn.attempt,
+              reason: turn.rejected,
+            },
+            ctx,
+          ),
         );
       }
     }
     if (outcome.ok && input.recorded) {
-      events.push(newEvent('score.recorded', { ...input.id, target: input.target, attempts: outcome.turns.length, ...input.recorded }));
+      events.push(
+        newEvent("score.recorded", {
+          ...input.id,
+          target: input.target,
+          attempts: outcome.turns.length,
+          ...input.recorded,
+        }),
+      );
     } else if (!outcome.ok) {
-      events.push(newEvent('score.failed', { ...input.id, target: input.target, attempts: outcome.turns.length, reason: outcome.reason }));
+      events.push(
+        newEvent("score.failed", {
+          ...input.id,
+          target: input.target,
+          attempts: outcome.turns.length,
+          reason: outcome.reason,
+        }),
+      );
     }
     store.append(input.taskId, events, input.context);
   });
 }
 
 /** Sum of the usage the judge's turns reported. */
-export function judgeUsage(outcome: JudgeOutcome): { inputTokens?: number; outputTokens?: number; costUsd?: number } {
-  const total: { inputTokens?: number; outputTokens?: number; costUsd?: number } = {};
+export function judgeUsage(outcome: JudgeOutcome): {
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+} {
+  const total: {
+    inputTokens?: number;
+    outputTokens?: number;
+    costUsd?: number;
+  } = {};
   for (const t of outcome.turns) {
     const u = t.result.usage;
     if (!u) continue;
-    if (u.inputTokens !== undefined) total.inputTokens = (total.inputTokens ?? 0) + u.inputTokens;
-    if (u.outputTokens !== undefined) total.outputTokens = (total.outputTokens ?? 0) + u.outputTokens;
-    if (u.costUsd !== undefined) total.costUsd = (total.costUsd ?? 0) + u.costUsd;
+    if (u.inputTokens !== undefined)
+      total.inputTokens = (total.inputTokens ?? 0) + u.inputTokens;
+    if (u.outputTokens !== undefined)
+      total.outputTokens = (total.outputTokens ?? 0) + u.outputTokens;
+    if (u.costUsd !== undefined)
+      total.costUsd = (total.costUsd ?? 0) + u.costUsd;
   }
   return total;
 }

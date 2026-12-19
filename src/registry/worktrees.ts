@@ -7,16 +7,28 @@
  * One repository: the agent works in that worktree. Several: in the workspace folder, with the
  * worktrees side by side. No repository: a plain folder.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
-import { taskWorkspacePath } from '../exec/home.js';
-import type { CommitRequest, PreparedWorkspace, WorkspaceCommit, WorkspaceProvider, WorkspaceRequest } from '../exec/workspace.js';
-import type { RepoRef } from '../model/types.js';
-import { git, gitOk, gitSync, realPath, workTreeRoot } from './git.js';
-import { repoLabel } from './remote.js';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { taskWorkspacePath } from "../exec/home.js";
+import type {
+  CommitRequest,
+  PreparedWorkspace,
+  WorkspaceCommit,
+  WorkspaceProvider,
+  WorkspaceRequest,
+} from "../exec/workspace.js";
+import type { RepoRef } from "../model/types.js";
+import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
+import { repoLabel } from "./remote.js";
 
 /** File in the task folder that records each worktree and its base commit, so a resumed task reuses both. */
-export const WORKSPACE_MANIFEST = '.ofs-workspace.json';
+export const WORKSPACE_MANIFEST = ".ofs-workspace.json";
 
 interface ManifestEntry {
   repo: string;
@@ -34,10 +46,13 @@ interface Manifest {
 export class WorkspaceError extends Error {}
 
 /** Never run the user's hooks when adding a worktree or committing. */
-const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null'];
+const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
 
 /** Identity of the runtime's commits when the checkout has none configured. */
-export const FALLBACK_IDENTITY = { name: 'ofs-runtime', email: 'ofs-runtime@localhost' };
+export const FALLBACK_IDENTITY = {
+  name: "ofs-runtime",
+  email: "ofs-runtime@localhost",
+};
 
 /** Most changed paths listed in a `workspace.committed` event. */
 const MAX_PATHS = 50;
@@ -64,12 +79,28 @@ export function taskWorktrees(taskDir: string): TaskWorktree[] {
     const present = existsSync(path);
     let checkout = e.checkout;
     if (checkout === undefined && present) {
-      const common = gitSync(path, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-      if (common !== undefined && basename(common) === '.git') checkout = dirname(common);
+      const common = gitSync(path, [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+      ]);
+      if (common !== undefined && basename(common) === ".git")
+        checkout = dirname(common);
     }
-    const out: TaskWorktree = { repository: e.repo, path, present, branch: e.branch, baseCommit: e.baseCommit };
+    const out: TaskWorktree = {
+      repository: e.repo,
+      path,
+      present,
+      branch: e.branch,
+      baseCommit: e.baseCommit,
+    };
     if (checkout !== undefined) out.checkout = checkout;
-    const head = gitSync(checkout ?? path, ['rev-parse', '--verify', '--quiet', `refs/heads/${e.branch}`]);
+    const head = gitSync(checkout ?? path, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${e.branch}`,
+    ]);
     if (head !== undefined) out.headCommit = head;
     return out;
   });
@@ -79,7 +110,7 @@ function readManifest(dir: string): Manifest {
   const file = join(dir, WORKSPACE_MANIFEST);
   if (!existsSync(file)) return { repos: [] };
   try {
-    const value = JSON.parse(readFileSync(file, 'utf8')) as Manifest;
+    const value = JSON.parse(readFileSync(file, "utf8")) as Manifest;
     return Array.isArray(value.repos) ? value : { repos: [] };
   } catch {
     return { repos: [] };
@@ -89,35 +120,51 @@ function readManifest(dir: string): Manifest {
 function writeManifest(dir: string, manifest: Manifest): void {
   const file = join(dir, WORKSPACE_MANIFEST);
   const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(manifest, null, 2) + '\n');
+  writeFileSync(tmp, JSON.stringify(manifest, null, 2) + "\n");
   renameSync(tmp, file);
 }
 
 /** Folder names: the repository name, or `owner-name` (then `forge-owner-name`) when names collide. */
 function folderNames(repos: readonly RepoRef[]): string[] {
-  const clean = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-');
+  const clean = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, "-");
   const names = repos.map((r) => clean(r.name));
-  const dup = (list: string[], i: number) => list.filter((n) => n === list[i]).length > 1;
-  const second = names.map((n, i) => (dup(names, i) ? clean(`${repos[i]?.owner}-${repos[i]?.name}`) : n));
-  return second.map((n, i) => (dup(second, i) ? clean(`${repos[i]?.codeForge ?? 'repo'}-${repos[i]?.owner}-${repos[i]?.name}`) : n));
+  const dup = (list: string[], i: number) =>
+    list.filter((n) => n === list[i]).length > 1;
+  const second = names.map((n, i) =>
+    dup(names, i) ? clean(`${repos[i]?.owner}-${repos[i]?.name}`) : n,
+  );
+  return second.map((n, i) =>
+    dup(second, i)
+      ? clean(
+          `${repos[i]?.codeForge ?? "repo"}-${repos[i]?.owner}-${repos[i]?.name}`,
+        )
+      : n,
+  );
 }
 
 /** The commit a new task branch starts from: the tip of `origin/HEAD`, else `HEAD`. */
 async function defaultTip(checkout: string): Promise<string> {
-  for (const ref of ['refs/remotes/origin/HEAD^{commit}', 'HEAD^{commit}']) {
-    const result = await git(checkout, ['rev-parse', '--verify', '--quiet', ref]);
+  for (const ref of ["refs/remotes/origin/HEAD^{commit}", "HEAD^{commit}"]) {
+    const result = await git(checkout, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      ref,
+    ]);
     const sha = result.stdout.trim();
     if (result.code === 0 && /^[0-9a-f]{40,64}$/.test(sha)) return sha;
   }
-  throw new WorkspaceError(`the checkout at ${checkout} has no commit to start a task branch from`);
+  throw new WorkspaceError(
+    `the checkout at ${checkout} has no commit to start a task branch from`,
+  );
 }
 
 /** The base of a task branch whose record is lost: where it left the default branch tip. */
 async function branchBase(checkout: string, branch: string): Promise<string> {
   const tip = await defaultTip(checkout);
-  const base = await git(checkout, ['merge-base', tip, `refs/heads/${branch}`]);
-  if (base.code === 0 && base.stdout.trim() !== '') return base.stdout.trim();
-  return (await gitOk(checkout, ['rev-parse', `refs/heads/${branch}`])).trim();
+  const base = await git(checkout, ["merge-base", tip, `refs/heads/${branch}`]);
+  if (base.code === 0 && base.stdout.trim() !== "") return base.stdout.trim();
+  return (await gitOk(checkout, ["rev-parse", `refs/heads/${branch}`])).trim();
 }
 
 export interface GitWorktreeOptions {
@@ -139,10 +186,14 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       const checkout = this.options.checkoutFor(repo);
       if (checkout === undefined) {
         const key = repoLabel(repo);
-        throw new WorkspaceError(`repository ${key} has no checkout on this machine. Map it with: ofs checkout ${key} <dir>`);
+        throw new WorkspaceError(
+          `repository ${key} has no checkout on this machine. Map it with: ofs checkout ${key} <dir>`,
+        );
       }
       if (!existsSync(checkout)) {
-        throw new WorkspaceError(`the checkout of ${repoLabel(repo)} at ${checkout} does not exist. Map it again with: ofs checkout ${repoLabel(repo)} <dir>`);
+        throw new WorkspaceError(
+          `the checkout of ${repoLabel(repo)} at ${checkout} does not exist. Map it again with: ofs checkout ${repoLabel(repo)} <dir>`,
+        );
       }
       return checkout;
     });
@@ -156,12 +207,26 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       const path = join(dir, names[i] as string);
       const checkout = checkouts[i] as string;
       const recorded = manifest.repos.find((e) => e.repo === label);
-      prepared.push(await this.worktree(checkout, path, branch, label, recorded, dir, manifest));
+      prepared.push(
+        await this.worktree(
+          checkout,
+          path,
+          branch,
+          label,
+          recorded,
+          dir,
+          manifest,
+        ),
+      );
     }
 
     if (prepared.length === 1) {
       const only = prepared[0] as ManifestEntry;
-      return { cwd: realPath(join(dir, only.dir)), git: true, baseCommit: only.baseCommit };
+      return {
+        cwd: realPath(join(dir, only.dir)),
+        git: true,
+        baseCommit: only.baseCommit,
+      };
     }
     return { cwd: realPath(dir), git: false, baseCommit: null };
   }
@@ -177,21 +242,53 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     for (const entry of readManifest(dir).repos) {
       const path = join(dir, entry.dir);
       if (!existsSync(path)) continue;
-      const status = await gitOk(path, ['status', '--porcelain', '--untracked-files=all']);
-      if (status.trim() === '') continue;
-      await gitOk(path, ['add', '-A']);
-      const staged = (await gitOk(path, ['diff', '--cached', '--name-only', '-z'])).split('\0').filter((p) => p !== '');
+      const status = await gitOk(path, [
+        "status",
+        "--porcelain",
+        "--untracked-files=all",
+      ]);
+      if (status.trim() === "") continue;
+      await gitOk(path, ["add", "-A"]);
+      const staged = (
+        await gitOk(path, ["diff", "--cached", "--name-only", "-z"])
+      )
+        .split("\0")
+        .filter((p) => p !== "");
       if (staged.length === 0) continue;
       const identity: string[] = [];
-      const name = (await git(path, ['config', 'user.name'])).stdout.trim();
-      const email = (await git(path, ['config', 'user.email'])).stdout.trim();
-      if (name === '' || email === '') identity.push('-c', `user.name=${FALLBACK_IDENTITY.name}`, '-c', `user.email=${FALLBACK_IDENTITY.email}`);
-      const committed = await git(path, [...NO_HOOKS, ...identity, '-c', 'commit.gpgsign=false', 'commit', '-q', '--no-verify', '-m', request.message]);
+      const name = (await git(path, ["config", "user.name"])).stdout.trim();
+      const email = (await git(path, ["config", "user.email"])).stdout.trim();
+      if (name === "" || email === "")
+        identity.push(
+          "-c",
+          `user.name=${FALLBACK_IDENTITY.name}`,
+          "-c",
+          `user.email=${FALLBACK_IDENTITY.email}`,
+        );
+      const committed = await git(path, [
+        ...NO_HOOKS,
+        ...identity,
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        request.message,
+      ]);
       if (committed.code !== 0) {
-        throw new WorkspaceError(`could not commit the work of task ${request.taskId} in ${entry.repo}: ${committed.stderr.trim().split('\n').slice(-2).join(' ')}`);
+        throw new WorkspaceError(
+          `could not commit the work of task ${request.taskId} in ${entry.repo}: ${committed.stderr.trim().split("\n").slice(-2).join(" ")}`,
+        );
       }
-      const commit = (await gitOk(path, ['rev-parse', 'HEAD'])).trim();
-      out.push({ repository: entry.repo, dir: entry.dir, commit, paths: staged.slice(0, MAX_PATHS), pathCount: staged.length });
+      const commit = (await gitOk(path, ["rev-parse", "HEAD"])).trim();
+      out.push({
+        repository: entry.repo,
+        dir: entry.dir,
+        commit,
+        paths: staged.slice(0, MAX_PATHS),
+        pathCount: staged.length,
+      });
     }
     return out;
   }
@@ -208,31 +305,56 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const folder = path.slice(dir.length + 1);
     // Reuse: the folder is already the top of a work tree (a resumed task).
     if (existsSync(path) && (await workTreeRoot(path)) === realPath(path)) {
-      const baseCommit = recorded?.baseCommit ?? (await gitOk(path, ['rev-parse', 'HEAD'])).trim();
+      const baseCommit =
+        recorded?.baseCommit ??
+        (await gitOk(path, ["rev-parse", "HEAD"])).trim();
       const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
-      if (!recorded || recorded.checkout === undefined) this.record(dir, manifest, entry);
+      if (!recorded || recorded.checkout === undefined)
+        this.record(dir, manifest, entry);
       return entry;
     }
-    if (existsSync(path)) throw new WorkspaceError(`${path} exists but is not a git worktree; remove it to let the task continue`);
+    if (existsSync(path))
+      throw new WorkspaceError(
+        `${path} exists but is not a git worktree; remove it to let the task continue`,
+      );
 
-    const branchExists = (await git(checkout, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`])).code === 0;
-    const baseCommit = recorded?.baseCommit ?? (branchExists ? await branchBase(checkout, branch) : await defaultTip(checkout));
+    const branchExists =
+      (
+        await git(checkout, [
+          "rev-parse",
+          "--verify",
+          "--quiet",
+          `refs/heads/${branch}`,
+        ])
+      ).code === 0;
+    const baseCommit =
+      recorded?.baseCommit ??
+      (branchExists
+        ? await branchBase(checkout, branch)
+        : await defaultTip(checkout));
     const entry = { repo: label, dir: folder, branch, baseCommit, checkout };
     // Record the base before creating anything, so a crash in between keeps the same base.
     this.record(dir, manifest, entry);
     // The task branch exists when an earlier run made it and its folder is gone: `--force` lets git reuse
     // the branch and the registration of that missing folder. Nothing else of the checkout is touched
     // (no prune: the user's own worktrees keep their records).
-    const args = branchExists ? ['worktree', 'add', '--force', path, branch] : ['worktree', 'add', '-b', branch, path, baseCommit];
+    const args = branchExists
+      ? ["worktree", "add", "--force", path, branch]
+      : ["worktree", "add", "-b", branch, path, baseCommit];
     const added = await git(checkout, [...NO_HOOKS, ...args]);
     if (added.code !== 0) {
-      throw new WorkspaceError(`could not add a worktree of ${label} for the task: ${added.stderr.trim().split('\n').slice(-2).join(' ')}`);
+      throw new WorkspaceError(
+        `could not add a worktree of ${label} for the task: ${added.stderr.trim().split("\n").slice(-2).join(" ")}`,
+      );
     }
     return entry;
   }
 
   private record(dir: string, manifest: Manifest, entry: ManifestEntry): void {
-    manifest.repos = [...manifest.repos.filter((e) => e.repo !== entry.repo), entry];
+    manifest.repos = [
+      ...manifest.repos.filter((e) => e.repo !== entry.repo),
+      entry,
+    ];
     writeManifest(dir, manifest);
   }
 }
@@ -243,7 +365,7 @@ export interface RemovedWorktree {
   path: string;
   branch: string;
   /** removed; absent (already gone); kept (uncommitted changes, without `force`); failed (git refused). */
-  result: 'removed' | 'absent' | 'kept' | 'failed';
+  result: "removed" | "absent" | "kept" | "failed";
   reason?: string;
 }
 
@@ -252,25 +374,49 @@ export interface RemovedWorktree {
  * manifest and everything else of the task. A worktree with uncommitted changes is kept unless
  * `force`.
  */
-export async function removeTaskWorktrees(taskDir: string, options: { force?: boolean } = {}): Promise<RemovedWorktree[]> {
+export async function removeTaskWorktrees(
+  taskDir: string,
+  options: { force?: boolean } = {},
+): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
   for (const wt of taskWorktrees(taskDir)) {
-    const base = { repository: wt.repository, path: wt.path, branch: wt.branch };
+    const base = {
+      repository: wt.repository,
+      path: wt.path,
+      branch: wt.branch,
+    };
     if (!wt.present) {
-      out.push({ ...base, result: 'absent' });
+      out.push({ ...base, result: "absent" });
       continue;
     }
     if (!options.force) {
-      const status = await git(wt.path, ['status', '--porcelain']);
-      if (status.code === 0 && status.stdout.trim() !== '') {
-        out.push({ ...base, result: 'kept', reason: 'it has uncommitted changes (use --force to remove it anyway)' });
+      const status = await git(wt.path, ["status", "--porcelain"]);
+      if (status.code === 0 && status.stdout.trim() !== "") {
+        out.push({
+          ...base,
+          result: "kept",
+          reason:
+            "it has uncommitted changes (use --force to remove it anyway)",
+        });
         continue;
       }
     }
     const where = wt.checkout ?? wt.path;
-    const removed = await git(where, ['worktree', 'remove', ...(options.force ? ['--force'] : []), wt.path]);
-    if (removed.code === 0) out.push({ ...base, result: 'removed' });
-    else out.push({ ...base, result: 'failed', reason: removed.stderr.trim().split('\n').slice(-1)[0] ?? `git exit ${removed.code}` });
+    const removed = await git(where, [
+      "worktree",
+      "remove",
+      ...(options.force ? ["--force"] : []),
+      wt.path,
+    ]);
+    if (removed.code === 0) out.push({ ...base, result: "removed" });
+    else
+      out.push({
+        ...base,
+        result: "failed",
+        reason:
+          removed.stderr.trim().split("\n").slice(-1)[0] ??
+          `git exit ${removed.code}`,
+      });
   }
   return out;
 }

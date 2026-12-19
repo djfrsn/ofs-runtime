@@ -9,11 +9,11 @@
  * - **The `ofs start` lock and heartbeat.** One long-running runtime process per `$OFS_HOME`.
  *   Other commands read its heartbeat to know whether one is alive.
  */
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { ofsHome } from '../exec/home.js';
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { ofsHome } from "../exec/home.js";
 
 export interface MachineTiming {
   /** A slot or runtime heartbeat older than this is stale. Default 60 s. */
@@ -30,7 +30,7 @@ export function pidAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
+    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
@@ -63,14 +63,18 @@ export class MachineState {
   private constructor(db: DatabaseSync, timing: MachineTiming) {
     this.db = db;
     this.staleMs = timing.staleMs ?? 60_000;
-    this.heartbeatMs = timing.heartbeatMs ?? Math.max(10, Math.floor(this.staleMs / 4));
+    this.heartbeatMs =
+      timing.heartbeatMs ?? Math.max(10, Math.floor(this.staleMs / 4));
     this.now = timing.now ?? Date.now;
   }
 
-  static open(env: NodeJS.ProcessEnv = process.env, timing: MachineTiming = {}): MachineState {
+  static open(
+    env: NodeJS.ProcessEnv = process.env,
+    timing: MachineTiming = {},
+  ): MachineState {
     const home = ofsHome(env);
     mkdirSync(home, { recursive: true });
-    const db = new DatabaseSync(join(home, 'runtime.db'), { timeout: 5000 });
+    const db = new DatabaseSync(join(home, "runtime.db"), { timeout: 5000 });
     db.exec(`
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS slots (
@@ -88,13 +92,13 @@ export class MachineState {
   }
 
   private tx<T>(fn: () => T): T {
-    this.db.exec('BEGIN IMMEDIATE');
+    this.db.exec("BEGIN IMMEDIATE");
     try {
       const out = fn();
-      this.db.exec('COMMIT');
+      this.db.exec("COMMIT");
       return out;
     } catch (error) {
-      if (this.db.isTransaction) this.db.exec('ROLLBACK');
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
       throw error;
     }
   }
@@ -121,7 +125,9 @@ export class MachineState {
 
   /** Live slot holders (stale ones are left out). */
   slots(): SlotHolder[] {
-    const rows = this.db.prepare('SELECT * FROM slots ORDER BY acquired_at').all() as Array<Record<string, unknown>>;
+    const rows = this.db
+      .prepare("SELECT * FROM slots ORDER BY acquired_at")
+      .all() as Array<Record<string, unknown>>;
     return rows
       .map((r) => ({
         owner: String(r.owner),
@@ -135,32 +141,59 @@ export class MachineState {
   }
 
   /** Takes a slot if one is free (and the factory is under its share). Stale slots are freed first. */
-  tryAcquireSlot(request: { factoryId: string; taskId: string; limit: number; share?: number }): (Held & { owner: string }) | undefined {
+  tryAcquireSlot(request: {
+    factoryId: string;
+    taskId: string;
+    limit: number;
+    share?: number;
+  }): (Held & { owner: string }) | undefined {
     const owner = randomUUID();
     const taken = this.tx(() => {
-      for (const s of this.db.prepare('SELECT owner, pid, heartbeat_at FROM slots').all() as Array<Record<string, unknown>>) {
-        if (this.stale(Number(s.pid), Number(s.heartbeat_at))) this.db.prepare('DELETE FROM slots WHERE owner = ?').run(String(s.owner));
+      for (const s of this.db
+        .prepare("SELECT owner, pid, heartbeat_at FROM slots")
+        .all() as Array<Record<string, unknown>>) {
+        if (this.stale(Number(s.pid), Number(s.heartbeat_at)))
+          this.db
+            .prepare("DELETE FROM slots WHERE owner = ?")
+            .run(String(s.owner));
       }
-      const total = Number((this.db.prepare('SELECT COUNT(*) AS n FROM slots').get() as { n: number }).n);
+      const total = Number(
+        (
+          this.db.prepare("SELECT COUNT(*) AS n FROM slots").get() as {
+            n: number;
+          }
+        ).n,
+      );
       if (total >= request.limit) return false;
       if (request.share !== undefined) {
-        const mine = Number((this.db.prepare('SELECT COUNT(*) AS n FROM slots WHERE factory_id = ?').get(request.factoryId) as { n: number }).n);
+        const mine = Number(
+          (
+            this.db
+              .prepare("SELECT COUNT(*) AS n FROM slots WHERE factory_id = ?")
+              .get(request.factoryId) as { n: number }
+          ).n,
+        );
         if (mine >= request.share) return false;
       }
       const now = this.now();
       this.db
-        .prepare('INSERT INTO slots (owner, pid, factory_id, task_id, acquired_at, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .prepare(
+          "INSERT INTO slots (owner, pid, factory_id, task_id, acquired_at, heartbeat_at) VALUES (?, ?, ?, ?, ?, ?)",
+        )
         .run(owner, process.pid, request.factoryId, request.taskId, now, now);
       return true;
     });
     if (!taken) return undefined;
-    const timer = this.heartbeat('UPDATE slots SET heartbeat_at = ? WHERE owner = ?', owner);
+    const timer = this.heartbeat(
+      "UPDATE slots SET heartbeat_at = ? WHERE owner = ?",
+      owner,
+    );
     return {
       owner,
       release: () => {
         clearInterval(timer);
         try {
-          this.db.prepare('DELETE FROM slots WHERE owner = ?').run(owner);
+          this.db.prepare("DELETE FROM slots WHERE owner = ?").run(owner);
         } catch {
           // closed: the slot goes stale and is taken over
         }
@@ -173,11 +206,18 @@ export class MachineState {
   // -------------------------------------------------------------------------
 
   runtimeProcess(): RuntimeProcessInfo | undefined {
-    const r = this.db.prepare("SELECT * FROM processes WHERE name = 'start'").get() as Record<string, unknown> | undefined;
+    const r = this.db
+      .prepare("SELECT * FROM processes WHERE name = 'start'")
+      .get() as Record<string, unknown> | undefined;
     if (!r) return undefined;
     const pid = Number(r.pid);
     const heartbeatAt = Number(r.heartbeat_at);
-    return { pid, startedAt: Number(r.started_at), heartbeatAt, alive: !this.stale(pid, heartbeatAt) };
+    return {
+      pid,
+      startedAt: Number(r.started_at),
+      heartbeatAt,
+      alive: !this.stale(pid, heartbeatAt),
+    };
   }
 
   /** Takes the `ofs start` lock, or returns undefined (with the holder) when a live process holds it. */
@@ -197,13 +237,20 @@ export class MachineState {
       return undefined;
     });
     if (holder) return { holder };
-    const timer = this.heartbeat("UPDATE processes SET heartbeat_at = ? WHERE owner = ? AND name = 'start'", owner);
+    const timer = this.heartbeat(
+      "UPDATE processes SET heartbeat_at = ? WHERE owner = ? AND name = 'start'",
+      owner,
+    );
     return {
       held: {
         release: () => {
           clearInterval(timer);
           try {
-            this.db.prepare("DELETE FROM processes WHERE name = 'start' AND owner = ?").run(owner);
+            this.db
+              .prepare(
+                "DELETE FROM processes WHERE name = 'start' AND owner = ?",
+              )
+              .run(owner);
           } catch {
             // closed: the heartbeat goes stale
           }
@@ -226,17 +273,30 @@ export interface MachineStatus {
  * Reads `runtime.db` read-only (no folder, no table, no pragma, no write): the live run slots and
  * the `ofs start` process. A missing file or table reads as empty.
  */
-export function readMachineStatus(env: NodeJS.ProcessEnv = process.env, timing: MachineTiming = {}): MachineStatus {
-  const file = join(ofsHome(env), 'runtime.db');
+export function readMachineStatus(
+  env: NodeJS.ProcessEnv = process.env,
+  timing: MachineTiming = {},
+): MachineStatus {
+  const file = join(ofsHome(env), "runtime.db");
   if (!existsSync(file)) return { present: false, slots: [] };
   const staleMs = timing.staleMs ?? 60_000;
   const now = (timing.now ?? Date.now)();
-  const stale = (pid: number, heartbeatAt: number) => !pidAlive(pid) || heartbeatAt < now - staleMs;
+  const stale = (pid: number, heartbeatAt: number) =>
+    !pidAlive(pid) || heartbeatAt < now - staleMs;
   const db = new DatabaseSync(file, { readOnly: true, timeout: 2000 });
   try {
-    const has = (name: string) => db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
-    const slots: SlotHolder[] = has('slots')
-      ? (db.prepare('SELECT * FROM slots ORDER BY acquired_at').all() as Array<Record<string, unknown>>)
+    const has = (name: string) =>
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+        )
+        .get(name) !== undefined;
+    const slots: SlotHolder[] = has("slots")
+      ? (
+          db.prepare("SELECT * FROM slots ORDER BY acquired_at").all() as Array<
+            Record<string, unknown>
+          >
+        )
           .map((r) => ({
             owner: String(r.owner),
             pid: Number(r.pid),
@@ -248,11 +308,20 @@ export function readMachineStatus(env: NodeJS.ProcessEnv = process.env, timing: 
           .filter((s) => !stale(s.pid, s.heartbeatAt))
       : [];
     const out: MachineStatus = { present: true, slots };
-    const r = has('processes') ? (db.prepare("SELECT * FROM processes WHERE name = 'start'").get() as Record<string, unknown> | undefined) : undefined;
+    const r = has("processes")
+      ? (db.prepare("SELECT * FROM processes WHERE name = 'start'").get() as
+          | Record<string, unknown>
+          | undefined)
+      : undefined;
     if (r) {
       const pid = Number(r.pid);
       const heartbeatAt = Number(r.heartbeat_at);
-      out.runtimeProcess = { pid, startedAt: Number(r.started_at), heartbeatAt, alive: !stale(pid, heartbeatAt) };
+      out.runtimeProcess = {
+        pid,
+        startedAt: Number(r.started_at),
+        heartbeatAt,
+        alive: !stale(pid, heartbeatAt),
+      };
     }
     return out;
   } finally {

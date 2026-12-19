@@ -1,13 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { SimulatedCrash } from '../../src/exec/errors.js';
-import type { OfsEvent } from '../../src/exec/events.js';
-import { Executor } from '../../src/exec/executor.js';
-import { FakeAgent, reply, type FakeRule } from '../../src/exec/fake-agent.js';
-import { normalizeEvents } from '../../src/exec/log.js';
-import { rebuildTaskState } from '../../src/exec/rebuild.js';
-import { Store } from '../../src/exec/store.js';
-import { drive, useTempHome, type ScriptedAnswer } from './helpers.js';
-import { sampleFactory, sampleScript } from './sample.js';
+import { describe, expect, it } from "vitest";
+import { SimulatedCrash } from "../../src/exec/errors.js";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { Executor } from "../../src/exec/executor.js";
+import { FakeAgent, reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { normalizeEvents } from "../../src/exec/log.js";
+import { rebuildTaskState } from "../../src/exec/rebuild.js";
+import { Store } from "../../src/exec/store.js";
+import { drive, useTempHome, type ScriptedAnswer } from "./helpers.js";
+import { sampleFactory, sampleScript } from "./sample.js";
 
 const ctx = useTempHome();
 
@@ -17,31 +17,46 @@ const ctx = useTempHome();
  */
 const OVERRIDES: FakeRule[] = [
   {
-    kind: 'stage',
-    stage: 'implement',
+    kind: "stage",
+    stage: "implement",
     visit: 1,
     attempt: 1,
     reply: (t) =>
-      t.meta.gate === 'clarify'
-        ? reply.done({ summary: 'Draft.' }, { files: { 'change.txt': 'draft\n' } })
-        : reply.needsGate('clarify', 'Is -q enough, or also --quiet?'),
+      t.meta.gate === "clarify"
+        ? reply.done(
+            { summary: "Draft." },
+            { files: { "change.txt": "draft\n" } },
+          )
+        : reply.needsGate("clarify", "Is -q enough, or also --quiet?"),
   },
   {
-    kind: 'stage',
-    stage: 'implement',
+    kind: "stage",
+    stage: "implement",
     visit: 1,
     attempt: 2,
-    reply: reply.done({ summary: 'Added both.' }, { files: { 'change.txt': 'ready\n', 'hold.flag': 'docs pending\n' } }),
+    reply: reply.done(
+      { summary: "Added both." },
+      { files: { "change.txt": "ready\n", "hold.flag": "docs pending\n" } },
+    ),
   },
-  { kind: 'stage', stage: 'review', visit: 1, reply: reply.done({ verdict: 'changes requested: add a test' }) },
-  { kind: 'edge', stage: 'review', reply: (t) => reply.edge(t.prompt.includes('"approved"') ? 2 : 1) },
+  {
+    kind: "stage",
+    stage: "review",
+    visit: 1,
+    reply: reply.done({ verdict: "changes requested: add a test" }),
+  },
+  {
+    kind: "edge",
+    stage: "review",
+    reply: (t) => reply.edge(t.prompt.includes('"approved"') ? 2 : 1),
+  },
 ];
 const ANSWERS: ScriptedAnswer[] = [
-  { gate: 'clarify', text: 'Both.' },
-  { gate: 'hold', text: 'Docs are in.' },
-  { gate: 'go_live', choice: 'ship' },
+  { gate: "clarify", text: "Both." },
+  { gate: "hold", text: "Docs are in." },
+  { gate: "go_live", choice: "ship" },
 ];
-const REQUEST = 'Add a quiet mode.';
+const REQUEST = "Add a quiet mode.";
 
 interface Scenario {
   /** Kill the run right after the n-th committed step. */
@@ -58,7 +73,14 @@ interface Scenario {
  * is asked again and writes a second one, which `startedTurns` counts.
  */
 function comparable(events: OfsEvent[]): unknown[] {
-  return normalizeEvents(events.filter((e) => !e.type.startsWith('runner.') && e.type !== 'error' && e.type !== 'turn.started')).map((e) => {
+  return normalizeEvents(
+    events.filter(
+      (e) =>
+        !e.type.startsWith("runner.") &&
+        e.type !== "error" &&
+        e.type !== "turn.started",
+    ),
+  ).map((e) => {
     const { n: _n, ...rest } = e as { n: number };
     return rest;
   });
@@ -66,7 +88,7 @@ function comparable(events: OfsEvent[]): unknown[] {
 
 /** Turns the runtime asked for, completed or not. */
 function startedTurns(events: OfsEvent[]): number {
-  return events.filter((e) => e.type === 'turn.started').length;
+  return events.filter((e) => e.type === "turn.started").length;
 }
 
 async function runScenario(name: string, crash: Scenario) {
@@ -80,7 +102,8 @@ async function runScenario(name: string, crash: Scenario) {
   const make = (crashing: boolean) => {
     const agent = new FakeAgent(sampleScript(OVERRIDES), {
       sessions: store.sessions,
-      crashOnCalls: crashing && crash.onCall !== undefined ? [crash.onCall] : [],
+      crashOnCalls:
+        crashing && crash.onCall !== undefined ? [crash.onCall] : [],
     });
     const executor = new Executor({
       factory,
@@ -90,14 +113,16 @@ async function runScenario(name: string, crash: Scenario) {
           calls += 1;
           const call = calls;
           const result = await agent.runTurn(r);
-          if (crashing && crash.afterTurn === call) throw new SimulatedCrash(`killed after turn ${call}`);
+          if (crashing && crash.afterTurn === call)
+            throw new SimulatedCrash(`killed after turn ${call}`);
           return result;
         },
         close: () => agent.close(),
       },
       onStep: () => {
         steps += 1;
-        if (crashing && crash.afterStep === steps) throw new SimulatedCrash(`killed after step ${steps}`);
+        if (crashing && crash.afterStep === steps)
+          throw new SimulatedCrash(`killed after step ${steps}`);
       },
     });
     return executor;
@@ -125,10 +150,10 @@ async function runScenario(name: string, crash: Scenario) {
   return result;
 }
 
-describe('crash at every step', () => {
-  it('continues from the last committed step and ends with the same log', async () => {
-    const baseline = await runScenario('baseline', {});
-    expect(baseline.outcome.status).toBe('completed');
+describe("crash at every step", () => {
+  it("continues from the last committed step and ends with the same log", async () => {
+    const baseline = await runScenario("baseline", {});
+    expect(baseline.outcome.status).toBe("completed");
     expect(baseline.rebuilt).toEqual(baseline.stored);
     const expected = comparable(baseline.events);
     const totalSteps = baseline.steps;
@@ -140,35 +165,41 @@ describe('crash at every step', () => {
     for (let n = 1; n <= totalSteps; n += 1) {
       const run = await runScenario(`after-step-${n}`, { afterStep: n });
       expect(run.crashed, `crash after step ${n}`).toBe(true);
-      expect(run.outcome.status, `crash after step ${n}`).toBe('completed');
+      expect(run.outcome.status, `crash after step ${n}`).toBe("completed");
       expect(comparable(run.events), `crash after step ${n}`).toEqual(expected);
       expect(run.rebuilt, `crash after step ${n}`).toEqual(run.stored);
       // The resumed runner took over the dead runner's lease, and said so in the log (after the
       // last step the task is already complete and nothing is resumed).
-      const tookOver = run.events.some((e) => e.type === 'runner.started' && e.payload.takeover !== undefined);
+      const tookOver = run.events.some(
+        (e) => e.type === "runner.started" && e.payload.takeover !== undefined,
+      );
       expect(tookOver, `crash after step ${n}`).toBe(n < totalSteps);
     }
 
     for (let k = 1; k <= totalCalls; k += 1) {
       const run = await runScenario(`mid-turn-${k}`, { onCall: k });
       expect(run.crashed, `crash in turn ${k}`).toBe(true);
-      expect(run.outcome.status, `crash in turn ${k}`).toBe('completed');
+      expect(run.outcome.status, `crash in turn ${k}`).toBe("completed");
       // The turn in flight was issued again: one more call than the baseline.
       expect(run.calls, `crash in turn ${k}`).toBe(totalCalls + 1);
       expect(comparable(run.events), `crash in turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash in turn ${k}`).toEqual(run.stored);
       // The turn that died was announced, and announced again when it was asked again.
-      expect(startedTurns(run.events), `crash in turn ${k}`).toBe(totalCalls + 1);
+      expect(startedTurns(run.events), `crash in turn ${k}`).toBe(
+        totalCalls + 1,
+      );
     }
 
     for (let k = 1; k <= totalCalls; k += 1) {
       const run = await runScenario(`after-turn-${k}`, { afterTurn: k });
       expect(run.crashed, `crash after turn ${k}`).toBe(true);
-      expect(run.outcome.status, `crash after turn ${k}`).toBe('completed');
+      expect(run.outcome.status, `crash after turn ${k}`).toBe("completed");
       expect(run.calls, `crash after turn ${k}`).toBe(totalCalls + 1);
       expect(comparable(run.events), `crash after turn ${k}`).toEqual(expected);
       expect(run.rebuilt, `crash after turn ${k}`).toEqual(run.stored);
-      expect(startedTurns(run.events), `crash after turn ${k}`).toBe(totalCalls + 1);
+      expect(startedTurns(run.events), `crash after turn ${k}`).toBe(
+        totalCalls + 1,
+      );
     }
   }, 120_000);
 });

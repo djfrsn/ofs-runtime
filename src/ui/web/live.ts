@@ -3,7 +3,7 @@
  * messages; the shell shows whether the page is live, and since when it is not. A dropped
  * connection is retried every few seconds.
  */
-import type { LiveAppend } from './api-types.js';
+import type { LiveAppend } from "./api-types.js";
 
 export type LiveState = { live: true } | { live: false; since: Date };
 
@@ -51,18 +51,21 @@ export class Live {
 
   private open(): void {
     window.clearTimeout(this.retryTimer);
-    const source = new EventSource('/api/live');
+    const source = new EventSource("/api/live");
     this.source = source;
-    source.addEventListener('hello', () => this.set({ live: true }));
-    source.addEventListener('append', (e) => {
+    source.addEventListener("hello", () => this.set({ live: true }));
+    source.addEventListener("append", (e) => {
       try {
-        this.batch.push(JSON.parse((e as MessageEvent<string>).data) as LiveAppend);
+        this.batch.push(
+          JSON.parse((e as MessageEvent<string>).data) as LiveAppend,
+        );
       } catch {
         return;
       }
-      if (this.flushTimer === undefined) this.flushTimer = window.setTimeout(() => this.flush(), 150);
+      if (this.flushTimer === undefined)
+        this.flushTimer = window.setTimeout(() => this.flush(), 150);
     });
-    source.addEventListener('factories', () => this.reloadAll());
+    source.addEventListener("factories", () => this.reloadAll());
     source.onerror = () => {
       this.set({ live: false, since: new Date() });
       // EventSource retries by itself while the connection is merely dropped; once it gives

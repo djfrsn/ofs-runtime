@@ -3,16 +3,20 @@
  *   loadFactory      parse the tree (SPEC §2–3)
  *   validateFactory  load -> schema -> invariants -> buildEffective -> checkEffective
  */
-import type { Diagnostic, EffectiveFactory, LoadedFactory } from '../model/types.js';
-import { checkEffective } from '../resolve/check.js';
-import { type BuildOptions, buildEffective } from '../resolve/effective.js';
-import { sortDiagnostics } from './diagnostics.js';
-import { type FactoryTree, readFactoryTree } from './loader.js';
-import { checkInvariants } from './rules/index.js';
-import { checkSchemas } from './schema-check.js';
-import { hasErrors } from './codes.js';
-import { checkReviewRules } from '../review/validate.js';
-import { checkImproveRules } from '../improve/validate.js';
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  LoadedFactory,
+} from "../model/types.js";
+import { checkEffective } from "../resolve/check.js";
+import { type BuildOptions, buildEffective } from "../resolve/effective.js";
+import { sortDiagnostics } from "./diagnostics.js";
+import { type FactoryTree, readFactoryTree } from "./loader.js";
+import { checkInvariants } from "./rules/index.js";
+import { checkSchemas } from "./schema-check.js";
+import { hasErrors } from "./codes.js";
+import { checkReviewRules } from "../review/validate.js";
+import { checkImproveRules } from "../improve/validate.js";
 
 export interface LoadFactoryResult {
   /** Present when `factory.yaml` was read and parsed. Documents are not yet schema-checked. */
@@ -33,13 +37,18 @@ export interface ValidateResult {
 /** Reads and parses a factory tree. Never throws for a malformed factory. */
 export async function loadFactory(root: string): Promise<LoadFactoryResult> {
   const { loaded, diagnostics } = readFactoryTree(root);
-  const result: LoadFactoryResult = { diagnostics: sortDiagnostics(diagnostics) };
+  const result: LoadFactoryResult = {
+    diagnostics: sortDiagnostics(diagnostics),
+  };
   if (loaded) result.loaded = loaded;
   return result;
 }
 
 /** The effective factory needs a valid factory.yaml and every worker file parsed and valid. */
-function canBuildEffective(tree: FactoryTree, invalid: ReadonlySet<string>): boolean {
+function canBuildEffective(
+  tree: FactoryTree,
+  invalid: ReadonlySet<string>,
+): boolean {
   if (!tree.factory || invalid.has(tree.factory.file)) return false;
   for (const name of tree.present.workers) {
     const worker = tree.workers[name];
@@ -49,11 +58,15 @@ function canBuildEffective(tree: FactoryTree, invalid: ReadonlySet<string>): boo
 }
 
 /** Validates a factory directory and, when possible, builds its effective factory. */
-export async function validateFactory(root: string, options: ValidateOptions = {}): Promise<ValidateResult> {
+export async function validateFactory(
+  root: string,
+  options: ValidateOptions = {},
+): Promise<ValidateResult> {
   const { loaded, tree, diagnostics } = readFactoryTree(root);
   const schema = checkSchemas(tree);
   diagnostics.push(...schema.diagnostics);
-  if (tree.factory) diagnostics.push(...checkInvariants(tree, schema.invalidFiles));
+  if (tree.factory)
+    diagnostics.push(...checkInvariants(tree, schema.invalidFiles));
 
   const result: ValidateResult = { diagnostics: [] };
   if (loaded) {
@@ -74,7 +87,7 @@ export async function validateFactory(root: string, options: ValidateOptions = {
   return result;
 }
 
-export { buildEffective } from '../resolve/effective.js';
-export { checkEffective } from '../resolve/check.js';
-export { CODES, hasErrors } from './codes.js';
-export { sortDiagnostics, countBySeverity } from './diagnostics.js';
+export { buildEffective } from "../resolve/effective.js";
+export { checkEffective } from "../resolve/check.js";
+export { CODES, hasErrors } from "./codes.js";
+export { sortDiagnostics, countBySeverity } from "./diagnostics.js";

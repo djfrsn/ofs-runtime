@@ -4,9 +4,15 @@
  * factory with an error diagnostic. At session start, `checkInitializeCapabilities` compares
  * an adapter's declared capabilities with what the agent's `initialize` reports.
  */
-import type { AgentCapabilities } from '@agentclientprotocol/sdk';
-import type { Diagnostic, EffectiveFactory, EffectiveWorker, Json, JsonObject } from '../model/types.js';
-import type { AdapterCapabilities, AdapterConfig } from './adapters.js';
+import type { AgentCapabilities } from "@agentclientprotocol/sdk";
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  EffectiveWorker,
+  Json,
+  JsonObject,
+} from "../model/types.js";
+import type { AdapterCapabilities, AdapterConfig } from "./adapters.js";
 
 export interface CapabilityCheckOptions {
   /**
@@ -16,16 +22,22 @@ export interface CapabilityCheckOptions {
   acknowledgeLocalRunner?: boolean;
 }
 
-export type McpTransport = 'stdio' | 'http' | 'sse';
+export type McpTransport = "stdio" | "http" | "sse";
 
 /** The transport an OFS `mcpServers` entry selects (`command`: stdio; `url`: http, or sse with `x-ofs.transport: sse`). */
-export function mcpTransport(entry: Json | undefined): McpTransport | undefined {
-  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return undefined;
-  if (typeof entry.command === 'string') return 'stdio';
-  if (typeof entry.url === 'string') {
-    const ext = entry['x-ofs'];
-    const transport = typeof ext === 'object' && ext !== null && !Array.isArray(ext) ? ext.transport : undefined;
-    return transport === 'sse' ? 'sse' : 'http';
+export function mcpTransport(
+  entry: Json | undefined,
+): McpTransport | undefined {
+  if (typeof entry !== "object" || entry === null || Array.isArray(entry))
+    return undefined;
+  if (typeof entry.command === "string") return "stdio";
+  if (typeof entry.url === "string") {
+    const ext = entry["x-ofs"];
+    const transport =
+      typeof ext === "object" && ext !== null && !Array.isArray(ext)
+        ? ext.transport
+        : undefined;
+    return transport === "sse" ? "sse" : "http";
   }
   return undefined;
 }
@@ -34,21 +46,28 @@ function workerFile(worker: EffectiveWorker): string | undefined {
   return worker.local ? `workers/${worker.id}/worker.md` : undefined;
 }
 
-function diag(code: string, message: string, worker: EffectiveWorker, pointer?: string): Diagnostic {
-  const d: Diagnostic = { code, severity: 'error', message };
+function diag(
+  code: string,
+  message: string,
+  worker: EffectiveWorker,
+  pointer?: string,
+): Diagnostic {
+  const d: Diagnostic = { code, severity: "error", message };
   const file = workerFile(worker);
   if (file) d.file = file;
   if (pointer) d.pointer = pointer;
   return d;
 }
 
-function isNonEmptyObject(value: JsonObject | null | undefined): value is JsonObject {
-  return typeof value === 'object' && value !== null;
+function isNonEmptyObject(
+  value: JsonObject | null | undefined,
+): value is JsonObject {
+  return typeof value === "object" && value !== null;
 }
 
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */
 export function checkCapabilities(
-  factory: Pick<EffectiveFactory, 'workers'>,
+  factory: Pick<EffectiveFactory, "workers">,
   adapters: Record<string, AdapterConfig>,
   options: CapabilityCheckOptions = {},
 ): Diagnostic[] {
@@ -57,13 +76,13 @@ export function checkCapabilities(
     const type = worker.harness.type;
     const adapter = adapters[type];
     if (!adapter) {
-      const known = Object.keys(adapters).sort().join(', ');
+      const known = Object.keys(adapters).sort().join(", ");
       out.push(
         diag(
-          'harness/unknown-type',
+          "harness/unknown-type",
           `Worker \`${worker.id}\` uses harness type \`${type}\`, which has no adapter. Known adapters: ${known}. Add one under \`adapters\` in the machine config.`,
           worker,
-          '/harness/type',
+          "/harness/type",
         ),
       );
       continue;
@@ -71,15 +90,21 @@ export function checkCapabilities(
     const caps: AdapterCapabilities = adapter.capabilities;
 
     if (worker.hooks.length > 0) {
-      const formats = [...new Set(worker.hooks.map((h) => (typeof h.format === 'string' ? h.format : '?')))];
+      const formats = [
+        ...new Set(
+          worker.hooks.map((h) =>
+            typeof h.format === "string" ? h.format : "?",
+          ),
+        ),
+      ];
       const unsupported = formats.filter((f) => !caps.hooks.includes(f));
       if (unsupported.length > 0) {
         out.push(
           diag(
-            'harness/hooks-unsupported',
-            `Worker \`${worker.id}\` declares hooks (${unsupported.join(', ')}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
+            "harness/hooks-unsupported",
+            `Worker \`${worker.id}\` declares hooks (${unsupported.join(", ")}), but the runtime cannot enforce hooks for adapter \`${type}\`. The spec requires rejecting a configuration whose hooks cannot be enforced.`,
             worker,
-            '/hooks',
+            "/hooks",
           ),
         );
       }
@@ -88,11 +113,18 @@ export function checkCapabilities(
     for (const [name, entry] of Object.entries(worker.mcpServers)) {
       const transport = mcpTransport(entry);
       if (!transport) {
-        out.push(diag('harness/mcp-invalid', `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`, worker, `/mcpServers/${name}`));
+        out.push(
+          diag(
+            "harness/mcp-invalid",
+            `Worker \`${worker.id}\`: MCP server \`${name}\` has neither \`command\` nor \`url\`.`,
+            worker,
+            `/mcpServers/${name}`,
+          ),
+        );
       } else if (!caps.mcp[transport]) {
         out.push(
           diag(
-            'harness/mcp-unsupported',
+            "harness/mcp-unsupported",
             `Worker \`${worker.id}\`: MCP server \`${name}\` uses the ${transport} transport, which adapter \`${type}\` does not support.`,
             worker,
             `/mcpServers/${name}`,
@@ -104,10 +136,10 @@ export function checkCapabilities(
     if (worker.harness.reasoningLevel && !caps.reasoningLevel) {
       out.push(
         diag(
-          'harness/reasoning-unsupported',
+          "harness/reasoning-unsupported",
           `Worker \`${worker.id}\` sets reasoningLevel \`${worker.harness.reasoningLevel}\`, but adapter \`${type}\` cannot select a reasoning level.`,
           worker,
-          '/harness/reasoningLevel',
+          "/harness/reasoningLevel",
         ),
       );
     }
@@ -115,10 +147,10 @@ export function checkCapabilities(
     if (worker.harness.model && !caps.modelSelection) {
       out.push(
         diag(
-          'harness/model-unsupported',
+          "harness/model-unsupported",
           `Worker \`${worker.id}\` sets model \`${worker.harness.model}\`, but adapter \`${type}\` cannot select a model.`,
           worker,
-          '/harness/model',
+          "/harness/model",
         ),
       );
     }
@@ -126,10 +158,10 @@ export function checkCapabilities(
     if (isNonEmptyObject(worker.networkPolicy)) {
       out.push(
         diag(
-          'harness/network-policy-unsupported',
+          "harness/network-policy-unsupported",
           `Worker \`${worker.id}\` declares a networkPolicy. This runtime cannot enforce outbound network rules, so it refuses to run rather than ignore them. Remove networkPolicy (or set it to null) to run locally without egress control.`,
           worker,
-          '/networkPolicy',
+          "/networkPolicy",
         ),
       );
     }
@@ -137,22 +169,22 @@ export function checkCapabilities(
     if (worker.runner && !options.acknowledgeLocalRunner) {
       out.push(
         diag(
-          'harness/runner-local-only',
+          "harness/runner-local-only",
           `Worker \`${worker.id}\` names runner \`${worker.runner}\`. This version runs agents on the local machine only; pass the option that acknowledges local execution to run it here.`,
           worker,
-          '/runner',
+          "/runner",
         ),
       );
     }
 
     const auth = worker.harness.auth;
-    if (auth && auth.source === 'secret') {
+    if (auth && auth.source === "secret") {
       out.push(
         diag(
-          'harness/auth-secret-unsupported',
+          "harness/auth-secret-unsupported",
           `Worker \`${worker.id}\` takes harness credentials from a secret. This runtime never handles credential values; sign in to the agent on this machine and use \`auth.source: environment\` or omit auth.`,
           worker,
-          '/harness/auth',
+          "/harness/auth",
         ),
       );
     }
@@ -160,11 +192,11 @@ export function checkCapabilities(
     if (!caps.permissionRequests) {
       out.push({
         ...diag(
-          'harness/permissions-not-enforced',
+          "harness/permissions-not-enforced",
           `Adapter \`${type}\` does not ask for permission, so the runtime's permission policy cannot apply to worker \`${worker.id}\`.`,
           worker,
         ),
-        severity: 'warning',
+        severity: "warning",
       });
     }
   }
@@ -179,13 +211,19 @@ export function checkInitializeCapabilities(
 ): string[] {
   const problems: string[] = [];
   if (declared.loadSession && !reported?.loadSession) {
-    problems.push(`adapter \`${adapterName}\` declares session loading, but the agent does not report \`loadSession\``);
+    problems.push(
+      `adapter \`${adapterName}\` declares session loading, but the agent does not report \`loadSession\``,
+    );
   }
   if (declared.mcp.http && !reported?.mcpCapabilities?.http) {
-    problems.push(`adapter \`${adapterName}\` declares HTTP MCP servers, but the agent does not report \`mcpCapabilities.http\``);
+    problems.push(
+      `adapter \`${adapterName}\` declares HTTP MCP servers, but the agent does not report \`mcpCapabilities.http\``,
+    );
   }
   if (declared.mcp.sse && !reported?.mcpCapabilities?.sse) {
-    problems.push(`adapter \`${adapterName}\` declares SSE MCP servers, but the agent does not report \`mcpCapabilities.sse\``);
+    problems.push(
+      `adapter \`${adapterName}\` declares SSE MCP servers, but the agent does not report \`mcpCapabilities.sse\``,
+    );
   }
   return problems;
 }

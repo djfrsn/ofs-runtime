@@ -6,15 +6,15 @@
  * opened in an empty temporary directory, the model config option it reports is read, and the
  * session and the process are closed again. No prompt is sent, so nothing is spent.
  */
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { SessionConfigOption } from '@agentclientprotocol/sdk';
-import { AcpAgentProcess } from './acp-client.js';
-import { locateAdapter, type AdapterConfig } from './adapters.js';
-import { buildAgentEnv } from './env.js';
-import { HarnessError } from './errors.js';
-import { findOption, optionChoices } from './session-setup.js';
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { SessionConfigOption } from "@agentclientprotocol/sdk";
+import { AcpAgentProcess } from "./acp-client.js";
+import { locateAdapter, type AdapterConfig } from "./adapters.js";
+import { buildAgentEnv } from "./env.js";
+import { HarnessError } from "./errors.js";
+import { findOption, optionChoices } from "./session-setup.js";
 
 export interface AdapterModel {
   /** The value to put in a worker's `model` / `harness.model`. */
@@ -46,9 +46,13 @@ export interface ListModelsOptions {
 }
 
 /** The agent's command is missing: an error that says what to do about it. */
-function notInstalled(name: string, adapter: AdapterConfig, what: string): HarnessError {
+function notInstalled(
+  name: string,
+  adapter: AdapterConfig,
+  what: string,
+): HarnessError {
   return new HarnessError(
-    'spawn-failed',
+    "spawn-failed",
     name,
     `Agent \`${name}\` is not installed on this machine: ${what}. Install it, or point \`adapters.${name}.command\` in the machine config ($OFS_HOME/config.yaml) at the ACP agent to run.`,
   );
@@ -59,25 +63,41 @@ function notInstalled(name: string, adapter: AdapterConfig, what: string): Harne
  * models it offers there. Throws a `HarnessError`: `spawn-failed` when the agent is not
  * installed, `auth-required` when nobody is signed in, `agent-exited`, `timeout` or `protocol`.
  */
-export async function listAdapterModels(name: string, adapter: AdapterConfig, options: ListModelsOptions): Promise<AdapterModels> {
+export async function listAdapterModels(
+  name: string,
+  adapter: AdapterConfig,
+  options: ListModelsOptions,
+): Promise<AdapterModels> {
   const located = locateAdapter(adapter, options.env);
   if (!located.found) throw notInstalled(name, adapter, located.what);
 
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'ofs-models-')));
+  const cwd = realpathSync(mkdtempSync(join(tmpdir(), "ofs-models-")));
   let agent: AcpAgentProcess | undefined;
   try {
     agent = await AcpAgentProcess.start({
       name,
       command: adapter.command,
       args: adapter.args,
-      env: buildAgentEnv(options.env, { strip: adapter.stripEnv, extra: adapter.env }),
+      env: buildAgentEnv(options.env, {
+        strip: adapter.stripEnv,
+        extra: adapter.env,
+      }),
       cwd,
       declared: adapter.capabilities,
-      ...(options.requestTimeoutMs !== undefined ? { requestTimeoutMs: options.requestTimeoutMs } : {}),
+      ...(options.requestTimeoutMs !== undefined
+        ? { requestTimeoutMs: options.requestTimeoutMs }
+        : {}),
     });
     // Nothing of this session may run a tool or ask a person; it only answers session/new.
-    const meta = Object.keys(adapter.sessionMeta).length > 0 ? adapter.sessionMeta : undefined;
-    const created = await agent.newSession({ cwd, mcpServers: [], ...(meta ? { _meta: meta } : {}) });
+    const meta =
+      Object.keys(adapter.sessionMeta).length > 0
+        ? adapter.sessionMeta
+        : undefined;
+    const created = await agent.newSession({
+      cwd,
+      mcpServers: [],
+      ...(meta ? { _meta: meta } : {}),
+    });
     try {
       return modelList(name, adapter, created.configOptions ?? []);
     } finally {
@@ -90,18 +110,28 @@ export async function listAdapterModels(name: string, adapter: AdapterConfig, op
 }
 
 /** The models an agent's session config options offer, through the adapter's `modelVia` route. */
-function modelList(name: string, adapter: AdapterConfig, configOptions: SessionConfigOption[]): AdapterModels {
+function modelList(
+  name: string,
+  adapter: AdapterConfig,
+  configOptions: SessionConfigOption[],
+): AdapterModels {
   const result: AdapterModels = { adapter: name, models: [] };
   if (adapter.modelVia.env) result.env = adapter.modelVia.env;
   const option = findOption(configOptions, adapter.modelVia);
   if (!option) return result;
   result.option = option.id;
-  const current = typeof option.currentValue === 'string' ? option.currentValue : String(option.currentValue);
+  const current =
+    typeof option.currentValue === "string"
+      ? option.currentValue
+      : String(option.currentValue);
   const choices = optionChoices(option);
   if (choices.length === 0) return result;
   result.default = current;
   result.models = choices.map((choice) => {
-    const model: AdapterModel = { id: choice.value, default: choice.value === current };
+    const model: AdapterModel = {
+      id: choice.value,
+      default: choice.value === current,
+    };
     if (choice.name && choice.name !== choice.value) model.name = choice.name;
     if (choice.group !== undefined) model.group = choice.group;
     return model;

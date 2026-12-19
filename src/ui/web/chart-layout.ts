@@ -10,7 +10,7 @@
  * A configuration with no reported cost is not a point at all: `costAgainstPassRate`
  * (`src/numbers/measure.ts`) leaves it out, and the view lists it under the chart.
  */
-import type { BenchChartPointView } from './api-types.js';
+import type { BenchChartPointView } from "./api-types.js";
 
 export interface PlacedPoint extends BenchChartPointView {
   /** Centre of the mark, in viewBox units. */
@@ -70,7 +70,10 @@ function costTick(value: number, max: number): string {
  * Places every point in a viewBox of `width` by `height`. The order of the points is kept, so the
  * drawing follows the same order as the text table beside it.
  */
-export function chartLayout(points: readonly BenchChartPointView[], options: ChartOptions = {}): ChartLayout {
+export function chartLayout(
+  points: readonly BenchChartPointView[],
+  options: ChartOptions = {},
+): ChartLayout {
   const width = options.width ?? 560;
   const height = options.height ?? 300;
   const plot = {
@@ -85,13 +88,25 @@ export function chartLayout(points: readonly BenchChartPointView[], options: Cha
   for (let i = 0; i <= INTERVALS; i += 1) {
     const share = i / INTERVALS;
     const cost = costMax * share;
-    xTicks.push({ value: cost, at: plot.x + plot.width * share, label: costTick(cost, costMax) });
-    yTicks.push({ value: share, at: plot.y + plot.height * (1 - share), label: `${Math.round(share * 100)}%` });
+    xTicks.push({
+      value: cost,
+      at: plot.x + plot.width * share,
+      label: costTick(cost, costMax),
+    });
+    yTicks.push({
+      value: share,
+      at: plot.y + plot.height * (1 - share),
+      label: `${Math.round(share * 100)}%`,
+    });
   }
   const placed = points.map((point): PlacedPoint => {
     const share = Math.min(1, Math.max(0, point.costUsd / costMax));
     const rate = Math.min(1, Math.max(0, point.passRate));
-    return { ...point, x: plot.x + plot.width * share, y: plot.y + plot.height * (1 - rate) };
+    return {
+      ...point,
+      x: plot.x + plot.width * share,
+      y: plot.y + plot.height * (1 - rate),
+    };
   });
   return { width, height, plot, xTicks, yTicks, points: placed, costMax };
 }

@@ -11,16 +11,21 @@
  *   answers a gate, cancels, retries or runs a task; `test/ui/imports.test.ts` checks that.
  * - Writes nothing to disk and offers no export.
  */
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { dirname, extname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { ReadHome } from '../../runtime/read.js';
-import { UiContext } from './context.js';
-import { guard, HttpError, sendBytes, sendError, sendJson } from './http.js';
-import { LiveHub } from './live.js';
-import { matchRoute } from './routes.js';
+import { readFileSync, realpathSync, statSync } from "node:fs";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
+import type { AddressInfo } from "node:net";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { ReadHome } from "../../runtime/read.js";
+import { UiContext } from "./context.js";
+import { guard, HttpError, sendBytes, sendError, sendJson } from "./http.js";
+import { LiveHub } from "./live.js";
+import { matchRoute } from "./routes.js";
 
 /** The default port of `ofs ui`. */
 export const DEFAULT_UI_PORT = 7419;
@@ -28,7 +33,9 @@ export const DEFAULT_UI_PORT = 7419;
 /** The port is taken on 127.0.0.1. */
 export class UiPortBusyError extends Error {
   constructor(readonly port: number) {
-    super(`port ${port} on 127.0.0.1 is in use; choose another with --port <n> (or --port 0 for a free one)`);
+    super(
+      `port ${port} on 127.0.0.1 is in use; choose another with --port <n> (or --port 0 for a free one)`,
+    );
   }
 }
 
@@ -56,54 +63,58 @@ export interface UiServer {
 }
 
 const TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml',
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
 };
 
 /** Paths of the page's own files: lowercase names, no dots but the extension, no `..`. */
 const ASSET = /^\/(?:[a-z0-9-]+\/){0,3}[a-z0-9-]+\.(?:js|css|svg)$/;
 
 export function defaultWebRoot(): string {
-  return resolve(dirname(fileURLToPath(import.meta.url)), '../web');
+  return resolve(dirname(fileURLToPath(import.meta.url)), "../web");
 }
 
 function serveAsset(res: ServerResponse, webRoot: string, path: string): void {
-  const rel = path === '/' ? 'index.html' : path.slice(1);
+  const rel = path === "/" ? "index.html" : path.slice(1);
   let file: string;
   try {
     const root = realpathSync(webRoot);
     file = realpathSync(join(root, rel));
-    if (!file.startsWith(root + sep) || !statSync(file).isFile()) throw new Error('outside');
+    if (!file.startsWith(root + sep) || !statSync(file).isFile())
+      throw new Error("outside");
   } catch {
-    throw new HttpError(404, 'not found');
+    throw new HttpError(404, "not found");
   }
   const type = TYPES[extname(file)];
-  if (type === undefined) throw new HttpError(404, 'not found');
+  if (type === undefined) throw new HttpError(404, "not found");
   sendBytes(res, type, readFileSync(file));
 }
 
 function listen(server: Server, port: number, host: string): Promise<void> {
   return new Promise((resolveListen, reject) => {
     const onError = (error: Error) => {
-      server.off('listening', onListening);
+      server.off("listening", onListening);
       reject(error);
     };
     const onListening = () => {
-      server.off('error', onError);
+      server.off("error", onError);
       resolveListen();
     };
-    server.once('error', onError);
-    server.once('listening', onListening);
+    server.once("error", onError);
+    server.once("listening", onListening);
     server.listen({ port, host, exclusive: true });
   });
 }
 
-export async function startUiServer(options: UiServerOptions): Promise<UiServer> {
+export async function startUiServer(
+  options: UiServerOptions,
+): Promise<UiServer> {
   const webRoot = options.webRoot ?? defaultWebRoot();
   const now = options.now ?? options.home.now;
-  const offset = options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset());
+  const offset =
+    options.offsetMinutes ?? (() => -new Date(now()).getTimezoneOffset());
   const ctx = new UiContext(options.home, now, offset);
   const hub = new LiveHub(ctx, options.pollMs ?? 500);
   let port = 0;
@@ -113,35 +124,53 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
       res.end();
       return;
     }
-    sendError(res, error instanceof HttpError ? error : new HttpError(500, error instanceof Error ? error.message : String(error)));
+    sendError(
+      res,
+      error instanceof HttpError
+        ? error
+        : new HttpError(
+            500,
+            error instanceof Error ? error.message : String(error),
+          ),
+    );
   };
 
   const handler = (req: IncomingMessage, res: ServerResponse) => {
     try {
       guard(req, port);
-      const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
+      const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
       const path = url.pathname;
-      if (path === '/api/live') {
+      if (path === "/api/live") {
         hub.connect(res);
         return;
       }
-      if (path.startsWith('/api/')) {
+      if (path.startsWith("/api/")) {
         const found = matchRoute(path);
-        if (!found) throw new HttpError(404, 'no such route');
-        const value = found.route.handle({ ctx, url, params: found.params, res });
+        if (!found) throw new HttpError(404, "no such route");
+        const value = found.route.handle({
+          ctx,
+          url,
+          params: found.params,
+          res,
+        });
         // A route may answer later (the factory map reads and resolves the factory's files).
         if (value instanceof Promise) {
-          value.then((settled) => (settled === undefined ? undefined : sendJson(res, 200, settled))).catch((error: unknown) => fail(res, error));
+          value
+            .then((settled) =>
+              settled === undefined ? undefined : sendJson(res, 200, settled),
+            )
+            .catch((error: unknown) => fail(res, error));
           return;
         }
         if (value !== undefined) sendJson(res, 200, value);
         return;
       }
-      if (path === '/favicon.ico') {
-        serveAsset(res, webRoot, '/favicon.svg');
+      if (path === "/favicon.ico") {
+        serveAsset(res, webRoot, "/favicon.svg");
         return;
       }
-      if (path !== '/' && !ASSET.test(path)) throw new HttpError(404, 'not found');
+      if (path !== "/" && !ASSET.test(path))
+        throw new HttpError(404, "not found");
       serveAsset(res, webRoot, path);
     } catch (error) {
       fail(res, error);
@@ -150,9 +179,10 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
 
   const v4 = createServer(handler);
   try {
-    await listen(v4, options.port ?? DEFAULT_UI_PORT, '127.0.0.1');
+    await listen(v4, options.port ?? DEFAULT_UI_PORT, "127.0.0.1");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') throw new UiPortBusyError(options.port ?? DEFAULT_UI_PORT);
+    if ((error as NodeJS.ErrnoException).code === "EADDRINUSE")
+      throw new UiPortBusyError(options.port ?? DEFAULT_UI_PORT);
     throw error;
   }
   port = (v4.address() as AddressInfo).port;
@@ -160,7 +190,7 @@ export async function startUiServer(options: UiServerOptions): Promise<UiServer>
   // IPv6 loopback on the same port, when the machine has one; nothing else.
   const v6 = createServer(handler);
   try {
-    await listen(v6, port, '::1');
+    await listen(v6, port, "::1");
     servers.push(v6);
   } catch {
     v6.close();

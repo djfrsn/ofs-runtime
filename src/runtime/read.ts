@@ -6,14 +6,18 @@
  * every state store and `runtime.db` read-only and so cannot change `$OFS_HOME` (the control
  * room, `ofs ui`, is built on it).
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { parse } from 'yaml';
-import type { OfsEvent } from '../exec/events.js';
-import { factoryPaths, ofsHome } from '../exec/home.js';
-import { Store, StoreSchemaError, type RawEventRow } from '../exec/store.js';
-import { readConfig, type MachineConfig, type RegisteredFactory } from '../registry/config.js';
-import { readMachineStatus, type MachineStatus } from './machine.js';
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import type { OfsEvent } from "../exec/events.js";
+import { factoryPaths, ofsHome } from "../exec/home.js";
+import { Store, StoreSchemaError, type RawEventRow } from "../exec/store.js";
+import {
+  readConfig,
+  type MachineConfig,
+  type RegisteredFactory,
+} from "../registry/config.js";
+import { readMachineStatus, type MachineStatus } from "./machine.js";
 import {
   allStores,
   answerableGates,
@@ -27,41 +31,78 @@ import {
   type StoreSource,
   type TaskDetail,
   type TaskSummary,
-} from './records.js';
+} from "./records.js";
 
-export type { FactoryRef, GateSummary, StoreSource, TaskDetail, TaskSummary } from './records.js';
+export type {
+  FactoryRef,
+  GateSummary,
+  StoreSource,
+  TaskDetail,
+  TaskSummary,
+} from "./records.js";
 
 export interface FactorySummary {
   id: string;
   name: string;
   path: string;
   /** Tasks per status. */
-  tasks: Record<'queued' | 'running' | 'waiting_gate' | 'completed' | 'failed' | 'cancelled', number>;
+  tasks: Record<
+    | "queued"
+    | "running"
+    | "waiting_gate"
+    | "completed"
+    | "failed"
+    | "cancelled",
+    number
+  >;
   openGates: number;
 }
 
 /** Registered factories with task counts and open gates. */
 export function listFactories(runtime: StoreSource): FactorySummary[] {
   return allStores(runtime).map(({ entry, store }) => {
-    const tasks: FactorySummary['tasks'] = { queued: 0, running: 0, waiting_gate: 0, completed: 0, failed: 0, cancelled: 0 };
+    const tasks: FactorySummary["tasks"] = {
+      queued: 0,
+      running: 0,
+      waiting_gate: 0,
+      completed: 0,
+      failed: 0,
+      cancelled: 0,
+    };
     for (const t of store.listTasks()) tasks[t.status] += 1;
-    return { id: entry.id, name: entry.name, path: entry.path, tasks, openGates: answerableGates(store).length };
+    return {
+      id: entry.id,
+      name: entry.name,
+      path: entry.path,
+      tasks,
+      openGates: answerableGates(store).length,
+    };
   });
 }
 
 /** Tasks of one factory (when `factory` is given) or of every factory, oldest first. */
-export function listTasks(runtime: StoreSource, filter: { factory?: RegisteredFactory; status?: TaskSummary['status'] } = {}): TaskSummary[] {
+export function listTasks(
+  runtime: StoreSource,
+  filter: { factory?: RegisteredFactory; status?: TaskSummary["status"] } = {},
+): TaskSummary[] {
   const out: TaskSummary[] = [];
   for (const { entry, store } of allStores(runtime)) {
     if (filter.factory && filter.factory.id !== entry.id) continue;
-    const tasks = filter.status !== undefined ? store.listTasks({ status: filter.status }) : store.listTasks();
+    const tasks =
+      filter.status !== undefined
+        ? store.listTasks({ status: filter.status })
+        : store.listTasks();
     out.push(...tasks.map((t) => taskSummary(entry, t)));
   }
   return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** One task, looked up across every registered factory. `transcriptCost: false` leaves out the transcript-based cost. */
-export function getTask(runtime: StoreSource, taskId: string, options: { transcriptCost?: boolean } = {}): TaskDetail {
+export function getTask(
+  runtime: StoreSource,
+  taskId: string,
+  options: { transcriptCost?: boolean } = {},
+): TaskDetail {
   const { entry, store, task } = locateTask(runtime, taskId);
   return taskDetail(entry, store, task, options);
 }
@@ -70,13 +111,17 @@ export function getTask(runtime: StoreSource, taskId: string, options: { transcr
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
   for (const { entry, store } of allStores(runtime)) {
-    for (const gate of answerableGates(store)) out.push(gateSummary(entry, gate, store.now()));
+    for (const gate of answerableGates(store))
+      out.push(gateSummary(entry, gate, store.now()));
   }
   return out.sort((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
 
 /** The task's event log, in order. */
-export function readTaskLog(runtime: StoreSource, taskId: string): { factory: FactoryRef; events: OfsEvent[] } {
+export function readTaskLog(
+  runtime: StoreSource,
+  taskId: string,
+): { factory: FactoryRef; events: OfsEvent[] } {
   const { entry, store } = locateTask(runtime, taskId);
   return { factory: factoryRef(entry), events: store.events(taskId) };
 }
@@ -88,7 +133,11 @@ export function readTaskEventsPage(
   options: { afterSeq?: number; limit?: number } = {},
 ): { factory: FactoryRef; rows: RawEventRow[]; total: number } {
   const { entry, store } = locateTask(runtime, taskId);
-  return { factory: factoryRef(entry), rows: store.rawTaskEvents(taskId, options), total: store.countTaskEvents(taskId) };
+  return {
+    factory: factoryRef(entry),
+    rows: store.rawTaskEvents(taskId, options),
+    total: store.countTaskEvents(taskId),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -97,7 +146,7 @@ export function readTaskEventsPage(
 
 /** Why a registered factory's store cannot be read. */
 export interface StoreProblem {
-  kind: 'missing' | 'schema' | 'identity' | 'error';
+  kind: "missing" | "schema" | "identity" | "error";
   message: string;
 }
 
@@ -121,7 +170,10 @@ export class ReadHome implements StoreSource {
   private readonly stores = new Map<string, Store>();
   private readonly failed = new Map<string, StoreProblem>();
   private configCache: { mtimeMs: number; config: MachineConfig } | undefined;
-  private readonly repoCache = new Map<string, { mtimeMs: number; repos: string[] }>();
+  private readonly repoCache = new Map<
+    string,
+    { mtimeMs: number; repos: string[] }
+  >();
 
   constructor(options: ReadHomeOptions = {}) {
     this.env = options.env ?? process.env;
@@ -134,9 +186,10 @@ export class ReadHome implements StoreSource {
 
   /** The machine config (re-read when the file changes). */
   config(): MachineConfig {
-    const file = join(this.home, 'config.yaml');
+    const file = join(this.home, "config.yaml");
     const mtimeMs = existsSync(file) ? statSync(file).mtimeMs : -1;
-    if (!this.configCache || this.configCache.mtimeMs !== mtimeMs) this.configCache = { mtimeMs, config: readConfig(this.env) };
+    if (!this.configCache || this.configCache.mtimeMs !== mtimeMs)
+      this.configCache = { mtimeMs, config: readConfig(this.env) };
     return this.configCache.config;
   }
 
@@ -147,7 +200,9 @@ export class ReadHome implements StoreSource {
 
   /** Registered factories whose state store opens read-only (a factory never run has none yet). */
   factories(): RegisteredFactory[] {
-    return this.registered().filter((entry) => this.tryStore(entry) !== undefined);
+    return this.registered().filter(
+      (entry) => this.tryStore(entry) !== undefined,
+    );
   }
 
   /** Registered factories whose store cannot be read, with the reason. */
@@ -161,7 +216,11 @@ export class ReadHome implements StoreSource {
 
   store(entry: RegisteredFactory): Store {
     const store = this.tryStore(entry);
-    if (!store) throw new Error(this.failed.get(entry.id)?.message ?? `the state store of ${entry.name} cannot be read`);
+    if (!store)
+      throw new Error(
+        this.failed.get(entry.id)?.message ??
+          `the state store of ${entry.name} cannot be read`,
+      );
     return store;
   }
 
@@ -169,13 +228,22 @@ export class ReadHome implements StoreSource {
   tryStore(entry: RegisteredFactory): Store | undefined {
     const open = this.stores.get(entry.id);
     if (open) return open;
-    const paths = factoryPaths({ name: entry.name, root: entry.path }, this.env);
+    const paths = factoryPaths(
+      { name: entry.name, root: entry.path },
+      this.env,
+    );
     if (paths.id !== entry.id) {
-      this.failed.set(entry.id, { kind: 'identity', message: `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}` });
+      this.failed.set(entry.id, {
+        kind: "identity",
+        message: `the registry entry of ${entry.name} does not match its state (${entry.id}); run: ofs register ${entry.path}`,
+      });
       return undefined;
     }
     if (!existsSync(paths.stateDb)) {
-      this.failed.set(entry.id, { kind: 'missing', message: `${entry.name} has no state yet: no task has been created in it` });
+      this.failed.set(entry.id, {
+        kind: "missing",
+        message: `${entry.name} has no state yet: no task has been created in it`,
+      });
       return undefined;
     }
     try {
@@ -185,14 +253,17 @@ export class ReadHome implements StoreSource {
       return store;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.failed.set(entry.id, { kind: error instanceof StoreSchemaError ? 'schema' : 'error', message });
+      this.failed.set(entry.id, {
+        kind: error instanceof StoreSchemaError ? "schema" : "error",
+        message,
+      });
       return undefined;
     }
   }
 
   /** `owner/name` of each repository the factory's factory.yaml declares (read, not validated; empty when unreadable). */
   repositories(entry: RegisteredFactory): string[] {
-    const file = join(entry.path, 'factory.yaml');
+    const file = join(entry.path, "factory.yaml");
     let mtimeMs: number;
     try {
       mtimeMs = statSync(file).mtimeMs;
@@ -203,10 +274,18 @@ export class ReadHome implements StoreSource {
     if (cached && cached.mtimeMs === mtimeMs) return cached.repos;
     let repos: string[] = [];
     try {
-      const data = parse(readFileSync(file, 'utf8')) as { repositories?: unknown };
+      const data = parse(readFileSync(file, "utf8")) as {
+        repositories?: unknown;
+      };
       if (Array.isArray(data?.repositories)) {
         repos = data.repositories
-          .filter((r): r is { owner: string; name: string } => typeof r === 'object' && r !== null && typeof r.owner === 'string' && typeof r.name === 'string')
+          .filter(
+            (r): r is { owner: string; name: string } =>
+              typeof r === "object" &&
+              r !== null &&
+              typeof r.owner === "string" &&
+              typeof r.name === "string",
+          )
           .map((r) => `${r.owner}/${r.name}`);
       }
     } catch {
@@ -218,7 +297,10 @@ export class ReadHome implements StoreSource {
 
   /** Run slots in use and the limit, and whether an `ofs start` process is alive. */
   machine(): MachineStatus & { limit: number } {
-    return { ...readMachineStatus(this.env, { now: this.now }), limit: this.config().limits.parallelRuns };
+    return {
+      ...readMachineStatus(this.env, { now: this.now }),
+      limit: this.config().limits.parallelRuns,
+    };
   }
 
   close(): void {

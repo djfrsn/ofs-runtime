@@ -1,12 +1,16 @@
 /** Helpers shared by the runtime commands: opening the runtime, printing events, gates and outcomes. */
-import type { OfsEvent } from '../exec/events.js';
-import { renderLogText } from '../exec/log.js';
-import { continueTask, type GateSummary, type RunSummary } from '../runtime/api.js';
-import { assertHuman, HumanOnlyError } from '../runtime/human.js';
-import { openRuntime, type Runtime } from '../runtime/runtime.js';
-import type { TaskWorktree } from '../registry/worktrees.js';
-import type { CliContext, CliIO } from './context.js';
-import { EXIT, reportError } from './exit.js';
+import type { OfsEvent } from "../exec/events.js";
+import { renderLogText } from "../exec/log.js";
+import {
+  continueTask,
+  type GateSummary,
+  type RunSummary,
+} from "../runtime/api.js";
+import { assertHuman, HumanOnlyError } from "../runtime/human.js";
+import { openRuntime, type Runtime } from "../runtime/runtime.js";
+import type { TaskWorktree } from "../registry/worktrees.js";
+import type { CliContext, CliIO } from "./context.js";
+import { EXIT, reportError } from "./exit.js";
 
 /**
  * Opens the runtime, runs `fn`, closes the runtime (agents and stores) and sets the exit code
@@ -22,31 +26,43 @@ export async function withRuntime(
     void runtime?.close().finally(() => process.exit(130));
   };
   try {
-    runtime = openRuntime({ ...context.options.runtime, ...(context.options.env ? { env: context.options.env } : {}), ...(context.options.cwd ? { cwd: context.options.cwd } : {}) });
-    if (options.handleSignals !== false) process.once('SIGINT', onSignal);
+    runtime = openRuntime({
+      ...context.options.runtime,
+      ...(context.options.env ? { env: context.options.env } : {}),
+      ...(context.options.cwd ? { cwd: context.options.cwd } : {}),
+    });
+    if (options.handleSignals !== false) process.once("SIGINT", onSignal);
     context.setExitCode(await fn(runtime));
   } catch (error) {
     context.setExitCode(reportError(context.io, error));
   } finally {
-    process.off('SIGINT', onSignal);
+    process.off("SIGINT", onSignal);
     await runtime?.close();
   }
 }
 
 /** Set to `1` to let `answer`, `cancel` and `retry` run without an interactive terminal (a person's own scripts). */
-export const HUMAN_NON_INTERACTIVE = 'OFS_HUMAN_NON_INTERACTIVE';
+export const HUMAN_NON_INTERACTIVE = "OFS_HUMAN_NON_INTERACTIVE";
 
 /**
  * The human-only commands (`answer`, `cancel`, `retry`) refuse inside an agent (see `assertHuman`)
  * and when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1`.
  * Returns whether the terminal is interactive, for the event log.
  */
-export function humanTerminal(context: CliContext, runtime: Runtime, action: string): { interactive: boolean } {
+export function humanTerminal(
+  context: CliContext,
+  runtime: Runtime,
+  action: string,
+): { interactive: boolean } {
   assertHuman(runtime, action);
-  const interactive = context.options.interactive ?? process.stdin.isTTY === true;
+  const interactive =
+    context.options.interactive ?? process.stdin.isTTY === true;
   const env = context.options.env ?? process.env;
-  if (!interactive && env[HUMAN_NON_INTERACTIVE] !== '1') {
-    throw new HumanOnlyError(action, `standard input is not an interactive terminal (in a script of your own, set ${HUMAN_NON_INTERACTIVE}=1)`);
+  if (!interactive && env[HUMAN_NON_INTERACTIVE] !== "1") {
+    throw new HumanOnlyError(
+      action,
+      `standard input is not an interactive terminal (in a script of your own, set ${HUMAN_NON_INTERACTIVE}=1)`,
+    );
   }
   return { interactive };
 }
@@ -61,7 +77,7 @@ export class EventPrinter {
 
   constructor(
     private readonly io: CliIO,
-    private readonly indent = '  ',
+    private readonly indent = "  ",
   ) {}
 
   /** Events already in the log before this command: kept for indentation, not printed. */
@@ -73,13 +89,16 @@ export class EventPrinter {
   push = (event: OfsEvent): void => {
     this.events.push(event);
     const all = lines(this.events);
-    for (const line of all.slice(this.printed)) this.io.stdout(`${this.indent}${line}\n`);
+    for (const line of all.slice(this.printed))
+      this.io.stdout(`${this.indent}${line}\n`);
     this.printed = all.length;
   };
 }
 
 function lines(events: readonly OfsEvent[]): string[] {
-  return renderLogText(events, { deterministic: true }).split('\n').filter((l) => l !== '');
+  return renderLogText(events, { deterministic: true })
+    .split("\n")
+    .filter((l) => l !== "");
 }
 
 function age(seconds: number): string {
@@ -95,29 +114,44 @@ function excerpt(text: string, max = 600): string {
 }
 
 /** A gate as the human needs it: where it is, what is asked, what to answer and how. */
-export function formatGate(gate: GateSummary, options: { presented?: boolean } = {}): string {
+export function formatGate(
+  gate: GateSummary,
+  options: { presented?: boolean } = {},
+): string {
   const out = [
     `gate ${gate.id}  ${gate.factory.name} / task ${gate.taskId} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
     `  question: ${gate.question.trim()}`,
   ];
-  if (options.presented !== false && gate.presented.trim() !== '') {
-    out.push(`  presented: ${excerpt(gate.presented).split('\n').join('\n    ')}`);
+  if (options.presented !== false && gate.presented.trim() !== "") {
+    out.push(
+      `  presented: ${excerpt(gate.presented).split("\n").join("\n    ")}`,
+    );
   }
-  out.push(`  answers: ${gate.answers ? gate.answers.join(', ') : `free text (${gate.expectedOutputs.trim()})`}`);
-  out.push(`  answer with: ${gate.answerCommands.join('   or   ')}`);
-  return out.join('\n') + '\n';
+  out.push(
+    `  answers: ${gate.answers ? gate.answers.join(", ") : `free text (${gate.expectedOutputs.trim()})`}`,
+  );
+  out.push(`  answer with: ${gate.answerCommands.join("   or   ")}`);
+  return out.join("\n") + "\n";
 }
 
 /** Where a task's result is: per repository, the branch, worktree, commits and a git command to look at it. */
-export function formatRepositories(taskId: string, repositories: readonly TaskWorktree[], indent = '  '): string {
+export function formatRepositories(
+  taskId: string,
+  repositories: readonly TaskWorktree[],
+  indent = "  ",
+): string {
   const out: string[] = [];
   for (const r of repositories) {
     out.push(`${indent}${r.repository}: branch ${r.branch}`);
-    out.push(`${indent}  worktree: ${r.path}${r.present ? '' : ' (removed; the branch is kept)'}`);
-    out.push(`${indent}  base ${r.baseCommit.slice(0, 12)}, head ${r.headCommit?.slice(0, 12) ?? 'unknown'}`);
+    out.push(
+      `${indent}  worktree: ${r.path}${r.present ? "" : " (removed; the branch is kept)"}`,
+    );
+    out.push(
+      `${indent}  base ${r.baseCommit.slice(0, 12)}, head ${r.headCommit?.slice(0, 12) ?? "unknown"}`,
+    );
     out.push(`${indent}  ${resultCommand(taskId, r)}`);
   }
-  return out.length > 0 ? out.join('\n') + '\n' : '';
+  return out.length > 0 ? out.join("\n") + "\n" : "";
 }
 
 function resultCommand(taskId: string, r: TaskWorktree): string {
@@ -128,18 +162,20 @@ function resultCommand(taskId: string, r: TaskWorktree): string {
 /** Prints how a run ended and returns the exit code. */
 export function reportOutcome(io: CliIO, outcome: RunSummary): number {
   switch (outcome.status) {
-    case 'completed':
+    case "completed":
       io.stdout(`task ${outcome.taskId} completed\n`);
       io.stdout(formatRepositories(outcome.taskId, outcome.repositories));
       return EXIT.ok;
-    case 'waiting_gate':
+    case "waiting_gate":
       io.stdout(`task ${outcome.taskId} waits at a gate\n`);
       for (const gate of outcome.openGates) io.stdout(formatGate(gate));
       return EXIT.ok;
-    case 'failed':
-      io.stdout(`task ${outcome.taskId} failed: ${outcome.failureReason ?? 'unknown reason'}\n  retry with: ofs retry ${outcome.taskId}\n`);
+    case "failed":
+      io.stdout(
+        `task ${outcome.taskId} failed: ${outcome.failureReason ?? "unknown reason"}\n  retry with: ofs retry ${outcome.taskId}\n`,
+      );
       return EXIT.failed;
-    case 'cancelled':
+    case "cancelled":
       io.stdout(`task ${outcome.taskId} was cancelled\n`);
       return EXIT.failed;
     default:
@@ -149,17 +185,28 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
 }
 
 export function json(io: CliIO, value: unknown): void {
-  io.stdout(JSON.stringify(value, null, 2) + '\n');
+  io.stdout(JSON.stringify(value, null, 2) + "\n");
 }
 
 /** Continues a task in this process, printing its new events, and returns the exit code. */
-export async function continueHere(runtime: Runtime, io: CliIO, taskId: string, asJson: boolean): Promise<number> {
+export async function continueHere(
+  runtime: Runtime,
+  io: CliIO,
+  taskId: string,
+  asJson: boolean,
+): Promise<number> {
   const printer = new EventPrinter(io);
   const say = (message: string) => io.stdout(`${message}\n`);
-  const outcome = await continueTask(runtime, taskId, asJson ? {} : { onEvent: printer.push, onWait: say, onFollow: say });
+  const outcome = await continueTask(
+    runtime,
+    taskId,
+    asJson ? {} : { onEvent: printer.push, onWait: say, onFollow: say },
+  );
   if (asJson) {
     json(io, outcome);
-    return outcome.status === 'failed' || outcome.status === 'cancelled' ? EXIT.failed : EXIT.ok;
+    return outcome.status === "failed" || outcome.status === "cancelled"
+      ? EXIT.failed
+      : EXIT.ok;
   }
   return reportOutcome(io, outcome);
 }

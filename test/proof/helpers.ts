@@ -2,28 +2,59 @@
  * Helpers for the proof tests: a throwaway git repository, a small factory (plan -> implement)
  * run by the fake agent in real git worktrees, and the task's events.
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterEach, beforeEach } from 'vitest';
-import type { OfsEvent } from '../../src/exec/events.js';
-import { Executor, type ExecutorOptions } from '../../src/exec/executor.js';
-import { FakeAgent, reply, scriptTable, type FakeReply, type FakeRule } from '../../src/exec/fake-agent.js';
-import { Store } from '../../src/exec/store.js';
-import type { EffectiveFactory, JsonObject } from '../../src/model/types.js';
-import { GitWorktreeWorkspaces } from '../../src/registry/worktrees.js';
-import { drive, makeFactory, type ScriptedAnswer, type StageSpec } from '../exec/helpers.js';
+import { execFileSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach } from "vitest";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { Executor, type ExecutorOptions } from "../../src/exec/executor.js";
+import {
+  FakeAgent,
+  reply,
+  scriptTable,
+  type FakeReply,
+  type FakeRule,
+} from "../../src/exec/fake-agent.js";
+import { Store } from "../../src/exec/store.js";
+import type { EffectiveFactory, JsonObject } from "../../src/model/types.js";
+import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
+import {
+  drive,
+  makeFactory,
+  type ScriptedAnswer,
+  type StageSpec,
+} from "../exec/helpers.js";
 
-const GIT_IDENTITY = ['-c', 'user.name=ofs-test', '-c', 'user.email=ofs-test@example.invalid', '-c', 'commit.gpgsign=false'];
+const GIT_IDENTITY = [
+  "-c",
+  "user.name=ofs-test",
+  "-c",
+  "user.email=ofs-test@example.invalid",
+  "-c",
+  "commit.gpgsign=false",
+];
 
 export function gitIn(dir: string, ...args: string[]): string {
-  return execFileSync('git', [...GIT_IDENTITY, ...args], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+  return execFileSync("git", [...GIT_IDENTITY, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    stdio: "pipe",
+  }).trim();
 }
 
 /** A temp home (`OFS_HOME`) and temp folders, removed after each test. */
-export function useProofTemp(): { readonly home: string; dir: (prefix: string) => string } {
-  const state = { home: '', made: [] as string[] };
+export function useProofTemp(): {
+  readonly home: string;
+  dir: (prefix: string) => string;
+} {
+  const state = { home: "", made: [] as string[] };
   let previous: string | undefined;
   const dir = (prefix: string) => {
     const d = realpathSync(mkdtempSync(join(tmpdir(), `ofs-proof-${prefix}-`)));
@@ -32,13 +63,14 @@ export function useProofTemp(): { readonly home: string; dir: (prefix: string) =
   };
   beforeEach(() => {
     previous = process.env.OFS_HOME;
-    state.home = dir('home');
+    state.home = dir("home");
     process.env.OFS_HOME = state.home;
   });
   afterEach(() => {
     if (previous === undefined) delete process.env.OFS_HOME;
     else process.env.OFS_HOME = previous;
-    for (const d of state.made.splice(0)) rmSync(d, { recursive: true, force: true });
+    for (const d of state.made.splice(0))
+      rmSync(d, { recursive: true, force: true });
   });
   return {
     get home() {
@@ -51,26 +83,26 @@ export function useProofTemp(): { readonly home: string; dir: (prefix: string) =
 /** A git repository with one commit holding `files`. */
 export function makeRepo(dir: string, files: Record<string, string>): string {
   mkdirSync(dir, { recursive: true });
-  gitIn(dir, 'init', '-q', '-b', 'main');
+  gitIn(dir, "init", "-q", "-b", "main");
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
   }
-  gitIn(dir, 'add', '.');
-  gitIn(dir, 'commit', '-q', '-m', 'initial');
+  gitIn(dir, "add", ".");
+  gitIn(dir, "commit", "-q", "-m", "initial");
   return dir;
 }
 
 /** The base repository: `value.txt` holds 1; a test the task will add checks that it holds 2. */
 export const BASE_FILES: Record<string, string> = {
-  'value.txt': '1\n',
-  'README.md': '# example\n',
+  "value.txt": "1\n",
+  "README.md": "# example\n",
 };
 
 /** What the implementer writes: value 2 and a red/green test for it. */
 export const IMPLEMENTATION: Record<string, string | null> = {
-  'value.txt': '2\n',
-  'tests/value.test.sh': 'test "$(cat value.txt)" = "2"\n',
+  "value.txt": "2\n",
+  "tests/value.test.sh": 'test "$(cat value.txt)" = "2"\n',
 };
 
 export interface ProofFactoryOptions {
@@ -87,39 +119,62 @@ export interface ProofFactoryOptions {
 }
 
 /** foreman -> plan (proof plan, gate approve-plan) -> implement (evidence: collect) -> end. */
-export function proofFactory(root: string, options: ProofFactoryOptions = {}): EffectiveFactory {
+export function proofFactory(
+  root: string,
+  options: ProofFactoryOptions = {},
+): EffectiveFactory {
   const stages: Record<string, StageSpec> = {
     plan: {
-      worker: 'planner',
-      outputs: 'The acceptance criteria and their proofs.',
-      x: { proofPlan: options.proofPlan ?? { gate: 'approve-plan' }, maxAttempts: 1 },
-      gates: { 'approve-plan': { prompt: 'Approve the proof plan?', outputs: 'approve or revise', x: options.gateX ?? { answers: ['approve', 'revise'] } } },
-      to: 'implement',
+      worker: "planner",
+      outputs: "The acceptance criteria and their proofs.",
+      x: {
+        proofPlan: options.proofPlan ?? { gate: "approve-plan" },
+        maxAttempts: 1,
+      },
+      gates: {
+        "approve-plan": {
+          prompt: "Approve the proof plan?",
+          outputs: "approve or revise",
+          x: options.gateX ?? { answers: ["approve", "revise"] },
+        },
+      },
+      to: "implement",
     },
     implement: {
-      worker: 'implementer',
-      outputs: 'A summary.',
-      x: { evidence: 'collect', maxAttempts: 0, ...options.implementX },
-      to: 'end',
+      worker: "implementer",
+      outputs: "A summary.",
+      x: { evidence: "collect", maxAttempts: 0, ...options.implementX },
+      to: "end",
     },
   };
   const factory = makeFactory({
-    name: 'proof-factory',
+    name: "proof-factory",
     root,
-    workers: { foreman: { role: 'foreman' }, planner: {}, implementer: {} },
-    blueprint: { worker: 'foreman', start: 'plan', stages },
+    workers: { foreman: { role: "foreman" }, planner: {}, implementer: {} },
+    blueprint: { worker: "foreman", start: "plan", stages },
     ...(options.x ? { x: options.x } : {}),
   });
-  factory.repositories = options.repositories ?? [{ owner: 'example-org', name: 'app' }];
+  factory.repositories = options.repositories ?? [
+    { owner: "example-org", name: "app" },
+  ];
   return factory;
 }
 
 /** Fake agent rules: the planner returns `plan`, the implementer writes `files`. */
-export function proofRules(plan: JsonObject, files: Record<string, string | null> = IMPLEMENTATION, extra: FakeRule[] = [], implementOutputs: JsonObject = { summary: 'done' }): FakeRule[] {
+export function proofRules(
+  plan: JsonObject,
+  files: Record<string, string | null> = IMPLEMENTATION,
+  extra: FakeRule[] = [],
+  implementOutputs: JsonObject = { summary: "done" },
+): FakeRule[] {
   return [
     ...extra,
-    { kind: 'stage', stage: 'plan', reply: reply.done({ 'x-proof': plan }) },
-    { kind: 'stage', stage: 'implement', reply: reply.done(implementOutputs, { files }) as FakeReply },
+    { kind: "stage", stage: "plan", reply: reply.done({ "x-proof": plan }) },
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: reply.done(implementOutputs, { files }) as FakeReply,
+    },
   ];
 }
 
@@ -132,28 +187,62 @@ export interface Harness {
 }
 
 /** An executor over git worktrees of `repo` (every repository of the factory maps to a checkout in `repos`). */
-export function harness(factory: EffectiveFactory, repos: Record<string, string>, rules: FakeRule[], options: Partial<ExecutorOptions> = {}): Harness {
+export function harness(
+  factory: EffectiveFactory,
+  repos: Record<string, string>,
+  rules: FakeRule[],
+  options: Partial<ExecutorOptions> = {},
+): Harness {
   const store = Store.open(factory);
   const agent = new FakeAgent(scriptTable(rules), { sessions: store.sessions });
-  const workspaces = new GitWorktreeWorkspaces({ checkoutFor: (r) => repos[`${r.owner}/${r.name}`] });
-  const executor = new Executor({ factory, store, driver: agent, workspaces, ...options });
-  return { store, executor, agent, factory, repo: Object.values(repos)[0] as string };
+  const workspaces = new GitWorktreeWorkspaces({
+    checkoutFor: (r) => repos[`${r.owner}/${r.name}`],
+  });
+  const executor = new Executor({
+    factory,
+    store,
+    driver: agent,
+    workspaces,
+    ...options,
+  });
+  return {
+    store,
+    executor,
+    agent,
+    factory,
+    repo: Object.values(repos)[0] as string,
+  };
 }
 
 /** Runs a new task to the end, answering the plan gate with `answer` (default approve). */
-export async function runTask(h: Harness, request = 'Make value.txt hold 2.', answers: ScriptedAnswer[] = [{ gate: 'approve-plan', choice: 'approve', by: 'person' }]) {
+export async function runTask(
+  h: Harness,
+  request = "Make value.txt hold 2.",
+  answers: ScriptedAnswer[] = [
+    { gate: "approve-plan", choice: "approve", by: "person" },
+  ],
+) {
   const task = h.executor.createTask(request);
   const { outcome } = await drive(h.executor, task.id, answers);
   return { taskId: task.id, outcome, events: h.store.events(task.id) };
 }
 
-export function ofType<T extends OfsEvent['type']>(events: OfsEvent[], type: T): Array<Extract<OfsEvent, { type: T }>> {
-  return events.filter((e): e is Extract<OfsEvent, { type: T }> => e.type === type);
+export function ofType<T extends OfsEvent["type"]>(
+  events: OfsEvent[],
+  type: T,
+): Array<Extract<OfsEvent, { type: T }>> {
+  return events.filter(
+    (e): e is Extract<OfsEvent, { type: T }> => e.type === type,
+  );
 }
 
 /** The evidence of each criterion, by id (the latest event). */
 export function evidenceById(events: OfsEvent[]) {
-  const out = new Map<string, Extract<OfsEvent, { type: 'proof.evidence.collected' }>['payload']>();
-  for (const e of ofType(events, 'proof.evidence.collected')) out.set(e.payload.criterion, e.payload);
+  const out = new Map<
+    string,
+    Extract<OfsEvent, { type: "proof.evidence.collected" }>["payload"]
+  >();
+  for (const e of ofType(events, "proof.evidence.collected"))
+    out.set(e.payload.criterion, e.payload);
   return out;
 }

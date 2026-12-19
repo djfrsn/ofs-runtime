@@ -2,9 +2,17 @@
  * Types of the proof feature: the `x-proof` record a plan stage returns, and the payloads of the
  * `proof.*` events. Every payload is documented in `docs/events.md` and `docs/proof.md`.
  */
-import type { TextRef } from '../exec/events.js';
+import type { TextRef } from "../exec/events.js";
 
-export const PROOF_TYPES = ['command', 'test', 'screenshot', 'video', 'metric', 'artifact', 'human'] as const;
+export const PROOF_TYPES = [
+  "command",
+  "test",
+  "screenshot",
+  "video",
+  "metric",
+  "artifact",
+  "human",
+] as const;
 export type ProofType = (typeof PROOF_TYPES)[number];
 
 export interface Viewport {
@@ -21,13 +29,13 @@ interface ProofBase {
 }
 
 export interface CommandProof extends ProofBase {
-  type: 'command';
+  type: "command";
   /** Shell command; exit code 0 passes. */
   run: string;
 }
 
 export interface TestProof extends ProofBase {
-  type: 'test';
+  type: "test";
   /** Shell command that runs the named tests. Must fail on the base commit and pass on the head commit. */
   run: string;
   /** The test files (relative paths). Their head version is laid over the base checkout. */
@@ -35,7 +43,7 @@ export interface TestProof extends ProofBase {
 }
 
 export interface ScreenshotProof extends ProofBase {
-  type: 'screenshot';
+  type: "screenshot";
   /** The factory's own browser script; run once per viewport. Its exit code is the assertion. */
   run: string;
   viewports: Viewport[];
@@ -44,7 +52,7 @@ export interface ScreenshotProof extends ProofBase {
 }
 
 export interface VideoProof extends ProofBase {
-  type: 'video';
+  type: "video";
   run: string;
   /** Optional: run once per viewport; without, once with no viewport variables. */
   viewports?: Viewport[];
@@ -53,11 +61,11 @@ export interface VideoProof extends ProofBase {
 }
 
 export interface MetricProof extends ProofBase {
-  type: 'metric';
+  type: "metric";
   /** Prints the metric: the last non-empty line of its output must be a number. */
   run: string;
   /** Which way is better. */
-  direction: 'lower' | 'higher';
+  direction: "lower" | "higher";
   /** Absolute bound on the head value: at most (lower) or at least (higher). */
   bound?: number;
   /** Required improvement against the base commit, in the metric's units (0: not worse; negative: a tolerated regression). */
@@ -65,7 +73,7 @@ export interface MetricProof extends ProofBase {
 }
 
 export interface ArtifactProof extends ProofBase {
-  type: 'artifact';
+  type: "artifact";
   /** File in the head commit (relative path). */
   path: string;
   /** Expected sha256 of the file (lowercase hex). */
@@ -75,12 +83,19 @@ export interface ArtifactProof extends ProofBase {
 }
 
 export interface HumanProof extends ProofBase {
-  type: 'human';
+  type: "human";
   /** What the person checks. */
   instructions?: string;
 }
 
-export type Proof = CommandProof | TestProof | ScreenshotProof | VideoProof | MetricProof | ArtifactProof | HumanProof;
+export type Proof =
+  | CommandProof
+  | TestProof
+  | ScreenshotProof
+  | VideoProof
+  | MetricProof
+  | ArtifactProof
+  | HumanProof;
 
 /** One acceptance criterion of a plan. `proof: null` only when the factory allows unproven criteria. */
 export interface PlanCriterion {
@@ -94,7 +109,7 @@ export interface ProofPlan {
   criteria: PlanCriterion[];
 }
 
-export type CriterionStatus = 'passed' | 'failed' | 'unproven' | 'needs_human';
+export type CriterionStatus = "passed" | "failed" | "unproven" | "needs_human";
 
 /** One command the runtime ran for a criterion. */
 export interface ProofRun {
@@ -124,7 +139,7 @@ export interface EvidenceFile {
 }
 
 export interface MetricResult {
-  direction: 'lower' | 'higher';
+  direction: "lower" | "higher";
   bound?: number;
   minChange?: number;
   head: number | null;
@@ -212,7 +227,7 @@ export interface ProofTamperFlaggedPayload {
   /** A test file named in the criterion's proof. */
   file: string;
   /** The file existed on the base commit and the task modified or deleted it. */
-  change: 'modified' | 'deleted';
+  change: "modified" | "deleted";
   baseCommit: string;
   headCommit: string;
 }

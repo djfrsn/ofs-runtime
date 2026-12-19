@@ -22,7 +22,12 @@
  * Text is measured by character count (there is no font here): the view clips what does not fit
  * with CSS, and every text is also in the list under the graph.
  */
-import type { MapBlueprintView, MapEdgeView, MapScopeView, MapStageView } from './api-types.js';
+import type {
+  MapBlueprintView,
+  MapEdgeView,
+  MapScopeView,
+  MapStageView,
+} from "./api-types.js";
 
 export interface Rect {
   x: number;
@@ -31,7 +36,7 @@ export interface Rect {
   h: number;
 }
 
-export type LayoutNodeKind = 'start' | 'end' | 'leaf' | 'scope';
+export type LayoutNodeKind = "start" | "end" | "leaf" | "scope";
 
 export interface LayoutNode extends Rect {
   /** Unique: a stage name, or `start:<scope>` / `end:<scope>`. */
@@ -123,7 +128,7 @@ function clamp(value: number, low: number, high: number): number {
 
 /** `text` shortened to `max` characters, with an ellipsis when it was cut. */
 export function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
+  const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, Math.max(1, max - 1))}…`;
 }
 
@@ -133,7 +138,9 @@ function round(value: number): number {
 }
 
 function overlaps(a: Rect, b: Rect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  return (
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  );
 }
 
 /**
@@ -142,19 +149,35 @@ function overlaps(a: Rect, b: Rect): boolean {
  * candidate does (decision 191).
  */
 function stageLines(stage: MapStageView): string[] {
-  const lines = [stage.worker, stage.reviewers !== undefined ? 'reviewer chosen per task' : `${stage.adapter} · ${stage.model}`];
+  const lines = [
+    stage.worker,
+    stage.reviewers !== undefined
+      ? "reviewer chosen per task"
+      : `${stage.adapter} · ${stage.model}`,
+  ];
   const marks: string[] = [stage.session];
-  if (stage.conversation === 'fresh') marks.push('fresh session');
-  if (stage.checks.length > 0) marks.push(`${stage.checks.length} check${stage.checks.length === 1 ? '' : 's'}`);
-  if (stage.gates.length > 0) marks.push(`${stage.gates.length} gate${stage.gates.length === 1 ? '' : 's'}`);
+  if (stage.conversation === "fresh") marks.push("fresh session");
+  if (stage.checks.length > 0)
+    marks.push(
+      `${stage.checks.length} check${stage.checks.length === 1 ? "" : "s"}`,
+    );
+  if (stage.gates.length > 0)
+    marks.push(
+      `${stage.gates.length} gate${stage.gates.length === 1 ? "" : "s"}`,
+    );
   if (stage.maxVisits !== 5) marks.push(`max ${stage.maxVisits} visits`);
-  lines.push(marks.join(' · '));
+  lines.push(marks.join(" · "));
   return lines;
 }
 
 function nodeWidth(label: string, lines: readonly string[]): number {
-  const widest = Math.max(label.length * METRICS.charW, ...lines.map((l) => l.length * METRICS.lineCharW));
-  return round(clamp(widest + METRICS.nodePadX, METRICS.nodeMinW, METRICS.nodeMaxW));
+  const widest = Math.max(
+    label.length * METRICS.charW,
+    ...lines.map((l) => l.length * METRICS.lineCharW),
+  );
+  return round(
+    clamp(widest + METRICS.nodePadX, METRICS.nodeMinW, METRICS.nodeMaxW),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -203,29 +226,44 @@ class Builder {
     for (const stage of blueprint.stages) this.stages.set(stage.name, stage);
   }
 
-  layout(scopeName: string, depth: number, parent: string | undefined): SubLayout {
+  layout(
+    scopeName: string,
+    depth: number,
+    parent: string | undefined,
+  ): SubLayout {
     const scope = this.scopes.get(scopeName);
     const nodes: ScopeNode[] = [];
     const index = new Map<string, number>();
-    const add = (node: Omit<ScopeNode, 'x' | 'y' | 'rank'>): number => {
+    const add = (node: Omit<ScopeNode, "x" | "y" | "rank">): number => {
       index.set(node.id, nodes.length);
       nodes.push({ ...node, x: 0, y: 0, rank: 0 });
       return nodes.length - 1;
     };
 
     const startId = `start:${scopeName}`;
-    add({ id: startId, kind: 'start', label: 'start', lines: [], w: METRICS.termW, h: METRICS.termH });
+    add({
+      id: startId,
+      kind: "start",
+      label: "start",
+      lines: [],
+      w: METRICS.termW,
+      h: METRICS.termH,
+    });
     for (const name of scope?.stages ?? []) {
       const stage = this.stages.get(name);
       if (!stage) continue;
       const label = stage.displayName ?? stage.name;
-      if (stage.kind === 'scope') {
+      if (stage.kind === "scope") {
         const inner = this.layout(stage.name, depth + 1, stage.name);
-        const lines = [stage.worker, `${stage.adapter} · ${stage.model}`, `scope · ${stage.session}`];
+        const lines = [
+          stage.worker,
+          `${stage.adapter} · ${stage.model}`,
+          `scope · ${stage.session}`,
+        ];
         const headW = nodeWidth(label, lines);
         add({
           id: stage.name,
-          kind: 'scope',
+          kind: "scope",
           stage: stage.name,
           label,
           lines,
@@ -235,7 +273,15 @@ class Builder {
         });
       } else {
         const lines = stageLines(stage);
-        add({ id: stage.name, kind: 'leaf', stage: stage.name, label, lines, w: nodeWidth(label, lines), h: METRICS.nodeH });
+        add({
+          id: stage.name,
+          kind: "leaf",
+          stage: stage.name,
+          label,
+          lines,
+          w: nodeWidth(label, lines),
+          h: METRICS.nodeH,
+        });
       }
     }
 
@@ -246,15 +292,24 @@ class Builder {
       const from = index.get(fromId);
       if (from === undefined) return;
       let toId = edge.to;
-      if (edge.to === 'end') {
+      if (edge.to === "end") {
         toId = endId;
-        if (!index.has(endId)) add({ id: endId, kind: 'end', label: 'end', lines: [], w: METRICS.termW, h: METRICS.termH });
+        if (!index.has(endId))
+          add({
+            id: endId,
+            kind: "end",
+            label: "end",
+            lines: [],
+            w: METRICS.termW,
+            h: METRICS.termH,
+          });
       }
       const to = index.get(toId);
       // A transition out of the scope is reported by validation; the map simply does not draw it.
       if (to === undefined) return;
       const made: ScopeEdge = { from, to, back: false, seq: this.seq++ };
-      if (edge.when !== undefined && edge.when.trim() !== '') made.when = edge.when;
+      if (edge.when !== undefined && edge.when.trim() !== "")
+        made.when = edge.when;
       edges.push(made);
     };
     for (const edge of scope?.start ?? []) link(startId, edge);
@@ -263,12 +318,19 @@ class Builder {
       if (stage) for (const edge of stage.to) link(stage.name, edge);
     }
 
-    return place(nodes, edges, { scope: scopeName, depth, ...(parent !== undefined ? { parent } : {}) });
+    return place(nodes, edges, {
+      scope: scopeName,
+      depth,
+      ...(parent !== undefined ? { parent } : {}),
+    });
   }
 }
 
 /** Outgoing edge indices of each node, in edge order. */
-function outgoing(nodes: readonly ScopeNode[], edges: readonly ScopeEdge[]): number[][] {
+function outgoing(
+  nodes: readonly ScopeNode[],
+  edges: readonly ScopeEdge[],
+): number[][] {
   const out: number[][] = nodes.map(() => []);
   edges.forEach((edge, i) => out[edge.from]?.push(i));
   return out;
@@ -279,7 +341,10 @@ function outgoing(nodes: readonly ScopeNode[], edges: readonly ScopeEdge[]): num
  * in declaration order. An edge whose target is still on the walk's path (or is its own source)
  * goes back; everything else goes forward.
  */
-function markBackEdges(nodes: readonly ScopeNode[], edges: ScopeEdge[]): number[] {
+function markBackEdges(
+  nodes: readonly ScopeNode[],
+  edges: ScopeEdge[],
+): number[] {
   const out = outgoing(nodes, edges);
   const colour = new Uint8Array(nodes.length);
   const found: number[] = [];
@@ -315,7 +380,10 @@ function markBackEdges(nodes: readonly ScopeNode[], edges: ScopeEdge[]): number[
 }
 
 /** Steps from `start` along the forward edges (longest path), with `end` always last. */
-function rank(nodes: readonly ScopeNode[], edges: readonly ScopeEdge[]): number[] {
+function rank(
+  nodes: readonly ScopeNode[],
+  edges: readonly ScopeEdge[],
+): number[] {
   const ranks = new Array<number>(nodes.length).fill(0);
   const forward = edges.filter((e) => !e.back);
   const indegree = new Array<number>(nodes.length).fill(0);
@@ -325,7 +393,8 @@ function rank(nodes: readonly ScopeNode[], edges: readonly ScopeEdge[]): number[
     out[edge.from]?.push(edge.to);
   }
   const queue: number[] = [];
-  for (let v = 0; v < nodes.length; v += 1) if (indegree[v] === 0) queue.push(v);
+  for (let v = 0; v < nodes.length; v += 1)
+    if (indegree[v] === 0) queue.push(v);
   for (let head = 0; head < queue.length; head += 1) {
     const v = queue[head] as number;
     for (const w of out[v] as number[]) {
@@ -334,7 +403,7 @@ function rank(nodes: readonly ScopeNode[], edges: readonly ScopeEdge[]): number[
       if (indegree[w] === 0) queue.push(w);
     }
   }
-  const end = nodes.findIndex((n) => n.kind === 'end');
+  const end = nodes.findIndex((n) => n.kind === "end");
   if (end >= 0) {
     const others = ranks.filter((_, i) => i !== end);
     ranks[end] = others.length > 0 ? Math.max(...others) + 1 : 1;
@@ -349,7 +418,11 @@ interface Where {
 }
 
 /** Lays one scope's nodes and edges out, with the origin of the result at (0, 0). */
-function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout {
+function place(
+  nodes: ScopeNode[],
+  edges: ScopeEdge[],
+  where: Where,
+): SubLayout {
   if (nodes.length === 0) return { nodes: [], edges: [], width: 0, height: 0 };
   const discovered = markBackEdges(nodes, edges);
   const ranks = rank(nodes, edges);
@@ -359,11 +432,17 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
   const discoveredAt = new Array<number>(nodes.length).fill(nodes.length);
   discovered.forEach((v, i) => (discoveredAt[v] = i));
   const layers: number[][] = Array.from({ length: maxRank + 1 }, () => []);
-  for (let v = 0; v < nodes.length; v += 1) (layers[ranks[v] as number] as number[]).push(v);
-  for (const layer of layers) layer.sort((a, b) => (discoveredAt[a] as number) - (discoveredAt[b] as number) || a - b);
+  for (let v = 0; v < nodes.length; v += 1)
+    (layers[ranks[v] as number] as number[]).push(v);
+  for (const layer of layers)
+    layer.sort(
+      (a, b) =>
+        (discoveredAt[a] as number) - (discoveredAt[b] as number) || a - b,
+    );
 
   const order = new Array<number>(nodes.length).fill(0);
-  const setOrder = () => layers.forEach((layer) => layer.forEach((v, i) => (order[v] = i)));
+  const setOrder = () =>
+    layers.forEach((layer) => layer.forEach((v, i) => (order[v] = i)));
   setOrder();
 
   const forward = edges.filter((e) => !e.back && e.from !== e.to);
@@ -377,13 +456,22 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
   // Four sweeps of neighbour averaging, down then up, with the current position as the tie-break.
   for (let pass = 0; pass < 4; pass += 1) {
     const down = pass % 2 === 0;
-    const ranksInPass = down ? [...layers.keys()].slice(1) : [...layers.keys()].slice(0, -1).reverse();
+    const ranksInPass = down
+      ? [...layers.keys()].slice(1)
+      : [...layers.keys()].slice(0, -1).reverse();
     for (const r of ranksInPass) {
       const layer = layers[r] as number[];
       const keyed = layer.map((v, i) => {
         const neighbours = (down ? predecessors[v] : successors[v]) as number[];
-        const sum = neighbours.reduce((total, u) => total + (order[u] as number), 0);
-        return { v, key: neighbours.length > 0 ? sum / neighbours.length : i, i };
+        const sum = neighbours.reduce(
+          (total, u) => total + (order[u] as number),
+          0,
+        );
+        return {
+          v,
+          key: neighbours.length > 0 ? sum / neighbours.length : i,
+          i,
+        };
       });
       keyed.sort((a, b) => a.key - b.key || a.i - b.i);
       layers[r] = keyed.map((k) => k.v);
@@ -392,7 +480,9 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
   }
 
   // Heights of the layers, and of the band between each pair (one row per condition drawn there).
-  const layerH = layers.map((layer) => Math.max(0, ...layer.map((v) => (nodes[v] as ScopeNode).h)));
+  const layerH = layers.map((layer) =>
+    Math.max(0, ...layer.map((v) => (nodes[v] as ScopeNode).h)),
+  );
   const bandEdges: ScopeEdge[][] = layers.map(() => []);
   const gutterRight: ScopeEdge[] = [];
   const gutterLeft: ScopeEdge[] = [];
@@ -400,18 +490,28 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
     const from = nodes[edge.from] as ScopeNode;
     const to = nodes[edge.to] as ScopeNode;
     if (edge.back || to.rank <= from.rank) gutterLeft.push(edge);
-    else if (to.rank === from.rank + 1) (bandEdges[from.rank] as ScopeEdge[]).push(edge);
+    else if (to.rank === from.rank + 1)
+      (bandEdges[from.rank] as ScopeEdge[]).push(edge);
     else gutterRight.push(edge);
   }
-  const laneY = bandEdges.map((band) => (band.some((e) => e.when !== undefined) ? METRICS.labelH + 5 : 8));
-  const bandH = bandEdges.map((band, r) => METRICS.vGap + Math.max(0, band.length - 1) * (laneY[r] as number));
+  const laneY = bandEdges.map((band) =>
+    band.some((e) => e.when !== undefined) ? METRICS.labelH + 5 : 8,
+  );
+  const bandH = bandEdges.map(
+    (band, r) =>
+      METRICS.vGap + Math.max(0, band.length - 1) * (laneY[r] as number),
+  );
   const layerY: number[] = [];
   let y = 0;
   for (let r = 0; r <= maxRank; r += 1) {
     layerY.push(y);
     y += (layerH[r] as number) + (bandH[r] as number);
   }
-  for (const layer of layers) for (const v of layer) (nodes[v] as ScopeNode).y = layerY[(nodes[v] as ScopeNode).rank] as number;
+  for (const layer of layers)
+    for (const v of layer)
+      (nodes[v] as ScopeNode).y = layerY[
+        (nodes[v] as ScopeNode).rank
+      ] as number;
 
   // Left to right inside each layer: start from the neighbours' average, then pack with a fixed gap.
   const packLayer = (layer: number[], desired: number[]): void => {
@@ -424,10 +524,22 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
       left = centre + half;
     });
     // A uniform shift keeps the gaps and brings the layer back to where its neighbours want it.
-    const drift = layer.length > 0 ? layer.reduce((sum, _v, i) => sum + ((desired[i] as number) - (placed[i] as number)), 0) / layer.length : 0;
-    layer.forEach((v, i) => ((nodes[v] as ScopeNode).x = (placed[i] as number) + drift - (nodes[v] as ScopeNode).w / 2));
+    const drift =
+      layer.length > 0
+        ? layer.reduce(
+            (sum, _v, i) =>
+              sum + ((desired[i] as number) - (placed[i] as number)),
+            0,
+          ) / layer.length
+        : 0;
+    layer.forEach(
+      (v, i) =>
+        ((nodes[v] as ScopeNode).x =
+          (placed[i] as number) + drift - (nodes[v] as ScopeNode).w / 2),
+    );
   };
-  const centre = (v: number): number => (nodes[v] as ScopeNode).x + (nodes[v] as ScopeNode).w / 2;
+  const centre = (v: number): number =>
+    (nodes[v] as ScopeNode).x + (nodes[v] as ScopeNode).w / 2;
   for (const layer of layers) {
     let cursor = 0;
     packLayer(
@@ -441,14 +553,21 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
   }
   for (let pass = 0; pass < 4; pass += 1) {
     const down = pass % 2 === 0;
-    const ranksInPass = down ? [...layers.keys()].slice(1) : [...layers.keys()].slice(0, -1).reverse();
+    const ranksInPass = down
+      ? [...layers.keys()].slice(1)
+      : [...layers.keys()].slice(0, -1).reverse();
     for (const r of ranksInPass) {
       const layer = layers[r] as number[];
       packLayer(
         layer,
         layer.map((v) => {
-          const neighbours = (down ? predecessors[v] : successors[v]) as number[];
-          return neighbours.length > 0 ? neighbours.reduce((sum, u) => sum + centre(u), 0) / neighbours.length : centre(v);
+          const neighbours = (
+            down ? predecessors[v] : successors[v]
+          ) as number[];
+          return neighbours.length > 0
+            ? neighbours.reduce((sum, u) => sum + centre(u), 0) /
+                neighbours.length
+            : centre(v);
         }),
       );
     }
@@ -472,7 +591,7 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
     const toCentre = to.x + to.w / 2;
     let points: LayoutPoint[];
     let labelAt: LayoutPoint;
-    let labelAnchor: 'centre' | 'left' | 'right' = 'centre';
+    let labelAnchor: "centre" | "left" | "right" = "centre";
     const back = edge.back || to.rank <= from.rank;
     if (back) {
       const lane = METRICS.gutter + (laneOf.get(edge) ?? 0) * METRICS.laneStep;
@@ -502,10 +621,14 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
         ];
         labelAt = { x: x - 6, y: (aboveFrom + aboveTo) / 2 };
       }
-      labelAnchor = 'right';
+      labelAnchor = "right";
     } else if (to.rank === from.rank + 1) {
       const band = layerY[to.rank] as number;
-      const lane = (band - (bandH[from.rank] as number)) + METRICS.vGap / 2 + (bandLane.get(edge) ?? 0) * (laneY[from.rank] as number);
+      const lane =
+        band -
+        (bandH[from.rank] as number) +
+        METRICS.vGap / 2 +
+        (bandLane.get(edge) ?? 0) * (laneY[from.rank] as number);
       points = [
         { x: fromCentre, y: from.y + from.h },
         { x: fromCentre, y: lane },
@@ -514,7 +637,8 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
       ];
       labelAt = { x: (fromCentre + toCentre) / 2, y: lane };
     } else {
-      const lane = rightX + METRICS.gutter + (laneOf.get(edge) ?? 0) * METRICS.laneStep;
+      const lane =
+        rightX + METRICS.gutter + (laneOf.get(edge) ?? 0) * METRICS.laneStep;
       const yA = from.y + from.h + 14;
       const yB = to.y - 14;
       points = [
@@ -526,7 +650,7 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
         { x: toCentre, y: to.y },
       ];
       labelAt = { x: lane + 6, y: (yA + yB) / 2 };
-      labelAnchor = 'left';
+      labelAnchor = "left";
     }
     const laid: LayoutEdge = {
       id: `${where.scope}:${from.id}->${to.id}:${edge.seq}`,
@@ -540,8 +664,19 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
     if (edge.when !== undefined) {
       const text = clip(edge.when, METRICS.labelMax);
       const w = round(text.length * METRICS.labelCharW + 2 * METRICS.labelPadX);
-      const x = labelAnchor === 'centre' ? labelAt.x - w / 2 : labelAnchor === 'left' ? labelAt.x : labelAt.x - w;
-      laid.label = { text, x: round(x), y: round(labelAt.y - METRICS.labelH / 2), w, h: METRICS.labelH };
+      const x =
+        labelAnchor === "centre"
+          ? labelAt.x - w / 2
+          : labelAnchor === "left"
+            ? labelAt.x
+            : labelAt.x - w;
+      laid.label = {
+        text,
+        x: round(x),
+        y: round(labelAt.y - METRICS.labelH / 2),
+        w,
+        h: METRICS.labelH,
+      };
     }
     out.push(laid);
   }
@@ -573,14 +708,29 @@ function place(nodes: ScopeNode[], edges: ScopeEdge[], where: Where): SubLayout 
     inner.push(translate(node.inner, dx, dy));
   });
 
-  const all = { nodes: [...laidNodes, ...inner.flatMap((i) => i.nodes)], edges: [...out, ...inner.flatMap((i) => i.edges)] };
+  const all = {
+    nodes: [...laidNodes, ...inner.flatMap((i) => i.nodes)],
+    edges: [...out, ...inner.flatMap((i) => i.edges)],
+  };
   const bounds = extent(all.nodes, all.edges);
-  const moved = translate({ ...all, width: 0, height: 0 }, -bounds.x, -bounds.y);
-  return { nodes: moved.nodes, edges: moved.edges, width: round(bounds.w), height: round(bounds.h) };
+  const moved = translate(
+    { ...all, width: 0, height: 0 },
+    -bounds.x,
+    -bounds.y,
+  );
+  return {
+    nodes: moved.nodes,
+    edges: moved.edges,
+    width: round(bounds.w),
+    height: round(bounds.h),
+  };
 }
 
 /** The smallest rectangle around every box, every line and every label. */
-function extent(nodes: readonly LayoutNode[], edges: readonly LayoutEdge[]): Rect {
+function extent(
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+): Rect {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -610,10 +760,25 @@ function translate(layout: SubLayout, dx: number, dy: number): SubLayout {
   return {
     width: layout.width,
     height: layout.height,
-    nodes: layout.nodes.map((n) => ({ ...n, x: round(n.x + dx), y: round(n.y + dy) })),
+    nodes: layout.nodes.map((n) => ({
+      ...n,
+      x: round(n.x + dx),
+      y: round(n.y + dy),
+    })),
     edges: layout.edges.map((e) => {
-      const moved: LayoutEdge = { ...e, points: e.points.map((p) => ({ x: round(p.x + dx), y: round(p.y + dy) })) };
-      if (e.label) moved.label = { ...e.label, x: round(e.label.x + dx), y: round(e.label.y + dy) };
+      const moved: LayoutEdge = {
+        ...e,
+        points: e.points.map((p) => ({
+          x: round(p.x + dx),
+          y: round(p.y + dy),
+        })),
+      };
+      if (e.label)
+        moved.label = {
+          ...e.label,
+          x: round(e.label.x + dx),
+          y: round(e.label.y + dy),
+        };
       return moved;
     }),
   };
@@ -624,8 +789,15 @@ function translate(layout: SubLayout, dx: number, dy: number): SubLayout {
  * bands are already tall enough for one row per condition, so this only has work to do where a
  * loop or a skipping transition brought a label to the side.
  */
-function separateLabels(nodes: readonly LayoutNode[], edges: readonly LayoutEdge[]): void {
-  const obstacles: Rect[] = nodes.map((n) => (n.kind === 'scope' ? { x: n.x, y: n.y, w: n.w, h: METRICS.scopeHeadH } : { x: n.x, y: n.y, w: n.w, h: n.h }));
+function separateLabels(
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+): void {
+  const obstacles: Rect[] = nodes.map((n) =>
+    n.kind === "scope"
+      ? { x: n.x, y: n.y, w: n.w, h: METRICS.scopeHeadH }
+      : { x: n.x, y: n.y, w: n.w, h: n.h },
+  );
   const placed: Rect[] = [];
   /** Nothing drawn so far reaches below this line, so a label put under it is clear of everything. */
   let clearBelow = obstacles.reduce((low, o) => Math.max(low, o.y + o.h), 0);
@@ -636,7 +808,9 @@ function separateLabels(nodes: readonly LayoutNode[], edges: readonly LayoutEdge
     .sort((a, b) => a.side - b.side || a.i - b.i);
   for (const { e } of ordered) {
     const label = e.label as LayoutLabel;
-    const hits = (): boolean => placed.some((r) => overlaps(label, r)) || obstacles.some((r) => overlaps(label, r));
+    const hits = (): boolean =>
+      placed.some((r) => overlaps(label, r)) ||
+      obstacles.some((r) => overlaps(label, r));
     while (hits()) {
       if (label.y + METRICS.labelH + 4 > clearBelow) {
         label.y = round(clearBelow + 4);
@@ -654,7 +828,7 @@ function separateLabels(nodes: readonly LayoutNode[], edges: readonly LayoutEdge
  * blueprint goes in.
  */
 export function layoutBlueprint(blueprint: MapBlueprintView): GraphLayout {
-  const root = new Builder(blueprint).layout('root', 0, undefined);
+  const root = new Builder(blueprint).layout("root", 0, undefined);
   separateLabels(root.nodes, root.edges);
   const bounds = extent(root.nodes, root.edges);
   const moved = translate(root, METRICS.pad - bounds.x, METRICS.pad - bounds.y);
@@ -669,7 +843,9 @@ export function layoutBlueprint(blueprint: MapBlueprintView): GraphLayout {
 }
 
 /** The stages and their transitions in reading order: the text alternative to the drawing. */
-export function readingOrder(blueprint: MapBlueprintView): Array<{ stage: MapStageView; scope: MapScopeView }> {
+export function readingOrder(
+  blueprint: MapBlueprintView,
+): Array<{ stage: MapStageView; scope: MapScopeView }> {
   const scopes = new Map(blueprint.scopes.map((s) => [s.name, s]));
   const stages = new Map(blueprint.stages.map((s) => [s.name, s]));
   const out: Array<{ stage: MapStageView; scope: MapScopeView }> = [];
@@ -680,9 +856,9 @@ export function readingOrder(blueprint: MapBlueprintView): Array<{ stage: MapSta
       const stage = stages.get(name);
       if (!stage) continue;
       out.push({ stage, scope });
-      if (stage.kind === 'scope') walk(stage.name);
+      if (stage.kind === "scope") walk(stage.name);
     }
   };
-  walk('root');
+  walk("root");
   return out;
 }

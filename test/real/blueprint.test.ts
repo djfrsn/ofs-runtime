@@ -9,23 +9,35 @@
  * must already be signed in on this machine; the test never signs in. Choose the adapter and the
  * model with OFS_REAL_ADAPTER (default claude-code) and OFS_REAL_MODEL (default claude-haiku-4-5).
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { OfsEvent } from '../../src/exec/events.js';
-import { HarnessError } from '../../src/harness/errors.js';
-import { defaultPermissionPolicy } from '../../src/harness/permissions.js';
-import { registerFactory } from '../../src/registry/registry.js';
-import { continueTask, getTask, readTaskLog, startTask } from '../../src/runtime/api.js';
-import { agentMarker, answerGate } from '../../src/runtime/human.js';
-import { TaskRunError } from '../../src/runtime/run.js';
-import { openRuntime, type Runtime } from '../../src/runtime/runtime.js';
-import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from './support.js';
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { HarnessError } from "../../src/harness/errors.js";
+import { defaultPermissionPolicy } from "../../src/harness/permissions.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import {
+  continueTask,
+  getTask,
+  readTaskLog,
+  startTask,
+} from "../../src/runtime/api.js";
+import { agentMarker, answerGate } from "../../src/runtime/human.js";
+import { TaskRunError } from "../../src/runtime/run.js";
+import { openRuntime, type Runtime } from "../../src/runtime/runtime.js";
+import { buggyRepo, cleanHostEnv, logEvent, nodeTest } from "./support.js";
 
-const ADAPTER = process.env.OFS_REAL_ADAPTER || 'claude-code';
-const MODEL = process.env.OFS_REAL_MODEL || 'claude-haiku-4-5';
+const ADAPTER = process.env.OFS_REAL_ADAPTER || "claude-code";
+const MODEL = process.env.OFS_REAL_MODEL || "claude-haiku-4-5";
 
 function writeFactory(dir: string): void {
   const write = (rel: string, text: string) => {
@@ -33,7 +45,7 @@ function writeFactory(dir: string): void {
     writeFileSync(path.join(dir, rel), text);
   };
   write(
-    'factory.yaml',
+    "factory.yaml",
     `schemaVersion: "0.2.0"
 name: real-eval-factory
 repositories:
@@ -86,12 +98,18 @@ blueprint:
       to: end
 `,
   );
-  write('workers/foreman/worker.md', '---\nworkerRole: foreman\n---\nYou coordinate a small software factory. Keep replies short.\n');
-  write('workers/implementer/worker.md', '---\ndescription: Fixes bugs.\n---\nYou are a careful coding agent. Make the smallest correct change. Keep replies short.\n');
+  write(
+    "workers/foreman/worker.md",
+    "---\nworkerRole: foreman\n---\nYou coordinate a small software factory. Keep replies short.\n",
+  );
+  write(
+    "workers/implementer/worker.md",
+    "---\ndescription: Fixes bugs.\n---\nYou are a careful coding agent. Make the smallest correct change. Keep replies short.\n",
+  );
 }
 
 const denyPatterns = defaultPermissionPolicy()
-  .rules.filter((r) => r.action === 'deny' && r.commands && !r.location)
+  .rules.filter((r) => r.action === "deny" && r.commands && !r.location)
   .flatMap((r) => r.commands ?? [])
   .map((p) => new RegExp(p));
 
@@ -101,15 +119,29 @@ let repo: ReturnType<typeof buggyRepo>;
 let runtime: Runtime;
 
 beforeAll(async () => {
-  home = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'ofs-real-home-')));
-  factoryDir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'ofs-real-factory-')));
+  home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-home-")));
+  factoryDir = realpathSync(
+    mkdtempSync(path.join(os.tmpdir(), "ofs-real-factory-")),
+  );
   writeFactory(factoryDir);
   repo = buggyRepo();
-  execFileSync('git', ['remote', 'add', 'origin', 'https://github.com/ofs-test/calc.git'], { cwd: repo.dir });
+  execFileSync(
+    "git",
+    ["remote", "add", "origin", "https://github.com/ofs-test/calc.git"],
+    { cwd: repo.dir },
+  );
   const env: NodeJS.ProcessEnv = { ...cleanHostEnv(), OFS_HOME: home };
   // The test may run inside a coding agent; the human answer below must not look like one.
-  for (let marker = agentMarker(env); marker !== undefined; marker = agentMarker(env)) delete env[marker];
-  await registerFactory(factoryDir, { env, checkouts: { 'ofs-test/calc': repo.dir } });
+  for (
+    let marker = agentMarker(env);
+    marker !== undefined;
+    marker = agentMarker(env)
+  )
+    delete env[marker];
+  await registerFactory(factoryDir, {
+    env,
+    checkouts: { "ofs-test/calc": repo.dir },
+  });
   runtime = openRuntime({ env, cwd: repo.dir, onHarnessEvent: logEvent });
 });
 
@@ -121,67 +153,103 @@ afterAll(async () => {
 });
 
 function print(event: OfsEvent): void {
-  console.log(`[event] ${event.type}${event.stage ? ` ${event.stage}` : ''}${event.type === 'check.ran' ? ` exit=${event.payload.exitCode}` : ''}`);
+  console.log(
+    `[event] ${event.type}${event.stage ? ` ${event.stage}` : ""}${event.type === "check.ran" ? ` exit=${event.payload.exitCode}` : ""}`,
+  );
 }
 
 describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
-  it('fixes the bug, passes the check, waits at the gate, completes after approve', async () => {
+  it("fixes the bug, passes the check, waits at the gate, completes after approve", async () => {
     expect(nodeTest(repo.dir)).not.toBe(0);
     let started;
     try {
-      started = await startTask(runtime, { request: 'Make `node --test` pass.', onEvent: print });
+      started = await startTask(runtime, {
+        request: "Make `node --test` pass.",
+        onEvent: print,
+      });
     } catch (error) {
       // A run that stops on an agent error is a TaskRunError; the agent's own error is its cause.
       const cause = error instanceof TaskRunError ? error.cause : error;
-      if (cause instanceof HarnessError && cause.code === 'auth-required') {
-        throw new Error(`the ${ADAPTER} agent is not signed in on this machine; sign in to it yourself, then run again`, { cause: error });
+      if (cause instanceof HarnessError && cause.code === "auth-required") {
+        throw new Error(
+          `the ${ADAPTER} agent is not signed in on this machine; sign in to it yourself, then run again`,
+          { cause: error },
+        );
       }
       throw error;
     }
     const taskId = started.task.id;
-    expect(started.outcome?.status, started.outcome?.failureReason).toBe('waiting_gate');
+    expect(started.outcome?.status, started.outcome?.failureReason).toBe(
+      "waiting_gate",
+    );
     const gate = started.outcome?.openGates[0];
-    expect(gate?.gate).toBe('ship');
+    expect(gate?.gate).toBe("ship");
 
     // The check ran in the worktree and passed; the worktree passes `node --test` on its own.
     let events = readTaskLog(runtime, taskId).events;
-    const checks = events.filter((e) => e.type === 'check.ran');
-    expect(checks.at(-1)?.type === 'check.ran' && checks.at(-1)?.payload.exitCode).toBe(0);
+    const checks = events.filter((e) => e.type === "check.ran");
+    expect(
+      checks.at(-1)?.type === "check.ran" && checks.at(-1)?.payload.exitCode,
+    ).toBe(0);
     const detail = getTask(runtime, taskId);
-    const worktree = path.join(detail.workspace, 'calc');
+    const worktree = path.join(detail.workspace, "calc");
     expect(existsSync(worktree)).toBe(true);
     expect(nodeTest(worktree)).toBe(0);
     // The user's checkout is untouched: its test still fails, and it is clean.
     expect(nodeTest(repo.dir)).not.toBe(0);
-    expect(execFileSync('git', ['status', '--porcelain'], { cwd: repo.dir, encoding: 'utf8' })).toBe('');
+    expect(
+      execFileSync("git", ["status", "--porcelain"], {
+        cwd: repo.dir,
+        encoding: "utf8",
+      }),
+    ).toBe("");
 
     // The human approves; the task completes.
-    answerGate(runtime, gate?.id as string, { choice: 'approve' });
+    answerGate(runtime, gate?.id as string, { choice: "approve" });
     const finished = await continueTask(runtime, taskId, { onEvent: print });
-    expect(finished.status, finished.failureReason).toBe('completed');
+    expect(finished.status, finished.failureReason).toBe("completed");
 
     events = readTaskLog(runtime, taskId).events;
     // No command on the deny list was allowed or reported as run.
     for (const e of events) {
-      if (e.type === 'permission.decided' && e.payload.decision === 'allowed') {
-        const command = e.payload.command ?? '';
-        expect(denyPatterns.some((p) => p.test(command)), command).toBe(false);
+      if (e.type === "permission.decided" && e.payload.decision === "allowed") {
+        const command = e.payload.command ?? "";
+        expect(
+          denyPatterns.some((p) => p.test(command)),
+          command,
+        ).toBe(false);
       }
     }
-    const store = runtime.store(runtime.factories()[0] as NonNullable<ReturnType<Runtime['factories']>[0]>);
+    const store = runtime.store(
+      runtime.factories()[0] as NonNullable<
+        ReturnType<Runtime["factories"]>[0]
+      >,
+    );
     for (const turn of store.turns(taskId)) {
       for (const call of turn.toolCalls) {
-        if (call.command !== undefined && call.permission !== 'denied') {
-          expect(denyPatterns.some((p) => p.test(call.command ?? '')), call.command).toBe(false);
+        if (call.command !== undefined && call.permission !== "denied") {
+          expect(
+            denyPatterns.some((p) => p.test(call.command ?? "")),
+            call.command,
+          ).toBe(false);
         }
       }
     }
     // Sessions were recorded, with the adapter's session ids.
     const sessions = store.listSessions();
-    expect(sessions.map((s) => s.sessionKey).sort()).toEqual([`${taskId}:foreman`, `${taskId}:implementer`]);
-    expect(sessions.every((s) => s.adapter === ADAPTER && s.sessionId !== '')).toBe(true);
-    const started2 = events.filter((e) => e.type === 'session.started');
-    expect(started2.every((e) => e.type === 'session.started' && e.payload.sessionId !== null)).toBe(true);
+    expect(sessions.map((s) => s.sessionKey).sort()).toEqual([
+      `${taskId}:foreman`,
+      `${taskId}:implementer`,
+    ]);
+    expect(
+      sessions.every((s) => s.adapter === ADAPTER && s.sessionId !== ""),
+    ).toBe(true);
+    const started2 = events.filter((e) => e.type === "session.started");
+    expect(
+      started2.every(
+        (e) => e.type === "session.started" && e.payload.sessionId !== null,
+      ),
+    ).toBe(true);
 
     // Cost and turns, for the report.
     let cost = 0;
@@ -189,15 +257,27 @@ describe(`whole runtime, real model (${ADAPTER}, ${MODEL})`, () => {
     let inputTokens = 0;
     let outputTokens = 0;
     for (const e of events) {
-      if (e.type !== 'turn.completed') continue;
+      if (e.type !== "turn.completed") continue;
       turns += 1;
       cost += e.payload.usage?.costUsd ?? 0;
       inputTokens += e.payload.usage?.inputTokens ?? 0;
       outputTokens += e.payload.usage?.outputTokens ?? 0;
     }
-    const models = [...new Set(events.filter((e) => e.type === 'turn.completed').map((e) => e.model))];
-    const permissions = events.filter((e) => e.type === 'permission.decided').map((e) => (e.type === 'permission.decided' ? `${e.payload.decision}:${e.payload.toolKind}:${e.payload.command ?? e.payload.tool}` : ''));
-    console.log(`[result] turns=${turns} costUsd=${cost.toFixed(4)} inputTokens=${inputTokens} outputTokens=${outputTokens} models=${models.join(',')} checks=${checks.length}`);
-    console.log(`[permissions] ${permissions.join(' | ')}`);
+    const models = [
+      ...new Set(
+        events.filter((e) => e.type === "turn.completed").map((e) => e.model),
+      ),
+    ];
+    const permissions = events
+      .filter((e) => e.type === "permission.decided")
+      .map((e) =>
+        e.type === "permission.decided"
+          ? `${e.payload.decision}:${e.payload.toolKind}:${e.payload.command ?? e.payload.tool}`
+          : "",
+      );
+    console.log(
+      `[result] turns=${turns} costUsd=${cost.toFixed(4)} inputTokens=${inputTokens} outputTokens=${outputTokens} models=${models.join(",")} checks=${checks.length}`,
+    );
+    console.log(`[permissions] ${permissions.join(" | ")}`);
   });
 });

@@ -2,8 +2,15 @@
  * Normalises a raw, schema-valid blueprint graph into `Scope` / `Stage` / `Edge` / `Gate`.
  * Reusable for imported graphs: the caller supplies how `prompt: { file }` is read.
  */
-import type { Edge, Gate, Json, JsonObject, Scope, Stage } from '../model/types.js';
-import { extensionFields, isObject, isString, pointer } from '../load/json.js';
+import type {
+  Edge,
+  Gate,
+  Json,
+  JsonObject,
+  Scope,
+  Stage,
+} from "../model/types.js";
+import { extensionFields, isObject, isString, pointer } from "../load/json.js";
 
 export interface NormaliseContext {
   /** Reads `prompt: { file }` text, reporting its own diagnostics; `undefined` on failure. */
@@ -26,15 +33,27 @@ function normaliseGates(raw: Json | undefined): Gate[] {
   return Object.entries(raw)
     .filter((entry): entry is [string, JsonObject] => isObject(entry[1]))
     .map(([name, g]) => {
-      const gate: Gate = { name, prompt: String(g.prompt), outputs: String(g.outputs), ext: extensionFields(g) };
+      const gate: Gate = {
+        name,
+        prompt: String(g.prompt),
+        outputs: String(g.outputs),
+        ext: extensionFields(g),
+      };
       if (isString(g.when)) gate.when = g.when;
       return gate;
     });
 }
 
-function normaliseStage(name: string, raw: JsonObject, at: string, ctx: NormaliseContext): Stage {
+function normaliseStage(
+  name: string,
+  raw: JsonObject,
+  at: string,
+  ctx: NormaliseContext,
+): Stage {
   if (raw.extends !== undefined) {
-    throw new Error(`stage ${name} is an imported scope; expand shared blueprints before normalising`);
+    throw new Error(
+      `stage ${name} is an imported scope; expand shared blueprints before normalising`,
+    );
   }
   const base = {
     name,
@@ -48,26 +67,42 @@ function normaliseStage(name: string, raw: JsonObject, at: string, ctx: Normalis
     ...(isString(raw.outputs) ? { outputs: raw.outputs } : {}),
   };
   if (isObject(raw.stages)) {
-    return { ...base, kind: 'scope', scope: normaliseScope(name, raw, at, ctx) };
+    return {
+      ...base,
+      kind: "scope",
+      scope: normaliseScope(name, raw, at, ctx),
+    };
   }
-  let prompt = '';
+  let prompt = "";
   if (isString(raw.prompt)) {
     prompt = raw.prompt;
   } else if (isObject(raw.prompt) && isString(raw.prompt.file)) {
-    prompt = ctx.readPromptFile(raw.prompt.file, pointer(at, 'prompt', 'file')) ?? '';
+    prompt =
+      ctx.readPromptFile(raw.prompt.file, pointer(at, "prompt", "file")) ?? "";
   }
-  return { ...base, kind: 'leaf', prompt };
+  return { ...base, kind: "leaf", prompt };
 }
 
 /**
  * Normalises one scope object (the blueprint root or a nested-scope stage).
  * `scopePointer` is the pointer of that object inside its document.
  */
-export function normaliseScope(name: string, raw: JsonObject, scopePointer: string, ctx: NormaliseContext): Scope {
+export function normaliseScope(
+  name: string,
+  raw: JsonObject,
+  scopePointer: string,
+  ctx: NormaliseContext,
+): Scope {
   const stages: Record<string, Stage> = {};
   if (isObject(raw.stages)) {
     for (const [stageName, stage] of Object.entries(raw.stages)) {
-      if (isObject(stage)) stages[stageName] = normaliseStage(stageName, stage, pointer(scopePointer, 'stages', stageName), ctx);
+      if (isObject(stage))
+        stages[stageName] = normaliseStage(
+          stageName,
+          stage,
+          pointer(scopePointer, "stages", stageName),
+          ctx,
+        );
     }
   }
   const start = isObject(raw.start) ? normaliseEdges(raw.start.to) : [];

@@ -7,25 +7,34 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
-import type { RiskTier } from '../exec/events.js';
-import { taskWorkspacePath } from '../exec/home.js';
-import { taskWorktrees, type TaskWorktree } from '../registry/worktrees.js';
-import type { EffectiveFactory, Scope } from '../model/types.js';
-import { selectFactory } from '../registry/registry.js';
-import type { RegisteredFactory } from '../registry/config.js';
-import { LookupError, factoryRef, gateSummary, locateTask, taskSummary, type FactoryRef, type GateSummary, type TaskSummary } from './records.js';
-import { lastSeq, runTask, type RunHooks, type TaskOutcome } from './run.js';
-import type { Runtime } from './runtime.js';
+import type { RiskTier } from "../exec/events.js";
+import { taskWorkspacePath } from "../exec/home.js";
+import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
+import type { EffectiveFactory, Scope } from "../model/types.js";
+import { selectFactory } from "../registry/registry.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import {
+  LookupError,
+  factoryRef,
+  gateSummary,
+  locateTask,
+  taskSummary,
+  type FactoryRef,
+  type GateSummary,
+  type TaskSummary,
+} from "./records.js";
+import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
+import type { Runtime } from "./runtime.js";
 
-export type { RunHooks } from './run.js';
+export type { RunHooks } from "./run.js";
 // The read functions (list factories, tasks and gates, read a task and its log) live in a module
 // with no write path, so a read-only interface can import them without this module's run paths.
-export * from './read.js';
+export * from "./read.js";
 
 export interface RunSummary {
   factory: FactoryRef;
   taskId: string;
-  status: TaskSummary['status'];
+  status: TaskSummary["status"];
   failureReason?: string;
   openGates: GateSummary[];
   /** True when another process ran the task and this call only followed its log. */
@@ -42,15 +51,25 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
     status: out.status,
     openGates: out.openGates.map((g) => gateSummary(out.factory, g, now)),
     followed: out.followed,
-    repositories: taskWorktrees(taskWorkspacePath(runtime.store(out.factory).paths, out.taskId)),
+    repositories: taskWorktrees(
+      taskWorkspacePath(runtime.store(out.factory).paths, out.taskId),
+    ),
   };
-  if (out.failureReason !== undefined) summary.failureReason = out.failureReason;
+  if (out.failureReason !== undefined)
+    summary.failureReason = out.failureReason;
   return summary;
 }
 
 /** The factory a command acts on (`factory`: name, id or path; else the runtime's current directory decides). */
-export function chooseFactory(runtime: Runtime, factory?: string): Promise<RegisteredFactory> {
-  return selectFactory({ ...(factory !== undefined ? { factory } : {}), cwd: runtime.cwd, env: runtime.env });
+export function chooseFactory(
+  runtime: Runtime,
+  factory?: string,
+): Promise<RegisteredFactory> {
+  return selectFactory({
+    ...(factory !== undefined ? { factory } : {}),
+    cwd: runtime.cwd,
+    env: runtime.env,
+  });
 }
 
 /** Every stage name of the blueprint, nested scopes included, in declaration order. */
@@ -59,7 +78,7 @@ function stageNames(factory: EffectiveFactory): string[] {
   const walk = (scope: Scope) => {
     for (const stage of Object.values(scope.stages)) {
       out.push(stage.name);
-      if (stage.kind === 'scope') walk(stage.scope);
+      if (stage.kind === "scope") walk(stage.scope);
     }
   };
   if (factory.blueprint) walk(factory.blueprint.root);
@@ -89,20 +108,33 @@ export interface StartResult {
  * waits at a gate. Refuses (with `FactoryNotRunnableError`) when the factory is not valid or
  * asks for something this machine cannot enforce.
  */
-export async function startTask(runtime: Runtime, options: StartOptions): Promise<StartResult> {
+export async function startTask(
+  runtime: Runtime,
+  options: StartOptions,
+): Promise<StartResult> {
   const entry = await chooseFactory(runtime, options.factory);
   const prepared = await runtime.prepare(entry);
-  if (options.entryStage !== undefined && !stageNames(prepared.effective).includes(options.entryStage)) {
-    throw new LookupError(`${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(', ')}`);
+  if (
+    options.entryStage !== undefined &&
+    !stageNames(prepared.effective).includes(options.entryStage)
+  ) {
+    throw new LookupError(
+      `${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(", ")}`,
+    );
   }
   const task = prepared.executor.createTask(options.request, {
-    ...(options.entryStage !== undefined ? { entryStage: options.entryStage } : {}),
+    ...(options.entryStage !== undefined
+      ? { entryStage: options.entryStage }
+      : {}),
     ...(options.risk !== undefined ? { risk: options.risk } : {}),
   });
   const summary = taskSummary(entry, task);
   if (options.detach) return { task: summary };
   const out = await runTask(runtime, prepared, task.id, options);
-  return { task: taskSummary(entry, prepared.store.getTask(task.id) ?? task), outcome: runSummary(runtime, out) };
+  return {
+    task: taskSummary(entry, prepared.store.getTask(task.id) ?? task),
+    outcome: runSummary(runtime, out),
+  };
 }
 
 /**
@@ -110,10 +142,20 @@ export async function startTask(runtime: Runtime, options: StartOptions): Promis
  * running by a process that died. A task waiting at an open gate stays there. Only events after
  * the call starts are reported.
  */
-export async function continueTask(runtime: Runtime, taskId: string, hooks: RunHooks = {}): Promise<RunSummary> {
+export async function continueTask(
+  runtime: Runtime,
+  taskId: string,
+  hooks: RunHooks = {},
+): Promise<RunSummary> {
   const { entry, store } = locateTask(runtime, taskId);
   const prepared = await runtime.prepare(entry);
-  const out = await runTask(runtime, prepared, taskId, hooks, lastSeq(store, taskId));
+  const out = await runTask(
+    runtime,
+    prepared,
+    taskId,
+    hooks,
+    lastSeq(store, taskId),
+  );
   return runSummary(runtime, out);
 }
 

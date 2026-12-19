@@ -1,7 +1,7 @@
-import { mkdirSync } from 'node:fs';
-import type { RepoRef } from '../model/types.js';
-import { runCommand } from './commands.js';
-import { taskWorkspacePath, type FactoryPaths } from './home.js';
+import { mkdirSync } from "node:fs";
+import type { RepoRef } from "../model/types.js";
+import { runCommand } from "./commands.js";
+import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 
 /** What a provider gets to prepare a task's working directory. */
 export interface WorkspaceRequest {
@@ -61,7 +61,10 @@ export class DirectoryWorkspaces implements WorkspaceProvider {
 
 /** `git rev-parse HEAD` in `cwd`, or null when there is no commit (or no git). */
 export async function headCommit(cwd: string): Promise<string | null> {
-  const result = await runCommand('git rev-parse HEAD', { cwd, timeoutMs: 15_000 });
+  const result = await runCommand("git rev-parse HEAD", {
+    cwd,
+    timeoutMs: 15_000,
+  });
   const sha = result.output.trim();
   return result.exitCode === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
 }

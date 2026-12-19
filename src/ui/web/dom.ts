@@ -23,13 +23,15 @@ export interface Attrs {
   [key: `data-${string}`]: string | undefined;
 }
 
-const ALLOWED = /^(class|id|href|role|title|tabindex|type|for|hidden|aria-[a-z]+|data-[a-z-]+)$/;
+const ALLOWED =
+  /^(class|id|href|role|title|tabindex|type|for|hidden|aria-[a-z]+|data-[a-z-]+)$/;
 
 export function append(parent: Node, ...children: Child[]): void {
   for (const child of children) {
     if (child === null || child === undefined || child === false) continue;
     if (Array.isArray(child)) append(parent, ...child);
-    else if (typeof child === 'string' || typeof child === 'number') parent.appendChild(document.createTextNode(String(child)));
+    else if (typeof child === "string" || typeof child === "number")
+      parent.appendChild(document.createTextNode(String(child)));
     else parent.appendChild(child);
   }
 }
@@ -38,13 +40,18 @@ export function setAttrs(el: Element, attrs: Attrs): void {
   for (const [key, value] of Object.entries(attrs)) {
     if (value === undefined || value === false) continue;
     if (!ALLOWED.test(key)) throw new Error(`attribute ${key} is not allowed`);
-    if (key === 'href' && (typeof value !== 'string' || !value.startsWith('#'))) throw new Error('only in-page links are allowed');
-    el.setAttribute(key, value === true ? '' : String(value));
+    if (key === "href" && (typeof value !== "string" || !value.startsWith("#")))
+      throw new Error("only in-page links are allowed");
+    el.setAttribute(key, value === true ? "" : String(value));
   }
 }
 
 /** `h('div', { class: 'x' }, 'text', child)`: an element with attributes and children. */
-export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attrs: Attrs = {},
+  ...children: Child[]
+): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   setAttrs(el, attrs);
   append(el, ...children);
@@ -64,25 +71,30 @@ export function replace(el: Element, ...children: Child[]): void {
  * same-origin path is accepted, so no URL from the log can become a frame.
  */
 export function sandboxedFrame(path: string, title: string): HTMLIFrameElement {
-  if (!path.startsWith('/') || path.startsWith('//')) throw new Error('a frame takes a path of this server only');
-  const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', '');
-  frame.setAttribute('title', title);
-  frame.setAttribute('loading', 'lazy');
-  frame.setAttribute('referrerpolicy', 'no-referrer');
-  frame.setAttribute('class', 'sheet-frame');
-  frame.setAttribute('src', path);
+  if (!path.startsWith("/") || path.startsWith("//"))
+    throw new Error("a frame takes a path of this server only");
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "");
+  frame.setAttribute("title", title);
+  frame.setAttribute("loading", "lazy");
+  frame.setAttribute("referrerpolicy", "no-referrer");
+  frame.setAttribute("class", "sheet-frame");
+  frame.setAttribute("src", path);
   return frame;
 }
 
 /** A visually hidden text for screen readers. */
 export function srOnly(text: string): HTMLSpanElement {
-  return h('span', { class: 'sr-only' }, text);
+  return h("span", { class: "sr-only" }, text);
 }
 
 /** Runs `fn` on idle time (or the next frame), for incremental rendering. */
 export function later(fn: () => void): void {
-  const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const ric = (
+    window as Window & {
+      requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number;
+    }
+  ).requestIdleCallback;
   if (ric) ric(fn, { timeout: 100 });
   else requestAnimationFrame(() => fn());
 }
@@ -96,6 +108,9 @@ export function keepFocus(update: () => void): void {
   const key = active?.dataset.key;
   update();
   if (key === undefined) return;
-  const again = document.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`);
-  if (again && again !== document.activeElement) again.focus({ preventScroll: true });
+  const again = document.querySelector<HTMLElement>(
+    `[data-key="${CSS.escape(key)}"]`,
+  );
+  if (again && again !== document.activeElement)
+    again.focus({ preventScroll: true });
 }

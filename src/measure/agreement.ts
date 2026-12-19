@@ -1,10 +1,20 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-import { parse as parseYaml } from 'yaml';
-import type { FactoryPaths } from '../exec/home.js';
-import type { Store } from '../exec/store.js';
-import { agreementFile } from './paths.js';
-import { MeasureError, type EffectiveScorer, type ValidationThresholds } from './scorers.js';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
+import { parse as parseYaml } from "yaml";
+import type { FactoryPaths } from "../exec/home.js";
+import type { Store } from "../exec/store.js";
+import { agreementFile } from "./paths.js";
+import {
+  MeasureError,
+  type EffectiveScorer,
+  type ValidationThresholds,
+} from "./scorers.js";
 
 /**
  * Validation of a scorer: an LLM judge counts as a measurement only after it agrees with human
@@ -46,23 +56,31 @@ export type ValidationStatus =
 export function readHumanLabels(file: string): Record<string, string> {
   let data: unknown;
   try {
-    data = parseYaml(readFileSync(file, 'utf8'));
+    data = parseYaml(readFileSync(file, "utf8"));
   } catch (error) {
-    throw new MeasureError(`cannot read the labels file: ${(error as Error).message}`);
+    throw new MeasureError(
+      `cannot read the labels file: ${(error as Error).message}`,
+    );
   }
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new MeasureError('the labels file must be a mapping of task ids to labels');
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new MeasureError(
+      "the labels file must be a mapping of task ids to labels",
+    );
   }
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(data)) {
-    if (typeof value !== 'string' || value.trim() === '') throw new MeasureError(`label of ${key} must be a non-empty string`);
+    if (typeof value !== "string" || value.trim() === "")
+      throw new MeasureError(`label of ${key} must be a non-empty string`);
     out[key] = value.trim();
   }
   return out;
 }
 
 /** Cohen's kappa of two label sequences over `categories`. Null when undefined. */
-export function cohensKappa(pairs: ReadonlyArray<{ human: string; judge: string }>, categories: readonly string[]): number | null {
+export function cohensKappa(
+  pairs: ReadonlyArray<{ human: string; judge: string }>,
+  categories: readonly string[],
+): number | null {
   const n = pairs.length;
   if (n === 0) return null;
   const observed = pairs.filter((p) => p.human === p.judge).length / n;
@@ -80,12 +98,20 @@ export function cohensKappa(pairs: ReadonlyArray<{ human: string; judge: string 
  * The judge's latest label per `<task>/<target>` for this scorer, counting only scores made under
  * the scorer's current rubric.
  */
-export function judgeLabels(store: Store, scorer: EffectiveScorer): Map<string, Map<string, string>> {
+export function judgeLabels(
+  store: Store,
+  scorer: EffectiveScorer,
+): Map<string, Map<string, string>> {
   const byTask = new Map<string, Map<string, string>>();
   for (const e of store.allEvents()) {
-    if (e.type !== 'score.recorded' || e.payload.slug !== scorer.slug || e.payload.rubricDigest !== scorer.rubricDigest) continue;
+    if (
+      e.type !== "score.recorded" ||
+      e.payload.slug !== scorer.slug ||
+      e.payload.rubricDigest !== scorer.rubricDigest
+    )
+      continue;
     const targets = byTask.get(e.taskId) ?? new Map<string, string>();
-    targets.set(e.payload.target.name ?? 'task', e.payload.label);
+    targets.set(e.payload.target.name ?? "task", e.payload.label);
     byTask.set(e.taskId, targets);
   }
   return byTask;
@@ -99,17 +125,19 @@ export function computeAgreement(input: {
 }): AgreementRecord {
   const { scorer, human } = input;
   const values = scorer.labels.map((l) => l.value);
-  const unknown = Object.entries(human).filter(([, label]) => !values.includes(label));
+  const unknown = Object.entries(human).filter(
+    ([, label]) => !values.includes(label),
+  );
   if (unknown.length > 0) {
     throw new MeasureError(
-      `labels not defined by scorer ${scorer.name}: ${unknown.map(([k, l]) => `${k}: ${l}`).join(', ')} (labels: ${values.join(', ')})`,
+      `labels not defined by scorer ${scorer.name}: ${unknown.map(([k, l]) => `${k}: ${l}`).join(", ")} (labels: ${values.join(", ")})`,
     );
   }
   const judged = judgeLabels(input.store, scorer);
   const pairs: AgreementPair[] = [];
   const unmatched: string[] = [];
   for (const key of Object.keys(human).sort()) {
-    const slash = key.indexOf('/');
+    const slash = key.indexOf("/");
     const task = slash >= 0 ? key.slice(0, slash) : key;
     const targets = judged.get(task);
     let judge: string | undefined;
@@ -117,7 +145,7 @@ export function computeAgreement(input: {
       judge = targets?.get(key.slice(slash + 1));
     } else if (targets && targets.size > 1) {
       throw new MeasureError(
-        `task ${task} has ${targets.size} scores of ${scorer.name} (${[...targets.keys()].join(', ')}); label them as ${task}/<target>`,
+        `task ${task} has ${targets.size} scores of ${scorer.name} (${[...targets.keys()].join(", ")}); label them as ${task}/<target>`,
       );
     } else if (targets) {
       judge = [...targets.values()][0];
@@ -126,7 +154,8 @@ export function computeAgreement(input: {
     else pairs.push({ key, human: human[key] as string, judge });
   }
   const n = pairs.length;
-  const agreement = n === 0 ? null : pairs.filter((p) => p.human === p.judge).length / n;
+  const agreement =
+    n === 0 ? null : pairs.filter((p) => p.human === p.judge).length / n;
   const thresholds = scorer.validation;
   return {
     schemaVersion: 1,
@@ -144,11 +173,18 @@ export function computeAgreement(input: {
   };
 }
 
-function meetsThresholds(n: number, agreement: number | null, t: ValidationThresholds): boolean {
+function meetsThresholds(
+  n: number,
+  agreement: number | null,
+  t: ValidationThresholds,
+): boolean {
   return agreement !== null && n >= t.minSamples && agreement >= t.minAgreement;
 }
 
-export function writeAgreement(paths: FactoryPaths, record: AgreementRecord): string {
+export function writeAgreement(
+  paths: FactoryPaths,
+  record: AgreementRecord,
+): string {
   const file = agreementFile(paths, record.slug);
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
@@ -157,25 +193,42 @@ export function writeAgreement(paths: FactoryPaths, record: AgreementRecord): st
   return file;
 }
 
-export function readAgreement(paths: FactoryPaths, slug: string): AgreementRecord | undefined {
+export function readAgreement(
+  paths: FactoryPaths,
+  slug: string,
+): AgreementRecord | undefined {
   const file = agreementFile(paths, slug);
   if (!existsSync(file)) return undefined;
   try {
-    return JSON.parse(readFileSync(file, 'utf8')) as AgreementRecord;
+    return JSON.parse(readFileSync(file, "utf8")) as AgreementRecord;
   } catch {
     return undefined;
   }
 }
 
 /** Whether the scorer's judge is validated now: a record for the current rubric that meets the thresholds. */
-export function scorerValidation(paths: FactoryPaths, scorer: EffectiveScorer): ValidationStatus {
+export function scorerValidation(
+  paths: FactoryPaths,
+  scorer: EffectiveScorer,
+): ValidationStatus {
   const record = readAgreement(paths, scorer.slug);
-  if (!record) return { validated: false, reason: 'no agreement record (run `ofs score agreement`)' };
+  if (!record)
+    return {
+      validated: false,
+      reason: "no agreement record (run `ofs score agreement`)",
+    };
   if (record.rubricDigest !== scorer.rubricDigest) {
-    return { validated: false, reason: 'the rubric or labels changed since the agreement record', record };
+    return {
+      validated: false,
+      reason: "the rubric or labels changed since the agreement record",
+      record,
+    };
   }
   if (!meetsThresholds(record.n, record.agreement, scorer.validation)) {
-    const pct = record.agreement === null ? 'n/a' : `${(record.agreement * 100).toFixed(0)}%`;
+    const pct =
+      record.agreement === null
+        ? "n/a"
+        : `${(record.agreement * 100).toFixed(0)}%`;
     return {
       validated: false,
       reason: `agreement ${pct} on n=${record.n} is below the thresholds (n >= ${scorer.validation.minSamples}, agreement >= ${(scorer.validation.minAgreement * 100).toFixed(0)}%)`,

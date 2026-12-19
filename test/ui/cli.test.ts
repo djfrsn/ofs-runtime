@@ -2,14 +2,14 @@
  * `ofs ui`: prints the address, serves until stopped, and exits 2 naming `--port` on a busy or
  * bad port. Opening the browser is left out here (OFS_NO_OPEN=1; `proof/open.ts` has its tests).
  */
-import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { runCli } from '../../src/cli/program.js';
-import { benchPaths } from '../../src/measure/paths.js';
-import { http } from './helpers.js';
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { runCli } from "../../src/cli/program.js";
+import { benchPaths } from "../../src/measure/paths.js";
+import { http } from "./helpers.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -17,69 +17,86 @@ afterEach(() => {
 });
 
 function scratchEnv(): NodeJS.ProcessEnv {
-  const dir = mkdtempSync(join(tmpdir(), 'ofs-ui-cli-'));
+  const dir = mkdtempSync(join(tmpdir(), "ofs-ui-cli-"));
   dirs.push(dir);
-  return { ...process.env, OFS_HOME: join(dir, 'home'), OFS_NO_OPEN: '1' };
+  return { ...process.env, OFS_HOME: join(dir, "home"), OFS_NO_OPEN: "1" };
 }
 
-async function ui(args: string[], env: NodeJS.ProcessEnv, whileRunning?: (url: string) => Promise<void>) {
-  let out = '';
-  let err = '';
-  const done = runCli(['ui', ...args], { stdout: (t) => void (out += t), stderr: (t) => void (err += t) }, { env });
+async function ui(
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  whileRunning?: (url: string) => Promise<void>,
+) {
+  let out = "";
+  let err = "";
+  const done = runCli(
+    ["ui", ...args],
+    { stdout: (t) => void (out += t), stderr: (t) => void (err += t) },
+    { env },
+  );
   if (whileRunning) {
     const deadline = Date.now() + 5000;
-    while (!/http:\/\/127\.0\.0\.1:\d+\//.test(out) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20));
+    while (!/http:\/\/127\.0\.0\.1:\d+\//.test(out) && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 20));
     const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(out)?.[0];
     try {
       if (url) await whileRunning(url);
     } finally {
       // What Ctrl-C does: the command's own signal handler stops the server.
-      process.emit('SIGTERM', 'SIGTERM');
+      process.emit("SIGTERM", "SIGTERM");
     }
   }
   const code = await done;
   return { code, out, err };
 }
 
-describe('ofs ui', () => {
-  it('prints the address, serves the page, and stops cleanly', async () => {
-    const result = await ui(['--port', '0', '--no-open'], scratchEnv(), async (url) => {
-      const port = Number(new URL(url).port);
-      expect((await http(port, '/api/overview')).status).toBe(200);
-    });
+describe("ofs ui", () => {
+  it("prints the address, serves the page, and stops cleanly", async () => {
+    const result = await ui(
+      ["--port", "0", "--no-open"],
+      scratchEnv(),
+      async (url) => {
+        const port = Number(new URL(url).port);
+        expect((await http(port, "/api/overview")).status).toBe(200);
+      },
+    );
     expect(result.code).toBe(0);
-    expect(result.out).toMatch(/^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/);
-    expect(result.out).toContain('control room stopped');
+    expect(result.out).toMatch(
+      /^ofs control room: http:\/\/127\.0\.0\.1:\d+\/\n {2}read-only; Ctrl-C stops it\n/,
+    );
+    expect(result.out).toContain("control room stopped");
   });
 
-  it('exits 2 naming --port when the port is taken', async () => {
+  it("exits 2 naming --port when the port is taken", async () => {
     const blocker = createServer();
-    await new Promise<void>((r) => blocker.listen(0, '127.0.0.1', r));
+    await new Promise<void>((r) => blocker.listen(0, "127.0.0.1", r));
     const port = (blocker.address() as { port: number }).port;
     try {
-      const result = await ui(['--port', String(port)], scratchEnv());
+      const result = await ui(["--port", String(port)], scratchEnv());
       expect(result.code).toBe(2);
       expect(result.err).toContain(`port ${port} on 127.0.0.1 is in use`);
-      expect(result.err).toContain('--port');
+      expect(result.err).toContain("--port");
     } finally {
       blocker.close();
     }
   });
 
-  it('exits 2 on a port that is not a number from 0 to 65535', async () => {
-    for (const bad of ['abc', '70000', '-1']) {
-      const result = await ui(['--port', bad], scratchEnv());
+  it("exits 2 on a port that is not a number from 0 to 65535", async () => {
+    for (const bad of ["abc", "70000", "-1"]) {
+      const result = await ui(["--port", bad], scratchEnv());
       expect(result.code, bad).toBe(2);
       expect(result.err, bad).toMatch(/--port|option/);
     }
   });
 });
 
-describe('ofs bench resolves $OFS_HOME from the environment it is given', () => {
-  it('puts the benchmark area under that home, not under process.env', () => {
-    const env = { OFS_HOME: join(tmpdir(), 'some-other-home') };
-    const paths = benchPaths({ name: 'f', root: join(tmpdir(), 'f') }, env);
-    expect(paths.dir.startsWith(join(tmpdir(), 'some-other-home', 'factories'))).toBe(true);
-    expect(paths.dir.endsWith('bench')).toBe(true);
+describe("ofs bench resolves $OFS_HOME from the environment it is given", () => {
+  it("puts the benchmark area under that home, not under process.env", () => {
+    const env = { OFS_HOME: join(tmpdir(), "some-other-home") };
+    const paths = benchPaths({ name: "f", root: join(tmpdir(), "f") }, env);
+    expect(
+      paths.dir.startsWith(join(tmpdir(), "some-other-home", "factories")),
+    ).toBe(true);
+    expect(paths.dir.endsWith("bench")).toBe(true);
   });
 });

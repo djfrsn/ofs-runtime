@@ -1,5 +1,5 @@
-import type { JsonObject } from '../../model/types.js';
-import type { FactoryTree } from '../loader.js';
+import type { JsonObject } from "../../model/types.js";
+import type { FactoryTree } from "../loader.js";
 
 export interface RuleContext {
   tree: FactoryTree;

@@ -4,15 +4,29 @@
  * proposals with their state. Reads the event log through a `StoreSource` (the read-only home
  * works), the factory's files (parsed, not resolved) and the proposal records; writes nothing.
  */
-import { factoryPaths, taskWorkspaceSpellings } from '../exec/home.js';
-import type { OfsEvent } from '../exec/events.js';
-import { loadFactory } from '../load/index.js';
-import type { RegisteredFactory } from '../registry/config.js';
-import type { StoreSource } from '../runtime/records.js';
-import { buildReport, type ImproveReport } from './patterns.js';
-import { readProposals, usedEventIds, viewProposal, type ProposalView } from './records.js';
-import { DEFAULT_IMPROVE, improveSettings, scorerOptsIn, type ImproveSettings } from './settings.js';
-import { extractSignals, SIGNAL_EVENT_TYPES, type SignalEvent } from './signals.js';
+import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
+import type { OfsEvent } from "../exec/events.js";
+import { loadFactory } from "../load/index.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import type { StoreSource } from "../runtime/records.js";
+import { buildReport, type ImproveReport } from "./patterns.js";
+import {
+  readProposals,
+  usedEventIds,
+  viewProposal,
+  type ProposalView,
+} from "./records.js";
+import {
+  DEFAULT_IMPROVE,
+  improveSettings,
+  scorerOptsIn,
+  type ImproveSettings,
+} from "./settings.js";
+import {
+  extractSignals,
+  SIGNAL_EVENT_TYPES,
+  type SignalEvent,
+} from "./signals.js";
 
 export interface ImproveConfig {
   settings: ImproveSettings;
@@ -25,7 +39,12 @@ export interface ImproveConfig {
 /** The improve settings and the opted-in scorers, from the factory's files (no resolution, no network). */
 export async function readImproveConfig(root: string): Promise<ImproveConfig> {
   const { loaded } = await loadFactory(root);
-  if (!loaded) return { settings: { ...DEFAULT_IMPROVE }, improveScorers: [], problem: `factory.yaml at the factory root cannot be read` };
+  if (!loaded)
+    return {
+      settings: { ...DEFAULT_IMPROVE },
+      improveScorers: [],
+      problem: `factory.yaml at the factory root cannot be read`,
+    };
   const improveScorers = Object.entries(loaded.scorers)
     .filter(([, s]) => scorerOptsIn(s.data))
     .map(([slug]) => slug)
@@ -34,7 +53,10 @@ export async function readImproveConfig(root: string): Promise<ImproveConfig> {
 }
 
 /** The events the signals read, of one factory's whole log, in order. Empty when the factory has no store yet. */
-export function signalEvents(source: StoreSource, entry: RegisteredFactory): SignalEvent[] {
+export function signalEvents(
+  source: StoreSource,
+  entry: RegisteredFactory,
+): SignalEvent[] {
   let rows;
   try {
     rows = source.store(entry).rawEvents({ types: SIGNAL_EVENT_TYPES });
@@ -63,7 +85,12 @@ export interface FactoryImproveReport extends ImproveReport {
 }
 
 /** The improve report of one factory. Uses no model and changes nothing. */
-export async function improveReport(source: StoreSource, entry: RegisteredFactory, env: NodeJS.ProcessEnv, request: ReportRequest = {}): Promise<FactoryImproveReport> {
+export async function improveReport(
+  source: StoreSource,
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+  request: ReportRequest = {},
+): Promise<FactoryImproveReport> {
   const config = await readImproveConfig(entry.path);
   const paths = factoryPaths({ name: entry.name, root: entry.path }, env);
   const signals = extractSignals(signalEvents(source, entry), {
@@ -82,12 +109,14 @@ export async function improveReport(source: StoreSource, entry: RegisteredFactor
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).
   for (const r of records.map(viewProposal)) {
-    if (r.current !== 'open') continue;
+    if (r.current !== "open") continue;
     const events = new Set(r.pattern.eventIds);
     for (const p of report.patterns) {
-      if (p.id === r.pattern.id || p.eventIds.some((id) => events.has(id))) (openProposals[p.id] ??= []).push(r.id);
+      if (p.id === r.pattern.id || p.eventIds.some((id) => events.has(id)))
+        (openProposals[p.id] ??= []).push(r.id);
     }
-    if (!report.patterns.some((p) => p.id === r.pattern.id)) (openProposals[r.pattern.id] ??= []).push(r.id);
+    if (!report.patterns.some((p) => p.id === r.pattern.id))
+      (openProposals[r.pattern.id] ??= []).push(r.id);
   }
   const out: FactoryImproveReport = {
     ...report,
@@ -101,11 +130,17 @@ export async function improveReport(source: StoreSource, entry: RegisteredFactor
 }
 
 /** `$OFS_HOME/factories/<id>` of a registered factory. */
-export function stateDir(entry: RegisteredFactory, env: NodeJS.ProcessEnv): string {
+export function stateDir(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+): string {
   return factoryPaths({ name: entry.name, root: entry.path }, env).dir;
 }
 
 /** The proposals of one factory with their state (open, merged, dismissed, refused), oldest first. */
-export function listProposals(entry: RegisteredFactory, env: NodeJS.ProcessEnv): ProposalView[] {
+export function listProposals(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+): ProposalView[] {
   return readProposals(stateDir(entry, env)).map(viewProposal);
 }

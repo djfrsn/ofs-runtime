@@ -1,19 +1,25 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import type { AdapterConfig } from '../../src/harness/adapters.js';
-import { DEFAULT_BILLING_KEYS } from '../../src/harness/env.js';
-import type { EffectiveWorker, TurnRequest } from '../../src/model/types.js';
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { AdapterConfig } from "../../src/harness/adapters.js";
+import { DEFAULT_BILLING_KEYS } from "../../src/harness/env.js";
+import type { EffectiveWorker, TurnRequest } from "../../src/model/types.js";
 
-export const MOCK_AGENT = fileURLToPath(new URL('./fixtures/mock-agent.ts', import.meta.url));
+export const MOCK_AGENT = fileURLToPath(
+  new URL("./fixtures/mock-agent.ts", import.meta.url),
+);
 
 export function tempDir(prefix: string): { dir: string; cleanup: () => void } {
   const dir = mkdtempSync(path.join(os.tmpdir(), `ofs-harness-${prefix}-`));
   return { dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-export function mockAdapter(stateDir: string, overrides: Partial<AdapterConfig> = {}, env: Record<string, string> = {}): AdapterConfig {
+export function mockAdapter(
+  stateDir: string,
+  overrides: Partial<AdapterConfig> = {},
+  env: Record<string, string> = {},
+): AdapterConfig {
   return {
     command: process.execPath,
     args: [MOCK_AGENT],
@@ -27,22 +33,25 @@ export function mockAdapter(stateDir: string, overrides: Partial<AdapterConfig> 
       permissionRequests: true,
       hooks: [],
     },
-    modelVia: { configOptions: ['model'], category: 'model' },
-    reasoningVia: { configOptions: ['effort'], category: 'thought_level' },
-    systemPrompt: 'prompt',
+    modelVia: { configOptions: ["model"], category: "model" },
+    reasoningVia: { configOptions: ["effort"], category: "thought_level" },
+    systemPrompt: "prompt",
     sessionMeta: {},
-    mode: 'ask',
+    mode: "ask",
     ...overrides,
   };
 }
 
-export function worker(overrides: Partial<EffectiveWorker> = {}, harness: Partial<EffectiveWorker['harness']> = {}): EffectiveWorker {
+export function worker(
+  overrides: Partial<EffectiveWorker> = {},
+  harness: Partial<EffectiveWorker["harness"]> = {},
+): EffectiveWorker {
   return {
-    id: 'coder',
+    id: "coder",
     local: true,
-    role: 'custom',
-    prompt: 'You are the coder worker.',
-    harness: { type: 'mock', model: '', ...harness },
+    role: "custom",
+    prompt: "You are the coder worker.",
+    harness: { type: "mock", model: "", ...harness },
     secrets: [],
     mcpServers: {},
     requiredRepos: [],
@@ -52,15 +61,19 @@ export function worker(overrides: Partial<EffectiveWorker> = {}, harness: Partia
   };
 }
 
-export function turn(cwd: string, prompt: string, overrides: Partial<TurnRequest> = {}): TurnRequest {
+export function turn(
+  cwd: string,
+  prompt: string,
+  overrides: Partial<TurnRequest> = {},
+): TurnRequest {
   return {
-    taskId: 'task-1',
-    kind: 'stage',
+    taskId: "task-1",
+    kind: "stage",
     worker: worker(),
-    sessionKey: 'task-1:coder',
+    sessionKey: "task-1:coder",
     cwd,
     prompt,
-    meta: { stage: 'build' },
+    meta: { stage: "build" },
     ...overrides,
   };
 }

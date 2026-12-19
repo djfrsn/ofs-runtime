@@ -25,11 +25,14 @@ export class UnknownTaskError extends Error {
  */
 export class SimulatedCrash extends Error {
   readonly simulatedCrash = true;
-  constructor(message = 'simulated crash') {
+  constructor(message = "simulated crash") {
     super(message);
   }
 }
 
 export function isSimulatedCrash(error: unknown): boolean {
-  return error instanceof SimulatedCrash || (typeof error === 'object' && error !== null && 'simulatedCrash' in error);
+  return (
+    error instanceof SimulatedCrash ||
+    (typeof error === "object" && error !== null && "simulatedCrash" in error)
+  );
 }

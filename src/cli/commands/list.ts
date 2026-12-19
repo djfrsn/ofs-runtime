@@ -1,15 +1,17 @@
-import { listFactories } from '../../runtime/api.js';
-import type { CliCommand } from '../context.js';
-import { EXIT } from '../exit.js';
-import { json, withRuntime } from '../shared.js';
+import { listFactories } from "../../runtime/api.js";
+import type { CliCommand } from "../context.js";
+import { EXIT } from "../exit.js";
+import { json, withRuntime } from "../shared.js";
 
 /** `ofs list [--json]` */
 export const listCommand: CliCommand = {
   register(program, context) {
     program
-      .command('list')
-      .description('List registered factories with their running tasks and open gates')
-      .option('--json', 'print as JSON')
+      .command("list")
+      .description(
+        "List registered factories with their running tasks and open gates",
+      )
+      .option("--json", "print as JSON")
       .action((opts: { json?: boolean }) =>
         withRuntime(context, (runtime) => {
           const factories = listFactories(runtime);
@@ -17,7 +19,10 @@ export const listCommand: CliCommand = {
             json(context.io, factories);
             return EXIT.ok;
           }
-          if (factories.length === 0) context.io.stdout('no factory is registered; register one with: ofs register <path>\n');
+          if (factories.length === 0)
+            context.io.stdout(
+              "no factory is registered; register one with: ofs register <path>\n",
+            );
           for (const f of factories) {
             context.io.stdout(
               `${f.name} (${f.id})\n  path: ${f.path}\n  tasks: ${f.tasks.running} running, ${f.tasks.queued} queued, ${f.tasks.waiting_gate} waiting at a gate; open gates: ${f.openGates}\n`,

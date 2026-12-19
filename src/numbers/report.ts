@@ -17,12 +17,17 @@
  * final status (`completed`, `failed` or `cancelled`). A task that failed and was retried counts
  * by whatever finished it in the end, and a task still running counts in no range at all.
  */
-import { deniedRequestClass } from '../model/commands.js';
-import { addTurnCost, emptyCost, mergeCost, type CostSum } from './cost.js';
-import { isTerminalStatus, type NumbersEvent, type TaskStatusName, type TerminalStatus } from './facts.js';
-import { isPersonAction } from './gates.js';
-import { inRange, type TimeRange } from './range.js';
-import { median, percentile } from './stats.js';
+import { deniedRequestClass } from "../model/commands.js";
+import { addTurnCost, emptyCost, mergeCost, type CostSum } from "./cost.js";
+import {
+  isTerminalStatus,
+  type NumbersEvent,
+  type TaskStatusName,
+  type TerminalStatus,
+} from "./facts.js";
+import { isPersonAction } from "./gates.js";
+import { inRange, type TimeRange } from "./range.js";
+import { median, percentile } from "./stats.js";
 
 // ---------------------------------------------------------------------------
 // One task
@@ -30,18 +35,18 @@ import { median, percentile } from './stats.js';
 
 /** Event types `foldTaskNumbers` reads. Readers may fetch only these. */
 export const REPORT_EVENT_TYPES: readonly string[] = [
-  'task.created',
-  'step.committed',
-  'task.cancelled',
-  'task.retried',
-  'visit.counted',
-  'turn.completed',
-  'gate.opened',
-  'gate.answered',
-  'edge.chosen',
-  'check.ran',
-  'output.rejected',
-  'permission.decided',
+  "task.created",
+  "step.committed",
+  "task.cancelled",
+  "task.retried",
+  "visit.counted",
+  "turn.completed",
+  "gate.opened",
+  "gate.answered",
+  "edge.chosen",
+  "check.ran",
+  "output.rejected",
+  "permission.decided",
 ];
 
 /** How many example requests a denial group keeps, and how long each one may be. */
@@ -69,7 +74,12 @@ export interface TaskNumbers {
   /** Highest visit number per stage. */
   visits: Record<string, number>;
   /** Gate answers, by whether a person gave them and whether the worker asked for the gate. */
-  gateAnswers: { total: number; person: number; nonInteractive: number; requested: number };
+  gateAnswers: {
+    total: number;
+    person: number;
+    nonInteractive: number;
+    requested: number;
+  };
   /** Edges that followed a gate answer back to a stage already visited. */
   kickbacks: number;
   retries: number;
@@ -110,12 +120,14 @@ export function emptyTaskNumbers(taskId: string): TaskNumbers {
 }
 
 function field(payload: unknown, key: string): unknown {
-  return typeof payload === 'object' && payload !== null ? (payload as Record<string, unknown>)[key] : undefined;
+  return typeof payload === "object" && payload !== null
+    ? (payload as Record<string, unknown>)[key]
+    : undefined;
 }
 
 function text(payload: unknown, key: string): string | undefined {
   const value = field(payload, key);
-  return typeof value === 'string' && value !== '' ? value : undefined;
+  return typeof value === "string" && value !== "" ? value : undefined;
 }
 
 function bump(counts: Record<string, number>, key: string): void {
@@ -128,9 +140,9 @@ function bump(counts: Record<string, number>, key: string): void {
  * rather than under what some earlier turn happened to say.
  */
 function setStageWho(t: TaskNumbers, event: NumbersEvent): void {
-  for (const key of ['worker', 'adapter', 'model'] as const) {
+  for (const key of ["worker", "adapter", "model"] as const) {
     const value = event[key];
-    if (value === undefined || value === '') delete t[key];
+    if (value === undefined || value === "") delete t[key];
     else t[key] = value;
   }
 }
@@ -154,68 +166,91 @@ export interface NumbersOptions {
 }
 
 /** Folds one event into `t` (mutates and returns it). Events must come in log order. */
-export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent, options: NumbersOptions = {}): TaskNumbers {
+export function foldTaskNumbers(
+  t: TaskNumbers,
+  event: NumbersEvent,
+  options: NumbersOptions = {},
+): TaskNumbers {
   switch (event.type) {
-    case 'task.created':
+    case "task.created":
       t.createdAt = event.time;
-      setStatus(t, 'queued', event.time);
+      setStatus(t, "queued", event.time);
       break;
-    case 'step.committed': {
-      const status = field(event.payload, 'status');
-      if (typeof status === 'string' && (['queued', 'running', 'waiting_gate', 'completed', 'failed', 'cancelled'] as string[]).includes(status)) {
+    case "step.committed": {
+      const status = field(event.payload, "status");
+      if (
+        typeof status === "string" &&
+        (
+          [
+            "queued",
+            "running",
+            "waiting_gate",
+            "completed",
+            "failed",
+            "cancelled",
+          ] as string[]
+        ).includes(status)
+      ) {
         setStatus(t, status as TaskStatusName, event.time);
       }
       break;
     }
-    case 'task.cancelled':
+    case "task.cancelled":
       t.cancels += 1;
-      setStatus(t, 'cancelled', event.time);
+      setStatus(t, "cancelled", event.time);
       break;
-    case 'task.retried':
+    case "task.retried":
       t.retries += 1;
-      setStatus(t, 'queued', event.time);
+      setStatus(t, "queued", event.time);
       break;
-    case 'visit.counted': {
-      const visit = field(event.payload, 'visit');
-      if (event.stage !== undefined && typeof visit === 'number') t.visits[event.stage] = Math.max(t.visits[event.stage] ?? 0, visit);
+    case "visit.counted": {
+      const visit = field(event.payload, "visit");
+      if (event.stage !== undefined && typeof visit === "number")
+        t.visits[event.stage] = Math.max(t.visits[event.stage] ?? 0, visit);
       break;
     }
-    case 'turn.completed':
-      addTurnCost(t.cost, field(event.payload, 'usage'));
+    case "turn.completed":
+      addTurnCost(t.cost, field(event.payload, "usage"));
       // The split follows the stage turns only: a judge's turn is written after the task
       // finished and says nothing about who did the work. All three fields come from that one
       // turn: a field it does not record is not recorded, not whatever an earlier turn said.
-      if (field(event.payload, 'kind') === 'stage') setStageWho(t, event);
+      if (field(event.payload, "kind") === "stage") setStageWho(t, event);
       break;
-    case 'gate.opened': {
-      const gateId = text(event.payload, 'gateId');
-      const mode = text(event.payload, 'mode');
-      if (gateId !== undefined && mode !== undefined) t.gateModes[gateId] = mode;
+    case "gate.opened": {
+      const gateId = text(event.payload, "gateId");
+      const mode = text(event.payload, "mode");
+      if (gateId !== undefined && mode !== undefined)
+        t.gateModes[gateId] = mode;
       break;
     }
-    case 'gate.answered': {
+    case "gate.answered": {
       t.gateAnswers.total += 1;
-      const payload = typeof event.payload === 'object' && event.payload !== null ? (event.payload as Record<string, unknown>) : {};
+      const payload =
+        typeof event.payload === "object" && event.payload !== null
+          ? (event.payload as Record<string, unknown>)
+          : {};
       if (isPersonAction(payload)) t.gateAnswers.person += 1;
       else t.gateAnswers.nonInteractive += 1;
-      const gateId = text(payload, 'gateId');
-      if (gateId !== undefined && t.gateModes[gateId] === 'requested') t.gateAnswers.requested += 1;
+      const gateId = text(payload, "gateId");
+      if (gateId !== undefined && t.gateModes[gateId] === "requested")
+        t.gateAnswers.requested += 1;
       break;
     }
-    case 'edge.chosen':
-      if (field(event.payload, 'kickback') === true) t.kickbacks += 1;
+    case "edge.chosen":
+      if (field(event.payload, "kickback") === true) t.kickbacks += 1;
       break;
-    case 'check.ran':
-      if (field(event.payload, 'passed') === false) bump(t.failedChecks, text(event.payload, 'name') ?? 'unnamed check');
+    case "check.ran":
+      if (field(event.payload, "passed") === false)
+        bump(t.failedChecks, text(event.payload, "name") ?? "unnamed check");
       break;
-    case 'output.rejected':
+    case "output.rejected":
       t.rejectedOutputs += 1;
       break;
-    case 'permission.decided': {
-      if (field(event.payload, 'decision') !== 'denied') break;
-      const command = text(event.payload, 'command');
-      const tool = text(event.payload, 'tool');
-      const toolKind = text(event.payload, 'toolKind');
+    case "permission.decided": {
+      if (field(event.payload, "decision") !== "denied") break;
+      const command = text(event.payload, "command");
+      const tool = text(event.payload, "tool");
+      const toolKind = text(event.payload, "toolKind");
       // One rule for the whole runtime: the class of the command, or the tool and where it aimed.
       // The workspace roots are the reader's to supply; the events do not carry them.
       const key = deniedRequestClass({
@@ -223,12 +258,15 @@ export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent, options: Nu
         ...(tool !== undefined ? { tool } : {}),
         ...(toolKind !== undefined ? { toolKind } : {}),
         taskId: t.taskId,
-        ...(options.workspaceOf !== undefined ? { workspaceRoots: options.workspaceOf(t.taskId) } : {}),
+        ...(options.workspaceOf !== undefined
+          ? { workspaceRoots: options.workspaceOf(t.taskId) }
+          : {}),
       });
       const group = (t.denials[key] ??= { count: 0, examples: [] });
       group.count += 1;
       const asked = command ?? tool;
-      if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES) group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
+      if (asked !== undefined && group.examples.length < DENIAL_EXAMPLES)
+        group.examples.push(asked.slice(0, DENIAL_EXAMPLE_CHARS));
       break;
     }
     default:
@@ -238,7 +276,11 @@ export function foldTaskNumbers(t: TaskNumbers, event: NumbersEvent, options: Nu
 }
 
 /** The numbers of one task from its events. */
-export function taskNumbers(taskId: string, events: readonly NumbersEvent[], options: NumbersOptions = {}): TaskNumbers {
+export function taskNumbers(
+  taskId: string,
+  events: readonly NumbersEvent[],
+  options: NumbersOptions = {},
+): TaskNumbers {
   const t = emptyTaskNumbers(taskId);
   for (const event of events) foldTaskNumbers(t, event, options);
   return t;
@@ -256,7 +298,8 @@ export function finishedCount(tasks: Iterable<TaskNumbers>): number {
 
 /** When the task finished, in ms, or undefined when it has not: the time of its last terminal event. */
 export function terminalAt(t: TaskNumbers): number | undefined {
-  if (!isTerminalStatus(t.status) || t.statusSince === undefined) return undefined;
+  if (!isTerminalStatus(t.status) || t.statusSince === undefined)
+    return undefined;
   const ms = Date.parse(t.statusSince);
   return Number.isNaN(ms) ? undefined : ms;
 }
@@ -266,11 +309,11 @@ export function terminalAt(t: TaskNumbers): number | undefined {
 // ---------------------------------------------------------------------------
 
 /** What the numbers of 4 to 9 may be split by. */
-export const SPLIT_KINDS = ['none', 'worker', 'model', 'adapter'] as const;
+export const SPLIT_KINDS = ["none", "worker", "model", "adapter"] as const;
 export type SplitKind = (typeof SPLIT_KINDS)[number];
 
 /** The group of a task whose log does not say which worker, model or adapter ran it. */
-export const NOT_RECORDED = 'not recorded';
+export const NOT_RECORDED = "not recorded";
 
 export function isSplitKind(value: string): value is SplitKind {
   return (SPLIT_KINDS as readonly string[]).includes(value);
@@ -359,19 +402,30 @@ function measure(value: number | null, tasks: Iterable<string>): Measure {
   return { value, tasks: [...tasks].sort() };
 }
 
-function intervention(count: number, tasks: Iterable<string>, inRangeTasks: number): Intervention {
-  return { count: measure(count, tasks), mean: inRangeTasks === 0 ? null : count / inRangeTasks };
+function intervention(
+  count: number,
+  tasks: Iterable<string>,
+  inRangeTasks: number,
+): Intervention {
+  return {
+    count: measure(count, tasks),
+    mean: inRangeTasks === 0 ? null : count / inRangeTasks,
+  };
 }
 
 /** The split value of a task: the worker, model or adapter of its last stage turn. */
 export function splitKeyOf(t: TaskNumbers, split: SplitKind): string {
-  if (split === 'none') return '';
-  const value = split === 'worker' ? t.worker : split === 'model' ? t.model : t.adapter;
+  if (split === "none") return "";
+  const value =
+    split === "worker" ? t.worker : split === "model" ? t.model : t.adapter;
   return value ?? NOT_RECORDED;
 }
 
 /** Tasks with a count above zero in `pick`, and the total of those counts. */
-function totalOf(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => number): { count: number; tasks: string[] } {
+function totalOf(
+  tasks: readonly TaskNumbers[],
+  pick: (t: TaskNumbers) => number,
+): { count: number; tasks: string[] } {
   let count = 0;
   const ids: string[] = [];
   for (const t of tasks) {
@@ -384,7 +438,10 @@ function totalOf(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => number
 }
 
 /** Tasks whose named counts (checks, denials, stages) add up, keyed by name, most first. */
-function byName(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => Record<string, number>): NamedMeasure[] {
+function byName(
+  tasks: readonly TaskNumbers[],
+  pick: (t: TaskNumbers) => Record<string, number>,
+): NamedMeasure[] {
   const counts = new Map<string, { value: number; tasks: Set<string> }>();
   for (const t of tasks) {
     for (const [name, n] of Object.entries(pick(t))) {
@@ -396,8 +453,16 @@ function byName(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => Record<
     }
   }
   return [...counts.entries()]
-    .map(([name, entry]): NamedMeasure => ({ name, value: entry.value, tasks: [...entry.tasks].sort() }))
-    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name));
+    .map(
+      ([name, entry]): NamedMeasure => ({
+        name,
+        value: entry.value,
+        tasks: [...entry.tasks].sort(),
+      }),
+    )
+    .sort(
+      (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
+    );
 }
 
 /**
@@ -405,27 +470,54 @@ function byName(tasks: readonly TaskNumbers[], pick: (t: TaskNumbers) => Record<
  * examples of what was asked (the examples of the tasks in order, no repetition).
  */
 function denialsOf(tasks: readonly TaskNumbers[]): DenialMeasure[] {
-  const groups = new Map<string, { value: number; tasks: Set<string>; examples: string[] }>();
+  const groups = new Map<
+    string,
+    { value: number; tasks: Set<string>; examples: string[] }
+  >();
   for (const t of tasks) {
     for (const [name, group] of Object.entries(t.denials)) {
       if (group.count <= 0) continue;
-      const entry = groups.get(name) ?? { value: 0, tasks: new Set<string>(), examples: [] };
+      const entry = groups.get(name) ?? {
+        value: 0,
+        tasks: new Set<string>(),
+        examples: [],
+      };
       entry.value += group.count;
       entry.tasks.add(t.taskId);
       for (const example of group.examples) {
-        if (entry.examples.length < DENIAL_EXAMPLES && !entry.examples.includes(example)) entry.examples.push(example);
+        if (
+          entry.examples.length < DENIAL_EXAMPLES &&
+          !entry.examples.includes(example)
+        )
+          entry.examples.push(example);
       }
       groups.set(name, entry);
     }
   }
   return [...groups.entries()]
-    .map(([name, entry]): DenialMeasure => ({ name, value: entry.value, tasks: [...entry.tasks].sort(), examples: entry.examples }))
-    .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name));
+    .map(
+      ([name, entry]): DenialMeasure => ({
+        name,
+        value: entry.value,
+        tasks: [...entry.tasks].sort(),
+        examples: entry.examples,
+      }),
+    )
+    .sort(
+      (a, b) => (b.value ?? 0) - (a.value ?? 0) || a.name.localeCompare(b.name),
+    );
 }
 
 /** Stage visits above one: a stage a task entered three times adds 2. */
 function reworkByStage(tasks: readonly TaskNumbers[]): NamedMeasure[] {
-  return byName(tasks, (t) => Object.fromEntries(Object.entries(t.visits).map(([stage, visits]) => [stage, Math.max(0, visits - 1)])));
+  return byName(tasks, (t) =>
+    Object.fromEntries(
+      Object.entries(t.visits).map(([stage, visits]) => [
+        stage,
+        Math.max(0, visits - 1),
+      ]),
+    ),
+  );
 }
 
 /**
@@ -433,7 +525,13 @@ function reworkByStage(tasks: readonly TaskNumbers[]): NamedMeasure[] {
  * kickback, no retry, no cancel, and no answer to a gate the worker asked for mid-work.
  */
 function isClean(t: TaskNumbers): boolean {
-  return t.status === 'completed' && t.kickbacks === 0 && t.retries === 0 && t.cancels === 0 && t.gateAnswers.requested === 0;
+  return (
+    t.status === "completed" &&
+    t.kickbacks === 0 &&
+    t.retries === 0 &&
+    t.cancels === 0 &&
+    t.gateAnswers.requested === 0
+  );
 }
 
 function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
@@ -444,7 +542,7 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
       of.map((t) => t.taskId),
     );
   };
-  const completedTasks = tasks.filter((t) => t.status === 'completed');
+  const completedTasks = tasks.filter((t) => t.status === "completed");
 
   const sum = emptyCost();
   for (const t of completedTasks) mergeCost(sum, t.cost);
@@ -475,14 +573,19 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
   return {
     key,
     tasks: tasks.length,
-    completed: withStatus('completed'),
-    failed: withStatus('failed'),
-    cancelled: withStatus('cancelled'),
+    completed: withStatus("completed"),
+    failed: withStatus("failed"),
+    cancelled: withStatus("cancelled"),
     cost: {
       // The tasks behind the sum are the completed tasks that reported a cost — and, when none
       // did, the completed tasks themselves, so that "not reported" still leads to the tasks it
       // is about instead of nowhere (decision 193).
-      sum: measure(sum.usd, (perTaskCost.length > 0 ? perTaskCost : completedTasks).map((t) => t.taskId)),
+      sum: measure(
+        sum.usd,
+        (perTaskCost.length > 0 ? perTaskCost : completedTasks).map(
+          (t) => t.taskId,
+        ),
+      ),
       median: measure(
         median(perTaskCost.map((t) => t.cost.usd as number)),
         perTaskCost.map((t) => t.taskId),
@@ -493,20 +596,32 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
       ),
       turnsNotReported: measure(
         sum.notReported,
-        completedTasks.filter((t) => t.cost.notReported > 0).map((t) => t.taskId),
+        completedTasks
+          .filter((t) => t.cost.notReported > 0)
+          .map((t) => t.taskId),
       ),
     },
     interventions: {
-      gateAnswers: intervention(gateAnswers.count, gateAnswers.tasks, tasks.length),
+      gateAnswers: intervention(
+        gateAnswers.count,
+        gateAnswers.tasks,
+        tasks.length,
+      ),
       gateAnswersPerson: intervention(person.count, person.tasks, tasks.length),
-      gateAnswersNonInteractive: intervention(scripted.count, scripted.tasks, tasks.length),
+      gateAnswersNonInteractive: intervention(
+        scripted.count,
+        scripted.tasks,
+        tasks.length,
+      ),
       kickbacks: intervention(kickbacks.count, kickbacks.tasks, tasks.length),
       retries: intervention(retries.count, retries.tasks, tasks.length),
       cancels: intervention(cancels.count, cancels.tasks, tasks.length),
     },
     clean: {
       share: measure(
-        completedTasks.length === 0 ? null : clean.length / completedTasks.length,
+        completedTasks.length === 0
+          ? null
+          : clean.length / completedTasks.length,
         clean.map((t) => t.taskId),
       ),
       of: completedTasks.length,
@@ -524,8 +639,11 @@ function groupOf(key: string, tasks: readonly TaskNumbers[]): NumbersGroup {
 }
 
 /** The whole report over the tasks that finished in `options.range`. */
-export function numbersReport(tasks: Iterable<TaskNumbers>, options: ReportOptions = {}): NumbersReport {
-  const split = options.split ?? 'none';
+export function numbersReport(
+  tasks: Iterable<TaskNumbers>,
+  options: ReportOptions = {},
+): NumbersReport {
+  const split = options.split ?? "none";
   const picked: TaskNumbers[] = [];
   for (const t of tasks) {
     const end = terminalAt(t);
@@ -536,7 +654,7 @@ export function numbersReport(tasks: Iterable<TaskNumbers>, options: ReportOptio
   picked.sort((a, b) => a.taskId.localeCompare(b.taskId));
 
   const groups: NumbersGroup[] = [];
-  if (split !== 'none') {
+  if (split !== "none") {
     const byKey = new Map<string, TaskNumbers[]>();
     for (const t of picked) {
       const key = splitKeyOf(t, split);
@@ -548,7 +666,12 @@ export function numbersReport(tasks: Iterable<TaskNumbers>, options: ReportOptio
     groups.sort((a, b) => b.tasks - a.tasks || a.key.localeCompare(b.key));
   }
 
-  return { tasks: picked.length, total: groupOf('', picked), groups, denials: denialsOf(picked) };
+  return {
+    tasks: picked.length,
+    total: groupOf("", picked),
+    groups,
+    denials: denialsOf(picked),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -561,32 +684,49 @@ export function numbersReport(tasks: Iterable<TaskNumbers>, options: ReportOptio
  * checks that).
  */
 export const NUMBER_DEFINITIONS = {
-  range: 'A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.',
-  scope: 'One registered factory, or every registered factory together.',
-  split: 'The worker, model or adapter of the task’s last stage turn (a judge’s turn does not count); a task whose log records none is in the group “not recorded”.',
-  completed: 'Tasks whose last terminal event in the range set the status completed.',
-  failed: 'Tasks whose last terminal event in the range set the status failed.',
-  cancelled: 'Tasks whose last terminal event in the range set the status cancelled.',
+  range:
+    "A task counts in a range by the time of its last terminal event: the event that set its final status of completed, failed or cancelled.",
+  scope: "One registered factory, or every registered factory together.",
+  split:
+    "The worker, model or adapter of the task’s last stage turn (a judge’s turn does not count); a task whose log records none is in the group “not recorded”.",
+  completed:
+    "Tasks whose last terminal event in the range set the status completed.",
+  failed: "Tasks whose last terminal event in the range set the status failed.",
+  cancelled:
+    "Tasks whose last terminal event in the range set the status cancelled.",
   costSum:
-    'The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves.',
-  costMedian: 'The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even.',
-  costTasksNotReported: 'Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike.',
-  costTurnsNotReported: 'Agent turns of the completed tasks in the range whose adapter reported no cost.',
-  gateAnswers: 'gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range.',
-  gateAnswersPerson: 'Gate answers recorded as typed by a person in an interactive terminal.',
-  gateAnswersNonInteractive: 'Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s.',
-  kickbacks: 'edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed.',
-  retries: 'task.retried events: a person made a failed task runnable again.',
-  cancels: 'task.cancelled events: a person stopped a task.',
-  clean: 'The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work.',
-  ttcMedian: 'The middle time from task.created to the completing event, over the completed tasks in the range.',
-  ttcP90: 'The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times.',
-  rework: 'Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework.',
-  reworkStages: 'Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2.',
-  rejectedOutputs: 'output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed.',
-  failedChecks: 'check.ran events with passed false, by check name.',
+    "The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves.",
+  costMedian:
+    "The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even.",
+  costTasksNotReported:
+    "Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike.",
+  costTurnsNotReported:
+    "Agent turns of the completed tasks in the range whose adapter reported no cost.",
+  gateAnswers:
+    "gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range.",
+  gateAnswersPerson:
+    "Gate answers recorded as typed by a person in an interactive terminal.",
+  gateAnswersNonInteractive:
+    "Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s.",
+  kickbacks:
+    "edge.chosen events marked kickback: an edge that followed a gate answer and sent the work back to a stage the task had already passed.",
+  retries: "task.retried events: a person made a failed task runnable again.",
+  cancels: "task.cancelled events: a person stopped a task.",
+  clean:
+    "The share of the completed tasks in the range with no kickback, no retry, no cancel and no answer to a gate the worker asked for mid-work.",
+  ttcMedian:
+    "The middle time from task.created to the completing event, over the completed tasks in the range.",
+  ttcP90:
+    "The time from task.created to the completing event at the 90th percentile by nearest rank: the value at position ceil(0.9 × n) of the sorted times.",
+  rework:
+    "Rework is stage visits above one, summed over the stages: a stage a task entered three times adds 2. A retry, a rejected output and a failed check are counted on their own and are not rework.",
+  reworkStages:
+    "Visits of each stage above one, summed over the tasks in the range: a stage a task entered three times adds 2.",
+  rejectedOutputs:
+    "output.rejected events: a stage result the runtime sent back, because it did not match the output schema or because a check failed.",
+  failedChecks: "check.ran events with passed false, by check name.",
   denials:
-    'permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked.',
+    "permission.decided events with the decision denied, by the class of the request: the first simple command of the line (wrappers and assignments skipped, a shell keyword as “shell <keyword>”), or, when the request named no command, the tool and whether its target was inside or outside the task’s workspace. No group holds a path of this machine; each row opens to show up to three of the requests as they were asked.",
 } as const satisfies Record<string, string>;
 
 export type NumberKey = keyof typeof NUMBER_DEFINITIONS;

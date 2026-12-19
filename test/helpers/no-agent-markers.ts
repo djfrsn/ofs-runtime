@@ -24,30 +24,34 @@
  * `CODING_AGENT_MARKERS` (`src/runtime/human.ts`) and `HUMAN_NON_INTERACTIVE` (`src/cli/shared.ts`).
  */
 export const AMBIENT_AGENT_MARKERS: readonly string[] = [
-  'OFS_AGENT_SESSION',
-  'OFS_HUMAN_NON_INTERACTIVE',
-  'CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT',
-  'AI_AGENT',
-  'CODEX_SANDBOX',
-  'CODEX_THREAD_ID',
-  'OPENCODE',
-  'CURSOR_AGENT',
-  'GEMINI_CLI',
-  'AIDER_*',
-  'CLAUDE_AGENT_SDK_VERSION',
-  'CLAUDE_CODE_SESSION_ID',
-  'CLAUDE_CODE_HOST_SESSION_ID',
-  'CLAUDE_CODE_CHILD_SESSION',
-  'CLAUDE_CODE_SESSION_ATTENDED',
-  'CLAUDE_CODE_MESSAGING_SOCKET',
-  'CLAUDE_CODE_MESSAGING_TOKEN',
-  'CLAUDE_PID',
+  "OFS_AGENT_SESSION",
+  "OFS_HUMAN_NON_INTERACTIVE",
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "AI_AGENT",
+  "CODEX_SANDBOX",
+  "CODEX_THREAD_ID",
+  "OPENCODE",
+  "CURSOR_AGENT",
+  "GEMINI_CLI",
+  "AIDER_*",
+  "CLAUDE_AGENT_SDK_VERSION",
+  "CLAUDE_CODE_SESSION_ID",
+  "CLAUDE_CODE_HOST_SESSION_ID",
+  "CLAUDE_CODE_CHILD_SESSION",
+  "CLAUDE_CODE_SESSION_ATTENDED",
+  "CLAUDE_CODE_MESSAGING_SOCKET",
+  "CLAUDE_CODE_MESSAGING_TOKEN",
+  "CLAUDE_PID",
 ];
 
 /** Whether `name` is one of the markers above (a `*` entry matches by prefix). */
 export function isAgentMarker(name: string): boolean {
-  return AMBIENT_AGENT_MARKERS.some((marker) => (marker.endsWith('*') ? name.startsWith(marker.slice(0, -1)) : name === marker));
+  return AMBIENT_AGENT_MARKERS.some((marker) =>
+    marker.endsWith("*")
+      ? name.startsWith(marker.slice(0, -1))
+      : name === marker,
+  );
 }
 
 /** Removes every marker from `env`. Returns the names removed. */

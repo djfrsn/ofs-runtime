@@ -1,17 +1,25 @@
-import { readFileSync } from 'node:fs';
-import { Command, CommanderError } from 'commander';
-import { commands } from './commands/index.js';
-import type { CliIO, CliOptions } from './context.js';
-import { EXIT } from './exit.js';
+import { readFileSync } from "node:fs";
+import { Command, CommanderError } from "commander";
+import { commands } from "./commands/index.js";
+import type { CliIO, CliOptions } from "./context.js";
+import { EXIT } from "./exit.js";
 
 function packageVersion(): string {
   try {
-    const pkg: unknown = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-    if (typeof pkg === 'object' && pkg !== null && 'version' in pkg && typeof pkg.version === 'string') return pkg.version;
+    const pkg: unknown = JSON.parse(
+      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+    );
+    if (
+      typeof pkg === "object" &&
+      pkg !== null &&
+      "version" in pkg &&
+      typeof pkg.version === "string"
+    )
+      return pkg.version;
   } catch {
     // fall through
   }
-  return '0.0.0';
+  return "0.0.0";
 }
 
 const processIO: CliIO = {
@@ -23,20 +31,29 @@ const processIO: CliIO = {
  * Runs the CLI with `argv` (without the node and script entries) and returns the exit code:
  * 0 success (a task completed or waits at a gate), 1 a task or check failed, 2 usage or configuration error.
  */
-export async function runCli(argv: readonly string[], io: CliIO = processIO, options: CliOptions = {}): Promise<number> {
+export async function runCli(
+  argv: readonly string[],
+  io: CliIO = processIO,
+  options: CliOptions = {},
+): Promise<number> {
   let exitCode = 0;
-  const program = new Command('ofs')
-    .description('Runtime for the Open Factory Spec (OFS) v0.2.0')
+  const program = new Command("ofs")
+    .description("Runtime for the Open Factory Spec (OFS) v0.2.0")
     .version(packageVersion())
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
   for (const command of commands) {
-    command.register(program, { io, setExitCode: (code) => void (exitCode = code), options });
+    command.register(program, {
+      io,
+      setExitCode: (code) => void (exitCode = code),
+      options,
+    });
   }
   try {
-    await program.parseAsync([...argv], { from: 'user' });
+    await program.parseAsync([...argv], { from: "user" });
   } catch (err) {
-    if (err instanceof CommanderError) return err.exitCode === 0 ? EXIT.ok : EXIT.usage;
+    if (err instanceof CommanderError)
+      return err.exitCode === 0 ? EXIT.ok : EXIT.usage;
     throw err;
   }
   return exitCode;

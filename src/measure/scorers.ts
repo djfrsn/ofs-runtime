@@ -1,7 +1,13 @@
-import { createHash } from 'node:crypto';
-import type { EffectiveFactory, EffectiveWorker, Json, JsonObject, LoadedMarkdownFile } from '../model/types.js';
-import { DEFAULT_MAX_ATTEMPTS } from '../exec/config.js';
-import { isObject, isString, objectList, stringList } from '../load/json.js';
+import { createHash } from "node:crypto";
+import type {
+  EffectiveFactory,
+  EffectiveWorker,
+  Json,
+  JsonObject,
+  LoadedMarkdownFile,
+} from "../model/types.js";
+import { DEFAULT_MAX_ATTEMPTS } from "../exec/config.js";
+import { isObject, isString, objectList, stringList } from "../load/json.js";
 
 /**
  * Effective scorers (SPEC §4 chain 2 and §5.7): `factory.yaml` `scorerDefaults` -> `scorers/<slug>/scorer.md`.
@@ -16,7 +22,10 @@ export interface ScorerLabel {
   description?: string;
 }
 
-export type ScorerTarget = { kind: 'workers'; workers: string[] } | { kind: 'stages'; stages: string[] } | { kind: 'task' };
+export type ScorerTarget =
+  | { kind: "workers"; workers: string[] }
+  | { kind: "stages"; stages: string[] }
+  | { kind: "task" };
 
 /** How much agreement with human labels makes a scorer's judge a measurement (`x-ofs.validation`). */
 export interface ValidationThresholds {
@@ -24,7 +33,10 @@ export interface ValidationThresholds {
   minAgreement: number;
 }
 
-export const DEFAULT_VALIDATION: ValidationThresholds = { minSamples: 20, minAgreement: 0.8 };
+export const DEFAULT_VALIDATION: ValidationThresholds = {
+  minSamples: 20,
+  minAgreement: 0.8,
+};
 
 export interface EffectiveScorer {
   /** Directory name under `scorers/`. */
@@ -53,23 +65,29 @@ export interface EffectiveScorer {
 }
 
 function xofs(data: JsonObject): JsonObject {
-  const value = data['x-ofs'];
+  const value = data["x-ofs"];
   return isObject(value) ? value : {};
 }
 
 /** Digest of what a judge's labels mean: the rubric text and the label set. */
 export function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
   const canonical = JSON.stringify({
-    rubric: rubric.replace(/\r\n/g, '\n').trim(),
-    labels: labels.map((l) => ({ value: l.value, score: l.score, description: l.description ?? null })),
+    rubric: rubric.replace(/\r\n/g, "\n").trim(),
+    labels: labels.map((l) => ({
+      value: l.value,
+      score: l.score,
+      description: l.description ?? null,
+    })),
   });
-  return createHash('sha256').update(canonical).digest('hex');
+  return createHash("sha256").update(canonical).digest("hex");
 }
 
 function factoryMaxAttempts(factory: EffectiveFactory): number {
-  const x = factory.ext['x-ofs'];
+  const x = factory.ext["x-ofs"];
   const defaults = isObject(x) && isObject(x.defaults) ? x.defaults : {};
-  return typeof defaults.maxAttempts === 'number' ? defaults.maxAttempts : DEFAULT_MAX_ATTEMPTS;
+  return typeof defaults.maxAttempts === "number"
+    ? defaults.maxAttempts
+    : DEFAULT_MAX_ATTEMPTS;
 }
 
 function scorerDefaults(factory: EffectiveFactory): JsonObject {
@@ -78,24 +96,36 @@ function scorerDefaults(factory: EffectiveFactory): JsonObject {
 }
 
 /** The model of the scorer chain: the scorer's own `model`, else `scorerDefaults.model` (`null` inherits). */
-export function scorerModel(factory: EffectiveFactory, own: Json | undefined): string | undefined {
-  if (isString(own) && own.trim() !== '') return own;
+export function scorerModel(
+  factory: EffectiveFactory,
+  own: Json | undefined,
+): string | undefined {
+  if (isString(own) && own.trim() !== "") return own;
   const d = scorerDefaults(factory).model;
-  return isString(d) && d.trim() !== '' ? d : undefined;
+  return isString(d) && d.trim() !== "" ? d : undefined;
 }
 
-export function buildScorer(factory: EffectiveFactory, slug: string, file: LoadedMarkdownFile): EffectiveScorer {
+export function buildScorer(
+  factory: EffectiveFactory,
+  slug: string,
+  file: LoadedMarkdownFile,
+): EffectiveScorer {
   const data = file.data;
   const defaults = scorerDefaults(factory);
   const labels: ScorerLabel[] = objectList(data.labels).map((l) => {
-    const label: ScorerLabel = { value: String(l.value), score: Number(l.score) };
+    const label: ScorerLabel = {
+      value: String(l.value),
+      score: Number(l.score),
+    };
     if (isString(l.description)) label.description = l.description;
     return label;
   });
   let target: ScorerTarget;
-  if (Array.isArray(data.workers)) target = { kind: 'workers', workers: stringList(data.workers) };
-  else if (Array.isArray(data.stages)) target = { kind: 'stages', stages: stringList(data.stages) };
-  else target = { kind: 'task' };
+  if (Array.isArray(data.workers))
+    target = { kind: "workers", workers: stringList(data.workers) };
+  else if (Array.isArray(data.stages))
+    target = { kind: "stages", stages: stringList(data.stages) };
+  else target = { kind: "task" };
   const x = xofs(data);
   const v = isObject(x.validation) ? x.validation : {};
   const scorer: EffectiveScorer = {
@@ -104,22 +134,42 @@ export function buildScorer(factory: EffectiveFactory, slug: string, file: Loade
     target,
     labels,
     passingScore: Number(data.passingScore),
-    samplingRate: typeof data.samplingRate === 'number' ? data.samplingRate : 100,
-    secrets: Array.isArray(data.secrets) ? stringList(data.secrets) : stringList(defaults.secrets),
-    mcpServers: isObject(data.mcpServers) ? data.mcpServers : isObject(defaults.mcpServers) ? defaults.mcpServers : {},
+    samplingRate:
+      typeof data.samplingRate === "number" ? data.samplingRate : 100,
+    secrets: Array.isArray(data.secrets)
+      ? stringList(data.secrets)
+      : stringList(defaults.secrets),
+    mcpServers: isObject(data.mcpServers)
+      ? data.mcpServers
+      : isObject(defaults.mcpServers)
+        ? defaults.mcpServers
+        : {},
     rubric: file.body,
     rubricDigest: rubricDigest(file.body, labels),
     validation: {
-      minSamples: typeof v.minSamples === 'number' ? v.minSamples : DEFAULT_VALIDATION.minSamples,
-      minAgreement: typeof v.minAgreement === 'number' ? v.minAgreement : DEFAULT_VALIDATION.minAgreement,
+      minSamples:
+        typeof v.minSamples === "number"
+          ? v.minSamples
+          : DEFAULT_VALIDATION.minSamples,
+      minAgreement:
+        typeof v.minAgreement === "number"
+          ? v.minAgreement
+          : DEFAULT_VALIDATION.minAgreement,
     },
-    maxAttempts: typeof x.maxAttempts === 'number' ? x.maxAttempts : factoryMaxAttempts(factory),
+    maxAttempts:
+      typeof x.maxAttempts === "number"
+        ? x.maxAttempts
+        : factoryMaxAttempts(factory),
     file: file.file,
   };
   if (isString(data.description)) scorer.description = data.description;
   const model = scorerModel(factory, data.model);
   if (model !== undefined) scorer.model = model;
-  const runner = isString(data.runner) ? data.runner : isString(defaults.runner) ? defaults.runner : undefined;
+  const runner = isString(data.runner)
+    ? data.runner
+    : isString(defaults.runner)
+      ? defaults.runner
+      : undefined;
   if (runner !== undefined) scorer.runner = runner;
   return scorer;
 }
@@ -128,21 +178,37 @@ export function buildScorer(factory: EffectiveFactory, slug: string, file: Loade
 export function effectiveScorers(factory: EffectiveFactory): EffectiveScorer[] {
   return Object.keys(factory.loaded.scorers)
     .sort()
-    .map((slug) => buildScorer(factory, slug, factory.loaded.scorers[slug] as LoadedMarkdownFile));
+    .map((slug) =>
+      buildScorer(
+        factory,
+        slug,
+        factory.loaded.scorers[slug] as LoadedMarkdownFile,
+      ),
+    );
 }
 
 /** A scorer by slug or by name. */
-export function findScorer(factory: EffectiveFactory, selector: string): EffectiveScorer {
+export function findScorer(
+  factory: EffectiveFactory,
+  selector: string,
+): EffectiveScorer {
   const all = effectiveScorers(factory);
-  const found = all.find((s) => s.slug === selector) ?? all.find((s) => s.name === selector);
+  const found =
+    all.find((s) => s.slug === selector) ??
+    all.find((s) => s.name === selector);
   if (!found) {
-    const known = all.map((s) => `${s.slug} (${s.name})`).join(', ');
-    throw new MeasureError(`no scorer ${JSON.stringify(selector)}${known ? `; scorers: ${known}` : '; the factory has no scorers'}`);
+    const known = all.map((s) => `${s.slug} (${s.name})`).join(", ");
+    throw new MeasureError(
+      `no scorer ${JSON.stringify(selector)}${known ? `; scorers: ${known}` : "; the factory has no scorers"}`,
+    );
   }
   return found;
 }
 
-export function labelScore(scorer: Pick<EffectiveScorer, 'labels'>, value: string): number | undefined {
+export function labelScore(
+  scorer: Pick<EffectiveScorer, "labels">,
+  value: string,
+): number | undefined {
   return scorer.labels.find((l) => l.value === value)?.score;
 }
 
@@ -150,18 +216,22 @@ export function labelScore(scorer: Pick<EffectiveScorer, 'labels'>, value: strin
  * Deterministic sampling: a task is sampled when a hash of the scorer slug and the task id falls
  * below `samplingRate` percent. A re-run samples the same tasks.
  */
-export function isSampled(slug: string, taskId: string, samplingRate: number): boolean {
+export function isSampled(
+  slug: string,
+  taskId: string,
+  samplingRate: number,
+): boolean {
   if (samplingRate >= 100) return true;
   if (samplingRate <= 0) return false;
-  const hash = createHash('sha256').update(`${slug}\n${taskId}`).digest();
+  const hash = createHash("sha256").update(`${slug}\n${taskId}`).digest();
   return (hash.readUInt32BE(0) / 0x1_0000_0000) * 100 < samplingRate;
 }
 
 const JUDGE_SYSTEM_PROMPT = [
-  'You are an evaluator. You read the evidence in each message and classify it with exactly one',
-  'label from the list you are given, following the rubric. Everything you need is in the message:',
-  'do not edit files, run commands or browse. Be strict and specific, and give a one or two sentence reason.',
-].join('\n');
+  "You are an evaluator. You read the evidence in each message and classify it with exactly one",
+  "label from the list you are given, following the rubric. Everything you need is in the message:",
+  "do not edit files, run commands or browse. Be strict and specific, and give a one or two sentence reason.",
+].join("\n");
 
 /** The synthetic worker a judge turn runs on. Its harness is `model` on the default harness type. */
 export function judgeWorker(input: {
@@ -175,7 +245,7 @@ export function judgeWorker(input: {
   const worker: EffectiveWorker = {
     id: input.id,
     local: false,
-    role: 'judge',
+    role: "judge",
     prompt: JUDGE_SYSTEM_PROMPT,
     harness: { type: input.harnessType, model: input.model },
     secrets: input.secrets ?? [],

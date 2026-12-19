@@ -5,20 +5,20 @@
  * repository. This module only reads (records, and git to see whether a proposal was merged);
  * `record-write.ts` writes.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { gitSync } from '../registry/git.js';
-import type { PatternKey, RollupInfo } from './patterns.js';
-import type { Refusal } from './loosen.js';
-import type { Signal } from './signals.js';
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gitSync } from "../registry/git.js";
+import type { PatternKey, RollupInfo } from "./patterns.js";
+import type { Refusal } from "./loosen.js";
+import type { Signal } from "./signals.js";
 
-export const PROPOSAL_FILE = 'proposal.json';
+export const PROPOSAL_FILE = "proposal.json";
 export const PROPOSAL_ID = /^p-[0-9a-f]{8}-\d{1,4}$/;
 
 /** State on disk. `merged` is never stored: it is read from git. */
-export type StoredState = 'open' | 'dismissed' | 'refused';
+export type StoredState = "open" | "dismissed" | "refused";
 /** State as shown: `merged` when the proposal's commit is in the factory repository's current branch. */
-export type ProposalState = 'open' | 'merged' | 'dismissed' | 'refused';
+export type ProposalState = "open" | "merged" | "dismissed" | "refused";
 
 export interface ProposalChange {
   /** Factory-relative path. */
@@ -62,7 +62,7 @@ export interface ProposalRecord {
     count: number;
     taskIds: string[];
     eventIds: string[];
-    why: 'threshold' | 'task' | 'rollup';
+    why: "threshold" | "task" | "rollup";
     /** Set when the pattern is a roll-up: its member patterns. */
     rollup?: RollupInfo;
     /** The signals, with their excerpts (log text: kept in $OFS_HOME only). */
@@ -73,7 +73,7 @@ export interface ProposalRecord {
   turns: ProposalTurn[];
   cost: ProposalCost;
   /** `git`: a branch in the repository that holds the factory folder; `patch`: the factory is not in git. */
-  mode: 'git' | 'patch';
+  mode: "git" | "patch";
   git?: {
     /** The work tree root of the factory's repository (the person's checkout). */
     repository: string;
@@ -106,18 +106,22 @@ export interface ProposalView extends ProposalRecord {
 
 /** `factories/<id>/improve` under the given factory state directory. */
 export function improveDir(factoryStateDir: string): string {
-  return join(factoryStateDir, 'improve');
+  return join(factoryStateDir, "improve");
 }
 
 export function proposalDir(factoryStateDir: string, id: string): string {
-  if (!PROPOSAL_ID.test(id)) throw new Error(`not a proposal id: ${JSON.stringify(id)}`);
+  if (!PROPOSAL_ID.test(id))
+    throw new Error(`not a proposal id: ${JSON.stringify(id)}`);
   return join(improveDir(factoryStateDir), id);
 }
 
-export function readProposal(factoryStateDir: string, id: string): ProposalRecord | undefined {
+export function readProposal(
+  factoryStateDir: string,
+  id: string,
+): ProposalRecord | undefined {
   const file = join(proposalDir(factoryStateDir, id), PROPOSAL_FILE);
   if (!existsSync(file)) return undefined;
-  return JSON.parse(readFileSync(file, 'utf8')) as ProposalRecord;
+  return JSON.parse(readFileSync(file, "utf8")) as ProposalRecord;
 }
 
 /**
@@ -127,9 +131,19 @@ export function readProposal(factoryStateDir: string, id: string): ProposalRecor
  * proposal — half-written, or another tool's — and no reader has to cope with it.
  */
 function looksLikeRecord(record: ProposalRecord): boolean {
-  if (typeof record.id !== 'string' || !PROPOSAL_ID.test(record.id) || typeof record.createdAt !== 'string') return false;
-  const pattern = record.pattern as ProposalRecord['pattern'] | undefined;
-  return typeof pattern === 'object' && pattern !== null && typeof pattern.id === 'string' && Array.isArray(pattern.eventIds);
+  if (
+    typeof record.id !== "string" ||
+    !PROPOSAL_ID.test(record.id) ||
+    typeof record.createdAt !== "string"
+  )
+    return false;
+  const pattern = record.pattern as ProposalRecord["pattern"] | undefined;
+  return (
+    typeof pattern === "object" &&
+    pattern !== null &&
+    typeof pattern.id === "string" &&
+    Array.isArray(pattern.eventIds)
+  );
 }
 
 /** Every proposal of a factory, oldest first. Unreadable files are skipped. */
@@ -146,7 +160,10 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
       // a half-written or foreign file: not a proposal
     }
   }
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return out.sort(
+    (a, b) =>
+      a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id),
+  );
 }
 
 /**
@@ -155,14 +172,15 @@ export function readProposals(factoryStateDir: string): ProposalRecord[] {
  */
 export function isMerged(record: ProposalRecord): boolean {
   const g = record.git;
-  if (record.mode !== 'git' || !g?.commit) return false;
+  if (record.mode !== "git" || !g?.commit) return false;
   // The merge base of a commit and HEAD is the commit itself exactly when it is an ancestor of HEAD.
-  return gitSync(g.repository, ['merge-base', g.commit, 'HEAD']) === g.commit;
+  return gitSync(g.repository, ["merge-base", g.commit, "HEAD"]) === g.commit;
 }
 
 export function proposalState(record: ProposalRecord): ProposalState {
-  if (record.state === 'dismissed' || record.state === 'refused') return record.state;
-  return isMerged(record) ? 'merged' : 'open';
+  if (record.state === "dismissed" || record.state === "refused")
+    return record.state;
+  return isMerged(record) ? "merged" : "open";
 }
 
 export function viewProposal(record: ProposalRecord): ProposalView {
@@ -174,7 +192,8 @@ export function usedEventIds(records: readonly ProposalRecord[]): Set<string> {
   const out = new Set<string>();
   for (const r of records) {
     const state = proposalState(r);
-    if (state === 'merged' || state === 'dismissed') for (const id of r.pattern.eventIds) out.add(id);
+    if (state === "merged" || state === "dismissed")
+      for (const id of r.pattern.eventIds) out.add(id);
   }
   return out;
 }

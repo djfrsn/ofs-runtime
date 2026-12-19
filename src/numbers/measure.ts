@@ -9,14 +9,14 @@
  *
  * Definitions: docs/measure.md (scorers, validation, benchmarks) and docs/ui.md ("Measure").
  */
-import type { NumbersEvent } from './facts.js';
+import type { NumbersEvent } from "./facts.js";
 
 // ---------------------------------------------------------------------------
 // Scorers: the verdicts in the log
 // ---------------------------------------------------------------------------
 
 /** Event types the scorer tallies read. Readers may fetch only these. */
-export const SCORE_EVENT_TYPES: readonly string[] = ['score.recorded'];
+export const SCORE_EVENT_TYPES: readonly string[] = ["score.recorded"];
 
 /** How many of a scorer's most recent verdicts are kept. */
 export const LAST_VERDICTS = 10;
@@ -48,16 +48,21 @@ export interface ScorerTally {
   rubricDigest?: string;
 }
 
-const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const num = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
-const obj = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+const str = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+const num = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isFinite(value) ? value : undefined;
+const obj = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 
 /** `worker implementer`, `stage review`, or `task` for a whole-task score. */
 export function targetLabel(target: unknown): string {
   const t = obj(target);
-  const kind = str(t.kind) ?? 'task';
+  const kind = str(t.kind) ?? "task";
   const name = str(t.name);
-  return name !== undefined && name !== '' ? `${kind} ${name}` : kind;
+  return name !== undefined && name !== "" ? `${kind} ${name}` : kind;
 }
 
 export function emptyScorerTally(slug: string): ScorerTally {
@@ -65,11 +70,14 @@ export function emptyScorerTally(slug: string): ScorerTally {
 }
 
 /** Folds one event into the tallies, keyed by scorer slug. Events must come in log order. */
-export function foldScore(tallies: Map<string, ScorerTally>, event: NumbersEvent): void {
-  if (event.type !== 'score.recorded') return;
+export function foldScore(
+  tallies: Map<string, ScorerTally>,
+  event: NumbersEvent,
+): void {
+  if (event.type !== "score.recorded") return;
   const p = obj(event.payload);
   const slug = str(p.slug);
-  if (slug === undefined || slug === '') return;
+  if (slug === undefined || slug === "") return;
   const tally = tallies.get(slug) ?? emptyScorerTally(slug);
   tally.name = str(p.scorer) ?? tally.name;
   tally.verdicts += 1;
@@ -81,11 +89,11 @@ export function foldScore(tallies: Map<string, ScorerTally>, event: NumbersEvent
   if (digest !== undefined) tally.rubricDigest = digest;
   else delete tally.rubricDigest;
   tally.last.unshift({
-    taskId: event.taskId ?? '',
+    taskId: event.taskId ?? "",
     target: targetLabel(p.target),
-    label: str(p.label) ?? '',
+    label: str(p.label) ?? "",
     passed: p.passed === true,
-    reason: str(p.reason) ?? '',
+    reason: str(p.reason) ?? "",
     at: event.time,
   });
   if (tally.last.length > LAST_VERDICTS) tally.last.length = LAST_VERDICTS;
@@ -93,7 +101,9 @@ export function foldScore(tallies: Map<string, ScorerTally>, event: NumbersEvent
 }
 
 /** The tallies of every scorer that recorded a verdict in these events (in log order). */
-export function tallyScores(events: Iterable<NumbersEvent>): Map<string, ScorerTally> {
+export function tallyScores(
+  events: Iterable<NumbersEvent>,
+): Map<string, ScorerTally> {
   const tallies = new Map<string, ScorerTally>();
   for (const event of events) foldScore(tallies, event);
   return tallies;
@@ -124,8 +134,11 @@ export interface AgreementNumbers {
 }
 
 /** Reads a stored agreement record. Undefined when the file held nothing that reads as one. */
-export function readAgreementNumbers(record: unknown): AgreementNumbers | undefined {
-  if (typeof record !== 'object' || record === null || Array.isArray(record)) return undefined;
+export function readAgreementNumbers(
+  record: unknown,
+): AgreementNumbers | undefined {
+  if (typeof record !== "object" || record === null || Array.isArray(record))
+    return undefined;
   const r = record as Record<string, unknown>;
   const thresholds = obj(r.thresholds);
   const out: AgreementNumbers = {
@@ -149,7 +162,8 @@ export interface ScorerState {
   reason: string;
 }
 
-const percent = (value: number | null): string => (value === null ? 'n/a' : `${Math.round(value * 100)}%`);
+const percent = (value: number | null): string =>
+  value === null ? "n/a" : `${Math.round(value * 100)}%`;
 
 /**
  * A scorer is validated only by an agreement record that passes and that was computed under the
@@ -169,29 +183,61 @@ const percent = (value: number | null): string => (value === null ? 'n/a' : `${M
  * verdict in the log at all is judged on the record alone: there is nothing then for the record to
  * disagree with.
  */
-export function scorerState(record: AgreementNumbers | undefined, verdicts: Pick<ScorerTally, 'verdicts' | 'rubricDigest'>): ScorerState {
+export function scorerState(
+  record: AgreementNumbers | undefined,
+  verdicts: Pick<ScorerTally, "verdicts" | "rubricDigest">,
+): ScorerState {
   if (record === undefined) {
-    return { validated: false, reason: 'no agreement record yet: label the same tasks yourself, then run ofs score agreement <scorer> --labels <file>' };
+    return {
+      validated: false,
+      reason:
+        "no agreement record yet: label the same tasks yourself, then run ofs score agreement <scorer> --labels <file>",
+    };
   }
   if (record.rubricDigest === undefined) {
-    return { validated: false, reason: 'the agreement record does not say which rubric it was computed under: score again and label again' };
+    return {
+      validated: false,
+      reason:
+        "the agreement record does not say which rubric it was computed under: score again and label again",
+    };
   }
   if (verdicts.verdicts > 0 && verdicts.rubricDigest === undefined) {
-    return { validated: false, reason: 'the latest score does not say which rubric it was made under, so the agreement record cannot be tied to it' };
+    return {
+      validated: false,
+      reason:
+        "the latest score does not say which rubric it was made under, so the agreement record cannot be tied to it",
+    };
   }
-  if (verdicts.rubricDigest !== undefined && verdicts.rubricDigest !== record.rubricDigest) {
-    return { validated: false, reason: 'the rubric or the labels changed since the agreement record: score again and label again' };
+  if (
+    verdicts.rubricDigest !== undefined &&
+    verdicts.rubricDigest !== record.rubricDigest
+  ) {
+    return {
+      validated: false,
+      reason:
+        "the rubric or the labels changed since the agreement record: score again and label again",
+    };
   }
   if (record.minSamples === null || record.minAgreement === null) {
-    return { validated: false, reason: `the agreement record (n=${record.n}) names no thresholds to judge it by: run ofs score agreement again` };
+    return {
+      validated: false,
+      reason: `the agreement record (n=${record.n}) names no thresholds to judge it by: run ofs score agreement again`,
+    };
   }
-  if (record.agreement === null || record.n < record.minSamples || record.agreement < record.minAgreement) {
+  if (
+    record.agreement === null ||
+    record.n < record.minSamples ||
+    record.agreement < record.minAgreement
+  ) {
     return {
       validated: false,
       reason: `agreement ${percent(record.agreement)} on n=${record.n} does not meet the thresholds (needs n >= ${record.minSamples}, agreement >= ${percent(record.minAgreement)})`,
     };
   }
-  return { validated: true, reason: `agreement ${percent(record.agreement)} on n=${record.n} meets the thresholds` };
+  return {
+    validated: true,
+    reason: `agreement ${percent(record.agreement)} on n=${record.n} meets the thresholds`,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -217,8 +263,8 @@ export interface CostPassPoint {
 }
 
 /** Why a configuration is not a point on the chart. Both are listed under it, never drawn at zero. */
-export const COST_NOT_REPORTED = 'cost not reported';
-export const NO_PASS_RATE = 'no pass rate from the code checks';
+export const COST_NOT_REPORTED = "cost not reported";
+export const NO_PASS_RATE = "no pass rate from the code checks";
 
 export interface CostPassChart {
   /** One point per configuration that reported both a cost and a pass rate, in the given order. */
@@ -232,12 +278,28 @@ export interface CostPassChart {
  * cost, or whose trials no code check decided, is **not** drawn at zero: it is listed under the
  * chart with the reason, because zero would be a measurement nobody made.
  */
-export function costAgainstPassRate(rows: readonly CostPassRow[]): CostPassChart {
+export function costAgainstPassRate(
+  rows: readonly CostPassRow[],
+): CostPassChart {
   const chart: CostPassChart = { points: [], omitted: [] };
   for (const row of rows) {
-    if (row.costUsd === null) chart.omitted.push({ configuration: row.configuration, reason: COST_NOT_REPORTED });
-    else if (row.passRate === null) chart.omitted.push({ configuration: row.configuration, reason: NO_PASS_RATE });
-    else chart.points.push({ configuration: row.configuration, costUsd: row.costUsd, passRate: row.passRate, ran: row.ran });
+    if (row.costUsd === null)
+      chart.omitted.push({
+        configuration: row.configuration,
+        reason: COST_NOT_REPORTED,
+      });
+    else if (row.passRate === null)
+      chart.omitted.push({
+        configuration: row.configuration,
+        reason: NO_PASS_RATE,
+      });
+    else
+      chart.points.push({
+        configuration: row.configuration,
+        costUsd: row.costUsd,
+        passRate: row.passRate,
+        ran: row.ran,
+      });
   }
   return chart;
 }

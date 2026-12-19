@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach } from 'vitest';
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach } from "vitest";
 import type {
   Edge,
   EffectiveFactory,
@@ -10,18 +10,18 @@ import type {
   JsonObject,
   Scope,
   Stage,
-} from '../../src/model/types.js';
-import { isSimulatedCrash } from '../../src/exec/errors.js';
-import type { Executor, RunOutcome } from '../../src/exec/executor.js';
-import { answerGate } from '../../src/exec/gates.js';
+} from "../../src/model/types.js";
+import { isSimulatedCrash } from "../../src/exec/errors.js";
+import type { Executor, RunOutcome } from "../../src/exec/executor.js";
+import { answerGate } from "../../src/exec/gates.js";
 
 /** Points `OFS_HOME` at a fresh temp directory for each test and removes it afterwards. */
 export function useTempHome(): { readonly home: string } {
-  const state = { home: '' };
+  const state = { home: "" };
   let previous: string | undefined;
   beforeEach(() => {
     previous = process.env.OFS_HOME;
-    state.home = mkdtempSync(join(tmpdir(), 'ofs-exec-'));
+    state.home = mkdtempSync(join(tmpdir(), "ofs-exec-"));
     process.env.OFS_HOME = state.home;
   });
   afterEach(() => {
@@ -63,23 +63,39 @@ export interface FactorySpec {
   name: string;
   root: string;
   workers: Record<string, { role?: string; prompt?: string }>;
-  blueprint: { worker: string; start: EdgeSpec; stages: Record<string, StageSpec> };
+  blueprint: {
+    worker: string;
+    start: EdgeSpec;
+    stages: Record<string, StageSpec>;
+  };
   x?: JsonObject;
 }
 
 function edges(spec: EdgeSpec): Edge[] {
-  return typeof spec === 'string' ? [{ to: spec, ext: {} }] : spec.map((e) => ({ to: e.to, when: e.when, ext: {} }));
+  return typeof spec === "string"
+    ? [{ to: spec, ext: {} }]
+    : spec.map((e) => ({ to: e.to, when: e.when, ext: {} }));
 }
 
 function gates(spec: Record<string, GateSpec> | undefined): Gate[] {
   return Object.entries(spec ?? {}).map(([name, g]) => {
-    const gate: Gate = { name, prompt: g.prompt, outputs: g.outputs, ext: g.x ? { 'x-ofs': g.x } : {} };
+    const gate: Gate = {
+      name,
+      prompt: g.prompt,
+      outputs: g.outputs,
+      ext: g.x ? { "x-ofs": g.x } : {},
+    };
     if (g.when !== undefined) gate.when = g.when;
     return gate;
   });
 }
 
-function scope(name: string, worker: string, start: EdgeSpec, specs: Record<string, StageSpec>): Scope {
+function scope(
+  name: string,
+  worker: string,
+  start: EdgeSpec,
+  specs: Record<string, StageSpec>,
+): Scope {
   const stages: Record<string, Stage> = {};
   for (const [stageName, s] of Object.entries(specs)) {
     const base = {
@@ -87,15 +103,25 @@ function scope(name: string, worker: string, start: EdgeSpec, specs: Record<stri
       worker: s.worker,
       gates: gates(s.gates),
       to: edges(s.to),
-      ext: s.x ? { 'x-ofs': s.x } : {},
+      ext: s.x ? { "x-ofs": s.x } : {},
     };
     const extra: Partial<Stage> = {};
     if (s.description !== undefined) extra.description = s.description;
     if (s.inputs !== undefined) extra.inputs = s.inputs;
     if (s.outputs !== undefined) extra.outputs = s.outputs;
     stages[stageName] = s.scope
-      ? ({ ...base, ...extra, kind: 'scope', scope: scope(stageName, s.worker, s.scope.start, s.scope.stages) } as Stage)
-      : ({ ...base, ...extra, kind: 'leaf', prompt: s.prompt ?? `Do the ${stageName} work.` } as Stage);
+      ? ({
+          ...base,
+          ...extra,
+          kind: "scope",
+          scope: scope(stageName, s.worker, s.scope.start, s.scope.stages),
+        } as Stage)
+      : ({
+          ...base,
+          ...extra,
+          kind: "leaf",
+          prompt: s.prompt ?? `Do the ${stageName} work.`,
+        } as Stage);
   }
   return { name, worker, start: edges(start), stages };
 }
@@ -106,9 +132,9 @@ export function makeFactory(spec: FactorySpec): EffectiveFactory {
     workers[id] = {
       id,
       local: true,
-      role: w.role ?? 'custom',
+      role: w.role ?? "custom",
       prompt: w.prompt ?? `SYSTEM PROMPT OF ${id.toUpperCase()}`,
-      harness: { type: 'fake', model: 'fake-model-1' },
+      harness: { type: "fake", model: "fake-model-1" },
       secrets: [],
       mcpServers: {},
       requiredRepos: [],
@@ -116,7 +142,9 @@ export function makeFactory(spec: FactorySpec): EffectiveFactory {
       ext: {},
     };
   }
-  const foreman = Object.entries(spec.workers).find(([, w]) => w.role === 'foreman')?.[0] ?? spec.blueprint.worker;
+  const foreman =
+    Object.entries(spec.workers).find(([, w]) => w.role === "foreman")?.[0] ??
+    spec.blueprint.worker;
   return {
     root: spec.root,
     name: spec.name,
@@ -124,11 +152,18 @@ export function makeFactory(spec: FactorySpec): EffectiveFactory {
     codeForges: [],
     workers,
     foreman,
-    blueprint: { root: scope('root', spec.blueprint.worker, spec.blueprint.start, spec.blueprint.stages) },
-    ext: spec.x ? { 'x-ofs': spec.x } : {},
+    blueprint: {
+      root: scope(
+        "root",
+        spec.blueprint.worker,
+        spec.blueprint.start,
+        spec.blueprint.stages,
+      ),
+    },
+    ext: spec.x ? { "x-ofs": spec.x } : {},
     loaded: {
       root: spec.root,
-      factory: { file: 'factory.yaml', data: { name: spec.name } },
+      factory: { file: "factory.yaml", data: { name: spec.name } },
       workers: {},
       automations: {},
       runners: {},
@@ -175,15 +210,22 @@ export async function drive(
       }
       throw error;
     }
-    if (outcome.status !== 'waiting_gate') return { outcome, executor: current };
+    if (outcome.status !== "waiting_gate")
+      return { outcome, executor: current };
     const gate = outcome.openGates[0];
     const next = queue.shift();
-    if (!gate || !next) throw new Error(`no scripted answer for open gate ${gate?.gate ?? '?'}`);
-    if (next.gate !== gate.gate) throw new Error(`expected gate ${next.gate} to be open, found ${gate.gate}`);
-    const input: { choice?: string; text?: string; channel: string } = { channel: 'cli' };
+    if (!gate || !next)
+      throw new Error(`no scripted answer for open gate ${gate?.gate ?? "?"}`);
+    if (next.gate !== gate.gate)
+      throw new Error(
+        `expected gate ${next.gate} to be open, found ${gate.gate}`,
+      );
+    const input: { choice?: string; text?: string; channel: string } = {
+      channel: "cli",
+    };
     if (next.choice !== undefined) input.choice = next.choice;
     if (next.text !== undefined) input.text = next.text;
-    answerGate(current.store, gate.id, input, next.by ?? 'reviewer');
+    answerGate(current.store, gate.id, input, next.by ?? "reviewer");
   }
-  throw new Error('task did not settle');
+  throw new Error("task did not settle");
 }

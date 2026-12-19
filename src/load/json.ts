@@ -1,28 +1,28 @@
-import type { Json, JsonObject } from '../model/types.js';
+import type { Json, JsonObject } from "../model/types.js";
 
 /** Escapes one JSON pointer reference token (RFC 6901). */
 export function escapeToken(token: string | number): string {
-  return String(token).replace(/~/g, '~0').replace(/\//g, '~1');
+  return String(token).replace(/~/g, "~0").replace(/\//g, "~1");
 }
 
 /** Appends reference tokens to a JSON pointer. */
 export function pointer(base: string, ...tokens: (string | number)[]): string {
-  return base + tokens.map((t) => '/' + escapeToken(t)).join('');
+  return base + tokens.map((t) => "/" + escapeToken(t)).join("");
 }
 
 export function isObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export function isString(value: unknown): value is string {
-  return typeof value === 'string';
+  return typeof value === "string";
 }
 
 /** The `x-*` extension fields of an object, by key. */
 export function extensionFields(value: JsonObject): JsonObject {
   const ext: JsonObject = {};
   for (const [key, v] of Object.entries(value)) {
-    if (key.startsWith('x-')) ext[key] = v;
+    if (key.startsWith("x-")) ext[key] = v;
   }
   return ext;
 }
@@ -37,7 +37,11 @@ export function objectList(value: Json | undefined): JsonObject[] {
 }
 
 /** Object items of an array value with their original indexes (for accurate pointers). */
-export function indexedObjects(value: Json | undefined): [JsonObject, number][] {
+export function indexedObjects(
+  value: Json | undefined,
+): [JsonObject, number][] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((item, i): [JsonObject, number][] => (isObject(item) ? [[item, i]] : []));
+  return value.flatMap((item, i): [JsonObject, number][] =>
+    isObject(item) ? [[item, i]] : [],
+  );
 }

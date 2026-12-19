@@ -2,12 +2,12 @@
  * What every route of the control room gets: the read-only home, the clock, and the per-factory
  * numbers and scores indexes.
  */
-import { factoryPaths, taskWorkspaceSpellings } from '../../exec/home.js';
-import type { RegisteredFactory } from '../../registry/config.js';
-import type { ReadHome } from '../../runtime/read.js';
-import { FactoryIndex } from './index-cache.js';
-import { ScoresIndex } from './measure-index.js';
-import { NumbersIndex } from './numbers-index.js';
+import { factoryPaths, taskWorkspaceSpellings } from "../../exec/home.js";
+import type { RegisteredFactory } from "../../registry/config.js";
+import type { ReadHome } from "../../runtime/read.js";
+import { FactoryIndex } from "./index-cache.js";
+import { ScoresIndex } from "./measure-index.js";
+import { NumbersIndex } from "./numbers-index.js";
 
 export class UiContext {
   private readonly indexes = new Map<string, FactoryIndex>();
@@ -39,8 +39,13 @@ export class UiContext {
     if (!index) {
       // Where this factory's workspaces are, so a refused tool call is grouped by whether it
       // aimed inside the task's own folder — the very thing the improvement report is told.
-      const paths = factoryPaths({ name: entry.name, root: entry.path }, this.home.env);
-      index = new NumbersIndex(this.home.store(entry), { workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId) });
+      const paths = factoryPaths(
+        { name: entry.name, root: entry.path },
+        this.home.env,
+      );
+      index = new NumbersIndex(this.home.store(entry), {
+        workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
+      });
       this.numberIndexes.set(entry.id, index);
     }
     index.refresh();
@@ -65,6 +70,6 @@ export class UiContext {
 
 /** The first line of a request, at most 200 characters. */
 export function titleOf(request: string): string {
-  const line = request.trim().split('\n')[0] ?? '';
+  const line = request.trim().split("\n")[0] ?? "";
   return line.length > 200 ? `${line.slice(0, 199)}…` : line;
 }

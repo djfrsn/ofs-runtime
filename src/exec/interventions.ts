@@ -1,8 +1,8 @@
-import { UnknownTaskError } from './errors.js';
-import { newEvent } from './events.js';
-import { rootRunId } from './ids.js';
-import type { Phase, Position } from './position.js';
-import { TERMINAL_STATUSES, type Store } from './store.js';
+import { UnknownTaskError } from "./errors.js";
+import { newEvent } from "./events.js";
+import { rootRunId } from "./ids.js";
+import type { Phase, Position } from "./position.js";
+import { TERMINAL_STATUSES, type Store } from "./store.js";
 
 /** Human interventions besides gate answers. Each one is a first-class event in the log. */
 
@@ -23,7 +23,11 @@ export { rootRunId };
  * Cancels a task that has not finished. Open gates stay in the log as they are; a runner working
  * on the task drops its current step and stops.
  */
-export function cancelTask(store: Store, taskId: string, who: Who & { reason?: string }): void {
+export function cancelTask(
+  store: Store,
+  taskId: string,
+  who: Who & { reason?: string },
+): void {
   store.transaction(() => {
     const task = store.getTask(taskId);
     if (!task) throw new UnknownTaskError(taskId);
@@ -33,11 +37,13 @@ export function cancelTask(store: Store, taskId: string, who: Who & { reason?: s
     store.append(
       taskId,
       [
-        newEvent('task.cancelled', {
-          reason: who.reason ?? 'cancelled',
+        newEvent("task.cancelled", {
+          reason: who.reason ?? "cancelled",
           by: who.by,
-          channel: who.channel ?? 'api',
-          ...(who.interactive !== undefined ? { interactive: who.interactive } : {}),
+          channel: who.channel ?? "api",
+          ...(who.interactive !== undefined
+            ? { interactive: who.interactive }
+            : {}),
         }),
       ],
       { runId: rootRunId(taskId) },
@@ -50,40 +56,56 @@ export function cancelTask(store: Store, taskId: string, who: Who & { reason?: s
  * bound that stopped it: attempts start again at 1 (the agent still gets the last feedback), and
  * a stage whose visit limit was hit may be entered once more. The next `run` continues.
  */
-export function retryTask(store: Store, taskId: string, who: Who & { note?: string }): void {
+export function retryTask(
+  store: Store,
+  taskId: string,
+  who: Who & { note?: string },
+): void {
   store.transaction(() => {
     const task = store.getTask(taskId);
     if (!task) throw new UnknownTaskError(taskId);
-    if (task.status !== 'failed') throw new InterventionError(`only a failed task can be retried (task ${taskId} is ${task.status})`);
+    if (task.status !== "failed")
+      throw new InterventionError(
+        `only a failed task can be retried (task ${taskId} is ${task.status})`,
+      );
     const position = retryPosition(store.getPosition(taskId));
-    const payload: { by: string; channel: string; interactive?: boolean; previousFailure: string; note?: string; position: Position } = {
+    const payload: {
+      by: string;
+      channel: string;
+      interactive?: boolean;
+      previousFailure: string;
+      note?: string;
+      position: Position;
+    } = {
       by: who.by,
-      channel: who.channel ?? 'api',
-      previousFailure: task.failureReason ?? '',
+      channel: who.channel ?? "api",
+      previousFailure: task.failureReason ?? "",
       position,
     };
     if (who.interactive !== undefined) payload.interactive = who.interactive;
     if (who.note !== undefined) payload.note = who.note;
-    store.append(taskId, [newEvent('task.retried', payload)], { runId: rootRunId(taskId) });
+    store.append(taskId, [newEvent("task.retried", payload)], {
+      runId: rootRunId(taskId),
+    });
   });
 }
 
 function retryPosition(position: Position): Position {
   const phase: Phase = structuredClone(position.phase);
   switch (phase.kind) {
-    case 'edges':
-    case 'turn':
-    case 'gates':
-    case 'checks':
+    case "edges":
+    case "turn":
+    case "gates":
+    case "checks":
       phase.attempt = 1;
       break;
-    case 'enter':
+    case "enter":
       phase.force = true;
       break;
-    case 'wait':
+    case "wait":
       break;
-    case 'done':
-      throw new InterventionError('the task has no step left to retry');
+    case "done":
+      throw new InterventionError("the task has no step left to retry");
   }
   return { stack: position.stack, phase };
 }

@@ -1,5 +1,5 @@
-import type { Command } from 'commander';
-import type { RuntimeOptions } from '../runtime/runtime.js';
+import type { Command } from "commander";
+import type { RuntimeOptions } from "../runtime/runtime.js";
 
 export interface CliIO {
   stdout(text: string): void;
@@ -13,7 +13,7 @@ export interface CliOptions {
   /** Current directory for factory selection. Default `process.cwd()`. */
   cwd?: string;
   /** Runtime options (tests inject the fake agent's driver factory and short timings here). */
-  runtime?: Omit<RuntimeOptions, 'env' | 'cwd'>;
+  runtime?: Omit<RuntimeOptions, "env" | "cwd">;
   /** Whether standard input is an interactive terminal. Default: `process.stdin.isTTY`. */
   interactive?: boolean;
 }

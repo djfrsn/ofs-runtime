@@ -3,9 +3,16 @@
  * machine config maps each role to an adapter and a model (`roles:` in `$OFS_HOME/config.yaml`).
  * Factory files never name the machine's models for a role; the machine does. See docs/review.md.
  */
-import type { AdapterConfig } from '../harness/adapters.js';
-import type { Diagnostic, EffectiveFactory, EffectiveHarness, EffectiveWorker, Json, JsonObject } from '../model/types.js';
-import type { RoleMapping } from '../registry/config.js';
+import type { AdapterConfig } from "../harness/adapters.js";
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  EffectiveHarness,
+  EffectiveWorker,
+  Json,
+  JsonObject,
+} from "../model/types.js";
+import type { RoleMapping } from "../registry/config.js";
 
 export type { RoleMapping };
 
@@ -14,23 +21,27 @@ export const ROLE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 
 /** Diagnostic codes of the machine-dependent role checks (documented in docs/review.md). */
 export const ROLE_CODES = {
-  'roles/unmapped': 'A worker declares a role that this machine config does not map.',
-  'roles/unknown-adapter': 'A role mapping (or its escalation or a candidate) names an adapter this machine does not have.',
+  "roles/unmapped":
+    "A worker declares a role that this machine config does not map.",
+  "roles/unknown-adapter":
+    "A role mapping (or its escalation or a candidate) names an adapter this machine does not have.",
 } as const;
 
 function isObject(v: Json | undefined): v is JsonObject {
-  return typeof v === 'object' && v !== null && !Array.isArray(v);
+  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 /**
  * The role a worker declares: `x-role` in its frontmatter, else `x-ofs.role`. One canonical
  * value; the loader reports a worker whose two forms disagree.
  */
-export function workerRole(worker: Pick<EffectiveWorker, 'ext'>): string | undefined {
-  const direct = worker.ext['x-role'];
-  if (typeof direct === 'string' && direct !== '') return direct;
-  const x = worker.ext['x-ofs'];
-  if (isObject(x) && typeof x.role === 'string' && x.role !== '') return x.role;
+export function workerRole(
+  worker: Pick<EffectiveWorker, "ext">,
+): string | undefined {
+  const direct = worker.ext["x-role"];
+  if (typeof direct === "string" && direct !== "") return direct;
+  const x = worker.ext["x-ofs"];
+  if (isObject(x) && typeof x.role === "string" && x.role !== "") return x.role;
   return undefined;
 }
 
@@ -40,19 +51,19 @@ export function workerRole(worker: Pick<EffectiveWorker, 'ext'>): string | undef
  * family. A mapping's `family` overrides this.
  */
 export function deriveFamily(adapter: string, model: string): string {
-  if (adapter === 'claude-code') return 'anthropic';
-  if (adapter === 'codex') return 'openai';
-  if (adapter === 'opencode') {
-    const slash = model.indexOf('/');
-    return slash > 0 ? model.slice(0, slash) : 'opencode';
+  if (adapter === "claude-code") return "anthropic";
+  if (adapter === "codex") return "openai";
+  if (adapter === "opencode") {
+    const slash = model.indexOf("/");
+    return slash > 0 ? model.slice(0, slash) : "opencode";
   }
   return adapter;
 }
 
 /** A model id without the `provider/` prefix opencode uses, so the same model compares equal across adapters. */
 export function modelId(adapter: string, model: string): string {
-  if (adapter === 'opencode') {
-    const slash = model.indexOf('/');
+  if (adapter === "opencode") {
+    const slash = model.indexOf("/");
     return slash > 0 ? model.slice(slash + 1) : model;
   }
   return model;
@@ -63,25 +74,50 @@ function workerFile(worker: EffectiveWorker): { file?: string } {
 }
 
 function rolePointer(worker: EffectiveWorker): string {
-  return typeof worker.ext['x-role'] === 'string' ? '/x-role' : '/x-ofs/role';
+  return typeof worker.ext["x-role"] === "string" ? "/x-role" : "/x-ofs/role";
 }
 
 /** Every adapter a role mapping names, with the config key that names it. */
-function mappingAdapters(role: string, mapping: RoleMapping): Array<{ key: string; adapter: string }> {
+function mappingAdapters(
+  role: string,
+  mapping: RoleMapping,
+): Array<{ key: string; adapter: string }> {
   const out = [{ key: `roles.${role}.adapter`, adapter: mapping.adapter }];
-  if (mapping.escalation) out.push({ key: `roles.${role}.escalation.adapter`, adapter: mapping.escalation.adapter ?? mapping.adapter });
+  if (mapping.escalation)
+    out.push({
+      key: `roles.${role}.escalation.adapter`,
+      adapter: mapping.escalation.adapter ?? mapping.adapter,
+    });
   (mapping.candidates ?? []).forEach((c, i) => {
-    out.push({ key: `roles.${role}.candidates[${i}].adapter`, adapter: c.adapter });
-    if (c.escalation) out.push({ key: `roles.${role}.candidates[${i}].escalation.adapter`, adapter: c.escalation.adapter ?? c.adapter });
+    out.push({
+      key: `roles.${role}.candidates[${i}].adapter`,
+      adapter: c.adapter,
+    });
+    if (c.escalation)
+      out.push({
+        key: `roles.${role}.candidates[${i}].escalation.adapter`,
+        adapter: c.escalation.adapter ?? c.adapter,
+      });
   });
   return out;
 }
 
 /** The harness a role mapping gives a worker. The worker's reasoning level is kept when the mapped adapter can select one. */
-export function mappedHarness(worker: EffectiveWorker, mapping: RoleMapping, adapters: Record<string, AdapterConfig>): EffectiveHarness {
-  const harness: EffectiveHarness = { type: mapping.adapter, model: mapping.model };
+export function mappedHarness(
+  worker: EffectiveWorker,
+  mapping: RoleMapping,
+  adapters: Record<string, AdapterConfig>,
+): EffectiveHarness {
+  const harness: EffectiveHarness = {
+    type: mapping.adapter,
+    model: mapping.model,
+  };
   const level = mapping.reasoningLevel ?? worker.harness.reasoningLevel;
-  if (level !== undefined && (mapping.reasoningLevel !== undefined || adapters[mapping.adapter]?.capabilities.reasoningLevel === true)) {
+  if (
+    level !== undefined &&
+    (mapping.reasoningLevel !== undefined ||
+      adapters[mapping.adapter]?.capabilities.reasoningLevel === true)
+  ) {
     harness.reasoningLevel = level;
   }
   if (worker.harness.auth !== undefined) harness.auth = worker.harness.auth;
@@ -107,7 +143,7 @@ export function applyRoles(
   const diagnostics: Diagnostic[] = [];
   const workers: Record<string, EffectiveWorker> = {};
   const checked = new Set<string>();
-  const known = Object.keys(adapters).sort().join(', ');
+  const known = Object.keys(adapters).sort().join(", ");
   for (const [id, worker] of Object.entries(effective.workers)) {
     const role = workerRole(worker);
     if (role === undefined) {
@@ -117,8 +153,8 @@ export function applyRoles(
     const mapping = roles[role];
     if (!mapping) {
       diagnostics.push({
-        code: 'roles/unmapped',
-        severity: 'error',
+        code: "roles/unmapped",
+        severity: "error",
         message: `Worker \`${id}\` declares role \`${role}\`, which this machine does not map. Add \`roles.${role}: { adapter: <adapter>, model: <model> }\` to the machine config ($OFS_HOME/config.yaml); see docs/review.md.`,
         ...workerFile(worker),
         pointer: rolePointer(worker),
@@ -131,25 +167,31 @@ export function applyRoles(
       for (const { key, adapter } of mappingAdapters(role, mapping)) {
         if (adapters[adapter]) continue;
         diagnostics.push({
-          code: 'roles/unknown-adapter',
-          severity: 'error',
+          code: "roles/unknown-adapter",
+          severity: "error",
           message: `The machine config's \`${key}\` is \`${adapter}\`, which has no adapter (role \`${role}\` of worker \`${id}\`). Known adapters: ${known}. Fix \`${key}\`, or add the adapter under \`adapters\`.`,
           ...workerFile(worker),
           pointer: rolePointer(worker),
         });
       }
     }
-    workers[id] = { ...worker, harness: mappedHarness(worker, mapping, adapters) };
+    workers[id] = {
+      ...worker,
+      harness: mappedHarness(worker, mapping, adapters),
+    };
   }
   return { effective: { ...effective, workers }, diagnostics };
 }
 
 /** Roles declared by the factory's workers, with the workers that declare each. */
-export function declaredRoles(effective: Pick<EffectiveFactory, 'workers'>): Map<string, string[]> {
+export function declaredRoles(
+  effective: Pick<EffectiveFactory, "workers">,
+): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const worker of Object.values(effective.workers)) {
     const role = workerRole(worker);
-    if (role !== undefined) out.set(role, [...(out.get(role) ?? []), worker.id]);
+    if (role !== undefined)
+      out.set(role, [...(out.get(role) ?? []), worker.id]);
   }
   return out;
 }

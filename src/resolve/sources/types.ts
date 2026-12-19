@@ -1,4 +1,4 @@
-import type { ComponentKind } from '../refs.js';
+import type { ComponentKind } from "../refs.js";
 
 /** One stored version of a component. */
 export interface ComponentVersion {

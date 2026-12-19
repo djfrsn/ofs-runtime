@@ -1,17 +1,17 @@
-import { UnknownTaskError } from '../exec/errors.js';
-import { GateAnswerError } from '../exec/gates.js';
-import { InterventionError } from '../exec/interventions.js';
-import { MachineConfigError } from '../registry/config.js';
-import { RegistryError } from '../registry/registry.js';
-import { WorkspaceError } from '../registry/worktrees.js';
-import { ImproveError } from '../improve/record-write.js';
-import { HumanOnlyError } from '../runtime/human.js';
-import { LookupError } from '../runtime/records.js';
-import { TaskRunError } from '../runtime/run.js';
-import { FactoryNotRunnableError } from '../runtime/runtime.js';
-import { RuntimeBusyError } from '../runtime/start.js';
-import type { CliIO } from './context.js';
-import { formatDiagnostic } from './format.js';
+import { UnknownTaskError } from "../exec/errors.js";
+import { GateAnswerError } from "../exec/gates.js";
+import { InterventionError } from "../exec/interventions.js";
+import { MachineConfigError } from "../registry/config.js";
+import { RegistryError } from "../registry/registry.js";
+import { WorkspaceError } from "../registry/worktrees.js";
+import { ImproveError } from "../improve/record-write.js";
+import { HumanOnlyError } from "../runtime/human.js";
+import { LookupError } from "../runtime/records.js";
+import { TaskRunError } from "../runtime/run.js";
+import { FactoryNotRunnableError } from "../runtime/runtime.js";
+import { RuntimeBusyError } from "../runtime/start.js";
+import type { CliIO } from "./context.js";
+import { formatDiagnostic } from "./format.js";
 
 /** Exit codes of every command. */
 export const EXIT = {
@@ -41,17 +41,28 @@ const USAGE_ERRORS = [
 export function reportError(io: CliIO, error: unknown): number {
   const message = error instanceof Error ? error.message : String(error);
   io.stderr(`error: ${message}\n`);
-  const diagnostics = error instanceof RegistryError || error instanceof FactoryNotRunnableError ? error.diagnostics : [];
+  const diagnostics =
+    error instanceof RegistryError || error instanceof FactoryNotRunnableError
+      ? error.diagnostics
+      : [];
   for (const d of diagnostics) io.stderr(`  ${formatDiagnostic(d)}\n`);
   if (error instanceof TaskRunError) {
     const id = error.taskId;
-    io.stderr(`task ${id} in ${error.factory.name} stopped with this error and is ${error.status === 'running' ? 'left running (status running; nothing runs it now)' : error.status}; its state and workspace are kept.\n`);
+    io.stderr(
+      `task ${id} in ${error.factory.name} stopped with this error and is ${error.status === "running" ? "left running (status running; nothing runs it now)" : error.status}; its state and workspace are kept.\n`,
+    );
     if (error.aboutModel) {
-      io.stderr(`  the model comes from the worker's \`model\` or \`harness.model\` in the factory (or from \`workerDefaults\`); check that this agent offers it.\n`);
+      io.stderr(
+        `  the model comes from the worker's \`model\` or \`harness.model\` in the factory (or from \`workerDefaults\`); check that this agent offers it.\n`,
+      );
     }
-    io.stderr(`  after fixing the cause, continue it with: ofs resume ${id}\n  or drop it with: ofs cancel ${id}\n`);
+    io.stderr(
+      `  after fixing the cause, continue it with: ofs resume ${id}\n  or drop it with: ofs cancel ${id}\n`,
+    );
   }
   // A run that stopped on a configuration problem (a repository without a checkout) is still a usage error.
   const cause = error instanceof TaskRunError ? error.cause : error;
-  return USAGE_ERRORS.some((type) => cause instanceof type) ? EXIT.usage : EXIT.failed;
+  return USAGE_ERRORS.some((type) => cause instanceof type)
+    ? EXIT.usage
+    : EXIT.failed;
 }

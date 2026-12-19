@@ -9,7 +9,11 @@
  */
 
 /** API keys that bill API credit. The default strip list when an adapter does not name its own. */
-export const DEFAULT_BILLING_KEYS: readonly string[] = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'OPENAI_API_KEY'];
+export const DEFAULT_BILLING_KEYS: readonly string[] = [
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "OPENAI_API_KEY",
+];
 
 /**
  * Variables a Claude Code session sets for its own children. Inherited by an agent the
@@ -18,20 +22,20 @@ export const DEFAULT_BILLING_KEYS: readonly string[] = ['ANTHROPIC_API_KEY', 'AN
  * and the parent app's messaging socket. They are always removed.
  */
 export const NESTED_SESSION_MARKERS: readonly string[] = [
-  'CLAUDECODE',
-  'CLAUDE_CODE_ENTRYPOINT',
-  'CLAUDE_AGENT_SDK_VERSION',
-  'CLAUDE_CODE_SESSION_ID',
-  'CLAUDE_CODE_HOST_SESSION_ID',
-  'CLAUDE_CODE_CHILD_SESSION',
-  'CLAUDE_CODE_SESSION_ATTENDED',
-  'CLAUDE_CODE_MESSAGING_SOCKET',
-  'CLAUDE_CODE_MESSAGING_TOKEN',
-  'CLAUDE_PID',
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_AGENT_SDK_VERSION",
+  "CLAUDE_CODE_SESSION_ID",
+  "CLAUDE_CODE_HOST_SESSION_ID",
+  "CLAUDE_CODE_CHILD_SESSION",
+  "CLAUDE_CODE_SESSION_ATTENDED",
+  "CLAUDE_CODE_MESSAGING_SOCKET",
+  "CLAUDE_CODE_MESSAGING_TOKEN",
+  "CLAUDE_PID",
 ];
 
 /** Set in every agent child so runtime commands can tell they are being run by an agent. */
-export const AGENT_SESSION_MARKER = 'OFS_AGENT_SESSION';
+export const AGENT_SESSION_MARKER = "OFS_AGENT_SESSION";
 
 export interface AgentEnvOptions {
   /** Names to remove (the adapter's `stripEnv`). */
@@ -51,7 +55,8 @@ export function buildAgentEnv(
     if (value === undefined || remove.has(name)) continue;
     env[name] = value;
   }
-  for (const [name, value] of Object.entries(options.extra ?? {})) env[name] = value;
-  env[AGENT_SESSION_MARKER] = '1';
+  for (const [name, value] of Object.entries(options.extra ?? {}))
+    env[name] = value;
+  env[AGENT_SESSION_MARKER] = "1";
   return env;
 }

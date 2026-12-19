@@ -3,17 +3,31 @@
  * with 500 tasks, a task with 5,000 events). Times are printed for the record; the bounds are
  * loose so a slow CI machine passes, and far below what makes a page feel slow.
  */
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { EventsPageResponse, OverviewResponse, TaskResponse, TasksResponse } from '../../src/ui/web/api-types.js';
-import { http, json, makeFixture, serve, type Fixture, type Running } from './helpers.js';
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type {
+  EventsPageResponse,
+  OverviewResponse,
+  TaskResponse,
+  TasksResponse,
+} from "../../src/ui/web/api-types.js";
+import {
+  http,
+  json,
+  makeFixture,
+  serve,
+  type Fixture,
+  type Running,
+} from "./helpers.js";
 
-async function timed<T>(fn: () => Promise<T>): Promise<{ ms: number; value: T }> {
+async function timed<T>(
+  fn: () => Promise<T>,
+): Promise<{ ms: number; value: T }> {
   const start = performance.now();
   const value = await fn();
   return { ms: Math.round(performance.now() - start), value };
 }
 
-describe('response times', () => {
+describe("response times", () => {
   let small: Fixture;
   let large: Fixture;
   let ui: Running;
@@ -33,37 +47,54 @@ describe('response times', () => {
     large?.cleanup();
   });
 
-  it('first view of the fixture home (page, overview, task list) in well under 1 s', async () => {
+  it("first view of the fixture home (page, overview, task list) in well under 1 s", async () => {
     const port = ui.server.port;
-    const { ms } = await timed(() => Promise.all([http(port, '/'), json<OverviewResponse>(port, '/api/overview'), json<TasksResponse>(port, '/api/tasks')]));
+    const { ms } = await timed(() =>
+      Promise.all([
+        http(port, "/"),
+        json<OverviewResponse>(port, "/api/overview"),
+        json<TasksResponse>(port, "/api/tasks"),
+      ]),
+    );
     console.log(`fixture home: first view data ${ms} ms`);
     expect(ms).toBeLessThan(1000);
   });
 
-  it('a factory with 500 tasks and a task with 5,000 events stay fast', async () => {
+  it("a factory with 500 tasks and a task with 5,000 events stay fast", async () => {
     const port = uiLarge.server.port;
     const big = large.manifest.large?.bigTask as string;
     expect(large.manifest.large?.bigTaskEvents).toBeGreaterThanOrEqual(5000);
 
-    const overview = await timed(() => json<OverviewResponse>(port, '/api/overview'));
-    const bulk = overview.value.factories.find((f) => f.name === 'bulk-imports');
+    const overview = await timed(() =>
+      json<OverviewResponse>(port, "/api/overview"),
+    );
+    const bulk = overview.value.factories.find(
+      (f) => f.name === "bulk-imports",
+    );
     expect(bulk?.counts.queued).toBe(501);
 
-    const list = await timed(() => json<TasksResponse>(port, '/api/tasks'));
+    const list = await timed(() => json<TasksResponse>(port, "/api/tasks"));
     expect(list.value.tasks.length).toBe(513);
     const listBytes = JSON.stringify(list.value).length;
 
-    const header = await timed(() => json<TaskResponse>(port, `/api/task/${big}`));
+    const header = await timed(() =>
+      json<TaskResponse>(port, `/api/task/${big}`),
+    );
     expect(header.value.task.eventCount).toBeGreaterThanOrEqual(5000);
 
-    const first = await timed(() => json<EventsPageResponse>(port, `/api/task/${big}/events`));
+    const first = await timed(() =>
+      json<EventsPageResponse>(port, `/api/task/${big}/events`),
+    );
     expect(first.value.events).toHaveLength(500);
 
     const all = await timed(async () => {
       let after = 0;
       let n = 0;
       for (;;) {
-        const page = await json<EventsPageResponse>(port, `/api/task/${big}/events?after=${after}&limit=1000`);
+        const page = await json<EventsPageResponse>(
+          port,
+          `/api/task/${big}/events?after=${after}&limit=1000`,
+        );
         n += page.events.length;
         if (page.done) return n;
         after = page.next as number;
@@ -72,7 +103,9 @@ describe('response times', () => {
     expect(all.value).toBe(header.value.task.eventCount);
 
     // A second overview reads only what is new since the first (the per-factory index).
-    const again = await timed(() => json<OverviewResponse>(port, '/api/overview'));
+    const again = await timed(() =>
+      json<OverviewResponse>(port, "/api/overview"),
+    );
 
     console.log(
       `large home: overview ${overview.ms} ms (again ${again.ms} ms), task list ${list.ms} ms (${list.value.tasks.length} tasks, ${listBytes} bytes), ` +

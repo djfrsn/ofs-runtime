@@ -1,106 +1,167 @@
-import { afterAll, describe, expect, it } from 'vitest';
-import { loadFactory, validateFactory } from '../../src/load/index.js';
-import { parseMarkdownWithFrontmatter } from '../../src/load/frontmatter.js';
-import { normaliseNewlines } from '../../src/load/fs.js';
-import { parseYamlMapping } from '../../src/load/yaml.js';
-import type { Diagnostic } from '../../src/model/types.js';
-import { Fixture } from '../helpers/fixture.js';
+import { afterAll, describe, expect, it } from "vitest";
+import { loadFactory, validateFactory } from "../../src/load/index.js";
+import { parseMarkdownWithFrontmatter } from "../../src/load/frontmatter.js";
+import { normaliseNewlines } from "../../src/load/fs.js";
+import { parseYamlMapping } from "../../src/load/yaml.js";
+import type { Diagnostic } from "../../src/model/types.js";
+import { Fixture } from "../helpers/fixture.js";
 
 const created: Fixture[] = [];
 afterAll(() => created.forEach((f) => f.cleanup()));
 
-describe('frontmatter (§3)', () => {
-  it('splits frontmatter and raw body', () => {
+describe("frontmatter (§3)", () => {
+  it("splits frontmatter and raw body", () => {
     const d: Diagnostic[] = [];
-    const doc = parseMarkdownWithFrontmatter('---\na: 1\n---\n# Title\n\n---\nmore\n', 'w.md', d);
+    const doc = parseMarkdownWithFrontmatter(
+      "---\na: 1\n---\n# Title\n\n---\nmore\n",
+      "w.md",
+      d,
+    );
     expect(d).toEqual([]);
-    expect(doc).toEqual({ data: { a: 1 }, body: '# Title\n\n---\nmore\n' });
+    expect(doc).toEqual({ data: { a: 1 }, body: "# Title\n\n---\nmore\n" });
   });
 
-  it('treats empty frontmatter as {} and allows an empty body', () => {
+  it("treats empty frontmatter as {} and allows an empty body", () => {
     const d: Diagnostic[] = [];
-    expect(parseMarkdownWithFrontmatter('---\n---', 'w.md', d)).toEqual({ data: {}, body: '' });
-    expect(parseMarkdownWithFrontmatter('---\n# only a comment\n---\nbody', 'w.md', d)).toEqual({ data: {}, body: 'body' });
+    expect(parseMarkdownWithFrontmatter("---\n---", "w.md", d)).toEqual({
+      data: {},
+      body: "",
+    });
+    expect(
+      parseMarkdownWithFrontmatter(
+        "---\n# only a comment\n---\nbody",
+        "w.md",
+        d,
+      ),
+    ).toEqual({ data: {}, body: "body" });
     expect(d).toEqual([]);
   });
 
-  it('reports YAML errors with the line number in the file', () => {
+  it("reports YAML errors with the line number in the file", () => {
     const d: Diagnostic[] = [];
-    parseMarkdownWithFrontmatter('---\na: 1\na: 2\n---\n', 'w.md', d);
+    parseMarkdownWithFrontmatter("---\na: 1\na: 2\n---\n", "w.md", d);
     expect(d).toHaveLength(1);
-    expect(d[0]!.code).toBe('yaml/duplicate-key');
-    expect(d[0]!.message).toContain('line 3');
+    expect(d[0]!.code).toBe("yaml/duplicate-key");
+    expect(d[0]!.message).toContain("line 3");
   });
 
-  it('normalises CRLF and CR to LF', () => {
-    expect(normaliseNewlines('a\r\nb\rc\n')).toBe('a\nb\nc\n');
-  });
-});
-
-describe('YAML documents (§3)', () => {
-  it('parses one mapping and rejects others', () => {
-    const d: Diagnostic[] = [];
-    expect(parseYamlMapping('a: [1, 2]\n', { file: 'f.yaml', emptyIsObject: false }, d)).toEqual({ a: [1, 2] });
-    expect(parseYamlMapping('', { file: 'f.yaml', emptyIsObject: false }, d)).toBeUndefined();
-    expect(parseYamlMapping('42\n', { file: 'f.yaml', emptyIsObject: false }, d)).toBeUndefined();
-    expect(d.map((x) => x.code)).toEqual(['yaml/not-mapping', 'yaml/not-mapping']);
-  });
-
-  it('keeps YAML 1.2 semantics (yes/no and dates stay strings)', () => {
-    const d: Diagnostic[] = [];
-    expect(parseYamlMapping('a: yes\nb: 2024-01-01\n', { file: 'f.yaml', emptyIsObject: false }, d)).toEqual({ a: 'yes', b: '2024-01-01' });
+  it("normalises CRLF and CR to LF", () => {
+    expect(normaliseNewlines("a\r\nb\rc\n")).toBe("a\nb\nc\n");
   });
 });
 
-describe('loadFactory', () => {
-  it('derives identity from paths and collects skills', async () => {
-    const fixture = Fixture.copy('full');
+describe("YAML documents (§3)", () => {
+  it("parses one mapping and rejects others", () => {
+    const d: Diagnostic[] = [];
+    expect(
+      parseYamlMapping(
+        "a: [1, 2]\n",
+        { file: "f.yaml", emptyIsObject: false },
+        d,
+      ),
+    ).toEqual({ a: [1, 2] });
+    expect(
+      parseYamlMapping("", { file: "f.yaml", emptyIsObject: false }, d),
+    ).toBeUndefined();
+    expect(
+      parseYamlMapping("42\n", { file: "f.yaml", emptyIsObject: false }, d),
+    ).toBeUndefined();
+    expect(d.map((x) => x.code)).toEqual([
+      "yaml/not-mapping",
+      "yaml/not-mapping",
+    ]);
+  });
+
+  it("keeps YAML 1.2 semantics (yes/no and dates stay strings)", () => {
+    const d: Diagnostic[] = [];
+    expect(
+      parseYamlMapping(
+        "a: yes\nb: 2024-01-01\n",
+        { file: "f.yaml", emptyIsObject: false },
+        d,
+      ),
+    ).toEqual({ a: "yes", b: "2024-01-01" });
+  });
+});
+
+describe("loadFactory", () => {
+  it("derives identity from paths and collects skills", async () => {
+    const fixture = Fixture.copy("full");
     created.push(fixture);
     const { loaded, diagnostics } = await loadFactory(fixture.root);
     expect(diagnostics).toEqual([]);
-    expect(Object.keys(loaded!.workers).sort()).toEqual(['foreman', 'implementer', 'reviewer']);
-    expect(Object.keys(loaded!.runners).sort()).toEqual(['linux-small', 'mac-large', 'windows']);
-    expect(Object.keys(loaded!.webhooks).sort()).toEqual(['alerts', 'simple']);
-    expect(Object.keys(loaded!.scorers).sort()).toEqual(['code-quality', 'review-depth', 'task-outcome']);
-    expect(Object.keys(loaded!.benchmarks.core!.tasks).sort()).toEqual(['first', 'second']);
-    expect(loaded!.workers.implementer!.file).toBe('workers/implementer/worker.md');
-    expect(loaded!.skillFiles).toEqual(['skills/release-notes/SKILL.md', 'workers/implementer/skills/testing/SKILL.md']);
+    expect(Object.keys(loaded!.workers).sort()).toEqual([
+      "foreman",
+      "implementer",
+      "reviewer",
+    ]);
+    expect(Object.keys(loaded!.runners).sort()).toEqual([
+      "linux-small",
+      "mac-large",
+      "windows",
+    ]);
+    expect(Object.keys(loaded!.webhooks).sort()).toEqual(["alerts", "simple"]);
+    expect(Object.keys(loaded!.scorers).sort()).toEqual([
+      "code-quality",
+      "review-depth",
+      "task-outcome",
+    ]);
+    expect(Object.keys(loaded!.benchmarks.core!.tasks).sort()).toEqual([
+      "first",
+      "second",
+    ]);
+    expect(loaded!.workers.implementer!.file).toBe(
+      "workers/implementer/worker.md",
+    );
+    expect(loaded!.skillFiles).toEqual([
+      "skills/release-notes/SKILL.md",
+      "workers/implementer/skills/testing/SKILL.md",
+    ]);
   });
 
-  it('normalises line endings in bodies and strips a byte-order mark', async () => {
-    const fixture = Fixture.copy('minimal');
+  it("normalises line endings in bodies and strips a byte-order mark", async () => {
+    const fixture = Fixture.copy("minimal");
     created.push(fixture);
-    fixture.write('workers/foreman/worker.md', '﻿---\r\nworkerRole: foreman\r\n---\r\nLine one\r\nLine two\rEnd\r\n');
+    fixture.write(
+      "workers/foreman/worker.md",
+      "﻿---\r\nworkerRole: foreman\r\n---\r\nLine one\r\nLine two\rEnd\r\n",
+    );
     const { loaded, diagnostics } = await loadFactory(fixture.root);
     expect(diagnostics).toEqual([]);
-    expect(loaded!.workers.foreman!.body).toBe('Line one\nLine two\nEnd\n');
+    expect(loaded!.workers.foreman!.body).toBe("Line one\nLine two\nEnd\n");
   });
 
-  it('returns no LoadedFactory without factory.yaml but still reads the rest', async () => {
-    const fixture = Fixture.copy('minimal');
+  it("returns no LoadedFactory without factory.yaml but still reads the rest", async () => {
+    const fixture = Fixture.copy("minimal");
     created.push(fixture);
-    fixture.remove('factory.yaml');
+    fixture.remove("factory.yaml");
     const result = await validateFactory(fixture.root);
     expect(result.loaded).toBeUndefined();
     expect(result.effective).toBeUndefined();
-    expect(result.diagnostics.map((d) => d.code)).toEqual(['layout/missing-factory']);
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      "layout/missing-factory",
+    ]);
   });
 
-  it('never throws for a missing directory', async () => {
-    const fixture = Fixture.copy('minimal');
+  it("never throws for a missing directory", async () => {
+    const fixture = Fixture.copy("minimal");
     created.push(fixture);
-    const result = await validateFactory(fixture.path('does-not-exist'));
-    expect(result.diagnostics.map((d) => d.code)).toEqual(['layout/missing-factory']);
+    const result = await validateFactory(fixture.path("does-not-exist"));
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      "layout/missing-factory",
+    ]);
   });
 
-  it('reports every problem of a document, sorted deterministically', async () => {
-    const fixture = Fixture.copy('full');
+  it("reports every problem of a document, sorted deterministically", async () => {
+    const fixture = Fixture.copy("full");
     created.push(fixture);
-    fixture.set('workers/reviewer/worker.md', ['colour'], 'blue').set('workers/reviewer/worker.md', ['workerRole'], 'boss');
+    fixture
+      .set("workers/reviewer/worker.md", ["colour"], "blue")
+      .set("workers/reviewer/worker.md", ["workerRole"], "boss");
     const { diagnostics } = await validateFactory(fixture.root);
     expect(diagnostics.map((d) => [d.code, d.pointer])).toEqual([
-      ['schema/unknown-property', '/colour'],
-      ['schema/enum', '/workerRole'],
+      ["schema/unknown-property", "/colour"],
+      ["schema/enum", "/workerRole"],
     ]);
   });
 });

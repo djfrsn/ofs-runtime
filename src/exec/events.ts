@@ -1,12 +1,12 @@
-import type { Json, TurnKind } from '../model/types.js';
-import type { Position } from './position.js';
+import type { Json, TurnKind } from "../model/types.js";
+import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
   ProofEvidenceCollectedPayload,
   ProofPlanApprovedPayload,
   ProofPlanRecordedPayload,
   ProofTamperFlaggedPayload,
-} from '../proof/types.js';
+} from "../proof/types.js";
 
 /**
  * The event log: one append-only log per factory, the source of truth of every run.
@@ -15,7 +15,13 @@ import type {
  */
 export const EVENT_SCHEMA_VERSION = 1;
 
-export type TaskStatusValue = 'queued' | 'running' | 'waiting_gate' | 'completed' | 'failed' | 'cancelled';
+export type TaskStatusValue =
+  | "queued"
+  | "running"
+  | "waiting_gate"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 /**
  * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
@@ -44,7 +50,7 @@ export interface Usage {
 
 /** What a score is about: one worker's turns, one stage, or the whole task. */
 export interface ScoreTarget {
-  kind: 'worker' | 'stage' | 'task';
+  kind: "worker" | "stage" | "task";
   /** The worker id or stage name; absent for `task`. */
   name?: string;
 }
@@ -60,40 +66,60 @@ export interface BenchCheckPayload {
   output: TextRef;
 }
 
-export type RiskTier = 'low' | 'medium' | 'high';
-export type ReviewIndependence = 'different-family' | 'different-model' | 'same-model-new-session';
+export type RiskTier = "low" | "medium" | "high";
+export type ReviewIndependence =
+  | "different-family"
+  | "different-model"
+  | "same-model-new-session";
 
 export interface PayloadMap {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: the tier declared when the task was created (`ofs run --risk`), see docs/review.md. */
-  'task.created': { request: string; entryStage?: string; risk?: RiskTier; position: Position };
-  'task.completed': { result: Json };
-  'task.failed': { reason: string; step: string };
+  "task.created": {
+    request: string;
+    entryStage?: string;
+    risk?: RiskTier;
+    position: Position;
+  };
+  "task.completed": { result: Json };
+  "task.failed": { reason: string; step: string };
   /** `interactive`: whether the command ran in an interactive terminal (absent when not known). */
-  'task.cancelled': { reason: string; by: string; channel: string; interactive?: boolean };
-  'task.retried': { by: string; channel: string; interactive?: boolean; previousFailure: string; note?: string; position: Position };
+  "task.cancelled": {
+    reason: string;
+    by: string;
+    channel: string;
+    interactive?: boolean;
+  };
+  "task.retried": {
+    by: string;
+    channel: string;
+    interactive?: boolean;
+    previousFailure: string;
+    note?: string;
+    position: Position;
+  };
   /** Reserved: a human changing the position or outputs by hand. Not written by this version. */
-  'task.override': { by: string; channel: string; text: string; change: Json };
+  "task.override": { by: string; channel: string; text: string; change: Json };
   // --- runners (one `run` call that did work) -------------------------------
-  'runner.started': { runner: string; takeover?: { previousRunner: string } };
-  'runner.stopped': { runner: string; status: TaskStatusValue };
+  "runner.started": { runner: string; takeover?: { previousRunner: string } };
+  "runner.stopped": { runner: string; status: TaskStatusValue };
   error: { during: string; message: string };
   // --- graph -----------------------------------------------------------------
-  'scope.entered': { scope: string };
-  'scope.left': { scope: string; endedAt: string; result: Json };
-  'visit.counted': { visit: number; maxVisits: number };
-  'visit.limit': { visit: number; maxVisits: number };
-  'stage.started': {
+  "scope.entered": { scope: string };
+  "scope.left": { scope: string; endedAt: string; result: Json };
+  "visit.counted": { visit: number; maxVisits: number };
+  "visit.limit": { visit: number; maxVisits: number };
+  "stage.started": {
     visit: number;
-    kind: 'leaf' | 'scope';
-    mode: 'inline' | 'child';
-    session?: 'worker' | 'fresh';
+    kind: "leaf" | "scope";
+    mode: "inline" | "child";
+    session?: "worker" | "fresh";
     headCommit: string | null;
     baseCommit: string | null;
   };
-  'stage.ended': { visit: number; headCommit: string | null };
+  "stage.ended": { visit: number; headCommit: string | null };
   /** The runtime committed the stage's uncommitted changes in one git worktree of the task. */
-  'workspace.committed': {
+  "workspace.committed": {
     visit: number;
     /** `owner/name` (with the forge when declared) of the repository. */
     repository: string;
@@ -104,11 +130,11 @@ export interface PayloadMap {
     paths: string[];
     pathCount: number;
   };
-  'edge.chosen': {
+  "edge.chosen": {
     scope: string;
     from: string;
     to: string;
-    how: 'code' | 'model';
+    how: "code" | "model";
     choice?: number;
     reason?: string;
     options: EdgeOption[];
@@ -117,18 +143,33 @@ export interface PayloadMap {
     /** Gates of `from` answered by a human in this visit, as `<stage>/<gate>`. */
     afterGates?: string[];
   };
-  'edge.rejected': { scope: string; from: string; attempt: number; reason: string; options: EdgeOption[] };
+  "edge.rejected": {
+    scope: string;
+    from: string;
+    attempt: number;
+    reason: string;
+    options: EdgeOption[];
+  };
   // --- agent turns -------------------------------------------------------------
-  'session.started': { sessionKey: string; sessionId: string | null; replayed: boolean };
-  'session.resumed': { sessionKey: string; sessionId: string | null };
+  "session.started": {
+    sessionKey: string;
+    sessionId: string | null;
+    replayed: boolean;
+  };
+  "session.resumed": { sessionKey: string; sessionId: string | null };
   /**
    * The one event written before its step ends: appended in its own transaction right before the
    * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
    * worker, adapter and model are the envelope's, as in `turn.completed`. Information only:
    * nothing counts it, and a turn that was started and never completed is simply asked again.
    */
-  'turn.started': { kind: TurnKind; sessionKey: string; attempt: number; visit?: number };
-  'turn.completed': {
+  "turn.started": {
+    kind: TurnKind;
+    sessionKey: string;
+    attempt: number;
+    visit?: number;
+  };
+  "turn.completed": {
     kind: TurnKind;
     sessionKey: string;
     attempt: number;
@@ -141,10 +182,15 @@ export interface PayloadMap {
     usage?: Usage;
     stopReason?: string;
   };
-  'permission.decided': { tool: string; toolKind: string; command?: string; decision: 'allowed' | 'denied' };
-  'output.rejected': { visit: number; attempt: number; reason: string };
-  'output.accepted': { visit: number; attempt: number; outputs: Json };
-  'check.ran': {
+  "permission.decided": {
+    tool: string;
+    toolKind: string;
+    command?: string;
+    decision: "allowed" | "denied";
+  };
+  "output.rejected": { visit: number; attempt: number; reason: string };
+  "output.accepted": { visit: number; attempt: number; outputs: Json };
+  "check.ran": {
     visit: number;
     attempt: number;
     name: string;
@@ -156,19 +202,19 @@ export interface PayloadMap {
     output: TextRef;
   };
   // --- gates -------------------------------------------------------------------
-  'gate.evaluated': {
+  "gate.evaluated": {
     gate: string;
     open: boolean;
-    how: 'unconditional' | 'openIf' | 'model';
+    how: "unconditional" | "openIf" | "model";
     command?: string;
     exitCode?: number | null;
     reason?: string;
   };
-  'gate.rejected': { gate: string; attempt: number; reason: string };
-  'gate.opened': {
+  "gate.rejected": { gate: string; attempt: number; reason: string };
+  "gate.opened": {
     gateId: string;
     gate: string;
-    mode: 'requested' | 'completion';
+    mode: "requested" | "completion";
     prompt: string;
     expectedOutputs: string;
     answers?: string[];
@@ -176,9 +222,17 @@ export interface PayloadMap {
     presented: string;
     question?: string;
   };
-  'gate.answered': { gateId: string; gate: string; choice?: string; text?: string; by: string; channel: string; interactive?: boolean };
+  "gate.answered": {
+    gateId: string;
+    gate: string;
+    choice?: string;
+    text?: string;
+    by: string;
+    channel: string;
+    interactive?: boolean;
+  };
   /** A human answer that was refused (not one of `x-ofs.answers`, gate already answered, task closed). */
-  'gate.answer_rejected': {
+  "gate.answer_rejected": {
     gateId: string;
     gate: string;
     choice?: string;
@@ -188,12 +242,22 @@ export interface PayloadMap {
     /** `invalid-choice`, `empty-answer`, `already-answered` or `task-closed`. */
     reason: string;
   };
-  'gate.resumed': { gateId: string; gate: string; mode: 'requested' | 'completion' };
+  "gate.resumed": {
+    gateId: string;
+    gate: string;
+    mode: "requested" | "completion";
+  };
   // --- measure: scorers and benchmarks (written after a task's run; never change task state) ---
   /** The judge answered with a label the scorer does not define, or no valid result; it is asked again. */
-  'score.rejected': { scorer: string; slug: string; target: ScoreTarget; attempt: number; reason: string };
+  "score.rejected": {
+    scorer: string;
+    slug: string;
+    target: ScoreTarget;
+    attempt: number;
+    reason: string;
+  };
   /** A scorer's verdict. `validated` is false until the scorer has a passing agreement record for this rubric. */
-  'score.recorded': {
+  "score.recorded": {
     scorer: string;
     slug: string;
     target: ScoreTarget;
@@ -209,11 +273,17 @@ export interface PayloadMap {
     attempts: number;
   };
   /** The judge gave no valid label within the bound; no score. */
-  'score.failed': { scorer: string; slug: string; target: ScoreTarget; attempts: number; reason: string };
+  "score.failed": {
+    scorer: string;
+    slug: string;
+    target: ScoreTarget;
+    attempts: number;
+    reason: string;
+  };
   /** A benchmark task's code check (outcome), run in the trial workspace after the run. */
-  'bench.check.ran': BenchCheckPayload;
+  "bench.check.ran": BenchCheckPayload;
   /** The end of a benchmark trial (only in the benchmark store). */
-  'bench.trial.ended': {
+  "bench.trial.ended": {
     runId: string;
     suite: string;
     configuration: string;
@@ -224,7 +294,7 @@ export interface PayloadMap {
   };
   // --- review policy (docs/review.md) ------------------------------------------------
   /** The risk tier of a review stage's visit: the maximum of the mechanical, declared and model tiers. */
-  'risk.computed': {
+  "risk.computed": {
     visit: number;
     tier: RiskTier;
     mechanicalTier: RiskTier;
@@ -233,7 +303,7 @@ export interface PayloadMap {
     reasons: string[];
   };
   /** The reviewer chosen for a review stage's visit, and how independent it is of the author. */
-  'review.assigned': {
+  "review.assigned": {
     visit: number;
     role: string;
     adapter: string;
@@ -248,16 +318,20 @@ export interface PayloadMap {
     escalationMissing: boolean;
   };
   /** Low risk: no reviewer turn; the stage completes with a synthetic result. */
-  'review.skipped': { visit: number; tier: RiskTier; reason: string };
+  "review.skipped": { visit: number; tier: RiskTier; reason: string };
   // --- proof (docs/proof.md): plans, approvals and evidence the runtime collected ---
-  'proof.plan.recorded': ProofPlanRecordedPayload;
-  'proof.plan.approved': ProofPlanApprovedPayload;
-  'proof.agent_evidence.ignored': ProofAgentEvidenceIgnoredPayload;
-  'proof.evidence.collected': ProofEvidenceCollectedPayload;
-  'proof.tamper.flagged': ProofTamperFlaggedPayload;
+  "proof.plan.recorded": ProofPlanRecordedPayload;
+  "proof.plan.approved": ProofPlanApprovedPayload;
+  "proof.agent_evidence.ignored": ProofAgentEvidenceIgnoredPayload;
+  "proof.evidence.collected": ProofEvidenceCollectedPayload;
+  "proof.tamper.flagged": ProofTamperFlaggedPayload;
   // --- checkpoint ----------------------------------------------------------------
   /** Closes every executor step: the task's status and position after the step. */
-  'step.committed': { step: string; status: TaskStatusValue; position: Position };
+  "step.committed": {
+    step: string;
+    status: TaskStatusValue;
+    position: Position;
+  };
 }
 
 export type EventType = keyof PayloadMap;
@@ -290,14 +364,27 @@ interface Envelope<T extends EventType> extends EventContext {
 export type OfsEvent = { [T in EventType]: Envelope<T> }[EventType];
 
 /** An event as the executor hands it to the store; the store fills the envelope. */
-export type NewEvent = { [T in EventType]: { type: T; payload: PayloadMap[T]; context?: Partial<EventContext> } }[EventType];
+export type NewEvent = {
+  [T in EventType]: {
+    type: T;
+    payload: PayloadMap[T];
+    context?: Partial<EventContext>;
+  };
+}[EventType];
 
-export function newEvent<T extends EventType>(type: T, payload: PayloadMap[T], context?: Partial<EventContext>): NewEvent {
+export function newEvent<T extends EventType>(
+  type: T,
+  payload: PayloadMap[T],
+  context?: Partial<EventContext>,
+): NewEvent {
   return (context ? { type, payload, context } : { type, payload }) as NewEvent;
 }
 
 export type EventOf<T extends EventType> = Extract<OfsEvent, { type: T }>;
 
-export function isEvent<T extends EventType>(event: OfsEvent, type: T): event is EventOf<T> {
+export function isEvent<T extends EventType>(
+  event: OfsEvent,
+  type: T,
+): event is EventOf<T> {
   return event.type === type;
 }

@@ -4,10 +4,10 @@
  * and sends one `append` message per new event: `{ factoryId, seq, taskId, type }`. The page
  * then fetches what it shows. A comment line every 15 s keeps the connection open.
  */
-import type { ServerResponse } from 'node:http';
-import type { LiveAppend } from '../web/api-types.js';
-import type { UiContext } from './context.js';
-import { startStream } from './http.js';
+import type { ServerResponse } from "node:http";
+import type { LiveAppend } from "../web/api-types.js";
+import type { UiContext } from "./context.js";
+import { startStream } from "./http.js";
 
 export class LiveHub {
   private readonly clients = new Set<ServerResponse>();
@@ -23,10 +23,12 @@ export class LiveHub {
   connect(res: ServerResponse): void {
     startStream(res);
     // Reconnect after 2 s when the connection drops.
-    res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify({ now: this.ctx.nowIso() })}\n\n`);
+    res.write(
+      `retry: 2000\nevent: hello\ndata: ${JSON.stringify({ now: this.ctx.nowIso() })}\n\n`,
+    );
     if (this.clients.size === 0) this.prime();
     this.clients.add(res);
-    res.on('close', () => {
+    res.on("close", () => {
       this.clients.delete(res);
       if (this.clients.size === 0) this.stop();
     });
@@ -41,13 +43,14 @@ export class LiveHub {
   }
 
   private prime(): void {
-    for (const entry of this.ctx.home.factories()) this.seqs.set(entry.id, this.ctx.home.store(entry).maxSeq());
+    for (const entry of this.ctx.home.factories())
+      this.seqs.set(entry.id, this.ctx.home.store(entry).maxSeq());
   }
 
   private start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => this.poll(), this.pollMs);
-    this.ping = setInterval(() => this.send(': ping\n\n'), 15_000);
+    this.ping = setInterval(() => this.send(": ping\n\n"), 15_000);
   }
 
   private stop(): void {
@@ -77,7 +80,12 @@ export class LiveHub {
         if (max <= last) continue;
         for (const row of store.rawEvents({ afterSeq: last, limit: 500 })) {
           if (row.seq > max) break;
-          const message: LiveAppend = { factoryId: entry.id, seq: row.seq, taskId: row.taskId, type: row.type };
+          const message: LiveAppend = {
+            factoryId: entry.id,
+            seq: row.seq,
+            taskId: row.taskId,
+            type: row.type,
+          };
           this.send(`event: append\ndata: ${JSON.stringify(message)}\n\n`);
         }
       }

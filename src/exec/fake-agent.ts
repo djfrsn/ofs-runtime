@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { createHash } from "node:crypto";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type {
   AgentDriver,
   Json,
@@ -10,9 +10,9 @@ import type {
   TurnKind,
   TurnRequest,
   TurnResult,
-} from '../model/types.js';
-import { SimulatedCrash } from './errors.js';
-import { resultBlock } from './protocol.js';
+} from "../model/types.js";
+import { SimulatedCrash } from "./errors.js";
+import { resultBlock } from "./protocol.js";
 
 /**
  * A scripted `AgentDriver` for deterministic tests: no model, no network. A script maps each
@@ -31,7 +31,7 @@ export interface FakeReply {
   files?: Record<string, string | null>;
   /** Simulated tool calls, reported as-is. */
   toolCalls?: ToolCallRecord[];
-  usage?: TurnResult['usage'];
+  usage?: TurnResult["usage"];
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
@@ -63,18 +63,21 @@ export class FakeAgent implements AgentDriver {
   ) {}
 
   async runTurn(request: TurnRequest): Promise<TurnResult> {
-    if (this.closed) throw new Error('fake agent is closed');
+    if (this.closed) throw new Error("fake agent is closed");
     this.calls.push(request);
     if (this.options.crashOnCalls?.includes(this.calls.length)) {
-      throw new SimulatedCrash(`fake agent crashed on call ${this.calls.length}`);
+      throw new SimulatedCrash(
+        `fake agent crashed on call ${this.calls.length}`,
+      );
     }
     const reply = await this.script(request);
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
     if (reply.files) applyFiles(request.cwd, reply.files);
-    if (reply.crash) throw new SimulatedCrash(`fake agent crashed in ${describe(request)}`);
+    if (reply.crash)
+      throw new SimulatedCrash(`fake agent crashed in ${describe(request)}`);
 
-    const sessionId = `fake-${createHash('sha256').update(request.sessionKey).digest('hex').slice(0, 12)}`;
-    const adapter = this.options.adapter ?? 'fake';
+    const sessionId = `fake-${createHash("sha256").update(request.sessionKey).digest("hex").slice(0, 12)}`;
+    const adapter = this.options.adapter ?? "fake";
     let resumed: boolean;
     if (this.options.sessions) {
       const existing = this.options.sessions.get(request.sessionKey);
@@ -92,8 +95,21 @@ export class FakeAgent implements AgentDriver {
       this.memory.set(request.sessionKey, turns + 1);
     }
 
-    const text = reply.raw ?? [reply.text, reply.result !== undefined ? resultBlock(reply.result) : undefined].filter(Boolean).join('\n\n');
-    const result: TurnResult = { text, resumed, toolCalls: reply.toolCalls ?? [], sessionId, stopReason: reply.stopReason ?? 'end_turn' };
+    const text =
+      reply.raw ??
+      [
+        reply.text,
+        reply.result !== undefined ? resultBlock(reply.result) : undefined,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+    const result: TurnResult = {
+      text,
+      resumed,
+      toolCalls: reply.toolCalls ?? [],
+      sessionId,
+      stopReason: reply.stopReason ?? "end_turn",
+    };
     if (reply.usage) result.usage = reply.usage;
     return result;
   }
@@ -107,7 +123,8 @@ function applyFiles(cwd: string, files: Record<string, string | null>): void {
   for (const [path, content] of Object.entries(files)) {
     const target = resolve(cwd, path);
     const rel = relative(cwd, target);
-    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) throw new Error(`fake agent: ${path} is outside the workspace`);
+    if (rel === "" || rel.startsWith("..") || isAbsolute(rel))
+      throw new Error(`fake agent: ${path} is outside the workspace`);
     if (content === null) {
       rmSync(target, { force: true });
     } else {
@@ -119,9 +136,15 @@ function applyFiles(cwd: string, files: Record<string, string | null>): void {
 
 function describe(r: TurnRequest): string {
   const m = r.meta;
-  return [r.kind, m.stage, m.gate && `gate ${m.gate}`, m.visit && `visit ${m.visit}`, m.attempt && `attempt ${m.attempt}`]
+  return [
+    r.kind,
+    m.stage,
+    m.gate && `gate ${m.gate}`,
+    m.visit && `visit ${m.visit}`,
+    m.attempt && `attempt ${m.attempt}`,
+  ]
     .filter(Boolean)
-    .join(' ');
+    .join(" ");
 }
 
 // ---------------------------------------------------------------------------
@@ -129,16 +152,27 @@ function describe(r: TurnRequest): string {
 // ---------------------------------------------------------------------------
 
 export const reply = {
-  done: (outputs: JsonObject = {}, extra: Omit<FakeReply, 'result'> = {}): FakeReply => ({
+  done: (
+    outputs: JsonObject = {},
+    extra: Omit<FakeReply, "result"> = {},
+  ): FakeReply => ({
     ...extra,
-    result: { status: 'done', outputs },
+    result: { status: "done", outputs },
   }),
-  needsGate: (gate: string, question: string, extra: Omit<FakeReply, 'result'> = {}): FakeReply => ({
+  needsGate: (
+    gate: string,
+    question: string,
+    extra: Omit<FakeReply, "result"> = {},
+  ): FakeReply => ({
     ...extra,
-    result: { status: 'needs_gate', gate, question },
+    result: { status: "needs_gate", gate, question },
   }),
-  edge: (index: number, reason = 'scripted'): FakeReply => ({ result: { edge: index, reason } }),
-  gate: (open: boolean, reason = 'scripted'): FakeReply => ({ result: { open, reason } }),
+  edge: (index: number, reason = "scripted"): FakeReply => ({
+    result: { edge: index, reason },
+  }),
+  gate: (open: boolean, reason = "scripted"): FakeReply => ({
+    result: { open, reason },
+  }),
   raw: (text: string): FakeReply => ({ raw: text }),
 };
 
@@ -167,11 +201,18 @@ export function scriptTable(rules: FakeRule[]): FakeScript {
       if (rule.stage !== undefined && rule.stage !== turn.meta.stage) continue;
       if (rule.gate !== undefined && rule.gate !== turn.meta.gate) continue;
       if (rule.visit !== undefined && rule.visit !== turn.meta.visit) continue;
-      if (rule.attempt !== undefined && rule.attempt !== turn.meta.attempt) continue;
+      if (rule.attempt !== undefined && rule.attempt !== turn.meta.attempt)
+        continue;
       if (rule.worker !== undefined && rule.worker !== turn.worker.id) continue;
-      if (rule.start !== undefined && rule.start !== (turn.meta.stage === undefined)) continue;
-      return typeof rule.reply === 'function' ? rule.reply(turn) : rule.reply;
+      if (
+        rule.start !== undefined &&
+        rule.start !== (turn.meta.stage === undefined)
+      )
+        continue;
+      return typeof rule.reply === "function" ? rule.reply(turn) : rule.reply;
     }
-    throw new Error(`fake agent: no scripted reply for ${describe(turn)} (scope ${turn.meta.scope ?? '?'})`);
+    throw new Error(
+      `fake agent: no scripted reply for ${describe(turn)} (scope ${turn.meta.scope ?? "?"})`,
+    );
   };
 }

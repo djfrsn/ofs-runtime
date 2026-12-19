@@ -4,12 +4,12 @@
  * and runs them within the machine's parallel limit. One such process per `$OFS_HOME` (a lock
  * with a heartbeat in `runtime.db`).
  */
-import { TaskBusyError } from '../exec/errors.js';
-import type { Store, TaskRecord } from '../exec/store.js';
-import type { RegisteredFactory } from '../registry/config.js';
-import { FactoryNotRunnableError, type Runtime } from './runtime.js';
-import { runnable } from './run.js';
-import { sleep } from './sleep.js';
+import { TaskBusyError } from "../exec/errors.js";
+import type { Store, TaskRecord } from "../exec/store.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
+import { runnable } from "./run.js";
+import { sleep } from "./sleep.js";
 
 export class RuntimeBusyError extends Error {
   constructor(readonly pid: number) {
@@ -44,12 +44,23 @@ function leased(store: Store, taskId: string): boolean {
 export function runnableTasks(store: Store): TaskRecord[] {
   return store
     .listTasks()
-    .filter((t) => (t.status === 'queued' || t.status === 'running' || t.status === 'waiting_gate') && runnable(store, t.id) && !leased(store, t.id));
+    .filter(
+      (t) =>
+        (t.status === "queued" ||
+          t.status === "running" ||
+          t.status === "waiting_gate") &&
+        runnable(store, t.id) &&
+        !leased(store, t.id),
+    );
 }
 
-const describeTask = (entry: RegisteredFactory, task: TaskRecord) => `${entry.name} ${task.id}`;
+const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
+  `${entry.name} ${task.id}`;
 
-export async function runStartLoop(runtime: Runtime, options: StartLoopOptions = {}): Promise<StartLoopResult> {
+export async function runStartLoop(
+  runtime: Runtime,
+  options: StartLoopOptions = {},
+): Promise<StartLoopResult> {
   const log = options.log ?? (() => undefined);
   const lock = runtime.machine.acquireRuntimeLock();
   if (!lock.held) throw new RuntimeBusyError(lock.holder?.pid ?? 0);
@@ -60,7 +71,11 @@ export async function runStartLoop(runtime: Runtime, options: StartLoopOptions =
   const retryDelayMs = options.retryDelayMs ?? 60_000;
   let wake: () => void = () => undefined;
 
-  const launch = (entry: RegisteredFactory, task: TaskRecord, release: () => void) => {
+  const launch = (
+    entry: RegisteredFactory,
+    task: TaskRecord,
+    release: () => void,
+  ) => {
     const key = `${entry.id}/${task.id}`;
     result.runs += 1;
     log(`running ${describeTask(entry, task)} (${task.status})`);
@@ -70,7 +85,7 @@ export async function runStartLoop(runtime: Runtime, options: StartLoopOptions =
         const outcome = await prepared.executor.run(task.id);
         const gate = outcome.openGates[0];
         log(
-          `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ''}${gate ? ` at gate ${gate.gate} (${gate.id})` : ''}`,
+          `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
         );
       } catch (error) {
         if (error instanceof TaskBusyError) {
@@ -78,17 +93,27 @@ export async function runStartLoop(runtime: Runtime, options: StartLoopOptions =
         } else if (error instanceof FactoryNotRunnableError) {
           brokenFactories.add(entry.id);
           // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
-          log(`skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join('')}`);
+          log(
+            `skipping factory ${entry.name} (${entry.id}): ${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
+          );
         } else {
           result.errors += 1;
-          blockedUntil.set(key, options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs);
-          log(`${describeTask(entry, task)} stopped with an error: ${(error as Error).message}`);
+          blockedUntil.set(
+            key,
+            options.drain
+              ? Number.POSITIVE_INFINITY
+              : Date.now() + retryDelayMs,
+          );
+          log(
+            `${describeTask(entry, task)} stopped with an error: ${(error as Error).message}`,
+          );
         }
       } finally {
         release();
         inFlight.delete(key);
         // Close the factory's agents when none of its tasks runs any more.
-        if (![...inFlight.keys()].some((k) => k.startsWith(`${entry.id}/`))) await runtime.release(entry).catch(() => undefined);
+        if (![...inFlight.keys()].some((k) => k.startsWith(`${entry.id}/`)))
+          await runtime.release(entry).catch(() => undefined);
         wake();
       }
     })();
@@ -106,13 +131,18 @@ export async function runStartLoop(runtime: Runtime, options: StartLoopOptions =
           store = runtime.store(entry);
         } catch (error) {
           brokenFactories.add(entry.id);
-          log(`skipping factory ${entry.name} (${entry.id}): ${(error as Error).message}`);
+          log(
+            `skipping factory ${entry.name} (${entry.id}): ${(error as Error).message}`,
+          );
           continue;
         }
-        const share = config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
+        const share =
+          config.limits.factories[entry.id] ??
+          config.limits.factories[entry.name];
         for (const task of runnableTasks(store)) {
           const key = `${entry.id}/${task.id}`;
-          if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now()) continue;
+          if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
+            continue;
           pending += 1;
           const slot = runtime.machine.tryAcquireSlot({
             factoryId: entry.id,

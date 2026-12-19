@@ -1,12 +1,13 @@
-import { randomInt } from 'node:crypto';
+import { randomInt } from "node:crypto";
 
 /** Lowercase letters and digits without look-alikes (no 0/o, 1/l/i). Easy to read aloud and type. */
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 
 /** A short random id such as `t-k3m9qa`. 31^6 (about 887 million) values per prefix. */
 export function shortId(prefix: string, length = 6): string {
-  let out = '';
-  for (let i = 0; i < length; i += 1) out += ALPHABET[randomInt(ALPHABET.length)];
+  let out = "";
+  for (let i = 0; i < length; i += 1)
+    out += ALPHABET[randomInt(ALPHABET.length)];
   return `${prefix}-${out}`;
 }
 

@@ -3,17 +3,17 @@
  * live in `api/<view>.ts`, which exports `routes`; add the module's list to `ROUTES` below.
  * (The page, its assets and the live stream are served by `server.ts` itself.)
  */
-import type { ServerResponse } from 'node:http';
-import type { UiContext } from './context.js';
-import { routes as overviewRoutes } from './api/overview.js';
-import { routes as tasksRoutes } from './api/tasks.js';
-import { routes as taskRoutes } from './api/task.js';
-import { routes as blobRoutes } from './api/blobs.js';
-import { routes as inboxRoutes } from './api/inbox.js';
-import { routes as factoryRoutes } from './api/factory.js';
-import { routes as numbersRoutes } from './api/numbers.js';
-import { routes as measureRoutes } from './api/measure.js';
-import { routes as improveRoutes } from './api/improve.js';
+import type { ServerResponse } from "node:http";
+import type { UiContext } from "./context.js";
+import { routes as overviewRoutes } from "./api/overview.js";
+import { routes as tasksRoutes } from "./api/tasks.js";
+import { routes as taskRoutes } from "./api/task.js";
+import { routes as blobRoutes } from "./api/blobs.js";
+import { routes as inboxRoutes } from "./api/inbox.js";
+import { routes as factoryRoutes } from "./api/factory.js";
+import { routes as numbersRoutes } from "./api/numbers.js";
+import { routes as measureRoutes } from "./api/measure.js";
+import { routes as improveRoutes } from "./api/improve.js";
 
 export interface RouteRequest {
   ctx: UiContext;
@@ -36,9 +36,21 @@ export interface Route {
 }
 
 /** Every data route. To add a view's routes: one import above and one entry here. */
-export const ROUTES: readonly Route[] = [...overviewRoutes, ...tasksRoutes, ...taskRoutes, ...blobRoutes, ...inboxRoutes, ...factoryRoutes, ...numbersRoutes, ...measureRoutes, ...improveRoutes];
+export const ROUTES: readonly Route[] = [
+  ...overviewRoutes,
+  ...tasksRoutes,
+  ...taskRoutes,
+  ...blobRoutes,
+  ...inboxRoutes,
+  ...factoryRoutes,
+  ...numbersRoutes,
+  ...measureRoutes,
+  ...improveRoutes,
+];
 
-export function matchRoute(path: string): { route: Route; params: Record<string, string> } | undefined {
+export function matchRoute(
+  path: string,
+): { route: Route; params: Record<string, string> } | undefined {
   for (const route of ROUTES) {
     const m = route.pattern.exec(path);
     if (m) return { route, params: { ...(m.groups ?? {}) } };

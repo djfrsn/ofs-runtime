@@ -6,10 +6,10 @@
  * `gate.answered` event carries. A reader that must say whether a person answered (decision 86)
  * folds these events instead of reading the table alone.
  */
-import type { NumbersEvent } from './facts.js';
+import type { NumbersEvent } from "./facts.js";
 
 /** Event types `foldGateAnswer` reads. Readers may fetch only these. */
-export const GATE_ANSWER_EVENT_TYPES: readonly string[] = ['gate.answered'];
+export const GATE_ANSWER_EVENT_TYPES: readonly string[] = ["gate.answered"];
 
 export interface GateAnswerFact {
   gateId: string;
@@ -27,12 +27,14 @@ export interface GateAnswerFact {
 }
 
 function field(payload: unknown, key: string): unknown {
-  return typeof payload === 'object' && payload !== null ? (payload as Record<string, unknown>)[key] : undefined;
+  return typeof payload === "object" && payload !== null
+    ? (payload as Record<string, unknown>)[key]
+    : undefined;
 }
 
 function text(payload: unknown, key: string): string | undefined {
   const value = field(payload, key);
-  return typeof value === 'string' ? value : undefined;
+  return typeof value === "string" ? value : undefined;
 }
 
 /**
@@ -40,23 +42,32 @@ function text(payload: unknown, key: string): string | undefined {
  * is an event without a gate id. Events must come in log order: a later answer to the same gate
  * replaces an earlier one.
  */
-export function foldGateAnswer(answers: Map<string, GateAnswerFact>, event: NumbersEvent): Map<string, GateAnswerFact> {
-  if (event.type !== 'gate.answered') return answers;
-  const gateId = text(event.payload, 'gateId');
+export function foldGateAnswer(
+  answers: Map<string, GateAnswerFact>,
+  event: NumbersEvent,
+): Map<string, GateAnswerFact> {
+  if (event.type !== "gate.answered") return answers;
+  const gateId = text(event.payload, "gateId");
   if (gateId === undefined) return answers;
-  const fact: GateAnswerFact = { gateId, taskId: event.taskId ?? '', at: event.time };
-  for (const key of ['choice', 'text', 'by', 'channel'] as const) {
+  const fact: GateAnswerFact = {
+    gateId,
+    taskId: event.taskId ?? "",
+    at: event.time,
+  };
+  for (const key of ["choice", "text", "by", "channel"] as const) {
     const value = text(event.payload, key);
     if (value !== undefined) fact[key] = value;
   }
-  const interactive = field(event.payload, 'interactive');
-  if (typeof interactive === 'boolean') fact.interactive = interactive;
+  const interactive = field(event.payload, "interactive");
+  if (typeof interactive === "boolean") fact.interactive = interactive;
   answers.set(gateId, fact);
   return answers;
 }
 
 /** Every gate answer of a log, keyed by gate id. */
-export function gateAnswers(events: readonly NumbersEvent[]): Map<string, GateAnswerFact> {
+export function gateAnswers(
+  events: readonly NumbersEvent[],
+): Map<string, GateAnswerFact> {
   const answers = new Map<string, GateAnswerFact>();
   for (const event of events) foldGateAnswer(answers, event);
   return answers;
@@ -76,9 +87,13 @@ const SCRIPTED_BY = /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i;
  * or operator, is never counted as a person's; nor is one the log says nothing about. The control
  * room's `actor()` (src/ui/web/format.ts) says the same thing in words for the page.
  */
-export function isPersonAction(who: { by?: unknown; channel?: unknown; interactive?: unknown }): boolean {
+export function isPersonAction(who: {
+  by?: unknown;
+  channel?: unknown;
+  interactive?: unknown;
+}): boolean {
   if (who.interactive !== true) return false;
-  const by = typeof who.by === 'string' ? who.by : 'unknown';
-  const channel = typeof who.channel === 'string' ? who.channel : 'unknown';
+  const by = typeof who.by === "string" ? who.by : "unknown";
+  const channel = typeof who.channel === "string" ? who.channel : "unknown";
   return !SCRIPTED_CHANNEL.test(channel) && !SCRIPTED_BY.test(by);
 }

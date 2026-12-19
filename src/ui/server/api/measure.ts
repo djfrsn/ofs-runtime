@@ -11,12 +11,24 @@
  * run in the list, so one broken report never takes the view down. Every text in the answer comes
  * from a log or a file and is untrusted; the page shows all of it as text.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { factoryPaths, type FactoryPaths } from '../../../exec/home.js';
-import { agreementFile, benchPaths, benchRunDir, isBenchRunId } from '../../../measure/paths.js';
-import { costAgainstPassRate, emptyScorerTally, readAgreementNumbers, scorerState, type CostPassRow, type ScorerTally } from '../../../numbers/index.js';
-import type { RegisteredFactory } from '../../../registry/config.js';
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { factoryPaths, type FactoryPaths } from "../../../exec/home.js";
+import {
+  agreementFile,
+  benchPaths,
+  benchRunDir,
+  isBenchRunId,
+} from "../../../measure/paths.js";
+import {
+  costAgainstPassRate,
+  emptyScorerTally,
+  readAgreementNumbers,
+  scorerState,
+  type CostPassRow,
+  type ScorerTally,
+} from "../../../numbers/index.js";
+import type { RegisteredFactory } from "../../../registry/config.js";
 import type {
   BenchCellView,
   BenchConfigurationView,
@@ -26,19 +38,25 @@ import type {
   FactoryRefView,
   MeasureResponse,
   ScorerRowView,
-} from '../../web/api-types.js';
-import type { UiContext } from '../context.js';
-import { HttpError } from '../http.js';
-import type { Route } from '../routes.js';
+} from "../../web/api-types.js";
+import type { UiContext } from "../context.js";
+import { HttpError } from "../http.js";
+import type { Route } from "../routes.js";
 
 // ---------------------------------------------------------------------------
 // Reading what a factory keeps on disk
 // ---------------------------------------------------------------------------
 
-const asObject = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
-const asList = (value: unknown): Record<string, unknown>[] => (Array.isArray(value) ? value.map(asObject) : []);
-const asText = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
-const asNumber = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+const asObject = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+const asList = (value: unknown): Record<string, unknown>[] =>
+  Array.isArray(value) ? value.map(asObject) : [];
+const asText = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+const asNumber = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
 const asCount = (value: unknown): number => asNumber(value) ?? 0;
 
 /** A factory whose state folder this runtime can name. */
@@ -59,7 +77,12 @@ function factoryDirs(ctx: UiContext): FactoryDir[] {
     // The registry entry and the state folder disagree (the factory was renamed): the overview
     // already names it, and guessing a folder here would read another factory's records.
     if (paths.id !== entry.id) continue;
-    out.push({ entry, ref: { id: entry.id, name: entry.name }, paths, bench: benchPaths(factory, ctx.home.env) });
+    out.push({
+      entry,
+      ref: { id: entry.id, name: entry.name },
+      paths,
+      bench: benchPaths(factory, ctx.home.env),
+    });
   }
   return out;
 }
@@ -68,7 +91,7 @@ function factoryDirs(ctx: UiContext): FactoryDir[] {
 function readJsonFile(file: string): unknown {
   if (!existsSync(file)) return undefined;
   try {
-    return JSON.parse(readFileSync(file, 'utf8'));
+    return JSON.parse(readFileSync(file, "utf8"));
   } catch {
     return undefined;
   }
@@ -81,7 +104,7 @@ function readJsonFile(file: string): unknown {
 /** Scorer slugs that have a folder under `factories/<id>/scorers/`, agreement record or not. */
 function scorerFolders(paths: FactoryPaths): string[] {
   try {
-    return readdirSync(join(paths.dir, 'scorers'), { withFileTypes: true })
+    return readdirSync(join(paths.dir, "scorers"), { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name);
   } catch {
@@ -94,7 +117,9 @@ function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
   // factory's own folder, and a refused one simply has no record.
   let record;
   try {
-    record = readAgreementNumbers(readJsonFile(agreementFile(dir.paths, tally.slug)));
+    record = readAgreementNumbers(
+      readJsonFile(agreementFile(dir.paths, tally.slug)),
+    );
   } catch {
     record = undefined;
   }
@@ -117,21 +142,31 @@ function scorerRow(dir: FactoryDir, tally: ScorerTally): ScorerRowView {
       kappa: record.kappa,
       minSamples: record.minSamples,
       minAgreement: record.minAgreement,
-      ...(record.computedAt !== undefined ? { computedAt: record.computedAt } : {}),
+      ...(record.computedAt !== undefined
+        ? { computedAt: record.computedAt }
+        : {}),
     };
   }
   return row;
 }
 
 /** One row per scorer of every factory: the ones with verdicts and the ones with a record only. */
-function scorerRows(ctx: UiContext, dirs: readonly FactoryDir[]): ScorerRowView[] {
+function scorerRows(
+  ctx: UiContext,
+  dirs: readonly FactoryDir[],
+): ScorerRowView[] {
   const rows: ScorerRowView[] = [];
   for (const dir of dirs) {
     // A factory registered but never run has no store and so no verdict; its folder may still hold
     // an agreement record, which is a scorer worth a row.
-    const tallies = ctx.home.tryStore(dir.entry) ? ctx.scores(dir.entry).scorers : new Map<string, ScorerTally>();
-    const slugs = [...new Set([...tallies.keys(), ...scorerFolders(dir.paths)])].sort();
-    for (const slug of slugs) rows.push(scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug)));
+    const tallies = ctx.home.tryStore(dir.entry)
+      ? ctx.scores(dir.entry).scorers
+      : new Map<string, ScorerTally>();
+    const slugs = [
+      ...new Set([...tallies.keys(), ...scorerFolders(dir.paths)]),
+    ].sort();
+    for (const slug of slugs)
+      rows.push(scorerRow(dir, tallies.get(slug) ?? emptyScorerTally(slug)));
   }
   return rows;
 }
@@ -150,27 +185,44 @@ interface RunFile {
 }
 
 function readRunFile(dir: FactoryDir, runId: string): RunFile {
-  const file = join(benchRunDir(dir.bench, runId), 'report.json');
+  const file = join(benchRunDir(dir.bench, runId), "report.json");
   let text: string;
   try {
-    text = readFileSync(file, 'utf8');
+    text = readFileSync(file, "utf8");
   } catch {
     // The reason an open failed names the file it tried, and no path of this machine ever goes
     // into a response: the run folder is there, the report is not, and that is the whole of it.
-    return { dir, runId, problem: 'the report file of this run (report.json) cannot be opened' };
+    return {
+      dir,
+      runId,
+      problem: "the report file of this run (report.json) cannot be opened",
+    };
   }
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch (error) {
-    return { dir, runId, problem: `the report file of this run cannot be read: ${(error as Error).message}` };
+    return {
+      dir,
+      runId,
+      problem: `the report file of this run cannot be read: ${(error as Error).message}`,
+    };
   }
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    return { dir, runId, problem: 'the report file of this run is not a benchmark report' };
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return {
+      dir,
+      runId,
+      problem: "the report file of this run is not a benchmark report",
+    };
   }
   const report = raw as Record<string, unknown>;
   const startedAt = asText(report.startedAt);
-  return { dir, runId, report, ...(startedAt !== undefined ? { startedAt } : {}) };
+  return {
+    dir,
+    runId,
+    report,
+    ...(startedAt !== undefined ? { startedAt } : {}),
+  };
 }
 
 /** Every run under every factory's `bench/runs/`, newest first. */
@@ -179,7 +231,7 @@ function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
   for (const dir of dirs) {
     let names: string[];
     try {
-      names = readdirSync(join(dir.bench.dir, 'runs'), { withFileTypes: true })
+      names = readdirSync(join(dir.bench.dir, "runs"), { withFileTypes: true })
         .filter((e) => e.isDirectory() && isBenchRunId(e.name))
         .map((e) => e.name);
     } catch {
@@ -187,7 +239,11 @@ function runFiles(dirs: readonly FactoryDir[]): RunFile[] {
     }
     for (const runId of names) runs.push(readRunFile(dir, runId));
   }
-  return runs.sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? '') || b.runId.localeCompare(a.runId));
+  return runs.sort(
+    (a, b) =>
+      (b.startedAt ?? "").localeCompare(a.startedAt ?? "") ||
+      b.runId.localeCompare(a.runId),
+  );
 }
 
 function runRow(run: RunFile): BenchRunRowView {
@@ -195,7 +251,10 @@ function runRow(run: RunFile): BenchRunRowView {
   const row: BenchRunRowView = {
     factory: run.dir.ref,
     runId: run.runId,
-    suite: asText(asObject(report.suite).name) ?? asText(asObject(report.suite).slug) ?? '—',
+    suite:
+      asText(asObject(report.suite).name) ??
+      asText(asObject(report.suite).slug) ??
+      "—",
     configurations: asList(report.configurations).length,
     tasks: asList(report.tasks).length,
     trials: asList(report.trials).length,
@@ -208,24 +267,24 @@ function runRow(run: RunFile): BenchRunRowView {
 /** What a configuration overrode, in the words the report's own Markdown uses. */
 function overridesText(overrides: unknown): string {
   const list = asList(overrides);
-  if (list.length === 0) return 'factory as declared';
+  if (list.length === 0) return "factory as declared";
   return list
     .map((o) => {
-      const worker = asText(o.worker) ?? '?';
+      const worker = asText(o.worker) ?? "?";
       const model = asText(o.model);
       if (model !== undefined) return `${worker}: ${model}`;
       const harness = asObject(o.harness);
-      return `${worker}: ${[asText(harness.type) ?? '(inherited type)', asText(harness.model) ?? ''].join(' ').trim()}`;
+      return `${worker}: ${[asText(harness.type) ?? "(inherited type)", asText(harness.model) ?? ""].join(" ").trim()}`;
     })
-    .join('; ');
+    .join("; ");
 }
 
 function targetText(target: unknown): string {
   const t = asObject(target);
   const kind = asText(t.kind);
-  if (kind === 'worker') return `worker ${asText(t.worker) ?? '?'}`;
-  if (kind === 'stage') return `stage ${asText(t.stage) ?? '?'}`;
-  return 'the whole task (scopeMode: task)';
+  if (kind === "worker") return `worker ${asText(t.worker) ?? "?"}`;
+  if (kind === "stage") return `stage ${asText(t.stage) ?? "?"}`;
+  return "the whole task (scopeMode: task)";
 }
 
 function judgeText(judge: Record<string, unknown>): string | undefined {
@@ -240,7 +299,7 @@ function trialView(trial: Record<string, unknown>): BenchTrialView {
   const reason = asText(trial.reason);
   const view: BenchTrialView = {
     trial: asCount(trial.trial),
-    outcome: asText(trial.outcome) ?? 'unknown',
+    outcome: asText(trial.outcome) ?? "unknown",
     ran: trial.ran === true,
     durationMs: asNumber(trial.durationMs),
     costUsd: asNumber(asObject(trial.usage).costUsd),
@@ -250,12 +309,14 @@ function trialView(trial: Record<string, unknown>): BenchTrialView {
   return view;
 }
 
-function configurationView(summary: Record<string, unknown>): BenchConfigurationView {
+function configurationView(
+  summary: Record<string, unknown>,
+): BenchConfigurationView {
   const cost = asObject(summary.cost);
   const reported = asCount(cost.reported);
   const notRunReason = asText(summary.notRunReason);
   const view: BenchConfigurationView = {
-    name: asText(summary.configuration) ?? '—',
+    name: asText(summary.configuration) ?? "—",
     overrides: overridesText(summary.overrides),
     trials: asCount(summary.trials),
     ran: asCount(summary.ran),
@@ -276,12 +337,19 @@ function runDetail(run: RunFile): BenchRunView {
   const report = run.report ?? {};
   const suite = asObject(report.suite);
   const trials = asList(report.trials);
-  const tasks = asList(report.tasks).map((t) => ({ slug: asText(t.slug) ?? '—', title: asText(t.title) ?? '' }));
+  const tasks = asList(report.tasks).map((t) => ({
+    slug: asText(t.slug) ?? "—",
+    title: asText(t.title) ?? "",
+  }));
   const configurations = asList(report.summary).map(configurationView);
   const cells: BenchCellView[] = [];
   for (const configuration of configurations) {
     for (const task of tasks) {
-      const mine = trials.filter((t) => asText(t.configuration) === configuration.name && asText(t.task) === task.slug);
+      const mine = trials.filter(
+        (t) =>
+          asText(t.configuration) === configuration.name &&
+          asText(t.task) === task.slug,
+      );
       cells.push({
         configuration: configuration.name,
         task: task.slug,
@@ -292,16 +360,28 @@ function runDetail(run: RunFile): BenchRunView {
   // A verdict is a label the judge gave; whether its adapter reported what the turn cost is a
   // separate question, so the two are counted apart (decision 136). The cost is summed over every
   // judge turn that reported one, a turn that gave no valid label included: it was spent all the same.
-  const judged = trials.filter((t) => asText(asObject(t.judge).label) !== undefined);
-  const judgeCosts = trials.map((t) => asNumber(asObject(asObject(t.judge).usage).costUsd)).filter((c): c is number => c !== null);
-  const rows: CostPassRow[] = configurations.map((c) => ({ configuration: c.name, costUsd: c.costUsd, passRate: c.codePassRate, ran: c.ran }));
+  const judged = trials.filter(
+    (t) => asText(asObject(t.judge).label) !== undefined,
+  );
+  const judgeCosts = trials
+    .map((t) => asNumber(asObject(asObject(t.judge).usage).costUsd))
+    .filter((c): c is number => c !== null);
+  const rows: CostPassRow[] = configurations.map((c) => ({
+    configuration: c.name,
+    costUsd: c.costUsd,
+    passRate: c.codePassRate,
+    ran: c.ran,
+  }));
   const startedAt = run.startedAt;
   const endedAt = asText(report.endedAt);
   const judgeModel = asText(report.judgeModel);
   const view: BenchRunView = {
     factory: run.dir.ref,
     runId: run.runId,
-    suite: { slug: asText(suite.slug) ?? '—', name: asText(suite.name) ?? asText(suite.slug) ?? '—' },
+    suite: {
+      slug: asText(suite.slug) ?? "—",
+      name: asText(suite.name) ?? asText(suite.slug) ?? "—",
+    },
     target: targetText(suite.target),
     trialsPerTask: asCount(report.trialsPerTask),
     configurations,
@@ -309,7 +389,8 @@ function runDetail(run: RunFile): BenchRunView {
     cells,
     judge: {
       verdicts: judged.length,
-      costUsd: judgeCosts.length === 0 ? null : judgeCosts.reduce((a, b) => a + b, 0),
+      costUsd:
+        judgeCosts.length === 0 ? null : judgeCosts.reduce((a, b) => a + b, 0),
       costReported: judgeCosts.length,
     },
     chart: costAgainstPassRate(rows),
@@ -325,8 +406,12 @@ function runDetail(run: RunFile): BenchRunView {
 // ---------------------------------------------------------------------------
 
 export function measure(ctx: UiContext, url: URL): MeasureResponse {
-  const asked = url.searchParams.get('run');
-  if (asked !== null && asked !== '' && !isBenchRunId(asked)) throw new HttpError(400, `not a benchmark run id: ${JSON.stringify(asked)}`);
+  const asked = url.searchParams.get("run");
+  if (asked !== null && asked !== "" && !isBenchRunId(asked))
+    throw new HttpError(
+      400,
+      `not a benchmark run id: ${JSON.stringify(asked)}`,
+    );
   const dirs = factoryDirs(ctx);
   const runs = runFiles(dirs);
   const response: MeasureResponse = {
@@ -336,10 +421,18 @@ export function measure(ctx: UiContext, url: URL): MeasureResponse {
     runs: runs.map(runRow),
   };
   let shown: RunFile | undefined;
-  if (asked !== null && asked !== '') {
+  if (asked !== null && asked !== "") {
     const found = runs.find((r) => r.runId === asked);
-    if (!found) response.runProblem = { runId: asked, message: 'no benchmark run of this id under any registered factory' };
-    else if (found.report === undefined) response.runProblem = { runId: asked, message: found.problem ?? 'the report file of this run cannot be read' };
+    if (!found)
+      response.runProblem = {
+        runId: asked,
+        message: "no benchmark run of this id under any registered factory",
+      };
+    else if (found.report === undefined)
+      response.runProblem = {
+        runId: asked,
+        message: found.problem ?? "the report file of this run cannot be read",
+      };
     else shown = found;
   } else {
     // The newest run whose report reads. A broken one stays in the list with its reason, rather
@@ -350,4 +443,6 @@ export function measure(ctx: UiContext, url: URL): MeasureResponse {
   return response;
 }
 
-export const routes: Route[] = [{ pattern: /^\/api\/measure$/, handle: ({ ctx, url }) => measure(ctx, url) }];
+export const routes: Route[] = [
+  { pattern: /^\/api\/measure$/, handle: ({ ctx, url }) => measure(ctx, url) },
+];

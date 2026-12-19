@@ -3,4 +3,10 @@
  * deterministic, human-readable rendering (no timestamps, sequence numbers or ids) used for
  * snapshot tests and by `ofs show <task>`.
  */
-export { normalizeEvents, readTaskLog, renderLogJsonl, renderLogText, renderTrace } from './log.js';
+export {
+  normalizeEvents,
+  readTaskLog,
+  renderLogJsonl,
+  renderLogText,
+  renderTrace,
+} from "./log.js";

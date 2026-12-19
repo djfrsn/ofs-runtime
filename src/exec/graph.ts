@@ -1,10 +1,18 @@
-import type { EffectiveFactory, ExpandedBlueprint, Scope, Stage } from '../model/types.js';
+import type {
+  EffectiveFactory,
+  ExpandedBlueprint,
+  Scope,
+  Stage,
+} from "../model/types.js";
 
 /** Lookups over an expanded blueprint. Stage names are unique across the whole blueprint. */
 export class BlueprintIndex {
   readonly root: Scope;
   private readonly scopes = new Map<string, Scope>();
-  private readonly stages = new Map<string, { stage: Stage; scope: Scope; path: string[] }>();
+  private readonly stages = new Map<
+    string,
+    { stage: Stage; scope: Scope; path: string[] }
+  >();
 
   constructor(blueprint: ExpandedBlueprint) {
     this.root = blueprint.root;
@@ -12,16 +20,25 @@ export class BlueprintIndex {
   }
 
   static of(factory: EffectiveFactory): BlueprintIndex {
-    if (!factory.blueprint) throw new Error(`factory ${factory.name} has no blueprint`);
+    if (!factory.blueprint)
+      throw new Error(`factory ${factory.name} has no blueprint`);
     return new BlueprintIndex(factory.blueprint);
   }
 
   private walk(scope: Scope, wrappers: string[]): void {
     this.scopes.set(scope.name, scope);
     for (const stage of Object.values(scope.stages)) {
-      if (this.stages.has(stage.name)) throw new Error(`stage name ${stage.name} is used twice in the blueprint`);
-      this.stages.set(stage.name, { stage, scope, path: [...wrappers, stage.name] });
-      if (stage.kind === 'scope') this.walk(stage.scope, [...wrappers, stage.name]);
+      if (this.stages.has(stage.name))
+        throw new Error(
+          `stage name ${stage.name} is used twice in the blueprint`,
+        );
+      this.stages.set(stage.name, {
+        stage,
+        scope,
+        path: [...wrappers, stage.name],
+      });
+      if (stage.kind === "scope")
+        this.walk(stage.scope, [...wrappers, stage.name]);
     }
   }
 

@@ -1,15 +1,17 @@
 /** Connects `ofs score` and `ofs bench` (`src/measure`) to the runtime assembly. */
-import { MemorySessionTable } from '../harness/session-table.js';
-import type { MeasureDeps, MeasureFactory } from '../measure/deps.js';
-import { chooseFactory } from './api.js';
-import { openRuntime, type RuntimeOptions } from './runtime.js';
+import { MemorySessionTable } from "../harness/session-table.js";
+import type { MeasureDeps, MeasureFactory } from "../measure/deps.js";
+import { chooseFactory } from "./api.js";
+import { openRuntime, type RuntimeOptions } from "./runtime.js";
 
 /** `forge:owner/name` and `owner/name` keys of the machine config, as `owner/name` -> checkout path. */
-function checkoutMap(checkouts: Readonly<Record<string, string>>): Record<string, string> {
+function checkoutMap(
+  checkouts: Readonly<Record<string, string>>,
+): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, path] of Object.entries(checkouts)) {
     out[key] = path;
-    const bare = key.includes(':') ? key.slice(key.indexOf(':') + 1) : key;
+    const bare = key.includes(":") ? key.slice(key.indexOf(":") + 1) : key;
     if (!(bare in out)) out[bare] = path;
   }
   return out;
@@ -28,7 +30,8 @@ export function runtimeMeasureDeps(options: RuntimeOptions = {}): MeasureDeps {
         const entry = await chooseFactory(runtime, selector);
         const prepared = await runtime.prepare(entry);
         const createDriver = prepared.createDriver;
-        if (!createDriver) throw new Error(`factory ${entry.name} has no driver factory`);
+        if (!createDriver)
+          throw new Error(`factory ${entry.name} has no driver factory`);
         const config = runtime.config();
         return {
           factory: prepared.effective,

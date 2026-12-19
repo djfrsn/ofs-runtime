@@ -1,37 +1,57 @@
-import { join } from 'node:path';
-import type { AgentDriver, EffectiveFactory, Json } from '../model/types.js';
-import { runCommand } from '../exec/commands.js';
-import { newEvent, type NewEvent } from '../exec/events.js';
-import { Executor, type RunOutcome } from '../exec/executor.js';
-import { answerGate, type GateAnswerInput } from '../exec/gates.js';
-import { cancelTask, rootRunId } from '../exec/interventions.js';
-import { shortId } from '../exec/ids.js';
-import type { GateRecord, Store, TaskRecord } from '../exec/store.js';
-import { clip } from './evidence.js';
-import { judgePrompt, judgeUsage, noteJudgeTurnStarted, recordJudgement, runJudge } from './judge.js';
-import { providerError, recordNotRun, trialWork } from './no-work.js';
-import type { CheckResult, JudgeResult, TrialRecord, UsageTotals } from './report.js';
-import { judgeWorker, type ScorerLabel } from './scorers.js';
-import type { BenchSuite, BenchTask, GateScript } from './suite.js';
-import { TrialSetupError, TrialWorkspace } from './trial-workspace.js';
+import { join } from "node:path";
+import type { AgentDriver, EffectiveFactory, Json } from "../model/types.js";
+import { runCommand } from "../exec/commands.js";
+import { newEvent, type NewEvent } from "../exec/events.js";
+import { Executor, type RunOutcome } from "../exec/executor.js";
+import { answerGate, type GateAnswerInput } from "../exec/gates.js";
+import { cancelTask, rootRunId } from "../exec/interventions.js";
+import { shortId } from "../exec/ids.js";
+import type { GateRecord, Store, TaskRecord } from "../exec/store.js";
+import { clip } from "./evidence.js";
+import {
+  judgePrompt,
+  judgeUsage,
+  noteJudgeTurnStarted,
+  recordJudgement,
+  runJudge,
+} from "./judge.js";
+import { providerError, recordNotRun, trialWork } from "./no-work.js";
+import type {
+  CheckResult,
+  JudgeResult,
+  TrialRecord,
+  UsageTotals,
+} from "./report.js";
+import { judgeWorker, type ScorerLabel } from "./scorers.js";
+import type { BenchSuite, BenchTask, GateScript } from "./suite.js";
+import { TrialSetupError, TrialWorkspace } from "./trial-workspace.js";
 
 /** One benchmark trial: a clean workspace, the run, the code checks, then the correctness judge. */
 
 /** Who scripted gate answers are recorded as (`gate.answered`, channel `benchmark`). */
-export const SCRIPTED_BY = 'benchmark-script';
-export const BENCH_CHANNEL = 'benchmark';
+export const SCRIPTED_BY = "benchmark-script";
+export const BENCH_CHANNEL = "benchmark";
 
 export const CORRECTNESS_LABELS: ScorerLabel[] = [
-  { value: 'pass', score: 1, description: 'The work meets every success criterion.' },
-  { value: 'fail', score: 0, description: 'The work misses at least one success criterion, or there is no evidence that it meets them.' },
+  {
+    value: "pass",
+    score: 1,
+    description: "The work meets every success criterion.",
+  },
+  {
+    value: "fail",
+    score: 0,
+    description:
+      "The work misses at least one success criterion, or there is no evidence that it meets them.",
+  },
 ];
 
 const CORRECTNESS_RUBRIC = [
-  'Decide whether the benchmark trial met the success criteria of its task.',
-  '',
-  'Judge the change itself (the diff) against each criterion. The agent\'s own claims are not evidence;',
-  'the code checks, when there are any, are. Choose `pass` only when every criterion is met.',
-].join('\n');
+  "Decide whether the benchmark trial met the success criteria of its task.",
+  "",
+  "Judge the change itself (the diff) against each criterion. The agent's own claims are not evidence;",
+  "the code checks, when there are any, are. Choose `pass` only when every criterion is met.",
+].join("\n");
 
 export interface TrialContext {
   suite: BenchSuite;
@@ -56,17 +76,28 @@ export interface TrialContext {
   stage?: string;
 }
 
-function scriptFor(task: BenchTask, gate: GateRecord): GateScript | string | undefined {
-  return task.gateAnswers[`${gate.stage}/${gate.gate}`] ?? task.gateAnswers[gate.gate];
+function scriptFor(
+  task: BenchTask,
+  gate: GateRecord,
+): GateScript | string | undefined {
+  return (
+    task.gateAnswers[`${gate.stage}/${gate.gate}`] ??
+    task.gateAnswers[gate.gate]
+  );
 }
 
-function answerInput(gate: GateRecord, script: GateScript | string): GateAnswerInput {
-  if (typeof script !== 'string') return { ...script, channel: BENCH_CHANNEL };
-  return gate.answers ? { choice: script, channel: BENCH_CHANNEL } : { text: script, channel: BENCH_CHANNEL };
+function answerInput(
+  gate: GateRecord,
+  script: GateScript | string,
+): GateAnswerInput {
+  if (typeof script !== "string") return { ...script, channel: BENCH_CHANNEL };
+  return gate.answers
+    ? { choice: script, channel: BENCH_CHANNEL }
+    : { text: script, channel: BENCH_CHANNEL };
 }
 
 function tail(text: string, lines = 30): string {
-  return text.trimEnd().split('\n').slice(-lines).join('\n');
+  return text.trimEnd().split("\n").slice(-lines).join("\n");
 }
 
 export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
@@ -74,7 +105,7 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
     configuration: ctx.configuration,
     task: ctx.task.slug,
     trial: ctx.trial,
-    outcome: 'error',
+    outcome: "error",
     ran: false,
     checks: [],
     judge: { validated: false },
@@ -87,12 +118,18 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
 
   let workspace: TrialWorkspace;
   try {
-    workspace = await TrialWorkspace.create(join(ctx.store.paths.workspaces, ctx.runId, `trial-${ctx.index}`), ctx.task.refs, ctx.checkouts);
+    workspace = await TrialWorkspace.create(
+      join(ctx.store.paths.workspaces, ctx.runId, `trial-${ctx.index}`),
+      ctx.task.refs,
+      ctx.checkouts,
+    );
   } catch (error) {
     const message = (error as Error).message;
     record.reason = message;
-    record.errors.push(error instanceof TrialSetupError ? message : `setup: ${message}`);
-    record.judge.notRun = 'the trial did not run';
+    record.errors.push(
+      error instanceof TrialSetupError ? message : `setup: ${message}`,
+    );
+    record.judge.notRun = "the trial did not run";
     return record;
   }
 
@@ -102,17 +139,22 @@ export async function runTrial(ctx: TrialContext): Promise<TrialRecord> {
     // Anything that breaks outside the run itself (creating the task, writing the log, ...) is
     // an error of this trial; the benchmark goes on.
     const message = (error as Error).message;
-    record.outcome = 'error';
+    record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
-    if (record.judge.label === undefined) record.judge.notRun ??= 'the trial ended with an error';
+    if (record.judge.label === undefined)
+      record.judge.notRun ??= "the trial ended with an error";
   } finally {
     if (!ctx.keepWorkspaces) await workspace.remove();
   }
   return record;
 }
 
-async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record: TrialRecord): Promise<void> {
+async function runAndCheck(
+  ctx: TrialContext,
+  workspace: TrialWorkspace,
+  record: TrialRecord,
+): Promise<void> {
   const { store, task } = ctx;
   const executor = new Executor({
     factory: ctx.factory,
@@ -122,7 +164,10 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
     ...(ctx.env ? { env: ctx.env } : {}),
     ...(ctx.stage !== undefined ? { stopAfterStage: ctx.stage } : {}),
   });
-  const created = executor.createTask(task.prompt, ctx.stage !== undefined ? { entryStage: ctx.stage } : {});
+  const created = executor.createTask(
+    task.prompt,
+    ctx.stage !== undefined ? { entryStage: ctx.stage } : {},
+  );
   record.taskId = created.id;
   record.ran = true;
 
@@ -131,28 +176,40 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
   try {
     for (let guard = 0; guard < 200; guard += 1) {
       outcome = await executor.run(created.id);
-      if (outcome.status !== 'waiting_gate') break;
+      if (outcome.status !== "waiting_gate") break;
       const gate = outcome.openGates[0] as GateRecord;
       const script = scriptFor(task, gate);
       if (script === undefined) {
-        record.outcome = 'needs_human';
+        record.outcome = "needs_human";
         record.openGate = { stage: gate.stage, gate: gate.gate };
         record.reason = `gate ${gate.stage}/${gate.gate} opened and the task has no scripted answer`;
-        cancelTask(store, created.id, { by: SCRIPTED_BY, channel: BENCH_CHANNEL, reason: `needs_human: ${record.reason}` });
+        cancelTask(store, created.id, {
+          by: SCRIPTED_BY,
+          channel: BENCH_CHANNEL,
+          reason: `needs_human: ${record.reason}`,
+        });
         break;
       }
       const input = answerInput(gate, script);
       answerGate(store, gate.id, input, SCRIPTED_BY);
-      record.gateAnswers.push({ stage: gate.stage, gate: gate.gate, answer: input.choice ?? input.text ?? '' });
+      record.gateAnswers.push({
+        stage: gate.stage,
+        gate: gate.gate,
+        answer: input.choice ?? input.text ?? "",
+      });
     }
   } catch (error) {
     const message = (error as Error).message;
-    record.outcome = 'error';
+    record.outcome = "error";
     record.reason = message;
     record.errors.push(message);
     const task = store.getTask(created.id);
-    if (task && !['completed', 'failed', 'cancelled'].includes(task.status)) {
-      cancelTask(store, created.id, { by: SCRIPTED_BY, channel: BENCH_CHANNEL, reason: `error: ${message}` });
+    if (task && !["completed", "failed", "cancelled"].includes(task.status)) {
+      cancelTask(store, created.id, {
+        by: SCRIPTED_BY,
+        channel: BENCH_CHANNEL,
+        reason: `error: ${message}`,
+      });
     }
   }
   record.durationMs = ctx.now() - started;
@@ -161,9 +218,15 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
   collectUsage(store, created.id, record);
   record.repos = await workspace.finalState();
 
-  const finished = final !== undefined && (final.status === 'completed' || final.status === 'failed');
-  if (finished && record.outcome !== 'needs_human') {
-    record.work = trialWork(store.turns(created.id), record.repos, record.durationMs);
+  const finished =
+    final !== undefined &&
+    (final.status === "completed" || final.status === "failed");
+  if (finished && record.outcome !== "needs_human") {
+    record.work = trialWork(
+      store.turns(created.id),
+      record.repos,
+      record.durationMs,
+    );
     const refused = providerError(record.work);
     if (refused !== undefined) {
       // Nothing was measured: an error of the configuration, not a failed attempt of the task.
@@ -172,11 +235,11 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
     } else {
       await checkAndJudge(ctx, workspace, created.id, record, final);
     }
-  } else if (record.outcome === 'needs_human' || record.outcome === 'error') {
+  } else if (record.outcome === "needs_human" || record.outcome === "error") {
     record.judge.notRun = `the run ended as ${record.outcome}`;
   }
 
-  const ended: NewEvent = newEvent('bench.trial.ended', {
+  const ended: NewEvent = newEvent("bench.trial.ended", {
     runId: ctx.runId,
     suite: ctx.suite.slug,
     configuration: ctx.configuration,
@@ -189,42 +252,68 @@ async function runAndCheck(ctx: TrialContext, workspace: TrialWorkspace, record:
 }
 
 /** The outcome of a trial that did work: the task's checks in the workspace, then the judge. */
-async function checkAndJudge(ctx: TrialContext, workspace: TrialWorkspace, taskId: string, record: TrialRecord, final: TaskRecord): Promise<void> {
+async function checkAndJudge(
+  ctx: TrialContext,
+  workspace: TrialWorkspace,
+  taskId: string,
+  record: TrialRecord,
+  final: TaskRecord,
+): Promise<void> {
   const { task } = ctx;
   record.checks = await runChecks(ctx, workspace, taskId);
   if (task.checks.length === 0) {
-    record.outcome = 'judge-only';
+    record.outcome = "judge-only";
   } else {
     const failed = record.checks.filter((c) => !c.passed);
-    record.outcome = failed.length === 0 ? 'pass' : 'fail';
-    if (failed.length > 0) record.reason = `failed checks: ${failed.map((c) => c.name).join(', ')}`;
+    record.outcome = failed.length === 0 ? "pass" : "fail";
+    if (failed.length > 0)
+      record.reason = `failed checks: ${failed.map((c) => c.name).join(", ")}`;
   }
-  if (final.status === 'failed') record.errors.push(`run failed: ${final.failureReason ?? ''}`);
-  record.judge = await judge(ctx, workspace, taskId, record, final.result ?? null);
+  if (final.status === "failed")
+    record.errors.push(`run failed: ${final.failureReason ?? ""}`);
+  record.judge = await judge(
+    ctx,
+    workspace,
+    taskId,
+    record,
+    final.result ?? null,
+  );
 }
 
 function collectUsage(store: Store, taskId: string, record: TrialRecord): void {
   const usage: UsageTotals = {};
   let turns = 0;
   for (const t of store.turns(taskId)) {
-    if (t.kind === 'judge') continue;
+    if (t.kind === "judge") continue;
     turns += 1;
-    if (t.usage?.inputTokens !== undefined) usage.inputTokens = (usage.inputTokens ?? 0) + t.usage.inputTokens;
-    if (t.usage?.outputTokens !== undefined) usage.outputTokens = (usage.outputTokens ?? 0) + t.usage.outputTokens;
-    if (t.usage?.costUsd !== undefined) usage.costUsd = (usage.costUsd ?? 0) + t.usage.costUsd;
+    if (t.usage?.inputTokens !== undefined)
+      usage.inputTokens = (usage.inputTokens ?? 0) + t.usage.inputTokens;
+    if (t.usage?.outputTokens !== undefined)
+      usage.outputTokens = (usage.outputTokens ?? 0) + t.usage.outputTokens;
+    if (t.usage?.costUsd !== undefined)
+      usage.costUsd = (usage.costUsd ?? 0) + t.usage.costUsd;
   }
   record.turns = turns;
   record.usage = usage;
 }
 
-async function runChecks(ctx: TrialContext, workspace: TrialWorkspace, taskId: string): Promise<CheckResult[]> {
+async function runChecks(
+  ctx: TrialContext,
+  workspace: TrialWorkspace,
+  taskId: string,
+): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
   for (const check of ctx.task.checks) {
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: workspace.cwd,
       timeoutMs: check.timeoutSeconds * 1000,
-      env: { ...process.env, ...ctx.env, OFS_TASK_ID: taskId, OFS_BENCH_TASK: ctx.task.slug },
+      env: {
+        ...process.env,
+        ...ctx.env,
+        OFS_TASK_ID: taskId,
+        OFS_BENCH_TASK: ctx.task.slug,
+      },
     });
     const result: CheckResult = {
       name: check.name,
@@ -237,67 +326,92 @@ async function runChecks(ctx: TrialContext, workspace: TrialWorkspace, taskId: s
     };
     results.push(result);
     const { outputTail: _tail, ...rest } = result;
-    ctx.store.append(taskId, [newEvent('bench.check.ran', { ...rest, output: ctx.store.putText(run.output, { blob: true }) })], {
-      runId: rootRunId(taskId),
-    });
+    ctx.store.append(
+      taskId,
+      [
+        newEvent("bench.check.ran", {
+          ...rest,
+          output: ctx.store.putText(run.output, { blob: true }),
+        }),
+      ],
+      {
+        runId: rootRunId(taskId),
+      },
+    );
   }
   return results;
 }
 
 function lastReply(store: Store, taskId: string): string {
-  const turns = store.turns(taskId).filter((t) => t.kind === 'stage');
-  return turns[turns.length - 1]?.text ?? '';
+  const turns = store.turns(taskId).filter((t) => t.kind === "stage");
+  return turns[turns.length - 1]?.text ?? "";
 }
 
-async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: string, record: TrialRecord, result: Json): Promise<JudgeResult> {
+async function judge(
+  ctx: TrialContext,
+  workspace: TrialWorkspace,
+  taskId: string,
+  record: TrialRecord,
+  result: Json,
+): Promise<JudgeResult> {
   const out: JudgeResult = { validated: false };
   if (!ctx.judgeDriver) {
-    out.notRun = 'no judge driver';
+    out.notRun = "no judge driver";
     return out;
   }
   const model = ctx.suite.judgeModel;
   if (model === undefined) {
-    out.notRun = 'no judge model: set correctnessScorer.model on the suite or scorerDefaults.model';
+    out.notRun =
+      "no judge model: set correctnessScorer.model on the suite or scorerDefaults.model";
     return out;
   }
   out.model = model;
   const checks =
     record.checks.length === 0
-      ? ['(This task has no code checks.)']
+      ? ["(This task has no code checks.)"]
       : record.checks.flatMap((c) => [
-          `- \`${c.name}\` (\`${c.command}\`): ${c.passed ? 'passed' : `failed, exit ${c.exitCode ?? 'none'}${c.timedOut ? ', timed out' : ''}`}`,
-          '```text',
+          `- \`${c.name}\` (\`${c.command}\`): ${c.passed ? "passed" : `failed, exit ${c.exitCode ?? "none"}${c.timedOut ? ", timed out" : ""}`}`,
+          "```text",
           clip(c.outputTail, 3000),
-          '```',
+          "```",
         ]);
   const evidence = [
     `### Task: ${ctx.task.title}`,
-    '```text',
+    "```text",
     ctx.task.prompt.trim(),
-    '```',
-    '### Success criteria',
+    "```",
+    "### Success criteria",
     ctx.task.successCriteria.trim(),
-    '',
-    `### Run status: ${record.runStatus ?? 'unknown'}`,
-    '### Code checks (run by the runtime after the agent finished)',
+    "",
+    `### Run status: ${record.runStatus ?? "unknown"}`,
+    "### Code checks (run by the runtime after the agent finished)",
     ...checks,
-    '',
-    '### Change against the starting commit',
-    '```diff',
+    "",
+    "### Change against the starting commit",
+    "```diff",
     await workspace.diff(),
-    '```',
-    '### Result the agent returned',
-    '```json',
+    "```",
+    "### Result the agent returned",
+    "```json",
     clip(JSON.stringify(result, null, 2), 4000),
-    '```',
-    '### The agent\'s last reply',
-    '```text',
+    "```",
+    "### The agent's last reply",
+    "```text",
     clip(lastReply(ctx.store, taskId), 4000),
-    '```',
-  ].join('\n');
-  const worker = judgeWorker({ id: 'scorer:correctness', model, harnessType: ctx.harnessType });
-  const sessionKey = `${taskId}:correctness:${shortId('j')}`;
-  const context = { runId: `${taskId}/judge`, worker: worker.id, adapter: worker.harness.type, model };
+    "```",
+  ].join("\n");
+  const worker = judgeWorker({
+    id: "scorer:correctness",
+    model,
+    harnessType: ctx.harnessType,
+  });
+  const sessionKey = `${taskId}:correctness:${shortId("j")}`;
+  const context = {
+    runId: `${taskId}/judge`,
+    worker: worker.id,
+    adapter: worker.harness.type,
+    model,
+  };
   let outcome;
   try {
     outcome = await runJudge({
@@ -305,11 +419,20 @@ async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: strin
       worker,
       taskId,
       sessionKey,
-      prompt: judgePrompt({ title: `Correctness of benchmark task ${ctx.task.slug}`, rubric: CORRECTNESS_RUBRIC, labels: CORRECTNESS_LABELS, evidence }),
+      prompt: judgePrompt({
+        title: `Correctness of benchmark task ${ctx.task.slug}`,
+        rubric: CORRECTNESS_RUBRIC,
+        labels: CORRECTNESS_LABELS,
+        evidence,
+      }),
       labels: CORRECTNESS_LABELS.map((l) => l.value),
       maxAttempts: 2,
-      scratchDir: join(ctx.store.paths.dir, 'judge'),
-      onTurnStarted: noteJudgeTurnStarted(ctx.store, { taskId, sessionKey, context }),
+      scratchDir: join(ctx.store.paths.dir, "judge"),
+      onTurnStarted: noteJudgeTurnStarted(ctx.store, {
+        taskId,
+        sessionKey,
+        context,
+      }),
     });
   } catch (error) {
     out.notRun = `judge error: ${(error as Error).message}`;
@@ -317,31 +440,38 @@ async function judge(ctx: TrialContext, workspace: TrialWorkspace, taskId: strin
     return out;
   }
   out.usage = judgeUsage(outcome);
-  const id = { scorer: 'correctness (built-in)', slug: 'correctness' };
+  const id = { scorer: "correctness (built-in)", slug: "correctness" };
   if (!outcome.ok) {
-    recordJudgement(ctx.store, { taskId, sessionKey, context, id, target: { kind: 'task' }, outcome });
+    recordJudgement(ctx.store, {
+      taskId,
+      sessionKey,
+      context,
+      id,
+      target: { kind: "task" },
+      outcome,
+    });
     out.notRun = outcome.reason;
     return out;
   }
-  const label = outcome.verdict.label as 'pass' | 'fail';
+  const label = outcome.verdict.label as "pass" | "fail";
   out.label = label;
-  out.passed = label === 'pass';
+  out.passed = label === "pass";
   out.reason = outcome.verdict.reason;
   recordJudgement(ctx.store, {
     taskId,
     sessionKey,
     context,
     id,
-    target: { kind: 'task' },
+    target: { kind: "task" },
     outcome,
     recorded: {
       label,
-      score: label === 'pass' ? 1 : 0,
+      score: label === "pass" ? 1 : 0,
       passingScore: 1,
       passed: out.passed,
       reason: out.reason,
       validated: false,
-      rubricDigest: 'built-in',
+      rubricDigest: "built-in",
     },
   });
   return out;

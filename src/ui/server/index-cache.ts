@@ -2,7 +2,7 @@
  * Per factory, the numbers of every task, folded from the log and kept up to date by reading only
  * the events appended since the last read (the log is append-only, so nothing read changes).
  */
-import type { Store } from '../../exec/store.js';
+import type { Store } from "../../exec/store.js";
 import {
   emptyFacts,
   emptyStageFacts,
@@ -17,10 +17,16 @@ import {
   type StageFacts,
   type TaskFacts,
   type TurnCost,
-} from '../../numbers/index.js';
+} from "../../numbers/index.js";
 
 /** Every event type the index folds (the numbers of each task and stage, and who answered each gate). */
-const INDEX_EVENT_TYPES: readonly string[] = [...new Set([...FACT_EVENT_TYPES, ...GATE_ANSWER_EVENT_TYPES, ...STAGE_EVENT_TYPES])];
+const INDEX_EVENT_TYPES: readonly string[] = [
+  ...new Set([
+    ...FACT_EVENT_TYPES,
+    ...GATE_ANSWER_EVENT_TYPES,
+    ...STAGE_EVENT_TYPES,
+  ]),
+];
 
 export class FactoryIndex {
   private lastSeq = 0;
@@ -37,7 +43,10 @@ export class FactoryIndex {
   refresh(): number {
     const max = this.store.maxSeq();
     if (max <= this.lastSeq) return this.lastSeq;
-    for (const row of this.store.rawEvents({ afterSeq: this.lastSeq, types: INDEX_EVENT_TYPES })) {
+    for (const row of this.store.rawEvents({
+      afterSeq: this.lastSeq,
+      types: INDEX_EVENT_TYPES,
+    })) {
       if (row.seq > max) break;
       let event: NumbersEvent;
       try {
@@ -45,9 +54,17 @@ export class FactoryIndex {
       } catch {
         continue;
       }
-      if (typeof event !== 'object' || event === null || typeof event.time !== 'string') continue;
-      if (row.type === 'gate.answered') {
-        foldGateAnswer(this.gateAnswers, { ...event, taskId: event.taskId ?? row.taskId });
+      if (
+        typeof event !== "object" ||
+        event === null ||
+        typeof event.time !== "string"
+      )
+        continue;
+      if (row.type === "gate.answered") {
+        foldGateAnswer(this.gateAnswers, {
+          ...event,
+          taskId: event.taskId ?? row.taskId,
+        });
         continue;
       }
       let facts = this.facts.get(row.taskId);
@@ -56,9 +73,16 @@ export class FactoryIndex {
         this.facts.set(row.taskId, facts);
       }
       foldTaskFacts(facts, event);
-      if (row.type === 'stage.started') foldStageEntry(this.stages, { ...event, taskId: event.taskId ?? row.taskId });
-      if (row.type === 'turn.completed') {
-        const payload = typeof event.payload === 'object' && event.payload !== null ? (event.payload as Record<string, unknown>) : {};
+      if (row.type === "stage.started")
+        foldStageEntry(this.stages, {
+          ...event,
+          taskId: event.taskId ?? row.taskId,
+        });
+      if (row.type === "turn.completed") {
+        const payload =
+          typeof event.payload === "object" && event.payload !== null
+            ? (event.payload as Record<string, unknown>)
+            : {};
         this.turns.push({ at: Date.parse(event.time), usage: payload.usage });
       }
     }
