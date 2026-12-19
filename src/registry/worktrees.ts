@@ -226,12 +226,16 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     });
 
     const names = folderNames(repos);
+    const named = targets.flatMap(({ repo, checkout }, i) => {
+      const name = names[i];
+      return name === undefined ? [] : [{ repo, checkout, name }];
+    });
     const manifest = readManifest(dir);
     const branch = `ofs/${request.taskId}`;
     const prepared: ManifestEntry[] = [];
-    for (const [i, { repo, checkout }] of targets.entries()) {
+    for (const { repo, checkout, name } of named) {
       const label = repoLabel(repo);
-      const path = join(dir, names[i] as string);
+      const path = join(dir, name);
       const recorded = manifest.repos.find((e) => e.repo === label);
       prepared.push(
         await this.worktree(

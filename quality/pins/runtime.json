@@ -156,9 +156,6 @@
     "src/registry/config.ts": {
       "type assertion": 2
     },
-    "src/registry/worktrees.ts": {
-      "type assertion": 1
-    },
     "src/resolve/expand.ts": {
       "type assertion": 10
     },
@@ -320,14 +317,10 @@
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "src/harness/errors.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
     "src/harness/models.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1
     },
     "src/harness/permissions.ts": {
-      "anti-slop(no-known-value-widening)": 4,
       "eslint(no-new)": 1
     },
     "src/harness/session-setup.ts": {
@@ -656,7 +649,6 @@
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/registry/worktrees.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-params)": 1
     },
     "src/resolve/blueprint.ts": {

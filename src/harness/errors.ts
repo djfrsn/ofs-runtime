@@ -1,4 +1,6 @@
 /** Error codes the harness layer reports to the executor. */
+import { z } from "zod";
+
 export type HarnessErrorCode =
   /** The adapter process could not be started. */
   | "spawn-failed"
@@ -35,12 +37,13 @@ export class HarnessError extends Error {
   }
 }
 
+/** A thrown object that is not an `Error` but carries a string `message`. */
+const messageSchema = z.object({ message: z.string() });
+
 /** A short, value-free description of an unknown thrown value. */
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = error.message;
-    if (typeof message === "string") return message;
-  }
+  const withMessage = messageSchema.safeParse(error);
+  if (withMessage.success) return withMessage.data.message;
   return String(error);
 }

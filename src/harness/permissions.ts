@@ -300,6 +300,12 @@ const overrideSchema = z
   })
   .strict();
 
+/** The policy after an override, and what was wrong with the override. */
+interface PolicyOverrideResult {
+  policy: PermissionPolicy;
+  diagnostics: Diagnostic[];
+}
+
 /**
  * Applies a policy override (the shape of `x-ofs.permissions` and of the machine config's
  * `permissions`) to a base policy. Invalid overrides and invalid regular expressions are
@@ -309,7 +315,7 @@ export function applyPolicyOverride(
   base: PermissionPolicy,
   override: unknown,
   source = "permissions",
-): { policy: PermissionPolicy; diagnostics: Diagnostic[] } {
+): PolicyOverrideResult {
   if (override === undefined || override === null)
     return { policy: base, diagnostics: [] };
   const parsed = overrideSchema.safeParse(override);
