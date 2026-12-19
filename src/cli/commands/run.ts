@@ -1,5 +1,9 @@
 import { isTier } from "../../review/risk.js";
-import { runtimeProcessAlive, startTask } from "../../runtime/api.js";
+import {
+  runtimeProcessAlive,
+  startTask,
+  type StartOptions,
+} from "../../runtime/api.js";
 import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter, json, reportOutcome, withRuntime } from "../shared.js";
@@ -50,22 +54,18 @@ export const runCommand: CliCommand = {
               return EXIT.usage;
             }
             const printer = new EventPrinter(io);
-            const result = await startTask(runtime, {
-              request,
-              ...(opts.factory !== undefined ? { factory: opts.factory } : {}),
-              ...(opts.stage !== undefined ? { entryStage: opts.stage } : {}),
-              ...(opts.risk !== undefined && isTier(opts.risk)
-                ? { risk: opts.risk }
-                : {}),
-              ...(opts.detach ? { detach: true } : {}),
-              ...(opts.json
-                ? {}
-                : {
-                    onEvent: printer.push,
-                    onWait: (message: string) => io.stdout(`${message}\n`),
-                    onFollow: (message: string) => io.stdout(`${message}\n`),
-                  }),
-            });
+            const start: StartOptions = { request };
+            if (opts.factory !== undefined) start.factory = opts.factory;
+            if (opts.stage !== undefined) start.entryStage = opts.stage;
+            if (opts.risk !== undefined && isTier(opts.risk))
+              start.risk = opts.risk;
+            if (opts.detach) start.detach = true;
+            if (!opts.json) {
+              start.onEvent = printer.push;
+              start.onWait = (message: string) => io.stdout(`${message}\n`);
+              start.onFollow = (message: string) => io.stdout(`${message}\n`);
+            }
+            const result = await startTask(runtime, start);
             const { task, outcome } = result;
             if (!outcome) {
               if (opts.json) json(io, result);

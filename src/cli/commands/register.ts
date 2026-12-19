@@ -5,6 +5,9 @@ import { EXIT, reportError } from "../exit.js";
 import { formatDiagnostic } from "../format.js";
 import { json } from "../shared.js";
 
+/** The checkouts and environment `registerFactory` takes. */
+type RegisterOptions = NonNullable<Parameters<typeof registerFactory>[1]>;
+
 function collect(value: string, previous: string[]): string[] {
   return [...previous, value];
 }
@@ -36,10 +39,12 @@ export const registerCommand: CliCommand = {
                 );
               checkouts[spec.slice(0, at)] = resolve(base, spec.slice(at + 1));
             }
-            const result = await registerFactory(resolve(base, path), {
-              checkouts,
-              ...(options.env ? { env: options.env } : {}),
-            });
+            const registerOptions: RegisterOptions = { checkouts };
+            if (options.env) registerOptions.env = options.env;
+            const result = await registerFactory(
+              resolve(base, path),
+              registerOptions,
+            );
             if (opts.json) {
               json(io, result);
             } else {

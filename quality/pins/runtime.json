@@ -1,23 +1,5 @@
 {
   "assertions": {
-    "src/cli/commands/bench-reviewers.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "type assertion": 3
-    },
-    "src/cli/commands/doctor.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "type assertion": 2
-    },
-    "src/cli/commands/score.ts": {
-      "type assertion": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "type assertion": 1
-    },
     "src/exec/config.ts": {
       "type assertion": 2
     },
@@ -79,15 +61,6 @@
       "type assertion": 3
     },
     "src/load/yaml.ts": {
-      "type assertion": 1
-    },
-    "src/mcp/records.ts": {
-      "type assertion": 1
-    },
-    "src/mcp/server.ts": {
-      "type assertion": 2
-    },
-    "src/mcp/tools.ts": {
       "type assertion": 1
     },
     "src/measure/agreement.ts": {
@@ -224,66 +197,6 @@
     }
   },
   "lint": {
-    "src/cli/commands/answer.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/bench-reviewers.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/bench.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 7,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
-    },
-    "src/cli/commands/cancel.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/clean.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 3
-    },
-    "src/cli/commands/doctor.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
-    },
-    "src/cli/commands/improve.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 12,
-      "eslint(complexity)": 2,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/cli/commands/mcp.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/models.ts": {
-      "unicorn(no-array-sort)": 1
-    },
-    "src/cli/commands/register.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/resolve.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/cli/commands/retry.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/cli/commands/run.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5
-    },
-    "src/cli/commands/score.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/commands/validate.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/cli/program.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/cli/shared.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "anti-slop(no-known-value-widening)": 1
-    },
     "src/exec/config.ts": {
       "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
@@ -500,28 +413,11 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
-    "src/mcp/autostart.ts": {
-      "anti-slop(no-known-value-widening)": 2
-    },
     "src/mcp/records.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/mcp/server.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "unicorn(prefer-add-event-listener)": 1
-    },
-    "src/mcp/tools.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 11,
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-unknown-returns)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-reverse)": 1
     },
     "src/measure/agreement.ts": {
       "anti-slop(no-known-value-widening)": 1,
@@ -896,13 +792,6 @@
     }
   },
   "types": {
-    "src/cli/commands/resolve.ts": {
-      "TS4111": 1
-    },
-    "src/cli/shared.ts": {
-      "TS1294": 2,
-      "TS6133": 1
-    },
     "src/exec/config.ts": {
       "TS4111": 33
     },
@@ -1146,12 +1035,6 @@
     "package.json": {
       "dependency": 1
     },
-    "src/cli/commands/bench-reviewers.ts": {
-      "export": 1
-    },
-    "src/cli/commands/doctor.ts": {
-      "exported type": 1
-    },
     "src/exec/config.ts": {
       "export": 1
     },
@@ -1225,19 +1108,6 @@
     },
     "src/load/xofs.ts": {
       "export": 1
-    },
-    "src/mcp/autostart.ts": {
-      "export": 1
-    },
-    "src/mcp/records.ts": {
-      "export": 1
-    },
-    "src/mcp/server.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/mcp/tools.ts": {
-      "export": 2
     },
     "src/measure/agreement.ts": {
       "export": 2,

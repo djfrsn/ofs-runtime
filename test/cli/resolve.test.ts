@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { parseSourceArg } from "../../src/cli/commands/resolve.js";
 import { runCli } from "../../src/cli/program.js";
 import { Fixture } from "../helpers/fixture.js";
@@ -56,8 +57,8 @@ describe("ofs validate with shared components", () => {
     const f = Fixture.copy("minimal");
     created.push(f);
     f.write("workers/x/worker.md", "---\nextends: warp/crew/maker@^1\n---\n");
-    const saved = process.env.OFS_HOME;
-    process.env.OFS_HOME = f.path("../ofs-home");
+    const saved = process.env["OFS_HOME"];
+    process.env["OFS_HOME"] = f.path("../ofs-home");
     try {
       const { code, out } = await run([
         "validate",
@@ -71,10 +72,30 @@ describe("ofs validate with shared components", () => {
         "workers/x/worker.md:/extends error extends/source-unavailable component source git:example/components@main has no cached copy",
       );
     } finally {
-      if (saved === undefined) delete process.env.OFS_HOME;
-      else process.env.OFS_HOME = saved;
+      if (saved === undefined) delete process.env["OFS_HOME"];
+      else process.env["OFS_HOME"] = saved;
     }
   });
+});
+
+/** What `ofs resolve --json` prints, as far as the tests read it. */
+const ResolveJson = z.looseObject({
+  valid: z.boolean(),
+  factory: z.looseObject({
+    components: z.array(z.json()),
+    blueprint: z.looseObject({
+      stages: z.array(
+        z.looseObject({
+          name: z.string(),
+          scope: z
+            .looseObject({
+              stages: z.array(z.looseObject({ name: z.string() })),
+            })
+            .optional(),
+        }),
+      ),
+    }),
+  }),
 });
 
 describe("ofs resolve", () => {
@@ -87,15 +108,7 @@ describe("ofs resolve", () => {
   it("--json prints a stable rendering without machine paths", async () => {
     const { code, out } = await run(["resolve", EXAMPLE, "--json"]);
     expect(code).toBe(0);
-    const json = JSON.parse(out) as {
-      valid: boolean;
-      factory: {
-        components: unknown[];
-        blueprint: {
-          stages: { name: string; scope?: { stages: { name: string }[] } }[];
-        };
-      };
-    };
+    const json = ResolveJson.parse(JSON.parse(out));
     expect(json.valid).toBe(true);
     expect(json.factory.components).toEqual([
       {
