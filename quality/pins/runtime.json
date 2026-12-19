@@ -285,9 +285,6 @@
     "src/exec/fake-agent.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
-    "src/exec/log.ts": {
-      "eslint(complexity)": 1
-    },
     "src/exec/store.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(complexity)": 1,
