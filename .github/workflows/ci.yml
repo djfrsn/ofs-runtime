@@ -53,6 +53,7 @@ jobs:
         run: |
           where sh test grep touch cat yes head
           echo %PATH%
+          git config --show-origin --get-all core.autocrlf
           exit /b 0
       - name: Type check
         if: always()
@@ -62,15 +63,27 @@ jobs:
         run: npm run format:check
       - name: Unit tests
         if: always()
-        run: npm test
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-short-temp.json
+      - name: Failures by file
+        if: always()
+        run: node .github/windows-summary.mjs vitest-short-temp.json "Unit tests (the runner's TEMP)"
       # The same tests with TEMP on a long path: the runner's TEMP is an 8.3 short name
       # (RUNNER~1), which hides what lies behind it.
       - name: Unit tests, TEMP on a long path
         if: always()
-        run: npm test
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-long-temp.json
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
+      - name: Failures by file, TEMP on a long path
+        if: always()
+        run: node .github/windows-summary.mjs vitest-long-temp.json "Unit tests (TEMP on a long path)"
+      - name: Lint pins
+        if: always()
+        run: npm run pins
+      - name: The gate rejects what it exists to reject
+        if: always()
+        run: npm run test:floor
       - name: Build
         if: always()
         run: npm run build
