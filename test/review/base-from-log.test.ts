@@ -5,7 +5,7 @@
  * folder instead (decision 236).
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
@@ -129,7 +129,9 @@ describe("the risk tier and the review diff take the base from the log", () => {
     expect(String(error?.payload["message"])).toContain(
       "disagrees with the task's log: it gives base commit",
     );
-    expect(String(error?.payload["message"])).toContain(`/${taskId}/`);
+    expect(String(error?.payload["message"])).toContain(
+      `${sep}${taskId}${sep}`,
+    );
   });
 });
 
