@@ -7,7 +7,7 @@
   :root {
     --improve-diff-add-bg: var(--ofs-accent-tint);
     --improve-diff-add-ink: var(--ofs-accent-ink);
-    --improve-diff-remove-bg: var(--ofs-surface-alt);
+    --improve-diff-remove-bg: var(--ofs-line);
     --improve-diff-remove-ink: var(--ofs-muted);
     --improve-diff-meta-ink: var(--ofs-faint);
   }

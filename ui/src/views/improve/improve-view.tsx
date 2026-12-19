@@ -86,6 +86,8 @@ function Report(props: {
 }) {
   const { data, controls, onControls } = props;
   const factory = data.factory.id;
+  // While another factory's report loads, the last one stays; its proposal waits for its own.
+  const current = controls.factory === "" || controls.factory === factory;
   const [opened, setOpened] = useState<Opened | null>(null);
   const focus = opened !== null && opened.id === controls.proposal;
   const open = useCallback(
@@ -128,7 +130,7 @@ function Report(props: {
           text={data.unreadable.message}
         />
       )}
-      {controls.proposal === "" ? null : (
+      {controls.proposal === "" || !current ? null : (
         <ProposalDetail
           key={`${factory}/${controls.proposal}`}
           factory={factory}

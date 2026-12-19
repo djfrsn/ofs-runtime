@@ -285,8 +285,12 @@ test("a new event reloads the report and the proposal, and keeps the reader's pl
   ).toBeTruthy();
 });
 
-test("a link to another place of the view moves it there", async () => {
-  show("#/improve?factory=f-2", [
+test("a link to another place of the view moves it there, and opens a proposal only with its own factory", async () => {
+  const { fetcher } = show("#/improve?factory=f-1", [
+    [
+      "/api/improve?factory=f-1",
+      json(report({ factory: { id: "f-1", name: "storefront" } })),
+    ],
     [DOCS, json(report())],
     [OPEN, json(openProposal())],
   ]);
@@ -296,6 +300,9 @@ test("a link to another place of the view moves it there", async () => {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
   await screen.findByRole("region", { name: "Proposal p-limit-2" });
+  expect(fetcher.asked).not.toContain(
+    "/api/improve/proposal/p-limit-2?factory=f-1",
+  );
   act(() => {
     history.replaceState(null, "", "#/improve");
     window.dispatchEvent(new HashChangeEvent("hashchange"));
