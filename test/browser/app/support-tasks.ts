@@ -4,7 +4,8 @@
  * that is checked and closed after each test, an event appended to a task's log, a runtime process
  * held for the length of a step, and a server of the new page over a home of a test's own.
  */
-import { join } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright";
 import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
@@ -12,11 +13,14 @@ import { MachineState } from "../../../src/runtime/machine.js";
 import type { ReadHome } from "../../../src/runtime/read.js";
 import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import { startUiServer, type UiServer } from "../../../src/ui/server/server.js";
-import { ROOT, watchedPage, type Setup, type Watched } from "../helpers.js";
+import { watchedPage, type Setup, type Watched } from "../helpers.js";
 import { expectClean } from "./support.js";
 
 /** The new page as built (`helpers.ts` keeps its own copy of this path to itself). */
-export const APP_ROOT = join(ROOT, "dist/ui/app");
+const APP_ROOT = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../dist/ui/app",
+);
 
 function role(map: Record<string, string>, name: string, what: string) {
   const id = map[name];
