@@ -283,13 +283,9 @@
       "eslint(max-params)": 4
     },
     "src/exec/fake-agent.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "eslint(complexity)": 2
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/exec/log.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/exec/rebuild.ts": {
       "eslint(complexity)": 1
     },
     "src/exec/store.ts": {
@@ -540,9 +536,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
       "eslint(complexity)": 1,
       "eslint(no-shadow)": 1
-    },
-    "src/model/commands.ts": {
-      "eslint(complexity)": 1
     },
     "src/numbers/cost.ts": {
       "anti-slop(no-runtime-typeof)": 5,

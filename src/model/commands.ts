@@ -72,6 +72,31 @@ const SHELL_KEYWORDS = new Set([
   "!",
 ]);
 
+/** Characters that end a simple command. */
+const COMMAND_ENDS = new Set(["|", "&", ";", "\n", ")"]);
+
+/** A quoted string read from a shell line, and where it ends. */
+interface QuotedText {
+  text: string;
+  /** The index of the closing quote, or the length of the line when there is none. */
+  end: number;
+}
+
+/**
+ * The text of the double-quoted string that opens at `open` (backslash escapes removed), and the
+ * index of its closing quote (the end of the line when it has none).
+ */
+function doubleQuoted(line: string, open: number): QuotedText {
+  let text = "";
+  let i = open + 1;
+  while (i < line.length && line[i] !== '"') {
+    if (line[i] === "\\" && i + 1 < line.length) i += 1;
+    text += line[i];
+    i += 1;
+  }
+  return { text, end: i };
+}
+
 /** The words of the first simple command of a shell line (quotes removed; up to `|`, `&`, `;`, a newline or `(`). */
 export function firstCommandWords(line: string): string[] {
   const words: string[] = [];
@@ -91,12 +116,9 @@ export function firstCommandWords(line: string): string[] {
       has = true;
       i = end;
     } else if (c === '"') {
-      i += 1;
-      while (i < line.length && line[i] !== '"') {
-        if (line[i] === "\\" && i + 1 < line.length) i += 1;
-        word += line[i];
-        i += 1;
-      }
+      const quoted = doubleQuoted(line, i);
+      word += quoted.text;
+      i = quoted.end;
       has = true;
     } else if (c === "\\" && i + 1 < line.length) {
       word += line[i + 1];
@@ -104,7 +126,7 @@ export function firstCommandWords(line: string): string[] {
       i += 1;
     } else if (/\s/.test(c) && c !== "\n") {
       push();
-    } else if (c === "|" || c === "&" || c === ";" || c === "\n" || c === ")") {
+    } else if (COMMAND_ENDS.has(c)) {
       break;
     } else if (c === "(") {
       if (words.length === 0 && !has) return ["("];
