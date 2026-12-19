@@ -29,10 +29,10 @@ import { TrialSetupError, TrialWorkspace } from "./trial-workspace.js";
 /** One benchmark trial: a clean workspace, the run, the code checks, then the correctness judge. */
 
 /** Who scripted gate answers are recorded as (`gate.answered`, channel `benchmark`). */
-export const SCRIPTED_BY = "benchmark-script";
-export const BENCH_CHANNEL = "benchmark";
+const SCRIPTED_BY = "benchmark-script";
+const BENCH_CHANNEL = "benchmark";
 
-export const CORRECTNESS_LABELS: ScorerLabel[] = [
+const CORRECTNESS_LABELS: ScorerLabel[] = [
   {
     value: "pass",
     score: 1,

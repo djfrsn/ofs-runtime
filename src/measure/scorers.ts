@@ -22,7 +22,7 @@ export interface ScorerLabel {
   description?: string;
 }
 
-export type ScorerTarget =
+type ScorerTarget =
   | { kind: "workers"; workers: string[] }
   | { kind: "stages"; stages: string[] }
   | { kind: "task" };
@@ -33,7 +33,7 @@ export interface ValidationThresholds {
   minAgreement: number;
 }
 
-export const DEFAULT_VALIDATION: ValidationThresholds = {
+const DEFAULT_VALIDATION: ValidationThresholds = {
   minSamples: 20,
   minAgreement: 0.8,
 };
@@ -70,7 +70,7 @@ function xofs(data: JsonObject): JsonObject {
 }
 
 /** Digest of what a judge's labels mean: the rubric text and the label set. */
-export function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
+function rubricDigest(rubric: string, labels: ScorerLabel[]): string {
   const canonical = JSON.stringify({
     rubric: rubric.replace(/\r\n/g, "\n").trim(),
     labels: labels.map((l) => ({
@@ -105,7 +105,7 @@ export function scorerModel(
   return isString(d) && d.trim() !== "" ? d : undefined;
 }
 
-export function buildScorer(
+function buildScorer(
   factory: EffectiveFactory,
   slug: string,
   file: LoadedMarkdownFile,

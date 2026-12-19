@@ -74,7 +74,7 @@ export interface BenchSuite {
 
 const SHORTHAND = /^([^\s/:@]+):([^\s:@]+)@([0-9a-fA-F]{40})$/;
 
-export function parseStartingRef(value: Json): StartingRef {
+function parseStartingRef(value: Json): StartingRef {
   if (isString(value)) {
     const m = SHORTHAND.exec(value);
     const path = m?.[2]?.split("/") ?? [];
@@ -253,7 +253,7 @@ export function applyConfiguration(
 }
 
 /** The stage a worker-target trial runs: the task prompt (the request) as one stage-style turn. */
-export const WORKER_TARGET_STAGE = "benchmark";
+const WORKER_TARGET_STAGE = "benchmark";
 
 /**
  * For a suite that targets a worker: the factory with a one-stage blueprint staffed by that worker,

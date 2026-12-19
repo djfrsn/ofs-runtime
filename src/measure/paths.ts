@@ -13,7 +13,7 @@ import { areaPaths, Store, type StoreOptions } from "../exec/store.js";
  */
 
 /** The store area that holds benchmark trials. */
-export const BENCH_AREA = "bench";
+const BENCH_AREA = "bench";
 
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
 const RUN_ID = /^b-[a-z0-9]{4,16}$/;

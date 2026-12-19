@@ -10,9 +10,9 @@ import type { Store, TaskRecord } from "../exec/store.js";
  */
 
 /** Per text: keep the head and tail of anything longer. */
-export const EVIDENCE_TEXT_LIMIT = 6000;
+const EVIDENCE_TEXT_LIMIT = 6000;
 /** The whole evidence is cut at this many characters. */
-export const EVIDENCE_TOTAL_LIMIT = 80_000;
+const EVIDENCE_TOTAL_LIMIT = 80_000;
 
 export function clip(text: string, limit: number): string {
   if (text.length <= limit) return text;

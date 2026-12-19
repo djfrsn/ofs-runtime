@@ -56,7 +56,7 @@ const TURN_ENDED = new Set([
 ]);
 
 /** The adapter's own signal that a turn carried an error instead of an answer. */
-export function errorSignal(
+function errorSignal(
   turn: Pick<TurnRecord, "text" | "stopReason">,
 ): string | undefined {
   const payload = errorPayload(turn.text);
@@ -94,7 +94,7 @@ function short(text: string, limit = 200): string {
 }
 
 /** The agent produced nothing measurable: no tool call, no result block, an unchanged workspace. */
-export function didNothing(work: TrialWork | undefined): work is TrialWork {
+function didNothing(work: TrialWork | undefined): work is TrialWork {
   return (
     work !== undefined &&
     work.turns > 0 &&

@@ -40,7 +40,7 @@ export interface ScoreTaskOptions {
   defaultHarnessType?: string;
 }
 
-export type ScoreStatus =
+type ScoreStatus =
   | "scored"
   | "failed"
   | "not-sampled"

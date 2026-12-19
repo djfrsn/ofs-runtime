@@ -1218,43 +1218,6 @@
     "src/mcp/tools.ts": {
       "export": 2
     },
-    "src/measure/agreement.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/measure/deps.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/measure/evidence.ts": {
-      "export": 2
-    },
-    "src/measure/judge.ts": {
-      "export": 1,
-      "exported type": 2
-    },
-    "src/measure/no-work.ts": {
-      "export": 2
-    },
-    "src/measure/paths.ts": {
-      "export": 1
-    },
-    "src/measure/report.ts": {
-      "exported type": 1
-    },
-    "src/measure/score.ts": {
-      "exported type": 1
-    },
-    "src/measure/scorers.ts": {
-      "export": 3,
-      "exported type": 1
-    },
-    "src/measure/suite.ts": {
-      "export": 2
-    },
-    "src/measure/trial.ts": {
-      "export": 3
-    },
     "src/numbers/facts.ts": {
       "export": 1
     },

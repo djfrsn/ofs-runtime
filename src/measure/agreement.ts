@@ -22,7 +22,7 @@ import {
  * and stores the result next to the factory's state.
  */
 
-export interface AgreementPair {
+interface AgreementPair {
   /** `<task>` or `<task>/<target>` as written in the labels file. */
   key: string;
   human: string;
@@ -98,7 +98,7 @@ export function cohensKappa(
  * The judge's latest label per `<task>/<target>` for this scorer, counting only scores made under
  * the scorer's current rubric.
  */
-export function judgeLabels(
+function judgeLabels(
   store: Store,
   scorer: EffectiveScorer,
 ): Map<string, Map<string, string>> {
@@ -193,7 +193,7 @@ export function writeAgreement(
   return file;
 }
 
-export function readAgreement(
+function readAgreement(
   paths: FactoryPaths,
   slug: string,
 ): AgreementRecord | undefined {

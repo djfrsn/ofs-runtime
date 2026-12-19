@@ -6,7 +6,7 @@ import type { Store } from "../exec/store.js";
  * real agent driver). The commands depend on this interface only; the assembly implements it.
  */
 
-export type DriverPurpose =
+type DriverPurpose =
   /** Scorer judges and the benchmark correctness judge. */
   | { kind: "judge" }
   /** The agents of one benchmark configuration. */
@@ -36,7 +36,7 @@ export interface MeasureDeps {
   openFactory(selector: string | undefined): Promise<MeasureFactory>;
 }
 
-export class NotWiredError extends Error {
+class NotWiredError extends Error {
   constructor() {
     super(
       "not wired: `ofs score` and `ofs bench` need the runtime assembly (machine config, registry, agent driver), which is not connected in this build",

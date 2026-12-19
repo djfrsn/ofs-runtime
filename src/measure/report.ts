@@ -21,7 +21,7 @@ import type { FinalRepoState } from "./trial-workspace.js";
  *   measured nothing because the provider or the configuration refused (`ran` is false then).
  * - `not-run`: the combination was filtered out.
  */
-export type TrialOutcome =
+type TrialOutcome =
   | "pass"
   | "fail"
   | "judge-only"

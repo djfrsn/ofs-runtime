@@ -12,9 +12,9 @@ import type {
 } from "../../src/model/types.js";
 import type { FakeReply } from "../../src/exec/fake-agent.js";
 
-export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const BENCH_FACTORY = join(REPO_ROOT, "examples", "bench", "factory");
-export const MAKE_REPO = join(REPO_ROOT, "examples", "bench", "make-repo.mjs");
+const MAKE_REPO = join(REPO_ROOT, "examples", "bench", "make-repo.mjs");
 export const FIXTURE_KEY = "example/ofs-bench-fixture";
 
 /** Runs the fixture script into a fresh temp directory; returns the directory and `label -> sha`. */
@@ -78,7 +78,7 @@ export function worktrees(checkout: string): string[] {
 // What a "good" agent writes for each fixture task
 // ---------------------------------------------------------------------------
 
-export const FIXES: Record<string, Record<string, string>> = {
+const FIXES: Record<string, Record<string, string>> = {
   "fix-median": {
     "tasks/fix-median/median.mjs": [
       "export function median(values) {",
@@ -122,7 +122,7 @@ export const FIXES: Record<string, Record<string, string>> = {
 };
 
 /** The fixture task a stage turn is about, from the folder its request names. */
-export function taskOf(turn: TurnRequest): string | undefined {
+function taskOf(turn: TurnRequest): string | undefined {
   return Object.keys(FIXES).find((slug) =>
     turn.prompt.includes(`tasks/${slug}/`),
   );

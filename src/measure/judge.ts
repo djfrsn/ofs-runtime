@@ -23,12 +23,12 @@ import type { ScorerLabel } from "./scorers.js";
  * the judge is asked again in the same conversation, at most `maxAttempts` more times.
  */
 
-export interface JudgeVerdict {
+interface JudgeVerdict {
   label: string;
   reason: string;
 }
 
-export function parseJudgeReply(
+function parseJudgeReply(
   text: string,
   labels: readonly string[],
 ): Parsed<JudgeVerdict> {
@@ -85,7 +85,7 @@ export function judgePrompt(input: {
   ].join("\n");
 }
 
-export interface JudgeTurn {
+interface JudgeTurn {
   attempt: number;
   prompt: string;
   result: TurnResult;
