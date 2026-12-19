@@ -4,6 +4,7 @@
  * Factory files never name the machine's models for a role; the machine does. See docs/review.md.
  */
 import type { AdapterConfig } from "../harness/adapters.js";
+import type { AdaptersByWorker } from "../harness/capabilities.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -103,6 +104,29 @@ export function roleAdapters(
   for (const [role, mapping] of Object.entries(roles))
     for (const named of mappingAdapters(role, mapping)) out.add(named.adapter);
   return [...out].toSorted((a, b) => a.localeCompare(b));
+}
+
+/**
+ * The adapters this machine's role mapping reaches for each worker that declares a role, by
+ * worker id: the role's own adapter, its escalation's, and every candidate's. `applyRoles` puts
+ * only the role's own adapter in the worker's harness, but a review stage picks one candidate per
+ * task (`chooseReviewer`), so a worker can really run on any of them — which is what the
+ * permission warning has to cover (`permissionDiagnostics`).
+ */
+export function workerRoleAdapters(
+  effective: Pick<EffectiveFactory, "workers">,
+  roles: Readonly<Record<string, RoleMapping>>,
+): AdaptersByWorker {
+  const out: Record<string, string[]> = {};
+  for (const [id, worker] of Object.entries(effective.workers)) {
+    const role = workerRole(worker);
+    const mapping = role === undefined ? undefined : roles[role];
+    if (role === undefined || mapping === undefined) continue;
+    out[id] = [
+      ...new Set(mappingAdapters(role, mapping).map((named) => named.adapter)),
+    ];
+  }
+  return out;
 }
 
 /** The harness a role mapping gives a worker. The worker's reasoning level is kept when the mapped adapter can select one. */

@@ -177,7 +177,7 @@ A worker's `harness.type` (or the machine's default) selects the adapter.
 | `harness.type` | Program | Tested with | Result |
 | --- | --- | --- | --- |
 | `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
-| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised. Session resume and reasoning levels: not tested. |
+| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
 | `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
 | anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
 

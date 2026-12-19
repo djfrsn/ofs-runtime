@@ -329,6 +329,17 @@ redesigned.
   finished (decision 282). Each of three reviews did find one more place where a misplaced
   `x-ofs.finally` was not refused; the merge refuses it by walking the whole document.
 
+### After the 0.2.3 tag: the first task under the new rules
+
+`t-pbv3b7` (the `codex` preset says that it does not ask for permission, and `ofs validate`
+warns) ran on the build of `v0.2.3`: implement ×2, review ×2, 17.79 USD reported. The first
+review sent it back for one high finding (`ofs validate` did not run the check at all), the
+second approved with none. No `turn.changes_undone` in the log: the routing turns and the
+reviews left the worktree as it was. Three agent commands were refused, each one writing or
+reading outside the task's folder. The foreman ran the full check and the browser tests on the
+branch merged onto `main`, answered the `ship` gate and merged it. One task says little about
+the review loop: it did not reach a third review.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.

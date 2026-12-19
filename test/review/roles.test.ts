@@ -15,6 +15,7 @@ import {
   deriveFamily,
   mappedHarness,
   workerRole,
+  workerRoleAdapters,
 } from "../../src/review/roles.js";
 import { checkReviewRules } from "../../src/review/validate.js";
 import { ANTHROPIC_ONLY, MACHINES, MIXED } from "./machines.js";
@@ -153,6 +154,21 @@ describe("roles in the factory, models per machine", () => {
     expect(diagnostics[0]?.message).toContain("role `reviewer`");
     expect(diagnostics[0]?.message).toContain("Worker `reviewer`");
     expect(diagnostics[0]?.message).toContain("roles.reviewer");
+  });
+
+  it("lists every adapter a role mapping reaches for a worker: its own, its escalation's and its candidates'", () => {
+    // What the permission warning needs: `applyRoles` only puts the role's own adapter in the
+    // harness, but a review stage may run on any candidate (docs/harness.md).
+    const f = factory([
+      worker("foreman"),
+      worker("reviewer", { "x-role": "reviewer" }),
+    ]);
+    expect(workerRoleAdapters(f, MIXED)).toEqual({
+      // `claude-code` once, although the role and its escalation both name it.
+      reviewer: ["claude-code", "codex"],
+    });
+    // A role this machine does not map reaches no adapter of its own.
+    expect(workerRoleAdapters(f, {})).toEqual({});
   });
 
   it("reports an unknown adapter in a mapping, its escalation or a candidate", () => {

@@ -21,11 +21,21 @@ has severity `error`.
 5. **Post-expansion checks** (`src/resolve/check.ts`): staffing, routing and stage
    reference rules on the expanded graph. The resolver runs the same checks on
    imported graphs. The review policy's rules (`src/review/validate.ts`) run here too.
-6. **Roles on this machine** (`ofs validate` only, when `$OFS_HOME/config.yaml` exists): every
-   role a worker declares must be mapped in the machine config. These diagnostics
-   (`roles/unmapped`, `roles/unknown-adapter`) depend on the machine, not on the files; see
-   [review.md](review.md). `roles/partial` — roles on some workers but not on all — comes from
-   the files instead, so step 5 reports it with or without a machine config.
+6. **This machine** (`ofs validate` only; `src/review/machine.ts`). Two checks that depend on the
+   machine rather than on the files:
+   - **Roles**, when `$OFS_HOME/config.yaml` exists: every role a worker declares must be mapped
+     in the machine config. These diagnostics (`roles/unmapped`, `roles/unknown-adapter`) are
+     errors; see [review.md](review.md). `roles/partial` — roles on some workers but not on all —
+     comes from the files instead, so step 5 reports it with or without a machine config.
+   - **The permission policy cannot reach a worker**: `harness/permissions-not-enforced`, a
+     warning, once for every worker that can run on an adapter which never sends
+     `session/request_permission` (the `codex` preset; [harness.md](harness.md#what-each-adapter-asks-about)).
+     It needs no config file, because the presets are part of this runtime; with one, an adapter
+     override that says the agent asks is honoured, and the adapters a role's escalation and
+     candidates name count too. The other capability checks are errors about what this machine
+     refuses to run and stay out of `ofs validate`, which answers whether the files are a valid
+     factory (289); `ofs doctor` and every run report all of them
+     ([harness.md](harness.md#capability-checks)).
 
 Paths in diagnostics are relative to the factory root and use `/`. A diagnostic
 without a file concerns the factory as a whole (printed as `.`). Pointers are JSON

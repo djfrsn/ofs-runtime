@@ -36,6 +36,12 @@ checkouts:
 adapters:
   claude-code:
     stripEnv: false          # keep ANTHROPIC_API_KEY: this machine bills an API key
+  codex:
+    # The preset declares `permissionRequests: false` (Codex asks the runtime nothing in the
+    # mode the preset runs it in), so `ofs validate` and `ofs doctor` warn with
+    # `harness/permissions-not-enforced` for every worker that can run on it, a role's review
+    # candidates included. A machine that has configured Codex to ask says so here.
+    capabilities: { permissionRequests: true }
   gemini:
     command: gemini
     args: [--experimental-acp]

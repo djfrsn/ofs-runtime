@@ -45,7 +45,7 @@ import { findCheckout, findFactory } from "../registry/registry.js";
 import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import { ReviewPolicy } from "../review/policy.js";
-import { applyRoles } from "../review/roles.js";
+import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 
 /** What a driver factory gets to build the agent driver of one factory. */
 interface DriverContext {
@@ -405,6 +405,8 @@ export class Runtime {
     problems.push(
       ...checkCapabilities(effective, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
+        // A review picks one of the role's candidates per task: warn about all of their adapters.
+        alsoRunsOn: workerRoleAdapters(effective, config.roles ?? {}),
       }),
       // A command stage whose shell this machine lacks fails every visit, and there is nobody to
       // ask again: the factory is refused before a task starts (docs/execution.md).

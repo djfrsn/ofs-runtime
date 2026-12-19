@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { builtinAdapters } from "../../src/harness/adapters.js";
+import {
+  builtinAdapters,
+  resolveAdapters,
+} from "../../src/harness/adapters.js";
 import {
   checkCapabilities,
   checkInitializeCapabilities,
+  permissionDiagnostics,
 } from "../../src/harness/capabilities.js";
 import type { EffectiveWorker } from "../../src/model/types.js";
 import { worker } from "./helpers.js";
@@ -71,9 +75,10 @@ describe("checkCapabilities", () => {
         { type: "codex" },
       ),
     };
+    // The `codex` preset asks for no permission, so its warning comes with the error.
     expect(
       checkCapabilities({ workers: codex }, adapters).map((d) => d.code),
-    ).toEqual(["harness/mcp-unsupported"]);
+    ).toEqual(["harness/mcp-unsupported", "harness/permissions-not-enforced"]);
     expect(codes({ mcpServers: { broken: {} } })).toEqual([
       "harness/mcp-invalid",
     ]);
@@ -150,6 +155,75 @@ describe("checkCapabilities", () => {
       }),
     ]);
     expect(result[0]?.file).toBeUndefined();
+  });
+});
+
+describe("the codex preset asks the runtime for no permission", () => {
+  it("warns once per worker on the codex preset, and the factory still validates", () => {
+    const workers = {
+      implementer: worker({ id: "implementer" }, { type: "codex" }),
+      reviewer: worker({ id: "reviewer" }, { type: "codex" }),
+      writer: worker({ id: "writer" }, { type: "claude-code" }),
+    };
+    const result = checkCapabilities({ workers }, adapters);
+    expect(result.map((d) => [d.code, d.severity, d.file])).toEqual([
+      [
+        "harness/permissions-not-enforced",
+        "warning",
+        "workers/implementer/worker.md",
+      ],
+      [
+        "harness/permissions-not-enforced",
+        "warning",
+        "workers/reviewer/worker.md",
+      ],
+    ]);
+    expect(result[0]?.message).toContain("`implementer`");
+    expect(result[1]?.message).toContain("`reviewer`");
+    // A warning, not an error: a factory with a codex worker still runs here.
+    expect(result.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("drops the warning when the machine config says codex asks for permission", () => {
+    const { adapters: configured, diagnostics } = resolveAdapters({
+      codex: { capabilities: { permissionRequests: true } },
+    });
+    expect(diagnostics).toEqual([]);
+    expect(configured["codex"]?.capabilities.permissionRequests).toBe(true);
+    const workers = { coder: worker({}, { type: "codex" }) };
+    expect(checkCapabilities({ workers }, configured)).toEqual([]);
+  });
+
+  it("warns for a worker whose role only names codex as a review candidate", () => {
+    // `applyRoles` puts the role's own adapter in the harness; the policy may pick a candidate.
+    const workers = { reviewer: worker({ id: "reviewer" }, { type: "mock" }) };
+    const asking = {
+      ...adapters,
+      mock: { ...adapters["claude-code"]!, command: "mock" },
+    };
+    const result = checkCapabilities({ workers: workers }, asking, {
+      alsoRunsOn: { reviewer: ["claude-code", "codex"] },
+    });
+    expect(result.map((d) => [d.code, d.severity])).toEqual([
+      ["harness/permissions-not-enforced", "warning"],
+    ]);
+    expect(result[0]?.message).toContain("adapter `codex`");
+  });
+
+  it("names every adapter a worker can run on that does not ask, once", () => {
+    const quiet = {
+      ...adapters,
+      hush: {
+        ...adapters["codex"]!,
+        command: "hush",
+      },
+    };
+    const workers = { coder: worker({}, { type: "codex" }) };
+    const result = permissionDiagnostics({ workers }, quiet, {
+      alsoRunsOn: { coder: ["codex", "hush", "claude-code"] },
+    });
+    expect(result).toHaveLength(1);
+    expect(result[0]?.message).toContain("adapters `codex`, `hush`, which do");
   });
 });
 

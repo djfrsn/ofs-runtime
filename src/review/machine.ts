@@ -1,16 +1,18 @@
 /**
- * The role checks against this machine's config, for `ofs validate`, `ofs register`, `ofs doctor`
- * and the check before a run (the last two go through the runtime assembly).
+ * The checks against this machine's config: the roles, for `ofs validate`, `ofs register`,
+ * `ofs doctor` and the check before a run (the last two go through the runtime assembly), and
+ * `ofs validate`'s one capability check (`validateOnMachine`).
  */
 import { existsSync } from "node:fs";
 import { resolveAdapters } from "../harness/adapters.js";
+import { permissionDiagnostics } from "../harness/capabilities.js";
 import type { Diagnostic, EffectiveFactory } from "../model/types.js";
 import {
   configPath,
   readConfig,
   type MachineConfig,
 } from "../registry/config.js";
-import { applyRoles } from "./roles.js";
+import { applyRoles, workerRoleAdapters } from "./roles.js";
 
 /** `roles/unmapped` and `roles/unknown-adapter` errors of a factory on a machine. */
 export function roleDiagnostics(
@@ -22,13 +24,32 @@ export function roleDiagnostics(
 }
 
 /**
- * The role diagnostics for `ofs validate`: only when this machine has a config file. Without one
- * the factory files are validated alone (as in CI); `ofs register` and every run still check.
+ * What `ofs validate` checks against this machine (step 6 of docs/validation.md):
+ *
+ * - the role diagnostics, only when this machine has a config file. Without one the factory files
+ *   are validated alone (as in CI); `ofs register` and every run still check.
+ * - `harness/permissions-not-enforced` for every worker that can run on an adapter which never
+ *   asks. This one needs no config file: the presets are part of this runtime, so a worker on
+ *   `codex` is silent wherever the factory is validated. A config is still read when there is
+ *   one, so an adapter override that says Codex asks, and the adapters a role's candidates name,
+ *   both count.
+ *
+ * Only this one capability check runs here. The others are errors about what the runtime refuses
+ * to run, and `ofs validate` answers "are these files a valid factory" — an error that depends on
+ * the machine would make the same files valid here and invalid there (289).
  */
-export function validateRolesOnMachine(
+export function validateOnMachine(
   effective: EffectiveFactory,
   env: NodeJS.ProcessEnv = process.env,
 ): Diagnostic[] {
-  if (!existsSync(configPath(env))) return [];
-  return roleDiagnostics(effective, readConfig(env));
+  const config = existsSync(configPath(env)) ? readConfig(env) : undefined;
+  const { adapters } = resolveAdapters(config?.adapters);
+  const roles = config?.roles ?? {};
+  const mapped = applyRoles(effective, roles, adapters);
+  return [
+    ...(config ? mapped.diagnostics : []),
+    ...permissionDiagnostics(mapped.effective, adapters, {
+      alsoRunsOn: workerRoleAdapters(effective, roles),
+    }),
+  ];
 }

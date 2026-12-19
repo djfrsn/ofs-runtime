@@ -15,12 +15,26 @@ import type {
 } from "../model/types.js";
 import type { AdapterCapabilities, AdapterConfig } from "./adapters.js";
 
+/**
+ * Adapters a worker can run on besides the one in its own `harness.type`, by worker id: the ones
+ * this machine's role mapping reaches for it (an escalation's adapter, a review candidate's).
+ * `workerRoleAdapters` (`src/review/roles.ts`) builds it from the machine config.
+ */
+export interface AdaptersByWorker {
+  readonly [workerId: string]: readonly string[];
+}
+
 export interface CapabilityCheckOptions {
   /**
    * The caller acknowledges that workers which name a `runner` run on the local machine.
    * Without it a `runner` is an error, because this version has no remote runners.
    */
   acknowledgeLocalRunner?: boolean;
+  /**
+   * More adapters a worker can run on. Only the permission warning looks at them, because a turn
+   * may really run on one of them; the error checks are about the harness the worker has.
+   */
+  alsoRunsOn?: AdaptersByWorker;
 }
 
 export type McpTransport = "stdio" | "http" | "sse";
@@ -127,6 +141,53 @@ function mcpDiagnostics(
   return out;
 }
 
+/** The adapters a worker can run on that never ask for permission, in the order they are named, without repeats. */
+function silentAdapters(
+  worker: EffectiveWorker,
+  adapters: Record<string, AdapterConfig>,
+  alsoRunsOn: AdaptersByWorker,
+): string[] {
+  const out: string[] = [];
+  for (const name of [worker.harness.type, ...(alsoRunsOn[worker.id] ?? [])]) {
+    const adapter = adapters[name];
+    // An unknown adapter is `harness/unknown-type`, not this: nothing is known about it.
+    if (!adapter || adapter.capabilities.permissionRequests) continue;
+    if (!out.includes(name)) out.push(name);
+  }
+  return out;
+}
+
+/**
+ * One warning per worker that can run on an adapter which never asks (the `codex` preset,
+ * 289): the runtime's permission policy — its deny rules and the rules of the turn's kind —
+ * decides nothing for such a turn, and only the guard by result still holds a turn that may not
+ * change files. Always a warning: running an agent inside its own sandbox is allowed, it is just
+ * not policed from here. `ofs validate` reports these on their own; `checkCapabilities` includes
+ * them.
+ */
+export function permissionDiagnostics(
+  factory: Pick<EffectiveFactory, "workers">,
+  adapters: Record<string, AdapterConfig>,
+  options: Pick<CapabilityCheckOptions, "alsoRunsOn"> = {},
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  for (const worker of Object.values(factory.workers)) {
+    const silent = silentAdapters(worker, adapters, options.alsoRunsOn ?? {});
+    if (silent.length === 0) continue;
+    const which = silent.map((name) => `\`${name}\``).join(", ");
+    const one = silent.length === 1;
+    out.push({
+      ...diag(
+        "harness/permissions-not-enforced",
+        `Worker \`${worker.id}\` can run on ${one ? "adapter" : "adapters"} ${which}, which ${one ? "does" : "do"} not ask for permission, so the runtime's permission policy cannot apply to its turns. For a turn that may not change files the guard by result still undoes what it changed; see docs/harness.md.`,
+        worker,
+      ),
+      severity: "warning",
+    });
+  }
+  return out;
+}
+
 /** Checks every effective worker against its adapter. Returns error diagnostics for anything the runtime cannot honour. */
 export function checkCapabilities(
   factory: Pick<EffectiveFactory, "workers">,
@@ -210,16 +271,11 @@ export function checkCapabilities(
       );
     }
 
-    if (!caps.permissionRequests) {
-      out.push({
-        ...diag(
-          "harness/permissions-not-enforced",
-          `Adapter \`${type}\` does not ask for permission, so the runtime's permission policy cannot apply to worker \`${worker.id}\`.`,
-          worker,
-        ),
-        severity: "warning",
-      });
-    }
+    out.push(
+      ...permissionDiagnostics({ workers: { [worker.id]: worker } }, adapters, {
+        alsoRunsOn: options.alsoRunsOn ?? {},
+      }),
+    );
   }
   return out;
 }

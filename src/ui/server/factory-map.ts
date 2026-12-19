@@ -42,7 +42,11 @@ import {
   type RegisteredFactory,
 } from "../../registry/config.js";
 import { repoLabel } from "../../registry/remote.js";
-import { applyRoles, workerRole } from "../../review/roles.js";
+import {
+  applyRoles,
+  workerRole,
+  workerRoleAdapters,
+} from "../../review/roles.js";
 import {
   reviewerCandidates,
   type ReviewerCandidate,
@@ -388,6 +392,9 @@ export async function factoryMap(
   const mapped = roles.effective;
   const capabilities = checkCapabilities(mapped, adapters, {
     acknowledgeLocalRunner: config.acknowledgeLocalRunners,
+    // The review policy picks one of a role's candidates per task, so the permission warning
+    // covers every adapter the mapping reaches (docs/harness.md).
+    alsoRunsOn: workerRoleAdapters(mapped, config.roles ?? {}),
   });
   const policy = permissionsView(mapped, config);
   const machineDiagnostics = [

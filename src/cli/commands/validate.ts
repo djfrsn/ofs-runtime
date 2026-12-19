@@ -1,6 +1,6 @@
 import { validateFactory } from "../../load/index.js";
 import { countBySeverity, sortDiagnostics } from "../../load/diagnostics.js";
-import { validateRolesOnMachine } from "../../review/machine.js";
+import { validateOnMachine } from "../../review/machine.js";
 import type { SourceOptions } from "../../resolve/sources/index.js";
 import type { CliCommand } from "../context.js";
 import { formatDiagnostic, formatSummary } from "../format.js";
@@ -27,11 +27,13 @@ export const validateCommand: CliCommand = {
         return;
       }
       const result = await validateFactory(dir, options);
-      // Roles (`x-role`) must be mapped in this machine's config, when it has one (docs/review.md).
+      // What the machine decides: roles (`x-role`) must be mapped in this machine's config, when
+      // it has one (docs/review.md), and a worker on an adapter that never asks for permission is
+      // warned about (docs/harness.md).
       const diagnostics = result.effective
         ? sortDiagnostics([
             ...result.diagnostics,
-            ...validateRolesOnMachine(result.effective, cli.env ?? process.env),
+            ...validateOnMachine(result.effective, cli.env ?? process.env),
           ])
         : result.diagnostics;
       const { errors, warnings } = countBySeverity(diagnostics);

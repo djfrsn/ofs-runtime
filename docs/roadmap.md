@@ -118,7 +118,11 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   `%` in a blob address gives 500 (`src/ui/server/api/blobs.ts`, `decodeURIComponent`). Source:
   code.
 - **E9. Permissions depend on the agent asking.** Codex and OpenCode sent no permission request in
-  any run, so only their own sandbox limited them. Sources: README "Known limits"; status M4b.
+  any run, so only their own sandbox limited them. The `codex` preset now says so
+  (`permissionRequests: false`), so `ofs validate` and `ofs doctor` warn with
+  `harness/permissions-not-enforced` for every worker that can run on it, a role's review
+  candidates included (289); the OpenCode preset still declares `true`, which no run has
+  shown. Sources: README "Known limits"; status M4b.
 - **E10. The agent's CLI saves a large tool output outside the task workspace, and the policy then
   denies the agent's own read of it.** Allowing it widens a permission, which is the owner's
   decision. Source: [`dogfood.md`](dogfood.md) "Open".
@@ -519,6 +523,11 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Depends on.** 0.2.2.
 
 #### 0.2.4: delivery by the runtime
+
+Built as three tasks, because two requests of this size failed at the visit limit: (1) the push
+and the pull request with a plain description, and the entry rule of E6; (2) the description of
+decision 251; (3) stacks. The other half of E6, this repository's `ship` gate deciding against
+the base from the log, is in none of them yet.
 
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
   request with `gh`, from the stage's outputs (title, body, files to attach). `ofs run` and

@@ -179,6 +179,12 @@ At high risk the choice is made among the entries that have an `escalation` mode
 model (see [Risk tiers](#risk-tiers)); when none has one, among all entries on their standard
 models.
 
+Because any entry may be the one a task uses, the checks look at every adapter a mapping names,
+not only the role's own: a role whose escalation or whose `candidates` name an adapter that does
+not ask for permission (the `codex` preset) makes `ofs validate` and `ofs doctor` warn with
+`harness/permissions-not-enforced` for that worker, even when the role's own adapter asks
+([harness.md](harness.md#what-each-adapter-asks-about)).
+
 The level is recorded in `review.assigned` as `independence`.
 
 ## Risk tiers

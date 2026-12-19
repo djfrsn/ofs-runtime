@@ -105,7 +105,7 @@ Presets:
 | Type | Command | Strips | Notes |
 | --- | --- | --- | --- |
 | `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through `effort`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
-| `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). |
+| `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). `permissionRequests: false`: it runs in its own default mode and asks the runtime nothing ([below](#what-each-adapter-asks-about)). |
 | `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
 
 The machine config (read by another layer from `$OFS_HOME/config.yaml`) can override any
@@ -428,16 +428,44 @@ every request it answers on the tool call, and the executor writes a `permission
 each tool call that carries an answer; the only requests answered without a record are those
 outside a turn (history replayed by `session/load`, a request after the turn ended or was
 cancelled), which are refused. So a Codex turn with tool calls and no `permission.decided` is a
-turn whose agent did not ask: the `codex` preset selects
-no `mode` and sends no `sessionMeta`, so Codex runs in its own default mode, and it declares
-`permissionRequests: true`, so `harness/permissions-not-enforced` does not warn about it. The
-rules of the turn's kind do not reach such an agent either; for the turns that may not change
-files, the guard by result does ([execution.md](execution.md#turns-that-may-not-change-files)).
+turn whose agent did not ask: the `codex` preset selects no `mode` and sends no `sessionMeta`,
+so Codex runs in its own default mode.
+
+The preset therefore declares `permissionRequests: false`, and
+`harness/permissions-not-enforced` warns once for every worker that can run on it: a worker whose
+`harness.type` is `codex`, a worker this machine maps to the `codex` adapter through its role, and
+a worker whose role names `codex` only as a review **candidate** or as an escalation
+([review.md](review.md)) — the review policy picks one candidate per task, so such a review may
+really run unpoliced. One warning per worker, naming the adapters.
+
+A person sees it in three places: `ofs validate` prints the line
+(`workers/<id>/worker.md warning harness/permissions-not-enforced ...`), `ofs doctor` prints it
+under the factory (`valid (1 warning)` and the sentence below it), and the control room's map
+carries it in the factory's `Validation` panel. It is a warning, not an error: such a factory
+still validates (exit 0) and still runs; a run that starts prints nothing, because the warnings
+are printed with the errors that stop a factory. `ofs validate` reports this one capability check
+and not the others, which are errors about what this machine refuses to run (289,
+[validation.md](validation.md)). A machine that has configured Codex to ask says so in its own
+config and the warning stops:
+
+```yaml
+adapters:
+  codex:
+    capabilities: { permissionRequests: true }
+```
+
+The rules of the turn's kind do not reach an agent that does not ask either; for the turns that
+may not change files, the guard by result does
+([execution.md](execution.md#turns-that-may-not-change-files)): what such a turn changed in a
+git worktree of the task is logged as `turn.changes_undone` and put back, whether the agent
+asked or not.
 
 ## Capability checks
 
-`checkCapabilities(factory, adapters, { acknowledgeLocalRunner })` returns diagnostics; the
-runtime refuses to start on any error:
+`checkCapabilities(factory, adapters, { acknowledgeLocalRunner, alsoRunsOn })` returns
+diagnostics; the runtime refuses to start on any error. `alsoRunsOn` names, per worker, the
+adapters this machine's role mapping reaches besides the one in the worker's harness
+(`workerRoleAdapters`, `src/review/roles.ts`); only the permission warning reads it:
 
 | Code | When |
 | --- | --- |
@@ -448,13 +476,18 @@ runtime refuses to start on any error:
 | `harness/network-policy-unsupported` | Any non-null `networkPolicy`, including `{}` (which the spec defines as "deny all egress"). The runtime cannot enforce egress rules. |
 | `harness/runner-local-only` | A `runner` without `acknowledgeLocalRunner`: this version runs agents on the local machine only. |
 | `harness/auth-secret-unsupported` | `harness.auth.source: secret`: the runtime never handles credential values. |
-| `harness/permissions-not-enforced` (warning) | The adapter does not send permission requests. |
+| `harness/permissions-not-enforced` (warning) | The worker can run on an adapter that does not send permission requests, so the runtime's permission policy cannot apply to it. One per worker, naming the adapters: its own `harness.type` and, through `alsoRunsOn`, the adapters its role's escalation and candidates name. The `codex` preset declares this. |
 
 The same step checks one thing that is not about an adapter: `checkRunShells` (`src/exec/shells.ts`)
 reports `commands/shell-missing` for every command stage whose `x-ofs.run.shell` is not on this
 machine's `PATH`, naming the stage and the shell. A missing shell fails every visit of that
 stage and there is nobody to ask again, so the factory is refused before a task starts, and
 `ofs doctor` shows it for a registered factory.
+
+All of this runs before a run, in `ofs doctor` and in the control room's map. `ofs validate` runs
+one check of this table — `harness/permissions-not-enforced`, through `permissionDiagnostics` —
+and none of the errors, which say what this machine refuses to run rather than what is wrong with
+the files (step 6 of [validation.md](validation.md), 289).
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
 what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.

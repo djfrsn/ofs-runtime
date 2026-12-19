@@ -39,6 +39,17 @@ describe("adapter presets", () => {
       "ANTHROPIC_AUTH_TOKEN",
     ]);
   });
+
+  it("says that codex asks for no permission, and that the other two do", () => {
+    const presets = builtinAdapters();
+    // Codex runs in its own default mode (no `mode`, no `sessionMeta`) and has never sent
+    // `session/request_permission` in a real turn, so the runtime's policy decides nothing.
+    expect(presets["codex"]?.capabilities.permissionRequests).toBe(false);
+    expect(presets["codex"]?.mode).toBeUndefined();
+    expect(presets["codex"]?.sessionMeta).toEqual({});
+    expect(presets["claude-code"]?.capabilities.permissionRequests).toBe(true);
+    expect(presets["opencode"]?.capabilities.permissionRequests).toBe(true);
+  });
 });
 
 describe("resolveAdapters", () => {

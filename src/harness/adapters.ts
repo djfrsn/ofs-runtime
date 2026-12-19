@@ -137,7 +137,12 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         mcp: { stdio: true, http: true, sse: false },
         modelSelection: true,
         reasoningLevel: true,
-        permissionRequests: true,
+        // This preset selects no `mode` and sends no `sessionMeta`, so Codex runs in its own
+        // default mode: it has its own sandbox and has never sent `session/request_permission`
+        // in a real turn, so the runtime's permission policy decides nothing for it. A machine
+        // that configures Codex to ask sets `permissionRequests: true` under `adapters.codex`
+        // in the machine config (docs/harness.md, "Agents that do not ask").
+        permissionRequests: false,
         hooks: [],
       },
       modelVia: { configOptions: ["model"], category: "model" },
