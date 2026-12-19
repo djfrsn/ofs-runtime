@@ -269,8 +269,17 @@ test("an address set from outside (a link, the back button) sets the filters aga
   const { rerender } = show("#/tasks?status=failed&q=rename");
   await screen.findByText("1 of 5 tasks");
   rerender("#/tasks");
-  expect(screen.getByText("5 of 5 tasks")).toBeTruthy();
+  await screen.findByText("5 of 5 tasks");
   expect(valueOf(screen.getByRole("searchbox"))).toBe("");
+  rerender("#/tasks?status=failed");
+  await screen.findByText("1 of 5 tasks");
+  rerender("#/tasks?status=queued");
+  await waitFor(() => expect(rowIds()).toEqual(["t-4"]));
+  expect(window.location.hash).toBe("#/tasks?status=queued");
+  // An address of another view leaves the filters as they are.
+  rerender("#/inbox");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(rowIds()).toEqual(["t-4"]);
 });
 
 test("ids from another view narrow the list to exactly those tasks, and a button drops them", async () => {

@@ -12,6 +12,7 @@ import type {
   InboxGateView,
 } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
+import { Disclosure } from "../../kit/text.tsx";
 import { GateCard } from "../shared/gate-card.tsx";
 import { stamp } from "../tasks/time.ts";
 import { shortSha } from "./words.ts";
@@ -65,15 +66,9 @@ function Outputs(props: { readonly gate: InboxGateView }) {
           the work.
         </p>
       ) : (
-        <details data-slot="disclosure" className="mt-3xs">
-          <summary
-            data-slot="disclosure-summary"
-            className="w-fit cursor-pointer text-sm text-ink-2"
-          >
-            Outputs of visit {gate.outputs.visit}
-          </summary>
+        <Disclosure summary={`Outputs of visit ${gate.outputs.visit}`}>
           <LogBlock label={label} text={json(gate.outputs.outputs)} />
-        </details>
+        </Disclosure>
       )}
     </section>
   );

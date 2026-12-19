@@ -6,11 +6,17 @@
  * history, as the current page does. `?ids=t-a,t-b` narrows the list to exactly those tasks and
  * says so. Follows the event feed: a new event reloads the list and keeps the reader's place.
  */
-import { type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
-import type { Route } from "../../shell/routes.ts";
+import { parseRoute, type Route } from "../../shell/routes.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
 import {
@@ -55,38 +61,52 @@ function useSlashFocus(input: RefObject<HTMLInputElement | null>): void {
   }, [input]);
 }
 
+/** Writes the address of these filters in place of the current one, without a new history entry. */
+function writeAddress(filters: Filters): void {
+  const address = tasksAddress(filters);
+  if (window.location.hash !== address) {
+    window.history.replaceState(null, "", address);
+  }
+}
+
 /**
- * The filters, seeded from the address and again whenever the address changes from outside (a
- * link, the back button); each change of a filter writes the address back.
+ * The filters: read from the address when the view opens and again whenever the address changes
+ * from outside (a link, the back button). A change of a filter writes the address at once, in the
+ * same step, so the address never lags behind or overwrites a newer one.
  */
 function useFilters(route: Route) {
-  const [seed, setSeed] = useState(route);
   const [filters, setFilters] = useState(() => readFilters(route.query));
   const [text, setText] = useState(filters.q);
-  if (seed !== route) {
-    const next = readFilters(route.query);
-    setSeed(route);
+  const current = useRef(filters);
+
+  const change = useCallback((next: Filters) => {
+    current.current = next;
     setFilters(next);
-    setText(next.q);
-  }
+    writeAddress(next);
+  }, []);
 
   useEffect(() => {
-    const address = tasksAddress(filters);
-    if (window.location.hash !== address) {
-      window.history.replaceState(null, "", address);
-    }
-  }, [filters]);
+    const onHash = () => {
+      const now = parseRoute(window.location.hash);
+      if (now.view !== "tasks") return;
+      const next = readFilters(now.query);
+      current.current = next;
+      setFilters(next);
+      setText(next.q);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      setFilters((now) =>
-        now.q === text.trim() ? now : { ...now, q: text.trim() },
-      );
+      const now = current.current;
+      if (now.q !== text.trim()) change({ ...now, q: text.trim() });
     }, TYPING_MS);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, change]);
 
-  return { filters, setFilters, text, setText };
+  return { filters, change, text, setText };
 }
 
 function Head(props: { readonly children?: string }) {
@@ -155,7 +175,7 @@ function Tasks(props: {
 
 export function TasksView(props: { readonly route: Route }) {
   const tasks = useResource("/api/tasks", tasksSchema);
-  const { filters, setFilters, text, setText } = useFilters(props.route);
+  const { filters, change, text, setText } = useFilters(props.route);
   const input = useRef<HTMLInputElement>(null);
   useSlashFocus(input);
   switch (tasks.kind) {
@@ -176,7 +196,7 @@ export function TasksView(props: { readonly route: Route }) {
         <Tasks
           data={tasks.data}
           filters={filters}
-          onFilters={setFilters}
+          onFilters={change}
           text={text}
           onText={setText}
           input={input}

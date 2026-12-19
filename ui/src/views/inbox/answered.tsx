@@ -150,6 +150,8 @@ function combine(
 export function AnsweredGates(props: { readonly data: InboxResponse }) {
   const { data } = props;
   const [offsets, setOffsets] = useState<readonly number[]>([]);
+  // A press after a page failed to load asks for it again: its loader starts anew.
+  const [attempt, setAttempt] = useState(0);
   const [pages, setPages] = useState<
     ReadonlyMap<number, Resource<InboxResponse>>
   >(new Map());
@@ -166,7 +168,11 @@ export function AnsweredGates(props: { readonly data: InboxResponse }) {
         <CountBadge count={data.answeredTotal} what="answered gates" />
       </SectionTitle>
       {offsets.map((offset) => (
-        <PageLoader key={offset} offset={offset} onPage={onPage} />
+        <PageLoader
+          key={`${offset}:${attempt}`}
+          offset={offset}
+          onPage={onPage}
+        />
       ))}
       {data.answeredTotal === 0 ? (
         <p className="m-0 text-muted">
@@ -192,9 +198,10 @@ export function AnsweredGates(props: { readonly data: InboxResponse }) {
             <Button
               variant="quiet"
               disabled={loading}
-              onPress={() =>
-                setOffsets((now) => (now.includes(next) ? now : [...now, next]))
-              }
+              onPress={() => {
+                if (offsets.includes(next)) setAttempt((n) => n + 1);
+                else setOffsets([...offsets, next]);
+              }}
             >
               Show more answered gates
             </Button>

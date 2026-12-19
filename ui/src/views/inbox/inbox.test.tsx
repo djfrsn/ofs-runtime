@@ -326,12 +326,21 @@ test("“Show more answered gates” loads the next page; at the end the button 
   ).toBeNull();
 });
 
-test("a page of answered gates that cannot be loaded says so", async () => {
-  show();
+test("a page of answered gates that cannot be loaded says so, and a press asks again", async () => {
+  const shown = show();
   fireEvent.click(
     await screen.findByRole("button", { name: "Show more answered gates" }),
   );
+  const { answers } = shown;
   await screen.findByText(/Could not load more: no route/);
+  answers.set(
+    "/api/inbox?answered=20&offset=2",
+    json(last({ answered: [answered({ id: "g-a3", text: "third" })] })),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Show more answered gates" }),
+  );
+  await screen.findByText("third");
 });
 
 test("a reload keeps an open disclosure and every page that was opened", async () => {
