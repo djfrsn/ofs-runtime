@@ -200,7 +200,7 @@ export function validateDocument(
  * Validates an `x-ofs` value found at `pointer` (the pointer of the `x-ofs` key itself)
  * against `schemas/x-ofs.schema.json`. Exported for reuse on imported graphs.
  */
-export function validateXOfsShape(
+export function validateXOfs(
   kind: XOfsKind,
   value: Json,
   file: string,

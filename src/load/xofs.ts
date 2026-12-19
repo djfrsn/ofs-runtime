@@ -6,7 +6,7 @@ import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
 import { indexedObjects, isObject, isString, pointer } from "./json.js";
-import { checkJsonSchema, validateXOfsShape } from "./schemas.js";
+import { checkJsonSchema, validateXOfs } from "./schemas.js";
 
 const KEY = "x-ofs";
 
@@ -19,7 +19,7 @@ export function checkStageXOfs(
   const value = stage[KEY];
   if (value === undefined) return [];
   const at = pointer(stagePointer, KEY);
-  const schemaProblems = validateXOfsShape("stage", value, file, at);
+  const schemaProblems = validateXOfs("stage", value, file, at);
   if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   const out = duplicateCheckNames(value, file, at, "stage");
   if (value["outputSchema"] !== undefined) {
@@ -47,7 +47,7 @@ export function checkGateXOfs(
 ): Diagnostic[] {
   const value = gate[KEY];
   if (value === undefined) return [];
-  return validateXOfsShape("gate", value, file, pointer(gatePointer, KEY));
+  return validateXOfs("gate", value, file, pointer(gatePointer, KEY));
 }
 
 /** Check names unique within one `x-ofs.checks` list (`at` points at the `x-ofs` value). */
@@ -79,7 +79,7 @@ function duplicateCheckNames(
 export function checkScorerXOfs(data: JsonObject, file: string): Diagnostic[] {
   const value = data[KEY];
   if (value === undefined) return [];
-  return validateXOfsShape("scorer", value, file, pointer("", KEY));
+  return validateXOfs("scorer", value, file, pointer("", KEY));
 }
 
 /** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
@@ -90,7 +90,7 @@ export function checkBenchmarkTaskXOfs(
   const value = data[KEY];
   if (value === undefined) return [];
   const at = pointer("", KEY);
-  const schemaProblems = validateXOfsShape("benchmarkTask", value, file, at);
+  const schemaProblems = validateXOfs("benchmarkTask", value, file, at);
   if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   return duplicateCheckNames(value, file, at, "task");
 }
@@ -98,7 +98,7 @@ export function checkBenchmarkTaskXOfs(
 function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const value: Json | undefined = factory[KEY];
   if (value === undefined) return [];
-  return validateXOfsShape("factory", value, file, pointer("", KEY));
+  return validateXOfs("factory", value, file, pointer("", KEY));
 }
 
 /** Validates `x-ofs` on each entry of an `mcpServers` map. `mapPointer` points at the map. */
@@ -112,7 +112,7 @@ export function checkMcpServersXOfs(
   for (const [name, entry] of Object.entries(servers)) {
     if (!isObject(entry) || entry[KEY] === undefined) continue;
     out.push(
-      ...validateXOfsShape(
+      ...validateXOfs(
         "mcpServer",
         entry[KEY],
         file,
