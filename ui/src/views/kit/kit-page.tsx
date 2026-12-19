@@ -10,6 +10,7 @@ import { Controls } from "./kit-controls.tsx";
 import { Icons } from "./kit-icons.tsx";
 import { Compositions, Messages } from "./kit-messages.tsx";
 import { Group, Specimen } from "./kit-parts.tsx";
+import { States } from "./kit-states.tsx";
 import { Structure } from "./kit-structure.tsx";
 
 const SWATCHES = [
@@ -116,6 +117,7 @@ export function KitPage() {
       <Tokens />
       <Badges />
       <Icons />
+      <States />
       <Controls />
       <Structure />
       <Charts />

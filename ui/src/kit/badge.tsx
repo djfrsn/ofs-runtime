@@ -26,6 +26,8 @@ export function Badge(props: {
   readonly tone?: BadgeTone;
   readonly slot?: string;
   readonly icon?: IconName;
+  /** An icon drawn by the view (or a kit icon under another `data-icon`); wins over `icon`. */
+  readonly iconNode?: ReactNode;
   readonly mono?: boolean;
   readonly title?: string;
   readonly children: ReactNode;
@@ -42,7 +44,10 @@ export function Badge(props: {
         props.mono === true && "font-mono",
       )}
     >
-      {props.icon === undefined ? null : <Icon name={props.icon} size={12} />}
+      {props.iconNode ??
+        (props.icon === undefined ? null : (
+          <Icon name={props.icon} size={12} />
+        ))}
       {props.children}
     </span>
   );

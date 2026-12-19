@@ -77,9 +77,11 @@ export const ICON_NAMES: readonly IconName[] =
 export function Icon(props: {
   readonly name: IconName;
   readonly size?: number;
+  /** Said in `data-icon` instead of the name: what the symbol stands for ("outcome-pass"). */
+  readonly meaning?: string | undefined;
 }) {
   return (
-    <IconFrame name={props.name} size={props.size ?? 14}>
+    <IconFrame name={props.meaning ?? props.name} size={props.size ?? 14}>
       {SYMBOLS[props.name]}
     </IconFrame>
   );
