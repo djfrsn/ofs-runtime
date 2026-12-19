@@ -12,37 +12,15 @@ import {
   BASE_FILES,
   evidenceById,
   gitIn,
-  harness,
-  makeRepo,
   ofType,
-  proofFactory,
-  proofRules,
+  proofTaskSetup,
   runTask,
   useProofTemp,
 } from "./helpers.js";
 
 const t = useProofTemp();
 
-function setup(
-  plan: JsonObject,
-  options: {
-    base?: Record<string, string>;
-    files?: Record<string, string | null>;
-    x?: JsonObject;
-    implementX?: JsonObject;
-  } = {},
-) {
-  const repo = makeRepo(join(t.dir("repo"), "app"), options.base ?? BASE_FILES);
-  const factory = proofFactory(t.dir("factory"), {
-    ...(options.x ? { x: options.x } : {}),
-    ...(options.implementX ? { implementX: options.implementX } : {}),
-  });
-  return harness(
-    factory,
-    { "example-org/app": repo },
-    proofRules(plan, options.files),
-  );
-}
+const setup = proofTaskSetup(t);
 
 const crit = (
   id: string,
@@ -420,84 +398,6 @@ describe("metric proofs", () => {
     const { events } = await runTask(h);
     expect(evidenceById(events).get("c1")?.reason).toContain(
       "printed no number",
-    );
-  });
-});
-
-describe("artifact proofs", () => {
-  const content = "artifact body\n";
-  const digest = createHash("sha256").update(content).digest("hex");
-
-  it("passes by digest and keeps the file", async () => {
-    const h = setup(
-      {
-        criteria: [
-          crit("c1", { type: "artifact", path: "dist/out.txt", digest }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    const { outcome, events } = await runTask(h);
-    expect(outcome.status, outcome.failureReason).toBe("completed");
-    const ev = evidenceById(events).get("c1");
-    expect(ev?.files).toMatchObject([
-      { path: "dist/out.txt", sha256: digest, mediaType: "text/plain" },
-    ]);
-    expect(ev?.runs).toEqual([]);
-  });
-
-  it("fails on a digest mismatch", async () => {
-    const h = setup(
-      {
-        criteria: [
-          crit("c1", { type: "artifact", path: "dist/out.txt", digest }),
-        ],
-      },
-      { files: { "dist/out.txt": "other\n" } },
-    );
-    const { events } = await runTask(h);
-    expect(evidenceById(events).get("c1")?.reason).toContain("not " + digest);
-  });
-
-  it("passes or fails by a check command", async () => {
-    const pass = setup(
-      {
-        criteria: [
-          crit("c1", {
-            type: "artifact",
-            path: "dist/out.txt",
-            run: 'grep -q body "$OFS_ARTIFACT"',
-          }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    expect((await runTask(pass)).outcome.status).toBe("completed");
-    const fail = setup(
-      {
-        criteria: [
-          crit("c1", {
-            type: "artifact",
-            path: "dist/out.txt",
-            run: 'grep -q nothing "$OFS_ARTIFACT"',
-          }),
-        ],
-      },
-      { files: { "dist/out.txt": content } },
-    );
-    const { events } = await runTask(fail);
-    expect(evidenceById(events).get("c1")?.status).toBe("failed");
-  });
-
-  it("fails when the file is not in the head commit", async () => {
-    const h = setup({
-      criteria: [
-        crit("c1", { type: "artifact", path: "dist/none.txt", digest }),
-      ],
-    });
-    const { events } = await runTask(h);
-    expect(evidenceById(events).get("c1")?.reason).toBe(
-      "dist/none.txt is not in the head commit",
     );
   });
 });

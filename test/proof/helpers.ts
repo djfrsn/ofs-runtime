@@ -165,6 +165,39 @@ export function proofFactory(
   return factory;
 }
 
+/** A one-repository proof task: the factory's settings, its base files, and what the agents do. */
+interface ProofTaskOptions extends ProofFactoryOptions {
+  base?: Record<string, string>;
+  files?: Record<string, string | null>;
+  extra?: FakeRule[];
+  implementOutputs?: JsonObject;
+}
+
+/**
+ * The setup of a test file: for a plan, a repository with the base files, the proof factory, and
+ * the fake agent's rules (the planner returns the plan, the implementer writes the files, after
+ * the `extra` rules).
+ */
+export function proofTaskSetup(t: ProofTemp) {
+  return (plan: JsonObject, options: ProofTaskOptions = {}): Harness => {
+    const repo = makeRepo(
+      join(t.dir("repo"), "app"),
+      options.base ?? BASE_FILES,
+    );
+    const factory = proofFactory(t.dir("factory"), options);
+    return harness(
+      factory,
+      { "example-org/app": repo },
+      proofRules(
+        plan,
+        options.files ?? IMPLEMENTATION,
+        options.extra ?? [],
+        options.implementOutputs,
+      ),
+    );
+  };
+}
+
 /** Fake agent rules: the planner returns `plan`, the implementer writes `files`. */
 export function proofRules(
   plan: JsonObject,

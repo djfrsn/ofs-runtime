@@ -130,7 +130,7 @@
       "type assertion": 2
     },
     "test/review/runtime.test.ts": {
-      "type assertion": 4
+      "type assertion": 2
     },
     "test/review/with-proof.test.ts": {
       "type assertion": 2
@@ -371,16 +371,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/proof/plan.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(max-lines)": 1
-    },
-    "test/proof/sheet.test.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(max-lines)": 1
-    },
-    "test/proof/types.test.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 2,
-      "eslint(max-lines)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/real/blueprint.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -432,13 +423,10 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/review/roles.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(max-lines)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/review/runtime.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-lines)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/review/with-proof.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2
