@@ -84,7 +84,7 @@ export function taskWorkspacePath(paths: FactoryPaths, taskId: string): string {
  * One implementation: the improvement report and the control room's numbers group a refused
  * request by the same rule, so they must agree on where the workspace is (decision 190).
  */
-export function workspaceSpellings(dir: string): string[] {
+function workspaceSpellings(dir: string): string[] {
   const out = [dir];
   try {
     const real = realpathSync(dir);

@@ -77,7 +77,7 @@ import {
   stageEvidence,
 } from "../proof/hooks.js";
 
-export const DEFAULT_LEASE_TTL_MS = 60_000;
+const DEFAULT_LEASE_TTL_MS = 60_000;
 
 export interface StepInfo {
   taskId: string;

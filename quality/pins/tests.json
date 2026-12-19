@@ -643,9 +643,6 @@
     }
   },
   "unused": {
-    "test/exec/helpers.ts": {
-      "exported type": 2
-    },
     "test/improve/helpers.ts": {
       "export": 1
     },

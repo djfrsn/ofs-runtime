@@ -14,7 +14,7 @@ import { reviewSettings, type ReviewSettings } from "../review/settings.js";
  */
 
 export const DEFAULT_MAX_ATTEMPTS = 3;
-export const DEFAULT_MAX_VISITS = 5;
+const DEFAULT_MAX_VISITS = 5;
 export const DEFAULT_CHECK_TIMEOUT_SECONDS = 600;
 
 export class ConfigError extends Error {}

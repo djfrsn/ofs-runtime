@@ -36,9 +36,9 @@ export function useTempHome(): { readonly home: string } {
 // A compact way to write EffectiveFactory objects in tests
 // ---------------------------------------------------------------------------
 
-export type EdgeSpec = string | Array<{ to: string; when: string }>;
+type EdgeSpec = string | Array<{ to: string; when: string }>;
 
-export interface GateSpec {
+interface GateSpec {
   when?: string;
   prompt: string;
   outputs: string;

@@ -31,7 +31,7 @@ function answerText(a: GateAnswer): string {
 }
 
 /** Outputs of earlier stages and gate answers of the scope runs on the stack (outermost first). */
-export function contextSection(stack: Frame[]): string[] {
+function contextSection(stack: Frame[]): string[] {
   const lines: string[] = [];
   for (const frame of stack) {
     const results = Object.entries(frame.results);

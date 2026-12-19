@@ -1122,28 +1122,6 @@
     "src/cli/commands/doctor.ts": {
       "exported type": 1
     },
-    "src/exec/config.ts": {
-      "export": 1
-    },
-    "src/exec/events.ts": {
-      "export": 1,
-      "exported type": 3
-    },
-    "src/exec/executor.ts": {
-      "export": 1
-    },
-    "src/exec/home.ts": {
-      "export": 1
-    },
-    "src/exec/position.ts": {
-      "exported type": 2
-    },
-    "src/exec/prompts.ts": {
-      "export": 1
-    },
-    "src/exec/store.ts": {
-      "exported type": 1
-    },
     "src/harness/acp-client.ts": {
       "export": 1
     },

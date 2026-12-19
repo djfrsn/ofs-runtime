@@ -51,7 +51,7 @@ export interface TaskRecord {
   updatedAt: number;
 }
 
-export type GateMode = "requested" | "completion";
+type GateMode = "requested" | "completion";
 
 export interface GateRecord {
   id: string;
