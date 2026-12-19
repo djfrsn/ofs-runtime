@@ -1,0 +1,165 @@
+import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import type { OfsEvent } from "./events.js";
+
+/**
+ * The cache tables of the state store, updated from one event at a time inside the store's
+ * `append` transaction. The log is the truth; these tables are what reads use.
+ */
+
+type EventOf<T extends OfsEvent["type"]> = Extract<OfsEvent, { type: T }>;
+
+/** Updates the cache tables from one event (called inside `append`'s transaction). */
+export function projectEvent(
+  db: DatabaseSync,
+  event: OfsEvent,
+  at: number,
+): void {
+  switch (event.type) {
+    case "task.created":
+      db.prepare(
+        `INSERT INTO tasks (id, request, status, entry_stage, position, created_at, updated_at)
+             VALUES (?, ?, 'queued', ?, ?, ?, ?)`,
+      ).run(
+        event.taskId,
+        event.payload.request,
+        event.payload.entryStage ?? null,
+        JSON.stringify(event.payload.position),
+        at,
+        at,
+      );
+      break;
+    case "step.committed":
+      setTask(
+        db,
+        event.taskId,
+        {
+          status: event.payload.status,
+          position: JSON.stringify(event.payload.position),
+        },
+        at,
+      );
+      break;
+    case "task.failed":
+      setTask(db, event.taskId, { failure_reason: event.payload.reason }, at);
+      break;
+    case "task.completed":
+      setTask(
+        db,
+        event.taskId,
+        { result: JSON.stringify(event.payload.result) },
+        at,
+      );
+      break;
+    case "task.cancelled":
+      setTask(
+        db,
+        event.taskId,
+        { status: "cancelled", failure_reason: event.payload.reason },
+        at,
+      );
+      break;
+    case "task.retried":
+      setTask(
+        db,
+        event.taskId,
+        {
+          status: "queued",
+          failure_reason: null,
+          position: JSON.stringify(event.payload.position),
+        },
+        at,
+      );
+      break;
+    default:
+      projectStageEvent(db, event, at);
+  }
+}
+
+/** The visit counts, outputs and gates of a stage. */
+function projectStageEvent(
+  db: DatabaseSync,
+  event: OfsEvent,
+  at: number,
+): void {
+  switch (event.type) {
+    case "visit.counted":
+      db.prepare(
+        `INSERT INTO visits (task_id, stage, count) VALUES (?, ?, ?)
+             ON CONFLICT (task_id, stage) DO UPDATE SET count = excluded.count`,
+      ).run(event.taskId, event.stage ?? "", event.payload.visit);
+      break;
+    case "output.accepted":
+      db.prepare(
+        `INSERT INTO stage_outputs (task_id, stage, visit, outputs) VALUES (?, ?, ?, ?)
+             ON CONFLICT (task_id, stage) DO UPDATE SET visit = excluded.visit, outputs = excluded.outputs`,
+      ).run(
+        event.taskId,
+        event.stage ?? "",
+        event.payload.visit,
+        JSON.stringify(event.payload.outputs),
+      );
+      break;
+    case "gate.opened":
+      insertGate(db, event, at);
+      break;
+    case "gate.answered":
+      answerGateRow(db, event, at);
+      break;
+    default:
+      break;
+  }
+}
+
+function insertGate(
+  db: DatabaseSync,
+  event: EventOf<"gate.opened">,
+  at: number,
+): void {
+  const p = event.payload;
+  db.prepare(
+    `INSERT INTO gates (id, task_id, stage, gate, prompt, expected_outputs, answers, presented, mode, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
+  ).run(
+    p.gateId,
+    event.taskId,
+    event.stage ?? "",
+    p.gate,
+    p.prompt,
+    p.expectedOutputs,
+    p.answers ? JSON.stringify(p.answers) : null,
+    p.presented,
+    p.mode,
+    at,
+  );
+}
+
+/** Writes the answer into the gate's row; the gate must still be open. */
+function answerGateRow(
+  db: DatabaseSync,
+  event: EventOf<"gate.answered">,
+  at: number,
+): void {
+  const p = event.payload;
+  const info = db
+    .prepare(
+      `UPDATE gates SET status = 'answered', answer_choice = ?, answer_text = ?, answered_at = ?, answered_by = ?,
+               answered_via = ? WHERE id = ? AND status = 'open'`,
+    )
+    .run(p.choice ?? null, p.text ?? null, at, p.by, p.channel, p.gateId);
+  if (Number(info.changes) !== 1)
+    throw new Error(`gate ${p.gateId} is not open`);
+}
+
+function setTask(
+  db: DatabaseSync,
+  taskId: string,
+  fields: Record<string, SQLInputValue>,
+  at: number,
+): void {
+  const entries = Object.entries(fields);
+  const sql = `UPDATE tasks SET ${entries.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
+  const info = db
+    .prepare(sql)
+    .run(...entries.map(([, value]) => value), at, taskId);
+  if (Number(info.changes) !== 1) throw new Error(`unknown task ${taskId}`);
+}

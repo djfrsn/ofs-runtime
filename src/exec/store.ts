@@ -33,6 +33,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
+import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
 
@@ -541,7 +542,7 @@ export class Store {
           payload: e.payload,
         } as OfsEvent;
         insert.run(seq, event.id, taskId, e.type, JSON.stringify(event));
-        this.project(event, at);
+        projectEvent(this.db, event, at);
         written.push(event);
       }
       return written;
@@ -645,138 +646,6 @@ export class Store {
 
   private assertWritable(): void {
     if (this.readOnly) throw new Error("this state store is open read-only");
-  }
-
-  /** Updates the cache tables from one event (called inside `append`'s transaction). */
-  private project(event: OfsEvent, at: number): void {
-    switch (event.type) {
-      case "task.created":
-        this.db
-          .prepare(
-            `INSERT INTO tasks (id, request, status, entry_stage, position, created_at, updated_at)
-             VALUES (?, ?, 'queued', ?, ?, ?, ?)`,
-          )
-          .run(
-            event.taskId,
-            event.payload.request,
-            event.payload.entryStage ?? null,
-            JSON.stringify(event.payload.position),
-            at,
-            at,
-          );
-        break;
-      case "step.committed":
-        this.setTask(
-          event.taskId,
-          {
-            status: event.payload.status,
-            position: JSON.stringify(event.payload.position),
-          },
-          at,
-        );
-        break;
-      case "task.failed":
-        this.setTask(
-          event.taskId,
-          { failure_reason: event.payload.reason },
-          at,
-        );
-        break;
-      case "task.completed":
-        this.setTask(
-          event.taskId,
-          { result: JSON.stringify(event.payload.result) },
-          at,
-        );
-        break;
-      case "task.cancelled":
-        this.setTask(
-          event.taskId,
-          { status: "cancelled", failure_reason: event.payload.reason },
-          at,
-        );
-        break;
-      case "task.retried":
-        this.setTask(
-          event.taskId,
-          {
-            status: "queued",
-            failure_reason: null,
-            position: JSON.stringify(event.payload.position),
-          },
-          at,
-        );
-        break;
-      case "visit.counted":
-        this.db
-          .prepare(
-            `INSERT INTO visits (task_id, stage, count) VALUES (?, ?, ?)
-             ON CONFLICT (task_id, stage) DO UPDATE SET count = excluded.count`,
-          )
-          .run(event.taskId, event.stage ?? "", event.payload.visit);
-        break;
-      case "output.accepted":
-        this.db
-          .prepare(
-            `INSERT INTO stage_outputs (task_id, stage, visit, outputs) VALUES (?, ?, ?, ?)
-             ON CONFLICT (task_id, stage) DO UPDATE SET visit = excluded.visit, outputs = excluded.outputs`,
-          )
-          .run(
-            event.taskId,
-            event.stage ?? "",
-            event.payload.visit,
-            JSON.stringify(event.payload.outputs),
-          );
-        break;
-      case "gate.opened": {
-        const p = event.payload;
-        this.db
-          .prepare(
-            `INSERT INTO gates (id, task_id, stage, gate, prompt, expected_outputs, answers, presented, mode, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`,
-          )
-          .run(
-            p.gateId,
-            event.taskId,
-            event.stage ?? "",
-            p.gate,
-            p.prompt,
-            p.expectedOutputs,
-            p.answers ? JSON.stringify(p.answers) : null,
-            p.presented,
-            p.mode,
-            at,
-          );
-        break;
-      }
-      case "gate.answered": {
-        const p = event.payload;
-        const info = this.db
-          .prepare(
-            `UPDATE gates SET status = 'answered', answer_choice = ?, answer_text = ?, answered_at = ?, answered_by = ?,
-               answered_via = ? WHERE id = ? AND status = 'open'`,
-          )
-          .run(p.choice ?? null, p.text ?? null, at, p.by, p.channel, p.gateId);
-        if (num(info.changes) !== 1)
-          throw new Error(`gate ${p.gateId} is not open`);
-        break;
-      }
-      default:
-        break;
-    }
-  }
-
-  private setTask(
-    taskId: string,
-    fields: Record<string, SQLInputValue>,
-    at: number,
-  ): void {
-    const entries = Object.entries(fields);
-    const sql = `UPDATE tasks SET ${entries.map(([k]) => `${k} = ?`).join(", ")}, updated_at = ? WHERE id = ?`;
-    const info = this.db
-      .prepare(sql)
-      .run(...entries.map(([, value]) => value), at, taskId);
-    if (num(info.changes) !== 1) throw new Error(`unknown task ${taskId}`);
   }
 
   // -------------------------------------------------------------------------

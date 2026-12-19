@@ -287,7 +287,6 @@
     },
     "src/exec/store.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 1,
       "eslint(max-lines)": 1
     },
     "src/harness/acp-client.ts": {
