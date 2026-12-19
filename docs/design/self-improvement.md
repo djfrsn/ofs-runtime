@@ -30,7 +30,7 @@ caller of `scoreTask`), so the pool the whole loop feeds on is empty; a proposal
 beside the log, not part of it; and nothing closes the loop after a merge.
 
 **The proposal in one paragraph.** A self-improvement run becomes a **task** with a built-in
-blueprint, in its own area of the factory's state, as a benchmark trial is. Its log holds what
+blueprint, marked as a run of this kind in the factory's own store. Its log holds what
 it was given (the failures, by event id), what it proposed, the mechanical check, the delivery
 and the person's answer, so the failure pool, the inbox and the approval figures are all
 functions of event logs and no file can claim what a log does not hold. Scoring becomes
@@ -120,10 +120,9 @@ scorers for the same worker counts once and both reports are evidence.
 
 ### 3. A run is a task
 
-A self-improvement run is a task of a **built-in blueprint**, created in the factory's state
-area `improve` (`Store.open(factory, { area: "improve" })`, the mechanism benchmark trials use;
-read: `src/exec/store.ts`, decision 36). The blueprint is the runtime's, as the one-stage
-blueprint of a worker benchmark is (`src/measure/suite.ts`):
+A self-improvement run is a task of a **built-in blueprint**, in the factory's own store,
+marked with a kind. The blueprint is the runtime's, as the one-stage blueprint of a worker
+benchmark is (`src/measure/suite.ts`):
 
 ```text
 propose ──► (mechanical check, validation: checks of the stage, run by the runtime)
@@ -156,32 +155,45 @@ What this buys, each from code that exists:
   delivery, the answer with who and how (`by`, `channel`, `interactive`) and the cost are
   events. Decision 156 put proposals in JSON files because "the event log is per task and a
   proposal belongs to the factory"; with a task per run that reason is gone.
-- **No recursion** (§3.1, invariant 3). Scoring and the pool read the main area only. A run and
-  its judge turns are in another store, as trials are.
-- **Background spend apart** (§7). The cost of the `improve` area and the cost of judge turns
-  (`turn.completed` with `kind: judge`, already told apart) are the two sums; benchmarks are the
-  third, already in the `bench` area.
+- **No recursion** (§3.1, invariant 3). A task with an `origin.kind` is never due for scoring
+  and never in the pool.
+- **Background spend apart** (§7). Three sums: the turns of tasks of this kind, the judge turns
+  (`turn.completed` with `kind: judge`, already told apart), and the benchmark store.
 - **The run can be talked to** (§5.2 step 7). `revise` at the gate sends the person's text back
   into the same conversation today; a thread while the run is in flight is the follow-ups of
   0.2.10 and 0.2.11, with nothing extra.
-- **Crash and resume, retries, `ofs show`, `ofs log`, `ofs verify`** work as for any task.
+- **Crash and resume, retries, the inbox, `ofs answer`, `ofs show`, `ofs log`, `ofs verify` and
+  the control room's task page** work as for any task, because it is one, in the store every
+  one of them already reads.
 
-Two things an `improve` task must *not* inherit:
+Two things such a task must *not* inherit:
 
-- **The inbox must see it.** Benchmark gates are scripted and stay out of the inbox on purpose
-  (decision 36). The `adopt` gate is for a person, so `ofs inbox`, `ofs answer` and the control
-  room's inbox read the `improve` area as well. That is the one change to a shared reader.
+- **It is not counted as the factory's work.** A new column `tasks.kind` caches `origin.kind`,
+  and `Store.listTasks` leaves such tasks out unless the caller asks for them. So the task
+  list, the Numbers view, the triggers of 0.2.7 and "due for scoring" do not see a run by
+  default; the start loop, the Self-improvement view and the pool ask. A reader that forgets
+  gets too little, never a run scored as work.
 - **It does not run under the factory's digest.** Its subject is the factory, so a factory edit
   must not stop it the way E7 stops a product task: a run waiting at its gate while the person
-  adopts another proposal would otherwise need `ofs accept` for a change that is the point. Its
-  digest covers the built-in blueprint, `self-improvement/agent.md` and
+  adopts another proposal would otherwise need `ofs accept` for a change that is the point. The
+  executor already takes the digest as an option (`ExecutorOptions.factoryDigest`; read), so a
+  run's digest covers the built-in blueprint, `self-improvement/agent.md` and
   `x-ofs.selfImprovement`. The factory it proposed against is in `origin.base`, and the
   mechanical check runs again against the files as they are when the person approves (it costs
   nothing), so an approval never applies a change checked against an older factory.
 
-**Q1.** A run as a task in its own area, replacing the JSON records. *Recommended: yes.* The
-alternative keeps `proposal.json` and adds files for runs and failure states, which is a second
-store of truth beside the log.
+**The alternative: a store area of its own**, as benchmark trials have
+(`Store.open(factory, { area })`, decision 36). It separates runs from work with no filter at
+all. It was the first design here and is not recommended, for a reason found in the code (ran:
+a search for every user of an area): only `src/measure/paths.ts` opens one. Trials are run
+in-process with scripted gates, so no shared reader ever learned about areas: not the start
+loop, not the inbox or `ofs answer`, not one command that takes a task id, not the control
+room's read-only home. A run needs all of them, and each would have to learn which store an id
+lives in.
+
+**Q1.** A run as a task of the factory's store with a kind, replacing the JSON records.
+*Recommended: yes.* Keeping `proposal.json` and adding files for runs and failure states would
+be a second store of truth beside the log.
 
 ### 4. The agent
 
@@ -319,12 +331,12 @@ form), or **n/a** (why).
 | Spec | Verdict | Here |
 | --- | --- | --- |
 | §1 Premise: scorers, then an agent that opens pull requests, human review | fits | The shape above |
-| §2 Glossary | fits | "Run" is a task; "follow-up run" is a task of the `improve` area; "reviewer pool" → see §6 |
+| §2 Glossary | fits | "Run" is a task; "follow-up run" is a task with `origin.kind: self-improvement`; "reviewer pool" → see §6 |
 | §3.1 Scorer file, labels, `passingScore`, `samplingRate`, `model` | exists | `scorers/<slug>/scorer.md`, `src/measure/scorers.ts`; the open spec's keys are `scopeMode`, not `scope_mode` (read: `schemas/ofs-0.2.0/scorer.schema.json`) |
 | §3.1 `selfImprovement: true` on a scorer | rethink | Not in the open spec's scorer schema, which forbids unknown keys. Exists as `x-improve` (decision 152). See [configuration](#configuration) |
 | §3.1 One target per scorer | exists | `workers`, `stages` or `scopeMode: task`; `score.recorded.target` |
 | §3.1 Classification, score, reasoning | exists | `score.recorded`: `label`, `score`, `reason` |
-| §3.1 Judge and self-improvement subtrees not scored | fits | A separate store area; nothing to exclude |
+| §3.1 Judge and self-improvement subtrees not scored | fits | A task with an `origin.kind` is never due for scoring; benchmark trials are in their own store already |
 | §3.1 Re-scoring replaces the result | fits | Nothing is replaced in an append-only log; the *latest* event per (task, scorer, target) is the result. `ofs score --force` exists |
 | §3.1 Sampling of eligible completed runs | rethink | The hash exists; **automatic scoring does not**. [Shape 1](#1-scores-arrive-by-themselves) |
 | §3.2 "Insufficient evidence" just inside the passing range | fits | Authoring guidance; goes into the scorer documentation |
@@ -346,25 +358,25 @@ form), or **n/a** (why).
 | §6 Reviewer pool, random reviewer, e-mails | rethink / n/a | No accounts. Shape 6 |
 | §6 CODEOWNERS | exists | The forge's; nothing to build |
 | §6 States pending, in review, approved, rejected | rethink | `pending`, `approved`, `applied`, `rejected`, `superseded` |
-| §6 List of pull requests, approval stats, cost | fits | Numbers over the `improve` area |
+| §6 List of pull requests, approval stats, cost | fits | Numbers over the tasks of this kind |
 | §7 Pass rate by scorer, overall, lowest, improving, trends | fits | New numbers in `src/numbers/` over `score.recorded`, with a window; each with its `n` |
-| §7 Background spend apart | fits | Three sums: judge turns, the `improve` area, the `bench` area. Each a lower bound until C1 is closed |
+| §7 Background spend apart | fits | Three sums: judge turns, tasks of this kind, the benchmark store. Each a lower bound until C1 is closed |
 | §7 Benchmark the definition branch against production | rethink | `ofs bench` exists; it must run the factory's scorers on trials, and a suite must exist. Hard problem 1 |
 | §8.1 `selfImprovement` in `factory.yaml` | rethink | Top-level key is invalid under the open spec. `x-ofs.selfImprovement` |
 | §8.2 `self-improvement/agent.md` | fits, with fields cut | [Configuration](#configuration) |
 | §8.3 `self-improvement/skills/` and shared `skills/` | fits | Handed to the run; workers' private skills are not |
 | §8.4 Per-scorer switch | exists | Renamed, Q9 |
 | §8.5 Hooks do not apply | n/a | This runtime rejects hooks everywhere |
-| §8.5 A schema of its own; validated at apply time | rethink | `ofs validate` validates it like every other file; the schema is written here (Warp's is in `factory-components`, which has no licence and is not copied) |
+| §8.5 A schema of its own; validated at apply time | rethink | `ofs validate` validates it like every other file; the schema is written here from the spec's field table (§8.2); no file of Warp's is copied |
 | §9 `ScorerResult` | exists | `score.recorded` |
 | §9 `Failure` | fits | No table: a function (shape 2) |
-| §9 `SIRun` | fits | A task of the `improve` area; `status` is the task's |
+| §9 `SIRun` | fits | A task of this kind; `status` is the task's |
 | §9 `Proposal` | fits | Events of that task: `improve.proposed`, `deliver.*`, `gate.answered`, `improve.applied` |
 | §9 `Metrics` | fits | `src/numbers/` |
-| §9 Invariants 1 to 4 | fits | 1: counting per (task, agent). 2: the `selfImprovement` field. 3: the area. 4: latest event wins |
+| §9 Invariants 1 to 4 | fits | 1: counting per (task, agent). 2: the `selfImprovement` field. 3: the task's kind. 4: latest event wins |
 | §10 Self-improvement page | fits | Replaces the Improve view. Actions wait for 0.2.9 |
 | §10 Scorer detail; Scorers metrics tab | fits | The Measure view grows a per-scorer page and the windowed numbers |
-| §10 Run detail, interactive | fits | The task page, for a task of the `improve` area |
+| §10 Run detail, interactive | fits | The task page, as for any task |
 | §12 Non-goals | fits, one exception | No automatic adoption; a per-agent threshold; versioned file changes, not memory. Exception: Q7 |
 | §13 Open decisions | answered | Proposals: Q1, Q4. Cadence: every `ofs start` poll. Rejected failures: Q5. Whole-task grouping: the `task` group. Age: a setting |
 
@@ -375,13 +387,13 @@ form), or **n/a** (why).
 | 1 | Opt-in gating | As written, on the `selfImprovement` field of the score |
 | 2 | Threshold trigger | As written, with a fake clock and a scripted agent; "the scheduler checks" is one poll of `ofs start` |
 | 3 | Age trigger | As written |
-| 4 | Per-agent grouping | As written; two tasks in the `improve` area |
+| 4 | Per-agent grouping | As written; two tasks, one per agent |
 | 5 | Ad-hoc override | `ofs improve run`; "cannot preselect" unless Q7 |
 | 6 | Proposal content | The stage's output schema refuses a result without Problem, Solution, a change and its failures |
 | 7 | Review-only adoption | No code path applies a change without a `gate.answered` by a person or a merged pull request; a test like the control room's import-graph test checks that the schedule cannot reach the apply function |
 | 8 | Reviewer pool | Changed: logins, not e-mails; `gate` mode has no pool |
 | 9 | Threshold bounds | `ofs validate`: 0 and 51 are errors |
-| 10 | No recursion | A test that nothing in the `improve` or `bench` area is ever due for scoring |
+| 10 | No recursion | A test that no task with an `origin.kind`, and nothing in the benchmark store, is ever due for scoring |
 | 11 | Loop closes | Numbers per factory digest and per window, with `n`; never "improved" below a stated `n` (hard problem 1) |
 | 12 | Guidance cap | `ofs validate`: a body over 16,384 bytes is an error |
 
@@ -414,8 +426,10 @@ x-ofs:
 ```
 
 `self-improvement/agent.md` and `self-improvement/skills/<name>/SKILL.md` live at the spec's
-paths. The loader reads only the folders it knows (read: `src/load/loader.ts`), so the folder is
-ignored today and adding it to the loader is ordinary work.
+paths. The loader reads the resource folders it knows by name (read: `src/load/loader.ts`,
+whose layout warnings are about entries *inside* those folders, [`validation.md`](../validation.md)),
+so a `self-improvement/` folder is not looked at today (inferred from that reading; not run), and
+adding it to the loader is ordinary work.
 
 | Field of `agent.md` (§8.2) | Here |
 | --- | --- |
@@ -430,7 +444,7 @@ When the open spec gains these keys, the runtime reads the standard ones and kee
 what is local (`schedule`, `maxRunsPerDay`, `review`).
 
 **Q9.** Rename the scorer's `x-improve` to `x-ofs.selfImprovement`, with a validation error
-that names the new key for one version. *Recommended: yes*; one factory uses it.
+that names the new key for one version. *Recommended: yes.* No factory or example in this repository sets either key (ran).
 
 ## What happens to the current model
 
@@ -443,7 +457,7 @@ that names the new key for one version. *Recommended: yes*; one factory uses it.
 | Patterns, candidates, roll-ups, thresholds `minSignals` / `minTasks` (`patterns.ts`; decisions 154, 155) | **Removed** as the loop's input. Q12 keeps the report |
 | `ofs improve --report` | **Changed** to `ofs improve status` (the pool). Q12 |
 | `ofs improve` (one session), `prompt.ts`, `propose.ts` | **Replaced** by the task and `ofs improve run` |
-| `ofs improve list` | **Kept**, reading tasks of the `improve` area |
+| `ofs improve list` | **Kept**, reading the tasks of this kind |
 | `ofs improve dismiss` | **Replaced** by `reject` at the gate |
 | `proposal.json` records (`records.ts`, `record-write.ts`; decisions 156, 157, 182) | **Removed.** Existing records stay on disk and are listed read-only as "before 0.x", never counted |
 | `x-ofs.improve` (`minSignals`, `minTasks`, `worker`, `maxTurns`; decision 163) | **Replaced** by `x-ofs.selfImprovement` and `agent.md`. `maxTurns` becomes the stage's `maxAttempts` |
@@ -456,18 +470,23 @@ Decisions this reverses or narrows: 150 (schedule, budget, replay), 151 (signals
 152 (the key's name, not its reasoning), 154, 155, 156, 157, 161 (product code), 163, 164; and
 the roadmap line under "Not planned".
 
-**What a factory that uses `ofs improve` today does to move.** One factory does (this
-repository's), with one open proposal that was never merged.
+**What a factory that uses `ofs improve` today does to move.** Little, because little is in
+use (ran: a search of `factory/` and `examples/`): no factory here declares `x-ofs.improve` or a
+scorer with `x-improve`, this repository's factory has no scorer at all, and the one real
+proposal was made on a copy of the dogfood home and never merged (read:
+[`dogfood.md`](../dogfood.md)). What `ofs improve` used so far were the hard signals, which need
+no setting.
 
-1. Rename `x-improve: true` in its scorers; replace `x-ofs.improve` by `x-ofs.selfImprovement`.
+1. A factory that does set `x-improve: true` on a scorer or `x-ofs.improve` renames them;
    `ofs validate` names both.
-2. Nothing to migrate in the data. Signals were never stored; old proposal records stay
+2. Nothing to migrate in the data. Signals were never stored; proposal records that exist stay
    readable and inert. Remove an old proposal's branch and worktree with the git commands
    `dismiss` already prints.
 3. `ofs improve --report` → `ofs improve status`; `ofs improve` → `ofs improve run`;
    `ofs improve dismiss` → answer the gate.
-4. Decide on scoring: with no scorer that opts in, the loop is idle (§8.4), which is the state
-   of every factory today.
+4. Write a scorer and opt it in. With none the loop is idle (§8.4), and a factory whose
+   improvement so far came from hard signals alone gets nothing from the new loop until it has
+   one: that is the real cost of the move, and the reason for Q12.
 5. Documents: `improve.md` rewritten; `measure.md` (automatic scoring), `cli.md`, `events.md`,
    `ui.md`, `validation.md`, the README's "Measure and improve" and "Known limits".
 
@@ -488,7 +507,7 @@ looked hard and is not comes after.
 **Why.** Every statistical step of the spec presumes a fleet: 25 distinct failures per agent at
 a default sampling rate of 10 percent; "11 builder runs" that share a cause (§5.2); at least 10
 cases to avoid fitting one piece of feedback (§4.1); a pass-rate trend after a merge (§7). The
-dogfood home held about twenty tasks in total (read). At that volume the count trigger never
+dogfood record lists 19 tasks in total (ran: a count of its table). At that volume the count trigger never
 fires; the age trigger fires with one to three failures, which is the overfitting §4.1 warns
 of; and a trend over five tasks after a merge is noise. There is also no control group: after
 adoption every task runs under the new factory, the task mix differs week to week, and a model
@@ -507,8 +526,9 @@ part a local runtime cannot simply inherit.
   <proposal>` runs it. Same tasks, same judge, two factories: that is a control, and it is what
   §7 means by benchmarking before applying. It needs `ofs bench` to run the factory's scorers
   on trials, and it reverses decision 150's "no replay", by a person's command only, because it
-  costs twice the failed tasks. A handful of paired tasks is still thin, but it is evidence of
-  the right kind.
+  costs twice the failed tasks. The generated suite holds requests and gate answers, which are
+  log text: it is written under `$OFS_HOME`, never into the factory's `benchmarks/`. A handful
+  of paired tasks is still thin, but it is evidence of the right kind.
 - **Say the strength, never a trend without its `n`.** Every proposal carries
   `evidenceStrength` (failures, distinct tasks, validated or not). Every number of §7 is shown
   per factory digest (`factoryDigest` on `task.created` splits before from after exactly, for
@@ -606,7 +626,8 @@ the marker variables, fake a terminal, or append a `gate.answered` to the log, a
 cannot tell. Every gate has this limit. The stake is different for this one: an ordinary gate
 passes one change to the product; this gate passes a change to the instructions, permissions
 and checks of every later task. The dogfood record adds that every gate of this repository's
-factory was answered by an agent on the owner's standing word (read), so "a person reviewed it"
+factory in the dogfood record was entered by the foreman agent, not typed by a person (read:
+[`dogfood.md`](../dogfood.md); roadmap U1, V1), so "a person reviewed it"
 is, in practice, often "the log says who did".
 
 **Ways through.**
@@ -658,7 +679,8 @@ default*, with `x-ofs.selfImprovement.publishRationale: true` for a private repo
   The buttons (Run now, approve, reject, a label) are the write path 0.2.9 already plans; this
   feature adds routes to it, not a second design. The page needs no new base part beyond a
   generic "action, or its command when the page is locked".
-- **The data model.** No new table: failures and proposal states are functions of two logs.
+- **The data model.** No new table and one new column: failures and proposal states are
+  functions of the logs.
 
 ## Build order
 
@@ -671,7 +693,7 @@ that is not already tagged.
 | **SI-1** Config and validation | `x-ofs.selfImprovement`, the scorer key, `self-improvement/agent.md` and its skills in the loader, every rule of the configuration tables (acceptance 9, 12), `x-improve` and `x-ofs.improve` as errors that name the new keys. No behaviour | Q9 | Small |
 | **SI-2** Scores arrive by themselves | "Due" as a pure function; `ofs score --due`; `ofs start` works due scores off when idle, under `maxScoresPerDay`; `selfImprovement` and `trigger` on `score.recorded`; background spend as numbers (judge turns apart) | Nothing. C1 recommended: unattended paid turns | Medium |
 | **SI-3** The pool | Failures and their states as pure functions in `src/numbers/`; `ofs improve status`; windowed pass rates with `n`; `GET /api/self-improvement` and the Measure routes, read-only. Eval: acceptance 1, the counting rules, a re-score that flips | SI-2 | Medium |
-| **SI-4** The run as a task, by hand | The built-in blueprint in the `improve` area; the synthetic worker; the evidence folder; the mechanical check as the stage's check; the `adopt` gate and the inbox reading the area; `ofs improve run`, `list`; factory-definition proposals on a local branch; the old session, records and pattern trigger removed; `improve.md` rewritten. Eval with the scripted agent: acceptance 4, 5, 6, 7, 10; a refused loosening; a crash after each step | SI-3; Q1, Q2, Q7. 0.2.3 (tagged) | Large |
+| **SI-4** The run as a task, by hand | The built-in blueprint; `origin` on `task.created` and `tasks.kind`, with `listTasks` leaving runs out by default; the synthetic worker; the evidence folder; the mechanical check as the stage's check; the `adopt` gate; `ofs improve run`, `list`; factory-definition proposals on a local branch; the old session, records and pattern trigger removed; `improve.md` rewritten. Eval with the scripted agent: acceptance 4, 5, 6, 7, 10; a refused loosening; a crash after each step | SI-3; Q1, Q2, Q7. 0.2.3 (tagged) | Large |
 | **SI-5** Applying, and the forge | `ofs improve adopt`; the check again at approval; `improve.applied` and the states; skills in the digest; `pullRequest` mode with a draft pull request and a wait on its state; "merged, not applied here"; the product-code route (a task started on approval) and the machine note | SI-4; Q3, Q4, Q8, Q14. 0.2.4 (tagged). 0.2.5 recommended: it builds the wait on a pull request's state and the identity that opens it (O15) | Medium to large |
 | **SI-6** The schedule | The trigger at each poll, the caps, `schedule: true`. Eval with a fake clock: acceptance 2, 3; no second run for an agent in flight; the schedule cannot reach the apply path | SI-4; Q6. **0.2.7**: one scheduler and one way to record a start nobody typed (O2). 0.2.6 recommended: a proposal's pull request and a task now meet on `factory/` | Medium |
 | **SI-7** Measuring a proposal | `ofs bench` runs the factory's scorers on trials; `ofs improve bench <proposal>` writes and runs the paired suite from the failures; numbers per factory digest with intervals. One real run on this repository's factory, recorded in `status.md` | SI-5; Q13. Costs model credit | Large |
@@ -690,7 +712,7 @@ sum) matters more once judge turns and runs start by themselves.
 
 | # | Question | Recommendation | Needed before |
 | --- | --- | --- | --- |
-| Q1 | A run is a task in its own state area; the JSON records go | Yes | SI-4 |
+| Q1 | A run is a task of the factory's store with a kind; the JSON records go | Yes | SI-4 |
 | Q2 | Keep the mechanical check as a refusal, beyond the spec | Keep | SI-4 |
 | Q3 | Product-code proposals become tasks of the factory | Yes | SI-5 |
 | Q4 | `ofs improve adopt` merges into the person's checkout when it is clean | Yes | SI-5 |
@@ -714,14 +736,17 @@ sum) matters more once judge turns and runs start by themselves.
   decisions 35, 36, 82, 150 to 165, 256 to 260, 275; `src/runtime/start.ts`, `src/exec/store.ts`
   (areas), `src/load/loader.ts`, `src/numbers/measure.ts`, the vendored schemas, and this
   repository's `factory/factory.yaml`.
-- **Ran:** a search for callers of `scoreTask` (one, the CLI command); a listing of the
+- **Ran:** a search for callers of `scoreTask` (one, the CLI command); a search for users of a store area
+  (one, `src/measure/paths.ts`); a search of `factory/` and `examples/` for the improve keys
+  (none); a count of the tasks in the dogfood table (19); a listing of the
   properties of the vendored factory, scorer, automation and worker schemas; a fetch of the
   factory, scorer and settings schemas of the open spec at commit `131a6e0` and a search of them
   for `selfImprovement` (absent). No runtime command was run against any home and no model was
   called.
 - **Not verified:** that the rest of the open spec's repository (its prose, its other schema
   files) does not mention the keys; that `gh pr view` reports a squash merge as merged (general
-  knowledge of the tool, not run); how the three adapters behave with an evidence folder outside
+  knowledge of the tool, not run); whether the loader really passes over a `self-improvement/` folder without a diagnostic; whether
+  Warp publishes a schema for `agent.md` and under what licence; how the three adapters behave with an evidence folder outside
   the worktree under the permission policy; any cost figure for automatic scoring. The modules
   under `src/improve/` and `src/measure/` were read through their documents and file lists, not
   line by line.
