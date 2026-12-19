@@ -355,7 +355,7 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-unknown-returns)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 1,
-      "eslint(complexity)": 3,
+      "eslint(complexity)": 2,
       "eslint(max-lines)": 1
     },
     "src/improve/read.ts": {
