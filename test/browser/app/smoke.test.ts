@@ -52,7 +52,11 @@ describe("the new page with its built-in themes", () => {
           expect(await w.page.locator("html").getAttribute("data-theme")).toBe(
             theme,
           );
-          expect((await mainText(w)).length).toBeGreaterThan(40);
+          // The title is there before the view's data; wait for the content under it.
+          await expect
+            .poll(async () => (await mainText(w)).length, { timeout: 20_000 })
+            .toBeGreaterThan(80);
+          expect(await mainText(w)).not.toMatch(/could not be loaded/);
         }
         await expectClean(w);
       } finally {
