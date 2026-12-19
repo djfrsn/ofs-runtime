@@ -6,14 +6,13 @@
  */
 import { useEffect, useState } from "react";
 import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { ageOrDash, plural, stamp } from "../../format.ts";
 import { cx } from "../../kit/cx.ts";
 import { Icon } from "../../kit/icons.tsx";
 import { type Column, Table } from "../../kit/table.tsx";
 import { Verbatim } from "../../kit/text.tsx";
 import type { Sort } from "./filters.ts";
 import { CostCell, ReworkCell, StatusWithMeaning } from "./parts.tsx";
-import { ageOrDash, stamp } from "./time.ts";
 
 /** Rows drawn at first, and added each time the end of the table scrolls into view. */
 export const PAGE = 120;

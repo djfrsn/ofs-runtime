@@ -3,12 +3,11 @@
  * the tasks not started yet. A column shows its first 40 cards and links to the rest in the list.
  */
 import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
-import { plural } from "../../format.ts";
+import { ageOrDash, plural } from "../../format.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
 import { Verbatim } from "../../kit/text.tsx";
 import { staleRunning } from "./parts.tsx";
-import { ageOrDash } from "./time.ts";
 
 export const BOARD_CARDS = 40;
 
