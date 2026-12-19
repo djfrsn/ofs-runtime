@@ -19,6 +19,8 @@ import {
   serve,
   type Fixture,
   type Running,
+  idOf,
+  itemAt,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -175,7 +177,7 @@ describe("GET /api/measure: the scorers", () => {
     // agreement record can no longer be tied to the scorer's latest score, so it validates nothing.
     const entry = ui.home.factories().find((f) => f.name === "docs-site");
     if (!entry) throw new Error("docs-site");
-    const taskId = fixture.manifest.tasks["proof"] as string;
+    const taskId = idOf(fixture.manifest.tasks, "proof");
     const writer = Store.open(
       { name: entry.name, root: entry.path },
       { env: fixture.env },
@@ -322,7 +324,7 @@ describe("GET /api/measure: the benchmark runs", () => {
 
   it("shows the run asked for, reports one it does not know, and refuses an id that is not one", async () => {
     const m = await measure();
-    const runId = m.runs[0]?.runId as string;
+    const runId = itemAt(m.runs, 0).runId;
     const asked = await measure(`?run=${runId}`);
     expect(asked.run?.runId).toBe(runId);
     expect(asked.runProblem).toBeUndefined();

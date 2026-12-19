@@ -120,6 +120,21 @@ export function http(
   });
 }
 
+/** The id the fixture recorded under `role`; a test that names a role the fixture lacks fails here. */
+export function idOf(ids: Record<string, string>, role: string): string {
+  const id = ids[role];
+  if (id === undefined) throw new Error(`the fixture has no ${role}`);
+  return id;
+}
+
+/** The item at `index` of a list the test knows is long enough: it fails here when it is not. */
+export function itemAt<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined)
+    throw new Error(`no item at ${index} of ${list.length}`);
+  return item;
+}
+
 export async function json<T>(port: number, path: string): Promise<T> {
   const reply = await http(port, path);
   if (reply.status !== 200)

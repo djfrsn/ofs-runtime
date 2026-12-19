@@ -193,12 +193,9 @@ describe("GET /api/improve/proposal/<id>", () => {
     }
     // The record holds no diff, so the page gets the command; the server runs no git for it.
     expect(p.diff).toBeUndefined();
-    const where = p.proposal.where as {
-      kind: "branch";
-      base: string;
-      branch: string;
-      repository: string;
-    };
+    const where = p.proposal.where;
+    if (where.kind !== "branch")
+      throw new Error(`the open proposal is on a ${where.kind}, not a branch`);
     expect(p.diffCommand).toBe(`git diff ${where.base}...${where.branch}`);
     expect(p.diffIn).toBe(where.repository);
     // The exact bench commands of the record, and the dismiss command only a person runs.
@@ -223,7 +220,8 @@ describe("GET /api/improve/proposal/<id>", () => {
     expect(p.refusals.map((r) => r.turn)).toEqual([1, 2, 3]);
     expect(p.refusals[0]?.message).toContain("maxVisits");
     // Its branch and worktree are gone, so there is no diff and no command that would read one.
-    expect((p.proposal.where as { commit?: string }).commit).toBeUndefined();
+    const where = p.proposal.where;
+    expect(where.kind === "branch" ? where.commit : undefined).toBeUndefined();
     expect(p.diff).toBeUndefined();
     expect(p.diffCommand).toBeUndefined();
     expect(p.dismissCommand).toBeUndefined();

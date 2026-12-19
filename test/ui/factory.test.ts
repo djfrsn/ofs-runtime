@@ -33,6 +33,7 @@ import {
   STATIC_ROOT,
   type Fixture,
   type Running,
+  idOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -449,12 +450,8 @@ describe("GET /api/factory/<id>/live", () => {
       live.positions.map((p) => [p.id, p.stage, p.status]).toSorted(),
     ).toEqual(
       [
-        [fixture.manifest.tasks["running"] as string, "implement", "running"],
-        [
-          fixture.manifest.tasks["waiting"] as string,
-          "implement",
-          "waiting_gate",
-        ],
+        [idOf(fixture.manifest.tasks, "running"), "implement", "running"],
+        [idOf(fixture.manifest.tasks, "waiting"), "implement", "waiting_gate"],
       ].toSorted(),
     );
     expect(live.stages["implement"]?.here).toBe(2);

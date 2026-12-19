@@ -18,6 +18,7 @@ import {
   type LayoutNode,
   type Rect,
 } from "../../src/ui/web/map-layout.js";
+import { itemAt } from "./helpers.js";
 
 function stage(
   name: string,
@@ -159,7 +160,7 @@ function large(): MapBlueprintView {
     inner: string[],
     to: MapEdgeView[],
   ): void => {
-    scopes.push(scope(name, inner, [{ to: inner[0] as string }], depth));
+    scopes.push(scope(name, inner, [{ to: itemAt(inner, 0) }], depth));
     stages.push(
       stage(name, {
         scope: holder,
@@ -289,8 +290,8 @@ describe("layoutBlueprint", () => {
       const byId = rects(layout.nodes);
       for (let i = 0; i < layout.nodes.length; i += 1) {
         for (let j = i + 1; j < layout.nodes.length; j += 1) {
-          const a = layout.nodes[i] as LayoutNode;
-          const b = layout.nodes[j] as LayoutNode;
+          const a = itemAt(layout.nodes, i);
+          const b = itemAt(layout.nodes, j);
           if (holds(byId, a, b) || holds(byId, b, a)) continue;
           expect(overlaps(a, b), `${a.id} and ${b.id} overlap`).toBe(false);
         }
@@ -326,8 +327,8 @@ describe("layoutBlueprint", () => {
       expect(labels.length).toBeGreaterThanOrEqual(least);
       for (let i = 0; i < labels.length; i += 1) {
         for (let j = i + 1; j < labels.length; j += 1) {
-          const a = labels[i] as Rect & { text: string };
-          const b = labels[j] as Rect & { text: string };
+          const a = itemAt(labels, i);
+          const b = itemAt(labels, j);
           expect(overlaps(a, b), `"${a.text}" and "${b.text}" overlap`).toBe(
             false,
           );
