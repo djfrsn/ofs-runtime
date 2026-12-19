@@ -4,6 +4,13 @@
 decides; every point that needs a decision is a numbered question (Q1 to Q14) with a
 recommendation, listed again at the end.
 
+**Revised 2026-12-19 after the owner's first reading** (relayed by the foreman session). The
+owner agreed with the proposal apart from one point and is reading further. The point: sampling
+and the count threshold stay as the spec has them, sized for the volume that daily use of the
+factory will produce; the paired replay benchmark and the "say the `n`" rules are the
+*alternate* way for a factory with few tasks, on a person's command. Hard problem 1, Q10, Q13,
+the configuration example and the build order are rewritten to that.
+
 It answers one request: build the feature described in the self-improvement spec (a document
 kept outside this repository, "Self-Improvement — OFS Factory Feature Spec", version 0.1,
 December 2026; called **the spec** here and cited by section, as §4.1) inside `ofs-runtime`, as a
@@ -41,9 +48,9 @@ mechanical check and the hard signals of the current model are kept: the first a
 the spec does not have and a local loop needs, the second as evidence for the run and no longer
 as its trigger.
 
-**What is really hard** (ranked, [below](#what-is-really-hard)): one machine does not produce
-the number of scored runs the spec's thresholds, its pattern-finding and its before-and-after
-measurement all assume; the loop's only input is an LLM judge that nobody has validated and that
+**What is really hard** (ranked, [below](#what-is-really-hard)): knowing that a change helped,
+when there is no control group at any volume and, until the factory is in daily use, too few
+scored runs for the spec's thresholds and trends to say anything; the loop's only input is an LLM judge that nobody has validated and that
 shares the owner's sign-in with real work; a proposal changes the factory under tasks that run
 under a digest of it, and what the digest does not cover is exactly what proposals like to
 change; and a person's review is a convention, not a boundary, on a machine where the agents run
@@ -320,7 +327,7 @@ with the same Scorers" (§7). Two gaps (read: [`measure.md`](../measure.md)): a 
 by the built-in correctness judge only, not by the factory's scorers; and this repository's own
 factory has no suite (D4). After adoption, the spec reads pass-rate trends; the Measure view's
 pass rate is all-time, with no window (read: `src/numbers/measure.ts`). The proposal is under
-[hard problem 1](#1-one-machine-does-not-produce-the-evidence-the-loop-assumes), because what
+[hard problem 1](#1-knowing-that-a-change-helped-and-what-to-do-until-there-is-volume), because what
 to build depends on what can honestly be claimed.
 
 ## The spec, section by section
@@ -338,10 +345,10 @@ form), or **n/a** (why).
 | §3.1 Classification, score, reasoning | exists | `score.recorded`: `label`, `score`, `reason` |
 | §3.1 Judge and self-improvement subtrees not scored | fits | A task with an `origin.kind` is never due for scoring; benchmark trials are in their own store already |
 | §3.1 Re-scoring replaces the result | fits | Nothing is replaced in an append-only log; the *latest* event per (task, scorer, target) is the result. `ofs score --force` exists |
-| §3.1 Sampling of eligible completed runs | rethink | The hash exists; **automatic scoring does not**. [Shape 1](#1-scores-arrive-by-themselves) |
+| §3.1 Sampling of eligible completed runs | fits, one part missing | `samplingRate` and its default of 10 stay as written, and the hash that applies it exists; **automatic scoring does not**. [Shape 1](#1-scores-arrive-by-themselves) |
 | §3.2 "Insufficient evidence" just inside the passing range | fits | Authoring guidance; goes into the scorer documentation |
 | §4.1 Scheduled check per factory, per agent | rethink | No service: a condition tested at each `ofs start` poll. Shares the timer of 0.2.3, and the trigger record of 0.2.7 |
-| §4.1 Threshold 25, range 1 to 50 | rethink | The range fits (validation). The default does not fit one machine: see hard problem 1 |
+| §4.1 Threshold 25, range 1 to 50 | fits | Default 25 and the range, as written (validation). What a factory with few tasks sees until it gets there: hard problem 1 |
 | §4.1 Age 7 days | fits | `maxFailureAgeDays`, default 7 (answers §13: exposed) |
 | §4.1 One run per agent; ≥10 cases recommended | fits | Shape 2 and 3; the run's prompt is told how many cases it has and to say when they are too few |
 | §4.2 Run now | rethink | A command now; a button after 0.2.9, because the page cannot write. Q7 |
@@ -410,7 +417,7 @@ meaning to another vendor's key.
 # factory.yaml
 x-ofs:
   selfImprovement:
-    failedRunThreshold: 5        # 1 to 50 (Q10 for the default)
+    failedRunThreshold: 25       # 1 to 50; default 25, as the spec has it
     maxFailureAgeDays: 7
     schedule: false              # true: `ofs start` may start runs (Q6)
     maxRunsPerDay: 2
@@ -502,49 +509,79 @@ with no model, so hard facts enter the pool as validated-by-construction failure
 Ranked. Each has the reason and at least one way through. Ordinary work is not listed; what
 looked hard and is not comes after.
 
-### 1. One machine does not produce the evidence the loop assumes
+### 1. Knowing that a change helped, and what to do until there is volume
 
-**Why.** Every statistical step of the spec presumes a fleet: 25 distinct failures per agent at
-a default sampling rate of 10 percent; "11 builder runs" that share a cause (§5.2); at least 10
-cases to avoid fitting one piece of feedback (§4.1); a pass-rate trend after a merge (§7). The
-dogfood record lists 19 tasks in total (ran: a count of its table). At that volume the count trigger never
-fires; the age trigger fires with one to three failures, which is the overfitting §4.1 warns
-of; and a trend over five tasks after a merge is noise. There is also no control group: after
-adoption every task runs under the new factory, the task mix differs week to week, and a model
-changed in the machine's role mapping moves the scores without changing the factory at all (the
-mapping is outside the digest; read: [`execution.md`](../execution.md)). The loop would look
-like it works and prove nothing. This is the measurability the spec sells (§7), and it is the
-part a local runtime cannot simply inherit.
+**Why.** Two things, and only one of them passes with time.
 
-**Ways through.**
+- *The one that stays.* There is no control group. After adoption every task runs under the new
+  factory, the task mix differs from week to week, and a model changed in the machine's role
+  mapping moves the scores without changing the factory at all (the mapping is outside the
+  digest; read: [`execution.md`](../execution.md)). A pass rate that rises after a merge is a
+  description, not a cause, at 20 tasks and at 2,000. This is the measurability the spec sells
+  (§7), and a rising line alone does not deliver it.
+- *The one that passes.* The spec's figures are sized for steady use: 25 distinct failures per
+  agent at a sampling rate of 10 percent, "11 builder runs" that share a cause (§5.2), at least
+  10 cases to avoid fitting one piece of feedback (§4.1). The dogfood record lists 19 tasks in
+  total (ran: a count of its table), after a few days of work. The owner expects far more once
+  the factory builds the factory, and the design is sized for that, not for today. The open
+  point is what the loop does in the meantime and in any quiet factory.
 
-- **Make the comparison paired, on the tasks that failed.** A failing task's log holds its
-  request and the base commit of its workspace (`workspace.prepared`; read). From a proposal's
-  failures the runtime can write a benchmark suite: those requests, pinned to those commits,
-  scripted gate answers taken from the answers the log holds, two configurations (the factory at
+**The main path is the spec's, unchanged.** `samplingRate` per scorer with its default of 10,
+`failedRunThreshold` with its default of 25, the age of 7 days. Nothing in the defaults is
+lowered for one machine. A factory in daily use reaches the count; the run then has the number
+of cases the spec's pattern-finding assumes, and trends have an `n` worth reading.
+
+**What a factory with few tasks sees meanwhile**, said plainly:
+
+- Most finished tasks are not scored (9 in 10 at the default rate), and the count trigger does
+  not fire. `ofs improve status` says so in figures: per agent, the open failures against the
+  threshold, the scored tasks of the last 30 days, and that at this rate the count is not
+  expected to be reached.
+- The only scheduled start is the **age trigger**, a week after a first failure, with one to
+  three cases. That is the spec's own rule (acceptance 3) and it is kept; it is also the
+  overfitting §4.1 warns of. So the run is told how many cases it has, "no common cause" is a
+  first-class result (`examined`), and a proposal made from fewer than 10 cases is marked **thin
+  evidence** in its first line, in the inbox and in a pull request's title.
+- Every number of §7 reads "too few tasks to say" under a stated minimum, and shows its `n`
+  when it shows a figure. No view says "improving" on five tasks.
+- Nothing else happens by itself. The loop is quiet, and says why.
+
+**The alternate way, on a person's command.** For a factory with few tasks, and for the control
+group no volume gives:
+
+- **Score more, by hand.** `ofs score <task>` and `ofs score --due --ignore-sampling` score
+  tasks the sampling left out; a person who wants every task of one scorer judged raises that
+  scorer's `samplingRate`, which is their setting. `ofs improve run` starts a run without the
+  threshold (§4.2).
+- **A paired replay of the tasks that failed.** A failing task's log holds its request and the
+  base commit of its workspace (`workspace.prepared`; read). From a proposal's failures the
+  runtime can write a benchmark suite: those requests, pinned to those commits, scripted gate
+  answers taken from the answers the log holds, two configurations (the factory at
   `origin.base` and the proposed folder), scored by the same scorers. `ofs improve bench
   <proposal>` runs it. Same tasks, same judge, two factories: that is a control, and it is what
   §7 means by benchmarking before applying. It needs `ofs bench` to run the factory's scorers
   on trials, and it reverses decision 150's "no replay", by a person's command only, because it
   costs twice the failed tasks. The generated suite holds requests and gate answers, which are
   log text: it is written under `$OFS_HOME`, never into the factory's `benchmarks/`. A handful
-  of paired tasks is still thin, but it is evidence of the right kind.
-- **Say the strength, never a trend without its `n`.** Every proposal carries
-  `evidenceStrength` (failures, distinct tasks, validated or not). Every number of §7 is shown
-  per factory digest (`factoryDigest` on `task.created` splits before from after exactly, for
-  what the digest covers) with its `n` and an interval, and reads "too few tasks to say" under a
-  stated minimum. A task accepted onto a new digest mid-flight belongs to neither side.
-- **Defaults for one machine.** A scorer that opts in is scored on every finished task unless
-  its `samplingRate` says less (a sampling default of 10 percent is a cost control for a fleet).
-  `failedRunThreshold` default 5, not 25 (Q10).
-- **Let the run say no.** The prompt states how many cases it has; "no common cause" is a
-  first-class result (`examined`), not a failure of the run.
+  of paired tasks is still thin, but it is evidence of the right kind, and it stays useful when
+  volume comes, because it answers "did this change do it" where a trend cannot.
+- **Say the `n`.** Every proposal carries `evidenceStrength` (failures, distinct tasks,
+  validated or not). Every number of §7 is shown per factory digest (`factoryDigest` on
+  `task.created` splits before from after exactly, for what the digest covers) with its `n` and
+  an interval. A task accepted onto a new digest mid-flight belongs to neither side. These
+  rules cost nothing and apply at every volume; at low volume they are most of what a reader
+  gets.
 
-**Q10.** Defaults of 5 failures and full sampling for opted-in scorers. *Recommended: yes*,
-stated in the documents as a departure from the spec with its reason.
+**Q10. Decided by the owner (relayed 2026-12-19): the defaults are the spec's.** Sampling 10,
+threshold 25, age 7 days; no lower defaults for one machine. Left open under this number: what
+an age-triggered run with fewer than 10 cases does. *Recommended: it runs and its proposal is
+marked thin evidence*, as above; the stricter choice is that the schedule holds such a group
+until a person runs it (`x-ofs.selfImprovement.minCasesForSchedule`), at the price of departing
+from acceptance 3.
 
-**Q13.** Replay of failed tasks as a generated benchmark, on a person's command. *Recommended:
-yes*; without it acceptance 11 ("the loop closes") cannot be claimed honestly here.
+**Q13.** The paired replay as the alternate way, on a person's command. The owner agreed that
+there is to be an alternate way; this is the form proposed. *Recommended: yes*; without it
+acceptance 11 ("the loop closes") rests on a trend with no control.
 
 ### 2. The loop's only input is a judge nobody has checked, on the owner's own sign-in
 
@@ -690,13 +727,13 @@ that is not already tagged.
 
 | Patch | What | Depends on | Size |
 | --- | --- | --- | --- |
-| **SI-1** Config and validation | `x-ofs.selfImprovement`, the scorer key, `self-improvement/agent.md` and its skills in the loader, every rule of the configuration tables (acceptance 9, 12), `x-improve` and `x-ofs.improve` as errors that name the new keys. No behaviour | Q9 | Small |
+| **SI-1** Config and validation | `x-ofs.selfImprovement` with the spec's defaults (threshold 25, age 7 days; `samplingRate` untouched), the scorer key, `self-improvement/agent.md` and its skills in the loader, every rule of the configuration tables (acceptance 9, 12), `x-improve` and `x-ofs.improve` as errors that name the new keys. No behaviour | Q9 (Q10 decided) | Small |
 | **SI-2** Scores arrive by themselves | "Due" as a pure function; `ofs score --due`; `ofs start` works due scores off when idle, under `maxScoresPerDay`; `selfImprovement` and `trigger` on `score.recorded`; background spend as numbers (judge turns apart) | Nothing. C1 recommended: unattended paid turns | Medium |
-| **SI-3** The pool | Failures and their states as pure functions in `src/numbers/`; `ofs improve status`; windowed pass rates with `n`; `GET /api/self-improvement` and the Measure routes, read-only. Eval: acceptance 1, the counting rules, a re-score that flips | SI-2 | Medium |
+| **SI-3** The pool | Failures and their states as pure functions in `src/numbers/`; `ofs improve status`, which also says when the count will not be reached at the current rate; windowed pass rates with `n` and "too few tasks to say"; the thin-evidence mark; `GET /api/self-improvement` and the Measure routes, read-only. Eval: acceptance 1, the counting rules, a re-score that flips | SI-2 | Medium |
 | **SI-4** The run as a task, by hand | The built-in blueprint; `origin` on `task.created` and `tasks.kind`, with `listTasks` leaving runs out by default; the synthetic worker; the evidence folder; the mechanical check as the stage's check; the `adopt` gate; `ofs improve run`, `list`; factory-definition proposals on a local branch; the old session, records and pattern trigger removed; `improve.md` rewritten. Eval with the scripted agent: acceptance 4, 5, 6, 7, 10; a refused loosening; a crash after each step | SI-3; Q1, Q2, Q7. 0.2.3 (tagged) | Large |
 | **SI-5** Applying, and the forge | `ofs improve adopt`; the check again at approval; `improve.applied` and the states; skills in the digest; `pullRequest` mode with a draft pull request and a wait on its state; "merged, not applied here"; the product-code route (a task started on approval) and the machine note | SI-4; Q3, Q4, Q8, Q14. 0.2.4 (tagged). 0.2.5 recommended: it builds the wait on a pull request's state and the identity that opens it (O15) | Medium to large |
 | **SI-6** The schedule | The trigger at each poll, the caps, `schedule: true`. Eval with a fake clock: acceptance 2, 3; no second run for an agent in flight; the schedule cannot reach the apply path | SI-4; Q6. **0.2.7**: one scheduler and one way to record a start nobody typed (O2). 0.2.6 recommended: a proposal's pull request and a task now meet on `factory/` | Medium |
-| **SI-7** Measuring a proposal | `ofs bench` runs the factory's scorers on trials; `ofs improve bench <proposal>` writes and runs the paired suite from the failures; numbers per factory digest with intervals. One real run on this repository's factory, recorded in `status.md` | SI-5; Q13. Costs model credit | Large |
+| **SI-7** The alternate way: measuring a proposal on command | `ofs score --due --ignore-sampling`; `ofs bench` runs the factory's scorers on trials; `ofs improve bench <proposal>` writes and runs the paired suite from the failures; numbers per factory digest with intervals. One real run on this repository's factory, recorded in `status.md` | SI-5; Q13. Costs model credit | Large |
 | **SI-8** The page acts | The Self-improvement view's buttons (Run now, approve, revise, reject), labelling a verdict in the Measure view, the pending badge, behind the PIN | SI-4; **0.2.9** and the rebuilt page. The thread to a run: 0.2.10 and 0.2.11 | Medium |
 
 Read-only views (the Self-improvement inbox, the scorer page) come with SI-3 and SI-4 as thin
@@ -704,7 +741,9 @@ views on the kit; the owner has said the views will be redesigned, so they get t
 tests, not polish.
 
 Of the roadmap's open items this closes D4 (weak judgement, no suite, squash merges unseen) and
-gives D5 (no validated scorer) and V5 (a proposal benchmarked, merged and measured) a path. It
+gives D5 (no validated scorer) and V5 (a proposal benchmarked, merged and measured) a path.
+SI-1 to SI-6 are the spec's path and need volume to show anything; SI-7 is what makes the loop
+worth using before the volume is there, so a factory with few tasks may want it before SI-6. It
 pulls nothing forward that 0.2.x does not already plan, except that C1 (a cut turn is in no cost
 sum) matters more once judge turns and runs start by themselves.
 
@@ -721,10 +760,10 @@ sum) matters more once judge turns and runs start by themselves.
 | Q7 | Keep `--agent` and `--task` on the manual run, against §4.2 | Keep | SI-4 |
 | Q8 | Problem and Solution stay out of a pull request's body by default | Stay out | SI-5 |
 | Q9 | Rename `x-improve` to `x-ofs.selfImprovement` on a scorer | Yes | SI-1 |
-| Q10 | Defaults for one machine: threshold 5, full sampling for opted-in scorers | Yes | SI-1 |
+| Q10 | Decided: the spec's defaults (sampling 10, threshold 25, age 7 days). Open: an age-triggered run with under 10 cases | It runs, marked thin evidence | SI-3 |
 | Q11 | The schedule counts validated scorers only | Validated only | SI-3 |
 | Q12 | Keep the hard-signal report, moved to Numbers and `status --signals` | Keep | SI-4 |
-| Q13 | Replay failed tasks as a generated, paired benchmark, on command | Yes | SI-7 |
+| Q13 | The alternate way for low volume: a generated, paired replay of the failed tasks, on a person's command | Yes | SI-7 |
 | Q14 | Skill files enter the factory digest | Yes | SI-5 |
 
 ## Sources, and what was not verified
