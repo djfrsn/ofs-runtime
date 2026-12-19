@@ -31,7 +31,7 @@ function testFiles(): string[] {
     .filter((name) => name.endsWith(".ts"))
     .map((name) => `test/${name.split("\\").join("/")}`)
     .filter((name) => !SCANNED_EXCEPT.has(name))
-    .sort();
+    .toSorted();
 }
 
 /** `process.env.NAME` and `process.env?.NAME`. */
@@ -73,7 +73,7 @@ function markersNamedIn(source: string): string[] {
     if (isAgentMarker(match[2] as string)) names.add(match[2] as string);
   for (const constant of MARKER_CONSTANTS)
     if (new RegExp(`\\b${constant}\\b`).test(source)) names.add(constant);
-  return [...names].sort();
+  return [...names].toSorted();
 }
 
 /**

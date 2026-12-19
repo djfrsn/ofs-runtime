@@ -118,6 +118,11 @@ export function firstCommandWords(line: string): string[] {
   return words;
 }
 
+/** A shell variable assignment such as `VAR=1`. */
+function isAssignment(word: string): boolean {
+  return /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
+}
+
 /**
  * A command in a form that groups. The rule: take the first simple command of the line (up to
  * the first `|`, `&&`, `||`, `;` or newline; quotes removed); skip `NAME=value` assignments and
@@ -132,9 +137,8 @@ export function commandClass(command: string): string {
   const words = firstCommandWords(command.trim());
   let i = 0;
   let wrapper: string | undefined;
-  const assignment = (w: string) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(w);
   for (;;) {
-    while (i < words.length && assignment(words[i] as string)) i += 1;
+    while (i < words.length && isAssignment(words[i] as string)) i += 1;
     const w = words[i];
     if (w === undefined || !WRAPPERS.has(w)) break;
     wrapper = w;

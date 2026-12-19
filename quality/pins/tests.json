@@ -191,14 +191,6 @@
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
-    "test/exec/interventions.test.ts": {
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "test/exec/isolation.test.ts": {
-      "unicorn(consistent-function-scoping)": 2,
-      "unicorn(no-array-sort)": 3
-    },
     "test/exec/paths.test.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
       "anti-slop(no-known-value-widening)": 1,
@@ -208,8 +200,7 @@
     },
     "test/exec/store.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(max-lines-per-function)": 1
     },
     "test/exec/turn-started.test.ts": {
       "anti-slop(no-unknown-returns)": 1,
@@ -241,8 +232,7 @@
     },
     "test/hermetic-env.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(no-array-sort)": 2
+      "eslint(max-lines-per-function)": 1
     },
     "test/improve/helpers.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1
@@ -526,11 +516,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1,
       "unicorn(no-array-sort)": 1
-    }
-  },
-  "lint-types": {
-    "test/exec/turn-started.test.ts": {
-      "typescript(no-misused-promises)": 1
     }
   },
   "types": {

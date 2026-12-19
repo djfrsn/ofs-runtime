@@ -156,14 +156,14 @@ describe("turn.started", () => {
         factory,
         store,
         driver: new FakeAgent(
-          (turn) => {
+          async (turn) => {
             if (
               crash &&
               turn.kind === "stage" &&
               turn.meta.stage === "implement"
             ) {
               crash = false;
-              return { ...script(turn), crash: true };
+              return { ...(await script(turn)), crash: true };
             }
             return script(turn);
           },

@@ -39,6 +39,11 @@ const RUNTIME_ONLY = new Set([
   "turn.started",
 ]);
 
+/** The prefix of a session key that names its task (`<taskId>:`). */
+function sessionKeyPrefix(taskId: string): string {
+  return `${taskId}:`;
+}
+
 /** Human-readable rendering, one line per event, indented by scope depth. */
 export function renderLogText(
   events: readonly OfsEvent[],
@@ -46,11 +51,10 @@ export function renderLogText(
 ): string {
   const lines: string[] = [];
   let depth = 0;
-  const taskPrefix = (taskId: string) => `${taskId}:`;
   for (const event of events) {
     if (event.type === "scope.left") depth = Math.max(0, depth - 1);
     if (options.deterministic && RUNTIME_ONLY.has(event.type)) continue;
-    const text = describe(event, taskPrefix(event.taskId));
+    const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     lines.push(`${prefix}${"  ".repeat(depth)}${text}`);

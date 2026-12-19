@@ -18,6 +18,21 @@ import { sampleFactory, sampleScript } from "./sample.js";
 
 const ctx = useTempHome();
 
+/** Runs git in `cwd` as a test identity and returns its trimmed output. */
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=ofs-test",
+      "-c",
+      "user.email=ofs-test@example.invalid",
+      ...args,
+    ],
+    { cwd, encoding: "utf8" },
+  ).trim();
+}
+
 describe("cancel and retry", () => {
   it("cancels a task waiting at a gate", async () => {
     const factory = sampleFactory(ctx.home);
@@ -273,18 +288,6 @@ describe("runtime records", () => {
   it("records the HEAD commit at stage start and end in a git workspace", async () => {
     const factory = sampleFactory(ctx.home);
     const store = Store.open(factory);
-    const git = (cwd: string, ...args: string[]) =>
-      execFileSync(
-        "git",
-        [
-          "-c",
-          "user.name=ofs-test",
-          "-c",
-          "user.email=ofs-test@example.invalid",
-          ...args,
-        ],
-        { cwd, encoding: "utf8" },
-      ).trim();
     let base = "";
     const workspaces: WorkspaceProvider = {
       async prepare(request) {

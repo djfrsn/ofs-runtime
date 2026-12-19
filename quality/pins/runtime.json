@@ -318,8 +318,7 @@
     "src/exec/log.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(complexity)": 1
     },
     "src/exec/protocol.ts": {
       "anti-slop(no-known-value-widening)": 2,
@@ -584,8 +583,7 @@
     },
     "src/model/commands.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(complexity)": 2
     },
     "src/numbers/cost.ts": {
       "anti-slop(no-runtime-typeof)": 5,

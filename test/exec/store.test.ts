@@ -132,7 +132,7 @@ describe("event log", () => {
       expect(e.runId).toMatch(new RegExp(`^${task.id}/`));
     }
     const seqs = events.map((e) => e.seq);
-    expect(seqs).toEqual([...seqs].sort((a, b) => a - b));
+    expect(seqs).toEqual(seqs.toSorted((a, b) => a - b));
     // Stage events carry the worker, its adapter and model; child runs have their own run id.
     const review = events.find(
       (e) => e.type === "stage.started" && e.stage === "review",
