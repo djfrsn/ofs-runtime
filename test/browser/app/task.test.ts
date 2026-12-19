@@ -4,16 +4,19 @@
  * and a failed check; a turn in flight with and without a runtime process; scores that say
  * whether they are validated, events of an unknown type and a newer schema, a deep link to one
  * event; each stage visit with who ran it, its checks and its cost, linked into the timeline; what
- * Duration measures, what a cost gap is, and that a check with no output says so.
+ * Duration measures, what a cost gap is, and that a check with no output says so; and the
+ * documents attached to the task, shown in a frame that cannot reach the page and whose script
+ * never runs.
  */
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   MARKUP_IMAGE,
   MARKUP_SCRIPT,
+  MOCK_DOCUMENT_NAME,
 } from "../../../src/ui/fixture/make-fixture-home.js";
-import type { Setup } from "../helpers.js";
-import { mainText, setupApp } from "./support.js";
+import { watchedPage, type Setup } from "../helpers.js";
+import { expectClean, mainText, setupApp } from "./support.js";
 import {
   gateId,
   onPage,
@@ -222,6 +225,76 @@ describe("what the page says in words", () => {
       expect(review).toContain("reviewed by codex / fixture-reviewer");
       expect(review).toContain("the review policy chose it");
     });
+  });
+
+  it("the documents block lists them and shows the chosen one in a frame that cannot reach the page", async () => {
+    const w = await watchedPage(s);
+    try {
+      await openTask(s, w, t("completed"), "Documents (2)");
+      const block = w.page.getByRole("region", {
+        name: "Documents attached to this task",
+        exact: true,
+      });
+      const text = await textOf(block);
+      // Every document of the task, with what it is, how large, which version and who attached it.
+      expect(text).toContain("Gift message field");
+      expect(text).toContain("Checkout mock-up");
+      expect(text).toContain("HTML page");
+      expect(text).toContain("version 1");
+      expect(text).toContain("attached by stage plan, visit 1");
+      // The frame cannot reach the page: an empty sandbox, no allow-scripts, no same origin.
+      const frame = block.locator('[data-slot="document-frame"]');
+      const sandbox = await frame.getAttribute("sandbox");
+      expect(sandbox).toBe("");
+      expect(sandbox).not.toContain("allow-scripts");
+      expect(sandbox).not.toContain("allow-same-origin");
+      expect(await frame.getAttribute("src")).toBe(
+        `/api/task/${t("completed")}/document/design.html?version=1`,
+      );
+      // A link opens the same document in its own tab.
+      expect(
+        await block.locator('[data-slot="document-link"]').getAttribute("href"),
+      ).toBe(`/api/task/${t("completed")}/document/design.html?version=1`);
+      await frame.scrollIntoViewIfNeeded();
+      await w.page
+        .frameLocator('[data-slot="document-frame"]')
+        .locator("h1")
+        .waitFor({ timeout: 10_000 });
+      expect(
+        await w.page.evaluate<boolean>(
+          "document.querySelector('[data-slot=\"document-frame\"]').contentDocument === null",
+        ),
+      ).toBe(true);
+      // Nothing of the design left the origin and nothing was logged, before the hostile one.
+      await expectClean(w);
+
+      // The mock-up holds a script that would rename the page, set a global on it and call
+      // another origin. It never runs: the frame has no allow-scripts and the policy says
+      // script-src 'none'. (The browser logs that refusal, so this comes after the clean check.)
+      const title = await w.page.title();
+      await block.getByRole("button", { name: "Checkout mock-up" }).click();
+      const mock = w.page.locator('[data-slot="document-frame"]');
+      expect(await mock.getAttribute("src")).toContain(MOCK_DOCUMENT_NAME);
+      await mock.scrollIntoViewIfNeeded();
+      await w.page
+        .frameLocator('[data-slot="document-frame"]')
+        .locator("h1")
+        .waitFor({ timeout: 10_000 });
+      // The page's title, a global on it and the requests it makes are all untouched.
+      expect(await w.page.title()).toBe(title);
+      expect(
+        await w.page.evaluate<unknown>("window.__ofsDocumentScriptRan"),
+      ).toBeUndefined();
+      expect(w.outside, "requests to another origin").toEqual([]);
+      // The document itself still says what it is: the script changed nothing in it either.
+      const inside = w.page
+        .frames()
+        .find((f) => f.url().includes(MOCK_DOCUMENT_NAME));
+      if (inside === undefined) throw new Error("the mock-up frame loaded");
+      expect(await inside.title()).toBe("Checkout mock-up");
+    } finally {
+      await w.context.close();
+    }
   });
 
   it("the task header says what Duration measures and what a cost gap is, and a check with no output says so", async () => {

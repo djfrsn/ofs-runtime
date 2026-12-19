@@ -61,10 +61,16 @@ export function storefrontFactory(dir: string): string {
         worker: "foreman",
         start: { to: "plan" },
         stages: {
+          // Its agent writes two documents and declares them, so every task of this factory
+          // carries a design and a mock-up the page shows and the later stages are given.
           plan: {
             worker: "planner",
-            prompt: "Write a short plan for the request.",
+            prompt:
+              "Write a short plan for the request, a design and a mock-up.",
             outputs: "A plan.",
+            "x-ofs": {
+              documents: [{ path: "design.html" }, { path: "mock.html" }],
+            },
             to: "implement",
           },
           implement: {

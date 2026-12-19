@@ -1,8 +1,8 @@
 /**
  * The work of a stage: agent turns (asked and answered, with tokens and cost, the reply's first
  * line, and the prompt and reply on demand), permission decisions, checks with their output on
- * demand, outputs accepted or rejected, and commits with their paths. A cost no turn reported says
- * "cost not reported", never $0.00.
+ * demand, outputs accepted or rejected, commits with their paths, and the documents a stage
+ * attached to the task. A cost no turn reported says "cost not reported", never $0.00.
  */
 import { z } from "zod";
 import type { EventView } from "../../../../src/ui/server/api-types.ts";
@@ -26,7 +26,14 @@ import {
   textRef,
   yes,
 } from "./payload.ts";
-import { duration, money, plural, shortSha, tokens } from "../../format.ts";
+import {
+  byteSize,
+  duration,
+  money,
+  plural,
+  shortSha,
+  tokens,
+} from "../../format.ts";
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 
 const usage = lenient(
@@ -84,6 +91,57 @@ const prepared = lenient(
       .catch([]),
   }),
 );
+
+const attached = lenient(
+  z.object({
+    name: named,
+    title: text,
+    kind: named,
+    size: count,
+    version: numbered,
+    by: lenient(z.object({ kind: named, stage: named, visit: numbered })),
+  }),
+);
+
+const notFound = lenient(z.object({ paths: strings }));
+
+/** A document attached to the task: a spec, a design or a mock-up (docs/execution.md). */
+function DocumentAttached(props: BodyProps) {
+  const p = attached.parse(props.event.payload);
+  const who =
+    p.by.kind === "person"
+      ? "a person"
+      : `stage ${p.by.stage}, visit ${p.by.visit}`;
+  return (
+    <>
+      <Title>
+        Document {p.name} attached
+        <Aside>
+          {` · version ${p.version} · ${p.kind} · ${byteSize(p.size ?? 0)} · by ${who}`}
+        </Aside>
+      </Title>
+      <Reason>{p.title}</Reason>
+    </>
+  );
+}
+
+/** A file the stage declared and never wrote: logged, and no error. */
+function DocumentNotFound(props: BodyProps) {
+  const p = notFound.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        {`${plural(p.paths.length, "declared document")} not written by this stage`}
+        <Aside> · x-ofs.documents · not an error</Aside>
+      </Title>
+      <PathList>
+        {p.paths.map((path) => (
+          <li key={path}>{path}</li>
+        ))}
+      </PathList>
+    </>
+  );
+}
 
 /** What a turn is about: the gate it decides, the edge it picks, the judgement, or its stage. */
 function turnAbout(kind: string, gate: string, stage: string | undefined) {
@@ -335,4 +393,6 @@ export const WORK_BODIES = [
   ["output.rejected", OutputRejected],
   ["workspace.committed", WorkspaceCommitted],
   ["workspace.prepared", WorkspacePrepared],
+  ["document.attached", DocumentAttached],
+  ["document.not_found", DocumentNotFound],
 ] as const;

@@ -167,7 +167,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -177,6 +177,18 @@ review stages; it can raise the tier the factory's rules compute, never lower it
 ([`review.md`](review.md)). Refuses (exit 2), before any agent turn, a factory that is invalid,
 asks for something this machine cannot enforce (for example hooks), or has a worker role this
 machine does not map.
+
+**`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
+given more than once ([`execution.md`](execution.md#documents-of-a-task)). The task page of the
+control room shows it and every stage is given its text. Allowed: `.html`, `.htm`, `.md` and
+`.txt`, at most 2 MiB each and 8 MiB for one task; anything else is a usage error (exit 2) that
+names the file and the rule, before the task is created. There is no `--title`: the name of the
+document is the file's name, and its title is the HTML `<title>`, the first Markdown heading, or
+the file name.
+
+```console
+$ ofs run "Build the gift message field" --attach design.html --attach notes.md
+```
 
 ```console
 $ ofs run "Fix the failing date test"
@@ -275,13 +287,30 @@ what holds the task until a person acts (a line `held: ...` for each, field `hol
 `--json`), workspace, and for each repository the task
 branch, the worktree path, the base and head commits and a
 `git -C <checkout> log --oneline <base>..ofs/<task>` command to look at the result from your
-checkout; then open gates, accepted outputs and the cost the agents reported.
+checkout; then open gates, the **documents** attached to the task (name, kind, size, version,
+who attached it and its title), accepted outputs and the cost the agents reported.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
 says to run `ofs verify <task>` and then `ofs answer <gate>`. It is also held when a run found
 the factory's files changed since the task started (decision 257); the line says to run
 `ofs accept <task>`.
+
+### `ofs document <task> <name> [--version n] [--out <file>]`
+
+Writes one document of a task ([`execution.md`](execution.md#documents-of-a-task)) to standard
+output, or to `--out <file>`. Without `--version` it writes the newest version of that name; an
+earlier version is still in the log and is read with `--version n`. `ofs show <task>` lists the
+names. An unknown name or version is a usage error (exit 2) that says which names the task has.
+
+It reads the event log and the factory's blobs and changes nothing, so it is **not** a human-only
+command: anyone, inside an agent session or not, may run it (see
+[Who can answer a gate](#who-can-answer-a-gate)).
+
+```console
+$ ofs document t-k3m9qa design.html --out /tmp/design.html
+design.html version 2 (html, 1412 bytes): /tmp/design.html
+```
 
 ### `ofs log <task> [--json]`
 
@@ -591,9 +620,9 @@ The message says to run the command in your own terminal. Every answer, cancel, 
 the event log with `by`, `channel` (`cli`) and `interactive` (whether it came from an interactive
 terminal).
 
-`ofs verify`, `ofs improve --report` and `ofs improve list` are not among them: they read and
-change nothing, so they do not go through the human channel and anyone may run them, inside an
-agent session or not.
+`ofs verify`, `ofs document`, `ofs improve --report` and `ofs improve list` are not among them:
+they read and change nothing, so they do not go through the human channel and anyone may run them,
+inside an agent session or not.
 
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, or write the state

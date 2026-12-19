@@ -260,15 +260,22 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   [`dogfood.md`](dogfood.md) "Open".
 - **U6. CI is invisible.** `main` was red for 93 minutes and nobody saw it; neither the factory
   nor the control room knows about CI. Server and page. Source: [`dogfood.md`](dogfood.md).
-- **U7. A task's spec is plain text, and a design is a pull request.** The request is stored as
-  text in `task.created` and shown as text. A longer spec or a design has no place in a task, so
-  one was written as a document in a draft pull request, which is hard to read away from a desk.
-  Wanted: a stage can attach documents to its task (a spec, a design, a mock-up) as
-  self-contained HTML; they are stored as the task's blobs, listed on the task page and shown
-  there, and given to later stages as text. Such a page is written by an agent, so it is shown the
-  way the evidence sheet is ([`ui.md`](ui.md)): from its own address, under its own policy, in a
-  frame that cannot reach the page. That matters more once the page can write (0.2.9). It does not
-  reach an owner on another device (U1). Server and page. Source: the owner.
+- **U7. A task's documents: built; it still does not reach another device.** Built: a document (a
+  spec, a design, a mock-up) is a self-contained HTML page, Markdown or plain text that belongs to
+  a task. The person who starts the task attaches one (`ofs run --attach <file>`, the MCP tool
+  `start_task` with `documents`), or a leaf stage declares `x-ofs.documents` and the runtime reads
+  the files when the stage completes, with its commit. The text is a blob of the factory's store
+  and one `document.attached` event holds the name, title, kind, size, digest, version and who
+  attached it; attaching a name again adds a version and nothing is deleted. Every stage's first
+  prompt in a session carries the documents as text — HTML as a reader sees it — marked as material
+  of the task, cut at 60,000 characters with a note of what was cut. `ofs show` lists them,
+  `ofs document <task> <name>` writes one out. The task page of the control room lists them and
+  shows the chosen one from its own address, under its own policy (`sandbox` with no allowances,
+  `default-src 'none'`), in a frame that cannot reach the page — the way the evidence sheet is
+  ([`ui.md`](ui.md)). Left: the page cannot write, so nobody attaches a document from the control
+  room (0.2.9); earlier versions are listed by `ofs show` and read by `ofs document`, but the page
+  shows only the newest; a document still does not reach an owner on another device (U1). Server
+  and page. Source: the owner.
 
 ### Factory work
 

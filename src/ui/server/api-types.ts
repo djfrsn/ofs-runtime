@@ -299,10 +299,28 @@ export interface TaskDetailView extends TaskRowView {
   stageVisits: StageVisitView[];
   openGates: GateView[];
   eventCount: number;
+  /** The newest version of each document attached to the task, oldest name first. */
+  documents: TaskDocumentView[];
   /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
   turnInProgress?: TurnInProgressView;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
+}
+
+/**
+ * One document attached to a task: the newest version of that name. Its text is not here; the
+ * page reads it from `/api/task/<id>/document/<name>`, served as its own document.
+ */
+export interface TaskDocumentView {
+  name: string;
+  title: string;
+  /** `html`, `markdown` or `text`. */
+  kind: string;
+  size: number;
+  version: number;
+  /** Who attached it: the person who started the task, or one visit of one stage. */
+  by: { kind: "person" } | { kind: "stage"; stage: string; visit: number };
+  at: string;
 }
 
 export interface TaskResponse {

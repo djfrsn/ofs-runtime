@@ -63,8 +63,11 @@ describe("GET /api/inbox", () => {
     const ship = inbox.open.find((g) => g.id === gates("waitingShip"));
     expect(ship?.outputs?.visit).toBe(1);
     expect(JSON.stringify(ship?.outputs?.outputs)).toContain("Added the field");
-    expect(ship?.commits.length).toBeGreaterThanOrEqual(1);
-    const commit = ship?.commits[0];
+    expect(ship?.commits.length).toBeGreaterThanOrEqual(2);
+    // The plan stage commits first: the two documents it attached to the task.
+    expect(ship?.commits[0]?.paths).toContain("design.html");
+    expect(ship?.commits[0]?.stage).toBe("plan");
+    const commit = ship?.commits.find((c) => c.stage === "implement");
     expect(commit?.repository).toBe("example-org/storefront");
     expect(commit?.commit).toMatch(/^[0-9a-f]{7,40}$/);
     expect(commit?.paths).toContain("change.txt");

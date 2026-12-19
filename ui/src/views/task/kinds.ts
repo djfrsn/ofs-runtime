@@ -91,6 +91,10 @@ const KIND_OF = new Map<string, Kind>([
   ["task.override", "person"],
   ["output.accepted", "output"],
   ["output.rejected", "output"],
+  // A document is what a stage produced, like its outputs, so it rides the same chip rather
+  // than a chip, an icon and a word of its own (the views are going to be redesigned).
+  ["document.attached", "output"],
+  ["document.not_found", "output"],
   ["workspace.committed", "commit"],
   ["session.started", "session"],
   ["session.resumed", "session"],

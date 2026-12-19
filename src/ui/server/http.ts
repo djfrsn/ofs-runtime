@@ -29,6 +29,16 @@ const SECURITY_HEADERS = {
 export const SHEET_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 
+/**
+ * The policy of a document attached to a task (`src/documents/`), which is a page written by a
+ * person or by an agent, served into a frame of the page. `sandbox` with no allowances gives it
+ * an opaque origin and no form submission or navigation of its own; `default-src 'none'` with
+ * only inline style and `data:` images lets a self-contained page still look right, and lets
+ * nothing at all over the network. Framing only by this server's own page.
+ */
+const DOCUMENT_CSP =
+  "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'none'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+
 /** The `Host` values the server answers to: its own loopback address and port, nothing else. */
 function allowedHosts(port: number): Set<string> {
   return new Set([`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]);
@@ -106,6 +116,27 @@ export function sendSheet(res: ServerResponse, html: string): void {
   base(res, 200, "text/html; charset=utf-8", {
     "Content-Length": String(body.length),
     "Content-Security-Policy": SHEET_CSP,
+    "X-Frame-Options": "SAMEORIGIN",
+  });
+  res.end(body);
+}
+
+/**
+ * One document of a task, as its own document under `DOCUMENT_CSP`. An HTML page is served as
+ * HTML (into a sandboxed frame); Markdown and plain text are served as text and are never
+ * rendered as HTML by this server. No cookie and no header that would let it act as the page.
+ */
+export function sendDocument(
+  res: ServerResponse,
+  kind: string,
+  text: string,
+): void {
+  const body = Buffer.from(text, "utf8");
+  const type =
+    kind === "html" ? "text/html; charset=utf-8" : "text/plain; charset=utf-8";
+  base(res, 200, type, {
+    "Content-Length": String(body.length),
+    "Content-Security-Policy": DOCUMENT_CSP,
     "X-Frame-Options": "SAMEORIGIN",
   });
   res.end(body);

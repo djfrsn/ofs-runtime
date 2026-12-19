@@ -99,6 +99,15 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     stageVisits: stageVisitViews(store, taskId),
     openGates: detail.openGates.map((g) => gateView(g, task.request)),
     eventCount: store.countTaskEvents(taskId),
+    documents: detail.documents.map((d) => ({
+      name: d.name,
+      title: d.title,
+      kind: d.kind,
+      size: d.size,
+      version: d.version,
+      by: d.by,
+      at: d.at,
+    })),
     rework: reworkCount(facts),
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
   };

@@ -64,7 +64,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace. |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -75,6 +75,14 @@ the CLI does from its current directory: inside a registered factory's folder, t
 else the factory whose repositories hold the git checkout at `cwd` (by its remotes or a mapped
 checkout). The agent passes its own working directory as `cwd`; without it the server's current
 directory is used.
+
+**Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
+mock-up to the task, the same way `ofs run --attach <file>` does
+([`execution.md`](execution.md#documents-of-a-task)). The same rules hold: a name ending in
+`.html`, `.htm`, `.md` or `.txt`, at most 2 MiB each and 8 MiB for one task (an empty document is
+allowed, as an empty file is), and a batch that breaks one is a tool error naming the document and
+the rule, before the task is created. The task
+page of the control room shows them and every stage of the task is given their text.
 
 **A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `stage`, `gate`,
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or

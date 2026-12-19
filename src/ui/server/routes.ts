@@ -9,6 +9,7 @@ import { routes as overviewRoutes } from "./api/overview.js";
 import { routes as tasksRoutes } from "./api/tasks.js";
 import { routes as taskRoutes } from "./api/task.js";
 import { routes as blobRoutes } from "./api/blobs.js";
+import { routes as documentRoutes } from "./api/documents.js";
 import { routes as inboxRoutes } from "./api/inbox.js";
 import { routes as factoryRoutes } from "./api/factory.js";
 import { routes as numbersRoutes } from "./api/numbers.js";
@@ -44,6 +45,7 @@ const ROUTES: readonly Route[] = [
   ...tasksRoutes,
   ...taskRoutes,
   ...blobRoutes,
+  ...documentRoutes,
   ...inboxRoutes,
   ...factoryRoutes,
   ...numbersRoutes,

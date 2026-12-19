@@ -86,6 +86,26 @@ function detail(over: Partial<TaskDetailView> = {}): TaskDetailView {
       },
     ],
     eventCount: 6,
+    documents: [
+      {
+        name: "design.html",
+        title: "Gift message field",
+        kind: "html",
+        size: 412,
+        version: 2,
+        by: { kind: "stage", stage: "plan", visit: 1 },
+        at: "2026-03-08T08:15:11.000Z",
+      },
+      {
+        name: "notes.md",
+        title: "Open questions",
+        kind: "markdown",
+        size: 96,
+        version: 1,
+        by: { kind: "person" },
+        at: "2026-03-08T08:15:01.000Z",
+      },
+    ],
     runtimeAlive: true,
     ...over,
   };

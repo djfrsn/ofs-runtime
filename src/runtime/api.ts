@@ -7,6 +7,7 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
+import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -101,6 +102,11 @@ export interface StartOptions extends RunHooks {
   detach?: boolean;
   /** A declared risk tier for review stages (docs/review.md). It can raise the tier, never lower it. */
   risk?: RiskTier;
+  /**
+   * Documents the person attaches to the task (`ofs run --attach`, the MCP tool `start_task`).
+   * A batch that breaks a rule of docs/execution.md throws before the task is created.
+   */
+  documents?: readonly DocumentCandidate[];
 }
 
 export interface StartResult {
@@ -148,6 +154,8 @@ async function startOn(
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
+  if (options.documents !== undefined)
+    createOptions.documents = options.documents;
   const task = prepared.executor.createTask(options.request, createOptions);
   const summary = taskSummary(entry, task, prepared.store);
   if (options.detach) return { task: summary };

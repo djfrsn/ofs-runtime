@@ -5,6 +5,7 @@
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
+import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
@@ -106,6 +107,8 @@ export interface TaskDetail extends TaskSummary {
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
   repositories: TaskWorktree[];
+  /** The newest version of each document attached to the task (docs/execution.md). */
+  documents: DocumentVersion[];
   /** Sum of the cost the agents reported, in USD, when any did. */
   costUsd?: number;
 }
@@ -216,6 +219,7 @@ export function taskDetail(
     visits: store.visits(task.id),
     workspace: taskWorkspacePath(store.paths, task.id),
     repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
+    documents: storedDocuments(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
   if (options.transcriptCost === false) return detail;

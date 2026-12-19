@@ -10,6 +10,7 @@ import type {
   RepositoryView,
   StageVisitView,
   TaskDetailView,
+  TaskDocumentView,
   TaskResponse,
   TurnInProgressView,
 } from "../../../../src/ui/server/api-types.ts";
@@ -73,6 +74,23 @@ const stageVisit: z.ZodType<StageVisitView> = z.object({
   turns: z.number(),
 });
 
+const document: z.ZodType<TaskDocumentView> = z.object({
+  name: z.string(),
+  title: z.string(),
+  kind: z.string(),
+  size: z.number(),
+  version: z.number(),
+  by: z.union([
+    z.object({ kind: z.literal("person") }),
+    z.object({
+      kind: z.literal("stage"),
+      stage: z.string(),
+      visit: z.number(),
+    }),
+  ]),
+  at: z.string(),
+});
+
 const taskDetail: z.ZodType<TaskDetailView> = z.object({
   factory: factoryRefSchema,
   id: z.string(),
@@ -98,6 +116,7 @@ const taskDetail: z.ZodType<TaskDetailView> = z.object({
   stageVisits: z.array(stageVisit),
   openGates: z.array(gateSchema),
   eventCount: z.number(),
+  documents: z.array(document),
   turnInProgress: turnInProgress.exactOptional(),
   runtimeAlive: z.boolean(),
 });

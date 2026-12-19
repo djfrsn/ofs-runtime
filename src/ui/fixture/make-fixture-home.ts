@@ -20,7 +20,9 @@
  * with an approved proof plan, so it has an evidence sheet; a task with a turn in flight (its
  * runner died mid-turn, so its log ends in a `turn.started` with no answer); a result the runtime
  * sent back because it did not match the stage's output schema; a refused command holding markup;
- * a benchmark configuration whose provider error holds the same markup.
+ * a benchmark configuration whose provider error holds the same markup. Every task of the first
+ * factory carries two **documents** its `plan` stage attached (`x-ofs.documents`): a design and a
+ * mock-up, both self-contained HTML, the mock-up holding a script that must never run.
  * The second factory also carries the improve loop: refused edge answers, reached visit limits and
  * recorded errors that repeat (one candidate, one roll-up, one pattern under the thresholds), its
  * folder in git, and three proposal records — one open on a branch, one dismissed as a patch, one
@@ -66,9 +68,11 @@ import { Clock, operatorEnv, Script } from "./script.js";
 import { docsProofs, FixtureRun, storefrontHistory, today } from "./story.js";
 
 export {
+  DESIGN_DOCUMENT,
   FIXTURE_NOW,
   MARKUP_IMAGE,
   MARKUP_SCRIPT,
+  MOCK_DOCUMENT_NAME,
   type FixtureImprove,
   type FixtureManifest,
   type FixtureOptions,

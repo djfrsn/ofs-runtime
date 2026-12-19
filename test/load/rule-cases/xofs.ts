@@ -10,6 +10,7 @@ import {
   CODE,
   CHECK,
   DELIVER,
+  STAGES,
   allRoles,
   type Case,
 } from "./support.js";
@@ -361,5 +362,56 @@ export const XOFS_CASES: Case[] = [
     base: "full",
     mutate: (f) => f.set(F, ["x-ofs", "risk"], { default: "critical" }),
     expect: [["schema/enum", F]],
+  },
+
+  // ----- x-ofs.documents: files a stage attaches to its task ------------------
+  {
+    name: "documents: a leaf stage attaching two files is valid",
+    base: "full",
+    mutate: (f) =>
+      f.set(
+        F,
+        [...CODE, "x-ofs", "documents"],
+        [{ path: "design.html" }, { path: "docs/notes.md", name: "notes.md" }],
+      ),
+    expect: [],
+  },
+  {
+    name: "documents: on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...DELIVER, "x-ofs"], { documents: [{ path: "design.html" }] }),
+    expect: [["x-ofs/documents-on-scope-stage", F]],
+  },
+  {
+    name: "documents: next to a command stage",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: { shell: "sh", command: "report --task" },
+        documents: [{ path: "design.html" }],
+      }),
+    expect: [["x-ofs/documents-with-run", F]],
+  },
+  {
+    name: "documents: an absolute path",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "documents"], [{ path: "/etc/passwd" }]),
+    expect: [["schema/pattern", F]],
+  },
+  {
+    name: "documents: a path that leaves the stage's folder",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "documents"], [{ path: "../design.html" }]),
+    expect: [["schema/pattern", F]],
+  },
+  {
+    name: "documents: an entry without a path",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "documents"], [{ name: "design.html" }]),
+    expect: [["schema/required", F]],
   },
 ];

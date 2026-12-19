@@ -40,6 +40,10 @@ export async function runCli(
   const program = new Command("ofs")
     .description("Runtime for the Open Factory Spec (OFS) v0.2.0")
     .version(packageVersion())
+    // An option after a command name belongs to that command, so `ofs document <task> <name>
+    // --version 2` names a version of the document and not the runtime's own `--version`
+    // (decision 267). `ofs --version` and `ofs --help` still come before any command.
+    .enablePositionalOptions()
     .exitOverride()
     .configureOutput({ writeOut: io.stdout, writeErr: io.stderr });
   for (const command of commands) {

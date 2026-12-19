@@ -16,6 +16,7 @@ import { inboxCommand } from "./inbox.js";
 import { answerCommand } from "./answer.js";
 import { tasksCommand } from "./tasks.js";
 import { showCommand } from "./show.js";
+import { documentCommand } from "./document.js";
 import { logCommand } from "./log.js";
 import { cancelCommand } from "./cancel.js";
 import { retryCommand } from "./retry.js";
@@ -44,6 +45,7 @@ export const commands: readonly CliCommand[] = [
   answerCommand,
   tasksCommand,
   showCommand,
+  documentCommand,
   logCommand,
   verifyCommand,
   cancelCommand,

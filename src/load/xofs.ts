@@ -15,6 +15,7 @@ import { indexedObjects, isObject, isString, pointer } from "./json.js";
 import { checkJsonSchema, validateXOfs } from "./schemas.js";
 import { checkTurn } from "./turn-settings.js";
 import { checkEdgeList } from "./xofs-edge.js";
+import { checkStageDocuments } from "./xofs-documents.js";
 import { checkStageRun } from "./xofs-run.js";
 
 const KEY = "x-ofs";
@@ -31,6 +32,7 @@ export function checkStageXOfs(
   const schemaProblems = validateXOfs("stage", value, file, at);
   if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
   const out = checkStageRun(stage, file, stagePointer);
+  out.push(...checkStageDocuments(stage, file, stagePointer));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {

@@ -144,7 +144,13 @@ describe("ofs MCP server: tool list", () => {
       const startProps = Object.keys(
         startTool.inputSchema.properties ?? {},
       ).toSorted();
-      expect(startProps).toEqual(["cwd", "factory", "request", "stage"]);
+      expect(startProps).toEqual([
+        "cwd",
+        "documents",
+        "factory",
+        "request",
+        "stage",
+      ]);
       expect(tools.find((t) => t.name === "list_gates")?.description).toContain(
         "must not run that command yourself",
       );

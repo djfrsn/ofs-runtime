@@ -28,6 +28,10 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   and a worktree entry.
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an
   append-only log (`ofs log <task>`). A run that crashes resumes from its last committed step.
+- **Documents of a task.** A spec, a design or a mock-up belongs to the task, not to a pull
+  request: attach one when you start it (`ofs run --attach design.html`) or let a stage write one
+  (`x-ofs.documents`). Every later stage is given its text, the control room shows it in a
+  sandboxed frame, and `ofs document <task> <name>` writes it out.
 
 - **Proof, not claims** (optional). A person approves how each acceptance criterion will be
   proven before work starts; afterwards the runtime runs those proofs itself in a clean checkout
@@ -254,8 +258,8 @@ it is open. Its views:
 - **Overview**: what needs you now (open gates and failed tasks), each factory's counts and cost,
   and whether a runtime process is alive.
 - **Tasks**: a list and a board, with filters.
-- **Task**: the timeline grouped by stage visit, with turns (a running turn shows while it runs),
-  checks, edges, kickbacks and every human intervention.
+- **Task**: the documents attached to it, and the timeline grouped by stage visit, with turns (a
+  running turn shows while it runs), checks, edges, kickbacks and every human intervention.
 - **Inbox**: each open gate with what the stage presented, the commits, the evidence sheet, and
   the exact `ofs answer` command to copy.
 - **Map**: the factory's blueprint drawn from the validated files: stages, loops, gates, workers,

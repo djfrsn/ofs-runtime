@@ -15,6 +15,7 @@ stages.
 | Harness | `src/harness` | adapter config | an `AgentDriver` over ACP |
 | Interfaces | `src/registry`, `src/runtime`, `src/cli`, `src/mcp` | the user, the user's agent | the machine config and registry, the assembled runtime, commands (docs/cli.md), MCP tools |
 | Measure | `src/measure` | scorers, benchmark suites | scores, comparison reports |
+| Documents | `src/documents` | files a person or a stage attached | `document.attached` events, the prompt section, the text of an HTML page (docs/execution.md) |
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
 
@@ -47,6 +48,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | --- | --- | --- |
 | stage | `x-ofs.checks` | List of `{ name, run, timeoutSeconds? }`. The runtime runs each command in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage; the stage does not advance. |
 | stage | `x-ofs.run` | `{ shell, command, cwd?, timeoutSeconds?, exitCodes?, env? }`: the stage's work is this command, run by the runtime instead of an agent turn. Its outputs are the JSON object it writes to `OFS_OUTPUTS_FILE`. Not combinable with `checks`, `review`, `evidence`, `turn` or nested stages. See [`execution.md`](execution.md). |
+| stage | `x-ofs.documents` | List of `{ path, name? }`: files of the folder the stage works in that the runtime attaches to the task as documents when the stage completes, with its commit. They are shown on the task page and given to later stages as text. Not combinable with `run` or nested stages. See [`execution.md`](execution.md#documents-of-a-task). |
 | stage | `x-ofs.maxAttempts` | How many times the stage is asked again in one visit after a failed check or an invalid output (default 3). After that the task fails. |
 | stage | `x-ofs.maxVisits` | How many times a task may enter the stage (default 5). The counter is in the state store. Exceeding it fails the task. |
 | stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |

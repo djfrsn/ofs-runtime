@@ -197,6 +197,25 @@ same reason `renderTrace` leaves it out, with the other bookkeeping: a trace
 that held it would differ between a run and the same run after a crash.
 `ofs log` shows it.
 
+### Documents
+
+A document attached to a task ([execution.md](execution.md#documents-of-a-task)): a spec, a
+design or a mock-up as a self-contained HTML page, Markdown or plain text. The **content is never
+in the event**: it is written once to `factories/<id>/blobs/<sha256>`, like every other large
+text, and the event holds what the list needs. No cache table is written from either event, so
+`rebuildTaskState` and `ofs verify` have nothing more to compare (decision 262); the
+`document.attached` events of a task *are* its list of documents.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `document.attached` | `name` (unique in the task), `title` (the HTML `<title>`, the first Markdown heading, or the name), `kind` (`html` / `markdown` / `text`), `size` (bytes of the text), `sha256` (the blob is `blobs/<sha256>`), `version` (1, then 2, 3, … for the same name), `by` (`{ kind: "person" }` or `{ kind: "stage", stage, visit }`) | one per document: with `task.created` for `ofs run --attach` and the MCP tool `start_task`, or in the step that ends a stage with `x-ofs.documents`, after its commit and before `stage.ended` |
+| `document.not_found` | `visit`, `paths` (the entries of `x-ofs.documents` that were not there, as the stage wrote them) | a stage completed and a file it listed was not there. Not an error: the stage may have had nothing to write (decision 263) |
+
+Attaching a name again adds a **version**; the earlier one stays in the log and can still be read
+(`ofs document <task> <name> --version n`). Nothing is ever deleted. A person's attachment is
+marked `by: { kind: "person" }`, with the same marking of who asked that `task.created` carries —
+that is, the request's own, since the runtime records no `by` or `channel` for creating a task.
+
 ### Gates
 
 | Type | Payload | When |

@@ -4,6 +4,7 @@
  * only in the CLI (`src/runtime/human.ts`), which this module does not import.
  */
 import { z } from "zod";
+import { documentsProblem } from "../documents/attach.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
 import {
@@ -100,6 +101,24 @@ export const schemas = {
       .optional()
       .describe(
         "Start at this stage of the blueprint instead of its start. Only when the user asks for it.",
+      ),
+    documents: z
+      .array(
+        z.object({
+          name: z
+            .string()
+            .min(1)
+            .describe(
+              "File name of the document in the task, ending in .html, .htm, .md or .txt.",
+            ),
+          // No minimum: the rules are the kind, the name and the size, and `ofs run --attach`
+          // takes an empty file, so the same document must come through here (decision 261).
+          content: z.string().describe("The whole text of the document."),
+        }),
+      )
+      .optional()
+      .describe(
+        "Documents to attach to the task: a spec, a design or a mock-up as a self-contained HTML page, Markdown or plain text. Each one at most 2 MiB, 8 MiB together. The stages of the task are given their text.",
       ),
   },
   get_task: { task: taskId },
@@ -282,6 +301,17 @@ export async function startTaskTool(
     detach: true,
   };
   if (args.stage !== undefined) start.entryStage = args.stage;
+  if (args.documents !== undefined && args.documents.length > 0) {
+    const documents = args.documents.map((d) => ({
+      name: d.name,
+      content: d.content,
+      source: d.name,
+    }));
+    // The same rules as `ofs run --attach`: a batch that breaks one is refused with the rule.
+    const problem = documentsProblem(documents);
+    if (problem !== undefined) throw new Error(`documents: ${problem}`);
+    start.documents = documents;
+  }
   let created;
   try {
     created = await startTask(runtime, start);

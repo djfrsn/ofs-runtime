@@ -28,6 +28,11 @@ there. Pass `factory` only if the user named one. Do not do the work yourself as
 Then tell the user: the task id, the factory, and the result's `next` text (a runtime process
 was already running, was started in the background, or the user must run `ofs start`).
 
+When the user has a spec, a design or a mock-up for the work, pass it as a **document**:
+`documents: [{ name, content }]`, with `name` ending in `.html`, `.htm`, `.md` or `.txt` (at most
+2 MiB each, 8 MiB for one task). The control room shows it on the task page and every stage of
+the task is given its text. Pass what the user wrote, not a summary of it.
+
 ## Report on tasks
 
 When the user asks, call `get_task` (one task) or `list_tasks` (several), and `get_task_log` if

@@ -7,6 +7,51 @@ export const DAY = 86_400_000;
 export const MARKUP_SCRIPT = "<script>alert(1)</script>";
 export const MARKUP_IMAGE = '<img src="http://example.invalid/x">';
 
+/**
+ * The two documents the storefront factory's `plan` stage attaches (`x-ofs.documents`), written
+ * by its agent as self-contained HTML.
+ *
+ * `design.html` is an ordinary one: headings, a list, a table and a link, so the converter that
+ * gives a stage the text a reader sees has real markup to read. `mock.html` is the hostile case:
+ * it holds a script that would rename the page, set a global on it and call another origin. It
+ * must never run — the frame has an empty `sandbox` attribute and the policy allows no script,
+ * no network and no form — and the browser test of the task page proves it.
+ */
+export const DESIGN_DOCUMENT = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8">',
+  "<title>Gift message field</title>",
+  "<style>body { font-family: system-ui; margin: 2rem; }</style>",
+  "</head><body>",
+  "<h1>Gift message field</h1>",
+  "<p>A short message the buyer may add at checkout &mdash; optional, never required.</p>",
+  "<h2>Rules</h2>",
+  "<ul><li>At most 200 characters</li><li>Shown on the packing slip</li></ul>",
+  "<table><tr><th>Field</th><th>Limit</th></tr>",
+  "<tr><td>message</td><td>200</td></tr></table>",
+  '<p>It sits under the <a href="https://example.invalid/checkout">checkout summary</a>.</p>',
+  "</body></html>",
+].join("\n");
+
+/** The name of the document holding a script; the browser test opens exactly this one. */
+export const MOCK_DOCUMENT_NAME = "mock.html";
+
+export const MOCK_DOCUMENT = [
+  "<!doctype html>",
+  '<html lang="en"><head><meta charset="utf-8">',
+  "<title>Checkout mock-up</title>",
+  "<style>main { border: 1px solid #ccc; padding: 1rem; }</style>",
+  "<script>",
+  'document.title = "document script ran";',
+  "window.__ofsDocumentScriptRan = true;",
+  'try { window.top.document.title = "document script ran"; } catch (error) {}',
+  'fetch("https://example.invalid/called-from-a-document");',
+  "</script>",
+  "</head><body>",
+  "<main><h1>Checkout mock-up</h1><p>Gift message, then the order summary.</p></main>",
+  "</body></html>",
+].join("\n");
+
 /** What the Improve view needs: which factory holds the signals, and which pattern is which. */
 export interface FixtureImprove {
   /** The factory the signals and the proposals are in (docs-site). */

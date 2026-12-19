@@ -105,6 +105,25 @@
         }
       }
     },
+    "document": {
+      "type": "object",
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false,
+      "description": "One document this leaf stage attaches to its task when it completes (docs/execution.md). The runtime reads the file after the stage's checks pass, with the stage's commit; a file that is not there is logged as not found and is no error.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!.*(?:^|[/\\\\])\\.\\.(?:[/\\\\]|$))\\S.*\\S$",
+          "description": "A file of the folder the stage works in, with `/` separators. Not absolute and with no `..` segment. It ends in .html, .htm, .md or .txt and holds at most 2 MiB."
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The document's name in the task (default: the file's name). Letters, digits, `.`, `_` and `-`; attaching a name again adds a version."
+        }
+      }
+    },
     "edgeWhen": {
       "type": "object",
       "required": [
@@ -149,6 +168,13 @@
             "$ref": "#/$defs/check"
           },
           "description": "Commands run after the stage's turn, in order."
+        },
+        "documents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/document"
+          },
+          "description": "Files this leaf stage attaches to its task as documents when it completes. Not combinable with nested stages or run."
         },
         "maxAttempts": {
           "$ref": "#/$defs/positiveInteger",

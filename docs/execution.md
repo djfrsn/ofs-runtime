@@ -401,6 +401,11 @@ clean checkouts and appends one `proof.evidence.collected` per criterion after
 `output.accepted` and `workspace.committed`, before `stage.ended`; a failed criterion is a rejection like a failed check. A plan stage's plan is
 validated after the output schema and recorded (`proof.plan.recorded`) with `output.accepted`.
 
+**Documents** (see [Documents of a task](#documents-of-a-task) below). A stage with
+`x-ofs.documents` has each listed file read and attached in the same step, after its
+commit and before `stage.ended`. A file of a kind or size the runtime does not accept
+fails the attempt like a failed check; a file that is not there is logged and is no error.
+
 ### A command stage
 
 A leaf stage can carry `x-ofs.run`. The runtime then runs a command instead of
@@ -535,6 +540,98 @@ gates only: there is no worker turn that could ask for one.
 These commands are the factory author's, like checks. They are not under the
 agents' permission policy ([harness.md](harness.md)).
 
+### Documents of a task
+
+A **document** is a spec, a design or a mock-up that belongs to one task: a
+self-contained HTML page, Markdown or plain text. It is shown on the task page of
+the control room ([ui.md](ui.md#documents-of-a-task)) and given to the task's
+stages as text.
+
+**Where one comes from.**
+
+1. *The person who starts the task.* `ofs run --attach <file>` (repeatable), and
+   the MCP tool `start_task` with `documents: [{ name, content }]`
+   ([cli.md](cli.md), [mcp.md](mcp.md)). Both record the documents with
+   `task.created`, as `by: { kind: "person" }`.
+2. *A stage.* A leaf stage declares `x-ofs.documents`: a list of
+   `{ path, name? }`, where `path` is a file of the folder the stage works in
+   (not absolute, no `..` segment). When the stage completes — after its checks
+   pass, with the stage's commit, so the file is in that commit — the runtime
+   reads each listed file and attaches it, as
+   `by: { kind: "stage", stage, visit }`.
+
+```yaml
+design:
+  worker: designer
+  prompt: Write the design of the change as one self-contained HTML page, design.html.
+  outputs: A one-line summary; the design is in design.html.
+  x-ofs:
+    documents:
+      - path: design.html
+      - path: docs/open-questions.md
+        name: questions.md
+```
+
+**The rules**, the same for every attacher: the file ends in `.html`, `.htm`,
+`.md` or `.txt`; it holds at most **2 MiB**, and every document of one task at
+most **8 MiB** together (every version counted); its name in the task is a plain
+file name of letters, digits, `.`, `_` and `-`, at most 120 characters (the
+file's name unless `name` says otherwise, and `--attach` has no `--title`: the
+title is read from the text). What a document is follows the file it was read
+from, not the name a stage gives it: `path: design.html` under `name: design`
+is an HTML document. For `ofs run` and `start_task` a file that breaks
+one of these is a usage error naming the file and the rule, before the task
+exists. For a stage it fails the stage's **attempt** with a message the agent can
+act on, the way a failed check does, so the agent can write a shorter or a
+differently named one. A listed file that is **not there** is no error — the
+stage may have had nothing to write — and is logged as `document.not_found`
+(decision 263). An **empty** file is a document like any other: the rules are
+the kind, the name and the size, and nothing else.
+
+**Only files of that folder are read.** A stage's path is checked as written (not
+absolute, no `..` segment) *and* with every symlink resolved: the runtime reads
+the file only when its real path is inside the real folder the stage works in, so
+a link the stage made inside its own workspace cannot reach a file outside it. A
+path that resolves to nothing is "not found" (decision 268).
+
+`x-ofs.documents` on a stage that holds nested stages, or beside `x-ofs.run`, is
+a validation error with its own code ([validation.md](validation.md)): the
+runtime reads the files where a leaf stage's checks pass, and a command stage
+runs no agent to write one.
+
+**How it is stored.** One `document.attached` event per attachment, with the
+name, title, kind, size, sha256, version and who attached it
+([events.md](events.md#documents)). The text is a blob of the factory's store and
+is never in the event. Attaching a name again adds a **version**; the earlier one
+stays in the log and can still be read. Nothing is ever deleted, and nothing
+caches the list: the events are the list (decision 262). `ofs show <task>`
+lists them and `ofs document <task> <name> [--version n]` writes one out.
+
+**What the stages get.** Every stage's first prompt in a session carries a section
+**"Documents attached to this task"**: for each document its name, title, version,
+who attached it and its text. The section says that this is *material of the
+task, like the request*, and stands beside the request, apart from the stage's own
+instructions (decision 264). For an HTML document the text is what a reader
+sees, not the markup: `script` and `style` elements are dropped whole, headings,
+list items, table cells and link targets stay readable, and the character
+references are decoded last, so a reference that spells a tag stays text
+(`src/documents/html-text.ts`, no dependency). Decoded: every numeric reference
+and every named one of HTML 4.01 — `&eacute;`, `&reg;`, `&trade;`, the arrows,
+the Greek letters — matched exactly, as HTML matches them; a name the table does
+not hold stays as the page wrote it (decision 269). The spaces a reader
+cannot tell from a space become one, and the marks a reader does not see at all
+(a soft hyphen, a zero-width joiner) go (decision 270). The **newest version** of a name is
+the one given. At most **60,000 characters** of documents go into one prompt:
+beyond that the later documents, and then the tail of the last one, are cut, and
+the section says exactly what was cut and that `ofs document` writes the rest.
+
+A document attached **after** a session's first prompt (a stage of the same
+worker attached one in between) is given in the next prompt of that session,
+**once**: the prompt carries the documents attached since the session's last
+completed turn, which is all of them for a session that has had none
+(decision 265). A re-ask after a failed check therefore carries no document
+again.
+
 ### Gates
 
 In declaration order, after the stage's work passed its checks:
@@ -571,10 +668,11 @@ runs, so they bound review loops even when a nested scope is entered again.
 
 ### Context of a stage turn
 
-The prompt holds the task request, the stage description, its `inputs`, the
-outputs of earlier stages and the gate answers, the stage prompt, its `outputs`,
-and the result protocol (with the output schema and the gates it may ask for).
-It never holds the worker's system prompt: the driver adds that.
+The prompt holds the task request, the documents attached to the task (see
+[Documents of a task](#documents-of-a-task)), the stage description, its `inputs`,
+the outputs of earlier stages and the gate answers, the stage prompt, its
+`outputs`, and the result protocol (with the output schema and the gates it may
+ask for). It never holds the worker's system prompt: the driver adds that.
 
 **Choice:** "earlier stages" are those of every scope run on the stack, outer
 first, latest visit each; a nested scope's stages see the plan made in the

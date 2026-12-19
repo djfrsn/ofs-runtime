@@ -3,7 +3,14 @@ import { FakeAgent, reply, type FakeReply } from "../../exec/fake-agent.js";
 import type { JsonObject, TurnRequest } from "../../model/types.js";
 import { agentMarker } from "../../runtime/human.js";
 import type { DriverFactory } from "../../runtime/runtime.js";
-import { DAY, FIXTURE_NOW, MARKUP_SCRIPT } from "./manifest.js";
+import {
+  DAY,
+  DESIGN_DOCUMENT,
+  FIXTURE_NOW,
+  MARKUP_SCRIPT,
+  MOCK_DOCUMENT,
+  MOCK_DOCUMENT_NAME,
+} from "./manifest.js";
 
 export type Behaviour = (turn: TurnRequest) => FakeReply | undefined;
 
@@ -201,10 +208,17 @@ function planReply(turn: TurnRequest): FakeReply {
       ...reply.done({ "x-proof": PLAN_PROOF }),
       usage: COST(0.0311, 2400, 380),
     };
+  // The storefront planner also writes the two documents its stage declares in `x-ofs.documents`.
   return {
     ...reply.done(
       { plan: "Change the template, then check the page." },
-      { text: "Plan: change the template, then check the page." },
+      {
+        text: "Plan: change the template, then check the page.",
+        files: {
+          "design.html": DESIGN_DOCUMENT,
+          [MOCK_DOCUMENT_NAME]: MOCK_DOCUMENT,
+        },
+      },
     ),
     usage: COST(0.0124, 1800, 140),
   };

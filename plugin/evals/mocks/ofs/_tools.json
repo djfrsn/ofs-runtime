@@ -44,6 +44,28 @@
             "description": "Start at this stage of the blueprint instead of its start. Only when the user asks for it.",
             "type": "string",
             "minLength": 1
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "File name of the document in the task, ending in .html, .htm, .md or .txt."
+                },
+                "content": {
+                  "type": "string",
+                  "description": "The whole text of the document."
+                }
+              },
+              "required": [
+                "name",
+                "content"
+              ]
+            },
+            "description": "Documents to attach to the task: a spec, a design or a mock-up as a self-contained HTML page, Markdown or plain text. Each one at most 2 MiB, 8 MiB together. The stages of the task are given their text."
           }
         },
         "required": [

@@ -499,6 +499,41 @@ now* instead: the turn was announced and nothing is working on it, which is what
 died leaves behind. This changes nothing in the task list: its *In status* cell still says when
 the status last changed.
 
+### Documents of a task
+
+Under the header stands a **Documents** block when the task has any
+([execution.md](execution.md#documents-of-a-task)): a spec, a design or a mock-up
+attached by the person who started the task or by an agent of one of its stages. It lists them —
+title, kind, size, who attached it, version and when — and shows the chosen one below, with a link
+that opens it in its own tab. The newest version of each name is what the page shows; an earlier
+one is read with `ofs document <task> <name> --version n`.
+
+A document is a page written by a person or by an agent, so it is **never part of the control
+room's own page**. It is served the way the evidence sheet is: from its own address under the task
+(`/api/task/<id>/document/<name>`, `?version=n`) as its own document, under its own policy —
+`sandbox` with no allowances, `default-src 'none'`, `style-src 'unsafe-inline'` and `img-src
+data:` so a self-contained page still looks right, `script-src 'none'`, `connect-src 'none'`,
+`form-action 'none'`, `frame-ancestors 'self'` — with `X-Content-Type-Options: nosniff` and
+`Cache-Control: no-store`, and never with a cookie or any header that would let it act as the
+page. **Markdown and plain text are served as text** (`text/plain`), never rendered as HTML by the
+server; the page reads them as text and shows them preformatted. An HTML document is shown in an
+`iframe` with an empty `sandbox` attribute (so no script, no same origin, no form and no
+navigation of the page that holds it). An unknown name or version is a 404; a name with path characters — a slash written as
+one or as `%2F` — or a malformed `%` is a 400 and reaches no file system (a `..` segment written as
+one is resolved away by the address before any route sees it, so it is a 404, decision 271);
+and a document of another task cannot be read through this task's address, because the name is
+looked up in this task's own events and the text is read from that event's blob.
+
+What this does not stop: a page can still send its own frame to another address, with a
+`<meta http-equiv="refresh">` or a link the reader follows. Neither the policy nor the `sandbox`
+attribute forbids a frame navigating itself, so a document written by an agent can make one
+request to an address of its choosing when someone opens it, and that address then fills the
+frame. It cannot read the control room's page, run a script or reach the page's own address
+with the reader's authority.
+
+The block is built on the shared kit alone and is deliberately plain: the views are going to be
+redesigned.
+
 Chips above the timeline show or hide each kind of event. Runtime bookkeeping (steps, runners,
 leases) is hidden at first. Each event has a link to itself and a **JSON** button that shows the
 stored event as it is.
@@ -580,6 +615,20 @@ The control room is a read-only window for the person at this computer. What it 
   it with an empty `sandbox` attribute, so it gets an opaque origin, runs no script, submits no
   form and reaches nothing of the page. The route answers only for a task with an approved proof
   plan; anything else is a 404.
+- **Keeps a task's documents apart in the same way.** A document is a page written by a person or
+  by an agent ([execution.md](execution.md#documents-of-a-task)), never built from log text by the
+  page. It is served from `/api/task/<id>/document/<name>` (`?version=n`) as its own document
+  under its own policy — `sandbox` with no allowances, `default-src 'none'; style-src
+  'unsafe-inline'; img-src data:; script-src 'none'; connect-src 'none'; object-src 'none';
+  base-uri 'none'; form-action 'none'; frame-ancestors 'self'` — and the page frames it with an
+  empty `sandbox` attribute. Markdown and plain text are served as `text/plain` and are never
+  rendered as HTML by the server. The name never reaches the file system: it is looked up in this
+  task's own `document.attached` events and the text is read from that event's blob, so a name
+  with path characters — a slash written as one or as `%2F` — or a malformed `%` is a 400, an
+  unknown name or version a 404, and a document of another task is not reachable through this
+  task's address. A `..` segment written as one is resolved away by the address itself before any
+  route sees it, so it names no document and is a 404 (decision 271); either way nothing of
+  the name reaches a file system.
 - **Serves only the page's own files** by name: `index.html` at `/`, and files whose path is
   lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension (the page's
   build names its files to fit, and fails if it did not). Anything else is a 404, and a path that
@@ -621,7 +670,10 @@ output schema, a denied permission, a retry, a cancel, a turn with no reported c
 scores of a validated and an unvalidated scorer, a proof plan with evidence and a
 reviewer assignment, an event of an unknown type, one with a newer `schemaVersion`, and a reply
 holding `<script>alert(1)</script>` and `<img src="http://example.invalid/x">`, as well as a
-refused command holding the same markup. It also holds one **benchmark run** of three
+refused command holding the same markup. Every task of the first factory also carries two
+**documents** its `plan` stage attached (`x-ofs.documents`): `design.html`, an ordinary design
+with headings, a list, a table and a link, and `mock.html`, a mock-up holding a script that would
+rename the page, set a global on it and call another origin — and that must never run. It also holds one **benchmark run** of three
 configurations over two tasks: one configuration passes both, one fails a task's check, and one is
 a model the provider refuses — so that run has a cell that did not run (with the provider's message,
 which holds the same markup) and a configuration whose cost nobody reported. The second factory,
@@ -675,7 +727,11 @@ overview says whether a runtime process is alive and the header badge names the 
 Finished column sorts the list and the address keeps the sort, that no status meaning is cut off,
 that Rework is stated in the same words in the list and in the Numbers view, that a task's stage
 summary names who ran each visit and links into the timeline, and that Duration, a cost gap and a
-check with no output all say what they mean. For the map: that every
+check with no output all say what they mean. For a task's **documents**: that the block lists them
+with their kind, size, version and who attached them, that the chosen one is shown in a frame with
+an empty `sandbox` attribute and no `allow-scripts`, and that the script inside the fixture's
+mock-up does not run — the page's title, a global on it and the request it would make all stay
+untouched. For the map: that every
 stage of a flat and of a nested blueprint is drawn in its own box, that loops come out as back
 edges, that a stage is reached and opened with the keyboard only and shows its definition, its
 permission rules and its recent visits, that the live counts match the tasks, that zoom and fit

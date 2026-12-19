@@ -95,15 +95,23 @@ export function stagePrompt(input: {
   stack: Frame[];
   outputSchema: JsonObject | undefined;
   requestable: Gate[];
+  /** The "Documents attached to this task" section, or "" (`src/documents/prompt.ts`). */
+  documents?: string;
 }): string {
   const { stage } = input;
   const title = stage.displayName
     ? `${stage.displayName} (\`${stage.name}\`)`
     : `\`${stage.name}\``;
+  const documents =
+    input.documents === undefined || input.documents === ""
+      ? []
+      : [input.documents, ""];
   return [
     `# Stage ${title}`,
     "",
     ...heading("Task request", input.request),
+    // Material of the task, next to the request and apart from the stage's own instructions.
+    ...documents,
     ...heading("About this stage", stage.description),
     ...heading("Inputs", stage.inputs),
     ...contextSection(input.stack),

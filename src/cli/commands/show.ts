@@ -53,6 +53,11 @@ export const showCommand: CliCommand = {
             );
           if (t.costUsd !== undefined)
             io.stdout(`  reported cost: ${t.costUsd} USD\n`);
+          if (t.documents.length > 0) io.stdout("  documents:\n");
+          for (const d of t.documents)
+            io.stdout(
+              `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${d.by.kind === "person" ? "a person" : `stage ${d.by.stage} visit ${d.by.visit}`}): ${d.title}\n`,
+            );
           for (const gate of t.openGates)
             io.stdout(formatGate(gate).replace(/^/gm, "  "));
           const stages = Object.entries(t.outputs);

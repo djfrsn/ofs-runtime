@@ -21,6 +21,13 @@ import {
   type TurnCut,
   type TurnLimits,
 } from "../model/types.js";
+import {
+  documentEvents,
+  documentsProblem,
+  type DocumentCandidate,
+} from "../documents/attach.js";
+import { sessionDocumentsSection, withDocuments } from "../documents/prompt.js";
+import { collectStageDocuments } from "../documents/stage.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
   commandEnv,
@@ -371,13 +378,21 @@ export class Executor {
 
   /**
    * Creates a queued task. `entryStage` starts it at any stage, also one inside a nested scope.
-   * `risk` declares a risk tier for review stages (docs/review.md).
+   * `risk` declares a risk tier for review stages (docs/review.md). `documents` are attached to
+   * it by the person who started it (docs/execution.md); a batch that breaks a rule throws.
    */
   createTask(
     request: string,
-    options: { entryStage?: string; risk?: RiskTier } = {},
+    options: {
+      entryStage?: string;
+      risk?: RiskTier;
+      documents?: readonly DocumentCandidate[];
+    } = {},
   ): TaskRecord {
     const root = this.graph.root;
+    const documents = options.documents ?? [];
+    const problem = documentsProblem(documents);
+    if (problem !== undefined) throw new Error(problem);
     let phase: Phase = { kind: "edges", attempt: 1 };
     if (options.entryStage !== undefined) {
       if (!this.graph.hasStage(options.entryStage)) {
@@ -413,6 +428,12 @@ export class Executor {
         taskId,
         [
           newEvent("task.created", created),
+          ...documentEvents({
+            store: this.store,
+            candidates: documents,
+            by: { kind: "person" },
+            events: [],
+          }),
           newEvent("scope.entered", { scope: root.name }),
         ],
         this.workerContext(runId, root.worker),
@@ -1162,20 +1183,29 @@ export class Executor {
     const requestable = stage.gates.filter(
       (g) => !phase.requested.includes(g.name),
     );
-    const prompt =
-      (phase.followUp && this.store.readText(phase.followUp)) ??
-      stagePrompt({
-        request: rs.task.request,
-        stage,
-        stack: pos.stack,
-        outputSchema: settings.outputSchema,
-        requestable,
-      }) +
+    const sessionKey = this.stageKey(rs.task.id, stage, phase.visit, settings);
+    // The task's documents are material of the task, like its request: carried by the first
+    // prompt of a session, and once more when one was attached while the session was open.
+    const documents = sessionDocumentsSection(
+      this.store,
+      rs.task.id,
+      sessionKey,
+    );
+    const prompt = phase.followUp
+      ? withDocuments(this.store.readText(phase.followUp), documents)
+      : stagePrompt({
+          request: rs.task.request,
+          stage,
+          stack: pos.stack,
+          outputSchema: settings.outputSchema,
+          requestable,
+          documents,
+        }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id));
     const asked = await this.turn(rs, {
       kind: "stage",
       worker,
-      sessionKey: this.stageKey(rs.task.id, stage, phase.visit, settings),
+      sessionKey,
       prompt,
       context: ctx,
       meta: {
@@ -1630,6 +1660,30 @@ export class Executor {
         events: all,
       });
     }
+    // Documents: the files the stage declared in `x-ofs.documents`, attached with its commit.
+    const documents = collectStageDocuments({
+      store: this.store,
+      taskId: rs.task.id,
+      stage,
+      visit,
+      cwd: rs.workspace.cwd,
+      context: ctx,
+    });
+    if (documents.failed !== undefined) {
+      const leaf = this.leaf(stage.name);
+      return this.reject(rs, pos, {
+        phase: { stage: stage.name, visit, attempt, requested },
+        stage: leaf,
+        settings: this.settings(leaf),
+        reason: documents.failed,
+        events: [
+          ...events,
+          ...committed,
+          ...evidence.events,
+          ...documents.events,
+        ],
+      });
+    }
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
     next.phase = this.normalizeGates(stage, {
@@ -1648,6 +1702,7 @@ export class Executor {
         newEvent("output.accepted", { visit, attempt, outputs }, ctx),
         ...committed,
         ...evidence.events,
+        ...documents.events,
         ...planRecorded(this.factory, stage, visit, outputs, ctx),
         newEvent(
           "stage.ended",

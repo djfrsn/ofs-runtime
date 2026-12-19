@@ -1,0 +1,61 @@
+schemaVersion: "0.2.0"
+name: document-factory
+description: >-
+  Shows a document that belongs to a task. The design stage writes one self-contained HTML page
+  and declares it in `x-ofs.documents`; when the stage completes, the runtime attaches it to the
+  task with that stage's commit. The implementer never reads the file: its prompt carries the
+  document's text, as a reader sees it, in the section "Documents attached to this task". The
+  control room shows the page on the task page, and `ofs document <task> design.html` writes it
+  out.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: design
+
+  stages:
+    design:
+      worker: designer
+      prompt: |
+        Write the design of the change as one self-contained HTML page, `design.html`, in the
+        root of the repository: what changes, why, and what it should look like. No script and
+        nothing loaded from the network; a reader opens the page on its own.
+      outputs: A one-line summary. The design itself is design.html.
+      x-ofs:
+        # The runtime reads these files when the stage completes, after its checks pass and with
+        # its commit. A file that is not there is logged and is no error.
+        documents:
+          - path: design.html
+          - path: docs/open-questions.md
+            name: questions.md
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: implement
+
+    implement:
+      worker: implementer
+      inputs: The design, as text, in "Documents attached to this task".
+      prompt: |
+        Make the change the design describes. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: end

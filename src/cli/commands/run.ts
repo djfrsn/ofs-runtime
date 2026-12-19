@@ -1,3 +1,4 @@
+import { readAttachments } from "../../documents/files.js";
 import { isTier } from "../../review/risk.js";
 import {
   runtimeProcessAlive,
@@ -8,7 +9,27 @@ import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter, json, reportOutcome, withRuntime } from "../shared.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--detach] [--json]` */
+/** What `ofs run` takes from the command line. */
+interface RunOptions {
+  factory?: string;
+  stage?: string;
+  risk?: string;
+  attach?: string[];
+  detach?: boolean;
+  json?: boolean;
+}
+
+/** The options of one `ofs run`, apart from its hooks and the documents it attaches. */
+function startOptions(request: string, opts: RunOptions): StartOptions {
+  const start: StartOptions = { request };
+  if (opts.factory !== undefined) start.factory = opts.factory;
+  if (opts.stage !== undefined) start.entryStage = opts.stage;
+  if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
+  if (opts.detach) start.detach = true;
+  return start;
+}
+
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -31,64 +52,60 @@ export const runCommand: CliCommand = {
         "declare a risk tier for review stages: low, medium or high (it can raise the computed tier, never lower it)",
       )
       .option(
+        "--attach <file>",
+        "attach a document to the task (.html, .htm, .md or .txt; repeatable)",
+        (file: string, all: string[] = []) => [...all, file],
+      )
+      .option(
         "--detach",
         "only queue the task; a runtime process (ofs start) runs it",
       )
       .option("--json", "print only the result, as JSON")
-      .action(
-        (
-          request: string,
-          opts: {
-            factory?: string;
-            stage?: string;
-            risk?: string;
-            detach?: boolean;
-            json?: boolean;
-          },
-        ) =>
-          withRuntime(context, async (runtime) => {
-            if (opts.risk !== undefined && !isTier(opts.risk)) {
-              io.stderr(
-                `error: --risk must be low, medium or high, not ${JSON.stringify(opts.risk)}\n`,
-              );
-              return EXIT.usage;
+      .action((request: string, opts: RunOptions) =>
+        withRuntime(context, async (runtime) => {
+          if (opts.risk !== undefined && !isTier(opts.risk)) {
+            io.stderr(
+              `error: --risk must be low, medium or high, not ${JSON.stringify(opts.risk)}\n`,
+            );
+            return EXIT.usage;
+          }
+          const attached = readAttachments(runtime.cwd, opts.attach ?? []);
+          if ("problem" in attached) {
+            io.stderr(`error: --attach ${attached.problem}\n`);
+            return EXIT.usage;
+          }
+          const printer = new EventPrinter(io);
+          const start = startOptions(request, opts);
+          if (attached.documents.length > 0)
+            start.documents = attached.documents;
+          if (!opts.json) {
+            start.onEvent = printer.push;
+            start.onWait = (message: string) => io.stdout(`${message}\n`);
+            start.onFollow = (message: string) => io.stdout(`${message}\n`);
+          }
+          const result = await startTask(runtime, start);
+          const { task, outcome } = result;
+          if (!outcome) {
+            if (opts.json) json(io, result);
+            else {
+              io.stdout(`queued task ${task.id} in ${task.factory.name}\n`);
+              if (!runtimeProcessAlive(runtime))
+                io.stdout(
+                  "no runtime process is running; start one with: ofs start (or run it here with: ofs resume " +
+                    task.id +
+                    ")\n",
+                );
             }
-            const printer = new EventPrinter(io);
-            const start: StartOptions = { request };
-            if (opts.factory !== undefined) start.factory = opts.factory;
-            if (opts.stage !== undefined) start.entryStage = opts.stage;
-            if (opts.risk !== undefined && isTier(opts.risk))
-              start.risk = opts.risk;
-            if (opts.detach) start.detach = true;
-            if (!opts.json) {
-              start.onEvent = printer.push;
-              start.onWait = (message: string) => io.stdout(`${message}\n`);
-              start.onFollow = (message: string) => io.stdout(`${message}\n`);
-            }
-            const result = await startTask(runtime, start);
-            const { task, outcome } = result;
-            if (!outcome) {
-              if (opts.json) json(io, result);
-              else {
-                io.stdout(`queued task ${task.id} in ${task.factory.name}\n`);
-                if (!runtimeProcessAlive(runtime))
-                  io.stdout(
-                    "no runtime process is running; start one with: ofs start (or run it here with: ofs resume " +
-                      task.id +
-                      ")\n",
-                  );
-              }
-              return EXIT.ok;
-            }
-            if (opts.json) {
-              json(io, result);
-              return outcome.status === "failed" ||
-                outcome.status === "cancelled"
-                ? EXIT.failed
-                : EXIT.ok;
-            }
-            return reportOutcome(io, outcome);
-          }),
+            return EXIT.ok;
+          }
+          if (opts.json) {
+            json(io, result);
+            return outcome.status === "failed" || outcome.status === "cancelled"
+              ? EXIT.failed
+              : EXIT.ok;
+          }
+          return reportOutcome(io, outcome);
+        }),
       );
   },
 };

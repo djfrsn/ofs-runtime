@@ -16,6 +16,7 @@ import { ViewTitle } from "../../kit/text.tsx";
 import type { Route } from "../../shell/routes.ts";
 import { useDocumentTitle } from "../../shell/title.tsx";
 import { GateCard } from "../shared/gate-card.tsx";
+import { Documents } from "./documents.tsx";
 import type { BodyContext } from "./event-parts.tsx";
 import { sheetState } from "./evidence.tsx";
 import { RunningTurn } from "./running-turn.tsx";
@@ -105,6 +106,7 @@ function TaskLoaded(props: {
           ))}
         </div>
       ) : null}
+      <Documents taskId={task.id} documents={task.documents} />
       <StageSummary taskId={task.id} visits={task.stageVisits} />
       <Timeline events={log.events} context={context} target={props.target} />
       <LogStatus log={log} target={props.target} />
