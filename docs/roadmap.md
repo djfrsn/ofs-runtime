@@ -472,18 +472,22 @@ items are pulled into the patch; the rest stays in 0.3.
   in the task and the runtime gives them back to the implementer; a factory can declare that its
   review is also posted on the pull request as a GitHub review; the ability is wanted mainly for
   a later factory that only reviews pull requests.
-  - Three modes a factory could choose from, as a setting in `x-ofs` on the review stage:
-    the review stays in the task (the default, and all that exists today); only the last review
-    is posted, as a record on the pull request; every round is posted ("request changes" with one
-    comment per finding on its file and line, or an approval).
+  - Two modes, as a setting in `x-ofs` on the review stage: the review stays in the task (the
+    default, and all that exists today), or each review is posted ("request changes" with one
+    comment per finding on its file and line, or an approval). A third mode, posting only the
+    last review as a record, was considered and dropped.
+  - Proposed in its place, not confirmed by the owner: in both modes the description of the pull
+    request that delivery writes carries the outcome of the review (the verdict, the number of
+    rounds, what was found and what was fixed). That is the record for whoever merges, and it
+    needs no second identity. It would belong to delivery (0.2.4) rather than to this patch.
   - What exists: the reviewer's output already holds a verdict and findings with `file`, `line`
     (in the new version of the file), `severity` and `description` (`src/review/prompt.ts`). That
     is the shape of GitHub's "create a review" call (`event`, and `comments` with `path`, `line`,
     `side: RIGHT`, `body`). `gh pr review` posts one body only, so the comments go through
     `gh api`.
-  - Order: nothing changes for the default or for "only the last review", which is posted after
-    delivery. Only a factory that posts every round needs the pull request before the review:
-    it delivers a draft pull request after `implement`, then reviews, then posts.
+  - Order: nothing changes for the default. A factory that posts its reviews needs the pull
+    request before the review: it delivers a draft pull request after `implement`, then reviews,
+    then posts.
   - The posting is a step the runtime runs, not a script each factory copies: a finding on a
     line that is not in the diff makes GitHub refuse the whole review, so the runtime has to
     place such a finding in the review's body, and that belongs in tested code.
@@ -502,7 +506,7 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Eval.** The loop end to end with the fake agent and a fake `gh`: changes requested, fixed,
   pushed, approved; no stage after the plan gate re-decides the validation level. For the
   factory's own review, if the owner keeps it in this patch: a factory that declares nothing
-  posts nothing; the call the runtime makes in each posting mode; a finding outside the diff
+  posts nothing; the call the runtime makes for a verdict with findings; a finding outside the diff
   moved to the body; the comment review on one's own pull request. One real run on a scratch
   repository with a review that requests changes.
 - **Size.** Small to medium without the posting step, medium with it.
