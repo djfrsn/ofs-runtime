@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Json, JsonObject } from "../../src/model/types.js";
 import type { RegisteredFactory } from "../../src/registry/config.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer } from "../../src/ui/server/server.js";
@@ -34,6 +35,7 @@ import {
   type Fixture,
   type Running,
   idOf,
+  objectOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -88,11 +90,12 @@ async function withFile<T>(
 /** Runs `body` with the factory's `factory.yaml` changed by `change`. */
 function withFactoryYaml<T>(
   name: string,
-  change: (data: Record<string, unknown>) => void,
+  change: (data: JsonObject) => void,
   body: () => Promise<T>,
 ): Promise<T> {
   const file = join(entryOf(name).path, "factory.yaml");
-  const data = parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  const parsed: Json = parse(readFileSync(file, "utf8"));
+  const data = objectOf(parsed, file);
   change(data);
   return withFile(file, stringify(data), body);
 }
@@ -414,12 +417,9 @@ describe("readiness refuses what a run refuses", () => {
       "release-train",
       (data) => {
         // The schema allows `outputSchema: true`; the executor's reader wants a mapping.
-        const stages = (
-          data["blueprint"] as {
-            stages: Record<string, Record<string, unknown>>;
-          }
-        ).stages;
-        (stages["triage"] as Record<string, unknown>)["x-ofs"] = {
+        const blueprint = objectOf(data["blueprint"], "blueprint");
+        const stages = objectOf(blueprint["stages"], "blueprint.stages");
+        objectOf(stages["triage"], "the triage stage")["x-ofs"] = {
           maxVisits: 3,
           outputSchema: true,
         };
@@ -496,9 +496,10 @@ describe("the permission policy of a machine that overrides it", () => {
     try {
       cpSync(join(fixture.dir, "fx"), join(dir, "fx"), { recursive: true });
       const home = join(dir, "fx", "home");
-      const config = parse(
+      const parsed: Json = parse(
         readFileSync(join(home, "config.yaml"), "utf8"),
-      ) as Record<string, unknown>;
+      );
+      const config = objectOf(parsed, "config.yaml");
       // `replace` drops the runtime's rules; the one rule left is the machine's.
       config["permissions"] = {
         default: "allow",

@@ -11,6 +11,7 @@ import { rootRunId } from "../../src/exec/ids.js";
 import { Store } from "../../src/exec/store.js";
 import { COST_NOT_REPORTED } from "../../src/numbers/index.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
+import type { Json } from "../../src/model/types.js";
 import type { MeasureResponse } from "../../src/ui/web/api-types.js";
 import {
   http,
@@ -21,6 +22,7 @@ import {
   type Running,
   idOf,
   itemAt,
+  objectOf,
 } from "./helpers.js";
 
 let fixture: Fixture;
@@ -134,10 +136,8 @@ describe("GET /api/measure: the scorers", () => {
       "docs-quality",
       "agreement.json",
     );
-    const real = JSON.parse(readFileSync(file, "utf8")) as Record<
-      string,
-      unknown
-    >;
+    const parsed: Json = JSON.parse(readFileSync(file, "utf8"));
+    const real = objectOf(parsed, file);
     try {
       // The same rubric, but no pair behind it — and a file that claims to be validated anyway.
       writeFileSync(

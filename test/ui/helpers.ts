@@ -14,6 +14,8 @@ import {
 } from "../../src/ui/fixture/make-fixture-home.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
+import type { Json, JsonObject } from "../../src/model/types.js";
+import { isJsonObject } from "../../src/ui/server/json.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /** The page's static files straight from the source tree, so `npm test` needs no build. */
@@ -133,6 +135,13 @@ export function itemAt<T>(list: readonly T[], index: number): T {
   if (item === undefined)
     throw new Error(`no item at ${index} of ${list.length}`);
   return item;
+}
+
+/** `value` when it is a JSON object; a test whose file holds something else fails here. */
+export function objectOf(value: Json | undefined, what: string): JsonObject {
+  if (value === undefined || !isJsonObject(value))
+    throw new Error(`${what} is not an object`);
+  return value;
 }
 
 export async function json<T>(port: number, path: string): Promise<T> {

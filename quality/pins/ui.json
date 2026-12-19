@@ -45,14 +45,11 @@
     "test/ui/denials.test.ts": {
       "type assertion": 1
     },
-    "test/ui/factory.test.ts": {
-      "type assertion": 4
-    },
     "test/ui/helpers.ts": {
       "type assertion": 1
     },
     "test/ui/measure.test.ts": {
-      "type assertion": 2
+      "type assertion": 1
     },
     "test/ui/readonly.test.ts": {
       "type assertion": 2
@@ -205,8 +202,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/ui/factory.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 5,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 1
     },
@@ -220,8 +215,7 @@
       "eslint(max-lines-per-function)": 1
     },
     "test/ui/measure.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(max-lines-per-function)": 1
     },
     "test/ui/numbers.test.ts": {
