@@ -1,8 +1,14 @@
 /**
  * One open gate: what it asks, of which task, since when, the permitted answers and the exact
- * `ofs answer` command for each, and the note that only a person answers. Used by the overview
- * and, later, the inbox. Every text here comes from the event log and is written as text.
+ * `ofs answer` command for each, and the note that only a person answers. Used by the overview,
+ * the inbox and the task page. Every text here comes from the event log and is written as text.
+ *
+ * Options a view may take: `children` under the card's own content (what the inbox shows beside
+ * a gate), `showStage` to name the gate's stage in the meta line, and `level` to make the
+ * question a heading of that level (a paragraph otherwise). Each copy button says which gate of
+ * which task its command answers, since several cards share a page.
  */
+import type { ReactNode } from "react";
 import type { GateView } from "../../../../src/ui/web/api-types.ts";
 import { age } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
@@ -24,7 +30,11 @@ function splitQuestion(question: string): QuestionParts {
   return { first: text.slice(0, cut).trim(), rest: text.slice(cut + 1).trim() };
 }
 
-function GateMeta(props: { readonly gate: GateView; readonly now: string }) {
+function GateMeta(props: {
+  readonly gate: GateView;
+  readonly now: string;
+  readonly showStage: boolean;
+}) {
   const { gate } = props;
   return (
     <div
@@ -41,6 +51,16 @@ function GateMeta(props: { readonly gate: GateView; readonly now: string }) {
         gate
       </span>
       <span className="font-mono">{gate.gate}</span>
+      {props.showStage ? (
+        <>
+          <span aria-hidden="true" className="text-faint">
+            ·
+          </span>
+          <span data-slot="gate-stage">
+            stage <span className="font-mono">{gate.stage}</span>
+          </span>
+        </>
+      ) : null}
       <span aria-hidden="true" className="text-faint">
         ·
       </span>
@@ -90,9 +110,40 @@ function Answers(props: { readonly gate: GateView }) {
   );
 }
 
+const QUESTION_TAG = { 2: "h2", 3: "h3", 4: "h4" } satisfies {
+  readonly [L in 2 | 3 | 4]: "h2" | "h3" | "h4";
+};
+
+/** The question's first line: the card's name, as a heading when the view gives a level. */
+function Question(props: {
+  readonly id: string;
+  readonly text: string;
+  readonly level: 2 | 3 | 4 | undefined;
+}) {
+  const Tag = props.level === undefined ? "p" : QUESTION_TAG[props.level];
+  return (
+    <Tag
+      id={props.id}
+      data-slot="gate-question"
+      data-verbatim="true"
+      className="verbatim m-0 mt-sm mb-xs font-sans text-md font-semibold whitespace-pre-wrap break-words"
+    >
+      {props.text === "" ? "(the gate asks no question)" : props.text}
+    </Tag>
+  );
+}
+
+/** What a copy button says it copies: the command, and which gate of which task it answers. */
+function answerLabel(gate: GateView, command: string): string {
+  return `${command} (answers gate ${gate.gate} of task ${gate.taskId})`;
+}
+
 export function GateCard(props: {
   readonly gate: GateView;
   readonly now: string;
+  readonly showStage?: boolean;
+  readonly level?: 2 | 3 | 4;
+  readonly children?: ReactNode;
 }) {
   const { gate } = props;
   const { first, rest } = splitQuestion(gate.question);
@@ -100,14 +151,12 @@ export function GateCard(props: {
   const titleId = `gq-${gate.id}`;
   return (
     <Card labelledBy={titleId} tone="attention">
-      <GateMeta gate={gate} now={props.now} />
-      <p
-        id={titleId}
-        data-slot="gate-question"
-        className="m-0 mt-sm mb-xs text-md font-semibold whitespace-pre-wrap break-words"
-      >
-        {first === "" ? "(the gate asks no question)" : first}
-      </p>
+      <GateMeta
+        gate={gate}
+        now={props.now}
+        showStage={props.showStage === true}
+      />
+      <Question id={titleId} text={first} level={props.level} />
       {rest === "" ? null : <TextBlock>{rest}</TextBlock>}
       <Answers gate={gate} />
       {presented === "" ? null : (
@@ -119,13 +168,18 @@ export function GateCard(props: {
       )}
       <div data-slot="gate-commands" className="mt-xs max-w-180">
         {gate.answerCommands.map((command) => (
-          <CommandBox key={command} command={command} />
+          <CommandBox
+            key={command}
+            command={command}
+            label={answerLabel(gate, command)}
+          />
         ))}
       </div>
       <Note icon="person">
         Only a person answers a gate, in their own terminal. This page cannot
         answer.
       </Note>
+      {props.children}
     </Card>
   );
 }

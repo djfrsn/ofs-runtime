@@ -3,6 +3,7 @@
 @import "./styles/tokens/semantic.css";
 @import "./styles/tokens/components.css";
 @import "./styles/base.css";
+@import "./styles/charts.css";
 @import "./styles/themes/terminal.css";
 @import "./styles/themes/soft.css";
 
@@ -46,6 +47,7 @@
   --color-card-line: var(--ofs-card-border-color);
   --color-button: var(--ofs-button-bg);
   --color-command: var(--ofs-command-bg);
+  --color-field: var(--ofs-field-bg);
   --color-segment: var(--ofs-segment-selected-bg);
   --color-segment-track: var(--ofs-segment-track-bg);
   --color-table-head: var(--ofs-table-head-bg);
@@ -102,6 +104,7 @@
   --radius-status: var(--ofs-status-radius);
   --radius-button: var(--ofs-button-radius);
   --radius-command: var(--ofs-command-radius);
+  --radius-field: var(--ofs-field-radius);
   --radius-segment: var(--ofs-segment-radius);
   --radius-table: var(--ofs-table-radius);
   --radius-stat: var(--ofs-stat-radius);
@@ -170,6 +173,21 @@
     outline: var(--ofs-focus-width) solid var(--ofs-focus);
     outline-offset: var(--ofs-focus-offset);
   }
+}
+
+/*
+ * Text from the data that is never transformed: an id, a command, a path, a name. A theme that
+ * sets headings or badges in capitals does not reach it, because `verbatim` sets the case back
+ * (the kit's titles wrap such text in `Verbatim`, which carries `data-verbatim`).
+ */
+@utility verbatim {
+  text-transform: none !important;
+  font-variant-caps: normal !important;
+}
+
+/* A heading the base styles do not reach (an `h4`) takes the theme's heading case this way. */
+@utility heading-case {
+  text-transform: var(--ofs-heading-transform);
 }
 
 @utility badge-case {

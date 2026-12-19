@@ -1,6 +1,7 @@
 /**
  * A shell command a person runs in their own terminal, in monospace, with a copy button. The
- * button is a real button: Tab reaches it, Enter or Space copies. Without clipboard permission it
+ * button is a real button: Tab reaches it, Enter or Space copies. A long command wraps at its
+ * spaces; a word is broken only when it alone is wider than the box (a long path). Without clipboard permission it
  * selects the text instead, so the person can copy it themselves.
  */
 import { useEffect, useRef, useState } from "react";
@@ -62,7 +63,7 @@ export function CommandBox(props: {
       <code
         ref={textRef}
         data-slot="command-text"
-        className="min-w-0 flex-1 select-all break-all font-mono text-sm"
+        className="min-w-0 flex-1 select-all wrap-anywhere font-mono text-sm"
       >
         {props.command}
       </code>

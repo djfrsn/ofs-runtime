@@ -48,6 +48,15 @@
     --ofs-command-bg: var(--ofs-surface-alt);
     --ofs-command-prompt: "$";
 
+    /* Text block: text kept as written; how tall it may grow before it scrolls */
+    --ofs-text-block-height-short: calc(var(--ofs-space-unit) * 55);
+    --ofs-text-block-height: calc(var(--ofs-space-unit) * 80);
+    --ofs-text-block-height-tall: calc(var(--ofs-space-unit) * 120);
+
+    /* Form field: a labelled select or search */
+    --ofs-field-bg: var(--ofs-button-bg);
+    --ofs-field-radius: var(--ofs-button-radius);
+
     /* Segmented control (tabs) */
     --ofs-segment-radius: var(--ofs-radius-sm);
     --ofs-segment-selected-bg: var(--ofs-surface);
@@ -61,6 +70,60 @@
     /* Stat tile: one number and what it counts */
     --ofs-stat-value-size: var(--ofs-text-lg);
     --ofs-stat-radius: var(--ofs-radius-sm);
+    /* In a grid whose columns follow the space: the least width of one tile */
+    --ofs-stat-min-width: 14rem;
+
+    /* Diff: added lines in the accent's tint, removed lines on a band of the ink mixed into the
+       block's ground (so it shows in every theme, light and dark), context lines in plain ink. */
+    --ofs-diff-add-bg: var(--ofs-accent-tint);
+    --ofs-diff-add-ink: var(--ofs-accent-ink);
+    --ofs-diff-remove-bg: color-mix(
+      in srgb,
+      var(--ofs-ink) 13%,
+      var(--ofs-command-bg)
+    );
+    --ofs-diff-remove-ink: var(--ofs-muted);
+    --ofs-diff-context-ink: var(--ofs-ink);
+    --ofs-diff-meta-ink: var(--ofs-faint);
+
+    /* Chart: bars, stacks and points. Series 0 solid, 1 hatched, 2 a dashed outline. */
+    --ofs-chart-text-size: var(--ofs-text-xs);
+    --ofs-chart-label: var(--ofs-ink-2);
+    --ofs-chart-value: var(--ofs-ink);
+    --ofs-chart-tick: var(--ofs-muted);
+    --ofs-chart-grid: var(--ofs-line);
+    --ofs-chart-axis: var(--ofs-line-strong);
+    --ofs-chart-series-0: var(--ofs-ink-2);
+    --ofs-chart-series-1: var(--ofs-accent);
+    --ofs-chart-series-1-ground: var(--ofs-accent-tint);
+    --ofs-chart-series-2: var(--ofs-muted);
+    --ofs-chart-series-2-ground: var(--ofs-surface);
+    --ofs-chart-point: var(--ofs-ink);
+    --ofs-chart-point-ring: var(--ofs-surface);
+    /* Stroke widths in the drawing's own units (one unit is one CSS pixel at full width). */
+    --ofs-chart-line-width: 1;
+    --ofs-chart-outline-width: 1.5;
+    --ofs-chart-hatch-width: 2.5;
+
+    /*
+     * Diagram: the factory map. Text sizes and corners follow the type scale and the radii; line
+     * widths are in the drawing's own units (one unit is one CSS pixel at 100%), defaults stated.
+     */
+    --ofs-diagram-name-size: calc(var(--ofs-text-xs) * 0.98);
+    --ofs-diagram-line-size: calc(var(--ofs-text-xs) * 0.84);
+    --ofs-diagram-term-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-count-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-box-radius: var(--ofs-radius-lg);
+    --ofs-diagram-label-radius: var(--ofs-radius-sm);
+    --ofs-diagram-edge-width: 1.4;
+    --ofs-diagram-box-width: var(--ofs-border-width);
+    --ofs-diagram-busy-width: 1.8;
+    --ofs-diagram-selected-width: 2.2;
+    --ofs-diagram-focus-width: 2.6;
+    /* The column beside the diagram, and how tall the diagram may grow before it scrolls. */
+    --ofs-diagram-side-width: calc(var(--ofs-space-unit) * 95);
+    --ofs-diagram-height: 72vh;
+    --ofs-diagram-height-narrow: 60vh;
 
     /* Empty state, error box, callout */
     --ofs-empty-border-style: dashed;

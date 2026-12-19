@@ -74,8 +74,22 @@ All tokens are CSS custom properties named `--ofs-*`, set on `:root` in `src/sty
    `--ofs-card-shadow`, `--ofs-card-padding`, `--ofs-badge-radius` (the badge's shape),
    `--ofs-badge-transform`, `--ofs-status-*` (a status badge is unframed by default; a theme may
    frame it), `--ofs-button-*`, `--ofs-command-*` (including `--ofs-command-prompt`, the `$`),
-   `--ofs-segment-*`, `--ofs-table-*`, `--ofs-stat-*`, `--ofs-empty-border-style`,
-   `--ofs-header-*`, `--ofs-nav-*`, `--ofs-panel-*`, `--ofs-alert-radius`.
+   `--ofs-text-block-height-short`, `--ofs-text-block-height`, `--ofs-text-block-height-tall`
+   (how tall a text block grows before it scrolls), `--ofs-field-bg`, `--ofs-field-radius` (a
+   select or search field), `--ofs-segment-*`, `--ofs-table-*`, `--ofs-stat-*` (with
+   `--ofs-stat-min-width`, a tile's least width when the columns follow the space),
+   `--ofs-empty-border-style`, `--ofs-header-*`, `--ofs-nav-*`, `--ofs-panel-*`,
+   `--ofs-alert-radius`, and three families for what is drawn rather than framed:
+   - `--ofs-diff-*`: `add-bg`, `add-ink`, `remove-bg` (a band of the ink mixed into the block's
+     ground, so it shows in every theme), `remove-ink`, `context-ink`, `meta-ink`.
+   - `--ofs-chart-*`: `text-size`, `label`, `value`, `tick`, `grid`, `axis`, `series-0`,
+     `series-1` and `series-1-ground` (the hatch), `series-2` and `series-2-ground` (the dashed
+     outline), `point`, `point-ring`, and the stroke widths `line-width`, `outline-width`,
+     `hatch-width` (numbers in the drawing's units).
+   - `--ofs-diagram-*` (the factory map): `name-size`, `line-size`, `term-size`, `count-size`,
+     `box-radius`, `label-radius`, the line widths `edge-width`, `box-width`, `busy-width`,
+     `selected-width`, `focus-width`, and `side-width`, `height`, `height-narrow` (the column
+     beside the map and how tall the map grows before it scrolls).
 
 Colours hold their light and dark value in one `light-dark()`, and `:root` has
 `color-scheme: light dark`, so light and dark follow the system. A theme sets each colour once;
@@ -87,7 +101,18 @@ only say `bg-surface`, `text-ink`, `text-sm`, `p-md`, `rounded-card`, `shadow-el
 and each of those reads a variable. Border widths come from `frame`, `frame-card`, `frame-badge`,
 `frame-button`, `frame-status`, `frame-empty`, `frame-t`, `frame-b` and `rule-l` (Tailwind's
 `border` is a fixed 1px). Numeric spacing (`p-2`) is a multiple of the theme's unit; the named
-steps are preferred.
+steps are preferred. Two utilities carry a rule of the kit: `heading-case` gives a heading the base
+styles do not reach (an `h4`) the theme's heading case, and `verbatim` keeps text from the data in
+its own case whatever a theme transforms (below). The charts' fills and strokes are set on their
+slots in `src/styles/charts.css`, from the chart tokens.
+
+**Data is never transformed.** An id, a command, a path and a name from the data are shown as
+they are: a theme that sets headings or badges in capitals must not turn `t-2s5u97` into
+`T-2S5U97`. Such text is marked `data-verbatim` with the class `verbatim`, whose case rule is
+`!important` in the utilities layer and so outranks a theme's own rules (layered or not). The
+kit marks it for you: `<Verbatim>` around the data inside a title of words, `verbatim` on a
+`ViewTitle`, `SectionTitle` or `CardTitle` that is all data, a `mono` badge, the gate card's
+question.
 
 Cascade layers, in order: `theme` (the tokens), `base`, `components`, `utilities` (Tailwind),
 `themes` (the built-in themes). A theme's rule on a `data-slot` therefore wins over a utility. A
@@ -134,24 +159,120 @@ part of the kit's contract and change only by agreement.
 
 - Shell: `header`, `brand`, `nav`, `nav-link` (`data-active`), `nav-count`, `theme-switcher`,
   `theme-select`, `readonly-note`, `feed-badge` (`data-live`), `feed-dot`.
-- Text: `view-title`, `section-title`, `text-block`, `disclosure`, `disclosure-summary`, `note`,
-  `visually-hidden`, `icon` (with `data-icon`).
+- Text: `view-title`, `section-title` (levels 2 and 3), `subsection-title` (level 4; the
+  terminal theme's `##` does not reach it), `text-block` (`data-mono`), `disclosure` (or a slot
+  the view names), `disclosure-summary`, `note`, `visually-hidden`, `icon` (with `data-icon`).
+  Any part marked `data-verbatim` is data and keeps its case.
 - Card and panel: `card` (`data-tone="plain|attention"`), `card-header`, `card-title`,
   `card-footer`, `panel` (`data-tone`).
-- Badges: `badge` (`data-tone="neutral|accent|outline"`), `count-badge`, `status-badge`
-  (`data-status`, `data-stale`), `status-icon`, `status-label`, `status-meaning`.
+- Badges: `badge` (`data-tone="neutral|accent|outline"`, or a slot the view names),
+  `count-badge`, `status-badge` (`data-status`, `data-stale`, `data-wrap`), `status-icon`,
+  `status-label`, `status-meaning`.
+- States: `state-mark` (or a slot the view names), `state-mark-word`.
 - Controls: `button` (`data-variant`), `segmented`, `segment` (`data-selected`), `command`,
-  `command-text`, `command-copy` (`data-state="idle|copied|selected"`).
+  `command-text`, `command-copy` (`data-state="idle|copied|selected"`), `field`, `field-label`,
+  `select`, `search`.
 - Lists and tables: `kv`, `kv-item`, `kv-term`, `kv-value`, `table-frame`, `table`,
-  `table-caption`, `table-head`, `table-header`, `table-row`, `table-cell`, `stat-grid`, `stat`
-  (`data-zero`), `stat-value`, `stat-label`.
+  `table-caption`, `table-head`, `table-header`, `table-row`, `table-cell`, `stat-grid`
+  (`data-columns="3|fit"`), `stat` (`data-zero`, `data-missing`), `stat-value`, `stat-label`,
+  `stat-note`, `stat-sample`, `stat-why`, `stat-definition` (a tile given a slot of its own names
+  its parts after it: `number`, `number-value`, …).
+- Diff: `diff-legend`, `diff`, `diff-line` (`data-kind="add|remove|file|hunk|context"`).
+- Charts: `chart-figure`, `chart`, `chart-axes`, `chart-grid`, `chart-axis`, `chart-tick`,
+  `chart-row` (`data-row`), `chart-label`, `chart-bar` (`data-series="0|1|2"`), `chart-value`,
+  `chart-points`, `chart-point` (`data-point`, `data-series`), `chart-mark`, `chart-point-label`,
+  `chart-legend`, `chart-swatch`, `chart-missing`, `chart-hatch-ground`, `chart-hatch-line`.
 - Messages: `empty`, `empty-title`, `empty-text`, `error`, `error-title`, `error-message`,
   `callout` (`data-tone`).
 - Overview: `view-head`, `runtime-state` (`data-alive`), `run-slots`, `needs-mark`, `count-what`,
   `gate-list`, `gate-meta`, `gate-label`, `gate-question`, `gate-answers`, `gate-commands`,
   `failed-list`, `failed-task`, `retry`, `factory-grid`, `factory-repositories`, `factory-fresh`,
-  `cost`, `cost-value` (`data-missing`), `cost-note`, `problems`.
+  `cost`, `cost-value` (`data-missing`), `cost-note`, `problems`. The gate card adds
+  `gate-stage` when it names its stage.
 - Kit page: `specimen`.
+
+## The kit (`src/kit/`)
+
+Every component is shown in each of its states on the kit page (`#/kit`), with a group of the
+cases a theme has got wrong before. Every text is given as children or as a string prop and
+written as text. Each component that takes `data-*` passes them to its outer element, after which
+the kit writes its own `data-slot` and `data-tone`, so a view cannot replace those.
+
+| File | Components | What a view may give |
+| --- | --- | --- |
+| `alert.tsx` | `ErrorBox`, `Callout` | a title; a tone |
+| `badge.tsx` | `Badge`, `CountBadge`, `StatusBadge` | a tone, an icon by name or as a node, `mono` (verbatim), a slot; a status's meaning beside it, `stale`, `wrap` |
+| `button.tsx` | `Button` | a variant, an icon by name or as a node (`iconNode`), a label, `pressed`, `data-*` |
+| `card.tsx` | `Card`, `CardHeader`, `CardTitle`, `CardFooter`, `Panel` | a tone, `id`, `tabIndex`, `aria-*`, `data-*`; a verbatim title |
+| `charts.tsx`, `chart-parts.tsx`, `chart-layout.ts` | `BarChart`, `StackChart`, `PointChart`; the pure layout (`barLayout`, `stackLayout`, `pointLayout`, `niceCeiling`, `tickIntervals`, `shortLabel`) | a title and where the table is (`tableNote`), series by name, the point axes' tick words and a known range, `data-*` |
+| `command.tsx` | `CommandBox` | what its copy button says it copies (`label`) |
+| `diff.tsx` | `DiffText`, `diffLines` | the diff and the block's name |
+| `empty-state.tsx` | `EmptyState` | commands, the heading level, children under the text |
+| `fields.tsx` | `SelectField`, `SearchField` | options, how the field takes the row's space (`basis`), the select's slot, the search's accessible name, placeholder and ref, `data-*` |
+| `icons.tsx` (`icon-drawings.tsx`, `icon-states.tsx`, `icon-stroke.ts`) | `Icon`, `StatusIcon`, `IconFrame`, `Mark`, `STROKE`, `ICON_NAMES` | a name (a drawing or a state's shape), a size, what it stands for in `data-icon` (`meaning`); a view's own symbol inside `IconFrame` |
+| `key-value.tsx` | `KeyValueList` | a hint per term |
+| `segmented.tsx` | `SegmentedControl` | segments with an icon by name or as a node |
+| `stat-tile.tsx` | `StatGrid`, `StatTile` | three joined columns or columns that follow the space, a slot; a tile's note, sample, reason when missing, definition, link on the tile or the value with its own label, label first, a slot that names its parts, `data-*` |
+| `state-mark.tsx` | `StateMark` | a state's symbol and word, unframed, as a status or as a badge, an emphasis, slots |
+| `table.tsx` | `Table` | header nodes and sort order, row headers, a hidden caption, column and cell classes, titles and attributes, row attributes, a table class, slot and `data-*`, a footer in the frame |
+| `text.tsx` | `VisuallyHidden`, `Verbatim`, `ViewTitle`, `SectionTitle`, `TextBlock`, `Disclosure`, `Note` | a verbatim title; a section level 2 to 4, the eyebrow look, a slot; a text block monospace, its height, its name (then it takes the focus); a disclosure open at first, told when toggled, a slot |
+| `attributes.ts`, `cx.ts` | the `data-*`/`aria-*` types; class joining | |
+
+## How a view uses the kit
+
+The views were built in parallel, before the kit had what they needed, so each made its own
+copy. This table names, for each copy, the kit part that replaces it, with the props that keep the
+view's slot names and hooks. Moving a view onto the kit changes no word on the page.
+
+| Local copy | Kit part that replaces it |
+| --- | --- |
+| `tasks/task-table.tsx`: its own table (a sort button in a header, a status that must wrap, rows that page in) | `Table` with a column's `headerNode` and `sort`, `captionHidden`, `className="min-w-265 table-fixed"`, `rowAttributes` (`data-status`), `cellClassName` (the gate rule), `cellTitle`, `cellAttributes` (`data-column`), `footer` (sentinel, count, legend); `StatusBadge wrap` instead of the `whitespace-normal` override. The view keeps slicing the rows. |
+| `measure/cell-grid.tsx`: its own grid (row headers, node headers, hidden caption) | `Table` with `slot="bench-grid"`, `data-bench="cells"`, `captionHidden`, a `rowHeader` column, `headerNode`s, `cellSlot="bench-cell"` |
+| `numbers/named-numbers.tsx`: names as plain cells | `Table` with `rowHeader` on the name column |
+| `inbox/open-gate.tsx` `LogBlock` (the brief placed it in `tasks/`) | `TextBlock mono label=… height="short"` |
+| `factory/parts.tsx` `ScrollText` | `SectionTitle level={3} eyebrow slot="map-stage-sub"` and `TextBlock label=… height="short"` (was `--factory-text-height`) |
+| `task/` text blocks (`bodies.tsx`, `bodies-work.tsx`, `bodies-person.tsx`, `lazy-text.tsx`) | `TextBlock mono` (`height="tall"` in `lazy-text.tsx`) |
+| `measure/sub-title.tsx` `SubTitle` (the brief placed it in `improve/`) | `SectionTitle level={4} slot="sub-title"` |
+| `factory/parts.tsx` `StagePart` | `SectionTitle level={3} eyebrow slot="map-stage-sub"` inside the view's `map-stage-part` |
+| `numbers/group-block.tsx` `h4` `numbers-subtitle` | `SectionTitle level={4} slot="numbers-subtitle"` |
+| `inbox/open-gate.tsx` `Sub` (`gate-detail-title`) | `SectionTitle level={4} slot="gate-detail-title"` |
+| `numbers/number-tile.tsx` `NumberTile`, `NumberGrid` | `StatTile slot="number" data-number=… labelFirst link="value" linkLabel=… note sample missing why definition`; `StatGrid columns="fit" slot="number-grid"` |
+| `task/task-icons.tsx` `TimelineIcon` (18 names) | `Icon` with the same names, `size={13}` |
+| `factory/zoom.tsx` `ZoomIcon` | `Icon` named `zoom-in`, `zoom-out` or `fit` (or `Button icon=…`) |
+| `tasks/parts.tsx` `KickbackIcon` | `Icon name="kickback" size={12}` |
+| `measure/marks.tsx` `Glyph` | `IconFrame` |
+| `measure/marks.tsx` `OutcomeMark` | `StateMark slot="outcome" wordSlot="outcome-word" data-outcome=… meaning="outcome-…" strong`, symbols `disc-tick` (pass), `square-cross` (fail), `ring-dashed` with `emphasis="quiet"` (not run), `diamond-outline` (other) |
+| `measure/marks.tsx` `ValidationBadge` | `StateMark frame="badge" slot="validation" data-validated=…`, `ring-tick` (tone neutral) or `triangle-bar` (tone outline) |
+| `improve/state-badge.tsx` `ProposalStateBadge` | `StateMark frame="status" slot="proposal-state" wordSlot="proposal-state-label" data-state=… meaning="proposal-…" title=…`, `ring-half` with `emphasis="attention"` (open), `disc-tick` (merged), `ring-slash` (dismissed), `square-cross` (refused) |
+| `task/event-parts.tsx` `WhoBadge`, `inbox/answered.tsx` who badge | `StateMark frame="badge" slot="who-badge" data-person=…` (or inside the inbox's `who` line), `person` or `code`, tone as before |
+| `improve/diff.tsx` `DiffText`, `diffLines` | `DiffText`, `diffLines` from `kit/diff.tsx` |
+| `improve/select-field.tsx` | `SelectField slot="field-select"` |
+| `numbers/select-field.tsx`, `factory/factory-picker.tsx` | `SelectField` |
+| `tasks/fields.tsx` `SelectField`, `SearchField` | `SelectField basis="narrow"`, `SearchField data-filter="tasks" name=… inputRef=…` |
+| `numbers/charts.tsx` `BarChart`, `StackChart`, `numbers/chart-layout.ts` | `BarChart`, `StackChart`, `kit/chart-layout.ts`. The slots become the kit's: `numbers-figure` → `chart-figure`, `numbers-chart` → `chart`, `numbers-chart-row` → `chart-row`, `numbers-chart-label` → `chart-label`, `numbers-chart-value` → `chart-value`, `numbers-chart-tick` → `chart-tick`, `numbers-chart-grid` → `chart-grid`, `numbers-chart-axis` → `chart-axis`, `numbers-bar` (`data-series="single"`) → `chart-bar` (`data-series="0"`), `numbers-legend` → `chart-legend`, `numbers-swatch` → `chart-swatch`, `numbers-chart-missing` → `chart-missing`, `numbers-hatch-*` → `chart-hatch-*` |
+| `measure/cost-chart.tsx` drawing, `measure/chart-layout.ts` | `PointChart` with `axes={{ xTick: costTick, yTick: percent, yMax: 1 }}`, `xName`, `yName`, `tableNote` (the summary it says today); `data-point` and the slots `chart`, `chart-axes`, `chart-points`, `chart-point` keep their names. The omitted list and the table stay the view's. |
+| Hand-made `details` (`task/bodies-work.tsx`, `factory/blueprint-list.tsx`, `factory/permissions.tsx`) | `Disclosure` with `slot` (`map-list`), `open`, `onToggle` |
+| `improve/improve.css`, `numbers/numbers.css`, `factory/factory.css` | the `--ofs-diff-*`, `--ofs-chart-*`, `--ofs-diagram-*` tokens (old → new below); delete the file |
+| An id, a path or a name inside a title | `Verbatim` (or `verbatim` on the title) |
+
+The views' own tokens and the kit's tokens that replace them:
+
+| Old (view CSS) | New (`components.css`) |
+| --- | --- |
+| `--improve-diff-add-bg`, `-add-ink` | `--ofs-diff-add-bg`, `--ofs-diff-add-ink` |
+| `--improve-diff-remove-bg`, `-remove-ink` | `--ofs-diff-remove-bg` (now a band that differs from context in dark), `--ofs-diff-remove-ink` |
+| `--improve-diff-meta-ink` | `--ofs-diff-meta-ink` (and the new `--ofs-diff-context-ink`) |
+| `--numbers-bar`, `--numbers-completed` | `--ofs-chart-series-0` |
+| `--numbers-failed`, `--numbers-failed-ground` | `--ofs-chart-series-1`, `--ofs-chart-series-1-ground` |
+| `--numbers-cancelled`, `--numbers-cancelled-ground` | `--ofs-chart-series-2`, `--ofs-chart-series-2-ground` |
+| `--numbers-axis`, `--numbers-grid` | `--ofs-chart-axis`, `--ofs-chart-grid` |
+| `--numbers-label`, `--numbers-value` | `--ofs-chart-label`, `--ofs-chart-value` (ticks: `--ofs-chart-tick`) |
+| `--factory-map-name-size`, `-line-size`, `-term-size`, `-count-size` | `--ofs-diagram-name-size`, `-line-size`, `-term-size`, `-count-size` |
+| `--factory-map-box-radius`, `-label-radius` | `--ofs-diagram-box-radius`, `-label-radius` |
+| `--factory-map-edge-width`, `-box-width`, `-busy-width`, `-selected-width`, `-focus-width` | `--ofs-diagram-edge-width`, `-box-width`, `-busy-width`, `-selected-width`, `-focus-width` |
+| `--factory-side-width` | `--ofs-diagram-side-width` |
+| `--factory-canvas-height`, `--factory-canvas-height-narrow` | `--ofs-diagram-height`, `--ofs-diagram-height-narrow` |
+| `--factory-text-height` | `--ofs-text-block-height-short` |
 
 ## File layout, and building the other views in parallel
 
@@ -163,6 +284,7 @@ src/
   styles/tokens/        primitives.css, semantic.css, components.css      (by agreement)
   styles/themes/        terminal.css, soft.css                            (by agreement)
   styles/base.css       what every element inherits                       (by agreement)
+  styles/charts.css     the charts' fills and strokes, from the chart tokens (by agreement)
   theme/themes.ts       the theme list and how one is chosen
   kit/                  the component kit                                 (by agreement)
   data/                 schemas.ts (zod, typed as the API's own types), api.ts, feed.ts,

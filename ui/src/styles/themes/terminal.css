@@ -34,7 +34,9 @@
     --ofs-radius-round: 0;
     --ofs-border-width: 2px;
     --ofs-border-width-rule: 6px;
-    --ofs-shadow-raised: 4px 4px 0 var(--ofs-line);
+    /* The hard offset shadow: ink in light; in dark a quiet grey a step above the page, since a
+       light-grey slab under every card is the loudest thing on a dark page. */
+    --ofs-shadow-raised: 4px 4px 0 light-dark(var(--ofs-line), #30302c);
 
     --ofs-badge-transform: uppercase;
     --ofs-status-padding: 0 var(--ofs-space-2xs);
@@ -42,12 +44,30 @@
     --ofs-command-prompt: ">";
     --ofs-empty-border-style: dashed;
     --ofs-focus-width: 3px;
+
+    /* The map's lines, as heavy as the theme's frames. */
+    --ofs-diagram-edge-width: 2;
+    --ofs-diagram-busy-width: 2.6;
+    --ofs-diagram-selected-width: 3;
+    --ofs-diagram-focus-width: 3.4;
   }
 
-  /* A section heading reads like a comment line. The marker is decoration: it has no spoken text. */
+  /*
+   * A section heading reads like a comment line. The marker is decoration: it has no spoken text.
+   * It hangs in the heading's left padding, so a heading that wraps lines up after the marker
+   * instead of running under it.
+   */
+  :root[data-theme="terminal"] [data-slot="section-title"] {
+    position: relative;
+    padding-left: 3ch;
+  }
+
   :root[data-theme="terminal"] [data-slot="section-title"]::before {
     content: "##" / "";
     color: var(--ofs-faint);
+    position: absolute;
+    top: 0;
+    left: 0;
   }
 
   /* The product name in reverse video. */
