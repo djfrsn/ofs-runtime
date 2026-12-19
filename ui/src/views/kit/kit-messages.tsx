@@ -13,6 +13,13 @@ import {
   SAMPLE_NOW,
 } from "./samples.ts";
 
+/** A log long enough to scroll in a short text block: Tab reaches it, the arrow keys scroll it. */
+const LOG_SAMPLE = Array.from(
+  { length: 30 },
+  (_, n) =>
+    `2026-03-08T09:${String(n).padStart(2, "0")}:00Z check ${n + 1}: npm test -- --run src/part-${n + 1}.test.ts passed`,
+).join("\n");
+
 export function Messages() {
   return (
     <Group id="kit-messages" title="Messages">
@@ -44,6 +51,9 @@ export function Messages() {
           {"Text kept as written.\n<script>alert(1)</script> stays text."}
         </TextBlock>
       </Disclosure>
+      <TextBlock mono label="A log, monospace, short" height="short">
+        {LOG_SAMPLE}
+      </TextBlock>
       <Disclosure summary="Disclosure, open at first" open>
         <p className="m-0 mt-xs text-sm">What it hides shows at once.</p>
       </Disclosure>

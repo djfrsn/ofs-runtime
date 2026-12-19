@@ -48,11 +48,40 @@ export function SectionTitle(props: {
   );
 }
 
-/** Text kept as it was written (line breaks and all), scrolling when long. */
-export function TextBlock(props: { readonly children: string }) {
+export type TextBlockHeight = "short" | "medium" | "tall" | "none";
+
+const BLOCK_HEIGHT = {
+  short: "max-h-(--ofs-text-block-height-short)",
+  medium: "max-h-(--ofs-text-block-height)",
+  tall: "max-h-(--ofs-text-block-height-tall)",
+  none: "max-h-none",
+} satisfies { readonly [H in TextBlockHeight]: string };
+
+/**
+ * Text kept as it was written (line breaks and all), scrolling when long. `mono` sets it in the
+ * code face (a log, JSON, a list of commands). `height` is how tall it may grow before it scrolls
+ * (`medium` by default; `none` never scrolls). Given a `label`, a block that can scroll is a named
+ * group that takes the focus, so the keyboard can reach it and scroll it.
+ */
+export function TextBlock(props: {
+  readonly children: string;
+  readonly mono?: boolean;
+  readonly height?: TextBlockHeight;
+  readonly label?: string;
+}) {
+  const height = props.height ?? "medium";
+  const focusable = props.label !== undefined && height !== "none";
   return (
     <pre
-      className="m-0 mt-xs max-h-80 overflow-auto font-sans whitespace-pre-wrap break-words rounded-command frame border-line bg-command px-md py-sm text-sm leading-normal"
+      tabIndex={focusable ? 0 : undefined}
+      role={focusable ? "group" : undefined}
+      aria-label={focusable ? props.label : undefined}
+      data-mono={props.mono === true ? "true" : undefined}
+      className={cx(
+        "focus-ring m-0 mt-xs overflow-auto whitespace-pre-wrap break-words rounded-command frame border-line bg-command px-md py-sm text-sm leading-normal",
+        BLOCK_HEIGHT[height],
+        props.mono === true ? "font-mono" : "font-sans",
+      )}
       data-slot="text-block"
     >
       {props.children}

@@ -48,6 +48,11 @@
     --ofs-command-bg: var(--ofs-surface-alt);
     --ofs-command-prompt: "$";
 
+    /* Text block: text kept as written; how tall it may grow before it scrolls */
+    --ofs-text-block-height-short: calc(var(--ofs-space-unit) * 55);
+    --ofs-text-block-height: calc(var(--ofs-space-unit) * 80);
+    --ofs-text-block-height-tall: calc(var(--ofs-space-unit) * 120);
+
     /* Segmented control (tabs) */
     --ofs-segment-radius: var(--ofs-radius-sm);
     --ofs-segment-selected-bg: var(--ofs-surface);
