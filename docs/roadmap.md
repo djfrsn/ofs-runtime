@@ -110,7 +110,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
 - **F1. Sign-in is checked, but only against a mock agent.** `ofs doctor` now opens one session
   per adapter a registered factory or a role mapping would use, with no prompt, and reports
   "signed in and usable" with the number of models, or the agent's own error (`--no-sessions`
-  skips it; decisions 222, 223). The gateway defect is fixed: `ANTHROPIC_BASE_URL` and
+  skips it; decisions 229, 230). The gateway defect is fixed: `ANTHROPIC_BASE_URL` and
   `ANTHROPIC_AUTH_TOKEN` are kept or removed together (decision 228), and
   [`harness.md`](harness.md) "Signing in" lists each case with its exact config. What is still
   open: the real runs were still not made. Every real run used the machine's existing Claude Code
@@ -169,8 +169,13 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
 
 - **U1. An owner away from the machine can neither see the page nor answer a gate.** The page is
   loopback-only and read-only by design; answers need a terminal on the machine. In the dogfood
-  record this led to every gate being answered by an agent. Needs a design by the owner. Source:
-  [`dogfood.md`](dogfood.md) "Open".
+  record this led to every gate being answered by an agent. The owner's direction: the page is
+  reached from other devices as a hosted page, with the control room on the machine exposed
+  through a Cloudflare tunnel. Not designed yet: who may open that address (the tunnel must sit
+  behind a sign-in of its own before anything is exposed), what the page shows to such a visitor,
+  and how an answer given there is told apart from one an agent on the machine could send. Until
+  that design exists the page stays loopback-only. Source: [`dogfood.md`](dogfood.md) "Open"; the
+  owner.
 - **U2. The map lists the reviewer candidates in tie-break order** and does not say which one a
   given author gets. Page. Source: [`dogfood.md`](dogfood.md) "Open".
 - **U3. What the page could not show:** several reviews of one task side by side; that a task has
@@ -242,25 +247,23 @@ work below; the rest is under "Not planned".
 
 ## In flight
 
-Since `v0.2.1`, `main` holds a strict quality gate
-([pull request 2](https://github.com/djfrsn/ofs-runtime/pull/2), merged; see
-[`quality.md`](quality.md)). Biome formats the whole repository, existing lint and compiler
-findings are pinned per file and may only fall, and the tests have a coverage floor. It changed
-443 files, 233 of them under `src/`. It is not in a tag yet.
+Since `v0.2.1`, `main` holds, untagged:
 
-The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
-is to be rebuilt, and announced a cleanup of the runtime. The rebuilt page has landed: `ofs ui`
-serves it, and the page of `v0.2.1` is deleted (decision 233).
-
-What it means for the order of work:
-
-- Every patch below starts from `main` with the gate, and its new code has to meet the gate with
-  nothing pinned for it.
-- A cleanup of the runtime and the first 0.2.x patches would touch the same files of `src/exec`.
-  They should not run at the same time; which goes first is the owner's choice.
-- Control-room items marked **page** above belong to the rebuilt page, not to the current one.
-  Items marked **server** do not depend on it.
-- Rows 200 to 207 of [`decisions.md`](decisions.md) are taken by the gate.
+- A strict quality gate ([`quality.md`](quality.md)): Biome formats the whole repository, lint and
+  compiler findings are pinned per file and may only fall, and the tests have a coverage floor.
+  Every patch below has to meet it with nothing pinned for its new code.
+- The control room's page rebuilt from the `ui/` package (React, Tailwind, Vite) on a kit of
+  shared parts that a theme can restyle. `ofs ui` serves it, and the page of `v0.2.1` is deleted
+  (decision 233). The owner plans to redesign its views, so items marked **page** above wait for
+  that; items marked **server** do not.
+- A cleanup of the runtime's code that the gate made possible.
+- No limit on the wall time of a turn; a turn is cut when the agent is silent for too long
+  (`x-ofs.turn.stallSeconds`).
+- Of patch 0.2.2 below: the cleaned environment of commands the runtime runs (E3, decision O1)
+  and the refusal of a check on a stage that holds nested stages (E2). Command stages and edges
+  decided by output are being built. The Windows job is not green (F9).
+- `ofs verify` (it reports a task whose rows differ from its log; E5 is detected, not yet
+  enforced) and the first-use checks of `ofs doctor` (F1 to F3).
 
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
@@ -322,9 +325,10 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   given to an agent; or a cleaned environment with a pass-through list in the machine config.
   Needed before 0.2.2.
 - **O2. The `x-ofs` shape** of each new field, given the schema facts above.
-- **O3. What the runtime may push:** which branch names (the issue wants a template such as
-  `feature/<id>-<slug>`), and that a force push always stops at a gate that cannot be
-  pre-approved. Needed before 0.2.4.
+- **O3. What the runtime may push. Decided (decision 234):** the branch name comes from a
+  template the factory sets, with `ofs/<task>` as the default; the runtime pushes only to the
+  task's own branch; a force push is always with lease and always stops at a gate that cannot be
+  pre-approved.
 - **O4. Answering from the page:** the PIN, the lock, the session. A PIN on a loopback-only page
   lets a person at the machine answer in the browser; it does not reach an owner on another
   device (item U1 stays open). Needed before 0.2.9.
@@ -921,8 +925,8 @@ differences:
      terminal; nobody else can close it.
    - Size: medium, mostly model cost. Depends on: slice 5 for V3.
 
-Left open for a design by the owner: U1 (answering from another device, in a way an agent cannot
-use), C4.
+Left open for a design: U1 (the owner's direction is a hosted page through a Cloudflare tunnel;
+answering from another device in a way an agent cannot use is not designed), C4.
 
 ## Not planned
 
