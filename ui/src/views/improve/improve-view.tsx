@@ -106,14 +106,16 @@ function Report(props: {
   }, [controls.proposal, factory, onControls]);
   return (
     <>
-      <SelectField
-        id="improve-factory"
-        slot="field-select"
-        label="Factory"
-        options={data.factories.map((f) => ({ value: f.id, label: f.name }))}
-        value={controls.factory === "" ? factory : controls.factory}
-        onChange={(id) => onControls({ factory: id, proposal: "" })}
-      />
+      <div className="flex">
+        <SelectField
+          id="improve-factory"
+          slot="field-select"
+          label="Factory"
+          options={data.factories.map((f) => ({ value: f.id, label: f.name }))}
+          value={controls.factory === "" ? factory : controls.factory}
+          onChange={(id) => onControls({ factory: id, proposal: "" })}
+        />
+      </div>
       <Rule data={data} />
       {data.unreadable === undefined ? (
         <>
