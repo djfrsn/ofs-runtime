@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { Finding } from "./pins.ts";
-import { toolEnvironment } from "./tools.ts";
+import { toolCommand, toolEnvironment } from "./tools.ts";
 
 /** The checks, in the order they run. */
 export const CHECKS = [
@@ -28,7 +28,8 @@ const ESCAPE_PATTERN =
   /(?:oxlint|eslint|biome)-(?:disable|ignore)|@ts-(?:ignore|expect-error|nocheck)/g;
 const SAFETY_PATTERN = /SAFETY:/g;
 
-function run(command: string, args: readonly string[]): string {
+function run(name: string, toolArgs: readonly string[]): string {
+  const { command, args } = toolCommand(name, toolArgs);
   const result = spawnSync(command, args, {
     encoding: "utf8",
     env: toolEnvironment(),
@@ -40,9 +41,9 @@ function run(command: string, args: readonly string[]): string {
 }
 
 function relative(file: string): string {
-  const root = `${process.cwd()}/`;
-  const path = file.startsWith(root) ? file.slice(root.length) : file;
-  return path.replaceAll("\\", "/");
+  const root = `${process.cwd().replaceAll("\\", "/")}/`;
+  const path = file.replaceAll("\\", "/");
+  return path.startsWith(root) ? path.slice(root.length) : path;
 }
 
 const LintReport = z.object({

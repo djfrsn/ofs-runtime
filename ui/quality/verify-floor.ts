@@ -4,8 +4,9 @@
  * check accepts it or rejects it for another reason.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { delimiter, join } from "node:path";
+import { z } from "zod";
 
 interface Rejection {
   /** What the fixture gets wrong. */
@@ -77,8 +78,56 @@ function toolEnvironment(): NodeJS.ProcessEnv {
   return { ...process.env, PATH: `${bin}${delimiter}${path}` };
 }
 
+/** The package that installs each tool the gate runs. */
+const TOOL_PACKAGES = {
+  tsc: "typescript",
+  oxlint: "oxlint",
+  biome: "@biomejs/biome",
+  knip: "knip",
+  vitest: "vitest",
+} satisfies Record<string, string>;
+
+/** The `bin` of a package.json: one script, or scripts by command name. */
+const PackageBin = z.object({
+  bin: z.union([
+    z.string().transform((script) => ({ script, byName: undefined })),
+    z
+      .record(z.string(), z.string())
+      .transform((byName) => ({ script: undefined, byName })),
+  ]),
+});
+
+/** A process to start: the program and its arguments. */
+interface ToolCommand {
+  command: string;
+  args: string[];
+}
+
+function isTool(name: string): name is keyof typeof TOOL_PACKAGES {
+  return Object.hasOwn(TOOL_PACKAGES, name);
+}
+
+/**
+ * How to start a tool of this package: node with the tool's own script, as its package's `bin`
+ * names it. A bare name does not start on Windows, where `node_modules/.bin` holds `.cmd` shims
+ * that `spawnSync` cannot run without a shell. Other commands (`node`) are kept.
+ */
+function toolCommand(name: string, args: readonly string[]): ToolCommand {
+  if (!isTool(name)) return { command: name, args: [...args] };
+  const pkg = TOOL_PACKAGES[name];
+  const dir = join(process.cwd(), "node_modules", pkg);
+  const { bin } = PackageBin.parse(
+    JSON.parse(readFileSync(join(dir, "package.json"), "utf8")),
+  );
+  const script = bin.script ?? bin.byName?.[name];
+  if (script === undefined)
+    throw new Error(`${pkg} names no ${name} script in its package.json`);
+  return { command: process.execPath, args: [join(dir, script), ...args] };
+}
+
 function verify(rejection: Rejection): void {
-  const result = spawnSync(rejection.command, rejection.args, {
+  const { command, args } = toolCommand(rejection.command, rejection.args);
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     env: toolEnvironment(),
     stdio: "pipe",
