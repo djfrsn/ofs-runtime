@@ -47,6 +47,13 @@ jobs:
       - run: npm ci
       - run: npm ci
         working-directory: ui
+      - name: Which POSIX tools a command finds through cmd.exe
+        if: always()
+        shell: cmd
+        run: |
+          where sh test grep touch cat yes head
+          echo %PATH%
+          exit /b 0
       - name: Type check
         if: always()
         run: npm run typecheck
@@ -56,9 +63,20 @@ jobs:
       - name: Unit tests
         if: always()
         run: npm test
+      # The same tests with TEMP on a long path: the runner's TEMP is an 8.3 short name
+      # (RUNNER~1), which hides what lies behind it.
+      - name: Unit tests, TEMP on a long path
+        if: always()
+        run: npm test
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
       - name: Build
         if: always()
         run: npm run build
       - name: The ui package's check
         if: always()
         run: npm run check:ui
+      - name: The ui package's build
+        if: always()
+        run: npm --prefix ui run build
