@@ -72,7 +72,7 @@ export interface ExpandedGraph {
 }
 
 /** A local worker file, as far as `workers` replacements need it. */
-export interface LocalWorkerInfo {
+interface LocalWorkerInfo {
   extends?: string;
 }
 

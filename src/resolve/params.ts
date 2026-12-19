@@ -22,9 +22,9 @@
 import type { Json } from "../model/types.js";
 import { isObject, isString } from "../load/json.js";
 
-export type PromptNode = { kind: "text"; line: string } | SlotNode | ChoiceNode;
+type PromptNode = { kind: "text"; line: string } | SlotNode | ChoiceNode;
 
-export interface SlotNode {
+interface SlotNode {
   kind: "slot";
   name: string;
   description?: string;
@@ -34,13 +34,13 @@ export interface SlotNode {
   default: PromptNode[];
 }
 
-export interface ChoiceArm {
+interface ChoiceArm {
   value: string;
   description?: string;
   body: PromptNode[];
 }
 
-export interface ChoiceNode {
+interface ChoiceNode {
   kind: "choice";
   name: string;
   description?: string;
@@ -48,7 +48,7 @@ export interface ChoiceNode {
   arms: ChoiceArm[];
 }
 
-export interface ParamDeclaration {
+interface ParamDeclaration {
   kind: "slot" | "choice";
   name: string;
   description?: string;
@@ -322,7 +322,7 @@ export class ParamError extends Error {
 }
 
 /** Reads an authored parameter value; `undefined` for a value of the wrong shape. */
-export function toParamValue(value: Json | undefined): ParamValue | undefined {
+function toParamValue(value: Json | undefined): ParamValue | undefined {
   if (isString(value)) return value;
   if (
     isObject(value) &&

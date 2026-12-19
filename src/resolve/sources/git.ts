@@ -46,14 +46,14 @@ const SHA = /^[0-9a-f]{40}$/;
 const COMPLETE = ".ofs-fetched";
 
 /** The URL git fetches from. */
-export function gitUrl(git: string): string {
+function gitUrl(git: string): string {
   return OWNER_REPO.test(git)
     ? `https://github.com/${git.replace(/\.git$/, "")}.git`
     : git;
 }
 
 /** Strips credentials and machine-local paths from a git address for display. */
-export function describeGit(spec: GitSourceSpec): string {
+function describeGit(spec: GitSourceSpec): string {
   let where = spec.git;
   if (!OWNER_REPO.test(where)) {
     const file = /^file:\/\/(.*)$/.exec(where);

@@ -18,7 +18,7 @@ export interface NormaliseContext {
 }
 
 /** A scalar `to` is one unconditional edge; a list keeps order, `when` and `x-*` fields. */
-export function normaliseEdges(raw: Json | undefined): Edge[] {
+function normaliseEdges(raw: Json | undefined): Edge[] {
   if (isString(raw)) return [{ to: raw, ext: {} }];
   if (!Array.isArray(raw)) return [];
   return raw.filter(isObject).map((item) => {

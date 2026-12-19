@@ -753,9 +753,7 @@
     },
     "src/resolve/extends.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(no-shadow)": 2,
-      "typescript(no-non-null-assertion)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(no-shadow)": 1
     },
     "src/resolve/params.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
@@ -1057,9 +1055,6 @@
     }
   },
   "unused": {
-    "package.json": {
-      "dependency": 1
-    },
     "src/cli/commands/bench-reviewers.ts": {
       "export": 1
     },
@@ -1127,18 +1122,6 @@
     },
     "src/improve/signals.ts": {
       "export": 5
-    },
-    "src/load/codes.ts": {
-      "exported type": 1
-    },
-    "src/load/index.ts": {
-      "export": 6
-    },
-    "src/load/loader.ts": {
-      "exported type": 1
-    },
-    "src/load/xofs.ts": {
-      "export": 1
     },
     "src/mcp/autostart.ts": {
       "export": 1
@@ -1247,35 +1230,6 @@
       "export": 1
     },
     "src/registry/worktrees.ts": {
-      "export": 1
-    },
-    "src/resolve/blueprint.ts": {
-      "export": 1
-    },
-    "src/resolve/expand.ts": {
-      "exported type": 1
-    },
-    "src/resolve/extends.ts": {
-      "export": 2,
-      "exported type": 1
-    },
-    "src/resolve/params.ts": {
-      "export": 1,
-      "exported type": 5
-    },
-    "src/resolve/prompt-file.ts": {
-      "export": 1
-    },
-    "src/resolve/shared-worker.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/git.ts": {
-      "export": 2
-    },
-    "src/resolve/sources/index.ts": {
-      "export": 3
-    },
-    "src/resolve/versions.ts": {
       "export": 1
     },
     "src/review/bench/run.ts": {

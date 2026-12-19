@@ -16,7 +16,7 @@ import { parseMarkdownWithFrontmatter } from "./frontmatter.js";
 import { parseYamlMapping } from "./yaml.js";
 
 /** Names of resources whose definition file is present, whether or not it parsed. */
-export interface PresentNames {
+interface PresentNames {
   workers: Set<string>;
   automations: Set<string>;
   runners: Set<string>;

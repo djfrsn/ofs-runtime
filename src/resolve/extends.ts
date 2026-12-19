@@ -13,7 +13,6 @@ import type {
   LoadedMarkdownFile,
   Scope,
 } from "../model/types.js";
-import { walkRawStages } from "../load/blueprint-walk.js";
 import { CODES, diag } from "../load/codes.js";
 import { isObject, isString, pointer } from "../load/json.js";
 import type { RepoIndex } from "../load/rules/repos.js";
@@ -28,69 +27,6 @@ import { isSharedWorkerRef } from "./refs.js";
 import { buildSharedWorker } from "./shared-worker.js";
 import { openSources, type SourceOptions } from "./sources/index.js";
 import type { CascadeOptions } from "./workers.js";
-
-export { isSharedWorkerRef } from "./refs.js";
-
-export interface SharedReference {
-  kind:
-    | "worker-extends"
-    | "blueprint-extends"
-    | "stage-extends"
-    | "shared-worker";
-  ref: string;
-  file: string;
-  pointer: string;
-}
-
-/** Every shared-component reference authored in the factory, in a stable order. */
-export function findSharedReferences(loaded: LoadedFactory): SharedReference[] {
-  const refs: SharedReference[] = [];
-  for (const name of Object.keys(loaded.workers).sort()) {
-    const worker = loaded.workers[name]!;
-    if (isString(worker.data["extends"]))
-      refs.push({
-        kind: "worker-extends",
-        ref: worker.data["extends"],
-        file: worker.file,
-        pointer: "/extends",
-      });
-  }
-  const file = loaded.factory.file;
-  const blueprint = loaded.factory.data["blueprint"];
-  if (isObject(blueprint)) {
-    if (isString(blueprint["extends"]))
-      refs.push({
-        kind: "blueprint-extends",
-        ref: blueprint["extends"],
-        file,
-        pointer: "/blueprint/extends",
-      });
-    if (isString(blueprint["worker"]) && isSharedWorkerRef(blueprint["worker"]))
-      refs.push({
-        kind: "shared-worker",
-        ref: blueprint["worker"],
-        file,
-        pointer: "/blueprint/worker",
-      });
-    walkRawStages(blueprint, "/blueprint", ({ stage, pointer }) => {
-      if (isString(stage["extends"]))
-        refs.push({
-          kind: "stage-extends",
-          ref: stage["extends"],
-          file,
-          pointer: `${pointer}/extends`,
-        });
-      if (isString(stage["worker"]) && isSharedWorkerRef(stage["worker"]))
-        refs.push({
-          kind: "shared-worker",
-          ref: stage["worker"],
-          file,
-          pointer: `${pointer}/worker`,
-        });
-    });
-  }
-  return refs;
-}
 
 /** Collects resolution diagnostics; resolution failed when one of them is an error. */
 export class ResolutionLog {

@@ -14,7 +14,7 @@ function listing(versions: readonly string[]): string {
 }
 
 /** Checks that a selector is usable; throws `extends/invalid-selector`. */
-export function checkSelector(selector: string, ref: string): void {
+function checkSelector(selector: string, ref: string): void {
   if (
     selector === "latest" ||
     semver.valid(selector) !== null ||

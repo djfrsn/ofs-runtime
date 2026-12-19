@@ -45,10 +45,10 @@ import {
 } from "./workers.js";
 
 /** The slot a local worker's Markdown body fills. */
-export const BODY_SLOT = "additional_instructions";
+const BODY_SLOT = "additional_instructions";
 
 /** `workerRole` when the component declares one, else `agentType` (`FOREMAN` -> `foreman`), else `custom`. */
-export function sharedRole(data: JsonObject): string {
+function sharedRole(data: JsonObject): string {
   if (isString(data["workerRole"]) && data["workerRole"] !== "")
     return data["workerRole"];
   if (isString(data["agentType"]) && data["agentType"].trim() !== "")

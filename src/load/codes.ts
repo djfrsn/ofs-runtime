@@ -7,7 +7,7 @@
 import type { Diagnostic, Severity } from "../model/types.js";
 
 /** Who enforces a rule: the file reader, the vendored or x-ofs JSON Schema, or runtime code. */
-export type Enforcer = "parser" | "schema" | "code";
+type Enforcer = "parser" | "schema" | "code";
 
 export interface CodeInfo {
   /** Spec section (or `x-ofs` for this runtime's extension). */

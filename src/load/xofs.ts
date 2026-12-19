@@ -109,10 +109,7 @@ export function checkBenchmarkTaskXOfs(
   return duplicateCheckNames(value, file, at, "task");
 }
 
-export function checkFactoryXOfs(
-  factory: JsonObject,
-  file: string,
-): Diagnostic[] {
+function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const value: Json | undefined = factory[KEY];
   if (value === undefined) return [];
   return validateXOfsShape("factory", value, file, pointer("", KEY));

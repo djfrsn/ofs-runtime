@@ -15,8 +15,7 @@ import { RegistrySource } from "./registry.js";
 import type { ComponentSource, ComponentVersion } from "./types.js";
 
 export type { ComponentSource, ComponentVersion } from "./types.js";
-export { GitSource, type GitSourceSpec, describeGit, gitUrl } from "./git.js";
-export { RegistrySource } from "./registry.js";
+export { GitSource, type GitSourceSpec } from "./git.js";
 
 /** A source as configured: a registry directory or a git repository. */
 export type SourceSpec = { path: string } | GitSourceSpec;
