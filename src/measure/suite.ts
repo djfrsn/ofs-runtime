@@ -291,6 +291,8 @@ export function workerTargetFactory(
         start: [{ to: WORKER_TARGET_STAGE, ext: {} }],
         stages: { [WORKER_TARGET_STAGE]: stage },
       },
+      // The one-stage blueprint a worker benchmark runs carries no `x-ofs` of its own.
+      ext: {},
     },
   };
 }

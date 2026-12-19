@@ -5,7 +5,6 @@
  */
 import { diag } from "../load/codes.js";
 import { isObject, pointer } from "../load/json.js";
-import { validateXOfs } from "../load/schemas.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -28,11 +27,10 @@ function workerLocation(
 
 function checkWorker(worker: EffectiveWorker): Diagnostic[] {
   const out: Diagnostic[] = [];
+  // `x-ofs` itself (its shape, and `x-ofs.finally` misplaced) is checked earlier, on every local
+  // worker document, by `checkWorkerXOfs` (`src/load/xofs.ts`). Only the role checks, which need
+  // the expanded factory (`x-role` against `x-ofs.role`), live here.
   const x = worker.ext["x-ofs"];
-  if (x !== undefined && worker.local)
-    out.push(
-      ...validateXOfs("worker", x, `workers/${worker.id}/worker.md`, "/x-ofs"),
-    );
   const direct = worker.ext["x-role"];
   if (
     direct !== undefined &&

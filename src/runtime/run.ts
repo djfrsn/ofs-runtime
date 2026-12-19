@@ -5,10 +5,18 @@
  */
 import { TaskBusyError, UnknownTaskError } from "../exec/errors.js";
 import type { OfsEvent } from "../exec/events.js";
+import { factoryState } from "../exec/factory-digest.js";
+import {
+  finallySteps,
+  FINALLY_LOG_TYPES,
+  pendingFinally,
+  type FinallyStep,
+} from "../exec/finally-steps.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
   type Store,
+  type TaskRecord,
   type TaskStatus,
 } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
@@ -55,6 +63,12 @@ export interface RunHooks {
   onEvent?: (event: OfsEvent) => void;
   /** Called once when the run has to wait for a free slot, with a message saying so. */
   onWait?: (message: string) => void;
+  /**
+   * Called once when the run has to wait for the time the next run of a command stage is due
+   * (`x-ofs.run.retry`), with that time. The CLI writes it to standard error: the wait can last
+   * days, and the task's own output on standard output stays what it was.
+   */
+  onRetryWait?: (message: string) => void;
   /** Called once when another process runs the task and this one follows its log. */
   onFollow?: (message: string) => void;
   signal?: AbortSignal;
@@ -111,14 +125,48 @@ function outcome(
   return out;
 }
 
-/** True when the task can make progress now (not finished and not waiting on an open gate). */
-export function runnable(store: Store, taskId: string): boolean {
+/**
+ * True when the task can make progress now: not waiting on an open gate, not waiting for a due
+ * time that has not come, and either not finished or still owing the `x-ofs.finally` steps of
+ * the end it reached (the crash rule, docs/execution.md).
+ */
+export function runnable(
+  store: Store,
+  taskId: string,
+  steps: readonly FinallyStep[] = [],
+): boolean {
   const task = store.getTask(taskId);
-  if (!task || TERMINAL_STATUSES.includes(task.status)) return false;
-  return !(
+  if (!task) return false;
+  if (TERMINAL_STATUSES.includes(task.status)) {
+    // Asked for every finished task at every poll of `ofs start`, so it reads the few event
+    // types that decide it and not the task's whole log.
+    // A task with no factory digest in its log ended before digests: it owes no step. One with
+    // a digest may owe them; the run decides, under the factory's files as they are then.
+    return (
+      steps.length > 0 &&
+      pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps) &&
+      factoryState(store, taskId).digest !== undefined
+    );
+  }
+  if (
     task.status === "waiting_gate" &&
     store.listGates({ taskId, status: "open" }).length > 0
-  );
+  ) {
+    return false;
+  }
+  return retryDueIn(store, task) === undefined;
+}
+
+/**
+ * Milliseconds until the next run of a waiting command stage, or undefined when the task waits
+ * for none (it is not `waiting_retry`, or the time has come). Counted on the store's clock, so a
+ * test clock decides.
+ */
+function retryDueIn(store: Store, task: TaskRecord): number | undefined {
+  if (task.status !== "waiting_retry" || task.retryDueAt === undefined)
+    return undefined;
+  const left = task.retryDueAt - store.now();
+  return left > 0 ? left : undefined;
 }
 
 /** Waits for a free slot (machine limit and factory share). */
@@ -163,12 +211,20 @@ export async function runTask(
   since = 0,
 ): Promise<TaskOutcome> {
   const { store, entry } = prepared;
+  const steps = finallySteps(prepared.effective);
   let seq = since;
   let followed = false;
+  let told = false;
   if (!store.getTask(taskId)) throw new UnknownTaskError(taskId);
   for (;;) {
     seq = emitNew(store, taskId, seq, hooks.onEvent);
-    if (!runnable(store, taskId) || hooks.signal?.aborted)
+    // A command stage that waits to be run again holds no run slot: this process waits for the
+    // recorded time with nothing acquired, and says so once (docs/cli.md).
+    if (await waitForRetry(runtime, store, taskId, hooks, told)) {
+      told = true;
+      continue;
+    }
+    if (!runnable(store, taskId, steps) || hooks.signal?.aborted)
       return outcome(store, entry, taskId, followed);
     if (leaseHeld(store, taskId)) {
       if (!followed)
@@ -203,9 +259,43 @@ export async function runTask(
       slot.release();
     }
     seq = emitNew(store, taskId, seq, hooks.onEvent);
-    if (!leaseHeld(store, taskId))
+    // A run that ended in a wait for the next run of a command stage is not the end of this
+    // call: the loop waits for that time (holding nothing) and runs the command then.
+    if (!leaseHeld(store, taskId) && !waitsForRetry(store, taskId))
       return outcome(store, entry, taskId, followed);
   }
+}
+
+/** Whether the task waits for the next run of a command stage whose time has not come. */
+function waitsForRetry(store: Store, taskId: string): boolean {
+  const task = store.getTask(taskId);
+  return task !== undefined && retryDueIn(store, task) !== undefined;
+}
+
+/**
+ * Waits one poll interval while the task waits for the next run of a command stage, and returns
+ * true when it did (the caller looks again). No run slot and no lease is held meanwhile, so
+ * other tasks of the factory keep running and `ofs cancel` takes effect at once (decision
+ * 275).
+ */
+async function waitForRetry(
+  runtime: Runtime,
+  store: Store,
+  taskId: string,
+  hooks: RunHooks,
+  told: boolean,
+): Promise<boolean> {
+  const task = store.getTask(taskId);
+  if (!task) return false;
+  const left = retryDueIn(store, task);
+  if (left === undefined || hooks.signal?.aborted) return false;
+  if (!told && task.retryDueAt !== undefined) {
+    hooks.onRetryWait?.(
+      `task ${taskId} waits for the next run of its command stage, due at ${new Date(task.retryDueAt).toISOString()} (in ${Math.ceil(left / 1000)}s)`,
+    );
+  }
+  await sleep(Math.min(runtime.pollMs, left), hooks.signal).done;
+  return true;
 }
 
 function leaseHeld(store: Store, taskId: string): boolean {

@@ -51,7 +51,7 @@ describe("the actor of a retry and a cancel", () => {
         "queued",
       );
       expect(
-        cancelTask(rt, id, { ...actor, reason: "not needed" }).status,
+        (await cancelTask(rt, id, { ...actor, reason: "not needed" })).status,
       ).toBe("cancelled");
 
       const { store } = locateTask(rt, id);

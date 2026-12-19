@@ -85,6 +85,7 @@ function detail(over: Partial<TaskDetailView> = {}): TaskDetailView {
         ],
       },
     ],
+    finallyProblems: [],
     eventCount: 6,
     documents: [
       {

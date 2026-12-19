@@ -54,6 +54,7 @@ export const FactoryList = z.looseObject({
         running: z.number(),
         queued: z.number(),
         waitingGate: z.number(),
+        waitingRetry: z.number(),
       }),
       openGates: z.number(),
     }),

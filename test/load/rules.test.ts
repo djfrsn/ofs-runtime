@@ -13,6 +13,7 @@ import { COMMAND_CASES } from "./rule-cases/commands.js";
 import { COMPONENT_CASES } from "./rule-cases/components.js";
 import { FACTORY_CASES } from "./rule-cases/factory.js";
 import { FILE_CASES } from "./rule-cases/files.js";
+import { FINALLY_CASES } from "./rule-cases/finally.js";
 import { RESOURCE_CASES } from "./rule-cases/resources.js";
 import { SCHEMA_CASES } from "./rule-cases/schema.js";
 import { type Case, ROOT } from "./rule-cases/support.js";
@@ -23,6 +24,7 @@ const cases: Case[] = [
   ...SCHEMA_CASES,
   ...XOFS_CASES,
   ...COMMAND_CASES,
+  ...FINALLY_CASES,
   ...COMPONENT_CASES,
   ...FACTORY_CASES,
   ...RESOURCE_CASES,

@@ -82,16 +82,17 @@
         "exitCodes": {
           "type": "object",
           "propertyNames": {
-            "pattern": "^-?[0-9]+$"
+            "pattern": "^(-?[0-9]+|default)$"
           },
           "additionalProperties": {
             "type": "string",
             "enum": [
               "success",
-              "fail"
+              "fail",
+              "retry"
             ]
           },
-          "description": "Exit code to result. Default `{ 0: success }`; a code that is not listed fails the task."
+          "description": "Exit code to result, plus the key `default` for every code that is not listed. Default `{ 0: success }`; without `default`, a code that is not listed fails the task. `retry` asks for the command to be run again later and needs `retry` beside it."
         },
         "env": {
           "type": "object",
@@ -102,6 +103,99 @@
             "type": "string"
           },
           "description": "Variables for the command on top of the cleaned environment. Each value is a literal string or exactly one reference: {{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}."
+        },
+        "retry": {
+          "$ref": "#/$defs/runRetry",
+          "description": "How a code mapped to `retry` is run again: the interval, and the limit that ends the waiting. Required when the map holds `retry`, and refused without it."
+        }
+      }
+    },
+    "runRetry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intervalSeconds"
+      ],
+      "description": "x-ofs.run.retry: the command of this stage is run again on an interval while its exit code maps to `retry`. At least one of maxRuns and timeoutSeconds is required; the first one reached ends the waiting and fails the task.",
+      "properties": {
+        "intervalSeconds": {
+          "type": "integer",
+          "description": "Seconds between the end of one run and the start of the next, at least 1. The due time is recorded, so a restarted process waits for the recorded time and not a full interval longer."
+        },
+        "maxRuns": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "How many times the command may run in one visit of the stage."
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Counted from the first start of the command in this visit: when the next run would start after it, the stage fails instead."
+        }
+      }
+    },
+    "finallyStep": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "One step of x-ofs.finally. Its keys are checked by code, so each mistake has its own diagnostic (docs/validation.md).",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/]*[^\\s/][^/]*$",
+          "not": {
+            "enum": [
+              "start",
+              "end",
+              "foreman"
+            ]
+          },
+          "description": "Name of the step, unique in the list. The same characters as a stage name: no `/`, not only blanks, and not `start`, `end` or `foreman`."
+        },
+        "shell": {
+          "type": "string",
+          "enum": [
+            "sh",
+            "bash",
+            "pwsh",
+            "powershell",
+            "cmd"
+          ],
+          "description": "The shell program the command is given to, as for a command stage. No default."
+        },
+        "command": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "The command, passed as one argument to that shell. `{{` is refused: a value of the task reaches the command through `env`, never as text."
+        },
+        "cwd": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Working directory: a path relative to the task's workspace folder, or an absolute one. Default: that folder."
+        },
+        "timeoutSeconds": {
+          "$ref": "#/$defs/positiveInteger",
+          "description": "Kill the step after this many seconds (default 600)."
+        },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Variables for the step on top of the cleaned environment. Each value is a literal string or exactly one reference, as for a command stage; a reference to a stage that never ran is the empty string."
+        }
+      }
+    },
+    "blueprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs on the blueprint of factory.yaml.",
+      "properties": {
+        "finally": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finallyStep"
+          },
+          "description": "Steps the runtime runs once each time the task reaches an end (completed, failed or cancelled), in order. A step that fails is logged and changes nothing about the task (docs/execution.md)."
         }
       }
     },

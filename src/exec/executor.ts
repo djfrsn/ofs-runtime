@@ -31,11 +31,22 @@ import { collectStageDocuments } from "../documents/stage.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
   commandEnv,
+  exitCodeListed,
+  exitCodeMapping,
   exitResult,
   makeOutputsFile,
   readOutputsFile,
   startedWithoutEnd,
+  type OutputsFile,
 } from "./command-stage.js";
+import { retryDecision, waitingFor } from "./retry.js";
+import { runFinallySteps } from "./finally-run.js";
+import {
+  finallySteps,
+  FINALLY_LOG_TYPES,
+  pendingFinally,
+  type FinallyStep,
+} from "./finally-steps.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
@@ -50,7 +61,11 @@ import {
   type StageSettings,
 } from "./config.js";
 import { chooseByOutput } from "./edge-output.js";
-import { checkFactoryDigest, factoryDigest } from "./factory-digest.js";
+import {
+  checkFactoryDigest,
+  factoryDigest,
+  factoryState,
+} from "./factory-digest.js";
 import { reopenUnverifiedGate } from "./gate-check.js";
 import { shellArgv } from "./shells.js";
 import {
@@ -297,6 +312,32 @@ interface CommandEndAsk {
   where: string;
 }
 
+/** What one run of a command stage was started with. */
+interface CommandStart {
+  /** The outputs file of this run, created empty (the previous run's is discarded with it). */
+  file: OutputsFile;
+  /** The variables the runtime resolved for the command. */
+  env: Record<string, string>;
+  /** Which run of this visit it is; absent for a stage that cannot ask to be run again. */
+  run?: number | undefined;
+  /** Clock value when it started. */
+  began: number;
+}
+
+/** What `scheduleRetry` needs after a run of a command stage asked to be run again later. */
+interface RetryCommit {
+  stage: LeafStage;
+  spec: RunSpec;
+  exitCode: number | null;
+  /** Clock value at the first start of the command in this visit. */
+  startedAt: number;
+  /** Runs the command has had in this visit, the one that just ended included. */
+  runs: number;
+  /** The events of this run, which the commit carries. */
+  events: NewEvent[];
+  ctx: EventContext;
+}
+
 /** A stage turn's reply that asks for a gate. */
 type GateAsked = Extract<StageReply, { status: "needs_gate" }>;
 
@@ -348,7 +389,8 @@ export class Executor {
   private readonly commands: CommandEnvRule;
   private readonly stopAfterStage: string | undefined;
   private readonly reviews: ReviewPolicy;
-  private readonly digest: string;
+  /** Digest of the factory this executor was built from (decision 256). */
+  readonly digest: string;
   private readonly freshDigest: (() => Promise<string>) | undefined;
   private readonly runnerId = randomUUID();
   private readonly validators = new Map<string, ValidateFunction>();
@@ -443,19 +485,26 @@ export class Executor {
   }
 
   /**
-   * Runs the task until it completes, fails, or waits at a gate. Call again to continue (after a
-   * gate answer, or after a crash: the task continues from its last committed step, and a turn
-   * that was in flight is issued again).
+   * Runs the task until it completes, fails, or waits at a gate or for the next run of a command
+   * stage. Call again to continue (after a gate answer, when the due time has come, or after a
+   * crash: the task continues from its last committed step, and a turn that was in flight is
+   * issued again).
+   *
+   * A task that already finished runs only the `x-ofs.finally` steps its end still owes (the
+   * crash rule): the steps of an end are part of reaching that end.
    */
   async run(taskId: string): Promise<RunOutcome> {
     const initial = this.taskRecord(taskId);
-    if (TERMINAL_STATUSES.includes(initial.status)) return this.outcome(taskId);
-    // The task runs under the factory it started with or one a person accepted (257).
-    await checkFactoryDigest(this.store, taskId, {
-      name: this.factory.name,
-      digest: this.digest,
-      fresh: this.freshDigest,
-    });
+    const finished = TERMINAL_STATUSES.includes(initial.status);
+    if (finished && !this.finallyPending(taskId)) return this.outcome(taskId);
+    // The task runs under the factory it started with or one a person accepted (257). A
+    // finished task is past that question: it owes steps only under that same factory.
+    if (!finished)
+      await checkFactoryDigest(this.store, taskId, {
+        name: this.factory.name,
+        digest: this.digest,
+        fresh: this.freshDigest,
+      });
 
     this.runs += 1;
     const owner = `${this.runnerId}.${this.runs}`;
@@ -487,41 +536,96 @@ export class Executor {
       );
     }
     let crashed = false;
-    let during = "prepare workspace";
+    const at = { during: "prepare workspace" };
     try {
-      const workspace = await prepareWorkspace(this.store, this.workspaces, {
-        paths: this.store.paths,
-        repositories: this.factory.repositories,
-        taskId,
-        request: initial.request,
-      });
-      for (;;) {
-        const task = this.taskRecord(taskId);
-        if (TERMINAL_STATUSES.includes(task.status)) break;
-        const pos = this.store.getPosition(taskId);
-        during = pos.phase.kind;
-        const commit = await this.step(
-          { task, workspace, signal: controller.signal },
-          pos,
-        );
-        if (!commit) break; // waiting for a gate answer
-        if (!this.commit(taskId, runner, pos, commit)) break;
-        this.steps += 1;
-        this.onStep?.({ taskId, step: commit.step, count: this.steps });
-      }
+      // A task that only owes its `finally` steps prepares no workspace: the steps run in the
+      // task folder, which exists however the task ended.
+      if (!finished)
+        await this.stepUntilSettled(taskId, runner, controller.signal, at);
+      // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
+      // given up (the caller releases it when this returns).
+      at.during = "finally";
+      await this.runFinally(taskId);
       if (runner.started) this.appendRunnerEvent(taskId, runner, "stopped");
       return this.outcome(taskId);
     } catch (error) {
       if (isSimulatedCrash(error)) {
         crashed = true;
       } else if (!(error instanceof LeaseLostError)) {
-        this.recordError(taskId, runner, during, error);
+        this.recordError(taskId, runner, at.during, error);
       }
       throw error;
     } finally {
       clearInterval(heartbeat);
       if (!crashed) this.store.releaseLease(taskId, owner);
     }
+  }
+
+  /**
+   * Steps the task until it finishes or stops waiting for something: a gate answer, or the time
+   * the next run of a command stage is due. `at.during` is what an error of a step is logged
+   * with (the phase it happened in).
+   */
+  private async stepUntilSettled(
+    taskId: string,
+    runner: RunnerState,
+    signal: AbortSignal,
+    at: { during: string },
+  ): Promise<void> {
+    const workspace = await prepareWorkspace(this.store, this.workspaces, {
+      paths: this.store.paths,
+      repositories: this.factory.repositories,
+      taskId,
+      request: this.taskRecord(taskId).request,
+    });
+    for (;;) {
+      const task = this.taskRecord(taskId);
+      if (TERMINAL_STATUSES.includes(task.status)) return;
+      const pos = this.store.getPosition(taskId);
+      at.during = pos.phase.kind;
+      const commit = await this.step({ task, workspace, signal }, pos);
+      if (!commit) return; // waiting for a gate answer or for the next run of a command
+      if (!this.commit(taskId, runner, pos, commit)) return;
+      this.steps += 1;
+      this.onStep?.({ taskId, step: commit.step, count: this.steps });
+    }
+  }
+
+  /**
+   * The steps of `x-ofs.finally` the task's end still owes (docs/execution.md). Called after the
+   * loop of `run`, and on a task that is already finished, which is how an end whose steps did
+   * not all finish is completed by the next process that looks at the factory.
+   */
+  private async runFinally(taskId: string): Promise<void> {
+    const steps = this.finally();
+    if (steps.length === 0) return;
+    await runFinallySteps({
+      store: this.store,
+      taskId,
+      steps,
+      commands: this.commands,
+    });
+  }
+
+  /**
+   * Whether the task is at an end whose steps have not all finished and can still run. An end
+   * owes the steps of the factory the task ran under and no others: when this build is of other
+   * files (a step declared after the task ended, a task from before digests), nothing is owed,
+   * or a factory that gains a step would run it for every task it ever finished.
+   */
+  private finallyPending(taskId: string): boolean {
+    const steps = this.finally();
+    if (steps.length === 0) return false;
+    if (factoryState(this.store, taskId).digest !== this.digest) return false;
+    return pendingFinally(
+      this.store.eventsOf(taskId, FINALLY_LOG_TYPES),
+      steps,
+    );
+  }
+
+  /** The factory's `x-ofs.finally` steps; an empty list when it declares none. */
+  private finally(): FinallyStep[] {
+    return finallySteps(this.factory);
   }
 
   outcome(taskId: string): RunOutcome {
@@ -737,7 +841,10 @@ export class Executor {
   // Steps
   // -------------------------------------------------------------------------
 
-  /** Computes the next step from a committed position. Returns undefined while a gate is open. */
+  /**
+   * Computes the next step from a committed position. Returns undefined while a gate is open,
+   * and while a command stage waits for the time its next run is due.
+   */
   private async step(rs: RunState, pos: Position): Promise<Commit | undefined> {
     try {
       const phase = pos.phase;
@@ -1299,66 +1406,36 @@ export class Executor {
 
   /**
    * A command stage (`x-ofs.run`): the runtime runs the command instead of asking for a turn.
-   * There is nobody to ask again, so anything but a successful end fails the task.
+   * There is nobody to ask again, so anything but a successful end fails the task — unless the
+   * code maps to `retry`, when the task waits and the command runs again at the due time
+   * (docs/execution.md). Returns undefined while it waits for that time.
    */
   private async stepCommand(
     rs: RunState,
     pos: Position,
     phase: CommandPhase,
-  ): Promise<Commit> {
+  ): Promise<Commit | undefined> {
     const stage = this.leaf(phase.stage);
     const spec = runSettings(stage);
     if (spec === undefined) {
       const reason = `internal: stage ${stage.name} is in the command step without x-ofs.run`;
       return this.fail(pos, pos, reason, []);
     }
+    // The task waits for the recorded due time: no step, and the run slot is given up.
+    if (waitingFor(phase.retry, this.store.now()) !== undefined)
+      return undefined;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const crashed = startedWithoutEnd(
-      this.store.events(rs.task.id),
-      stage.name,
-      phase.visit,
-    );
-    if (crashed) {
-      return this.fail(
-        pos,
-        pos,
-        `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
-        [],
-      );
-    }
-    const file = makeOutputsFile(
-      this.store.paths,
-      rs.task.id,
-      stage.name,
-      phase.visit,
-    );
-    const env = commandEnv(spec, {
-      taskId: rs.task.id,
-      stage: stage.name,
-      branch: rs.workspace.branch ?? "",
-      outputsFile: file.path,
-      outputs: this.store.outputs(rs.task.id),
-    });
-    if ("failed" in env)
-      return this.fail(pos, pos, `stage ${stage.name}: ${env.failed}`, []);
-    const started: PayloadMap["command.started"] = defined({
-      visit: phase.visit,
-      shell: spec.shell,
-      command: spec.command,
-      cwd: spec.cwd,
-      outputsFile: file.relative,
-    });
-    // Written on its own before the command starts: a log with no `command.ended` after it says
-    // the runtime died while the command ran (docs/execution.md).
-    this.store.append(rs.task.id, [newEvent("command.started", started)], ctx);
-    const began = Date.now();
+    const ready = this.startCommand(rs, phase, stage, spec, ctx);
+    if ("failed" in ready)
+      return this.fail(pos, pos, ready.failed, ready.events ?? []);
+    const { file, env, run, began } = ready;
     const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
       cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
       timeoutMs: spec.timeoutSeconds * 1000,
       // The cleaned environment and the variables the runtime resolved for this command, and
       // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
       // command stage (docs/config.md).
-      env: buildCommandEnv(this.commands, env.env),
+      env: buildCommandEnv(this.commands, env),
     });
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
@@ -1375,14 +1452,26 @@ export class Executor {
           visit: phase.visit,
           exitCode: result.exitCode,
           timedOut: result.timedOut,
-          durationMs: Date.now() - began,
+          durationMs: this.store.now() - began,
           result: end.result,
           output,
           reason: end.reason,
+          run,
         }),
         ctx,
       ),
     ];
+    if (end.result === "retry") {
+      return this.scheduleRetry(pos, phase, {
+        stage,
+        spec,
+        exitCode: result.exitCode,
+        startedAt: phase.retry?.firstStartedAt ?? began,
+        runs: run ?? 1,
+        events,
+        ctx,
+      });
+    }
     if (end.reason !== undefined)
       return this.fail(pos, pos, `stage ${stage.name}: ${end.reason}`, events);
     return this.completeStage(rs, pos, {
@@ -1393,6 +1482,118 @@ export class Executor {
       requested: [],
       events,
     });
+  }
+
+  /**
+   * Everything one run of a command stage needs before it starts: the crash rule, a fresh
+   * outputs file, the variables the command is given, and `command.started` in the log. Returns
+   * why the stage fails instead when the crash rule holds or a reference cannot be resolved.
+   */
+  private startCommand(
+    rs: RunState,
+    phase: CommandPhase,
+    stage: LeafStage,
+    spec: RunSpec,
+    ctx: EventContext,
+  ): CommandStart | { failed: string; events?: NewEvent[] } {
+    const crashed = startedWithoutEnd(
+      this.store.events(rs.task.id),
+      stage.name,
+      phase.visit,
+    );
+    if (crashed) {
+      return {
+        failed: `stage ${stage.name} was running its command when the runtime stopped. The command may have had effects, so the runtime does not run it again by itself: \`ofs retry\` runs it again.`,
+      };
+    }
+    const file = makeOutputsFile(
+      this.store.paths,
+      rs.task.id,
+      stage.name,
+      phase.visit,
+    );
+    const env = commandEnv(spec, {
+      taskId: rs.task.id,
+      stage: stage.name,
+      branch: rs.workspace.branch ?? "",
+      outputsFile: file.path,
+      outputs: this.store.outputs(rs.task.id),
+    });
+    if ("failed" in env)
+      return { failed: `stage ${stage.name}: ${env.failed}` };
+    // Runs of this visit, this one included; absent from the log of a stage that cannot retry.
+    const run = spec.retry ? (phase.retry?.runs ?? 0) + 1 : undefined;
+    const started: PayloadMap["command.started"] = defined({
+      visit: phase.visit,
+      shell: spec.shell,
+      command: spec.command,
+      cwd: spec.cwd,
+      outputsFile: file.relative,
+      run,
+    });
+    // Written on its own before the command starts: a log with no `command.ended` after it says
+    // the runtime died while the command ran (docs/execution.md).
+    this.store.append(rs.task.id, [newEvent("command.started", started)], ctx);
+    return { file, env: env.env, run, began: this.store.now() };
+  }
+
+  /**
+   * A run that ended with a code mapped to `retry`: the task waits until the due time, or the
+   * limit that ends the waiting is reached and the stage fails. The due time goes into the log,
+   * so a process that starts in the middle of the wait resumes at it.
+   */
+  private scheduleRetry(
+    pos: Position,
+    phase: CommandPhase,
+    ask: RetryCommit,
+  ): Commit {
+    const { stage, spec, exitCode, startedAt, runs, events, ctx } = ask;
+    const retry = spec.retry;
+    if (retry === undefined) {
+      const reason = `internal: stage ${stage.name} maps an exit code to retry without x-ofs.run.retry`;
+      return this.fail(pos, pos, reason, events);
+    }
+    const decision = retryDecision({
+      spec: retry,
+      runs,
+      firstStartedAt: startedAt,
+      now: this.store.now(),
+      exitCode,
+    });
+    if ("failed" in decision) {
+      return this.fail(
+        pos,
+        pos,
+        `stage ${stage.name} ${decision.failed}`,
+        events,
+      );
+    }
+    const { dueAt } = decision.wait;
+    events.push(
+      newEvent(
+        "command.retry_scheduled",
+        defined({
+          visit: phase.visit,
+          run: runs,
+          exitCode,
+          intervalSeconds: retry.intervalSeconds,
+          dueAt: new Date(dueAt).toISOString(),
+          firstStartedAt: new Date(startedAt).toISOString(),
+          maxRuns: retry.maxRuns,
+          timeoutSeconds: retry.timeoutSeconds,
+        }),
+        ctx,
+      ),
+    );
+    return {
+      step: "command.retry_scheduled",
+      position: withPhase(pos, {
+        ...phase,
+        retry: { runs, firstStartedAt: startedAt, dueAt },
+      }),
+      status: "waiting_retry",
+      events,
+    };
   }
 
   /**
@@ -1417,13 +1618,14 @@ export class Executor {
         reason: `the command could not be run with ${spec.shell} (${code}); the message is in ${where}`,
       };
     }
-    if (exitResult(spec, result.exitCode) === "fail") {
-      const listed = Object.keys(spec.exitCodes).join(", ");
-      const how = spec.exitCodes[String(result.exitCode)]
-        ? "which the stage maps to fail"
-        : `which the stage does not list (listed: ${listed})`;
+    const mapped = exitResult(spec, result.exitCode);
+    // A code mapped to `retry` asks for another run: no outputs (the file of this run is
+    // discarded) and no failure. `scheduleRetry` decides whether the task waits.
+    if (mapped === "retry") return { result: "retry", outputs: {} };
+    if (mapped === "fail") {
+      const how = exitCodeMapping(spec, result.exitCode);
       return {
-        result: spec.exitCodes[String(result.exitCode)] ? "fail" : "unlisted",
+        result: exitCodeListed(spec, result.exitCode) ? "fail" : "unlisted",
         outputs: {},
         reason: `the command ended with ${code}, ${how}; its output is in ${where}`,
       };

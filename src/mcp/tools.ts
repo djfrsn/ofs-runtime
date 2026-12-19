@@ -45,6 +45,7 @@ const TASK_STATUSES = [
   "queued",
   "running",
   "waiting_gate",
+  "waiting_retry",
   "completed",
   "failed",
   "cancelled",
@@ -178,7 +179,12 @@ interface FactoryHead {
 }
 
 interface FactoryEntry extends FactoryHead {
-  tasks: { running: number; queued: number; waitingGate: number };
+  tasks: {
+    running: number;
+    queued: number;
+    waitingGate: number;
+    waitingRetry: number;
+  };
   openGates: number;
 }
 
@@ -262,6 +268,7 @@ export async function listFactoriesTool(
           running: f.tasks.running,
           queued: f.tasks.queued,
           waitingGate: f.tasks.waiting_gate,
+          waitingRetry: f.tasks.waiting_retry,
         },
         openGates: f.openGates,
       };

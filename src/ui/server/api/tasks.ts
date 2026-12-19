@@ -34,6 +34,8 @@ export function taskRow(
   };
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
+  if (task.retryDueAt !== undefined)
+    row.retryDueAt = new Date(task.retryDueAt).toISOString();
   // A finished task's terminal event is the one that set its current status.
   if (isTerminalStatus(task.status) && facts.statusSince !== undefined)
     row.finishedAt = facts.statusSince;

@@ -480,19 +480,32 @@ items are pulled into the patch; the rest stays in 0.3.
 
 #### 0.2.3: waits, retries and `finally`
 
-- **Changes.** A wait stage runs its command on an interval until it succeeds, or fails the task
-  at its timeout. The exit-code map gains "retry later" with an interval and a limit. `finally`
-  steps (in `x-ofs.finally`) run once when the task ends, however it ends; their failure is logged
-  and does not change the result. Issue part 2 and the rest of part 3.
-- **Pulled forward.** E7: a wait can last days, and the factory files must not change under a task
-  in that time; `task.created` records a digest of the resolved factory, and a later step refuses
-  or flags a change. Done ahead of the rest of 0.2.3 (decisions 256 to 260): a run
-  that finds another digest stops the task until `ofs accept`.
-- **Eval.** With a fake clock: a wait met on the third poll; a process restarted mid-wait resumes
-  at the recorded due time; a timeout fails the task with the reason; a retry stops at its limit;
-  `finally` runs after completed, failed and cancelled. A test that fails today: a factory file
-  edited during a task is flagged.
-- **Size.** Large for a patch: the runtime needs a timer that survives a restart, which it does
+- **Built.** The exit-code map of `x-ofs.run` gains `retry` and the key `default`, and a stage
+  that uses `retry` carries `x-ofs.run.retry` (`intervalSeconds`, and `maxRuns` or
+  `timeoutSeconds`, or both): a wait is `exitCodes: { 0: success, default: retry }`, the command
+  on an interval until it succeeds. The task is then `waiting_retry`, holds no run slot, and
+  resumes at the due time its log records (`command.retry_scheduled`), which `ofs start` picks up
+  when it has come and `ofs run` and `ofs resume` wait for in the foreground; a due time in the
+  past runs the command once. The limit reached fails the task with the limit, the runs, the time
+  and the last exit code, and `ofs retry` starts the command again with fresh limits. Only the
+  successful run's outputs are the stage's. `x-ofs.finally` on the blueprint runs its steps once
+  at every end of the task (`completed`, `failed`, `cancelled`), in order, after the end's event
+  and before the run slot is released; a step that fails is logged, the next one still runs, and
+  nothing of the task's status, result or reason changes. `ofs cancel` of a task no process holds
+  runs the steps itself. Each new diagnostic has its own code and invalid fixture;
+  `examples/wait-factory` uses both, end to end in the tests with a fake clock. Issue part 2 and
+  the rest of part 3.
+- **Pulled forward, and built first.** E7: a wait can last days, and the factory files must not
+  change under a task in that time; `task.created` records a digest of the resolved factory, and
+  a run that finds another digest stops the task until `ofs accept` (decisions 256 to 260).
+- **Eval.** Done, with a fake clock: a wait met on the third run; the outputs of the successful
+  run only; a process restarted mid-wait resumes at the recorded due time; a due time in the past
+  runs once; `maxRuns` and `timeoutSeconds` each reached; no run slot held while waiting (a second
+  task runs with `parallelRuns: 1`); cancel during a wait; the crash rule; `finally` after
+  completed, failed and cancelled, in order; a failing step does not stop the next one and does
+  not change the result; `finally` again after `ofs retry`; a waiting task verifies clean and a
+  tampered due time is reported; a factory file edited during a task is flagged (E7).
+- **Size.** Large for a patch: the runtime needed a wait that survives a restart, which it did
   not have.
 - **Depends on.** 0.2.2.
 

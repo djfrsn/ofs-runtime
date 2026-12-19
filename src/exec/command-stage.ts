@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { Json, JsonObject } from "../model/types.js";
-import type { ExitResult, RunSpec } from "./config.js";
+import { EXIT_CODE_DEFAULT, type ExitResult, type RunSpec } from "./config.js";
 import type { OfsEvent } from "./events.js";
 import { slugify, type FactoryPaths } from "./home.js";
 
@@ -169,10 +169,37 @@ export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
   return { env: Object.fromEntries(env) };
 }
 
-/** What an exit code means for this stage; a code the map does not hold fails. */
+/**
+ * What an exit code means for this stage: its own entry, else the map's `default` entry, else
+ * `fail`. A command that never ran (a timeout, a shell that could not be started) has no code
+ * and always fails, `default` or not: there is no result to read.
+ */
 export function exitResult(spec: RunSpec, exitCode: number | null): ExitResult {
   if (exitCode === null) return "fail";
-  return spec.exitCodes[String(exitCode)] ?? "fail";
+  return (
+    spec.exitCodes[String(exitCode)] ??
+    spec.exitCodes[EXIT_CODE_DEFAULT] ??
+    "fail"
+  );
+}
+
+/** Whether the stage maps this code at all: by its own entry or by the map's `default` entry. */
+export function exitCodeListed(spec: RunSpec, exitCode: number): boolean {
+  return (
+    spec.exitCodes[String(exitCode)] !== undefined ||
+    spec.exitCodes[EXIT_CODE_DEFAULT] !== undefined
+  );
+}
+
+/** How the stage maps `exitCode`, in the words the log and a failure reason use. */
+export function exitCodeMapping(spec: RunSpec, exitCode: number): string {
+  if (spec.exitCodes[String(exitCode)] !== undefined)
+    return `which the stage maps to ${spec.exitCodes[String(exitCode)]}`;
+  const fallback = spec.exitCodes[EXIT_CODE_DEFAULT];
+  const listed = Object.keys(spec.exitCodes).join(", ");
+  return fallback === undefined
+    ? `which the stage does not list (listed: ${listed})`
+    : `which the stage's ${EXIT_CODE_DEFAULT} entry maps to ${fallback}`;
 }
 
 /** The outputs the command wrote, or why the file is not outputs. */

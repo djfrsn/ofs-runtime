@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from "react";
 import type { TaskStatus } from "../../../src/ui/server/api-types.ts";
-import { statusLabel, statusMeaning } from "../format.ts";
+import { retryDueNote, statusLabel, statusMeaning } from "../format.ts";
 import { cx } from "./cx.ts";
 import { Icon, type IconName, StatusIcon } from "./icons.tsx";
 import { VisuallyHidden } from "./text.tsx";
@@ -79,14 +79,29 @@ const NO_RUNTIME_MEANING =
   "no runtime process is alive, so nothing is working on this task; start one with ofs start";
 
 /**
+ * A status's label with what the row adds to it: that no runtime process is alive, or when the
+ * next run of a waiting command stage is due. At most one note; a stale task is the louder of
+ * the two, and no status is ever both.
+ */
+function statusWithNote(
+  status: TaskStatus,
+  notes: { readonly stale: boolean; readonly due: string },
+): string {
+  const note = notes.stale ? NO_RUNTIME_NOTE : notes.due;
+  return note === "" ? statusLabel(status) : `${statusLabel(status)} · ${note}`;
+}
+
+/**
  * A task's status: its symbol and label, with what it means in the tooltip (or beside it, with
- * `meaning`). `stale` marks a `running` task no runtime process is running. `wrap` lets a long
- * label wrap (in a narrow table cell) instead of running past its box.
+ * `meaning`). `stale` marks a `running` task no runtime process is running. `retryDueAt` is when
+ * the next run of a `waiting_retry` task's command stage is due, which the label then says.
+ * `wrap` lets a long label wrap (in a narrow table cell) instead of running past its box.
  */
 export function StatusBadge(props: {
   readonly status: TaskStatus;
   readonly meaning?: boolean;
   readonly stale?: boolean;
+  readonly retryDueAt?: string | undefined;
   readonly wrap?: boolean;
 }) {
   const stale = props.stale === true;
@@ -94,9 +109,12 @@ export function StatusBadge(props: {
   const meaning = stale
     ? `${statusMeaning(props.status)} — ${NO_RUNTIME_MEANING}`
     : statusMeaning(props.status);
-  const label = stale
-    ? `${statusLabel(props.status)} · ${NO_RUNTIME_NOTE}`
-    : statusLabel(props.status);
+  const label = statusWithNote(props.status, {
+    stale,
+    // Only a task that waits has a due time to say; for every other status the row may still
+    // hold the one of a wait it has left behind.
+    due: props.status === "waiting_retry" ? retryDueNote(props.retryDueAt) : "",
+  });
   const needsPerson = props.status === "waiting_gate" || stale;
   const quiet = props.status === "queued" || props.status === "cancelled";
   const badge = (

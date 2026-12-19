@@ -61,6 +61,7 @@ function BoardCard(props: {
           <StatusBadge
             status={task.status}
             stale={staleRunning(task, props.runtimeAlive)}
+            retryDueAt={task.retryDueAt}
             wrap
           />
           <span className="font-mono text-sm text-muted">

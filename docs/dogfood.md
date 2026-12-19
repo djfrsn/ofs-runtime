@@ -296,6 +296,30 @@ were built by agents the foreman started directly, on branches, and merged the s
 owner had said that features need not go through the factory before the control room is
 redesigned.
 
+### After the 0.2.2 tag: two more tasks, both failed at the visit limit
+
+| Task | What | Visits | End | Cost |
+| --- | --- | --- | --- | --- |
+| `t-xhk6kn` | Documents attached to a task (U7) | implement ×4, review ×4 (4 sent back) | **failed** at the visit limit; the foreman fixed two of the three findings left and merged the branch by hand as `32df0ee` | 134.05 USD |
+| `t-7pbue5` | Patch 0.2.3: running a command again later, `x-ofs.finally` | implement ×4, review ×4 (4 sent back) | **failed** at the visit limit with one medium finding left; the foreman merged the branch by hand | 182.80 USD |
+
+- **Four tasks have now failed this way** (`t-ecsu23`, `t-mvqf26`, `t-xhk6kn`, `t-7pbue5`). The
+  cause and the fix are above (decision 272). Both of these ran before the fix.
+- **The scope worker edited the code in `t-7pbue5`.** Its four `edge` turns, which only pick
+  the next stage, made 55, 72, 209 and 27 tool calls: 52 edits and 217 commands were allowed by
+  the permission policy. What it edited after reviews 1 to 3 was committed by the next
+  `implement` visit as that stage's work, and three files it edited after review 4 were left
+  uncommitted when the task failed; the foreman did not take them. In the three other failed
+  tasks the same turns made no tool call, so nothing but the model's own restraint stood in
+  the way. The reviewer's turns on the `codex` adapter log no `permission.decided` at all.
+  Being closed: the permission decision by the kind of the turn, and a check of the tree after
+  a turn that may not write.
+- **What four reviews did not find in `t-7pbue5`**, found by the foreman at the merge: which
+  `x-ofs.finally` steps a finished task still owed was read from the factory's files as they
+  are now, so adding a step to a factory would have run it for every task the factory had ever
+  finished (decision 282). Each of three reviews did find one more place where a misplaced
+  `x-ofs.finally` was not refused; the merge refuses it by walking the whole document.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.

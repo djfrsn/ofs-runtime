@@ -184,6 +184,11 @@ export interface Scope {
 
 export interface ExpandedBlueprint {
   root: Scope;
+  /**
+   * Extension fields (`x-*`) of the `blueprint` object of factory.yaml, by key. `x-ofs.finally`
+   * lives here: it belongs to the whole task, not to a stage (docs/execution.md).
+   */
+  ext: JsonObject;
 }
 
 export interface EffectiveFactory {

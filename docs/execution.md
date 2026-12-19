@@ -10,7 +10,7 @@ choice the spec does not make is marked **Choice**.
 | --- | --- |
 | `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
 | `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
-| `events.ts`, `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
+| `events.ts` (with `event-payloads.ts`), `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
 | `verify.ts` | A task's rows compared with the state its events lead to (`ofs verify`) |
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
@@ -19,6 +19,8 @@ choice the spec does not make is marked **Choice**.
 | `factory-digest.ts`, `factory-accept.ts` | The digest of the factory a task runs under, the check before a run, and `ofs accept` (decisions 256 to 260) |
 | `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
+| `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
+| `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally`: reading them, their environment, and running the ones an end still owes |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
@@ -27,7 +29,9 @@ choice the spec does not make is marked **Choice**.
 ## Tasks and the state store
 
 - A task is one run of the blueprint for one request. Statuses: `queued`,
-  `running`, `waiting_gate`, `completed`, `failed`, `cancelled`.
+  `running`, `waiting_gate`, `waiting_retry` (a command stage asked to be run
+  again later, see [Running a command again later](#running-a-command-again-later)),
+  `completed`, `failed`, `cancelled`.
 - Task ids look like `t-k3m9qa`, gate ids like `g-x7cw2p`: six characters from
   an alphabet without look-alikes (no `0 o 1 l i`). They are random, checked for
   uniqueness in the factory's store, and short enough to type in `ofs answer`.
@@ -61,6 +65,7 @@ field:
 | `tasks.status` | the status of the last `step.committed` (and `task.cancelled`, `task.retried`) |
 | `tasks.position` | the position of the last `step.committed` |
 | `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
+| `tasks.retry_due_at` | the last `command.retry_scheduled`, cleared by a `command.started`, a `task.retried` and every end |
 | `visits.count` | the last `visit.counted` per stage |
 | `stage_outputs` | the last `output.accepted` per stage |
 | `gates` (which gates, their stage, name and mode) | `gate.opened` |
@@ -257,7 +262,7 @@ under [Crashes, leases and errors](#crashes-leases-and-errors).
 | `edges` | Choose the next stage from the scope's `start` or a stage's `to` |
 | `enter` | Count the visit, check `maxVisits`, start a leaf or open a nested scope |
 | `turn` | One stage turn; parse, validate, then go to checks or completion |
-| `command` | Run the command of a command stage (`x-ofs.run`) |
+| `command` | Run the command of a command stage (`x-ofs.run`), or wait for the time its next run is due |
 | `checks` | Run one check command |
 | `gates` | Evaluate one gate |
 | `wait` | Wait for a gate answer (no step until it is answered) |
@@ -514,17 +519,19 @@ Standard output and standard error go to the log as a blob, as a check's output
 does, and are **never** read as outputs. With `x-ofs.outputSchema` the outputs are validated
 against it, and a mismatch fails the task.
 
-**The result.** `exitCodes` maps an exit code to `success` or `fail`; the default
-is `{ 0: success }`, and a code that is not listed fails. A code mapped to
-`success` completes the stage: the runtime commits its work as after any leaf
-stage, the completion gates are evaluated as usual, and the task goes on along
-the stage's edges. Any other end — a code mapped to `fail`, one that is not
-listed, a timeout, a shell that cannot be started, outputs that are not outputs —
-**fails the task**, with a reason that says which of those it was, the exit code,
-and where the output is (the blob of the `command.ended` event). There is nobody
-to ask again, so `x-ofs.maxAttempts` does not apply to a command stage. A command
-that needs the task routed on its result exits with a code mapped to success and
-writes the result to its outputs file, where an edge condition can read it.
+**The result.** `exitCodes` maps an exit code to `success`, `fail` or `retry`
+(see below), and the key `default` covers every code the map does not list; the
+default map is `{ 0: success }`, and without a `default` entry a code that is not
+listed fails. A code mapped to `success` completes the stage: the runtime commits
+its work as after any leaf stage, the completion gates are evaluated as usual, and
+the task goes on along the stage's edges. Any other end — a code mapped to `fail`,
+one that is not listed, a timeout, a shell that cannot be started, outputs that
+are not outputs — **fails the task**, with a reason that says which of those it
+was, the exit code, and where the output is (the blob of the `command.ended`
+event). There is nobody to ask again, so `x-ofs.maxAttempts` does not apply to a
+command stage. A command that needs the task routed on its result exits with a
+code mapped to success and writes the result to its outputs file, where an edge
+condition can read it.
 
 **A crash while the command ran.** `command.started` is logged before the command
 starts and `command.ended` after it ends. When a task is continued and the log
@@ -631,6 +638,153 @@ worker attached one in between) is given in the next prompt of that session,
 completed turn, which is all of them for a session that has had none
 (decision 265). A re-ask after a failed check therefore carries no document
 again.
+
+### Running a command again later
+
+A command stage can ask to be run again instead of ending the stage. A **wait**
+is that mechanism with a map that retries on everything but success: the command
+runs on an interval until it succeeds. A wait is not a kind of stage of its own
+(decision 273).
+
+```yaml
+wait_for_build:
+  worker: foreman
+  prompt: The runtime asks whether the build is ready, every 30 seconds until it is.
+  outputs: '{ "runs": <how many runs it took> }, written by the command.'
+  x-ofs:
+    run:
+      shell: sh
+      command: build-ready || exit 75
+      exitCodes: { 0: success, default: retry }
+      retry:
+        intervalSeconds: 30
+        maxRuns: 20
+        timeoutSeconds: 1800
+```
+
+**The settings.** A stage whose `exitCodes` maps anything to `retry` must carry
+`x-ofs.run.retry`, and one that carries it must map something to `retry`: each
+without the other is refused at `ofs validate`, as is an `intervalSeconds` under
+one second and a `retry` block with neither `maxRuns` nor `timeoutSeconds`
+([validation.md](validation.md)). `maxRuns` is how many times the command may run
+in **one visit** of the stage; `timeoutSeconds` is counted from the first start of
+the command in that visit, and when the next run would start after it the stage
+fails instead of waiting. Both may be given; the first one reached ends the
+waiting.
+
+**While it waits.** A run that ends with a code mapped to `retry` is logged
+(`command.ended` with `result: retry`) together with the time the next run is due
+(`command.retry_scheduled`), and the task becomes **`waiting_retry`**: not
+`running` and not `waiting_gate` (decision 274). Its outputs file is emptied
+before the next run, so only the outputs of the run that succeeds become the
+stage's outputs (decision 277); standard output and error of **every** run go
+to the log as a blob, as they do for any command. The task holds no run slot while
+it waits (`limits.parallelRuns`), so a factory with many waiting tasks still runs
+others (decision 275).
+
+**The due time is durable.** It is in the event log and in the task's row, and a
+process that starts later reads it from there: `ofs start` runs the command of
+each waiting task whose time has come and looks again at its next poll for the
+others, and `ofs resume` and `ofs run` (not detached) wait in the foreground until
+that time, saying so on standard error with the time ([cli.md](cli.md)). A process
+restarted in the middle of a wait resumes at the recorded time, **not** a full
+interval after its own start, and a due time already in the past runs the command
+once, not once per missed interval.
+
+**When the limit is reached** the task fails with a reason that names which limit
+it was, how many runs were made, over how long, and the last exit code: *stage
+wait_for_build stopped waiting after 20 runs over 570s:
+x-ofs.run.retry.maxRuns 20 is reached; the last run ended with exit code 75*.
+`ofs retry` starts the stage's command again with fresh limits: the runs made and
+the due time of that visit are dropped. `ofs cancel` of a waiting task takes
+effect at once and no later run happens.
+
+**Three limits, three different things.** `x-ofs.maxAttempts` counts the turns of
+one visit of a stage an agent works, and a command stage has none.
+`x-ofs.maxVisits` counts how often a task **enters** a stage, over the whole task.
+`x-ofs.run.retry.maxRuns` counts the runs of the command inside **one visit**: a
+wait that polls twenty times is one visit with one attempt, and neither of the
+other two limits is touched by it (decision 276).
+
+**The crash rule of 0.2.2 still holds.** A `command.started` with no
+`command.ended` after it is a command that may have had effects, and the runtime
+does not run it again by itself whatever the retry settings say. A recorded wait
+with **no** run in flight is not such a case: the log's last command event is an
+end, and the task continues by itself at the due time.
+
+### Steps that run when the task ends (`x-ofs.finally`)
+
+The blueprint can carry a list of steps the runtime runs once **each time the task
+reaches an end** — `completed`, `failed` or `cancelled`:
+
+```yaml
+blueprint:
+  worker: foreman
+  x-ofs:
+    finally:
+      - name: note-the-end
+        shell: sh
+        command: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
+        timeoutSeconds: 30
+        env:
+          SUMMARY: "{{outputs.implement.summary}}"
+  start: { to: implement }
+  stages: ...
+```
+
+A step has a `name` (unique in the list, the same characters as a stage name and
+not `start`, `end` or `foreman` either) and the fields of `x-ofs.run` without
+`exitCodes`, `retry` and the outputs file: `shell`, `command`, `cwd`,
+`timeoutSeconds` (default 600) and `env`. `{{` in `command` or `cwd` is refused
+exactly as for a command stage, and `env` takes the same references, each
+naming a stage the blueprint has; a reference to a stage that never ran is the
+**empty string** rather than a failure, because a cleanup step runs after any
+end, early ones included — a reference to a stage the blueprint does not have
+at all is refused at validate instead (`x-ofs/run-unknown-env-stage`).
+**Choice:** the list lives on the blueprint and on no other `x-ofs` — not a stage,
+a gate, an edge, an MCP server entry, the factory, a worker, a scorer or a
+benchmark task — because the steps belong to the whole task. Every other place is
+refused by name, so a cleanup step that would never run is an error and not a
+silence (`x-ofs/finally-not-on-blueprint`, decision 278).
+
+**When they run.** In order, after the event of that end is in the log and before
+the task's run slot is released. Each step runs in the task's **workspace folder**
+(the task's git worktrees are folders inside it), with the cleaned environment of
+[`config.md`](config.md) plus these four (decision 279):
+
+| Variable | Value |
+| --- | --- |
+| `OFS_TASK_ID` | The task |
+| `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
+| `OFS_TASK_STATUS` | The end reached: `completed`, `failed` or `cancelled` |
+| `OFS_TASK_REASON` | The failure or cancel reason, cut to 1000 characters; empty when completed |
+
+**A step changes nothing.** One that fails, times out or cannot be started is
+logged (`finally.ended` with its exit code and where its output is) and the
+**next step still runs**; the task's status, result and failure reason stay what
+the end made them. `ofs show <task>` and the control room's API report the steps
+that did not succeed, so a failed cleanup is not silent (decision 280).
+
+**Each end gets its own run.** A task that ends, is retried with `ofs retry` and
+ends again runs the steps again; every run is logged with the sequence number of
+the end event it belongs to. A task cancelled with `ofs cancel` while no runtime
+process holds it runs the steps in the `ofs cancel` process.
+
+**Crash rule.** An end whose steps did not all finish is completed by the next
+process that looks at the factory (`ofs start`, `ofs resume`), except a step with
+a `finally.started` and no `finally.ended`: that one is **not** run again, and
+`ofs show` says so (decision 281, the crash rule of decision 244).
+
+**An end owes the steps of the factory the task ran under, and no others.** The steps are
+commands of the factory's files, so the rule of [the factory a task runs
+under](#the-factory-a-task-runs-under) holds for them too. A process completes the steps of an
+end only when the factory's files are the ones the task ran under (the digest in its log). When
+they are not — a step was declared or changed after the task ended, the files were edited and
+not accepted, or the task is from before digests — nothing is run for that end and nothing is
+logged on the task: a factory that gains a step does not run it for every task it ever
+finished. `ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
+while the factory's files are changed and not accepted is cancelled, and its steps are not run
+(decision 282).
 
 ### Gates
 

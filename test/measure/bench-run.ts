@@ -142,6 +142,7 @@ export function gateSuites(
         },
       },
     },
+    ext: {},
   };
   const ref = (slug: string): string[] => [
     `github.com:${FIXTURE_KEY}@${repo.shas[slug] ?? ""}`,

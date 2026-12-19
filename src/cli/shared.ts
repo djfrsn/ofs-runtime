@@ -186,6 +186,11 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
     case "cancelled":
       io.stdout(`task ${outcome.taskId} was cancelled\n`);
       return EXIT.failed;
+    case "waiting_retry":
+      io.stdout(
+        `task ${outcome.taskId} waits to run its command again${outcome.retryDueAt === undefined ? "" : `, due at ${outcome.retryDueAt}`}\n  continue it here with: ofs resume ${outcome.taskId}\n`,
+      );
+      return EXIT.ok;
     default:
       io.stdout(`task ${outcome.taskId} is ${outcome.status}\n`);
       return EXIT.ok;
@@ -215,10 +220,20 @@ export async function continueHere(
 ): Promise<number> {
   const printer = new EventPrinter(io);
   const say = (message: string) => io.stdout(`${message}\n`);
+  // A wait for the next run of a command stage goes to standard error, with the time, also with
+  // `--json`: the JSON on standard output stays one object (docs/cli.md).
+  const waiting = (message: string) => io.stderr(`${message}\n`);
   const outcome = await continueTask(
     runtime,
     taskId,
-    asJson ? {} : { onEvent: printer.push, onWait: say, onFollow: say },
+    asJson
+      ? { onRetryWait: waiting }
+      : {
+          onEvent: printer.push,
+          onWait: say,
+          onFollow: say,
+          onRetryWait: waiting,
+        },
   );
   if (asJson) {
     json(io, outcome);

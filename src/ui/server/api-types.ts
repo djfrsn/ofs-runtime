@@ -8,6 +8,8 @@ export type TaskStatus =
   | "queued"
   | "running"
   | "waiting_gate"
+  /** A command stage asked to be run again later; `retryDueAt` is the time of the next run. */
+  | "waiting_retry"
   | "completed"
   | "failed"
   | "cancelled";
@@ -198,6 +200,8 @@ export interface TaskRowView {
   createdAt: string;
   /** When the task entered its current status (from the log). */
   statusSince?: string;
+  /** `waiting_retry`: when the next run of the waiting command stage is due (from the log). */
+  retryDueAt?: string;
   /** Time of the task's terminal event; absent while it has not finished. */
   finishedAt?: string;
   cost: CostView;
@@ -286,6 +290,21 @@ export interface StageVisitView {
   turns: number;
 }
 
+/**
+ * One step of `x-ofs.finally` of the task's last end that did not succeed
+ * (docs/execution.md): a failed cleanup is reported where the task is read, not only in the log.
+ */
+export interface FinallyProblemView {
+  name: string;
+  /** The end it followed: `completed`, `failed` or `cancelled`. */
+  end: string;
+  /** `fail`, `timeout`, `not-started`, or `started` for a step the process died in. */
+  result: string;
+  exitCode?: number | null;
+  /** What went wrong and where its output is. */
+  reason?: string;
+}
+
 export interface TaskDetailView extends TaskRowView {
   request: string;
   failureReason?: string;
@@ -298,6 +317,8 @@ export interface TaskDetailView extends TaskRowView {
   /** One row per stage visit, in the order the task made them. */
   stageVisits: StageVisitView[];
   openGates: GateView[];
+  /** Steps of `x-ofs.finally` that did not succeed (empty when every one did, or there are none). */
+  finallyProblems: FinallyProblemView[];
   eventCount: number;
   /** The newest version of each document attached to the task, oldest name first. */
   documents: TaskDocumentView[];

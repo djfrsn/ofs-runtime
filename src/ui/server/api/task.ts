@@ -98,6 +98,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     visits: facts.visits,
     stageVisits: stageVisitViews(store, taskId),
     openGates: detail.openGates.map((g) => gateView(g, task.request)),
+    finallyProblems: detail.finallyProblems,
     eventCount: store.countTaskEvents(taskId),
     documents: detail.documents.map((d) => ({
       name: d.name,

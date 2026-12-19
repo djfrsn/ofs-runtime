@@ -13,7 +13,12 @@ import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
-import { Store, StoreSchemaError, type RawEventRow } from "../exec/store.js";
+import {
+  Store,
+  StoreSchemaError,
+  type RawEventRow,
+  type TaskStatus,
+} from "../exec/store.js";
 import { verifyTaskState, type TaskVerification } from "../exec/verify.js";
 import {
   readConfig,
@@ -49,15 +54,7 @@ export interface FactorySummary {
   name: string;
   path: string;
   /** Tasks per status. */
-  tasks: Record<
-    | "queued"
-    | "running"
-    | "waiting_gate"
-    | "completed"
-    | "failed"
-    | "cancelled",
-    number
-  >;
+  tasks: Record<TaskStatus, number>;
   openGates: number;
 }
 
@@ -68,6 +65,7 @@ export function listFactories(runtime: StoreSource): FactorySummary[] {
       queued: 0,
       running: 0,
       waiting_gate: 0,
+      waiting_retry: 0,
       completed: 0,
       failed: 0,
       cancelled: 0,

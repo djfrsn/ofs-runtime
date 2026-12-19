@@ -16,11 +16,15 @@ export const cancelCommand: CliCommand = {
       .argument("<task>", "task id")
       .option("--reason <text>", "why (kept in the log)")
       .action((taskId: string, opts: { reason?: string }) =>
-        withRuntime(context, (runtime) => {
+        withRuntime(context, async (runtime) => {
           const terminal = humanTerminal(context, runtime, "cancel a task");
           const cancellation: Cancellation = { ...terminal };
           if (opts.reason !== undefined) cancellation.reason = opts.reason;
-          const task = cancelTask(runtime, taskId, cancellation);
+          // The factory's `x-ofs.finally` steps run in this process when no runtime process
+          // holds the task, so the command can take as long as they do (docs/cli.md).
+          cancellation.onFinallyStep = (step) =>
+            context.io.stdout(`  finally ${step.name}: ${step.command}\n`);
+          const task = await cancelTask(runtime, taskId, cancellation);
           context.io.stdout(
             `task ${task.id} in ${task.factory.name} is ${task.status}\n`,
           );

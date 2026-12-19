@@ -37,14 +37,20 @@ export function projectEvent(
         at,
       );
       break;
+    // A task that reached an end waits for nothing: `retry_due_at` goes with the end.
     case "task.failed":
-      setTask(db, event.taskId, { failure_reason: event.payload.reason }, at);
+      setTask(
+        db,
+        event.taskId,
+        { failure_reason: event.payload.reason, retry_due_at: null },
+        at,
+      );
       break;
     case "task.completed":
       setTask(
         db,
         event.taskId,
-        { result: JSON.stringify(event.payload.result) },
+        { result: JSON.stringify(event.payload.result), retry_due_at: null },
         at,
       );
       break;
@@ -52,7 +58,11 @@ export function projectEvent(
       setTask(
         db,
         event.taskId,
-        { status: "cancelled", failure_reason: event.payload.reason },
+        {
+          status: "cancelled",
+          failure_reason: event.payload.reason,
+          retry_due_at: null,
+        },
         at,
       );
       break;
@@ -63,10 +73,24 @@ export function projectEvent(
         {
           status: "queued",
           failure_reason: null,
+          retry_due_at: null,
           position: JSON.stringify(event.payload.position),
         },
         at,
       );
+      break;
+    // The due time of a waiting command stage (`x-ofs.run.retry`): set when a run is scheduled,
+    // cleared when one starts, so the row says what the log says (`ofs verify`).
+    case "command.retry_scheduled":
+      setTask(
+        db,
+        event.taskId,
+        { retry_due_at: Date.parse(event.payload.dueAt) },
+        at,
+      );
+      break;
+    case "command.started":
+      setTask(db, event.taskId, { retry_due_at: null }, at);
       break;
     default:
       projectStageEvent(db, event, at);

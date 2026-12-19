@@ -22,8 +22,10 @@ import {
 } from "../exec/interventions.js";
 import { TERMINAL_STATUSES } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import type { FinallyStep } from "../exec/finally-steps.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { ProposalRecord } from "../improve/records.js";
+import { runFinallyForTask, underOwnFactory } from "./finally.js";
 import {
   dismissImprovement as writeDismiss,
   runImprove,
@@ -144,12 +146,19 @@ export function answerGate(
   return gateSummary(entry, gate, store.now());
 }
 
-/** Cancels a task that has not finished. */
-export function cancelTask(
+/**
+ * Cancels a task that has not finished, then runs the factory's `x-ofs.finally` steps unless a
+ * live runner holds the task, in which case that runner runs them when it stops. The command
+ * therefore takes as long as the steps do (docs/cli.md); `onFinallyStep` is called before each.
+ */
+export async function cancelTask(
   runtime: Runtime,
   taskId: string,
-  options: HumanActor & { reason?: string } = {},
-): TaskSummary {
+  options: HumanActor & {
+    reason?: string;
+    onFinallyStep?: (step: FinallyStep) => void;
+  } = {},
+): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
   const { entry, store } = locateTask(runtime, taskId);
   writeCancel(store, taskId, {
@@ -160,6 +169,18 @@ export function cancelTask(
       : {}),
     ...(options.reason !== undefined ? { reason: options.reason } : {}),
   });
+  const lease = store.leaseOwner(taskId);
+  if (
+    (lease === undefined || lease.expiresAt <= store.now()) &&
+    (await underOwnFactory(runtime, entry, store, taskId))
+  ) {
+    const config = runtime.config();
+    const run: Parameters<typeof runFinallyForTask>[3] = {
+      commands: { parent: runtime.env, pass: config.commands.env.pass },
+    };
+    if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
+    await runFinallyForTask(entry, store, taskId, run);
+  }
   return taskSummary(
     entry,
     store.getTask(taskId) ?? locateTask(runtime, taskId).task,

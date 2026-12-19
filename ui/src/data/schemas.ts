@@ -64,6 +64,7 @@ const factoryCard: z.ZodType<FactoryCardView> = z.object({
     queued: z.number(),
     running: z.number(),
     waiting_gate: z.number(),
+    waiting_retry: z.number(),
     completed: z.number(),
     failed: z.number(),
     cancelled: z.number(),
@@ -126,11 +127,12 @@ export const costSchema = cost;
 /** An open gate (`GateView`). */
 export const gateSchema = gate;
 
-/** A task's status: one of the six the runtime knows (`TaskStatus`). */
+/** A task's status: one of the seven the runtime knows (`TaskStatus`). */
 export const taskStatusSchema = z.enum([
   "queued",
   "running",
   "waiting_gate",
+  "waiting_retry",
   "completed",
   "failed",
   "cancelled",

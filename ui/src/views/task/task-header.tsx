@@ -230,7 +230,12 @@ export function TaskHeader(props: {
         <ViewTitle verbatim>
           <span className="font-mono">{task.id}</span>
         </ViewTitle>
-        <StatusBadge status={task.status} meaning stale={stale} />
+        <StatusBadge
+          status={task.status}
+          meaning
+          stale={stale}
+          retryDueAt={task.retryDueAt}
+        />
       </div>
       <Request request={task.request} />
       {task.failureReason === undefined ? null : (

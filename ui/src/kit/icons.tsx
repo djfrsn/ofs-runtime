@@ -37,13 +37,15 @@ export function IconFrame(props: {
 
 /**
  * One symbol per status, so a status never depends on colour: a dashed ring (queued), a
- * half-filled ring (running), a diamond (at a gate), a disc with a tick (completed), a square with
- * a cross (failed), a slashed ring (cancelled).
+ * half-filled ring (running), a diamond with a bang (at a gate, where a person is needed), a
+ * plain diamond (waiting for the next run of a command stage, where nobody is), a disc with a
+ * tick (completed), a square with a cross (failed), a slashed ring (cancelled).
  */
 const STATUS_SYMBOL = {
   queued: "ring-dashed",
   running: "ring-half",
   waiting_gate: "diamond-bang",
+  waiting_retry: "diamond-outline",
   completed: "disc-tick",
   failed: "square-cross",
   cancelled: "ring-slash",

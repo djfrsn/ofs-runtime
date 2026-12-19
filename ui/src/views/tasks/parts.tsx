@@ -75,6 +75,7 @@ export function StatusWithMeaning(props: {
       <StatusBadge
         status={props.task.status}
         stale={staleRunning(props.task, props.runtimeAlive)}
+        retryDueAt={props.task.retryDueAt}
         wrap
       />
       <span

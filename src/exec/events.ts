@@ -9,6 +9,24 @@ import type {
   ProofPlanRecordedPayload,
   ProofTamperFlaggedPayload,
 } from "../proof/types.js";
+import type {
+  BenchCheckPayload,
+  CommandOutcome,
+  EdgeConditionPayload,
+  EdgeOption,
+  FinallyOutcome,
+  ReviewIndependence,
+  RiskTier,
+  ScoreTarget,
+  TextRef,
+  TurnCutPayload,
+  Usage,
+  WorkspacePreparedPayload,
+} from "./event-payloads.js";
+
+// The pieces the payloads below are built from live next door, and every reader of the log takes
+// them from here.
+export * from "./event-payloads.js";
 
 /**
  * The event log: one append-only log per factory, the source of truth of every run.
@@ -21,127 +39,11 @@ export type TaskStatusValue =
   | "queued"
   | "running"
   | "waiting_gate"
+  /** A command stage asked to be run again later and the task waits for the due time. */
+  | "waiting_retry"
   | "completed"
   | "failed"
   | "cancelled";
-
-/**
- * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
- * output) are written to `factories/<id>/blobs/<sha256>`; `blob` is that path relative to the
- * factory folder and `excerpt` holds the head and tail.
- */
-export interface TextRef {
-  sha256: string;
-  /** Size in bytes (UTF-8). */
-  size: number;
-  text?: string;
-  blob?: string;
-  excerpt?: { head: string; tail: string };
-}
-
-export interface EdgeOption {
-  to: string;
-  when?: string;
-}
-
-/**
- * The condition that chose an edge (`how: "output"`): the output key, the stage it was read
- * from, and the value seen. A value whose JSON text is longer than `MAX_LOGGED_VALUE`
- * characters is logged by digest and length instead.
- */
-export interface EdgeConditionPayload {
-  output: string;
-  of: string;
-  value?: Json;
-  /** sha256 of the value's JSON text, for a value too long to log. */
-  digest?: string;
-  /** Length of that JSON text in characters. */
-  length?: number;
-}
-
-/** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
-export const MAX_LOGGED_VALUE = 200;
-
-interface Usage {
-  inputTokens?: number;
-  outputTokens?: number;
-  costUsd?: number;
-}
-
-/**
- * A turn the runtime cut (docs/harness.md): which limit cut it, that limit in seconds, and the
- * last thing the agent sent before it. A reader can tell a stalled turn from one that hit the
- * hard limit on wall time without reading the message.
- */
-export interface TurnCutPayload {
-  limit: "stall" | "max";
-  limitSeconds: number;
-  /** ISO time of the last activity; the turn's start when the agent sent nothing at all. */
-  lastActivityAt: string;
-  /** What it was, without its content (`tool call "npm test" (execute)`, `message text`, ...). */
-  lastActivity?: string;
-  /** The stage visit whose turn was cut; absent for a turn that belongs to no stage. */
-  stage?: string;
-  visit?: number;
-}
-
-/** What a score is about: one worker's turns, one stage, or the whole task. */
-export interface ScoreTarget {
-  kind: "worker" | "stage" | "task";
-  /** The worker id or stage name; absent for `task`. */
-  name?: string;
-}
-
-/** One code check of a benchmark task (`x-ofs.checks` on the task), run after the trial. */
-interface BenchCheckPayload {
-  name: string;
-  command: string;
-  passed: boolean;
-  exitCode: number | null;
-  timedOut: boolean;
-  durationMs: number;
-  output: TextRef;
-}
-
-/** One git worktree of a task, as the runtime prepared it. */
-export interface PreparedRepo {
-  /** `owner/name` (with the forge when declared) of the repository. */
-  repository: string;
-  /** Folder of the worktree, relative to the task's workspace folder. */
-  dir: string;
-  branch: string;
-  baseCommit: string;
-}
-
-export interface WorkspacePreparedPayload {
-  /** The base of a workspace that is one git work tree; null for a plain folder or several repositories. */
-  baseCommit: string | null;
-  /** The task's git worktrees (empty for a plain folder or a provider that keeps no manifest). */
-  repos: PreparedRepo[];
-  /**
-   * `prepare`: logged when the workspace was first prepared. `stage.started`: a task started by
-   * an older version, whose base is taken from its first `stage.started` (decision 237).
-   */
-  from: "prepare" | "stage.started";
-}
-
-/**
- * How a command stage's command ended: the result its exit code maps to, a code the stage does
- * not list, the timeout, a shell that could not be started, or outputs that are not outputs.
- */
-export type CommandOutcome =
-  | "success"
-  | "fail"
-  | "unlisted"
-  | "timeout"
-  | "not-started"
-  | "bad-outputs";
-
-export type RiskTier = "low" | "medium" | "high";
-export type ReviewIndependence =
-  | "different-family"
-  | "different-model"
-  | "same-model-new-session";
 
 /**
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
@@ -299,6 +201,8 @@ export interface PayloadMap extends HoldPayloadMap, DocumentPayloadMap {
     cwd?: string;
     /** The outputs file of this run, relative to the factory folder. */
     outputsFile: string;
+    /** Which run of this visit it is (1-based); absent for a stage without `x-ofs.run.retry`. */
+    run?: number;
   };
   /** The command of a command stage ended, however it ended. */
   "command.ended": {
@@ -310,7 +214,57 @@ export interface PayloadMap extends HoldPayloadMap, DocumentPayloadMap {
     result: CommandOutcome;
     /** Standard output and error, as a check's output: a blob, never read as outputs. */
     output: TextRef;
-    /** Why the stage failed; absent when `result` is `success`. */
+    /** Why the stage failed; absent when `result` is `success` or `retry`. */
+    reason?: string;
+    /** Which run of this visit it was (1-based); absent for a stage without `x-ofs.run.retry`. */
+    run?: number;
+  };
+  /**
+   * The run ended with a code mapped to `retry` and the task waits: the due time of the next
+   * run, which a process that starts in the middle of the wait reads from here.
+   */
+  "command.retry_scheduled": {
+    visit: number;
+    /** The run that just ended (1-based). */
+    run: number;
+    exitCode: number | null;
+    intervalSeconds: number;
+    /** ISO time of the next run: the time the runtime waits for, not an interval it adds. */
+    dueAt: string;
+    /** ISO time of the first start of the command in this visit: what the timeout counts from. */
+    firstStartedAt: string;
+    maxRuns?: number;
+    timeoutSeconds?: number;
+  };
+  // --- the steps of `x-ofs.finally` (docs/execution.md) --------------------
+  /**
+   * Written on its own right before one step starts, so a log that holds it without a
+   * `finally.ended` says the process died while the step ran: that step is not run again.
+   */
+  "finally.started": {
+    /** The end the step belongs to, and the sequence number of the event of that end. */
+    end: TaskStatusValue;
+    endSeq: number;
+    step: string;
+    /** Position of the step in `x-ofs.finally` (0-based). */
+    index: number;
+    shell: string;
+    command: string;
+    cwd?: string;
+  };
+  /** One step ended, however it ended. Nothing about the task's status or result changes. */
+  "finally.ended": {
+    end: TaskStatusValue;
+    endSeq: number;
+    step: string;
+    index: number;
+    exitCode: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    result: FinallyOutcome;
+    /** Standard output and error, as a check's output: a blob. */
+    output: TextRef;
+    /** What went wrong; absent when `result` is `success`. */
     reason?: string;
   };
   // --- gates -------------------------------------------------------------------

@@ -1,0 +1,109 @@
+/**
+ * The `x-ofs.finally` steps of a registered factory, read from its `factory.yaml` and run for a
+ * task that is at an end whose steps are not all in the log (docs/execution.md).
+ *
+ * `ofs start` needs the steps of every registered factory on every poll, to see which tasks still
+ * owe some, and `ofs cancel` needs them without a runtime process: both would be far too
+ * expensive through `Runtime.prepare`, which validates the factory and starts its agents. The
+ * steps name no shared component, so reading the `blueprint` object of the file is enough, and
+ * the list it yields is the one the executor runs.
+ */
+import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "yaml";
+import { z } from "zod";
+import type { CommandEnvRule } from "../exec/command-env.js";
+import { runFinallySteps, type FinallyRunResult } from "../exec/finally-run.js";
+import { finallyStepsOf, type FinallyStep } from "../exec/finally-steps.js";
+import { factoryState } from "../exec/factory-digest.js";
+import type { Store } from "../exec/store.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import type { Runtime } from "./runtime.js";
+
+/** factory.yaml with a `blueprint` mapping; anything else has no steps to read. */
+const blueprintSchema = z.object({
+  blueprint: z.record(z.string(), z.json()),
+});
+
+/** The file's steps, by factory path and modification time. */
+const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();
+
+/**
+ * The `x-ofs.finally` steps declared in the factory at `path`, or an empty list when it declares
+ * none, cannot be read, or holds something `ofs validate` refuses. Cached by the file's
+ * modification time, as the control room caches the repositories it reads from the same file.
+ */
+export function readFinallySteps(path: string): FinallyStep[] {
+  const file = join(path, "factory.yaml");
+  let mtimeMs: number;
+  try {
+    mtimeMs = statSync(file).mtimeMs;
+  } catch {
+    return [];
+  }
+  const cached = cache.get(path);
+  if (cached && cached.mtimeMs === mtimeMs) return cached.steps;
+  let steps: FinallyStep[] = [];
+  try {
+    const data = blueprintSchema.safeParse(parse(readFileSync(file, "utf8")));
+    if (data.success) steps = finallyStepsOf(data.data.blueprint);
+  } catch {
+    steps = [];
+  }
+  cache.set(path, { mtimeMs, steps });
+  return steps;
+}
+
+/**
+ * Whether the factory's files, as they are now, are the ones the task ran under. The steps of an
+ * end are commands of those files: under other files (changed and not accepted, or not valid)
+ * they are not run, as no other command of a changed factory is (decision 257).
+ */
+export async function underOwnFactory(
+  runtime: Runtime,
+  entry: RegisteredFactory,
+  store: Store,
+  taskId: string,
+): Promise<boolean> {
+  const own = factoryState(store, taskId).digest;
+  if (own === undefined) return false;
+  try {
+    const use = await runtime.use(entry);
+    try {
+      return use.build.executor.digest === own;
+    } finally {
+      await use.done();
+    }
+  } catch {
+    return false;
+  }
+}
+
+export interface FinallyForOptions {
+  /** The machine's rule for the environment of commands the runtime runs (docs/config.md). */
+  commands: CommandEnvRule;
+  /** Called before each step runs, so a command can print it. */
+  onStep?: (step: FinallyStep) => void;
+}
+
+/**
+ * Runs the steps the task's end still owes, in this process. Does nothing when the factory
+ * declares none or when the log already accounts for every step of that end.
+ */
+export async function runFinallyForTask(
+  entry: RegisteredFactory,
+  store: Store,
+  taskId: string,
+  options: FinallyForOptions,
+): Promise<FinallyRunResult> {
+  const steps = readFinallySteps(entry.path);
+  if (steps.length === 0) return { ran: [], dangling: [] };
+  const run: Parameters<typeof runFinallySteps>[0] = {
+    store,
+    taskId,
+    steps,
+    commands: options.commands,
+  };
+  if (options.onStep !== undefined) run.onStep = options.onStep;
+  return runFinallySteps(run);
+}

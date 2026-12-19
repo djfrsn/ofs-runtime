@@ -28,6 +28,7 @@ const UNFINISHED: readonly TaskStatusName[] = [
   "queued",
   "running",
   "waiting_gate",
+  "waiting_retry",
 ];
 
 function entry(ctx: UiContext, id: string): RegisteredFactory {

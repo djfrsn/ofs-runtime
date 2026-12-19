@@ -1,0 +1,133 @@
+/**
+ * The pieces the event payloads of `events.ts` are built from: a text kept by digest, the values
+ * a few payloads share, and the small unions a reader matches on. `events.ts` re-exports every
+ * name here, so an importer of the event log sees one module.
+ *
+ * They live apart from `PayloadMap` only so that neither file grows past what one screenful of
+ * `docs/events.md` describes; nothing here knows about a task, a store or a step.
+ */
+import type { Json } from "../model/types.js";
+
+/**
+ * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
+ * output) are written to `factories/<id>/blobs/<sha256>`; `blob` is that path relative to the
+ * factory folder and `excerpt` holds the head and tail.
+ */
+export interface TextRef {
+  sha256: string;
+  /** Size in bytes (UTF-8). */
+  size: number;
+  text?: string;
+  blob?: string;
+  excerpt?: { head: string; tail: string };
+}
+
+export interface EdgeOption {
+  to: string;
+  when?: string;
+}
+
+/**
+ * The condition that chose an edge (`how: "output"`): the output key, the stage it was read
+ * from, and the value seen. A value whose JSON text is longer than `MAX_LOGGED_VALUE`
+ * characters is logged by digest and length instead.
+ */
+export interface EdgeConditionPayload {
+  output: string;
+  of: string;
+  value?: Json;
+  /** sha256 of the value's JSON text, for a value too long to log. */
+  digest?: string;
+  /** Length of that JSON text in characters. */
+  length?: number;
+}
+
+/** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
+export const MAX_LOGGED_VALUE = 200;
+
+/** What an agent reported about a turn's cost. */
+export interface Usage {
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+}
+
+/**
+ * A turn the runtime cut (docs/harness.md): which limit cut it, that limit in seconds, and the
+ * last thing the agent sent before it. A reader can tell a stalled turn from one that hit the
+ * hard limit on wall time without reading the message.
+ */
+export interface TurnCutPayload {
+  limit: "stall" | "max";
+  limitSeconds: number;
+  /** ISO time of the last activity; the turn's start when the agent sent nothing at all. */
+  lastActivityAt: string;
+  /** What it was, without its content (`tool call "npm test" (execute)`, `message text`, ...). */
+  lastActivity?: string;
+  /** The stage visit whose turn was cut; absent for a turn that belongs to no stage. */
+  stage?: string;
+  visit?: number;
+}
+
+/** What a score is about: one worker's turns, one stage, or the whole task. */
+export interface ScoreTarget {
+  kind: "worker" | "stage" | "task";
+  /** The worker id or stage name; absent for `task`. */
+  name?: string;
+}
+
+/** One code check of a benchmark task (`x-ofs.checks` on the task), run after the trial. */
+export interface BenchCheckPayload {
+  name: string;
+  command: string;
+  passed: boolean;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  output: TextRef;
+}
+
+/** One git worktree of a task, as the runtime prepared it. */
+export interface PreparedRepo {
+  /** `owner/name` (with the forge when declared) of the repository. */
+  repository: string;
+  /** Folder of the worktree, relative to the task's workspace folder. */
+  dir: string;
+  branch: string;
+  baseCommit: string;
+}
+
+export interface WorkspacePreparedPayload {
+  /** The base of a workspace that is one git work tree; null for a plain folder or several repositories. */
+  baseCommit: string | null;
+  /** The task's git worktrees (empty for a plain folder or a provider that keeps no manifest). */
+  repos: PreparedRepo[];
+  /**
+   * `prepare`: logged when the workspace was first prepared. `stage.started`: a task started by
+   * an older version, whose base is taken from its first `stage.started` (decision 237).
+   */
+  from: "prepare" | "stage.started";
+}
+
+/**
+ * How a command stage's command ended: the result its exit code maps to, a code the stage does
+ * not list, the timeout, a shell that could not be started, or outputs that are not outputs.
+ * `retry` is a code the stage asks to be run again on (`x-ofs.run.retry`).
+ */
+export type CommandOutcome =
+  | "success"
+  | "fail"
+  | "retry"
+  | "unlisted"
+  | "timeout"
+  | "not-started"
+  | "bad-outputs";
+
+/** How one `x-ofs.finally` step ended. There is no `retry`: a step runs once per end. */
+export type FinallyOutcome = "success" | "fail" | "timeout" | "not-started";
+
+export type RiskTier = "low" | "medium" | "high";
+export type ReviewIndependence =
+  | "different-family"
+  | "different-model"
+  | "same-model-new-session";

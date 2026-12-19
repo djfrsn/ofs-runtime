@@ -1,4 +1,8 @@
+import { FINALLY_LOG_TYPES, pendingFinally } from "../../exec/finally-steps.js";
 import { getTask } from "../../runtime/api.js";
+import { readFinallySteps } from "../../runtime/finally.js";
+import { locateTask } from "../../runtime/records.js";
+import type { Runtime } from "../../runtime/runtime.js";
 import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
 import {
@@ -7,6 +11,18 @@ import {
   formatRepositories,
   withRuntime,
 } from "../shared.js";
+
+/**
+ * Whether the task's last end still owes some of the factory's `x-ofs.finally` steps: the crash
+ * rule (docs/execution.md). A terminal task with none owed needs no run here; one that does is
+ * completed by this process, the same as `ofs start` would (`Executor.run`, `runnable`).
+ */
+function owesFinally(runtime: Runtime, taskId: string): boolean {
+  const { entry, store } = locateTask(runtime, taskId);
+  const steps = readFinallySteps(entry.path);
+  if (steps.length === 0) return false;
+  return pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps);
+}
 
 /** `ofs resume <task> [--json]`: continue a queued, answered or interrupted task here. */
 export const resumeCommand: CliCommand = {
@@ -24,7 +40,8 @@ export const resumeCommand: CliCommand = {
           const task = getTask(runtime, taskId);
           if (
             !opts.json &&
-            ["completed", "failed", "cancelled"].includes(task.status)
+            ["completed", "failed", "cancelled"].includes(task.status) &&
+            !owesFinally(runtime, task.id)
           ) {
             io.stdout(
               `task ${task.id} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,

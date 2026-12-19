@@ -29,6 +29,7 @@ function factory(over: Partial<FactoryCardView> = {}): FactoryCardView {
       queued: 1,
       running: 1,
       waiting_gate: 1,
+      waiting_retry: 0,
       completed: 3,
       failed: 1,
       cancelled: 0,

@@ -210,6 +210,74 @@ export const COMMAND_CASES: Case[] = [
     expect: [["schema/enum", F]],
   },
 
+  // ----- x-ofs.run.retry: a command that asks to be run again later ----------------
+  {
+    name: "retry: a wait (every other code retries) with both limits is valid",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: {
+          ...RUN,
+          exitCodes: { 0: "success", default: "retry" },
+          retry: { intervalSeconds: 30, maxRuns: 20, timeoutSeconds: 600 },
+        },
+      }),
+    expect: [],
+  },
+  {
+    name: "retry: settings without a retry in the exit-code map",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: { ...RUN, retry: { intervalSeconds: 30, maxRuns: 3 } },
+      }),
+    expect: [["x-ofs/run-retry-without-code", F]],
+  },
+  {
+    name: "retry: a retry in the exit-code map without the settings",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: { ...RUN, exitCodes: { 0: "success", 75: "retry" } },
+      }),
+    expect: [["x-ofs/run-retry-code-without-settings", F]],
+  },
+  {
+    name: "retry: an interval under a second",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: {
+          ...RUN,
+          exitCodes: { 0: "success", 75: "retry" },
+          retry: { intervalSeconds: 0, maxRuns: 3 },
+        },
+      }),
+    expect: [["x-ofs/run-retry-interval-too-short", F]],
+  },
+  {
+    name: "retry: neither a run limit nor a timeout",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: {
+          ...RUN,
+          exitCodes: { 0: "success", 75: "retry" },
+          retry: { intervalSeconds: 30 },
+        },
+      }),
+    expect: [["x-ofs/run-retry-no-limit", F]],
+  },
+  {
+    name: "retry: a result the schema does not know",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        run: { ...RUN, exitCodes: { 0: "success", 75: "later" } },
+      }),
+    expect: [["schema/enum", F]],
+  },
+
   // ----- x-ofs.when on an edge: the runtime follows the list ------------------------
   {
     name: "when: conditions on every edge of a list are valid",

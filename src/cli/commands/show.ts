@@ -18,6 +18,16 @@ function factoryLine(t: TaskDetail): string {
 }
 
 /** `ofs show <task> [--json]`: status, position, open gate, outputs. */
+/** The task's documents, one per line under a title; nothing when it has none. */
+function documentLines(documents: TaskDetail["documents"]): string {
+  if (documents.length === 0) return "";
+  const lines = documents.map(
+    (d) =>
+      `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${d.by.kind === "person" ? "a person" : `stage ${d.by.stage} visit ${d.by.visit}`}): ${d.title}\n`,
+  );
+  return `  documents:\n${lines.join("")}`;
+}
+
 export const showCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -40,6 +50,13 @@ export const showCommand: CliCommand = {
           io.stdout(
             `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
           );
+          if (t.retryDueAt !== undefined)
+            io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
+          // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
+          for (const step of t.finallyProblems)
+            io.stdout(
+              `  finally ${step.name} (after ${step.end}): ${step.result}${step.reason === undefined ? "" : ` — ${step.reason}`}\n`,
+            );
           io.stdout(
             `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
           );
@@ -53,11 +70,7 @@ export const showCommand: CliCommand = {
             );
           if (t.costUsd !== undefined)
             io.stdout(`  reported cost: ${t.costUsd} USD\n`);
-          if (t.documents.length > 0) io.stdout("  documents:\n");
-          for (const d of t.documents)
-            io.stdout(
-              `    ${d.name} (${d.kind}, ${d.size} bytes, version ${d.version}, by ${d.by.kind === "person" ? "a person" : `stage ${d.by.stage} visit ${d.by.visit}`}): ${d.title}\n`,
-            );
+          io.stdout(documentLines(t.documents));
           for (const gate of t.openGates)
             io.stdout(formatGate(gate).replace(/^/gm, "  "));
           const stages = Object.entries(t.outputs);

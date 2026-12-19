@@ -74,8 +74,9 @@ export function buildEffective(
   }
 
   let blueprint: EffectiveFactory["blueprint"];
-  if (isObject(factory["blueprint"])) {
-    const expanded = expandBlueprint(factory["blueprint"], ctx);
+  const raw = factory["blueprint"];
+  if (isObject(raw)) {
+    const expanded = expandBlueprint(raw, ctx);
     if (expanded) {
       const file = loaded.factory.file;
       const root = normaliseScope("root", expanded.root, "/blueprint", {
@@ -84,7 +85,9 @@ export function buildEffective(
       });
       markImported(root, expanded.origin);
       staffSharedWorkers(root, expanded, workers, ctx);
-      blueprint = { root };
+      // The `x-*` keys of this factory's own `blueprint` object: `x-ofs.finally` is read from
+      // there, and a shared blueprint supplies stages, not the task's cleanup.
+      blueprint = { root, ext: extensionFields(raw) };
     }
   }
 

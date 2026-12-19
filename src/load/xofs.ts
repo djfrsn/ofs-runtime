@@ -16,6 +16,11 @@ import { checkJsonSchema, validateXOfs } from "./schemas.js";
 import { checkTurn } from "./turn-settings.js";
 import { checkEdgeList } from "./xofs-edge.js";
 import { checkStageDocuments } from "./xofs-documents.js";
+import {
+  checkFinally,
+  refuseFinally,
+  refuseFinallyElsewhere,
+} from "./xofs-finally.js";
 import { checkStageRun } from "./xofs-run.js";
 
 const KEY = "x-ofs";
@@ -30,8 +35,12 @@ export function checkStageXOfs(
   if (value === undefined) return [];
   const at = pointer(stagePointer, KEY);
   const schemaProblems = validateXOfs("stage", value, file, at);
-  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
-  const out = checkStageRun(stage, file, stagePointer);
+  // `finally` on a stage is an unknown key to the schema too; its own diagnostic says where the
+  // steps belong, so it is reported beside the schema's.
+  const misplaced = refuseFinally(value, "a stage", file, at);
+  if (schemaProblems.length > 0 || !isObject(value))
+    return [...schemaProblems, ...misplaced];
+  const out = [...misplaced, ...checkStageRun(stage, file, stagePointer)];
   out.push(...checkStageDocuments(stage, file, stagePointer));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
@@ -60,7 +69,11 @@ export function checkGateXOfs(
 ): Diagnostic[] {
   const value = gate[KEY];
   if (value === undefined) return [];
-  return validateXOfs("gate", value, file, pointer(gatePointer, KEY));
+  const at = pointer(gatePointer, KEY);
+  return [
+    ...validateXOfs("gate", value, file, at),
+    ...refuseFinally(value, "a gate", file, at),
+  ];
 }
 
 /** Check names unique within one `x-ofs.checks` list (`at` points at the `x-ofs` value). */
@@ -125,7 +138,22 @@ export function checkStageChecks(
 export function checkScorerXOfs(data: JsonObject, file: string): Diagnostic[] {
   const value = data[KEY];
   if (value === undefined) return [];
-  return validateXOfs("scorer", value, file, pointer("", KEY));
+  const at = pointer("", KEY);
+  return [
+    ...validateXOfs("scorer", value, file, at),
+    ...refuseFinally(value, "a scorer", file, at),
+  ];
+}
+
+/** `x-ofs` in a worker's frontmatter (its role). `finally` belongs on the blueprint, not here. */
+export function checkWorkerXOfs(data: JsonObject, file: string): Diagnostic[] {
+  const value = data[KEY];
+  if (value === undefined) return [];
+  const at = pointer("", KEY);
+  return [
+    ...validateXOfs("worker", value, file, at),
+    ...refuseFinally(value, "a worker", file, at),
+  ];
 }
 
 /** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
@@ -137,8 +165,10 @@ export function checkBenchmarkTaskXOfs(
   if (value === undefined) return [];
   const at = pointer("", KEY);
   const schemaProblems = validateXOfs("benchmarkTask", value, file, at);
-  if (schemaProblems.length > 0 || !isObject(value)) return schemaProblems;
-  return duplicateCheckNames(value, file, at, "task");
+  const misplaced = refuseFinally(value, "a benchmark task", file, at);
+  if (schemaProblems.length > 0 || !isObject(value))
+    return [...schemaProblems, ...misplaced];
+  return [...misplaced, ...duplicateCheckNames(value, file, at, "task")];
 }
 
 /** `x-ofs.defaults.turn` of the factory; its shape has already been checked. */
@@ -154,7 +184,22 @@ function checkFactoryXOfs(factory: JsonObject, file: string): Diagnostic[] {
   if (value === undefined) return [];
   const at = pointer("", KEY);
   const problems = validateXOfs("factory", value, file, at);
-  return problems.length > 0 ? problems : factoryTurn(value, file, at);
+  const misplaced = refuseFinally(value, "the factory", file, at);
+  return problems.length > 0
+    ? [...problems, ...misplaced]
+    : [...misplaced, ...factoryTurn(value, file, at)];
+}
+
+/** `x-ofs` on the `blueprint` object of factory.yaml: its shape, and the `finally` steps. */
+function checkBlueprintXOfs(factory: JsonObject, file: string): Diagnostic[] {
+  const blueprint = factory["blueprint"];
+  const value = isObject(blueprint) ? blueprint[KEY] : undefined;
+  if (value === undefined) return [];
+  const at = pointer("/blueprint", KEY);
+  const problems = validateXOfs("blueprint", value, file, at);
+  return problems.length > 0
+    ? problems
+    : checkFinally(blueprint, file, "/blueprint");
 }
 
 /** Validates `x-ofs` on each entry of an `mcpServers` map. `mapPointer` points at the map. */
@@ -167,13 +212,12 @@ export function checkMcpServersXOfs(
   const out: Diagnostic[] = [];
   for (const [name, entry] of Object.entries(servers)) {
     if (!isObject(entry) || entry[KEY] === undefined) continue;
+    const at = pointer(mapPointer, name, KEY);
     out.push(
-      ...validateXOfs(
-        "mcpServer",
-        entry[KEY],
-        file,
-        pointer(mapPointer, name, KEY),
-      ),
+      ...validateXOfs("mcpServer", entry[KEY], file, at),
+      // `finally` on an MCP server entry is an unknown key to the schema too; its own diagnostic
+      // says where the steps belong, so it is reported beside the schema's.
+      ...refuseFinally(entry[KEY], "an MCP server entry", file, at),
     );
   }
   return out;
@@ -190,20 +234,30 @@ function startEdges(
   return checkEdgeList(start["to"], file, pointer(at, "start", "to"));
 }
 
-/** Every `x-ofs` value of factory.yaml: the factory itself, its MCP server entries, each stage, each gate and each edge. */
+/** Every `x-ofs` value of factory.yaml: the factory itself, its worker defaults, its MCP server entries, each stage, each gate and each edge. */
 export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   const out = checkFactoryXOfs(factory, file);
+  out.push(...checkBlueprintXOfs(factory, file));
   out.push(...startEdges(factory["blueprint"], "/blueprint", file));
   out.push(...checkMcpServersXOfs(factory["mcpServers"], file, "/mcpServers"));
   const defaults = factory["workerDefaults"];
-  if (isObject(defaults))
+  if (isObject(defaults)) {
     out.push(
       ...checkMcpServersXOfs(
         defaults["mcpServers"],
         file,
         "/workerDefaults/mcpServers",
       ),
+      // `finally` on workerDefaults is an unknown key to no schema (workerDefaults allows any
+      // `x-` key through), so this is the only diagnostic that says where the steps belong.
+      ...refuseFinally(
+        defaults[KEY],
+        "worker defaults",
+        file,
+        pointer("/workerDefaults", KEY),
+      ),
     );
+  }
   walkRawStages(
     factory["blueprint"],
     "/blueprint",
@@ -223,5 +277,12 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
       }
     },
   );
+  // Every other `x-ofs` of the document, so a place nobody listed is still refused.
+  const reported = new Set(
+    out
+      .filter((d) => d.code === "x-ofs/finally-not-on-blueprint")
+      .map((d) => d.pointer ?? ""),
+  );
+  out.push(...refuseFinallyElsewhere(factory, file, reported));
   return out;
 }

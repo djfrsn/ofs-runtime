@@ -13,6 +13,7 @@ import type {
 import { diag } from "./codes.js";
 import { isObject, isString, pointer } from "./json.js";
 import { validateXOfs } from "./schemas.js";
+import { refuseFinally } from "./xofs-finally.js";
 
 const KEY = "x-ofs";
 const WHEN_KEYS = ["output", "of", "equals", "in"];
@@ -104,15 +105,21 @@ function checkEdge(edge: JsonObject, file: string, at: string): EdgeCheck {
   if (value === undefined) return { diagnostics: [], conditional: false };
   const xAt = pointer(at, KEY);
   const problems = validateXOfs("edge", value, file, xAt);
+  // `finally` on an edge is an unknown key to the schema too; its own diagnostic says where the
+  // steps belong, so it is reported beside the schema's (as for a stage, a gate or the factory).
+  const misplaced = refuseFinally(value, "an edge", file, xAt);
   if (problems.length > 0) {
     return {
-      diagnostics: problems,
+      diagnostics: [...problems, ...misplaced],
       conditional: isObject(value) && value["when"] !== undefined,
     };
   }
   const when = whenOf(edge);
-  if (when === undefined) return { diagnostics: [], conditional: false };
-  const diagnostics = checkWhenKeys(when, file, pointer(xAt, "when"));
+  if (when === undefined) return { diagnostics: misplaced, conditional: false };
+  const diagnostics = [
+    ...misplaced,
+    ...checkWhenKeys(when, file, pointer(xAt, "when")),
+  ];
   if (!isString(edge["when"]) || edge["when"].trim() === "") {
     diagnostics.push(
       diag(

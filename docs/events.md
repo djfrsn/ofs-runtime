@@ -12,8 +12,9 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
   public, so validation of human input lives in `answerGate`, `cancelTask` and
   `retryTask` by convention: other code should call those.
 - **Rebuildable.** `rebuildTaskState(events)` rebuilds a task's status,
-  position, visit counters, gates (open and answered) and accepted outputs from
-  its events alone. Tests compare it with the cached state, also after crashes.
+  position, visit counters, gates (open and answered), accepted outputs and the
+  time the next run of a waiting command stage is due from its events alone.
+  Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
   `step.committed` checkpoint together, or nothing. The one exception is
   `turn.started`, appended on its own before the turn the step waits for (see
@@ -160,15 +161,29 @@ accepted outputs are an ordinary `output.accepted`.
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `command.started` | `visit`, `shell`, `command`, `cwd?` (`x-ofs.run.cwd` as written), `outputsFile` (the file of this run, relative to the factory folder) | right before the command starts |
-| `command.ended` | `visit`, `exitCode`, `timedOut`, `durationMs`, `result`, `output` (TextRef, always a blob), `reason?` | the command ended, however it ended |
+| `command.started` | `visit`, `shell`, `command`, `cwd?` (`x-ofs.run.cwd` as written), `outputsFile` (the file of this run, relative to the factory folder), `run?` (which run of the visit it is, for a stage with `x-ofs.run.retry`) | right before the command starts |
+| `command.ended` | `visit`, `exitCode`, `timedOut`, `durationMs`, `result`, `output` (TextRef, always a blob), `reason?`, `run?` | the command ended, however it ended |
+| `command.retry_scheduled` | `visit`, `run` (the run that just ended), `exitCode`, `intervalSeconds`, `dueAt` (ISO time of the next run), `firstStartedAt` (ISO time of the first run of this visit), `maxRuns?`, `timeoutSeconds?` | a run ended with a code mapped to `retry` and the task waits |
 
-`result` is `success`, `fail` (a code the stage maps to fail), `unlisted` (a code
-it does not list), `timeout`, `not-started` (the shell could not be run) or
-`bad-outputs` (the outputs file cannot be read, is not one JSON object, or does
-not match `x-ofs.outputSchema`). Anything but `success` fails the task, and
-`reason` is what the task's failure says: which end it was, the exit code (`none`
-for a timeout and for a shell that never ran) and where the output is.
+`result` is `success`, `fail` (a code the stage maps to fail), `retry` (a code it
+maps to `retry`, see
+[execution.md](execution.md#running-a-command-again-later)), `unlisted` (a code it
+does not list and that no `default` entry covers), `timeout`, `not-started` (the
+shell could not be run) or `bad-outputs` (the outputs file cannot be read, is not
+one JSON object, or does not match `x-ofs.outputSchema`). Anything but `success`
+and `retry` fails the task, and `reason` is what the task's failure says: which
+end it was, the exit code (`none` for a timeout and for a shell that never ran)
+and where the output is.
+
+`command.retry_scheduled` is what makes a wait durable. The task's status becomes
+**`waiting_retry`** and its `tasks.retry_due_at` row holds `dueAt`, so a process
+that starts in the middle of a wait resumes at that time and not a full interval
+after its own start; a `command.started`, a `task.retried` and every end of the
+task clear the row again, and `rebuildTaskState` and `ofs verify` follow the same
+rule. A due time already past runs the command once, not once per missed
+interval. The limit that ends the waiting is in the payload, so a reader can tell
+how much of it is left without the factory file. `renderTrace` leaves the due time
+out and names the interval and the run, so a trace does not change with the clock.
 
 `command.started` is written **before its step ends**, like `turn.started`, but
 it is not information only: a log that holds one with no `command.ended` after it
@@ -215,6 +230,30 @@ Attaching a name again adds a **version**; the earlier one stays in the log and 
 (`ofs document <task> <name> --version n`). Nothing is ever deleted. A person's attachment is
 marked `by: { kind: "person" }`, with the same marking of who asked that `task.created` carries —
 that is, the request's own, since the runtime records no `by` or `channel` for creating a task.
+
+### The steps of `x-ofs.finally`
+
+The steps the runtime runs each time a task reaches an end
+([execution.md](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally)).
+They belong to the task, not to a stage, so their envelope carries no `stage`.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `finally.started` | `end` (`completed`, `failed` or `cancelled`), `endSeq` (seq of the event of that end), `step` (its name), `index` (position in the list), `shell`, `command`, `cwd?` | right before the step starts |
+| `finally.ended` | `end`, `endSeq`, `step`, `index`, `exitCode`, `timedOut`, `durationMs`, `result` (`success`, `fail`, `timeout` or `not-started`), `output` (TextRef, always a blob), `reason?` | the step ended, however it ended |
+
+`endSeq` says **which end** a run belongs to: a task that ends, is retried and
+ends again runs the steps again, and each run names the end event it followed.
+Nothing about the task changes: a step that did not succeed is reported by
+`ofs show` and the control room's API, and the status, the result and the failure
+reason stay as the end made them, so `rebuildTaskState` and the cache tables have
+nothing to derive from these two events.
+
+`finally.started` is written before its step, for the same reason as
+`command.started`: a log that holds one with no `finally.ended` says the process
+died while that step ran, and the runtime never runs that step again. The next
+process that looks at the factory runs the steps of that end that have neither
+event.
 
 ### Gates
 

@@ -131,6 +131,11 @@ function comparePosition(
   );
 }
 
+/** A due time as the report shows it: the ISO time the log holds, or nothing. */
+function dueText(at: number | undefined): string | undefined {
+  return at === undefined ? undefined : new Date(at).toISOString();
+}
+
 function compareTask(
   table: TaskState,
   log: TaskState,
@@ -170,6 +175,16 @@ function compareTask(
       draft("task-result", "result", index.completed ?? index.lastStep),
       jsonText(table.result),
       jsonText(log.result),
+    ),
+    valueDifference(
+      draft(
+        "task-retry-due",
+        "the time the next run of a waiting command stage is due",
+        index.retryDue,
+        "the runtime waits for the recorded time, so a row that says another time would move the next run",
+      ),
+      dueText(table.retryDueAt),
+      dueText(log.retryDueAt),
     ),
     comparePosition(table.position, log.position, index),
   ].filter(kept);

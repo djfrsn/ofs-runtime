@@ -11,6 +11,7 @@ import {
 } from "../../src/mcp/autostart.js";
 import { errorText } from "../../src/mcp/errors.js";
 import {
+  agentTask,
   agentTaskDetail,
   cut,
   HUMAN_ONLY_NOTE,
@@ -69,6 +70,7 @@ describe("what each status means", () => {
     ["queued", "Waiting for a runtime process"],
     ["running", "A runtime process is working on it."],
     ["waiting_gate", "Stopped at a gate"],
+    ["waiting_retry", "asked to be run again later"],
     ["completed", "Finished."],
     ["failed", "the human decides whether to retry it from their terminal"],
     ["cancelled", "Cancelled by the human."],
@@ -128,6 +130,17 @@ describe("a task as the agent sees it", () => {
       });
       expect(view.result).toEqual({ note: cut(long, 1500) });
       expect(view.costUsd).toBe(0.25);
+
+      // A task waiting to run a command again says when the next run is due, so an agent that
+      // relays the status says that nothing has to be done to it (docs/execution.md).
+      const waiting = agentTask({
+        ...started.task,
+        status: "waiting_retry",
+        retryDueAt: "2026-03-08T11:30:00.000Z",
+      });
+      expect(waiting.status).toBe("waiting_retry");
+      expect(waiting.retryDueAt).toBe("2026-03-08T11:30:00.000Z");
+      expect(agentTask(started.task).retryDueAt).toBeUndefined();
     } finally {
       await rt.close();
     }

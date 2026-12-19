@@ -201,6 +201,7 @@ export const TASK_STATUSES: readonly TaskStatus[] = [
   "queued",
   "running",
   "waiting_gate",
+  "waiting_retry",
   "completed",
   "failed",
   "cancelled",
@@ -210,6 +211,7 @@ const STATUS_LABEL = {
   queued: "queued",
   running: "running",
   waiting_gate: "at a gate",
+  waiting_retry: "waiting to run again",
   completed: "completed",
   failed: "failed",
   cancelled: "cancelled",
@@ -220,6 +222,8 @@ const STATUS_MEANING = {
   running:
     "started; its agents and checks work while a runtime process runs it",
   waiting_gate: "waits for a person to answer a gate",
+  waiting_retry:
+    "a command stage asked to be run again: it waits for the time of its next run and holds no run slot",
   completed: "reached the end of its blueprint",
   failed: "stopped on an error or a limit; ofs retry continues it",
   cancelled: "stopped by a person; it does not continue",
@@ -231,4 +235,12 @@ export function statusLabel(status: TaskStatus): string {
 
 export function statusMeaning(status: TaskStatus): string {
   return STATUS_MEANING[status];
+}
+
+/**
+ * What a `waiting_retry` task's badge says beside its label: when the next run of its command
+ * stage is due. Empty when the row holds no due time (another status, or an older event log).
+ */
+export function retryDueNote(dueAt: string | undefined): string {
+  return dueAt === undefined ? "" : `next run ${stamp(dueAt)}`;
 }

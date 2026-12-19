@@ -78,6 +78,9 @@ export const runCommand: CliCommand = {
           const start = startOptions(request, opts);
           if (attached.documents.length > 0)
             start.documents = attached.documents;
+          // A wait for the next run of a command stage goes to standard error, with the time,
+          // also with `--json`: the JSON on standard output stays one object (docs/cli.md).
+          start.onRetryWait = (message: string) => io.stderr(`${message}\n`);
           if (!opts.json) {
             start.onEvent = printer.push;
             start.onWait = (message: string) => io.stdout(`${message}\n`);

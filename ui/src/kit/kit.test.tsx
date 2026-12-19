@@ -35,6 +35,8 @@ test("a status badge never relies on colour: each status has its own symbol and 
     "queued",
     "running",
     "at a gate",
+    // Without a due time (none is passed here) the label of a waiting task says no more.
+    "waiting to run again",
     "completed",
     "failed",
     "cancelled",
@@ -48,6 +50,25 @@ test("a running task with no runtime process says so in its label and its meanin
   render(<StatusBadge status="running" stale meaning />);
   expect(screen.getByText("running · no runtime process")).toBeTruthy();
   expect(screen.getByText(/nothing is working on this task/)).toBeTruthy();
+});
+
+test("a task waiting to run its command again says when the next run is due", () => {
+  render(
+    <StatusBadge
+      status="waiting_retry"
+      retryDueAt="2026-03-08T11:30:00.000Z"
+      meaning
+    />,
+  );
+  // The time is the page's local one, as every other stamp is, so only its shape is asserted.
+  const label = screen.getByText(
+    /^waiting to run again · next run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/,
+  );
+  expect(label).toBeTruthy();
+  expect(screen.getByText(/holds no run slot/)).toBeTruthy();
+  // A due time on any other status is not a wait, so the label says nothing of it.
+  render(<StatusBadge status="failed" retryDueAt="2026-03-08T11:30:00.000Z" />);
+  expect(screen.getByText("failed")).toBeTruthy();
 });
 
 test("a count badge says what it counts to a screen reader and in its tooltip", () => {

@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import type { Json } from "../model/types.js";
 import type { OfsEvent } from "./events.js";
+import { RETRY_DUE_EVENTS } from "./retry.js";
 
 /** Kinds of difference, stable enough for a script to match on. */
 export type DifferenceKind =
@@ -17,6 +18,7 @@ export type DifferenceKind =
   | "task-status"
   | "task-failure-reason"
   | "task-result"
+  | "task-retry-due"
   | "task-position"
   | "stage-visits"
   | "stage-outputs"
@@ -182,6 +184,8 @@ export interface LogIndex {
   completed: DifferenceEvent | undefined;
   failed: DifferenceEvent | undefined;
   cancelled: DifferenceEvent | undefined;
+  /** The last event that set or cleared the due time of a waiting command stage. */
+  retryDue: DifferenceEvent | undefined;
   visit: Map<string, DifferenceEvent>;
   output: Map<string, DifferenceEvent>;
   gateOpened: Map<string, DifferenceEvent>;
@@ -201,12 +205,16 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
     completed: undefined,
     failed: undefined,
     cancelled: undefined,
+    retryDue: undefined,
     visit: new Map(),
     output: new Map(),
     gateOpened: new Map(),
     gateAnswered: new Map(),
   };
   for (const event of events) {
+    // The due time of a waiting command stage is set and cleared by several types, each the last
+    // word while it stands (`retry.ts`), so they are taken together rather than case by case.
+    if (RETRY_DUE_EVENTS.has(event.type)) index.retryDue = ref(event);
     switch (event.type) {
       case "task.created":
         index.created ??= ref(event);
@@ -229,19 +237,21 @@ export function indexLog(events: readonly OfsEvent[]): LogIndex {
       case "output.accepted":
         index.output.set(event.stage ?? "", ref(event));
         break;
-      case "gate.opened":
-        index.gateOpened.set(event.payload.gateId, ref(event));
-        break;
-      case "gate.answered":
-        index.gateAnswered.set(event.payload.gateId, ref(event));
-        break;
-      case "gate.reopened":
-        // An answer counts for the opening it was given in (decision 254).
-        index.gateAnswered.delete(event.payload.gateId);
-        break;
       default:
+        indexGate(index, event);
         break;
     }
   }
   return index;
+}
+
+/** The gate events of the log: the last opening and the answer that stands for it. */
+function indexGate(index: LogIndex, event: OfsEvent): void {
+  if (event.type === "gate.opened")
+    index.gateOpened.set(event.payload.gateId, ref(event));
+  else if (event.type === "gate.answered")
+    index.gateAnswered.set(event.payload.gateId, ref(event));
+  // An answer counts for the opening it was given in (decision 254).
+  else if (event.type === "gate.reopened")
+    index.gateAnswered.delete(event.payload.gateId);
 }

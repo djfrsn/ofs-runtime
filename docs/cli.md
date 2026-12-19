@@ -93,7 +93,9 @@ example-org/web -> /path/to/src/web2
 
 ### `ofs list [--json]`
 
-Registered factories with their path, running and queued tasks, and open gates.
+Registered factories with their path, running and queued tasks, tasks waiting at a gate, tasks
+waiting to run a command again ([`execution.md`](execution.md#running-a-command-again-later)),
+and open gates.
 
 ### `ofs doctor [--no-sessions] [--json]`
 
@@ -210,6 +212,19 @@ gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 
 When the machine's parallel limit is reached, the command says that it waits for a free slot.
 When another process already runs the task, it follows that task's log instead.
 
+**A command stage that waits.** When a command stage asks to be run again later
+([`execution.md`](execution.md#running-a-command-again-later)), the command waits in the
+foreground until the time of the next run has come, and then runs it. It says so **on standard
+error**, once, with that time — also with `--json`, so the JSON on standard output stays one
+object — and it holds no run slot while it waits, so other tasks keep running:
+
+```console
+task t-k3m9qa waits for the next run of its command stage, due at 2026-03-08T11:30:00.000Z (in 30s)
+```
+
+Ctrl-C (or `--detach` from the start) leaves the task where it is: `ofs start` or
+`ofs resume t-k3m9qa` picks the wait up at the recorded time.
+
 **Results are commits.** When a stage ends with uncommitted changes in a worktree of the task,
 the runtime commits them on the task branch `ofs/<task>` (`ofs: <stage> (task <id>)`; turn it
 off with `x-ofs.defaults.commit: off`). A completed task ends with where to find them:
@@ -237,14 +252,21 @@ task t-k3m9qa in web-factory stopped with this error and is queued; its state an
 ### `ofs start [--drain]`
 
 The long-running runtime process for every registered factory. It picks up queued tasks, tasks
-whose gate has been answered, and tasks left running by a process that died (once their lease
-expired), within the parallel limit. One per `$OFS_HOME`: a second one exits with code 2. Its
-heartbeat tells `answer` and `retry` that a runtime process will continue the task. `--drain`
-exits when nothing is runnable. A task whose run stops with an error is not retried for a
-minute (with `--drain`, not again in this process). Each run reads the factory's files again: when
-they changed since the build the process keeps, the task runs on a new build of them, and tasks
-still running on the older build finish on it ([`execution.md`](execution.md#a-build-older-than-the-files)).
-Ctrl-C stops after the running steps.
+whose gate has been answered, tasks left running by a process that died (once their lease
+expired), tasks whose waiting command stage is due to run again, and finished tasks whose
+`x-ofs.finally` steps a dead process left unfinished — within the parallel limit. One per
+`$OFS_HOME`: a second one exits with code 2. Its heartbeat tells `answer` and `retry` that a
+runtime process will continue the task. `--drain` exits when nothing is runnable, which a task
+waiting for a time that has not come is not. A task whose run stops with an error is not retried
+for a minute (with `--drain`, not again in this process). Each run reads the factory's files
+again: when they changed since the build the process keeps, the task runs on a new build of them,
+and tasks still running on the older build finish on it
+([`execution.md`](execution.md#a-build-older-than-the-files)). Ctrl-C stops after the running
+steps.
+
+A waiting command stage holds **no run slot**: `ofs start` looks at each poll for the ones whose
+time has come, runs their command then, and leaves the others alone
+([`execution.md`](execution.md#running-a-command-again-later)).
 
 ```console
 $ ofs start --drain
@@ -312,6 +334,12 @@ $ ofs document t-k3m9qa design.html --out /tmp/design.html
 design.html version 2 (html, 1412 bytes): /tmp/design.html
 ```
 
+A task that is `waiting_retry` also shows the time the next run of its command stage is due. A
+task whose `x-ofs.finally` steps did not all succeed shows one line per step with the end it
+followed, what happened (`fail`, `timeout`, `not-started`, or `started` for a step the process
+died in) and where its output is, so a failed cleanup is not silent
+([`execution.md`](execution.md#steps-that-run-when-the-task-ends-x-ofsfinally)).
+
 ### `ofs log <task> [--json]`
 
 The task's event log: one line per event with time and sequence number, or with `--json` one
@@ -364,13 +392,29 @@ opened again, and the task waits there until a person answers it with `ofs answe
 
 ### `ofs cancel <task> [--reason "..."]`
 
-Cancels a task that has not finished. Its worktree and branch are kept until `ofs clean`.
-Human only.
+Cancels a task that has not finished, a task waiting to run a command again included: no later
+run happens. Its worktree and branch are kept until `ofs clean`. Human only.
+
+When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
+no runtime process holds the task, **this
+command runs them**, so it can take as long as the steps do. Each one is printed as it runs:
+
+```console
+$ ofs cancel t-k3m9qa --reason "superseded"
+task t-k3m9qa in web-factory is cancelled
+  finally note-the-end: printf '%s %s\n' "$OFS_TASK_ID" "$OFS_TASK_STATUS" >> ended.log
+```
 
 ### `ofs retry <task> [--note "..."] [--no-run] [--json]`
 
 Makes a failed task runnable again from the step that failed, then continues it here unless
 `--no-run` or a runtime process is alive. Human only.
+
+A task that failed because its command stage reached the limit of
+[`x-ofs.run.retry`](execution.md#running-a-command-again-later) runs that command again at once
+and with **fresh** limits: the runs made and the due time of that visit are dropped. A task that
+had already reached an end and is retried runs the `x-ofs.finally` steps again when it ends
+again; each run is logged with the end it belongs to.
 
 ### `ofs accept <task> [--no-run] [--json]`, `ofs accept --all [--factory F] [--json]`
 
@@ -405,6 +449,11 @@ than the change the message named.
 Continues a task here: a queued one, one whose gate was answered, or one left running by a
 process that stopped (or by an agent error you have since fixed). A task at an open gate stays
 there (the command shows the gate).
+
+A task waiting to run a command again is continued too: the command waits in the foreground
+until the recorded time, says so on standard error with that time, and runs the command then,
+exactly as `ofs run` does. A finished task whose `x-ofs.finally` steps a dead process left
+unfinished runs the steps it still owes, except one that started and never ended.
 
 ### `ofs clean [<task> | --finished] [--force] [--json]`
 

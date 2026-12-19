@@ -39,6 +39,20 @@ export interface Frame {
   gateAnswers: Record<string, GateAnswer>;
 }
 
+/**
+ * The wait a command stage is in after a run of its command asked to be run again later
+ * (`x-ofs.run.retry`, docs/execution.md). Durable, like the rest of the position: a process that
+ * starts in the middle of a wait resumes at `dueAt` and not a full interval after its own start.
+ */
+export interface RetryState {
+  /** Runs the command has had in this visit of the stage. */
+  runs: number;
+  /** Clock value at the first start of the command in this visit: what the timeout counts from. */
+  firstStartedAt: number;
+  /** Clock value at which the next run is due. */
+  dueAt: number;
+}
+
 /** Re-ask state shared by turns that the runtime may ask again. */
 interface Retry {
   /** 1-based. Attempt 1 is the first ask; each re-ask adds one. */
@@ -80,6 +94,12 @@ export type Phase =
       kind: "command";
       stage: string;
       visit: number;
+      /**
+       * Set once a run of the command asked to be run again later (`x-ofs.run.retry`): the runs
+       * made in this visit, when the first of them started, and when the next one is due. The
+       * task is `waiting_retry` until that time; `ofs retry` clears it, so the limits start again.
+       */
+      retry?: RetryState;
     }
   /** Run the stage's checks, starting at `index`, on outputs that already passed validation. */
   | {

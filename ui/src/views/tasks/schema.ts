@@ -22,6 +22,7 @@ const taskRow: z.ZodType<TaskRowView> = z.object({
   stage: z.string().exactOptional(),
   createdAt: z.string(),
   statusSince: z.string().exactOptional(),
+  retryDueAt: z.string().exactOptional(),
   finishedAt: z.string().exactOptional(),
   cost: costSchema,
   rework: z.number(),

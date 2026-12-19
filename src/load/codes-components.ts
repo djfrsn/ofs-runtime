@@ -75,22 +75,84 @@ export const COMPONENT_CODES = {
     by: "code",
     severity: "error",
     summary:
-      "An `x-ofs.run.env` value holds `{{` but is not exactly one of `{{task.id}}`, `{{task.branch}}` and `{{outputs.<stage>.<key>}}`.",
+      "An `x-ofs.run.env` or `x-ofs.finally[].env` value holds `{{` but is not exactly one of `{{task.id}}`, `{{task.branch}}` and `{{outputs.<stage>.<key>}}`.",
   },
   "x-ofs/run-reserved-env-name": {
     section: "x-ofs",
     by: "code",
     severity: "error",
     summary:
-      "An `x-ofs.run.env` entry names a variable the runtime sets for every command stage (`OFS_TASK_ID`, `OFS_STAGE`, `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`) or the agent-session marker.",
+      "An `x-ofs.run.env` or `x-ofs.finally[].env` entry names a variable the runtime sets for every command of that kind, or the agent-session marker.",
   },
   "x-ofs/run-unknown-env-stage": {
     section: "x-ofs",
     by: "code",
     severity: "error",
     summary:
-      "An `x-ofs.run.env` value reads `{{outputs.<stage>.<key>}}` of a stage the blueprint does not have.",
+      "An `x-ofs.run.env` or `x-ofs.finally[].env` value reads `{{outputs.<stage>.<key>}}` of a stage the blueprint does not have.",
     postExpansion: true,
+  },
+  "x-ofs/run-retry-without-code": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run.retry` on a stage whose `exitCodes` maps nothing to `retry`: nothing would ever be run again.",
+  },
+  "x-ofs/run-retry-code-without-settings": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run.exitCodes` maps a code to `retry` without `x-ofs.run.retry`: there is no interval and no limit.",
+  },
+  "x-ofs/run-retry-interval-too-short": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run.retry.intervalSeconds` is not a whole number of seconds of at least 1.",
+  },
+  "x-ofs/run-retry-no-limit": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run.retry` names neither `maxRuns` nor `timeoutSeconds`: the waiting would never end.",
+  },
+  "x-ofs/finally-unknown-key": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A key of an `x-ofs.finally` step other than `name`, `shell`, `command`, `cwd`, `timeoutSeconds` and `env`.",
+  },
+  "x-ofs/finally-missing-field": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An `x-ofs.finally` step without a `name`, a `shell` or a `command`.",
+  },
+  "x-ofs/finally-duplicate-name": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "Two steps of `x-ofs.finally` share a name.",
+  },
+  "x-ofs/finally-placeholder-in-command": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`{{` in the `command` or `cwd` of an `x-ofs.finally` step: a value of the task reaches it through `env`, never as text.",
+  },
+  "x-ofs/finally-not-on-blueprint": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.finally` somewhere other than the blueprint: the steps belong to the whole task, not to a stage, a gate or the factory.",
   },
   "x-ofs/documents-on-scope-stage": {
     section: "x-ofs",

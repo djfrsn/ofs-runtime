@@ -54,6 +54,11 @@ export interface TaskRecord {
   failureReason?: string;
   /** Set when the task completed: the root scope's result. */
   result?: Json;
+  /**
+   * Set while a command stage waits to be run again (`status` is `waiting_retry`): the clock
+   * value of the next run, as the task's `command.retry_scheduled` recorded it.
+   */
+  retryDueAt?: number;
   createdAt: number;
   updatedAt: number;
 }
@@ -231,6 +236,11 @@ const MIGRATIONS: readonly string[] = [
     owner TEXT NOT NULL,
     expires_at INTEGER NOT NULL
   );
+  `,
+  // When the next run of a waiting command stage is due (`x-ofs.run.retry`), so that a process
+  // that starts in the middle of a wait finds it without reading the task's log.
+  `
+  ALTER TABLE tasks ADD COLUMN retry_due_at INTEGER;
   `,
 ];
 
@@ -808,6 +818,7 @@ export class Store {
     if (task.failureReason !== undefined)
       state.failureReason = task.failureReason;
     if (task.result !== undefined) state.result = task.result;
+    if (task.retryDueAt !== undefined) state.retryDueAt = task.retryDueAt;
     return state;
   }
 
@@ -1014,6 +1025,8 @@ function taskFromRow(r: Row): TaskRecord {
   if (entryStage !== undefined) task.entryStage = entryStage;
   const failure = optStr(r["failure_reason"]);
   if (failure !== undefined) task.failureReason = failure;
+  const due = optNum(r["retry_due_at"]);
+  if (due !== undefined) task.retryDueAt = due;
   const result = optParse<Json>(r["result"]);
   if (result !== undefined) task.result = result;
   return task;

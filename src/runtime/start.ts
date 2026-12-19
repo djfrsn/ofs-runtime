@@ -10,8 +10,14 @@ import {
   FactoryChangedError,
   StaleBuildError,
 } from "../exec/factory-digest.js";
-import type { Store, TaskRecord } from "../exec/store.js";
+import type { FinallyStep } from "../exec/finally-steps.js";
+import {
+  TERMINAL_STATUSES,
+  type Store,
+  type TaskRecord,
+} from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
+import { readFinallySteps } from "./finally.js";
 import { slotRequest } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
@@ -49,18 +55,16 @@ function leased(store: Store, taskId: string): boolean {
   return lease !== undefined && lease.expiresAt > store.now();
 }
 
-/** Tasks a runtime process should run now, in creation order. */
-function runnableTasks(store: Store): TaskRecord[] {
+/**
+ * Tasks a runtime process should run now, in creation order: queued, answered and interrupted
+ * ones, those whose waiting command stage is due (`x-ofs.run.retry`), and finished ones whose
+ * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
+ * not come is not one: `runnable` says so, and the loop looks again at the next poll.
+ */
+function runnableTasks(store: Store, steps: readonly FinallyStep[]) {
   return store
     .listTasks()
-    .filter(
-      (t) =>
-        (t.status === "queued" ||
-          t.status === "running" ||
-          t.status === "waiting_gate") &&
-        runnable(store, t.id) &&
-        !leased(store, t.id),
-    );
+    .filter((t) => runnable(store, t.id, steps) && !leased(store, t.id));
 }
 
 const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
@@ -160,6 +164,9 @@ export async function runStartLoop(
         } finally {
           await use.done();
         }
+        // A finished task was run for the steps its end owed: once per process is enough.
+        if (TERMINAL_STATUSES.includes(task.status))
+          blockedUntil.set(key, Number.POSITIVE_INFINITY);
         const gate = outcome.openGates[0];
         log(
           `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
@@ -196,7 +203,7 @@ export async function runStartLoop(
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
-    for (const task of runnableTasks(store)) {
+    for (const task of runnableTasks(store, readFinallySteps(entry.path))) {
       const key = `${entry.id}/${task.id}`;
       if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
         continue;

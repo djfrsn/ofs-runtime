@@ -14,6 +14,7 @@ import { isObject, isString, pointer } from "../load/json.js";
 import { checkTurnSettings } from "../load/turn-settings.js";
 import { checkStageChecks } from "../load/xofs.js";
 import { checkEdgeConditions } from "../load/xofs-edge.js";
+import { checkFinallyEnvStages } from "../load/xofs-finally.js";
 import { checkRunEnvStages } from "../load/xofs-run.js";
 import { checkProofSettings } from "../proof/validate.js";
 
@@ -489,6 +490,7 @@ export function checkEffective(effective: EffectiveFactory): Diagnostic[] {
     ...checkStageChecks(effective),
     ...checkEdgeConditions(effective),
     ...checkRunEnvStages(effective),
+    ...checkFinallyEnvStages(effective),
     ...checkProofSettings(effective),
     ...checkTurnSettings(effective),
   ];

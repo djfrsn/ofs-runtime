@@ -6,6 +6,7 @@ import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
+import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
@@ -56,8 +57,21 @@ export interface TaskSummary {
    * task created before 0.2.3 that no process has touched since.
    */
   factoryDigest?: string;
+  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  retryDueAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** One run of an `x-ofs.finally` step, as `ofs show` and the control room report it. */
+interface FinallyStepSummary {
+  name: string;
+  /** The end the run belongs to. */
+  end: string;
+  result: "success" | "fail" | "timeout" | "not-started" | "started";
+  exitCode?: number | null;
+  /** Why it did not succeed; absent for a step that succeeded. */
+  reason?: string;
 }
 
 export interface GateSummary {
@@ -109,6 +123,8 @@ export interface TaskDetail extends TaskSummary {
   repositories: TaskWorktree[];
   /** The newest version of each document attached to the task (docs/execution.md). */
   documents: DocumentVersion[];
+  /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
+  finallyProblems: FinallyStepSummary[];
   /** Sum of the cost the agents reported, in USD, when any did. */
   costUsd?: number;
 }
@@ -138,6 +154,7 @@ export function taskSummary(
   if (holds.length > 0) out.holds = holds;
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) out.factoryDigest = digest;
+  if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   return out;
 }
 
@@ -145,6 +162,47 @@ export function taskSummary(
 export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
   return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
+}
+
+/**
+ * The `x-ofs.finally` steps of the task's last end that did not succeed, from the log: a step
+ * that failed, timed out or could not be started, and one that started and has no end (the
+ * process died while it ran, and it is not run again). A failed cleanup is not silent.
+ */
+function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
+  // The task page is polled, so this reads the few types that decide it, not the whole log.
+  const events = store.eventsOf(taskId, FINALLY_LOG_TYPES);
+  const end = lastEnd(events);
+  if (end === undefined) return [];
+  const out = new Map<string, FinallyStepSummary>();
+  for (const event of events) {
+    if (event.type === "finally.started" && event.payload.endSeq === end.seq) {
+      out.set(event.payload.step, {
+        name: event.payload.step,
+        end: end.end,
+        result: "started",
+        reason:
+          "the step started and has no end in the log: the process died while it ran, and the runtime does not run it again",
+      });
+    } else if (
+      event.type === "finally.ended" &&
+      event.payload.endSeq === end.seq
+    ) {
+      if (event.payload.result === "success") out.delete(event.payload.step);
+      else {
+        const step: FinallyStepSummary = {
+          name: event.payload.step,
+          end: end.end,
+          result: event.payload.result,
+          exitCode: event.payload.exitCode,
+        };
+        if (event.payload.reason !== undefined)
+          step.reason = event.payload.reason;
+        out.set(event.payload.step, step);
+      }
+    }
+  }
+  return [...out.values()];
 }
 
 /** An argument quoted for a POSIX shell, unless it needs no quoting. */
@@ -220,6 +278,7 @@ export function taskDetail(
     workspace: taskWorkspacePath(store.paths, task.id),
     repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
     documents: storedDocuments(store, task.id),
+    finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
   if (options.transcriptCost === false) return detail;

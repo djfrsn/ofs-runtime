@@ -246,6 +246,15 @@ stages:
     to: end
 ```
 
+A stage can run a **command** instead of an agent turn (`x-ofs.run`), and an edge can be decided
+by a stage's output with no model call; [`examples/command-factory`](examples/command-factory)
+shows both. A command stage can also ask to be **run again later**, which is how a wait is
+written — the command runs on an interval until it succeeds, and the task holds no run slot in
+between — and the blueprint can declare **`x-ofs.finally`** steps that run once each time the
+task ends, however it ends, without changing its result;
+[`examples/wait-factory`](examples/wait-factory) shows both. Details:
+[`docs/execution.md`](docs/execution.md).
+
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
 repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
@@ -406,12 +415,16 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 - **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
   (`limits.parallelRuns`, default 2).
-- **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs its command
-  once: there is no retry, no interval to wait on and no `finally` step, so anything but a
-  successful end fails the task and a person runs `ofs retry`. Its commands run as you, outside
-  the agents' permission policy, like checks: read the factory files before you run them.
+- **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs a command and
+  can ask to be run again later, which is how a wait is written, but there is nothing else
+  between those two kinds of stage. Its commands, and the `x-ofs.finally` steps, run as you,
+  outside the agents' permission policy, like checks: read the factory files before you run them.
   Each of `sh`, `bash`, `pwsh`, `powershell` and `cmd` is tested by running it; on Windows `sh`
   and `bash` are Git for Windows', never WSL's.
+- **A wait costs a poll, not a process.** A waiting task holds no run slot and nothing else, but
+  the runtime only notices that its time has come when something looks at the factory: an
+  `ofs start` process, or `ofs run` / `ofs resume` waiting in the foreground. With nothing
+  running, a wait simply stands still until one of them is started again.
 
 [`docs/decisions.md`](docs/decisions.md) lists every choice that the spec left open.
 

@@ -78,7 +78,9 @@ describe("eval (d): human-only functions", () => {
       expect(() => answerGate(agentRt, gateId, { choice: "approve" })).toThrow(
         /inside an agent session \(OFS_AGENT_SESSION is set\)/,
       );
-      expect(() => cancelTask(agentRt, taskId)).toThrow(HumanOnlyError);
+      // `cancelTask` runs the factory's `x-ofs.finally` steps, so it is async: the refusal
+      // comes back as a rejection, before anything of the task is touched.
+      await expect(cancelTask(agentRt, taskId)).rejects.toThrow(HumanOnlyError);
       expect(() => retryTask(agentRt, taskId)).toThrow(HumanOnlyError);
       // Reading still works, and the gate is still open.
       expect(listOpenGates(agentRt).map((g) => g.id)).toEqual([gateId]);

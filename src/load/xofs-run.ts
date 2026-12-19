@@ -4,6 +4,7 @@
  * (docs/execution.md, docs/validation.md).
  */
 import { envValue, RESERVED_ENV_NAMES } from "../exec/command-stage.js";
+import { MIN_RETRY_INTERVAL_SECONDS } from "../exec/config.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -99,6 +100,68 @@ function envValues(run: JsonObject, file: string, at: string): Diagnostic[] {
 }
 
 /**
+ * `x-ofs.run.retry` and the `retry` entries of `exitCodes`: one needs the other, the interval is
+ * a whole number of seconds of at least 1, and at least one limit ends the waiting
+ * (docs/execution.md).
+ */
+function retry(run: JsonObject, file: string, at: string): Diagnostic[] {
+  const codes = run["exitCodes"];
+  const retries =
+    isObject(codes) && Object.values(codes).includes("retry")
+      ? codes
+      : undefined;
+  const settings = run["retry"];
+  if (settings === undefined || settings === null) {
+    if (retries === undefined) return [];
+    return [
+      diag(
+        "x-ofs/run-retry-code-without-settings",
+        "x-ofs.run.exitCodes maps a code to `retry` without x-ofs.run.retry: add an intervalSeconds and at least one of maxRuns and timeoutSeconds",
+        { file, pointer: pointer(at, "exitCodes") },
+      ),
+    ];
+  }
+  const out: Diagnostic[] = [];
+  if (retries === undefined) {
+    out.push(
+      diag(
+        "x-ofs/run-retry-without-code",
+        "x-ofs.run.retry without a `retry` in x-ofs.run.exitCodes: nothing would ever be run again. Map a code (or `default`) to `retry`, or drop the settings",
+        { file, pointer: pointer(at, "retry") },
+      ),
+    );
+  }
+  if (!isObject(settings)) return out;
+  const interval = settings["intervalSeconds"];
+  if (
+    interval !== undefined &&
+    (!Number.isInteger(interval) ||
+      Number(interval) < MIN_RETRY_INTERVAL_SECONDS)
+  ) {
+    out.push(
+      diag(
+        "x-ofs/run-retry-interval-too-short",
+        `x-ofs.run.retry.intervalSeconds must be a whole number of seconds, at least ${MIN_RETRY_INTERVAL_SECONDS}`,
+        { file, pointer: pointer(at, "retry", "intervalSeconds") },
+      ),
+    );
+  }
+  if (
+    settings["maxRuns"] === undefined &&
+    settings["timeoutSeconds"] === undefined
+  ) {
+    out.push(
+      diag(
+        "x-ofs/run-retry-no-limit",
+        "x-ofs.run.retry needs at least one of maxRuns (how many times the command may run in one visit) and timeoutSeconds (counted from the first run of the visit): without one the waiting would never end",
+        { file, pointer: pointer(at, "retry") },
+      ),
+    );
+  }
+  return out;
+}
+
+/**
  * `x-ofs.run` on one raw stage object: it is a leaf stage, carries none of the settings a turn
  * needs, and splices nothing of the task into its command. `stagePointer` points at the stage.
  */
@@ -133,11 +196,12 @@ export function checkStageRun(
   out.push(...placeholder(run, "command", file, at));
   out.push(...placeholder(run, "cwd", file, at));
   out.push(...envValues(run, file, at));
+  out.push(...retry(run, file, at));
   return out;
 }
 
 /** Every stage name of the expanded blueprint. */
-function stageNames(scope: Scope, into: Set<string>): Set<string> {
+export function stageNames(scope: Scope, into: Set<string>): Set<string> {
   for (const stage of Object.values(scope.stages)) {
     into.add(stage.name);
     if (stage.kind === "scope") stageNames(stage.scope, into);
@@ -153,8 +217,11 @@ function runEnvOf(ext: JsonObject): JsonObject {
   return isObject(env) ? env : {};
 }
 
-/** The stage an `{{outputs.<stage>.<key>}}` reference names, when it names one. */
-function referencedStage(value: Json): string | undefined {
+/**
+ * The stage an `{{outputs.<stage>.<key>}}` reference names, when it names one. Shared with
+ * `x-ofs.finally[].env`, which is checked the same way (`xofs-finally.ts`).
+ */
+export function referencedStage(value: Json): string | undefined {
   if (!isString(value)) return undefined;
   const parsed = envValue(value);
   return parsed.kind === "outputs" ? parsed.stage : undefined;

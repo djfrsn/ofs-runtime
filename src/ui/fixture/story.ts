@@ -204,7 +204,7 @@ export async function storefrontHistory(run: FixtureRun): Promise<void> {
     "Move product images to the new image host",
   );
   run.gates["cancelledShip"] = run.openGateOf(run.tasks["cancelled"]);
-  cancelTask(run.runtime, run.tasks["cancelled"], {
+  await cancelTask(run.runtime, run.tasks["cancelled"], {
     ...NON_INTERACTIVE,
     reason: "Superseded by the image pipeline work.",
   });

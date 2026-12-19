@@ -1,0 +1,85 @@
+/**
+ * A command stage that asks to be run again later (`x-ofs.run.retry`, docs/execution.md): when
+ * the next run is due, which limit ends the waiting, and what the task's failure then says.
+ *
+ * A wait is this mechanism with a map that retries on everything but success
+ * (`exitCodes: { 0: success, default: retry }`): the command runs on an interval until it
+ * succeeds (decision 273). The due time is recorded, so a process that starts in the middle
+ * of a wait resumes at that time and not a full interval after its own start (decision 274).
+ */
+import type { RetrySpec } from "./config.js";
+import type { RetryState } from "./position.js";
+
+/** What the runtime knows when one run of the command ended with a code mapped to `retry`. */
+export interface RetryAsk {
+  spec: RetrySpec;
+  /** How many runs the command has had in this visit, this one included (1-based). */
+  runs: number;
+  /** Clock value at the first start of the command in this visit. */
+  firstStartedAt: number;
+  /** Clock value now (the store's clock, so a test clock decides). */
+  now: number;
+  /** The code the run that just ended came back with. */
+  exitCode: number | null;
+}
+
+/** The next run is due, or the waiting is over and the stage fails. */
+export type RetryDecision =
+  | { wait: { dueAt: number; runs: number } }
+  | { failed: string };
+
+const seconds = (ms: number): string => `${Math.round(ms / 1000)}s`;
+
+/** `exit code 3`, or `exit code none` for a run that came back without one. */
+const codeText = (exitCode: number | null): string =>
+  `exit code ${exitCode ?? "none"}`;
+
+/**
+ * Whether to wait and until when, or which limit ended the waiting. Both limits may be given;
+ * the first one reached ends it. `timeoutSeconds` is counted from the first start of the command
+ * in this visit: when the next run would start after it, the stage fails instead of waiting.
+ */
+export function retryDecision(ask: RetryAsk): RetryDecision {
+  const { spec, runs, firstStartedAt, now, exitCode } = ask;
+  const waited = now - firstStartedAt;
+  const over = `${runs} run${runs === 1 ? "" : "s"} over ${seconds(waited)}`;
+  if (spec.maxRuns !== undefined && runs >= spec.maxRuns) {
+    return {
+      failed: `stopped waiting after ${over}: x-ofs.run.retry.maxRuns ${spec.maxRuns} is reached; the last run ended with ${codeText(exitCode)}`,
+    };
+  }
+  const dueAt = now + spec.intervalSeconds * 1000;
+  if (
+    spec.timeoutSeconds !== undefined &&
+    dueAt - firstStartedAt > spec.timeoutSeconds * 1000
+  ) {
+    return {
+      failed: `stopped waiting after ${over}: the next run would start ${seconds(dueAt - firstStartedAt)} after the first one, past x-ofs.run.retry.timeoutSeconds ${spec.timeoutSeconds}; the last run ended with ${codeText(exitCode)}`,
+    };
+  }
+  return { wait: { dueAt, runs } };
+}
+
+/** The due time the task waits for, when it has not come yet. */
+export function waitingFor(
+  state: RetryState | undefined,
+  now: number,
+): number | undefined {
+  if (state === undefined || state.dueAt <= now) return undefined;
+  return state.dueAt;
+}
+
+/**
+ * The events that set or clear the due time of a waiting command stage: what `projection.ts`
+ * writes into `tasks.retry_due_at`, what `rebuildTaskState` derives from the log alone, and what
+ * `ofs verify` compares. A `command.started` ends the wait it was for; an end of the task and a
+ * `task.retried` leave nothing due.
+ */
+export const RETRY_DUE_EVENTS: ReadonlySet<string> = new Set([
+  "command.retry_scheduled",
+  "command.started",
+  "task.retried",
+  "task.completed",
+  "task.failed",
+  "task.cancelled",
+]);

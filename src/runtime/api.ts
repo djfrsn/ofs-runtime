@@ -46,6 +46,8 @@ export interface RunSummary {
   repositories: TaskWorktree[];
   /** What keeps the task where it is until a person acts (`TaskSummary.holds`). */
   holds?: TaskHold[];
+  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  retryDueAt?: string;
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
@@ -66,6 +68,8 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const task = store.getTask(out.taskId);
   const holds = task === undefined ? [] : taskHolds(store, task);
   if (holds.length > 0) summary.holds = holds;
+  const due = task?.retryDueAt;
+  if (due !== undefined) summary.retryDueAt = new Date(due).toISOString();
   return summary;
 }
 

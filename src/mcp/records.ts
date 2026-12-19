@@ -84,6 +84,8 @@ export interface AgentTask {
   updatedAt: string;
   entryStage?: string;
   failureReason?: string;
+  /** `waiting_retry`: when the next run of the waiting command stage is due. */
+  retryDueAt?: string;
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -95,6 +97,8 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
+  // A waiting task needs nothing done to it; the time says when it goes on by itself.
+  if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined)
     out.failureReason = cut(task.failureReason, 2000);
@@ -110,6 +114,8 @@ export function statusMeaning(status: TaskSummary["status"]): string {
       return "A runtime process is working on it.";
     case "waiting_gate":
       return "Stopped at a gate: it waits for the human to answer in their terminal.";
+    case "waiting_retry":
+      return "A command stage asked to be run again later: it waits for the time of its next run, and no runtime process has to do anything.";
     case "completed":
       return "Finished.";
     case "failed":

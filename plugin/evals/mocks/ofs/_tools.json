@@ -127,6 +127,7 @@
               "queued",
               "running",
               "waiting_gate",
+              "waiting_retry",
               "completed",
               "failed",
               "cancelled"

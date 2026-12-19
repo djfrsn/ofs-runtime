@@ -22,6 +22,8 @@ export interface TaskState {
   status: TaskStatusValue;
   failureReason?: string;
   result?: Json;
+  /** When the next run of a waiting command stage is due (`x-ofs.run.retry`), in clock ms. */
+  retryDueAt?: number;
   position: Position;
   /** Visit counter per stage. */
   visits: Record<string, number>;
@@ -59,30 +61,43 @@ export function rebuildTaskState(events: readonly OfsEvent[]): TaskState {
   return state;
 }
 
+/** The due time of a waiting command stage: set when a run is scheduled, gone when it starts. */
+function applyRetryDue(state: TaskState, event: OfsEvent): void {
+  if (event.type === "command.retry_scheduled")
+    state.retryDueAt = Date.parse(event.payload.dueAt);
+  else if (event.type === "command.started") delete state.retryDueAt;
+}
+
 /** One event of the task's log applied to its state; `gates` holds the gates by id. */
 function applyEvent(
   state: TaskState,
   gates: Map<string, GateState>,
   event: OfsEvent,
 ): void {
+  applyRetryDue(state, event);
   switch (event.type) {
     case "step.committed":
       state.status = event.payload.status;
       state.position = event.payload.position;
       break;
+    // A task that reached an end, or was retried, waits for no run (`retryDueAt` goes with it).
     case "task.failed":
       state.failureReason = event.payload.reason;
+      delete state.retryDueAt;
       break;
     case "task.completed":
       state.result = event.payload.result;
+      delete state.retryDueAt;
       break;
     case "task.cancelled":
       state.status = "cancelled";
       state.failureReason = event.payload.reason;
+      delete state.retryDueAt;
       break;
     case "task.retried":
       state.status = "queued";
       delete state.failureReason;
+      delete state.retryDueAt;
       state.position = event.payload.position;
       break;
     case "visit.counted":

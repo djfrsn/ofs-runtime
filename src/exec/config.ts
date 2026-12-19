@@ -284,8 +284,28 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
 export const RUN_SHELLS = ["sh", "bash", "pwsh", "powershell", "cmd"] as const;
 export type RunShell = (typeof RUN_SHELLS)[number];
 
-/** What one exit code of a command stage means. A code the map does not hold fails the task. */
-export type ExitResult = "success" | "fail";
+/**
+ * What one exit code of a command stage means. `retry` asks for the command to be run again
+ * later, which is how a wait is written (docs/execution.md). A code the map does not hold, and
+ * that no `default` entry covers, fails the task.
+ */
+export type ExitResult = "success" | "fail" | "retry";
+
+/** The key of `x-ofs.run.exitCodes` that covers every code the map does not list by number. */
+export const EXIT_CODE_DEFAULT = "default";
+
+/** Shortest interval between two runs of one command stage, in seconds. */
+export const MIN_RETRY_INTERVAL_SECONDS = 1;
+
+/** `x-ofs.run.retry`: how a code mapped to `retry` is run again, and what ends the waiting. */
+export interface RetrySpec {
+  /** Seconds between the end of one run and the start of the next; at least 1. */
+  intervalSeconds: number;
+  /** How many times the command may run in one visit of the stage. */
+  maxRuns?: number;
+  /** Counted from the first start of the command in this visit of the stage. */
+  timeoutSeconds?: number;
+}
 
 /** `x-ofs.run`: the command a leaf stage runs instead of an agent turn (docs/execution.md). */
 export interface RunSpec {
@@ -294,16 +314,21 @@ export interface RunSpec {
   /** As written: a path relative to the folder a check would run in, or an absolute one. */
   cwd?: string;
   timeoutSeconds: number;
-  /** Exit code (as text) to its result; `{ "0": "success" }` when the stage lists none. */
+  /**
+   * Exit code (as text) or `default` to its result; `{ "0": "success" }` when the stage lists
+   * none.
+   */
   exitCodes: Record<string, ExitResult>;
   /** Variable name to a literal string or exactly one reference (docs/execution.md). */
   env: Record<string, string>;
+  /** Set when the map holds `retry`; `ofs validate` refuses one without the other. */
+  retry?: RetrySpec;
 }
 
 const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
 const ExitCodes = z.record(
-  z.string().regex(/^-?\d+$/),
-  z.enum(["success", "fail"]),
+  z.string().regex(/^(-?\d+|default)$/),
+  z.enum(["success", "fail", "retry"]),
 );
 const RunEnv = z.record(z.string().regex(/^[A-Za-z_]\w*$/), z.string());
 
@@ -323,7 +348,7 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   );
   if (!exitCodes.success) {
     throw new ConfigError(
-      `${where}: x-ofs.run.exitCodes maps an exit code to success or fail`,
+      `${where}: x-ofs.run.exitCodes maps an exit code, or ${EXIT_CODE_DEFAULT}, to success, fail or retry`,
     );
   }
   const env = RunEnv.safeParse(entry.data["env"] ?? {});
@@ -342,6 +367,41 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   };
   const cwd = z.string().min(1).safeParse(entry.data["cwd"]);
   if (cwd.success) spec.cwd = cwd.data;
+  const retry = retrySettings(entry.data["retry"], where);
+  if (retry) spec.retry = retry;
+  return spec;
+}
+
+/**
+ * `x-ofs.run.retry` of a stage, or undefined when it declares none. `ofs validate` refuses a
+ * `retry` in the map without these settings and these settings without a `retry` in the map;
+ * this reader only refuses to guess at a value that reaches it.
+ */
+function retrySettings(value: unknown, where: string): RetrySpec | undefined {
+  if (value === undefined || value === null) return undefined;
+  const given = Mapping.safeParse(value);
+  if (!given.success)
+    throw new ConfigError(`${where}: x-ofs.run.retry must be a mapping`);
+  const r = given.data;
+  const at = `${where}: x-ofs.run.retry`;
+  if (r["intervalSeconds"] === undefined)
+    throw new ConfigError(`${at} needs an intervalSeconds`);
+  const spec: RetrySpec = {
+    intervalSeconds: positiveInt(
+      r["intervalSeconds"],
+      `${at}.intervalSeconds`,
+      MIN_RETRY_INTERVAL_SECONDS,
+      MIN_RETRY_INTERVAL_SECONDS,
+    ),
+  };
+  if (r["maxRuns"] !== undefined && r["maxRuns"] !== null)
+    spec.maxRuns = positiveInt(r["maxRuns"], `${at}.maxRuns`, 1);
+  if (r["timeoutSeconds"] !== undefined && r["timeoutSeconds"] !== null)
+    spec.timeoutSeconds = positiveInt(
+      r["timeoutSeconds"],
+      `${at}.timeoutSeconds`,
+      1,
+    );
   return spec;
 }
 

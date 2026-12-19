@@ -275,6 +275,27 @@ test("a failed task shows why and the command that retries it", async () => {
   expect(screen.getByText("This task has entered no stage yet.")).toBeTruthy();
 });
 
+test("a task waiting to run its command again shows when the next run is due", async () => {
+  setup(`#/task/${TASK}`, [
+    [
+      TASK_PATH,
+      json(
+        response({
+          status: "waiting_retry",
+          retryDueAt: "2026-03-08T12:30:00.000Z",
+          openGates: [],
+        }),
+      ),
+    ],
+    [eventsPath(0), json(eventsPage([], 0))],
+  ]);
+  const head = await screen.findByRole("region", { name: TASK });
+  expect(head.textContent).toMatch(
+    /waiting to run again · next run \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/,
+  );
+  expect(head.textContent).toContain("holds no run slot");
+});
+
 test("a turn in flight says it runs, or that nothing runs it when no runtime process is alive", async () => {
   const turn = {
     kind: "stage",

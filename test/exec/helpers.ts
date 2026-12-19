@@ -96,7 +96,10 @@ export interface FactorySpec {
     start: EdgeSpec;
     stages: Record<string, StageSpec>;
   };
+  /** `x-ofs` of factory.yaml. */
   x?: JsonObject;
+  /** `x-ofs` of the blueprint object (`finally`). */
+  blueprintX?: JsonObject;
 }
 
 function edges(spec: EdgeSpec): Edge[] {
@@ -187,6 +190,7 @@ export function makeFactory(spec: FactorySpec): EffectiveFactory {
         spec.blueprint.start,
         spec.blueprint.stages,
       ),
+      ext: spec.blueprintX ? { "x-ofs": spec.blueprintX } : {},
     },
     ext: spec.x ? { "x-ofs": spec.x } : {},
     loaded: {

@@ -214,7 +214,7 @@ describe("ofs MCP server: choosing the factory", () => {
         { repository: "acme-test/docs", checkout: null },
       ]);
       expect(byName["web-factory"]).toMatchObject({
-        tasks: { running: 0, queued: 0, waitingGate: 0 },
+        tasks: { running: 0, queued: 0, waitingGate: 0, waitingRetry: 0 },
         openGates: 0,
       });
 

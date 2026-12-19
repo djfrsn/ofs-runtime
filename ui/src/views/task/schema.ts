@@ -99,6 +99,7 @@ const taskDetail: z.ZodType<TaskDetailView> = z.object({
   stage: z.string().exactOptional(),
   createdAt: z.string(),
   statusSince: z.string().exactOptional(),
+  retryDueAt: z.string().exactOptional(),
   finishedAt: z.string().exactOptional(),
   cost: costSchema,
   rework: z.number(),
@@ -115,6 +116,15 @@ const taskDetail: z.ZodType<TaskDetailView> = z.object({
   visits: z.record(z.string(), z.number()),
   stageVisits: z.array(stageVisit),
   openGates: z.array(gateSchema),
+  finallyProblems: z.array(
+    z.object({
+      name: z.string(),
+      end: z.string(),
+      result: z.string(),
+      exitCode: z.number().nullable().exactOptional(),
+      reason: z.string().exactOptional(),
+    }),
+  ),
   eventCount: z.number(),
   documents: z.array(document),
   turnInProgress: turnInProgress.exactOptional(),

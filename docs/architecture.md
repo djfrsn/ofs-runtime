@@ -47,8 +47,9 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | Where | Field | Meaning |
 | --- | --- | --- |
 | stage | `x-ofs.checks` | List of `{ name, run, timeoutSeconds? }`. The runtime runs each command in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage; the stage does not advance. |
-| stage | `x-ofs.run` | `{ shell, command, cwd?, timeoutSeconds?, exitCodes?, env? }`: the stage's work is this command, run by the runtime instead of an agent turn. Its outputs are the JSON object it writes to `OFS_OUTPUTS_FILE`. Not combinable with `checks`, `review`, `evidence`, `turn` or nested stages. See [`execution.md`](execution.md). |
+| stage | `x-ofs.run` | `{ shell, command, cwd?, timeoutSeconds?, exitCodes?, env?, retry? }`: the stage's work is this command, run by the runtime instead of an agent turn. Its outputs are the JSON object it writes to `OFS_OUTPUTS_FILE`. `exitCodes` maps a code (or `default`) to `success`, `fail` or `retry`, and `retry` (`{ intervalSeconds, maxRuns?, timeoutSeconds? }`) runs the command again later, which is how a wait is written. Not combinable with `checks`, `review`, `evidence`, `turn` or nested stages. See [`execution.md`](execution.md). |
 | stage | `x-ofs.documents` | List of `{ path, name? }`: files of the folder the stage works in that the runtime attaches to the task as documents when the stage completes, with its commit. They are shown on the task page and given to later stages as text. Not combinable with `run` or nested stages. See [`execution.md`](execution.md#documents-of-a-task). |
+| blueprint | `x-ofs.finally` | An ordered list of `{ name, shell, command, cwd?, timeoutSeconds?, env? }`: steps the runtime runs once each time the task reaches an end, however it ends. A step that fails is logged and changes nothing about the task. See [`execution.md`](execution.md). |
 | stage | `x-ofs.maxAttempts` | How many times the stage is asked again in one visit after a failed check or an invalid output (default 3). After that the task fails. |
 | stage | `x-ofs.maxVisits` | How many times a task may enter the stage (default 5). The counter is in the state store. Exceeding it fails the task. |
 | stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |
@@ -87,7 +88,11 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
   a list whose edges carry `x-ofs.when` is followed by code too, from a stage's
   output.
 - A leaf stage with `x-ofs.run` runs a command instead of a turn: no session, no
-  cost, outputs from a file, and any end but a successful one fails the task.
+  cost, outputs from a file, and any end but a successful one fails the task —
+  unless the code maps to `retry`, when the task waits (`waiting_retry`, holding
+  no run slot) and the command runs again at the recorded due time.
+- The blueprint's `x-ofs.finally` steps run at every end of the task, after the
+  event of that end; a step that fails changes nothing about the task.
 - A gate without `when` always opens. With `when`, the scope's worker decides;
   with `x-ofs.openIf`, a command decides. A stage can also ask for one of its own
   declared gates before its work is done.

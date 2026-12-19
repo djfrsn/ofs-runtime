@@ -33,9 +33,8 @@ export interface TextLogOptions {
 }
 
 /**
- * Bookkeeping, not work: left out of a deterministic trace. `turn.started` says a turn is in
- * flight, which `turn.completed` then records; a crash leaves one of them without the other, so a
- * trace that held it would differ between a run and the same run after a crash.
+ * Bookkeeping, not work: left out of a deterministic trace. A crash leaves a `turn.started`
+ * without its `turn.completed`, so a trace that held it would differ after a crash.
  */
 const RUNTIME_ONLY = new Set([
   "runner.started",
@@ -266,10 +265,28 @@ function describeOutputEvent(
       return `outputs accepted (attempt ${e.payload.attempt}): ${compact(e.payload.outputs)}`;
     case "check.ran":
       return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+    default:
+      return undefined;
+  }
+}
+
+/** The command of a command stage, the wait it asks for, and the steps of `x-ofs.finally`. */
+function describeCommandEvent(
+  e: OfsEvent,
+  _labels: EventLabels,
+): string | undefined {
+  switch (e.type) {
     case "command.started":
-      return `command started (${e.payload.shell}): ${quote(e.payload.command)}`;
+      return `command started (${e.payload.shell}${e.payload.run === undefined ? "" : `, run ${e.payload.run}`}): ${quote(e.payload.command)}`;
     case "command.ended":
       return `command ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
+    // The due time itself is left out: a trace holds no times, and the interval says the same.
+    case "command.retry_scheduled":
+      return `command asks to run again in ${e.payload.intervalSeconds}s (run ${e.payload.run}${e.payload.maxRuns === undefined ? "" : ` of ${e.payload.maxRuns}`})`;
+    case "finally.started":
+      return `finally ${e.payload.step} started (${e.payload.shell}, after ${e.payload.end}): ${quote(e.payload.command)}`;
+    case "finally.ended":
+      return `finally ${e.payload.step} ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
       return undefined;
   }
@@ -404,6 +421,7 @@ const DESCRIBERS = [
   describeEdgeEvent,
   describeTurnEvent,
   describeOutputEvent,
+  describeCommandEvent,
   describeGateEvent,
   describeAnswerEvent,
   describeHoldEvent,

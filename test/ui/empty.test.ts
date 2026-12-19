@@ -140,6 +140,7 @@ describe("an empty or fresh home", () => {
           queued: 0,
           running: 0,
           waiting_gate: 0,
+          waiting_retry: 0,
           completed: 0,
           failed: 0,
           cancelled: 0,

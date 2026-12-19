@@ -132,8 +132,9 @@ roles:
 
 ## What a command the runtime runs sees, and why
 
-A stage's `x-ofs.checks`, a gate's `x-ofs.openIf` and a command stage's `x-ofs.run`
-([execution.md](execution.md)) are run by the runtime itself, in the task's workspace. Their
+A stage's `x-ofs.checks`, a gate's `x-ofs.openIf`, a command stage's `x-ofs.run` and the steps of
+the blueprint's `x-ofs.finally` ([execution.md](execution.md)) are run by the runtime itself, in
+the task's workspace. Their
 output goes to the event log, is stored as a blob, and is put into the agent's next prompt when
 a check fails: a check that prints a credential would put it in all three. So they are **not**
 given the runtime's own environment. They get two groups and nothing else:
@@ -150,7 +151,9 @@ given the runtime's own environment. They get two groups and nothing else:
 
 On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command (a command stage
 also gets `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE` and its own `x-ofs.run.env`, which adds names and
-cannot replace those four or the marker below, decision 247), and keeps
+cannot replace those four or the marker below, decision 247; a `finally` step gets
+`OFS_TASK_ID`, `OFS_TASK_BRANCH`, `OFS_TASK_STATUS` and `OFS_TASK_REASON` instead, under the same
+rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
 inside an agent session still cannot answer a gate. These win over both groups.
 

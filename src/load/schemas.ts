@@ -19,6 +19,7 @@ export type DocumentKind =
   | "benchmark-task";
 export type XOfsKind =
   | "factory"
+  | "blueprint"
   | "stage"
   | "gate"
   | "edge"
