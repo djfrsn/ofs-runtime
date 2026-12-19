@@ -233,8 +233,8 @@ findings are pinned per file and may only fall, and the tests have a coverage fl
 443 files, 233 of them under `src/`. It is not in a tag yet.
 
 The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
-is to be rebuilt, and announced a cleanup of the runtime. Neither has landed: the page that
-`ofs ui` serves is still the one of `v0.2.1`.
+is to be rebuilt, and announced a cleanup of the runtime. The rebuilt page has landed: `ofs ui`
+serves it, and the page of `v0.2.1` is deleted (decision 221).
 
 What it means for the order of work:
 

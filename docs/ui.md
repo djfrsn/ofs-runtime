@@ -76,7 +76,8 @@ text sizes, `--ofs-density` for spacing, the corner radii and border widths. **C
 (`--ofs-card-radius`, `--ofs-button-*`, `--ofs-badge-radius`, …) let one component differ from the
 rest, and each defaults to a semantic token. Every part of every component also carries a stable
 `data-slot` attribute a theme may target. The full list of tokens and slots is in
-[`ui/README.md`](../ui/README.md).
+[`ui/README.md`](../ui/README.md). The kit page, `#/kit`, shows every component in every state
+under the theme chosen, so a theme can be checked in one place.
 
 The file is the person's own, on their own machine, but it is served under the page's own policy
 (see Security model): the browser blocks `@import` and `url()` that point at another origin, so a

@@ -2,7 +2,7 @@
  * The page's addresses. They have not changed since the first page, so every link and bookmark
  * keeps working: `#/`, `#/tasks`, `#/task/<id>` (and `#/task/<id>/e-<event-id>`), `#/inbox`,
  * `#/factory` (and `#/factory/<id>`), `#/numbers`, `#/measure`, `#/improve`, each with the query
- * parameters it had. `#/kit` is new: the component kit in every state, for theme authors.
+ * parameters it had. `#/kit` is the component kit in every state, for theme authors.
  */
 
 export type ViewId =

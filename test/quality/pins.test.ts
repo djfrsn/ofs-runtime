@@ -28,7 +28,7 @@ describe("areas", () => {
     expect(areaOf("test/browser/app/smoke.test.ts")).toBe("ui");
     expect(areaOf("test/exec/paths.test.ts")).toBe("tests");
     expect(areaOf("src/exec/executor.ts")).toBe("runtime");
-    expect(areaOf("scripts/copy-ui-assets.mjs")).toBe("runtime");
+    expect(areaOf("scripts/build-ui-app.mjs")).toBe("runtime");
     expect(areaOf("package.json")).toBe("runtime");
   });
 });
