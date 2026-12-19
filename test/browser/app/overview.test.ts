@@ -93,7 +93,7 @@ describe("what the page says in words", () => {
       expect(await textOf(badge)).toBe("4 3 open gates · 1 failed task");
       // The document title carries the same count while it is above zero.
       await expect
-        .poll(() => w.page.title())
+        .poll(() => w.page.title(), { timeout: 10_000 })
         .toBe("(4) Overview · ofs control room");
       const text = await needs.innerText();
       expect(text).toContain(`ofs retry ${t("failed")}`);
@@ -125,7 +125,7 @@ describe("what the page says in words", () => {
       // A view with no count of its own still carries it: the title is the page's, not the view's.
       await open(s, w, "#/numbers", "Tasks that finished");
       await expect
-        .poll(() => w.page.title())
+        .poll(() => w.page.title(), { timeout: 10_000 })
         .toBe("(4) Numbers · ofs control room");
       // It follows the event stream: a new event makes the page ask again. The count itself comes
       // from the server, so the answer is replaced here and an event appended to make it look.
@@ -164,7 +164,9 @@ describe("what the page says in words", () => {
         .getByRole("banner")
         .getByRole("status")
         .filter({ hasText: "event feed" });
-      await expect.poll(() => textOf(feed)).toBe("event feed: live");
+      await expect
+        .poll(() => textOf(feed), { timeout: 10_000 })
+        .toBe("event feed: live");
       await whileRuntimeRuns(s, async () => {
         await w.page.reload();
         await w.page

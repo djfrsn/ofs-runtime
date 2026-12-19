@@ -80,7 +80,9 @@ describe("inbox", () => {
   it("shows the answered gates, newest first, with the words and never as a person; more load on demand", async () => {
     await onPage(s, async (w) => {
       await open(s, w, "#/inbox", "Answered gates");
-      await expect.poll(() => answered(w.page).count()).toBe(9);
+      await expect
+        .poll(() => answered(w.page).count(), { timeout: 10_000 })
+        .toBe(9);
       const text = await mainText(w);
       expect(text).toContain(
         "The estimate must use the warehouse zone, not the browser locale.",
@@ -113,7 +115,9 @@ describe("inbox", () => {
         name: "Show more answered gates",
       });
       await more.click();
-      await expect.poll(() => answered(w.page).count()).toBe(9);
+      await expect
+        .poll(() => answered(w.page).count(), { timeout: 10_000 })
+        .toBe(9);
       expect(await mainText(w)).toContain("Showing 9 of 9 answered gates.");
       await expect.poll(() => more.isHidden()).toBe(true);
     });

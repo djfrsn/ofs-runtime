@@ -7,6 +7,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Locator, Page } from "playwright";
+import { expect } from "vitest";
 import { rootRunId } from "../../../src/exec/ids.js";
 import { Store } from "../../../src/exec/store.js";
 import { MachineState } from "../../../src/runtime/machine.js";
@@ -14,7 +15,7 @@ import type { ReadHome } from "../../../src/runtime/read.js";
 import { FIXTURE_NOW } from "../../../src/ui/fixture/make-fixture-home.js";
 import { startUiServer, type UiServer } from "../../../src/ui/server/server.js";
 import { watchedPage, type Setup, type Watched } from "../helpers.js";
-import { expectClean } from "./support.js";
+import { expectClean, mainText, open } from "./support.js";
 
 /** The new page as built (`helpers.ts` keeps its own copy of this path to itself). */
 const APP_ROOT = resolve(
@@ -115,6 +116,31 @@ export async function fixtureServer(
 /** A strict page against another server than the setup's own (its origin is the allowed one). */
 export async function watchedOn(s: Setup, server: UiServer): Promise<Watched> {
   return watchedPage({ ...s, base: `http://127.0.0.1:${server.port}` });
+}
+
+/**
+ * Opens a task's page and waits until its whole log is read and drawn: the header shows before
+ * the timeline does, so text of the header alone does not say the timeline is there.
+ */
+export async function openTask(
+  s: Setup,
+  w: Watched,
+  id: string,
+  ready: string,
+): Promise<void> {
+  await open(s, w, `#/task/${id}`, ready);
+  await expect
+    .poll(
+      async () => {
+        const text = await mainText(w);
+        return (
+          !text.includes("read from the log once it has loaded") &&
+          !/Loaded \d+ of \d+ events?…/.test(text)
+        );
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(true);
 }
 
 /** The text of an element, or "" when it has none. */

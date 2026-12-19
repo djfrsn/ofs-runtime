@@ -76,9 +76,7 @@ describe("live", () => {
       expect(await w.csp(), "CSP violations").toEqual([]);
       // The only errors are the refused connections of the retries.
       expect(
-        w.consoleErrors.filter(
-          (e) => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(e),
-        ),
+        w.consoleErrors.filter((e) => !/net::ERR_CONNECTION_REFUSED/.test(e)),
       ).toEqual([]);
     } finally {
       await w.context.close();

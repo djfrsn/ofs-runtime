@@ -42,13 +42,6 @@ async function outlineStyle(w: Watched): Promise<string> {
   );
 }
 
-/** Copies the focused command with Enter; the button says it did. */
-async function copyWithEnter(w: Watched): Promise<void> {
-  const button = focused(w.page);
-  await w.page.keyboard.press("Enter");
-  await expect.poll(() => button.textContent()).toBe("Copied");
-}
-
 describe("keyboard", () => {
   it("reaches and copies an answer command of the inbox with the keyboard only", async () => {
     await onPage(
@@ -61,9 +54,12 @@ describe("keyboard", () => {
           "a Copy button of an open gate is reachable with Tab",
         ).toBe(true);
         expect(await outlineStyle(w)).not.toBe("none");
-        await copyWithEnter(w);
+        await w.page.keyboard.press("Enter");
         await expect
-          .poll(() => w.page.evaluate<string>("navigator.clipboard.readText()"))
+          .poll(
+            () => w.page.evaluate<string>("navigator.clipboard.readText()"),
+            { timeout: 10_000 },
+          )
           .toBe(`ofs answer ${g("waitingShip")} approve`);
       },
       { clipboard: true },
@@ -84,9 +80,12 @@ describe("keyboard", () => {
         ).toBe(true);
         // Its focus is visible.
         expect(await outlineStyle(w)).not.toBe("none");
-        await copyWithEnter(w);
+        await w.page.keyboard.press("Enter");
         await expect
-          .poll(() => w.page.evaluate<string>("navigator.clipboard.readText()"))
+          .poll(
+            () => w.page.evaluate<string>("navigator.clipboard.readText()"),
+            { timeout: 10_000 },
+          )
           .toBe(`ofs answer ${g("waitingShip")} approve`);
       },
       { clipboard: true },

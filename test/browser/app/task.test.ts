@@ -14,10 +14,11 @@ import {
   MARKUP_SCRIPT,
 } from "../../../src/ui/fixture/make-fixture-home.js";
 import type { Setup } from "../helpers.js";
-import { mainText, open, setupApp } from "./support.js";
+import { mainText, setupApp } from "./support.js";
 import {
   gateId,
   onPage,
+  openTask,
   taskId,
   textOf,
   whileRuntimeRuns,
@@ -56,7 +57,7 @@ const tagOf = (page: Page, title: string) =>
 describe("views show the fixture", () => {
   it("task at a gate: markup in a reply is shown as text, nothing runs and nothing loads", async () => {
     await onPage(s, async (w) => {
-      await open(s, w, `#/task/${t("waiting")}`, "Gate ship opened");
+      await openTask(s, w, t("waiting"), "Gate ship opened");
       const text = await mainText(w);
       expect(text).toContain(MARKUP_SCRIPT);
       expect(text).toContain(MARKUP_IMAGE);
@@ -74,7 +75,7 @@ describe("views show the fixture", () => {
 
   it("kickback, a gate answer by a non-interactive operator, retry, cancel, denied permission, failed check", async () => {
     await onPage(s, async (w) => {
-      await open(s, w, `#/task/${t("kickback")}`, "Kickback");
+      await openTask(s, w, t("kickback"), "Kickback");
       let text = await mainText(w);
       expect(await w.page.locator('[data-flag="kickback"]').count()).toBe(1);
       expect(text).toContain("Kickback");
@@ -85,21 +86,21 @@ describe("views show the fixture", () => {
       // The fixture's answers come from a non-interactive operator: never labelled a person.
       expect(await whoBadges(w.page, true).count()).toBe(0);
       expect(await whoBadges(w.page, false).count()).toBeGreaterThanOrEqual(2);
-      await open(
+      await openTask(
         s,
         w,
-        `#/task/${t("retried")}`,
+        t("retried"),
         "The rounding helper is fixed upstream",
       );
       text = await mainText(w);
       expect(text).toContain(
         "The rounding helper is fixed upstream; try again.",
       );
-      await open(s, w, `#/task/${t("cancelled")}`, "Superseded by");
+      await openTask(s, w, t("cancelled"), "Superseded by");
       expect(await mainText(w)).toContain(
         "Superseded by the image pipeline work.",
       );
-      await open(s, w, `#/task/${t("failed")}`, "gave up after");
+      await openTask(s, w, t("failed"), "gave up after");
       text = await mainText(w);
       expect(text).toMatch(/denied/i);
       expect(text).toContain("rm -rf build && npm run build");
@@ -114,11 +115,11 @@ describe("views show the fixture", () => {
   it('a turn in flight: the timeline says it was started and nothing runs it, and "running" while a runtime process is alive', async () => {
     await onPage(s, async (w) => {
       // The fixture's running task died mid-turn: its implement turn was announced, never answered.
-      await open(s, w, `#/task/${t("running")}`, "Agent turn asked");
+      await openTask(s, w, t("running"), "Agent turn asked");
       await w.page.getByText(/no runtime process is running it now/).waitFor();
       let text = await mainText(w);
       expect(text).toMatch(
-        /Turn started 2026-03-08 \d\d:\d\d:\d\d \([^)]+ ago\); no runtime process is running it now/,
+        /Turn started 2026-03-08 11:\d\d:\d\d \([^)]+ ago\); no runtime process is running it now/,
       );
       expect(text).toContain("stage implement · attempt 1 · implementer");
       expect(text).not.toContain("Turn running");
@@ -130,19 +131,19 @@ describe("views show the fixture", () => {
           .waitFor({ timeout: 10_000 });
         text = await mainText(w);
         expect(text).toMatch(
-          /Turn running since 2026-03-08 \d\d:\d\d:\d\d \([^)]+ ago\)/,
+          /Turn running since 2026-03-08 11:\d\d:\d\d \([^)]+ ago\)/,
         );
         expect(text).not.toContain("no runtime process is running it now");
       });
       // A task whose turns were all answered shows no note at all.
-      await open(s, w, `#/task/${t("completed")}`, "Task completed");
+      await openTask(s, w, t("completed"), "Task completed");
       expect(await mainText(w)).not.toMatch(/Turn (running|started) /);
     });
   });
 
   it("scores say validated or unvalidated; proof and review events; an unknown type and a newer schema show as stored", async () => {
     await onPage(s, async (w) => {
-      await open(s, w, `#/task/${t("proofSecond")}`, "Score Clarity");
+      await openTask(s, w, t("proofSecond"), "Score Clarity");
       let text = await mainText(w);
       expect(await tagOf(w.page, "Score Docs quality: solid")).toBe(
         "validated",
@@ -150,7 +151,7 @@ describe("views show the fixture", () => {
       expect(await tagOf(w.page, "Score Clarity: clear")).toBe("unvalidated");
       expect(text).toMatch(/proof plan/i);
       expect(text).toMatch(/codex/);
-      await open(s, w, `#/task/${t("completed")}`, "Unknown event type");
+      await openTask(s, w, t("completed"), "Unknown event type");
       // Runtime steps are hidden by default; "Other" is shown.
       expect(
         await w.page
@@ -185,7 +186,7 @@ describe("views show the fixture", () => {
 describe("what the page says in words", () => {
   it("a task page lists each stage visit with who ran it, its checks and its cost, and links into the timeline", async () => {
     await onPage(s, async (w) => {
-      await open(s, w, `#/task/${t("kickback")}`, "Kickback");
+      await openTask(s, w, t("kickback"), "Kickback");
       await visits(w.page).first().waitFor();
       const rows = await visits(w.page).allTextContents();
       expect(rows.length).toBe(5);
@@ -204,7 +205,7 @@ describe("what the page says in words", () => {
       expect(id).toMatch(/^e-e-/);
       expect(w.page.url().endsWith(`/${id}`)).toBe(true);
       // A check of a visit carries its final result.
-      await open(s, w, `#/task/${t("failed")}`, "gave up after");
+      await openTask(s, w, t("failed"), "gave up after");
       const check = await textOf(
         w.page.locator('[data-slot="visit-check"]').first(),
       );
@@ -215,7 +216,7 @@ describe("what the page says in words", () => {
       );
       expect(check).toContain("3 runs");
       // A review stage names the reviewer the review policy chose, not the role's first mapping.
-      await open(s, w, `#/task/${t("proof")}`, "Stages");
+      await openTask(s, w, t("proof"), "reviewed by");
       const review = await textOf(
         visits(w.page).filter({ hasText: "review" }).first(),
       );
@@ -226,7 +227,7 @@ describe("what the page says in words", () => {
 
   it("the task header says what Duration measures and what a cost gap is, and a check with no output says so", async () => {
     await onPage(s, async (w) => {
-      await open(s, w, `#/task/${t("completed")}`, "Task completed");
+      await openTask(s, w, t("completed"), "Task completed");
       const head = await textOf(
         w.page.getByRole("region", { name: t("completed"), exact: true }),
       );
