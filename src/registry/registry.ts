@@ -39,7 +39,7 @@ export class RegistryError extends Error {
 
 export type { RegisteredFactory };
 
-export function describeFactory(f: RegisteredFactory): string {
+function describeFactory(f: RegisteredFactory): string {
   return `${f.name} (${f.id}) at ${f.path}`;
 }
 

@@ -19,7 +19,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /** Deep merge of plain objects; arrays and scalars of `over` replace those of `base`. */
-export function mergeMeta(
+function mergeMeta(
   base: Record<string, unknown>,
   over: Record<string, unknown>,
 ): Record<string, unknown> {
@@ -124,7 +124,7 @@ export function optionChoices(option: SessionConfigOption): OptionChoice[] {
 }
 
 /** All selectable values of a select option (flattening groups). */
-export function optionValues(option: SessionConfigOption): string[] {
+function optionValues(option: SessionConfigOption): string[] {
   return optionChoices(option).map((c) => c.value);
 }
 

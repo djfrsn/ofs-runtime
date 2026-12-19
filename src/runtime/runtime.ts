@@ -35,7 +35,7 @@ import { ReviewPolicy } from "../review/policy.js";
 import { applyRoles } from "../review/roles.js";
 
 /** What a driver factory gets to build the agent driver of one factory. */
-export interface DriverContext {
+interface DriverContext {
   factory: EffectiveFactory;
   entry: RegisteredFactory;
   /** The factory's session table (in its state store). */

@@ -70,7 +70,7 @@ export interface GateSummary {
   answeredAt?: string;
 }
 
-export interface TaskPosition {
+interface TaskPosition {
   /** Scope names from the root down. */
   scopes: string[];
   /** Step machine phase: edges, enter, turn, checks, gates, wait, done. */
@@ -119,9 +119,7 @@ export function taskSummary(
 }
 
 /** `ofs answer` commands for a gate. Arguments are quoted for a POSIX shell when needed. */
-export function answerCommands(
-  gate: Pick<GateRecord, "id" | "answers">,
-): string[] {
+function answerCommands(gate: Pick<GateRecord, "id" | "answers">): string[] {
   const quote = (s: string) =>
     /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
   if (gate.answers && gate.answers.length > 0)

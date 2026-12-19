@@ -44,7 +44,7 @@ function leased(store: Store, taskId: string): boolean {
 }
 
 /** Tasks a runtime process should run now, in creation order. */
-export function runnableTasks(store: Store): TaskRecord[] {
+function runnableTasks(store: Store): TaskRecord[] {
   return store
     .listTasks()
     .filter(

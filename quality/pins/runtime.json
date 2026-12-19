@@ -1126,23 +1126,6 @@
     "src/exec/store.ts": {
       "exported type": 1
     },
-    "src/harness/acp-client.ts": {
-      "export": 1
-    },
-    "src/harness/adapters.ts": {
-      "export": 2,
-      "exported type": 2
-    },
-    "src/harness/models.ts": {
-      "exported type": 1
-    },
-    "src/harness/permissions.ts": {
-      "export": 1,
-      "exported type": 3
-    },
-    "src/harness/session-setup.ts": {
-      "export": 2
-    },
     "src/improve/loosen.ts": {
       "export": 1
     },
@@ -1275,18 +1258,6 @@
       "export": 1,
       "exported type": 7
     },
-    "src/registry/config.ts": {
-      "export": 2
-    },
-    "src/registry/registry.ts": {
-      "export": 1
-    },
-    "src/registry/remote.ts": {
-      "export": 1
-    },
-    "src/registry/worktrees.ts": {
-      "export": 1
-    },
     "src/resolve/blueprint.ts": {
       "export": 1
     },
@@ -1343,19 +1314,6 @@
     },
     "src/review/roles.ts": {
       "export": 2
-    },
-    "src/runtime/records.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/runtime/run.ts": {
-      "export": 1
-    },
-    "src/runtime/runtime.ts": {
-      "exported type": 1
-    },
-    "src/runtime/start.ts": {
-      "export": 1
     }
   }
 }

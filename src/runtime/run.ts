@@ -122,7 +122,7 @@ export function runnable(store: Store, taskId: string): boolean {
 }
 
 /** Waits for a free slot (machine limit and factory share). */
-export async function acquireSlot(
+async function acquireSlot(
   runtime: Runtime,
   factory: RegisteredFactory,
   taskId: string,

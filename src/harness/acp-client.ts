@@ -90,7 +90,7 @@ export function isAuthText(text: string): boolean {
   return text.trim().length < 300 && AUTH_TEXT.test(text.trim());
 }
 
-export function isNotFound(error: unknown): boolean {
+function isNotFound(error: unknown): boolean {
   return isRequestError(error) && error.code === RESOURCE_NOT_FOUND;
 }
 

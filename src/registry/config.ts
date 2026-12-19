@@ -28,8 +28,8 @@ import {
 } from "../harness/permissions.js";
 import { ROLE_NAME } from "../review/roles.js";
 
-export const DEFAULT_PARALLEL_RUNS = 2;
-export const DEFAULT_HARNESS = "claude-code";
+const DEFAULT_PARALLEL_RUNS = 2;
+const DEFAULT_HARNESS = "claude-code";
 
 /** A configuration problem: the file cannot be read, parsed or validated. */
 export class MachineConfigError extends Error {}

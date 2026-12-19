@@ -16,7 +16,7 @@ import { buildAgentEnv } from "./env.js";
 import { HarnessError } from "./errors.js";
 import { findOption, optionChoices } from "./session-setup.js";
 
-export interface AdapterModel {
+interface AdapterModel {
   /** The value to put in a worker's `model` / `harness.model`. */
   id: string;
   /** The label the agent shows for it, when it differs from the id. */

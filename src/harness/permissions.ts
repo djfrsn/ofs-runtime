@@ -13,10 +13,10 @@ import path from "node:path";
 import { z } from "zod";
 import type { Diagnostic } from "../model/types.js";
 
-export type PermissionAction = "allow" | "deny";
+type PermissionAction = "allow" | "deny";
 
 /** Where a request's paths are relative to the task workspace. */
-export type PathLocation = "inside" | "outside";
+type PathLocation = "inside" | "outside";
 
 export interface PermissionRule {
   action: PermissionAction;
@@ -217,7 +217,7 @@ export function commandPaths(command: string): string[] {
   return found;
 }
 
-export function locate(query: PermissionQuery): PathLocation {
+function locate(query: PermissionQuery): PathLocation {
   return query.paths.every((p) => isInside(p, query.workspace))
     ? "inside"
     : "outside";
@@ -299,8 +299,6 @@ const overrideSchema = z
     rules: z.array(ruleSchema).optional(),
   })
   .strict();
-
-export type PermissionPolicyOverride = z.input<typeof overrideSchema>;
 
 /**
  * Applies a policy override (the shape of `x-ofs.permissions` and of the machine config's

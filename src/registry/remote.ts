@@ -24,7 +24,7 @@ const KNOWN_FORGES: Record<string, string> = {
   "codeberg.org": "codeberg",
 };
 
-export function forgeForHost(host: string): string {
+function forgeForHost(host: string): string {
   const h = host.toLowerCase().replace(/^www\./, "");
   return KNOWN_FORGES[h] ?? h;
 }

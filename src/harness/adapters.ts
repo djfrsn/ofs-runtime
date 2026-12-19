@@ -11,7 +11,7 @@ import { z } from "zod";
 import type { Diagnostic, JsonObject } from "../model/types.js";
 import { DEFAULT_BILLING_KEYS } from "./env.js";
 
-export interface McpTransportSupport {
+interface McpTransportSupport {
   stdio: boolean;
   http: boolean;
   sse: boolean;
@@ -70,7 +70,7 @@ export interface AdapterConfig {
 }
 
 /** Tools whose use the Claude adapter is told to always ask about (`permissions.ask` rules). */
-export const CLAUDE_ASK_TOOLS = [
+const CLAUDE_ASK_TOOLS = [
   "Bash",
   "Read",
   "Glob",
@@ -174,7 +174,7 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
 // ---------------------------------------------------------------------------
 
 /** The full path of `command`: itself when absolute and present, else the first hit on `PATH`. */
-export function commandPath(
+function commandPath(
   command: string,
   env: NodeJS.ProcessEnv,
 ): string | undefined {
@@ -261,9 +261,6 @@ const adapterOverrideSchema = z
     mode: z.string().optional(),
   })
   .strict();
-
-/** One adapter entry of the machine config, as read from YAML. */
-export type AdapterOverride = z.input<typeof adapterOverrideSchema>;
 
 const NO_CAPABILITIES: AdapterCapabilities = {
   loadSession: false,

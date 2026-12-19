@@ -28,7 +28,7 @@ import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
 import { repoLabel } from "./remote.js";
 
 /** File in the task folder that records each worktree and its base commit, so a resumed task reuses both. */
-export const WORKSPACE_MANIFEST = ".ofs-workspace.json";
+const WORKSPACE_MANIFEST = ".ofs-workspace.json";
 
 interface ManifestEntry {
   repo: string;
