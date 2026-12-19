@@ -359,9 +359,9 @@ path a requested gate takes today.
 - E5, so that a passed question continues only on a `gate.answered` in the log (pulled into
   0.2.4).
 - 0.2.2 and 0.2.3 change the same files of `src/exec`; A should not be built at the same time.
-- 0.2.7 lets one approval answer gates marked pre-approvable. An ask gate must never be one: its
+- 0.2.8 lets one approval answer gates marked pre-approvable. An ask gate must never be one: its
   question does not exist when the approval is given. A validation rule says so.
-- 0.2.8 lets a person answer on the page. A passed question is an ordinary open gate, so it can
+- 0.2.9 lets a person answer on the page. A passed question is an ordinary open gate, so it can
   be answered there with no further work.
 - U1 stays open. A passed question waits on the same channel as every gate, a terminal on the
   machine. In the dogfood record that channel was the bottleneck: the owner was away and no gate

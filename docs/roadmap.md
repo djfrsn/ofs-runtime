@@ -3,9 +3,10 @@
 This is a proposal; the owner decides. The owner has decided the order of versions: the work of
 [issue 1](https://github.com/djfrsn/ofs-runtime/issues/1) ships first, in patch releases of 0.2
 (0.2.2 onward), and 0.3 then holds what remains of what was built. The split into patches and
-slices below is a proposal. Two features that are not in the issue are proposed as four more
-patches after the issue's: follow-ups, a thread a person writes into (0.2.9 and 0.2.10), and a
-policy that says when no person is needed (0.2.11 and 0.2.12).
+slices below is a proposal. Three things that are not in the issue are proposed as patches too:
+what happens when tasks meet on the same files (0.2.6, among the issue's patches), follow-ups, a
+thread a person writes into (0.2.10 and 0.2.11), and a policy that says when no person is needed
+(0.2.12 and 0.2.13).
 
 Code locations refer to `v0.2.1` (commit `0159d3e`) and name a file and a symbol, not a line,
 because the source was reformatted after that tag (see "In flight").
@@ -131,8 +132,20 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   of the server's data routes (only the sheet's). A renamed factory is refused until it is
   registered again (`src/runtime/runtime.ts`, `build`); whether the old state folder stays behind
   was not checked. Source: code.
-- **F9. Windows is untested, and no real-model run was made on Linux.** CI runs the deterministic
-  tests on Linux only. Sources: README; status.
+- **F9. Windows does not work yet, and no real-model run was made on Linux.** CI runs the
+  deterministic tests on Linux only. A Windows job was tried once on a branch
+  ([pull request 5](https://github.com/djfrsn/ofs-runtime/pull/5), a draft, not for merge): the
+  type check, the format check and the build pass; 84 tests in 40 of 89 files fail. The causes,
+  from the job's logs and the code: a short (8.3) temporary path that the runtime's real-path
+  function keeps and git does not (`src/registry/git.ts`, `realPath`), which breaks every task
+  that resumes in its worktree; state stores left open by test helpers; commands written for
+  `sh` and run by `cmd.exe` (`src/exec/commands.ts`); path separators in tests; `file:` sources
+  (`src/resolve/sources/git.ts`); POSIX quoting of commands printed for a person
+  (`src/improve/propose.ts`); a null device given to git as its global config in the bench
+  examples; a bare `tsc` spawned by the `ui` gate script. Three things need a design, not a fix:
+  which shell runs a factory's commands on Windows and how a command is stopped there, one form
+  for a path, and quoting for a person's shell. Two failures are not explained. Sources: README;
+  status; the job's logs.
 - **F10. Shared components:** withdrawn releases and a lock file are not implemented. Sources:
   decision 28; README.
 
@@ -161,13 +174,15 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   self-contained HTML; they are stored as the task's blobs, listed on the task page and shown
   there, and given to later stages as text. Such a page is written by an agent, so it is shown the
   way the evidence sheet is ([`ui.md`](ui.md)): from its own address, under its own policy, in a
-  frame that cannot reach the page. That matters more once the page can write (0.2.8). It does not
+  frame that cannot reach the page. That matters more once the page can write (0.2.9). It does not
   reach an owner on another device (U1). Server and page. Source: the owner.
 
 ### Factory work
 
 - **D1. Tasks that run at the same time and touch the same files conflict at merge.** The factory
-  has no notion of it. Needs a design. Source: [`dogfood.md`](dogfood.md) "Open".
+  has no notion of it. The owner's design is patch 0.2.6: tasks run freely, each merges the target
+  branch into its own before it goes on, and a conflict goes back to its implementer and then
+  through the review. Source: [`dogfood.md`](dogfood.md) "Open".
 - **D2. A task that fails at the visit limit with good work on its branch** has no path but a
   person's merge or `ofs retry`. Source: [`dogfood.md`](dogfood.md) "Open".
 - **D3. The foreman's reason for an edge said a gate was approved that never opened.** Wording of
@@ -296,17 +311,19 @@ pulled into the first patch (item F9), before anything else of the issue is buil
   pre-approved. Needed before 0.2.4.
 - **O4. Answering from the page:** the PIN, the lock, the session. A PIN on a loopback-only page
   lets a person at the machine answer in the browser; it does not reach an owner on another
-  device (item U1 stays open). Needed before 0.2.8.
+  device (item U1 stays open). Needed before 0.2.9.
 - **O5. Pre-approved gates:** how an answer given by a run-to target is recorded, so the log and
-  the control room never show it as a person's answer to that gate. Needed before 0.2.7.
+  the control room never show it as a person's answer to that gate. Needed before 0.2.8.
 
 ### The patches
 
 Each patch can be built, tested and tagged on its own. The order: what a task does (commands,
 edges), then how long it can wait, then what it delivers, then the review loop built from those;
-then how tasks start by themselves, once a task can run unattended to a pull request; then how a
-person steers (checkpoints) and, last, where they answer (the page), because that reverses a
-security property of the control room and needs the rebuilt page and the checkpoint answers.
+then what happens when two tasks meet on the same files (0.2.6, not part of the issue), which
+has to hold before tasks start by themselves; then how tasks start by themselves, once a task
+can run unattended to a pull request; then how a person steers (checkpoints) and, last, where
+they answer (the page), because that reverses a security property of the control room and needs
+the rebuilt page and the checkpoint answers.
 
 Each patch also names the items of "What remains" it cannot be safe or correct without. Those
 items are pulled into the patch; the rest stays in 0.3.
@@ -380,7 +397,58 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Size.** Small to medium.
 - **Depends on.** 0.2.2, 0.2.3, 0.2.4.
 
-#### 0.2.6: poll triggers
+#### 0.2.6: tasks that meet on the same files
+
+This patch is not part of issue 1. It is the owner's design for item D1.
+
+- **The design.** Tasks are not queued and declare no areas of the repository. They run freely,
+  and a conflict is allowed to happen and is resolved when it does. The owner expects conflicts
+  to be rare because of how tasks are planned.
+- **Changes.**
+  - **Update before going on.** When a task has finished its work, the runtime fetches the target
+    branch, merges it into the task branch, and runs the stage's checks again. It is a merge, not
+    a rebase: nothing is force-pushed once a pull request exists, and a reviewer can be shown the
+    resolution alone.
+  - **A clean merge.** The task goes on. Checks that fail after it go back to the implementer
+    with their output, as a failed check does today.
+  - **A conflict.** The task goes back to its implementer, in the implementer's own
+    conversation, with the conflicting files named. The runtime commits the resolved merge.
+  - **A resolution is reviewed.** It goes through the reviewer like any other change, even when
+    the work was approved before, because a resolution can silently drop the other task's
+    change. The reviewer is shown the resolution, not the whole diff again.
+  - **The merge queue is the last guard.** The forge's merge queue decides what lands. When it
+    rejects a task's pull request, the runtime sends the task back to the same implementer, as
+    for a conflict. This part reads the pull request's state, so it needs 0.2.4 and a wait step
+    of 0.2.3; the update-and-resolve step needs neither.
+  - **The target branch is a setting,** never assumed to be `main`. The default is the
+    repository's default branch, which is what a task branch is cut from today (`origin/HEAD`;
+    `src/registry/worktrees.ts`). A factory can name another branch for a repository. A task that
+    was given a base branch (the stacked pull requests of 0.2.4) uses that one.
+- **What is new for the runtime.** It does not fetch today: a task branch starts from the tip the
+  checkout already has. A fetch updates the remote-tracking branches in the checkout's `.git`,
+  which the README's sentence about the user's checkout has to say. The base the review diff, the
+  proofs and the risk tier use moves to the merged target commit and is logged with it (item E1,
+  closed in 0.2.4).
+- **Pulled forward.** D1. Nothing else.
+- **Eval.** With a local bare remote and the scripted agent: two tasks change the same lines; the
+  second gets the conflict with the files named, in its own conversation; its resolution reaches
+  the reviewer although the work was approved; a resolution that drops the other task's change is
+  what the reviewer's diff shows. A target that moved without a conflict gives a clean merge and
+  a second run of the checks; checks that fail then go back with their output. A factory that
+  names `develop` merges `develop`. No push is forced. With a fake `gh`: a pull request the queue
+  rejected sends the task back. One real run with two tasks on this repository's factory.
+- **Size.** Large for a patch: a step between a task's work and its delivery, and a second way
+  into the review.
+- **Depends on.** 0.2.4 (the base from the log; the pull request for the queue part); 0.2.3 for
+  the wait on the queue; O13, O14.
+- **Decisions the owner makes before code.**
+  - **O13. When the update runs.** Proposed: once, after the last stage that changes files and
+    before the review, and again before delivery when the target moved in between; and when the
+    queue rejects.
+  - **O14. The setting's shape.** Proposed: `x-ofs.targetBranch` on a repository of the factory,
+    and nothing in the machine config.
+
+#### 0.2.7: poll triggers
 
 - **Changes.** `ofs start` runs each trigger on its schedule; each new item (by its key, once
   ever) starts a task; every poll and every start is in the log; a failed poll starts nothing. The
@@ -393,7 +461,7 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Size.** Medium to large for a patch: a scheduler, which can share the timer of 0.2.3.
 - **Depends on.** 0.2.3; O2 (automation or `x-ofs.triggers`).
 
-#### 0.2.7: run to a checkpoint
+#### 0.2.8: run to a checkpoint
 
 - **Changes.** The factory names checkpoints; each approval says how far the task runs (next
   stage, a checkpoint, the pull request); pre-approvable gates on the way are answered by that
@@ -407,9 +475,9 @@ items are pulled into the patch; the rest stays in 0.3.
 - **Size.** Large for a patch: it changes what a gate answer means.
 - **Depends on.** 0.2.4; O5.
 
-#### 0.2.8: answering gates in the control room
+#### 0.2.9: answering gates in the control room
 
-- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.2.7) on the inbox and
+- **Changes.** Approve, revise and reject (and the checkpoint answers of 0.2.8) on the inbox and
   the task page, behind a PIN set in the terminal and stored as a slow hash; a lock after a period
   of no activity; answers recorded with `channel: ui`. Issue part 5.
 - **This reverses the control room's read-only structure.** Its tests now assert that the server
@@ -425,7 +493,7 @@ items are pulled into the patch; the rest stays in 0.3.
   request from an agent's shell with no session is refused; the answer in the log matches one
   typed at the terminal except for its channel. The browser tests run on the rebuilt page.
 - **Size.** Medium to large for a patch, and a security change.
-- **Depends on.** The rebuilt page; 0.2.7; O4. It does not close U1.
+- **Depends on.** The rebuilt page; 0.2.8; O4. It does not close U1.
 
 ### Overlaps with "What remains"
 
@@ -438,7 +506,7 @@ items are pulled into the patch; the rest stays in 0.3.
 - Edges decided by output (part 6) narrow, but do not end, the foreman's choice of edges: an edge
   with a sentence as its condition is still the foreman's to pick.
 
-## Proposed 0.2.9 and 0.2.10: follow-ups, a thread a person writes into
+## Proposed 0.2.10 and 0.2.11: follow-ups, a thread a person writes into
 
 This is not part of issue 1. The owner asked for it after reading a proposal for messages between
 agents ([`design/agent-messaging.md`](design/agent-messaging.md)), which is not planned. What the
@@ -465,21 +533,21 @@ one a stuck agent reaches. Nothing of it is built.
 - A worker can ask a person only where its stage declares a gate (`needs_gate`), once per visit.
 - A completed task takes nothing more. A failed one takes `ofs retry --note` at a terminal, from
   the step that failed (item D2).
-- The page is read-only. 0.2.8 adds its first write path.
+- The page is read-only. 0.2.9 adds its first write path.
 - All three adapters advertise an extension that puts a message into a running turn. This runtime
   never calls it, and what it does when no turn is running differs per adapter
   ([`design/agent-messaging.md`](design/agent-messaging.md), "How a message can reach an agent").
 
 ### The two patches
 
-#### 0.2.9: a thread for a task in flight
+#### 0.2.10: a thread for a task in flight
 
 - **Changes.**
   - A person's message is an event, `message.sent`: the task, the conversation, the exact words,
     who, the channel, and whether a terminal was attached. It goes through the human channel, as a
     gate answer does (`src/runtime/human.ts`), so an agent cannot send one. At a terminal:
     `ofs say <task> [--to <worker>] "..."`. On the page: a box under the thread, inside the
-    unlocked session of 0.2.8.
+    unlocked session of 0.2.9.
   - **Delivery between turns.** The message is the next prompt of that conversation, or is put in
     front of the runtime's own next prompt when there is one (check output, review findings).
   - **Delivery during a turn.** By default the message waits for the turn to end. The runtime
@@ -496,7 +564,7 @@ one a stuck agent reaches. Nothing of it is built.
   - **The control room.** A list of runs, in flight and ended, with the ones that wait for a
     person first; the thread on the task page. The server routes are new; the views belong to the
     rebuilt page.
-- **Pulled forward.** As 0.2.8: the part of E4 about `$OFS_HOME`, and E5.
+- **Pulled forward.** As 0.2.9: the part of E4 about `$OFS_HOME`, and E5.
 - **Eval.** Tests with the scripted agent: a message between turns is in the next prompt, word for
   word; a message during a turn causes one more turn before the stage's result is accepted; an
   interrupt cancels the turn and counts as neither a cut nor an attempt; a `blocked` result makes
@@ -504,9 +572,9 @@ one a stuck agent reaches. Nothing of it is built.
   crash a message that was logged and not yet delivered is delivered once. Browser tests of the
   thread and the list. One real run in which a person steers a running task.
 - **Size.** Large for a patch.
-- **Depends on.** 0.2.8 (the write path and its session); the rebuilt page; O10, O11.
+- **Depends on.** 0.2.9 (the write path and its session); the rebuilt page; O10, O11.
 
-#### 0.2.10: a follow-up to a run that has ended
+#### 0.2.11: a follow-up to a run that has ended
 
 - **Changes.** A message to a completed or failed task reopens it (`task.reopened`): a new visit
   of the stage that conversation belongs to, in the same worktree and on the same branch, with
@@ -523,7 +591,7 @@ one a stuck agent reaches. Nothing of it is built.
   was ever made: loading an ended conversation on Codex and on OpenCode (loading is verified for
   Claude Code only).
 - **Size.** Medium to large.
-- **Depends on.** 0.2.9; O12.
+- **Depends on.** 0.2.10; O12.
 
 ### What it does not do, said plainly
 
@@ -535,7 +603,7 @@ one a stuck agent reaches. Nothing of it is built.
   design A of the proposal.
 - **Nothing tells a person who is not looking** that a run waits for them (item U3).
 
-**Why here.** It shares the write path of 0.2.8 and needs the rebuilt page, so it follows 0.2.8
+**Why here.** It shares the write path of 0.2.9 and needs the rebuilt page, so it follows 0.2.9
 directly. It comes before the policy below because the owner asked for it first.
 
 **Decisions the owner makes before code:**
@@ -547,7 +615,7 @@ directly. It comes before the policy below because the owner asked for it first.
 - **O12. What a reopened task must pass again.** Proposed: everything from that stage on, checks,
   review and gates included.
 
-## Proposed 0.2.11 and 0.2.12: a policy that says when no person is needed
+## Proposed 0.2.12 and 0.2.13: a policy that says when no person is needed
 
 This is not part of issue 1. The owner asked for it and agreed to the design below; where it sits
 is a proposal. Nothing of it is built, and none of its figures is measured.
@@ -681,16 +749,16 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   gate, as this repository's, a task can run from the request to the end with no person.
 - **Nothing is predicted at intake.** The decision is made at the gate, from what the task did.
   Telling a person at the start which gates a task is likely to skip is left for later.
-- **The runtime never merges.** See 0.2.12 and decision O8.
+- **The runtime never merges.** See 0.2.13 and decision O8.
 
 ### The two patches
 
-#### 0.2.11: the policy in shadow mode
+#### 0.2.12: the policy in shadow mode
 
 - **Changes.** Everything under "What is new", with `mode: shadow` only. The gate opens as today.
   `autonomy.assessed` records what the policy would have done. When the gate is answered, the
   answer is the label: an answer entered at a terminal by a person (`interactive: true`), or from
-  the page once 0.2.8 exists. An answer entered without a terminal, as every answer in
+  the page once 0.2.9 exists. An answer entered without a terminal, as every answer in
   [`dogfood.md`](dogfood.md) was, is not a label. Once 0.2.4 exists, the outcome of the pull
   request can be a second source of labels (merged as it was, changes asked for, reverted); that
   is a command the owner runs, not a watcher. The control room's task view shows the assessment
@@ -702,11 +770,11 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   home gives the same result twice. One real run on this repository's factory, with the cost of
   the three judge turns recorded.
 - **Size.** Medium.
-- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.8 except, for the second source of labels,
+- **Depends on.** O6, O7. Nothing of 0.2.2 to 0.2.9 except, for the second source of labels,
   0.2.4. It can move earlier if the owner wants the record to start sooner; the numbers of the
   patches then shift.
 
-#### 0.2.12: the policy may keep a gate closed
+#### 0.2.13: the policy may keep a gate closed
 
 - **Changes.** `mode: enforce`. It takes effect only while the policy's record is valid: enough
   labelled samples under the current digest, and misses at or below the threshold. Otherwise the
@@ -726,7 +794,7 @@ only fields of the vendored schema (checked against `schemas/ofs-0.2.0/`). The n
   Then this repository's factory runs with `enforce` on one kind of change, and the record of
   misses is kept in [`dogfood.md`](dogfood.md).
 - **Size.** Medium, and a change to when a person is asked.
-- **Depends on.** 0.2.11 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
+- **Depends on.** 0.2.12 and a valid record from it; 0.2.3 (E7); 0.2.4 (E1, E5, E6, a pull
   request); O8.
 
 **Why here.** The owner put the work of issue 1 first, then the follow-ups above, so both
@@ -741,7 +809,7 @@ enforcement items it rests on are the ones 0.2.3 and 0.2.4 pull forward.
   the highest share of misses, the number of votes, the size limit of a diff, and whether the
   outcome of a pull request counts as a label.
 - **O8. What the runtime may do on the forge** when no person was asked: nothing but the
-  description; or turn on auto-merge when the factory opts in. Needed before 0.2.12.
+  description; or turn on auto-merge when the factory opts in. Needed before 0.2.13.
 - **O9. The judge's model.** The scorer's own model on the default adapter, as today; or a role
   mapping for scorers, so that the judge can come from another model family than the author's.
 
@@ -804,11 +872,12 @@ differences:
      and one real run on Linux (V3, F9).
    - Size: medium. Depends on: nothing; real runs needed.
 6. **Factory work that conflicts or fails late.**
-   - Changes: D1 (parallel tasks on the same files), D2 (a failed task with good work), D3 (the
-     wording of a routing reason), C4 (review cost), E10 (the saved tool output).
-   - Why here: D1 and C4 need a design by the owner, and E10 is the owner's decision on a
-     permission; nothing earlier waits for them.
-   - Eval: for D2 and D3, tests that fail today; for D1 and C4, set by the design.
+   - Changes: what 0.2.6 left of D1 (parallel tasks on the same files), D2 (a failed task with
+     good work), D3 (the wording of a routing reason), C4 (review cost), E10 (the saved tool
+     output).
+   - Why here: C4 needs a design by the owner, and E10 is the owner's decision on a permission;
+     nothing earlier waits for them.
+   - Eval: for D2 and D3, tests that fail today; for C4, set by the design.
    - Size: medium to large. Depends on: the owner's decisions; slice 4 for C4.
 7. **The control room on the rebuilt page.**
    - Changes: U2 to U7, and the runs of V4 with them.
@@ -826,7 +895,7 @@ differences:
    - Size: medium, mostly model cost. Depends on: slice 5 for V3.
 
 Left open for a design by the owner: U1 (answering from another device, in a way an agent cannot
-use), D1, C4.
+use), C4.
 
 ## Not planned
 
