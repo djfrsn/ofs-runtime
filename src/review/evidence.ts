@@ -5,6 +5,7 @@
  * The criteria and the proof evidence come from the proof feature's own reader
  * (`proofSummary`, docs/proof.md); the check results come from `check.ran` events.
  */
+import { z } from "zod";
 import { proofSummary } from "../proof/summary.js";
 
 /** The fields of a logged event this module reads. */
@@ -45,15 +46,14 @@ export interface ReviewContext {
   checks: CheckEvidence[];
 }
 
-function obj(v: unknown): Record<string, unknown> | undefined {
-  return typeof v === "object" && v !== null && !Array.isArray(v)
-    ? (v as Record<string, unknown>)
-    : undefined;
-}
-
-function str(v: unknown): string | undefined {
-  return typeof v === "string" ? v : undefined;
-}
+/** A `check.ran` payload as the reviewer sees it: a check without a name is skipped, other odd values fall back. */
+const CheckRan = z.object({
+  name: z.string(),
+  command: z.string().catch(""),
+  passed: z.unknown().optional(),
+  exitCode: z.number().nullable().catch(null),
+  timedOut: z.unknown().optional(),
+});
 
 /** Reads the criteria and evidence of a task from its events. */
 export function readReviewContext(
@@ -62,17 +62,18 @@ export function readReviewContext(
 ): ReviewContext {
   const checks = new Map<string, CheckEvidence>();
   for (const event of events) {
-    const p = obj(event.payload);
-    if (!p || event.type !== "check.ran" || typeof p["name"] !== "string")
-      continue;
+    if (event.type !== "check.ran") continue;
+    const parsed = CheckRan.safeParse(event.payload);
+    if (!parsed.success) continue;
+    const p = parsed.data;
     const stage = event.stage ?? "?";
-    checks.set(`${stage}\u0000${p["name"]}`, {
+    checks.set(`${stage}\u0000${p.name}`, {
       stage,
-      name: p["name"],
-      command: str(p["command"]) ?? "",
-      passed: p["passed"] === true,
-      exitCode: typeof p["exitCode"] === "number" ? p["exitCode"] : null,
-      timedOut: p["timedOut"] === true,
+      name: p.name,
+      command: p.command,
+      passed: p.passed === true,
+      exitCode: p.exitCode,
+      timedOut: p.timedOut === true,
     });
   }
   // Only a plan a person approved gives the criteria; evidence is the latest the runtime collected under it.

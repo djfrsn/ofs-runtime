@@ -160,35 +160,47 @@ function criterionHtml(
   return parts.join("\n");
 }
 
-/** The fields the sheet prints from the review policy's events; each is printed as it is. */
-const RiskComputed = z.object({
-  tier: z.unknown(),
-  mechanicalTier: z.unknown(),
-  declaredTier: z.unknown(),
-  modelTier: z.unknown(),
-  reasons: z.unknown(),
-});
-const ReviewAssigned = z.object({
-  role: z.unknown(),
-  adapter: z.unknown(),
-  model: z.unknown(),
-  authorAdapter: z.unknown(),
-  authorModel: z.unknown(),
-  independence: z.unknown(),
-  escalated: z.unknown(),
-  escalationMissing: z.unknown(),
-});
-const ReviewSkipped = z.object({ tier: z.unknown(), reason: z.unknown() });
-const CheckRan = z.object({ passed: z.unknown() });
+/**
+ * The fields the sheet prints from the review policy's events; each is printed as it is. A payload
+ * that is not an object reads as one without fields.
+ */
+const RiskComputed = z
+  .object({
+    tier: z.unknown().optional(),
+    mechanicalTier: z.unknown().optional(),
+    declaredTier: z.unknown().optional(),
+    modelTier: z.unknown().optional(),
+    reasons: z.unknown().optional(),
+  })
+  .catch({});
+const ReviewAssigned = z
+  .object({
+    role: z.unknown().optional(),
+    adapter: z.unknown().optional(),
+    model: z.unknown().optional(),
+    authorAdapter: z.unknown().optional(),
+    authorModel: z.unknown().optional(),
+    independence: z.unknown().optional(),
+    escalated: z.unknown().optional(),
+    escalationMissing: z.unknown().optional(),
+  })
+  .catch({});
+const ReviewSkipped = z
+  .object({
+    tier: z.unknown().optional(),
+    reason: z.unknown().optional(),
+  })
+  .catch({});
+const CheckRan = z.object({ passed: z.unknown().optional() });
 
-/** The payload of the latest event of a type (the latest visit), when it is an object. */
+/** The payload of the latest event of a type (the latest visit); undefined when there is none. */
 function latestPayload<T>(
   events: readonly LooseEvent[],
   type: string,
   schema: z.ZodType<T>,
 ): T | undefined {
-  return schema.safeParse(events.findLast((e) => e.type === type)?.payload)
-    .data;
+  const payload = events.findLast((e) => e.type === type)?.payload;
+  return payload ? schema.parse(payload) : undefined;
 }
 
 /** A payload value as text, `none` when it is missing. */

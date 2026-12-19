@@ -93,10 +93,10 @@ const StepCommitted = z.object({ status: z.string() });
 const StageEnded = z.object({ headCommit: z.string() });
 const WorkspaceCommitted = z
   .object({
-    visit: z.unknown(),
-    repository: z.unknown(),
-    commit: z.unknown(),
-    pathCount: z.unknown(),
+    visit: z.unknown().optional(),
+    repository: z.unknown().optional(),
+    commit: z.unknown().optional(),
+    pathCount: z.unknown().optional(),
   })
   .catch({
     visit: undefined,

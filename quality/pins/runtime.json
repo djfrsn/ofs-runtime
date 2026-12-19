@@ -195,9 +195,6 @@
     "src/review/diff.ts": {
       "type assertion": 1
     },
-    "src/review/evidence.ts": {
-      "type assertion": 1
-    },
     "src/review/glob.ts": {
       "type assertion": 1
     },
@@ -784,11 +781,6 @@
       "eslint(max-params)": 1
     },
     "src/review/diff.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/review/evidence.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unsafe-dictionary-type)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/glob.ts": {
