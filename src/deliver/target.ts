@@ -1,0 +1,258 @@
+/**
+ * Where a delivery goes: the task's worktree, the branch to push, the remote to push it to and
+ * the target branch. Everything an agent could write is taken from the task's log
+ * (`workspace.prepared`, decision 235), never from the workspace manifest or any other file.
+ */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import {
+  describeRemote,
+  parseCheckoutKey,
+  parseRemoteUrl,
+  remoteMatches,
+  type RemoteRepo,
+} from "../registry/remote.js";
+import type { WorkspacePreparedPayload } from "../exec/events.js";
+import type { RepoRef } from "../model/types.js";
+import type { DeliverCause } from "./types.js";
+import type { DeliverSpec } from "./settings.js";
+import {
+  PROGRAM_TIMEOUT_MS,
+  runProgram,
+  tail,
+  type ProgramResult,
+} from "./programs.js";
+
+/** How a delivery runs one command of `git` or `gh`. */
+export type RunTool = (
+  file: string,
+  args: readonly string[],
+  cwd: string,
+) => Promise<ProgramResult>;
+
+/** Why a step of a delivery could not be done. */
+export interface DeliverProblem {
+  cause: DeliverCause;
+  reason: string;
+}
+
+/** A step of a delivery that produced `T`, or the problem that stopped it. */
+export type Step<T> = T | { problem: DeliverProblem };
+
+/** Whether a step of a delivery was stopped by a problem. */
+export function stopped<T extends object>(
+  step: Step<T>,
+): step is { problem: DeliverProblem } {
+  return "problem" in step;
+}
+
+/** A problem as a step's result. */
+function stop<T extends object>(cause: DeliverCause, reason: string): Step<T> {
+  return { problem: { cause, reason } };
+}
+
+export interface DeliveryTarget {
+  /** Absolute path of the task's worktree. */
+  dir: string;
+  /** `owner/name` (with the forge when declared) of the repository, from the task's log. */
+  repository: string;
+  /** The task's branch, from the task's log. */
+  branch: string;
+  /** The remote's name in the checkout (usually `origin`). Its URL is never kept. */
+  remote: string;
+  /** Host of the remote, when its URL is a forge URL. */
+  host?: string;
+  /** `host/owner/name` of the remote, when its URL is a forge URL: what `gh --repo` is given. */
+  repo?: string;
+  /** The pull request's target branch. It is never pushed. */
+  base: string;
+}
+
+/** Builds the runner of `git` and `gh` for one delivery. */
+export function toolRunner(
+  env: NodeJS.ProcessEnv,
+  timeoutMs = PROGRAM_TIMEOUT_MS,
+): RunTool {
+  return (file, args, cwd) => runProgram(file, args, { cwd, env, timeoutMs });
+}
+
+/**
+ * Whether a remote is the repository the task's log names. The label is the one `repoLabel`
+ * writes (`owner/name`, or `forge:owner/name`), so it is read back with the registry's own
+ * parser and matched with the registry's own rule: owner and name, and the forge too when the
+ * repository declares one. A label this runtime did not write matches nothing.
+ */
+function remoteIsRepository(label: string, remote: RemoteRepo): boolean {
+  const key = parseCheckoutKey(label);
+  if (key === undefined) return false;
+  const repo: RepoRef = { owner: key.owner, name: key.name };
+  if (key.forge !== undefined) repo.codeForge = key.forge;
+  return remoteMatches(repo, remote);
+}
+
+/** The repository the task works in, from its log: exactly one worktree, and it is there. */
+function worktree(
+  record: WorkspacePreparedPayload | undefined,
+  taskDir: string,
+): Step<{ dir: string; repository: string; branch: string }> {
+  const repos = record?.repos ?? [];
+  const [only] = repos;
+  if (only === undefined || repos.length !== 1) {
+    return stop(
+      "no-worktree",
+      `delivery needs exactly one git worktree of the task, and its log holds ${repos.length}: a factory that delivers declares one repository, and this machine maps a checkout for it`,
+    );
+  }
+  const dir = join(taskDir, only.dir);
+  if (!existsSync(dir)) {
+    return stop(
+      "no-worktree",
+      `the worktree of ${only.repository} at ${dir} is gone, so there is nothing to push; cancel the task, or let it run again in a workspace that has it`,
+    );
+  }
+  return { dir, repository: only.repository, branch: only.branch };
+}
+
+/**
+ * The remote a delivery pushes to, out of the names a checkout has: `origin` when it has one,
+ * else its only remote. A checkout with several remotes and no `origin` has none, because the
+ * runtime does not guess which one it was cloned from. `ofs doctor` asks the same question of a
+ * registered factory's checkout, so both answer it with this one function.
+ */
+export function chooseRemoteName(names: readonly string[]): string | undefined {
+  if (names.includes("origin")) return "origin";
+  const [only] = names;
+  return names.length === 1 ? only : undefined;
+}
+
+/** The names of the checkout's remotes, in the order git lists them. */
+export function remoteNames(output: string): string[] {
+  return output
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+}
+
+/** The remote of the task's checkout, or why the delivery cannot tell which one it is. */
+async function chooseRemote(
+  git: string,
+  dir: string,
+  run: RunTool,
+): Promise<Step<{ remote: string }>> {
+  const list = await run(git, ["-C", dir, "remote"], dir);
+  const names = list.code === 0 ? remoteNames(list.stdout) : [];
+  const chosen = chooseRemoteName(names);
+  if (chosen !== undefined) return { remote: chosen };
+  if (names.length === 0) {
+    return stop(
+      "no-remote",
+      "the task's checkout has no git remote, so there is nothing to push to; add an origin remote to the checkout",
+    );
+  }
+  return stop(
+    "no-remote",
+    `the task's checkout has several remotes (${names.join(", ")}) and none named origin, so the runtime cannot tell which one it was cloned from`,
+  );
+}
+
+/**
+ * The host of the remote, and the check that it is the repository the log names — its owner, its
+ * name, and its forge when the repository declares one, so a record of `github:owner/name` never
+ * pushes to another forge that happens to have the same path. A URL that is not a forge URL (a
+ * local path, which the tests use) has no host and is not checked; the URL itself is never
+ * returned, logged or printed.
+ *
+ * Both of the remote's addresses are checked: the one git fetches from and the one it pushes to
+ * (`remote.<name>.pushurl`, `url.<base>.pushInsteadOf`). An agent can write the checkout's git
+ * configuration, so a check of the fetch address alone would let a push go somewhere else.
+ */
+async function remoteHost(
+  git: string,
+  dir: string,
+  remote: string,
+  repository: string,
+  run: RunTool,
+): Promise<Step<{ host?: string; repo?: string }>> {
+  const addresses: (RemoteRepo | undefined)[] = [];
+  for (const which of [[], ["--push"]]) {
+    const url = await run(
+      git,
+      ["-C", dir, "remote", "get-url", ...which, remote],
+      dir,
+    );
+    if (url.code !== 0) {
+      return stop(
+        "no-remote",
+        `the remote ${remote} of the task's checkout has no URL (${tail(url.stderr)})`,
+      );
+    }
+    const parsed = parseRemoteUrl(url.stdout.trim());
+    if (parsed !== undefined && !remoteIsRepository(repository, parsed)) {
+      return stop(
+        "no-remote",
+        `the remote ${remote} of the task's checkout ${which.length > 0 ? "pushes to" : "is"} ${describeRemote(parsed)}, but the task's log says its repository is ${repository}; the runtime pushes only to the repository the task was prepared for`,
+      );
+    }
+    addresses.push(parsed);
+  }
+  const [fetched, pushed] = addresses;
+  if ((fetched === undefined) !== (pushed === undefined)) {
+    return stop(
+      "no-remote",
+      `the remote ${remote} of the task's checkout fetches from one kind of address and pushes to another, so the runtime cannot tell that the push goes to ${repository}`,
+    );
+  }
+  if (pushed === undefined) return {};
+  return { host: pushed.host, repo: describeRemote(pushed) };
+}
+
+/**
+ * The target branch: the stage's `x-ofs.deliver.base`, else the default branch the remote
+ * reported when the checkout was cloned (`refs/remotes/<remote>/HEAD`). Nothing is fetched.
+ */
+async function targetBranch(
+  git: string,
+  dir: string,
+  remote: string,
+  spec: DeliverSpec,
+  run: RunTool,
+): Promise<Step<{ base: string }>> {
+  if (spec.base !== undefined) return { base: spec.base };
+  const head = await run(
+    git,
+    ["-C", dir, "symbolic-ref", "--short", `refs/remotes/${remote}/HEAD`],
+    dir,
+  );
+  const ref = head.stdout.trim();
+  const prefix = `${remote}/`;
+  if (head.code === 0 && ref.startsWith(prefix) && ref.length > prefix.length)
+    return { base: ref.slice(prefix.length) };
+  return stop(
+    "no-base",
+    `the remote ${remote} does not say which branch is its default (refs/remotes/${remote}/HEAD is not set in the checkout), so the runtime does not know what to open the pull request against; set x-ofs.deliver.base on the stage, or run: git remote set-head ${remote} --auto`,
+  );
+}
+
+/** Everything a delivery needs to know before it pushes, or the problem that stops it. */
+export async function deliveryTarget(input: {
+  record: WorkspacePreparedPayload | undefined;
+  taskDir: string;
+  spec: DeliverSpec;
+  git: string;
+  run: RunTool;
+}): Promise<Step<DeliveryTarget>> {
+  const { record, taskDir, spec, git, run } = input;
+  const tree = worktree(record, taskDir);
+  if (stopped(tree)) return tree;
+  const chosen = await chooseRemote(git, tree.dir, run);
+  if (stopped(chosen)) return chosen;
+  const { remote } = chosen;
+  const host = await remoteHost(git, tree.dir, remote, tree.repository, run);
+  if (stopped(host)) return host;
+  const branch = await targetBranch(git, tree.dir, remote, spec, run);
+  if (stopped(branch)) return branch;
+  const target: DeliveryTarget = { ...tree, remote, base: branch.base };
+  if (host.host !== undefined) target.host = host.host;
+  if (host.repo !== undefined) target.repo = host.repo;
+  return target;
+}

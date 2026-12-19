@@ -132,6 +132,28 @@
         }
       }
     },
+    "deliver": {
+      "description": "This leaf stage delivers its work: when its checks have passed and the runtime has made its commit, the runtime pushes the task's branch and opens the pull request, or updates the one that exists (docs/delivery.md). `true` is the same as `{}`. The runtime sets the stage's outputs (a title and a summary), so `x-ofs.outputSchema` beside it is refused, as are `x-ofs.run`, `x-ofs.review` and nested stages.",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "The pull request's target branch. Default: the default branch the remote reports (refs/remotes/<remote>/HEAD in the checkout). It is never pushed."
+            },
+            "draft": {
+              "type": "boolean",
+              "description": "Open the pull request as a draft (default false). An update never changes the draft state of a pull request that exists."
+            }
+          }
+        }
+      ]
+    },
     "finallyStep": {
       "type": "object",
       "additionalProperties": true,
@@ -255,6 +277,10 @@
         "run": {
           "$ref": "#/$defs/run",
           "description": "Run a command instead of an agent turn. Not combinable with checks, review, evidence, turn or nested stages."
+        },
+        "deliver": {
+          "$ref": "#/$defs/deliver",
+          "description": "Push the task's branch and open or update the pull request when this leaf stage's work is committed. Not combinable with run, review, outputSchema or nested stages."
         },
         "checks": {
           "type": "array",

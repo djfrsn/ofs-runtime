@@ -305,6 +305,20 @@ export interface FinallyProblemView {
   reason?: string;
 }
 
+/**
+ * The pull request the runtime delivered for a task (docs/delivery.md), read from its log. The
+ * task header shows it as a link; there is no view of its own.
+ */
+export interface TaskDeliveryView {
+  url: string;
+  number: number;
+  base: string;
+  head: string;
+  draft: boolean;
+  /** Whether the last delivery opened the pull request or updated it. */
+  action: string;
+}
+
 export interface TaskDetailView extends TaskRowView {
   request: string;
   failureReason?: string;
@@ -324,6 +338,8 @@ export interface TaskDetailView extends TaskRowView {
   documents: TaskDocumentView[];
   /** Absent unless a turn is in flight (the task runs and its latest turn has no answer yet). */
   turnInProgress?: TurnInProgressView;
+  /** The pull request the task delivered; absent until it has one. */
+  delivery?: TaskDeliveryView;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
 }

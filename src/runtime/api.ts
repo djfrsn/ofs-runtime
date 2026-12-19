@@ -7,6 +7,7 @@
  * in `human.ts`, which this module does not import, so an MCP server built on this API cannot
  * reach them.
  */
+import { deliveryEntryRefusal } from "../deliver/entry.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -151,6 +152,14 @@ async function startOn(
     throw new LookupError(
       `${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(", ")}`,
     );
+  }
+  // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
+  if (options.entryStage !== undefined) {
+    const refused = deliveryEntryRefusal(
+      prepared.effective,
+      options.entryStage,
+    );
+    if (refused !== undefined) throw new LookupError(refused);
   }
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]

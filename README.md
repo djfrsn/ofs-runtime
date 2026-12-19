@@ -255,6 +255,14 @@ task ends, however it ends, without changing its result;
 [`examples/wait-factory`](examples/wait-factory) shows both. Details:
 [`docs/execution.md`](docs/execution.md).
 
+A stage can also **deliver** (`x-ofs.deliver`): when its checks pass and the runtime has made its
+commit, the runtime pushes the task's branch and opens the pull request with `gh`, or updates the
+one that is already open — so a retried task and a restart after a crash never open a second one.
+The stage's agent supplies only the title and the summary; `git push` and every `gh` command that
+opens or changes a pull request stay denied to agents.
+[`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
+delivers. Details: [`docs/delivery.md`](docs/delivery.md).
+
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
 repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
@@ -390,8 +398,14 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   credential values. Workers use the sign-in of the agent on this machine.
 - **Automations, schedules and webhooks are validated but never fired.** Tasks start from the
   CLI or the MCP server.
-- **Code forges.** The runtime does not open pull requests or push. Results are commits on a
-  local branch; `git push` is denied to agents by default.
+- **Code forges: one pull request per task, on GitHub.** A stage with `x-ofs.deliver` has the
+  runtime push the task's branch and open or update its pull request with `gh`
+  ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or
+  changes a pull request stay denied to agents, while reading one is allowed.
+  A factory that declares no delivery leaves its result as commits on a local branch. Not yet:
+  a description with the ticket, the approach and the test plan (part 2 of patch 0.2.4), stacked
+  pull requests, a force push (never in this version), reviews posted on a pull request, any
+  forge but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.
@@ -444,6 +458,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
+| [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |

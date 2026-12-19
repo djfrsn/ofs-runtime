@@ -9,6 +9,7 @@ import type {
   EventView,
   RepositoryView,
   StageVisitView,
+  TaskDeliveryView,
   TaskDetailView,
   TaskDocumentView,
   TaskResponse,
@@ -74,6 +75,15 @@ const stageVisit: z.ZodType<StageVisitView> = z.object({
   turns: z.number(),
 });
 
+const delivery: z.ZodType<TaskDeliveryView> = z.object({
+  url: z.string(),
+  number: z.number(),
+  base: z.string(),
+  head: z.string(),
+  draft: z.boolean(),
+  action: z.string(),
+});
+
 const document: z.ZodType<TaskDocumentView> = z.object({
   name: z.string(),
   title: z.string(),
@@ -128,6 +138,7 @@ const taskDetail: z.ZodType<TaskDetailView> = z.object({
   eventCount: z.number(),
   documents: z.array(document),
   turnInProgress: turnInProgress.exactOptional(),
+  delivery: delivery.exactOptional(),
   runtimeAlive: z.boolean(),
 });
 

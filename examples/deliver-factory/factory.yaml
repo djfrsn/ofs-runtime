@@ -1,0 +1,72 @@
+schemaVersion: "0.2.0"
+name: deliver-factory
+description: >-
+  Implements a small change, has it reviewed, and then lets the runtime deliver it: the task's
+  branch is pushed and a pull request is opened, or the one that is already open is updated. No
+  agent of this factory may push or open a pull request; the permission policy denies both, and
+  the `deliver` stage only supplies the title and the summary (see docs/delivery.md).
+
+codeForges:
+  - github
+
+# One repository: this patch delivers one repository per task, and `ofs validate` refuses a
+# delivery in a factory that drives several.
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  # Required by the spec; every worker here declares a role, so a machine's role mappings
+  # replace it (docs/review.md).
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Make the change the request describes. Keep the diff small and add or update tests.
+      outputs: A one-paragraph summary of the change.
+      x-ofs:
+        checks:
+          - name: tests
+            run: npm test
+            timeoutSeconds: 600
+      to: review
+
+    review:
+      worker: reviewer
+      prompt: Pay attention to inputs the tests do not cover.
+      x-ofs:
+        review: true
+        maxVisits: 3
+      to:
+        # Both edges carry a condition on the review's verdict, so the runtime follows the list
+        # itself: nothing but the review decides whether the change is delivered.
+        - stage: implement
+          when: The review requested changes (verdict changes_requested).
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: deliver
+          when: The review approved the change (verdict approved).
+          x-ofs:
+            when: { output: verdict, equals: approved }
+
+    # A delivering stage. Its turn writes the title and the summary of the pull request and
+    # nothing else; the runtime pushes the task's branch and opens or updates the pull request
+    # after this stage's commit. `x-ofs.outputSchema` is refused here: the runtime sets it.
+    deliver:
+      worker: implementer
+      prompt: >-
+        Write the title and the summary of the pull request for the change of this task. The
+        title is one line. The summary says what changed and why, for a developer who opens the
+        pull request. Do not push and do not run gh: the runtime delivers.
+      outputs: The title and the summary of the pull request.
+      x-ofs:
+        deliver:
+          # No `base`: the pull request is opened against the default branch the remote reports.
+          # Set `base` to open it against another branch, and `draft: true` to open a draft.
+          draft: false
+      to: end

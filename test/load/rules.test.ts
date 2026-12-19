@@ -10,6 +10,7 @@ import { checkEffective } from "../../src/resolve/check.js";
 import type { EffectiveFactory, Stage } from "../../src/model/types.js";
 import { type Base, Fixture } from "../helpers/fixture.js";
 import { COMMAND_CASES } from "./rule-cases/commands.js";
+import { DELIVER_CASES } from "./rule-cases/deliver.js";
 import { COMPONENT_CASES } from "./rule-cases/components.js";
 import { FACTORY_CASES } from "./rule-cases/factory.js";
 import { FILE_CASES } from "./rule-cases/files.js";
@@ -24,6 +25,7 @@ const cases: Case[] = [
   ...SCHEMA_CASES,
   ...XOFS_CASES,
   ...COMMAND_CASES,
+  ...DELIVER_CASES,
   ...FINALLY_CASES,
   ...COMPONENT_CASES,
   ...FACTORY_CASES,

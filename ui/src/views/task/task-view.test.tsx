@@ -275,6 +275,43 @@ test("a failed task shows why and the command that retries it", async () => {
   expect(screen.getByText("This task has entered no stage yet.")).toBeTruthy();
 });
 
+test("a delivered pull request is a link in the header; a task without one says so", async () => {
+  setup(`#/task/${TASK}`, [
+    [
+      TASK_PATH,
+      json(
+        response({
+          delivery: {
+            url: "https://github.com/example-org/storefront/pull/42",
+            number: 42,
+            base: "main",
+            head: `ofs/${TASK}`,
+            draft: true,
+            action: "opened",
+          },
+        }),
+      ),
+    ],
+    [eventsPath(0), json(eventsPage([], 0))],
+  ]);
+  const head = await screen.findByRole("region", { name: TASK });
+  const link = within(head).getByRole("link", { name: "#42" });
+  expect(link.getAttribute("href")).toBe(
+    "https://github.com/example-org/storefront/pull/42",
+  );
+  expect(head.textContent).toContain(`ofs/${TASK} → main`);
+  expect(head.textContent).toContain("draft");
+});
+
+test("a task that delivered nothing says so in the header", async () => {
+  setup(`#/task/${TASK}`, [
+    [TASK_PATH, json(response())],
+    [eventsPath(0), json(eventsPage([], 0))],
+  ]);
+  const head = await screen.findByRole("region", { name: TASK });
+  expect(head.textContent).toContain("Pull requestnone delivered");
+});
+
 test("a task waiting to run its command again shows when the next run is due", async () => {
   setup(`#/task/${TASK}`, [
     [

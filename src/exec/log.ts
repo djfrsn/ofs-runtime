@@ -6,6 +6,7 @@ import type {
   TextRef,
   WorkspacePreparedPayload,
 } from "./events.js";
+import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeHoldEvent } from "./hold-log.js";
 import type { Store } from "./store.js";
 
@@ -429,6 +430,7 @@ const DESCRIBERS = [
   describeGateEvent,
   describeAnswerEvent,
   describeHoldEvent,
+  describeDeliverEvent,
   describeMeasureEvent,
   describeReviewEvent,
   describeProofEvent,

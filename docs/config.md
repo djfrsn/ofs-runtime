@@ -167,6 +167,13 @@ inside an agent session still cannot answer a gate. These win over both groups.
 under a heading of its own, so a tool that cannot find a variable it needs is one list away
 from the reason.
 
+**The `git` and `gh` of a delivery** (`src/deliver/`, [`delivery.md`](delivery.md)) are under the
+same rule (decision 293), with `GIT_TERMINAL_PROMPT=0` and `gh`'s own quiet settings on
+top: a delivery runs with nobody at the terminal, and a credential of this machine reaches `gh`
+only through the fixed list (`HOME`, and `USERPROFILE` and `APPDATA` on Windows, where a
+`gh auth login` keeps its sign-in) or a name in `commands.env.pass` (`GH_TOKEN`). The runtime
+never reads, prints or logs a token.
+
 **Proof commands** (`src/proof/collect.ts`, [`proof.md`](proof.md)) and the **checks of a
 benchmark task** (`ofs bench`, `src/measure/trial.ts`) are under the same rule (decision
 238). A proof command also gets its own `OFS_PROOF_*` and `OFS_EVIDENCE_DIR` variables, runs

@@ -6,12 +6,14 @@
  */
 import type { Diagnostic, Severity } from "../model/types.js";
 import { COMPONENT_CODES } from "./codes-components.js";
+import { DELIVER_CODES } from "./codes-deliver.js";
 import { FACTORY_CODES } from "./codes-factory.js";
 import { FILE_CODES } from "./codes-files.js";
 
 export const CODES = {
   ...FILE_CODES,
   ...COMPONENT_CODES,
+  ...DELIVER_CODES,
   ...FACTORY_CODES,
 } as const;
 

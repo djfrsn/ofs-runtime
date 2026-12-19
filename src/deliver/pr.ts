@@ -1,0 +1,227 @@
+/**
+ * The pull request of a delivery, through the `gh` command line tool: the runtime looks for an
+ * open pull request of the task's branch first and creates one only when there is none, so a
+ * stage visited again, a retried task and a process restarted after a crash never open a second
+ * one (docs/delivery.md).
+ *
+ * `gh` runs in the task's worktree and is given no `--repo`: it resolves the repository from the
+ * same remote the push used. The description is handed over in a file (`--body-file`), so no
+ * text an agent wrote is ever part of a command line.
+ */
+import { z } from "zod";
+import { tail, withoutCredentials } from "./programs.js";
+import type { DeliveryTarget, RunTool, Step } from "./target.js";
+import type { DeliverCause } from "./types.js";
+
+/** A pull request of the task's branch that is already open. */
+export interface OpenPullRequest {
+  number: number;
+  url: string;
+  /** Whether it is a draft; the runtime reports it and never changes it. */
+  draft: boolean;
+}
+
+/** What `gh pr list --json …` answers. Anything else it prints is ignored. */
+const PrList = z.array(
+  z.looseObject({
+    number: z.number(),
+    url: z.string(),
+    isDraft: z.boolean().optional(),
+  }),
+);
+
+/** How `gh` failed, read from its own message: a reader sees the cause, not a stack of text. */
+function ghCause(output: string): DeliverCause {
+  if (
+    /not logged in|authentication|gh auth login|HTTP 401|bad credentials|token/i.test(
+      output,
+    )
+  )
+    return "not-signed-in";
+  if (
+    /HTTP 404|HTTP 403|could not resolve to a repository|none of the git remotes|no git remotes|not a git repository|does not appear to be a git repository|could not determine/i.test(
+      output,
+    )
+  )
+    return "repository-unreachable";
+  return "gh-failed";
+}
+
+/** A failed `gh` command as a step's problem, with what a person does about it. */
+function ghProblem<T extends object>(
+  what: string,
+  output: string,
+  host: string | undefined,
+): Step<T> {
+  const cause = ghCause(output);
+  const hostArg = host === undefined ? "" : ` --hostname ${host}`;
+  const advice =
+    cause === "not-signed-in"
+      ? `; sign gh in for the runtime's environment: gh auth login${hostArg}`
+      : cause === "repository-unreachable"
+        ? "; check that the remote of the task's checkout is a repository this sign-in can reach"
+        : "";
+  return {
+    problem: { cause, reason: `${what} failed: ${tail(output)}${advice}` },
+  };
+}
+
+/**
+ * The repository `gh` works on, named outright when the remote is a forge's: without it `gh`
+ * chooses one from the checkout's git configuration, which an agent can write.
+ */
+function repoArgs(target: DeliveryTarget): string[] {
+  return target.repo === undefined ? [] : ["--repo", target.repo];
+}
+
+/** The open pull request of the task's branch, or none. */
+export async function findPullRequest(
+  gh: string,
+  target: DeliveryTarget,
+  run: RunTool,
+): Promise<Step<{ found?: OpenPullRequest }>> {
+  const result = await run(
+    gh,
+    [
+      "pr",
+      "list",
+      ...repoArgs(target),
+      "--head",
+      target.branch,
+      "--state",
+      "open",
+      "--limit",
+      "1",
+      "--json",
+      "number,url,isDraft",
+    ],
+    target.dir,
+  );
+  if (result.code !== 0)
+    return ghProblem(
+      "gh pr list",
+      `${result.stdout}\n${result.stderr}`,
+      target.host,
+    );
+  let parsed: z.output<typeof PrList>;
+  try {
+    parsed = PrList.parse(JSON.parse(result.stdout.trim() || "[]"));
+  } catch {
+    return {
+      problem: {
+        cause: "gh-failed",
+        reason: `gh pr list did not answer with the pull requests of ${target.branch} as JSON: ${tail(result.stdout)}`,
+      },
+    };
+  }
+  const [first] = parsed;
+  return first === undefined
+    ? {}
+    : {
+        found: {
+          number: first.number,
+          // Every URL that reaches a record goes through this, whichever `gh` command it came
+          // from: a pull request's URL is public, but nothing the runtime logs may carry a
+          // credential (docs/delivery.md).
+          url: withoutCredentials(first.url),
+          draft: first.isDraft ?? false,
+        },
+      };
+}
+
+/** The pull request number in a pull request URL (`…/pull/42`). */
+function numberIn(url: string): number | undefined {
+  const match = /\/pull\/(\d+)/.exec(url);
+  const digits = match?.[1];
+  return digits === undefined ? undefined : Number(digits);
+}
+
+/** A pull request the runtime opened or updated. */
+export interface DeliveredPullRequest {
+  number: number;
+  url: string;
+  action: "opened" | "updated";
+}
+
+/** Opens the pull request of the task's branch. */
+export async function createPullRequest(input: {
+  gh: string;
+  target: DeliveryTarget;
+  title: string;
+  bodyFile: string;
+  draft: boolean;
+  run: RunTool;
+}): Promise<Step<DeliveredPullRequest>> {
+  const { gh, target, title, bodyFile, draft, run } = input;
+  const result = await run(
+    gh,
+    [
+      "pr",
+      "create",
+      ...repoArgs(target),
+      "--head",
+      target.branch,
+      "--base",
+      target.base,
+      "--title",
+      title,
+      "--body-file",
+      bodyFile,
+      ...(draft ? ["--draft"] : []),
+    ],
+    target.dir,
+  );
+  const output = `${result.stdout}\n${result.stderr}`;
+  if (result.code !== 0) return ghProblem("gh pr create", output, target.host);
+  const url = withoutCredentials(output)
+    .split(/\s+/)
+    .map((word) => word.trim())
+    .findLast((word) => numberIn(word) !== undefined);
+  const number = url === undefined ? undefined : numberIn(url);
+  if (url === undefined || number === undefined) {
+    return {
+      problem: {
+        cause: "gh-failed",
+        reason: `gh pr create did not print the URL of the pull request it opened for ${target.branch}: ${tail(output)}`,
+      },
+    };
+  }
+  return { number, url, action: "opened" };
+}
+
+/**
+ * Updates the title and the description of the pull request that is already open. The draft
+ * state is not touched: `x-ofs.deliver.draft` says how a pull request is opened.
+ */
+export async function editPullRequest(input: {
+  gh: string;
+  target: DeliveryTarget;
+  found: OpenPullRequest;
+  title: string;
+  bodyFile: string;
+  run: RunTool;
+}): Promise<Step<DeliveredPullRequest>> {
+  const { gh, target, found, title, bodyFile, run } = input;
+  const result = await run(
+    gh,
+    [
+      "pr",
+      "edit",
+      ...repoArgs(target),
+      String(found.number),
+      "--title",
+      title,
+      "--body-file",
+      bodyFile,
+    ],
+    target.dir,
+  );
+  if (result.code !== 0) {
+    return ghProblem(
+      `gh pr edit ${found.number}`,
+      `${result.stdout}\n${result.stderr}`,
+      target.host,
+    );
+  }
+  return { number: found.number, url: found.url, action: "updated" };
+}

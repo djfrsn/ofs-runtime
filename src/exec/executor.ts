@@ -60,6 +60,7 @@ import {
   type RunSpec,
   type StageSettings,
 } from "./config.js";
+import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
 import { chooseByOutput } from "./edge-output.js";
 import {
   checkFactoryDigest,
@@ -1912,6 +1913,30 @@ export class Executor {
         ],
       });
     }
+    // Delivery, last of the step: the push and the pull request reach a remote, so everything
+    // that can still reject the attempt has happened by now (docs/delivery.md).
+    const delivered = await this.deliver(
+      rs,
+      stage,
+      { visit, attempt, outputs },
+      ctx,
+    );
+    if (delivered.failed !== undefined) {
+      const leaf = this.leaf(stage.name);
+      return this.reject(rs, pos, {
+        phase: { stage: stage.name, visit, attempt, requested },
+        stage: leaf,
+        settings: this.settings(leaf),
+        reason: delivered.failed.reason,
+        events: [
+          ...events,
+          ...committed,
+          ...evidence.events,
+          ...documents.events,
+          ...delivered.events,
+        ],
+      });
+    }
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs };
     next.phase = this.normalizeGates(stage, {
@@ -1931,6 +1956,7 @@ export class Executor {
         ...committed,
         ...evidence.events,
         ...documents.events,
+        ...delivered.events,
         ...planRecorded(this.factory, stage, visit, outputs, ctx),
         newEvent(
           "stage.ended",
@@ -2380,6 +2406,43 @@ export class Executor {
     });
     return commits.map((c) =>
       newEvent("workspace.committed", { visit, ...c }, ctx),
+    );
+  }
+
+  /**
+   * Delivers the work of a stage that carries `x-ofs.deliver`, after its commit: the runtime
+   * pushes the task's branch and opens or updates the pull request (`src/deliver/`). A stage
+   * without the setting delivers nothing and produces no event.
+   */
+  private async deliver(
+    rs: RunState,
+    stage: Stage,
+    at: { visit: number; attempt: number; outputs: Json },
+    ctx: EventContext,
+  ): Promise<DeliveryOutcome> {
+    const spec = this.settings(stage).deliver;
+    if (spec === undefined) return { events: [] };
+    return stageDelivery(
+      {
+        paths: this.store.paths,
+        taskId: rs.task.id,
+        stage,
+        visit: at.visit,
+        attempt: at.attempt,
+        spec,
+        outputs: at.outputs,
+        events: this.store.events(rs.task.id),
+        commands: this.commands,
+        // On its own, before anything is pushed: a start with no end says the runtime died
+        // mid-delivery, and the next process delivers again (docs/delivery.md).
+        start: (payload) =>
+          this.store.append(
+            rs.task.id,
+            [newEvent("deliver.started", payload)],
+            ctx,
+          ),
+      },
+      ctx,
     );
   }
 

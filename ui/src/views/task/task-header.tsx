@@ -7,6 +7,7 @@
 import { type ReactNode, useState } from "react";
 import type {
   RepositoryView,
+  TaskDeliveryView,
   TaskDetailView,
 } from "../../../../src/ui/server/api-types.ts";
 import {
@@ -82,6 +83,22 @@ function Repository(props: { readonly repo: RepositoryView }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** The pull request the runtime delivered, as a link (docs/delivery.md). */
+function PullRequest(props: { readonly delivery: TaskDeliveryView }) {
+  const { delivery } = props;
+  return (
+    <span data-slot="task-pull-request" className="break-all">
+      <a href={delivery.url} target="_blank" rel="noreferrer noopener">
+        #{delivery.number}
+      </a>{" "}
+      <span className="font-mono">
+        {delivery.head} → {delivery.base}
+      </span>
+      {delivery.draft ? <span className="text-muted"> · draft</span> : null}
+    </span>
   );
 }
 
@@ -165,6 +182,15 @@ function facts(
           <span className="text-muted">
             no git worktree (a plain folder, or not started)
           </span>
+        ),
+    },
+    {
+      term: "Pull request",
+      value:
+        task.delivery === undefined ? (
+          <span className="text-muted">none delivered</span>
+        ) : (
+          <PullRequest delivery={task.delivery} />
         ),
     },
     {

@@ -65,7 +65,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
 | `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
-| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace. |
+| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates, accepted outputs per stage (long texts cut), visits, result, `costUsd` when the agents reported cost, workspace, and `pullRequest` (url, number, base, draft) when the runtime delivered one ([`delivery.md`](delivery.md)). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
 | `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |
@@ -75,6 +75,12 @@ the CLI does from its current directory: inside a registered factory's folder, t
 else the factory whose repositories hold the git checkout at `cwd` (by its remotes or a mapped
 checkout). The agent passes its own working directory as `cwd`; without it the server's current
 directory is used.
+
+**The entry stage** (`start_task`): `stage` starts the task at that stage instead of the
+blueprint's start. It is refused, as a tool error that names the stage, when the stage delivers
+(`x-ofs.deliver`) or reaches a delivering stage without passing a review stage or a gate
+([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
+review to a pull request.
 
 **Documents** (`start_task`): `documents: [{ name, content }]` attaches a spec, a design or a
 mock-up to the task, the same way `ofs run --attach <file>` does

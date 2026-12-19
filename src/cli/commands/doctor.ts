@@ -1,5 +1,10 @@
 import { existsSync } from "node:fs";
-import { commandEnvNames } from "../../exec/command-env.js";
+import { buildCommandEnv, commandEnvNames } from "../../exec/command-env.js";
+import {
+  checkGhSignIn,
+  declaresDelivery,
+  deliveryHost,
+} from "../../deliver/doctor.js";
 import {
   locateAdapter,
   resolveAdapters,
@@ -118,6 +123,37 @@ async function checkRepositories(
   }
 }
 
+/**
+ * A factory that declares a delivery (`x-ofs.deliver`) needs `gh`, signed in for the host of the
+ * remote a delivery would push to. That remote is chosen by the same rule the delivery uses
+ * (`origin`, else the checkout's only remote), so the host checked here is the host used there;
+ * a checkout whose remote is not a forge URL (or none mapped) is checked without a host. No
+ * credential is read or printed (docs/delivery.md).
+ */
+async function checkDelivery(
+  runtime: Runtime,
+  config: MachineConfig,
+  name: string,
+  prepared: PreparedFactory,
+  add: AddCheck,
+): Promise<void> {
+  if (!declaresDelivery(prepared.effective)) return;
+  const env = buildCommandEnv({
+    parent: runtime.env,
+    pass: config.commands.env.pass,
+  });
+  let host: string | undefined;
+  for (const repo of prepared.effective.repositories.filter(
+    (r) => !r.deferred,
+  )) {
+    const checkout = findCheckout(config, repo);
+    if (checkout === undefined) continue;
+    host = (await deliveryHost(checkout)) ?? host;
+  }
+  const result = await checkGhSignIn(env, host, runtime.cwd);
+  add(result.status, `${name} delivery`, result.detail);
+}
+
 /** One registered factory: its folder, whether it is valid, and its repositories. Notes the harness types its workers use. */
 async function checkFactory(
   runtime: Runtime,
@@ -147,6 +183,7 @@ async function checkFactory(
       ].join("\n"),
     );
     await checkRepositories(config, name, prepared, add);
+    await checkDelivery(runtime, config, name, prepared, add);
     await runtime.release(entry);
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

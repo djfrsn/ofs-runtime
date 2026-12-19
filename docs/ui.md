@@ -453,7 +453,10 @@ tokens, cost and rework. **Duration** says what it measures beside the number an
 agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
 cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
 *(1 not reported)*. A failed task carries the exact `ofs retry <task-id>` command here too, with
-the note that only a person runs it. An open gate shows its answer commands right there.
+the note that only a person runs it. An open gate shows its answer commands right there. A task
+whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
+number as a link, the head and base branches, and *draft* when it is one. There is no view of a
+delivery; the header is where a reader already looks for the task's facts (decision 295).
 
 Above the timeline stands the **stage summary**: one row per stage visit, in the order the task
 made them (`src/numbers/visits.ts`). Each row holds the stage and its visit number (a second visit

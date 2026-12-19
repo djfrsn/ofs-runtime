@@ -340,6 +340,16 @@ reading outside the task's folder. The foreman ran the full check and the browse
 branch merged onto `main`, answered the `ship` gate and merged it. One task says little about
 the review loop: it did not reach a third review.
 
+`t-62a9e7` (patch 0.2.4, part 1: the runtime pushes a task's branch and opens the pull request)
+then failed at the visit limit: implement ×4, review ×4, 123.58 USD reported. This time the rule
+was followed and the limit was the problem. Every review found something new and real in what
+keeps an agent away from the remote: a push to a repository of the same name on another forge
+(high), an entry rule that refused a valid stage (medium), `gh pr edit` and `close` left to
+agents (high), and at the fourth `gh api` with a field, which writes without naming a method
+(high). The foreman fixed the last one at the merge and found two more by reading the push: only
+the fetch address of the remote was checked, and `gh` was left to choose its repository
+(decision 299). The factory's limit is six visits since.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.

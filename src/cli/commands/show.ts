@@ -28,6 +28,14 @@ function documentLines(documents: TaskDetail["documents"]): string {
   return `  documents:\n${lines.join("")}`;
 }
 
+/** The pull request the runtime delivered, or nothing when it delivered none (docs/delivery.md). */
+function deliveryLine(t: TaskDetail): string {
+  const d = t.delivery;
+  if (d === undefined) return "";
+  const draft = d.draft ? "draft" : "ready";
+  return `  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n`;
+}
+
 export const showCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -64,6 +72,7 @@ export const showCommand: CliCommand = {
           for (const hold of t.holds ?? [])
             io.stdout(`  held: ${hold.message}\n`);
           io.stdout(`  workspace: ${t.workspace}\n`);
+          io.stdout(deliveryLine(t));
           if (t.repositories.length > 0)
             io.stdout(
               `  repositories:\n${formatRepositories(t.repositories, "    ")}`,

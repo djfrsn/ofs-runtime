@@ -10,6 +10,11 @@ import {
   type Stage,
   type TurnSettings,
 } from "../model/types.js";
+import {
+  DELIVER_OUTPUT_SCHEMA,
+  deliverSettings,
+  type DeliverSpec,
+} from "../deliver/settings.js";
 import { REVIEW_RESULT_SCHEMA } from "../review/prompt.js";
 import { reviewSettings, type ReviewSettings } from "../review/settings.js";
 
@@ -41,6 +46,8 @@ export interface StageSettings {
   session: "worker" | "fresh";
   /** `x-ofs.review`: a review stage (docs/review.md). Its session is always fresh and its outputs follow the review result schema. */
   review?: ReviewSettings;
+  /** `x-ofs.deliver`: the runtime pushes and opens the pull request when the stage's work is committed (docs/delivery.md). */
+  deliver?: DeliverSpec;
 }
 
 export interface GateSettings {
@@ -203,6 +210,17 @@ function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
   });
 }
 
+/** A stage setting read by another module, whose error becomes this layer's `ConfigError`. */
+function setting<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new ConfigError(
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
 export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
   const where = `stage ${stage.name}`;
   const x = xofs(stage.ext, where);
@@ -234,18 +252,18 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     session: session.data,
   };
   if (outputSchema) settings.outputSchema = outputSchema;
-  let review: ReviewSettings | undefined;
-  try {
-    review = reviewSettings(x["review"], where);
-  } catch (error) {
-    throw new ConfigError(
-      error instanceof Error ? error.message : String(error),
-    );
-  }
+  const review = setting(() => reviewSettings(x["review"], where));
   if (review) {
     settings.review = review;
     settings.session = "fresh";
     settings.outputSchema = REVIEW_RESULT_SCHEMA;
+  }
+  // A delivering stage's outputs are the runtime's too: the title and the summary of the pull
+  // request. `ofs validate` refuses `x-ofs.outputSchema` beside `x-ofs.deliver`.
+  const deliver = setting(() => deliverSettings(x["deliver"], where));
+  if (deliver) {
+    settings.deliver = deliver;
+    settings.outputSchema = DELIVER_OUTPUT_SCHEMA;
   }
   return settings;
 }

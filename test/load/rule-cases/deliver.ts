@@ -1,0 +1,86 @@
+/**
+ * Rule cases of `x-ofs.deliver`, the delivery step of a leaf stage (docs/delivery.md,
+ * docs/validation.md): what it cannot be combined with, and that the factory drives one
+ * repository.
+ */
+import type { Fixture } from "../../helpers/fixture.js";
+import { F, CODE, DELIVER, STAGES, allRoles, type Case } from "./support.js";
+
+/**
+ * The `full` fixture drives two repositories a task works in; a delivery needs exactly one, so
+ * the second one is deferred (it stays attached to the factory, which its hooks and automations
+ * name, but no worktree of a task holds it).
+ */
+function oneRepository(f: Fixture): Fixture {
+  return f.set(F, ["repositories", 2, "deferred"], true);
+}
+
+export const DELIVER_CASES: Case[] = [
+  {
+    name: "deliver: a delivering leaf stage of a one-repository factory is valid",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { base: "main", draft: true },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: true is the same as a mapping with nothing in it",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: true,
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: an unknown key",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { base: "main", squash: true },
+      }),
+    expect: [["schema/unknown-property", F]],
+  },
+  {
+    name: "deliver: on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...DELIVER, "x-ofs"], { deliver: true }),
+    expect: [["x-ofs/deliver-on-scope-stage", F]],
+  },
+  {
+    name: "deliver: next to a command",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: true,
+        run: { shell: "sh", command: "report --task" },
+      }),
+    expect: [["x-ofs/deliver-with-run", F]],
+  },
+  {
+    name: "deliver: next to review",
+    base: "full",
+    mutate: (f) =>
+      allRoles(oneRepository(f)).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: true,
+        review: true,
+      }),
+    expect: [["x-ofs/deliver-with-review", F]],
+  },
+  {
+    name: "deliver: next to an output schema",
+    base: "full",
+    mutate: (f) => oneRepository(f).set(F, [...CODE, "x-ofs", "deliver"], true),
+    expect: [["x-ofs/deliver-with-output-schema", F]],
+  },
+  {
+    // The `full` fixture drives two non-deferred repositories.
+    name: "deliver: in a factory that drives several repositories",
+    base: "full",
+    mutate: (f) => f.set(F, [...STAGES, "wrapup", "x-ofs"], { deliver: true }),
+    expect: [["x-ofs/deliver-several-repositories", F]],
+  },
+];

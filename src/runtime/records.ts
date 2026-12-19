@@ -2,6 +2,8 @@
  * Plain records the runtime API returns (no store or executor handles), and finding a task or
  * gate id across every registered factory.
  */
+import { DELIVER_LOG_TYPES, taskDelivery } from "../deliver/state.js";
+import type { TaskDelivery } from "../deliver/types.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -59,6 +61,11 @@ export interface TaskSummary {
   factoryDigest?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /**
+   * The pull request the task delivered, read from its log (docs/delivery.md). Absent for a task
+   * whose factory delivers nothing, or that has not delivered yet.
+   */
+  delivery?: TaskDelivery;
   createdAt: string;
   updatedAt: string;
 }
@@ -155,6 +162,9 @@ export function taskSummary(
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) out.factoryDigest = digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
+  // From the log, not from a column: there is no cache of a delivery (decision 295).
+  const delivery = taskDelivery(store.eventsOf(task.id, DELIVER_LOG_TYPES));
+  if (delivery !== undefined) out.delivery = delivery;
   return out;
 }
 

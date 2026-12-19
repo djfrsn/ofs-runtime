@@ -86,6 +86,8 @@ export interface AgentTask {
   failureReason?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /** The pull request the runtime delivered for the task (docs/delivery.md). */
+  pullRequest?: { url: string; number: number; base: string; draft: boolean };
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -100,6 +102,13 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
+  if (task.delivery !== undefined)
+    out.pullRequest = {
+      url: task.delivery.url,
+      number: task.delivery.number,
+      base: task.delivery.base,
+      draft: task.delivery.draft,
+    };
   if (task.failureReason !== undefined)
     out.failureReason = cut(task.failureReason, 2000);
   return out;

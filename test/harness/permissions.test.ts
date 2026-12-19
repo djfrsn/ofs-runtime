@@ -92,6 +92,37 @@ describe("default permission policy", () => {
     expect(exec('bash -c "git push"')).toBe("deny");
   });
 
+  // The runtime opens and updates the pull request of a task (docs/delivery.md); an agent that
+  // tries to open one, or to change the one the runtime delivered, is refused.
+  it("denies opening or changing a pull request", () => {
+    expect(exec("gh pr create --fill")).toBe("deny");
+    expect(
+      exec("gh pr create --head ofs/t-1 --base main --title x --body y"),
+    ).toBe("deny");
+    expect(exec('bash -c "gh pr create"')).toBe("deny");
+    expect(exec("gh pr edit 12 --title x")).toBe("deny");
+    expect(exec("gh pr close 12")).toBe("deny");
+    expect(exec("gh pr reopen 12")).toBe("deny");
+    expect(exec("gh pr ready 12")).toBe("deny");
+    expect(exec("gh pr review 12 --approve")).toBe("deny");
+    expect(exec("gh pr comment 12 --body hi")).toBe("deny");
+    expect(exec("gh pr lock 12")).toBe("deny");
+    expect(exec("glab mr create --fill")).toBe("deny");
+    expect(exec("glab mr update 12 --title x")).toBe("deny");
+    expect(exec("glab mr approve 12")).toBe("deny");
+    // The same writes one level down, through the API.
+    expect(exec("gh api -X POST repos/o/r/pulls -f title=x")).toBe("deny");
+    expect(exec("gh api --method=PATCH repos/o/r/pulls/12")).toBe("deny");
+    expect(exec("gh api -X delete repos/o/r/pulls/comments/1")).toBe("deny");
+    // Reading pull requests is neither, and a reviewer has reason to look.
+    expect(exec("gh pr list --head ofs/t-1")).toBe("allow");
+    expect(exec("gh pr view 12")).toBe("allow");
+    expect(exec("gh pr diff 12")).toBe("allow");
+    expect(exec("gh pr checks 12")).toBe("allow");
+    expect(exec("gh api repos/o/r/pulls/12")).toBe("allow");
+    expect(exec("gh run view 7 --log-failed")).toBe("allow");
+  });
+
   it("denies answering a gate through the ofs CLI or a tool", () => {
     expect(exec("ofs answer task-1 approve")).toBe("deny");
     expect(exec("npx ofs answer --gate review yes")).toBe("deny");
@@ -281,5 +312,18 @@ describe("policy overrides", () => {
       rules: [{ action: "deny", commands: ["("] }],
     });
     expect(regex.diagnostics[0]?.code).toBe("permissions/invalid-pattern");
+  });
+});
+
+describe("gh api through the agents' policy", () => {
+  // A field or a body makes `gh api` send a POST without a method being named.
+  it("denies gh api with a field or a body, whatever the method", () => {
+    expect(exec("gh api repos/o/r/pulls -f title=x -f head=b")).toBe("deny");
+    expect(exec("gh api repos/o/r/pulls/12 -F draft=false")).toBe("deny");
+    expect(exec("gh api repos/o/r/issues/1/comments --raw-field body=x")).toBe(
+      "deny",
+    );
+    expect(exec("gh api repos/o/r/pulls --input body.json")).toBe("deny");
+    expect(exec("gh api graphql -f query='mutation { x }'")).toBe("deny");
   });
 });

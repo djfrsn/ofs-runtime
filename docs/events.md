@@ -232,6 +232,28 @@ Attaching a name again adds a **version**; the earlier one stays in the log and 
 marked `by: { kind: "person" }`, with the same marking of who asked that `task.created` carries —
 that is, the request's own, since the runtime records no `by` or `channel` for creating a task.
 
+### Delivery
+
+The push of the task's branch and the pull request the runtime opened or updated
+([delivery.md](delivery.md)). **No URL of a remote is ever in an event**: a remote URL can carry a
+credential, so a remote is named by its repository, the remote's name in the checkout and its
+host. The URL of a pull request is public and is kept. No cache table is written from any of
+these events, so `rebuildTaskState` and `ofs verify` have nothing more to compare
+(decision 295): the task's delivery *is* its last `deliver.pull_request`.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `deliver.started` | `visit`, `attempt`, `repository` (`owner/name`, with the forge when declared), `remote` (its name in the checkout), `host?` (absent when the remote's URL is not a forge URL), `branch` (the task's, from `workspace.prepared`), `base` (the target branch, never pushed), `again?` (`true` when the log holds a delivery with no end) | in its own transaction, right before anything is pushed |
+| `deliver.pushed` | `visit`, `attempt`, `repository`, `remote`, `host?`, `branch`, `commit` (what the remote now holds) | the task's branch, and only it, reached the remote |
+| `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft` | `gh` opened the pull request, or updated the one that was open |
+| `deliver.failed` | `visit`, `attempt`, `cause` (`gh-missing`, `not-signed-in`, `remote-moved`, … — the table in [delivery.md](delivery.md#when-it-cannot-be-done)), `reason` (one sentence for a person, with no credential) | the delivery could not be finished; the stage's attempt fails with `reason` |
+
+`deliver.started` is written before the push for the same reason as `command.started`: a log that
+holds it with no end says the runtime died mid-delivery. Unlike a command stage, the delivery
+**is** done again by the next process — a second push of the same branch changes nothing, and
+"find, then create or edit" finds the pull request the dead process opened. Both deliveries are in
+the log, the second with `again: true`.
+
 ### The steps of `x-ofs.finally`
 
 The steps the runtime runs each time a task reaches an end

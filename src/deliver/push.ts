@@ -1,0 +1,85 @@
+/**
+ * The push of a delivery: exactly `refs/heads/<the task's branch>` to the remote the task's
+ * checkout was cloned from. The target branch is never pushed, and no push is ever forced: a
+ * remote that refuses the push as not fast-forward fails the stage's attempt (decision 234; the
+ * force push with lease at a gate belongs to the part of 0.2.4 that needs it).
+ */
+import { tail } from "./programs.js";
+import {
+  stopped,
+  type DeliveryTarget,
+  type RunTool,
+  type Step,
+} from "./target.js";
+
+/** Never run the user's hooks, and never let git ask for anything. */
+const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
+
+/** What git says when the remote holds commits the branch being pushed does not. */
+const NOT_FAST_FORWARD = /non-fast-forward|fetch first|stale info|\[rejected]/i;
+
+/** The commit the task's branch points at: what a push would put on the remote. */
+async function branchCommit(
+  git: string,
+  target: DeliveryTarget,
+  run: RunTool,
+): Promise<Step<{ commit: string }>> {
+  const result = await run(
+    git,
+    ["-C", target.dir, "rev-parse", "--verify", `refs/heads/${target.branch}`],
+    target.dir,
+  );
+  const commit = result.stdout.trim();
+  if (result.code !== 0 || !/^[0-9a-f]{40,64}$/.test(commit)) {
+    return {
+      problem: {
+        cause: "push-failed",
+        reason: `the task's branch ${target.branch} has no commit to push (${tail(result.stderr)})`,
+      },
+    };
+  }
+  return { commit };
+}
+
+/**
+ * Pushes the task's branch and nothing else. The refspec names the one ref on both sides, so
+ * neither git's push default nor a configured upstream can widen it.
+ */
+export async function pushTaskBranch(
+  git: string,
+  target: DeliveryTarget,
+  run: RunTool,
+): Promise<Step<{ commit: string }>> {
+  const head = await branchCommit(git, target, run);
+  if (stopped(head)) return head;
+  const ref = `refs/heads/${target.branch}`;
+  const pushed = await run(
+    git,
+    [
+      "-C",
+      target.dir,
+      ...NO_HOOKS,
+      "push",
+      "--no-verify",
+      target.remote,
+      `${ref}:${ref}`,
+    ],
+    target.dir,
+  );
+  if (pushed.code === 0) return head;
+  const output = `${pushed.stdout}\n${pushed.stderr}`;
+  if (NOT_FAST_FORWARD.test(output)) {
+    return {
+      problem: {
+        cause: "remote-moved",
+        reason: `the remote moved: ${target.remote} refused the push of ${target.branch} because it holds commits this branch does not have, and the runtime never forces a push. Take the remote's commits into the branch (git fetch and merge) and let the stage run again`,
+      },
+    };
+  }
+  return {
+    problem: {
+      cause: "push-failed",
+      reason: `the push of ${target.branch} to ${target.remote} failed: ${tail(output)}`,
+    },
+  };
+}

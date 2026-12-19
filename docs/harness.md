@@ -279,7 +279,17 @@ that look like paths (absolute, `~`, `..`). The default policy:
 
 - allow `read`/`search` inside, and `edit`/`delete`/`move` inside;
 - allow `execute`, `fetch`, `think`, and `other` tools named `mcp__*` (the worker's MCP servers);
-- deny `git push`, `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
+- deny `git push`; every `gh pr` and `glab mr` subcommand that **changes** a pull request —
+  `create`, `edit`, `close`, `reopen`, `ready`, `review`, `comment`, `lock`, `unlock` (and
+  glab's `update`, `approve`, `unapprove`, `note`) — and `gh api` with a method that is not a
+  read (`-X POST`, `--method=PATCH`, …) or with a field or a body (`-f`, `-F`, `--field`,
+  `--raw-field`, `--input`: `gh api` then sends a POST by itself, a GraphQL call included),
+  which is the same write one level down. The runtime
+  opens and updates the pull request of a task ([`delivery.md`](delivery.md)); reading one
+  (`gh pr list`, `view`, `diff`, `checks`, `gh api` without a method, `gh run view`) stays
+  allowed, because a reviewer and an implementer have reason to look (decision 298). A read
+  that needs a field is refused with the writes;
+- deny `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
   answer its own gate; also tools named like `ofs*answer`), `sudo`/`su`;
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse

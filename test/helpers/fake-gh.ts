@@ -1,0 +1,196 @@
+/**
+ * A fake `gh` for the delivery tests: a node script that records every call and answers with
+ * what the test scripted. No test ever calls the real GitHub CLI or reaches the network.
+ *
+ * The program on `PATH` is this process's own `node`, linked (or copied) under the name the
+ * runtime looks up, and the script runs as a preload (`NODE_OPTIONS=--require`), so the same
+ * mechanism works on Windows, where a file without `.exe` cannot be started and a `.cmd` cannot
+ * be spawned without a shell. The preload runs before node looks at its entry point, records the
+ * arguments and exits, so the subcommand (`pr`, `auth`, …) is never read as a script.
+ *
+ * The test passes `NODE_OPTIONS` and the two `OFS_FAKE_GH_*` names through
+ * `commands.env.pass`, so they reach the environment of the commands the runtime runs.
+ */
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { delimiter, join } from "node:path";
+import { z } from "zod";
+
+/** One recorded call of the fake `gh`: its arguments, in order. */
+export interface GhCall {
+  args: string[];
+  cwd: string;
+  /** Which scripted reply answered it (-1 when none did). */
+  reply: number;
+}
+
+/** One line of the fake's log, parsed where it enters the test. */
+const GhCallLine: z.ZodType<GhCall> = z.object({
+  args: z.array(z.string()),
+  cwd: z.string(),
+  reply: z.number(),
+});
+
+/** The parts of `PATH` that hold no `gh`, so a test can run the runtime without one. */
+function pathWithoutGh(): string {
+  const names =
+    process.platform === "win32" ? ["gh.exe", "gh.cmd", "gh.bat"] : ["gh"];
+  return (process.env["PATH"] ?? "")
+    .split(delimiter)
+    .filter((dir) => dir !== "" && !names.some((n) => existsSync(join(dir, n))))
+    .join(delimiter);
+}
+
+/** What the fake answers one subcommand with. */
+export interface GhReply {
+  /** The first words of the call this reply is for, e.g. `["pr", "create"]`. */
+  match: string[];
+  stdout?: string;
+  stderr?: string;
+  exitCode?: number;
+  /**
+   * Answer with this once; a later call that matches falls through to the next reply. This is how
+   * a test says "no pull request yet, and one after it was opened".
+   */
+  once?: boolean;
+}
+
+export interface FakeGh {
+  /** Folder to put in front of `PATH`. */
+  bin: string;
+  /** The names a test adds to `commands.env.pass` so the fake is found and answers. */
+  passNames: string[];
+  /** The environment the CLI is run with (its `PATH` has `bin` in front). */
+  env: NodeJS.ProcessEnv;
+  /** Every call recorded so far, in order. */
+  calls: () => GhCall[];
+  /** Replaces the scripted replies. */
+  script: (replies: readonly GhReply[]) => void;
+}
+
+const PRELOAD = `
+const { appendFileSync, existsSync, readFileSync } = require("node:fs");
+// node resolves the subcommand as its entry point, so argv[1] is an absolute path ending in it.
+const entry = process.argv[1];
+// Any other node process this environment reaches (npm, a tool) runs a real script file and is
+// left alone: only a "script" that does not exist is a gh subcommand.
+if (entry === undefined || /\\.(c|m)?js$/.test(entry) || existsSync(entry)) return;
+const args = process.argv.slice(1).map((a, i) => (i === 0 ? a.split(/[\\\\/]/).pop() : a));
+const log = process.env.OFS_FAKE_GH_LOG;
+const replies = JSON.parse(readFileSync(process.env.OFS_FAKE_GH_SCRIPT, "utf8"));
+// Which one-shot replies were used already: the log says, so the fake keeps no other state.
+const used = readFileSync(log, "utf8").split("\\n").filter(Boolean).map((l) => JSON.parse(l).reply);
+const index = replies.findIndex(
+  (r, i) => r.match.every((word, k) => args[k] === word) && !(r.once && used.includes(i)),
+);
+const reply = replies[index];
+appendFileSync(log, JSON.stringify({ args, cwd: process.cwd(), reply: index }) + "\\n");
+if (reply === undefined) {
+  process.stderr.write("fake gh: no scripted reply for: " + args.join(" ") + "\\n");
+  process.exit(9);
+}
+if (reply.stdout) process.stdout.write(reply.stdout);
+if (reply.stderr) process.stderr.write(reply.stderr);
+process.exit(reply.exitCode ?? 0);
+`;
+
+/** node under another name: a hard link where the file system allows one, else a copy. */
+function linkNode(target: string): void {
+  if (existsSync(target)) return;
+  try {
+    linkSync(process.execPath, target);
+  } catch {
+    copyFileSync(process.execPath, target);
+  }
+  chmodSync(target, 0o755);
+}
+
+/**
+ * Puts a fake `gh` in `dir/bin` and returns what a test needs to run the CLI with it.
+ * `found: false` leaves the folder without a `gh`, which is how "gh is missing" is tested.
+ */
+export function fakeGh(
+  dir: string,
+  replies: readonly GhReply[],
+  options: { found?: boolean } = {},
+): FakeGh {
+  const bin = join(dir, "bin");
+  mkdirSync(bin, { recursive: true });
+  const preload = join(dir, "fake-gh.cjs");
+  const script = join(dir, "fake-gh.json");
+  const log = join(dir, "fake-gh.log");
+  writeFileSync(preload, PRELOAD);
+  writeFileSync(script, JSON.stringify(replies));
+  writeFileSync(log, "");
+  const found = options.found !== false;
+  if (found)
+    linkNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
+  // Without a fake `gh`, the real one must not be found either: the parts of `PATH` that hold
+  // one are left out, so the test is the same on a machine that has the GitHub CLI installed.
+  const path = found
+    ? `${bin}${delimiter}${process.env["PATH"] ?? ""}`
+    : `${bin}${delimiter}${pathWithoutGh()}`;
+  return {
+    bin,
+    passNames: ["NODE_OPTIONS", "OFS_FAKE_GH_LOG", "OFS_FAKE_GH_SCRIPT"],
+    env: {
+      PATH: path,
+      Path: path,
+      NODE_OPTIONS: `--require=${preload}`,
+      OFS_FAKE_GH_LOG: log,
+      OFS_FAKE_GH_SCRIPT: script,
+    },
+    calls: () =>
+      readFileSync(log, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .map((line) => GhCallLine.parse(JSON.parse(line))),
+    script: (next) => writeFileSync(script, JSON.stringify(next)),
+  };
+}
+
+/** The scripted answer of `gh pr list` when no pull request of the branch is open. */
+export const NO_OPEN_PR: GhReply = {
+  match: ["pr", "list"],
+  stdout: "[]\n",
+};
+
+/** `gh pr list` answering "none yet" once, and the open pull request after that. */
+export function noPrThen(
+  number: number,
+  url: string,
+  draft = false,
+): GhReply[] {
+  return [
+    { ...NO_OPEN_PR, once: true },
+    {
+      match: ["pr", "list"],
+      stdout: `${JSON.stringify([{ number, url, isDraft: draft }])}\n`,
+    },
+  ];
+}
+
+/** The scripted answer of `gh pr create`: the URL it prints. */
+export function createsPr(url: string): GhReply {
+  return { match: ["pr", "create"], stdout: `${url}\n` };
+}
+
+/** The scripted answer of `gh pr list` when one pull request of the branch is open. */
+export function openPr(number: number, url: string, draft = false): GhReply {
+  return {
+    match: ["pr", "list"],
+    stdout: `${JSON.stringify([{ number, url, isDraft: draft }])}\n`,
+  };
+}
+
+/** The scripted answer of `gh pr edit`: it prints the pull request's URL. */
+export function editsPr(url: string): GhReply {
+  return { match: ["pr", "edit"], stdout: `${url}\n` };
+}

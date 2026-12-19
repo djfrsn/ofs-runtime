@@ -90,6 +90,47 @@ const DESTRUCTIVE_COMMANDS = [
 ];
 
 /**
+ * The subcommands of `gh pr` that change a pull request. The runtime opens and updates the pull
+ * request of a task (docs/delivery.md), so none of them is an agent's; reading one (`list`,
+ * `view`, `diff`, `checks`, `status`) stays allowed, because a reviewer and an implementer have
+ * reason to look. `merge` has a deny rule of its own, with its own reason.
+ */
+const PR_WRITES = [
+  "create",
+  "edit",
+  "close",
+  "reopen",
+  "ready",
+  "review",
+  "comment",
+  "lock",
+  "unlock",
+];
+
+/** The same for `glab mr`, whose verbs differ. */
+const MR_WRITES = [
+  "create",
+  "update",
+  "close",
+  "reopen",
+  "approve",
+  "unapprove",
+  "note",
+];
+
+/** Methods of `gh api` that are not a read: the other way to open or change a pull request. */
+const WRITE_METHODS = [
+  "POST",
+  "PATCH",
+  "PUT",
+  "DELETE",
+  "post",
+  "patch",
+  "put",
+  "delete",
+];
+
+/**
  * The runtime's default policy. `env` decides `$OFS_HOME`, whose folders the policy keeps agents
  * out of (decision 241); default `process.env`.
  */
@@ -139,6 +180,20 @@ export function defaultPermissionPolicy(
           "\\bglab\\b[^;&|\\n]*\\bmr\\s+merge\\b",
         ],
         reason: "merging is the runtime’s job, not the agent’s",
+      },
+      {
+        action: "deny",
+        commands: [
+          `\\bgh\\b[^;&|\\n]*\\bpr\\s+(?:${PR_WRITES.join("|")})\\b`,
+          `\\bglab\\b[^;&|\\n]*\\bmr\\s+(?:${MR_WRITES.join("|")})\\b`,
+          // The same writes one level down: `gh api` with a method that is not a read.
+          `\\bgh\\b[^;&|\\n]*\\bapi\\b[^;&|\\n]*(?:-X|--method)[=\\s]+(?:${WRITE_METHODS.join("|")})\\b`,
+          // `gh api` sends a POST as soon as it is given a field or a body, with no method named
+          // (a GraphQL mutation included). A read with a field (`-X GET -f q=…`) is refused too.
+          "\\bgh\\b[^;&|\\n]*\\bapi\\b[^;&|\\n]*\\s(?:-[fF]|--field|--raw-field|--input)",
+        ],
+        reason:
+          "a pull request is the runtime’s to open and to change, not the agent’s",
       },
       {
         action: "deny",

@@ -104,6 +104,11 @@ variable, or the default (`~/.ofs`; see [`config.md`](config.md)). Then it check
 version, that `git` runs, that each adapter's command is installed (a missing
 adapter that no factory uses is a warning), that each registered factory is still valid and
 runnable here, and that each of its repositories has a checkout that is a git work tree.
+A factory that declares a delivery (`x-ofs.deliver`) gets one line more, `<factory> delivery`:
+whether `gh` is on the PATH of the commands the runtime runs and signed in for the host of the
+remote a delivery would push to (`origin`, else the checkout's only remote — the rule the delivery
+itself uses), with the `gh auth login` command when it is not
+([`delivery.md`](delivery.md)). No credential is read or printed.
 A factory's own diagnostics are printed under it, one line each: the warnings of a factory that
 is fine, and the errors **and** warnings of one that cannot run here. Among them `roles/partial`,
 which names the workers that run on the factory's own adapter and model instead of a role
@@ -178,7 +183,9 @@ only queues the task for `ofs start` (or `ofs resume`). `--risk` declares the ta
 review stages; it can raise the tier the factory's rules compute, never lower it
 ([`review.md`](review.md)). Refuses (exit 2), before any agent turn, a factory that is invalid,
 asks for something this machine cannot enforce (for example hooks), or has a worker role this
-machine does not map.
+machine does not map. `--stage` is also refused (exit 2) when the stage delivers, or reaches a
+delivering stage without passing a review stage or a gate
+([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
 **`--attach <file>`** attaches a document to the task — a spec, a design or a mock-up — and may be
 given more than once ([`execution.md`](execution.md#documents-of-a-task)). The task page of the
@@ -309,8 +316,12 @@ what holds the task until a person acts (a line `held: ...` for each, field `hol
 `--json`), workspace, and for each repository the task
 branch, the worktree path, the base and head commits and a
 `git -C <checkout> log --oneline <base>..ofs/<task>` command to look at the result from your
-checkout; then open gates, the **documents** attached to the task (name, kind, size, version,
-who attached it and its title), accepted outputs and the cost the agents reported.
+checkout; the **pull request** the runtime delivered, when it delivered one
+(`pull request: <url> (#<number>, <head> into <base>, draft|ready, opened|updated at <time>)`;
+field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
+the control room's API — see [`delivery.md`](delivery.md)); then open gates, the **documents**
+attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
+and the cost the agents reported.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and

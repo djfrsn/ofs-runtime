@@ -1,4 +1,5 @@
 import type { Json, TurnKind } from "../model/types.js";
+import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
@@ -48,9 +49,13 @@ export type TaskStatusValue =
 
 /**
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
- * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in `TurnGuardPayloadMap`.
+ * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
+ * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`.
  */
-type ModulePayloads = HoldPayloadMap & DocumentPayloadMap & TurnGuardPayloadMap;
+type ModulePayloads = HoldPayloadMap &
+  DocumentPayloadMap &
+  TurnGuardPayloadMap &
+  DeliverPayloadMap;
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */

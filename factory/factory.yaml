@@ -19,7 +19,9 @@ workerDefaults:
 x-ofs:
   defaults:
     maxAttempts: 3
-    maxVisits: 4
+    # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with
+    # a new and real finding in every review (docs/dogfood.md).
+    maxVisits: 6
   risk:
     # Reviewed by default. Changes to what keeps people in control are high risk.
     default: medium

@@ -113,6 +113,17 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
     runtimeAlive: ctx.home.machine().runtimeProcess?.alive ?? false,
   };
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
+  if (detail.delivery !== undefined) {
+    const d = detail.delivery;
+    view.delivery = {
+      url: d.url,
+      number: d.number,
+      base: d.base,
+      head: d.head,
+      draft: d.draft,
+      action: d.action,
+    };
+  }
   const inFlight = turnInProgress(
     task.status,
     facts.openTurn,

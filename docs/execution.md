@@ -472,6 +472,14 @@ validated after the output schema and recorded (`proof.plan.recorded`) with `out
 commit and before `stage.ended`. A file of a kind or size the runtime does not accept
 fails the attempt like a failed check; a file that is not there is logged and is no error.
 
+**Delivery** ([`delivery.md`](delivery.md)). A stage with `x-ofs.deliver` is delivered by the
+runtime in the same step, last: the task's branch is pushed and the pull request is opened, or the
+one that is open is updated. A delivery that cannot be finished fails the attempt like a failed
+check, with a message that names the cause and what to do. It comes after the checks, the commit,
+the evidence and the documents because it is the one step of a stage that reaches outside this
+machine: everything that can still reject the attempt has happened by then. The stage's own turn
+supplies only the title and the summary of the pull request; no agent pushes or runs `gh`.
+
 ### A command stage
 
 A leaf stage can carry `x-ofs.run`. The runtime then runs a command instead of

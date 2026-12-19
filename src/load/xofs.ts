@@ -21,6 +21,7 @@ import {
   refuseFinally,
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
+import { checkStageDeliver } from "./xofs-deliver.js";
 import { checkStageRun } from "./xofs-run.js";
 
 const KEY = "x-ofs";
@@ -41,6 +42,7 @@ export function checkStageXOfs(
   if (schemaProblems.length > 0 || !isObject(value))
     return [...schemaProblems, ...misplaced];
   const out = [...misplaced, ...checkStageRun(stage, file, stagePointer)];
+  out.push(...checkStageDeliver(stage, file, stagePointer));
   out.push(...checkStageDocuments(stage, file, stagePointer));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
