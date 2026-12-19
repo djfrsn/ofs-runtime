@@ -45,20 +45,26 @@ function Body(props: { readonly live: Resource<FactoryLiveResponse> }) {
 export function LivePanel(props: {
   readonly live: Resource<FactoryLiveResponse>;
 }) {
-  const n = props.live.kind === "ready" ? props.live.data.positions.length : 0;
+  // A count not known yet, or that failed to load, is not shown: never shown as zero.
+  const n =
+    props.live.kind === "ready" ? props.live.data.positions.length : null;
   return (
     <SidePanel
       id="map-live-title"
       title={
         <>
           Where the tasks are
-          <CountBadge count={n} what={WHAT} />
-          <span
-            data-slot="count-what"
-            className="text-sm font-normal text-muted"
-          >
-            {`${plural(n, "unfinished task")} of this factory`}
-          </span>
+          {n === null ? null : (
+            <>
+              <CountBadge count={n} what={WHAT} />
+              <span
+                data-slot="count-what"
+                className="text-sm font-normal text-muted"
+              >
+                {`${plural(n, "unfinished task")} of this factory`}
+              </span>
+            </>
+          )}
         </>
       }
     >

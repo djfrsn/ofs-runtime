@@ -19,7 +19,7 @@ import { ScrollText, StagePart, TaskList, TaskRow } from "./parts.tsx";
 import { ReviewerPlan } from "./reviewers.tsx";
 import { factoryLiveSchema } from "./schema.ts";
 import { Checks, Gates, StageFacts, Transitions } from "./stage-parts.tsx";
-import { stageTitle } from "./words.ts";
+import { stageTitle, stamp } from "./words.ts";
 
 function Visits(props: {
   readonly factoryId: string;
@@ -77,7 +77,10 @@ function VisitList(props: { readonly visits: Resource<FactoryLiveResponse> }) {
           title={v.title}
           status={v.status}
         >
-          <span title={v.at} className="text-sm whitespace-nowrap text-muted">
+          <span
+            title={stamp(v.at)}
+            className="text-sm whitespace-nowrap text-muted"
+          >
             {`visit ${v.visit} · ${age(v.at, now)} ago`}
           </span>
         </TaskRow>

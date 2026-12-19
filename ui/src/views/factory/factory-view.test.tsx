@@ -13,6 +13,7 @@ import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";
 import { single } from "./layout/test-blueprints.ts";
 import { FactoryView } from "./factory-view.tsx";
 import { answers, liveResponse, mapResponse } from "./test-data.ts";
+import { stamp } from "./words.ts";
 
 function show(hash: string, table: Map<string, FakeAnswer> = answers()) {
   window.history.replaceState(null, "", hash);
@@ -163,6 +164,10 @@ test("opening a stage with the keyboard writes the address and moves focus; clos
   fireEvent.keyDown(build, { key: "Enter" });
   const panel = await screen.findByRole("region", { name: "build" });
   expect(window.location.hash).toBe("#/factory/f-1?stage=build");
+  expect(document.activeElement).toBe(panel);
+  // Activating the open stage's box again takes the keyboard back to its definition.
+  build.focus();
+  fireEvent.click(build);
   expect(document.activeElement).toBe(panel);
   fireEvent.keyDown(box("plan"), { key: "x" });
   expect(window.location.hash).toBe("#/factory/f-1?stage=build");
@@ -342,4 +347,13 @@ test("a live layer that fails says so; visits that fail say nothing is in the lo
   );
   await screen.findByText("Nothing in the log for this stage.");
   expect(screen.getByText("No task has entered this stage yet.")).toBeTruthy();
+  // A count that could not be loaded is not shown as zero.
+  expect(screen.queryByText(/unfinished task/)).toBeNull();
+});
+
+test("a visit's time is in its tooltip as a local date and time", async () => {
+  show("#/factory/f-1?stage=build");
+  const when = await screen.findByText("visit 2 · 1d 0h ago");
+  expect(when.getAttribute("title")).toMatch(/^2026-03-0[78] \d\d:\d\d:\d\d$/);
+  expect(stamp("not a time")).toBe("not a time");
 });

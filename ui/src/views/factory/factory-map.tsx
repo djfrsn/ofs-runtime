@@ -75,12 +75,15 @@ export function FactoryMap(props: {
     if (move?.to === "box") boxes.current.get(move.stage)?.focus();
   }, [selected]);
 
+  const shown = open === undefined ? null : open.name;
   const onOpen = useCallback(
     (stage: string) => {
-      focusMove.current = { to: "panel" };
+      // The stage already open: nothing changes, so the keyboard moves to its definition now.
+      if (stage === shown) panel.current?.focus({ preventScroll: true });
+      else focusMove.current = { to: "panel" };
       choose(stage);
     },
-    [choose],
+    [choose, shown],
   );
   const onClose = () => {
     if (open !== undefined) focusMove.current = { to: "box", stage: open.name };
@@ -93,7 +96,7 @@ export function FactoryMap(props: {
   const state: DrawingState = {
     stages,
     here,
-    selected: open === undefined ? null : open.name,
+    selected: shown,
     onOpen,
     keepBox: (stage, box) => {
       if (box === null) boxes.current.delete(stage);
