@@ -27,7 +27,9 @@ function reach(entries: string[]): string[] {
       visit(join(dirname(file), spec.replace(/\.js$/, ".ts")));
   };
   for (const entry of entries) visit(entry);
-  return [...seen].map((f) => f.slice(SRC.length + 1)).toSorted();
+  return [...seen]
+    .map((f) => f.slice(SRC.length + 1).replaceAll("\\", "/"))
+    .toSorted();
 }
 
 describe("import graph of the improve module", () => {

@@ -4,7 +4,7 @@
  * separate, `inbox` shows both gates labelled by factory, and answering one does not move the other.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { Store } from "../../src/exec/store.js";
@@ -131,15 +131,24 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
       ),
     ).toBe(true);
     expect(
-      gitIn(
-        alphaCwd,
-        "rev-parse",
-        "--path-format=absolute",
-        "--git-common-dir",
+      resolve(
+        gitIn(
+          alphaCwd,
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+        ),
       ),
     ).toBe(join(alphaRepo, ".git"));
     expect(
-      gitIn(betaCwd, "rev-parse", "--path-format=absolute", "--git-common-dir"),
+      resolve(
+        gitIn(
+          betaCwd,
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+        ),
+      ),
     ).toBe(join(betaRepo, ".git"));
 
     // The inbox shows both gates, each labelled with its factory.

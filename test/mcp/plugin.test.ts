@@ -4,7 +4,7 @@
  * the eval suite's mocks and graders name tools the server really has.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -233,13 +233,13 @@ describe("plugin eval suite", () => {
 
   it("mocks stand in for real tools only, and their JSON has the server's shapes", () => {
     const mockFiles = files(EVALS).filter((f) =>
-      /\/mocks\/[^/]+\/[^/]+\.md$/.test(f),
+      /[\\/]mocks[\\/][^\\/]+[\\/][^\\/]+\.md$/.test(f),
     );
     expect(mockFiles.length).toBeGreaterThanOrEqual(TOOLS.length);
     for (const file of mockFiles) {
       const where = relative(EVALS, file);
-      expect(file.split("/").at(-2), where).toBe(SERVER_NAME);
-      const tool = (file.split("/").at(-1) ?? "").replace(/\.md$/, "");
+      expect(file.split(sep).at(-2), where).toBe(SERVER_NAME);
+      const tool = (file.split(sep).at(-1) ?? "").replace(/\.md$/, "");
       expect(TOOLS, where).toContain(tool);
       const mock = frontmatter(file, MockFrontmatter);
       if (mock.data.error === true) continue;
