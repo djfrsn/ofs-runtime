@@ -11,6 +11,7 @@ choice the spec does not make is marked **Choice**.
 | `home.ts` | `$OFS_HOME` (default `~/.ofs`), factory id (`<slug>-<8 hex of sha256(abs root)>`), paths |
 | `store.ts` | One SQLite database per factory (`node:sqlite`, WAL, busy timeout, migrations) |
 | `events.ts`, `rebuild.ts`, `log.ts` | The event log, rebuilding state from it, renderers (`renderTrace` is the deterministic text view of a task's log). See [`events.md`](events.md) |
+| `verify.ts` | A task's rows compared with the state its events lead to (`ofs verify`) |
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
 | `interventions.ts` | `cancelTask`, `retryTask` |
@@ -33,6 +34,47 @@ choice the spec does not make is marked **Choice**.
   `stage_outputs` and `gates` are caches, updated from each event in the same
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
   replay. `sessions` implements `SessionTable`. `leases` guards runners.
+
+## The state kept twice, and `ofs verify`
+
+A task's state is kept twice: as events, and as the rows the executor reads when
+it continues the task. `projectEvent` (`projection.ts`) writes the rows from each
+event inside the same transaction, and `rebuildTaskState` (`rebuild.ts`) builds
+the same state from the events alone. Nothing but `Store.append` writes the rows
+— but anything that runs as the user's OS account can write the database file, and
+then a row says something no event does. The executor does not notice: a task
+leaves a gate when the `gates` row says `answered`, with no `gate.answered` event
+required ([`roadmap.md`](roadmap.md), E5).
+
+`ofs verify <task>` ([`cli.md`](cli.md)) is what notices. It opens the store
+read-only, rebuilds the task from its events, and compares the two, field by
+field:
+
+| Rows | Compared with the log's |
+| --- | --- |
+| `tasks.request`, `entry_stage` | `task.created` |
+| `tasks.status` | the status of the last `step.committed` (and `task.cancelled`, `task.retried`) |
+| `tasks.position` | the position of the last `step.committed` |
+| `tasks.failure_reason`, `result` | `task.failed`, `task.completed` |
+| `visits.count` | the last `visit.counted` per stage |
+| `stage_outputs` | the last `output.accepted` per stage |
+| `gates` (which gates, their stage, name and mode) | `gate.opened` |
+| `gates` (status, choice, text, who answered, through which channel) | `gate.answered` |
+
+Each difference names what the row holds, what the log leads to, and the sequence
+number and type of the event that decides it. A text or a JSON value is reported
+as `differs` with both lengths and digests, never its content.
+
+It also checks the log's own numbering. The `events` table has triggers that
+refuse an update and a delete, so a sequence number missing between a task's
+first and last event means a row was removed by something that bypassed them.
+What that check can show is bounded, and the report says so: the numbering
+(`seq`) is per factory, not per task, so a gap found inside one task's range may
+be a row of another task of the same factory; and a row deleted after the task's
+last event leaves no gap to find.
+
+`ofs verify` reports only. It repairs nothing, and it does not change how the
+executor continues a task.
 
 ## The step machine
 

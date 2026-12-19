@@ -55,8 +55,14 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   limits"; [`dogfood.md`](dogfood.md) "Open".
 - **E5. A task leaves a gate on the strength of a table row.** A task waiting at a gate continues
   when the `gates` row says `answered` (`src/exec/executor.ts`, `stepWait`; `src/exec/store.ts`);
-  no `gate.answered` event is required. `rebuildTaskState` (`src/exec/rebuild.ts`) can rebuild a
-  task from its events, but no command uses it. Source: code.
+  no `gate.answered` event is required, and that is still so. What changed: tampering with the
+  gate table is now **detected**. `ofs verify <task>` rebuilds the task from its events
+  (`rebuildTaskState`, `src/exec/rebuild.ts`, through `src/exec/verify.ts`) and reports a row that
+  says `answered`, or holds an answer, with no `gate.answered` event for it — and the other
+  differences between the rows and the log ([`cli.md`](cli.md),
+  [`execution.md`](execution.md#the-state-kept-twice-and-ofs-verify)). It reports only: the
+  executor continues on the table row as before. Making the executor require the event is a later
+  change. Source: code.
 - **E6. A task can be steered past its controls.** The repository's own `ship` gate decides with
   `origin/HEAD` read in the agent's worktree (`factory/factory.yaml`, the `openIf` of `ship`),
   which the agent can change. The MCP tool `start_task` takes a `stage` and starts the task there,
@@ -238,7 +244,7 @@ findings are pinned per file and may only fall, and the tests have a coverage fl
 
 The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
 is to be rebuilt, and announced a cleanup of the runtime. The rebuilt page has landed: `ofs ui`
-serves it, and the page of `v0.2.1` is deleted (decision 224).
+serves it, and the page of `v0.2.1` is deleted (decision 228).
 
 What it means for the order of work:
 
@@ -838,11 +844,22 @@ differences:
   F6 is a test that validates the README's examples.
 
 1. **The log is the truth.**
-   - Changes: whatever of E1, E5 and E7 0.2.x did not close; `ofs verify <task>`, which rebuilds a
-     task from its events (`rebuildTaskState`) and compares it with the tables.
+   - Done: `ofs verify <task>` and `ofs verify --all` exist. They rebuild a task from its events
+     (`rebuildTaskState`) and compare the result with the rows the runtime reads: the task's
+     status, position, request, failure reason and result, its visit counts and accepted outputs,
+     and its gates with their answers; they also report a sequence number missing inside the
+     task's range of the log. Each difference names what the row holds, what the log leads to and
+     the event that decides it; a text or a JSON value is reported by length and digest only. The
+     command reads the store read-only and changes nothing.
+   - Left: whatever of E1, E5 and E7 0.2.x did not close. `ofs verify` only reports — the executor
+     still continues a task on the gate row (E5), and nothing yet ties a task to a digest of the
+     factory it was built from (E7). The tamper checks of the worktree manifest (E1) are their own
+     path and are not part of `ofs verify`.
    - Why first: every other guarantee (proofs, reviews, gates, costs) is read from these records.
    - Eval: one test per kind of tampering (the manifest, the gate table, a factory file) that fails
-     today; `ofs verify` reports each one.
+     today; `ofs verify` reports each one. Done for the gate table and the rest of the state store
+     (`test/runtime/verify-tampering.test.ts`, one scratch home per kind of tampering, and
+     `test/runtime/verify.test.ts` for the command itself).
    - Size: medium. Depends on: 0.2.4 and 0.2.3, which do most of it.
 2. **The runtime's own commands.**
    - Changes: the rest of E2, E3 and E6; proof commands under the same environment rule as checks.

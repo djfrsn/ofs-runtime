@@ -83,7 +83,7 @@ switches a check off, no HTML sink, and an exact count of `SAFETY:` comments;
 and that no source loads anything from another origin.
 
 `ofs ui` serves this page, built into `dist/ui/app`. Its browser tests are in
-`test/browser/app/`. The page it replaced, under `src/ui/web`, has been deleted (decision 224),
+`test/browser/app/`. The page it replaced, under `src/ui/web`, has been deleted (decision 228),
 and with it everything the gate held only for that page: its pins (the `ui` total fell from 343
 to 18), the browser override of `.oxlintrc.json`, its Knip entry and its exclusion from the
 coverage floor.

@@ -11,7 +11,7 @@ and without colour; commands that a script or an agent reads also take `--json`.
 | Code | Meaning |
 | --- | --- |
 | 0 | Done. A task completed, or it waits at a gate as designed. |
-| 1 | A task failed or was cancelled, a run stopped with an error (for example an agent that is not signed in), a `doctor` check failed, or `ofs validate` found errors in the factory. |
+| 1 | A task failed or was cancelled, a run stopped with an error (for example an agent that is not signed in), a `doctor` check failed, `ofs validate` found errors in the factory, or `ofs verify` found a difference between a task's rows and its log. This is the code for "the check found a problem". |
 | 2 | Usage or configuration error: bad arguments, an unknown or ambiguous id or factory, an invalid factory or config, a factory this machine cannot run, a gate answer that is not allowed, a human-only command inside an agent session, another `ofs start` running. |
 
 ## Choosing the factory
@@ -236,6 +236,49 @@ cost the agents reported.
 
 The task's event log: one line per event with time and sequence number, or with `--json` one
 JSON event per line as stored. See [`events.md`](events.md).
+
+### `ofs verify <task> [--factory F] [--json]`, `ofs verify --all [--factory F] [--json]`
+
+Rebuilds the task from its events and compares the result with the rows the runtime reads when
+it continues the task (`tasks`, `visits`, `stage_outputs`, `gates`). See
+[`execution.md`](execution.md#the-state-kept-twice-and-ofs-verify) for what is compared.
+It reads only: it opens `$OFS_HOME` read-only (`Store.openReadOnly`), writes no file and changes
+no state, so it needs no factory to be runnable and no agent. Because it changes nothing, it is
+**not** a human-only command: anyone, inside an agent session or not, may run it (see
+[Who can answer a gate](#who-can-answer-a-gate)).
+
+Exit 0 when the two agree. Exit 1 when they differ — the code `ofs validate` uses for an invalid
+factory, the one for "the check found a problem". Exit 2 for a usage error (no task id and no
+`--all`, an unknown id).
+
+Each difference is one line: what the rows hold, what the log leads to, the sequence number and
+type of the event that decides it, and what that means. The content of a text or a JSON value is
+never printed: a difference in a gate answer's text, a stage's accepted outputs, the request or
+the result is reported as `differs` with both lengths in bytes and both SHA-256 digests. `--json`
+carries the same as fields (`kind`, `field`, `gateId`, `table`, `log`, `event`, `digests`,
+`message`).
+
+```console
+$ ofs verify t-k3m9qa
+task t-k3m9qa in web-factory (web-factory-3f9a1c2e): 2 differences between its rows and its log (37 events)
+  [gate-answered-without-event] gate g-x7cw2p (stage implement, gate ship) answer: the table holds answered, choice "approve", by "someone", the log leads to a gate that was opened and never answered; the event that matters: seq 24 gate.opened (e-7p2wd4c1k9); the log holds no gate.answered event for this gate, so the answer was written into the table by something other than the runtime; the executor still continues the task on the row
+  [task-status] status: the table holds "completed", the log leads to "waiting_gate"; the event that matters: seq 25 step.committed (e-2b7c9k4m1x); the log holds no task.completed event
+the log is the truth; the rows are the cache the runtime reads when it continues the task (docs/execution.md)
+```
+
+`--all` verifies every task of the chosen factory, or of every registered factory when neither
+`--factory` nor the current directory chooses one. It prints one line per task that differs and
+a count at the end.
+
+```console
+$ ofs verify --all --factory web-factory
+verified 2 tasks of web-factory (web-factory-3f9a1c2e)
+  web-factory t-k3m9qa: 2 differences (gate-answered-without-event, task-status)
+1 of 2 tasks differ from their log; see one with: ofs verify t-k3m9qa
+```
+
+`ofs verify` reports; it repairs nothing and stops nothing. The executor still continues a task
+on the gate row ([`roadmap.md`](roadmap.md), E5).
 
 ### `ofs cancel <task> [--reason "..."]`
 
@@ -467,8 +510,12 @@ The message says to run the command in your own terminal. Every answer, cancel a
 the event log with `by`, `channel` (`cli`) and `interactive` (whether it came from an interactive
 terminal).
 
+`ofs verify`, `ofs improve --report` and `ofs improve list` are not among them: they read and
+change nothing, so they do not go through the human channel and anyone may run them, inside an
+agent session or not.
+
 These guards stop a well-behaved agent and accidents. They are **not** a security boundary: a
 process that runs as your OS user can remove the variables, fake a terminal, or write the state
-store. What else holds: the runtime's MCP interface offers no tool to answer, cancel or retry (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
+store — `ofs verify` is what finds a state store written that way afterwards. What else holds: the runtime's MCP interface offers no tool to answer, cancel or retry (it is built on `src/runtime/api.ts`, which cannot reach these functions); the
 default permission policy denies agents the runtime starts from running `ofs ... answer`; and
 the log shows how each answer arrived.
