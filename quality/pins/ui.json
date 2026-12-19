@@ -61,17 +61,6 @@
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 4
     },
-    "src/ui/server/api/inbox.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/ui/server/api/numbers.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/ui/server/factory-map.ts": {
-      "eslint(complexity)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/ui/web/api-types.ts": {
       "eslint(max-lines)": 1
     },

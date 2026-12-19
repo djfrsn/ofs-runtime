@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import type { OfsEvent } from "../../../exec/events.js";
+import type { GateAnswerFact } from "../../../numbers/gates.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { GateRecord, Store } from "../../../exec/store.js";
 import {
@@ -122,6 +123,17 @@ function answeredView(
     expectedOutputs: gate.expectedOutputs,
     openedAt: gate.openedAt,
   };
+  addAnswer(view, gate, record, fact);
+  return view;
+}
+
+/** The answer of `gate` and who gave it, from the gate table first and the log where it has none. */
+function addAnswer(
+  view: AnsweredGateView,
+  gate: GateSummary,
+  record: GateRecord,
+  fact: GateAnswerFact | undefined,
+): void {
   if (gate.answers !== undefined) view.answers = gate.answers;
   const answeredAt = gate.answeredAt ?? fact?.at;
   if (answeredAt !== undefined) view.answeredAt = answeredAt;
@@ -132,7 +144,6 @@ function answeredView(
   const channel = record.channel ?? fact?.channel;
   if (channel !== undefined) view.channel = channel;
   if (fact?.interactive !== undefined) view.interactive = fact.interactive;
-  return view;
 }
 
 function inbox(ctx: UiContext, url: URL): InboxResponse {
