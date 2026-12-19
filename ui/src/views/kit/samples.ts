@@ -61,7 +61,11 @@ export const SAMPLE_GATE: GateView = {
 };
 
 export const SAMPLE_FREE_GATE: GateView = {
-  ...SAMPLE_GATE,
+  factory: SAMPLE_GATE.factory,
+  taskId: SAMPLE_GATE.taskId,
+  taskTitle: SAMPLE_GATE.taskTitle,
+  stage: "plan",
+  openedAt: SAMPLE_GATE.openedAt,
   id: "g-free",
   gate: "clarify",
   question: "Which database should the migration target?",

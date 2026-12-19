@@ -20,7 +20,7 @@ export function Card(props: {
       data-slot="card"
       data-tone={props.tone ?? "plain"}
       className={cx(
-        "min-w-0 rounded-card border-card bg-card p-card shadow-card",
+        "min-w-0 rounded-card frame-card bg-card p-card shadow-elevated",
         attention
           ? "rule-l border-accent-line border-l-accent"
           : "border-card-line",
@@ -79,7 +79,7 @@ export function Panel(props: {
       data-slot="panel"
       data-tone={props.tone ?? "plain"}
       className={cx(
-        "mt-sm rounded-panel border-hair p-panel",
+        "mt-sm rounded-panel frame p-panel [&>[data-slot=section-title]:first-child]:mt-md",
         attention
           ? "border-accent-line bg-accent-tint"
           : "border-line bg-surface",

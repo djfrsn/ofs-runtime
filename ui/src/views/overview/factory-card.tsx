@@ -92,16 +92,18 @@ export function FactoryCard(props: { readonly factory: FactoryCardView }) {
   return (
     <Card labelledBy={titleId}>
       <CardHeader>
-        <CardTitle id={titleId}>
-          <a
-            href={`#/tasks?factory=${encodeURIComponent(factory.id)}`}
-            className="no-underline hover:underline"
-          >
-            {factory.name}
-          </a>
-        </CardTitle>
-        <span className="font-mono text-sm text-muted">
-          {plural(total, "task")}
+        <span className="flex items-baseline gap-sm">
+          <CardTitle id={titleId}>
+            <a
+              href={`#/tasks?factory=${encodeURIComponent(factory.id)}`}
+              className="no-underline hover:underline"
+            >
+              {factory.name}
+            </a>
+          </CardTitle>
+          <span className="font-mono text-sm text-muted">
+            {plural(total, "task")}
+          </span>
         </span>
         <a
           href={`#/factory/${encodeURIComponent(factory.id)}`}

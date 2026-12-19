@@ -57,7 +57,7 @@ export function CommandBox(props: {
   return (
     <div
       data-slot="command"
-      className="prompt-before mt-xs flex max-w-full items-center gap-sm rounded-command border-hair border-line bg-command py-2xs pr-2xs pl-md"
+      className="prompt-before mt-xs flex max-w-full items-center gap-sm rounded-command frame border-line bg-command py-2xs pr-2xs pl-md"
     >
       <code
         ref={textRef}
@@ -73,7 +73,7 @@ export function CommandBox(props: {
         title="Copy the command"
         aria-label={`Copy: ${props.label ?? props.command}`}
         onClick={onCopy}
-        className="focus-ring inline-flex flex-none cursor-pointer items-center gap-2xs rounded-button border-button border-line-strong bg-button p-button text-sm text-ink hover:bg-page data-[state=copied]:border-ink-2"
+        className="focus-ring inline-flex flex-none cursor-pointer items-center gap-2xs rounded-button frame-button border-line-strong bg-button p-button text-sm text-ink hover:bg-page data-[state=copied]:border-ink-2"
       >
         <Icon name={state === "copied" ? "check" : "copy"} />
         <span aria-live="polite">{BUTTON_TEXT[state]}</span>

@@ -14,7 +14,7 @@ export function StatGrid(props: {
     <ul
       aria-label={props.label}
       data-slot="stat-grid"
-      className="m-0 grid list-none grid-cols-3 gap-(--ofs-border-width) overflow-hidden rounded-stat border-hair border-line bg-line p-0"
+      className="m-0 grid list-none grid-cols-3 gap-(--ofs-border-width) overflow-hidden rounded-stat frame border-line bg-line p-0"
     >
       {props.children}
     </ul>

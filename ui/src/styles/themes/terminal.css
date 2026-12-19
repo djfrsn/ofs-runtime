@@ -1,7 +1,7 @@
 /*
  * Theme "terminal": square, heavy-bordered, monospace. Every corner is square, every frame is
  * two pixels of ink, the type is one monospace family, and headings and badges are in capitals.
- * The page is built the same way as in the default theme; only the variables differ, and three
+ * The page is built the same way as in the default theme; only the variables differ, and a few
  * rules on `data-slot` names do what a variable cannot.
  */
 @layer themes {
@@ -55,6 +55,10 @@
     background: var(--ofs-ink);
     color: var(--ofs-page);
     padding: 0 var(--ofs-space-xs);
+  }
+
+  :root[data-theme="terminal"] [data-slot="brand"] * {
+    color: inherit;
   }
 
   /* The header is ruled off from the page with the heavy rule. */

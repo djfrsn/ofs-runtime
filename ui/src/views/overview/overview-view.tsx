@@ -82,7 +82,7 @@ export function Overview(props: { readonly data: OverviewResponse }) {
         {data.factories.length > 0 ? (
           <div
             data-slot="factory-grid"
-            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-md"
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-md"
           >
             {data.factories.map((factory) => (
               <FactoryCard key={factory.id} factory={factory} />

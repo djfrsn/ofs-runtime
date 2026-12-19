@@ -53,7 +53,7 @@ export function SegmentedControl<V extends string>(props: {
       aria-label={props.label}
       data-slot="segmented"
       onKeyDown={onKeyDown}
-      className="inline-flex gap-3xs rounded-segment border-hair border-line bg-segment-track p-3xs"
+      className="inline-flex gap-3xs rounded-segment frame border-line bg-segment-track p-3xs"
     >
       {props.segments.map((segment, index) => {
         const checked = segment.value === props.value;
@@ -72,9 +72,9 @@ export function SegmentedControl<V extends string>(props: {
             data-selected={checked ? "true" : undefined}
             onClick={() => props.onChange(segment.value)}
             className={cx(
-              "focus-ring cursor-pointer rounded-segment border-hair px-sm text-sm",
+              "focus-ring cursor-pointer rounded-segment frame px-sm text-sm",
               checked
-                ? "border-line bg-segment font-semibold text-ink shadow-card"
+                ? "border-line bg-segment font-semibold text-ink shadow-elevated"
                 : "border-transparent bg-transparent text-muted hover:text-ink",
             )}
           >

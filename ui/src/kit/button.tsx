@@ -33,8 +33,8 @@ export function Button(props: {
       className={cx(
         "focus-ring inline-flex flex-none cursor-pointer items-center gap-2xs rounded-button p-button text-sm text-ink disabled:cursor-not-allowed disabled:text-faint",
         variant === "default"
-          ? "border-button border-line-strong bg-button hover:bg-page"
-          : "border-button border-transparent bg-transparent hover:bg-surface-alt",
+          ? "frame-button border-line-strong bg-button hover:bg-page"
+          : "frame-button border-transparent bg-transparent hover:bg-surface-alt",
       )}
     >
       {props.icon === undefined ? null : <Icon name={props.icon} />}

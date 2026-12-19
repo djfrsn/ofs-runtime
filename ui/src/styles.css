@@ -109,7 +109,7 @@
   --radius-empty: var(--ofs-empty-radius);
   --radius-alert: var(--ofs-alert-radius);
 
-  --shadow-card: var(--ofs-card-shadow);
+  --shadow-elevated: var(--ofs-card-shadow);
 
   /* Media queries cannot read a variable: these two widths are fixed. */
   --breakpoint-md: 47.5625rem;
@@ -119,42 +119,42 @@
 /*
  * Border widths are tokens too. Tailwind's `border` is a fixed 1px, so the kit uses these instead.
  */
-@utility border-hair {
+@utility frame {
   border-style: var(--ofs-border-style);
   border-width: var(--ofs-border-width);
 }
 
-@utility border-card {
+@utility frame-card {
   border-style: var(--ofs-border-style);
   border-width: var(--ofs-card-border-width);
 }
 
-@utility border-badge {
+@utility frame-badge {
   border-style: var(--ofs-border-style);
   border-width: var(--ofs-badge-border-width);
 }
 
-@utility border-status {
+@utility frame-status {
   border-style: var(--ofs-border-style);
   border-width: var(--ofs-status-border-width);
 }
 
-@utility border-button {
+@utility frame-button {
   border-style: var(--ofs-border-style);
   border-width: var(--ofs-button-border-width);
 }
 
-@utility border-empty {
+@utility frame-empty {
   border-style: var(--ofs-empty-border-style);
   border-width: var(--ofs-border-width);
 }
 
-@utility border-b-hair {
+@utility frame-b {
   border-bottom-style: var(--ofs-border-style);
   border-bottom-width: var(--ofs-border-width);
 }
 
-@utility border-t-hair {
+@utility frame-t {
   border-top-style: var(--ofs-border-style);
   border-top-width: var(--ofs-border-width);
 }

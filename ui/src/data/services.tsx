@@ -31,7 +31,7 @@ export function ServicesProvider(props: {
   );
 }
 
-export function useServices(): Services {
+function useServices(): Services {
   const services = useContext(ServicesContext);
   if (services === null) {
     throw new Error("A view was rendered outside ServicesProvider");

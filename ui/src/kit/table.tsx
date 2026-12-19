@@ -26,7 +26,7 @@ export function Table<Row>(props: {
   return (
     <div
       data-slot="table-frame"
-      className="overflow-x-auto rounded-table border-hair border-line bg-surface"
+      className="overflow-x-auto rounded-table frame border-line bg-surface"
     >
       <table data-slot="table" className="w-full border-collapse text-left">
         <caption
@@ -44,7 +44,7 @@ export function Table<Row>(props: {
                 title={column.hint}
                 data-slot="table-header"
                 className={cx(
-                  "border-b-hair border-line p-cell text-sm font-semibold text-ink-2",
+                  "frame-b border-line p-cell text-sm font-semibold text-ink-2",
                   column.numeric === true && "text-right",
                 )}
               >
@@ -69,7 +69,7 @@ export function Table<Row>(props: {
               <tr
                 key={props.rowKey(row)}
                 data-slot="table-row"
-                className="border-t-hair border-line first:border-t-0 hover:bg-surface-alt"
+                className="frame-t border-line first:border-t-0 hover:bg-surface-alt"
               >
                 {props.columns.map((column) => (
                   <td

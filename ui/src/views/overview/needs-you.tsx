@@ -24,7 +24,7 @@ function FailedRow(props: {
   return (
     <li
       data-slot="failed-task"
-      className="border-t-hair border-line px-md py-xs first:border-t-0"
+      className="frame-t border-line px-md py-xs first:border-t-0"
     >
       <div className="flex flex-wrap items-center gap-x-md gap-y-3xs">
         <StatusBadge status="failed" />
@@ -104,7 +104,7 @@ export function NeedsYou(props: {
           <ul
             aria-labelledby="failed-title"
             data-slot="failed-list"
-            className="m-0 list-none rounded-card border-hair border-line bg-surface p-0"
+            className="m-0 list-none rounded-card frame border-line bg-surface p-0"
           >
             {failed.map((task) => (
               <FailedRow key={task.id} task={task} now={now} />

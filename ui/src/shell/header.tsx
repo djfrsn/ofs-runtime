@@ -66,7 +66,7 @@ function NavLinks(props: {
  * that in its own words. The badge names what it is about, so "live" is never read as "a
  * runtime process is running" (decision 192).
  */
-export function FeedBadge(props: { readonly state: FeedState }) {
+function FeedBadge(props: { readonly state: FeedState }) {
   const { state } = props;
   return (
     <div
@@ -88,7 +88,7 @@ export function FeedBadge(props: { readonly state: FeedState }) {
         aria-hidden="true"
         data-slot="feed-dot"
         className={cx(
-          "inline-block size-2 rounded-round border-hair border-current",
+          "inline-block size-2 rounded-round frame border-current",
           state.live ? "bg-current text-ink-2" : "bg-transparent",
         )}
       />
@@ -119,7 +119,7 @@ function ThemeSwitcher(props: {
         value={props.theme}
         onChange={onChange}
         data-slot="theme-select"
-        className="focus-ring cursor-pointer rounded-button border-button border-line-strong bg-button px-2xs text-sm text-ink"
+        className="focus-ring cursor-pointer rounded-button frame-button border-line-strong bg-button px-2xs text-sm text-ink"
       >
         {THEMES.map((theme) => (
           <option key={theme.id} value={theme.id} title={theme.description}>
@@ -141,7 +141,7 @@ export function Header(props: {
   return (
     <header
       data-slot="header"
-      className="sticky top-0 z-10 flex h-header items-center gap-lg border-b-hair border-line bg-header px-lg max-md:gap-sm max-md:px-md"
+      className="sticky top-0 z-10 flex h-header items-center gap-lg frame-b border-line bg-header px-lg max-md:gap-sm max-md:px-md"
     >
       <a
         href="#/"
@@ -164,7 +164,7 @@ export function Header(props: {
       <span
         data-slot="readonly-note"
         title="This page cannot change anything: answers, cancels and retries happen in your terminal"
-        className="rounded-badge border-badge border-line px-xs text-sm text-muted max-lg:hidden"
+        className="rounded-badge frame-badge border-line px-xs text-sm text-muted max-lg:hidden"
       >
         read-only
       </span>

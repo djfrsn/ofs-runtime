@@ -102,7 +102,7 @@ function Tokens() {
           >
             <span
               aria-hidden="true"
-              className={`size-10 rounded-sm border-hair border-line ${className}`}
+              className={`size-10 rounded-sm frame border-line ${className}`}
             />
             {name}
           </span>
@@ -305,7 +305,7 @@ function Compositions() {
       <GateCard gate={SAMPLE_GATE} now={SAMPLE_NOW} />
       <GateCard gate={SAMPLE_FREE_GATE} now={SAMPLE_NOW} />
       <RetryCommand taskId="t-c3" />
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] gap-md">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,27rem),1fr))] gap-md">
         {SAMPLE_FACTORIES.map((factory) => (
           <FactoryCard key={factory.id} factory={factory} />
         ))}

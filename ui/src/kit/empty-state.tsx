@@ -12,7 +12,7 @@ export function EmptyState(props: {
   return (
     <section
       data-slot="empty"
-      className="mt-sm max-w-160 rounded-empty border-empty border-line-strong bg-surface px-xl py-lg"
+      className="mt-sm max-w-160 rounded-empty frame-empty border-line-strong bg-surface px-xl py-lg"
     >
       {props.level === 1 ? (
         <h1 data-slot="empty-title" className={titleClass}>

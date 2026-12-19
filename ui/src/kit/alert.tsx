@@ -14,7 +14,7 @@ export function ErrorBox(props: {
     <div
       role="alert"
       data-slot="error"
-      className="rule-l mt-sm flex items-start gap-sm rounded-alert border-hair border-line-strong border-l-ink bg-surface px-md py-sm"
+      className="rule-l mt-sm flex items-start gap-sm rounded-alert frame border-line-strong border-l-ink bg-surface px-md py-sm"
     >
       <Icon name="error" />
       <div className="min-w-0">
@@ -41,7 +41,7 @@ export function Callout(props: {
       data-slot="callout"
       data-tone={props.tone ?? "plain"}
       className={cx(
-        "rule-l mb-sm rounded-alert border-hair bg-surface px-md py-md",
+        "rule-l mb-sm rounded-alert frame bg-surface px-md py-md",
         attention
           ? "border-accent-line border-l-accent"
           : "border-line-strong border-l-ink-2",

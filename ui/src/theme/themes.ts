@@ -63,7 +63,7 @@ export const THEMES: readonly ThemeInfo[] = [
   },
 ];
 
-export const DEFAULT_THEME: ThemeId = "default";
+const DEFAULT_THEME: ThemeId = "default";
 
 const STORAGE_KEY = "ofs-ui-theme";
 
@@ -83,7 +83,10 @@ export interface ThemeStore {
   write(id: ThemeId): void;
 }
 
-export function browserThemeStore(storage: Storage): ThemeStore {
+/** The part of `localStorage` the store uses. */
+export type ThemeStorage = Pick<Storage, "getItem" | "setItem">;
+
+export function browserThemeStore(storage: ThemeStorage): ThemeStore {
   return {
     read() {
       try {

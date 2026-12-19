@@ -52,7 +52,7 @@ export function SectionTitle(props: {
 export function TextBlock(props: { readonly children: string }) {
   return (
     <pre
-      className="m-0 mt-xs max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-command border-hair border-line bg-command px-md py-sm text-sm leading-normal"
+      className="m-0 mt-xs max-h-80 overflow-auto font-sans whitespace-pre-wrap break-words rounded-command frame border-line bg-command px-md py-sm text-sm leading-normal"
       data-slot="text-block"
     >
       {props.children}

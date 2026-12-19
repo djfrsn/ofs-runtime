@@ -33,7 +33,7 @@ export function Badge(props: {
       data-tone={tone}
       title={props.title}
       className={cx(
-        "badge-case inline-flex items-center gap-2xs whitespace-nowrap rounded-badge border-badge p-badge text-badge",
+        "badge-case inline-flex items-center gap-2xs whitespace-nowrap rounded-badge frame-badge p-badge text-badge",
         TONE[tone],
         props.mono === true && "font-mono",
       )}
@@ -53,7 +53,7 @@ export function CountBadge(props: {
     <span
       data-slot="count-badge"
       title={`${props.count} ${props.what}`}
-      className="badge-case inline-block min-w-5 rounded-badge border-badge border-line bg-surface-alt p-badge text-center text-xs font-semibold text-ink-2"
+      className="badge-case inline-block min-w-5 rounded-badge frame-badge border-line bg-surface-alt p-badge text-center text-xs font-semibold text-ink-2"
     >
       {props.count}
       <VisuallyHidden> {props.what}</VisuallyHidden>
@@ -90,7 +90,7 @@ export function StatusBadge(props: {
       data-stale={stale ? "true" : undefined}
       title={meaning}
       className={cx(
-        "inline-flex items-center gap-2xs whitespace-nowrap rounded-status border-status border-line bg-status p-status font-medium",
+        "inline-flex items-center gap-2xs whitespace-nowrap rounded-status frame-status border-line bg-status p-status font-medium",
         needsPerson ? "text-accent-ink" : quiet ? "text-muted" : "text-ink-2",
       )}
     >

@@ -9,7 +9,7 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function money(usd: number): string {
+function money(usd: number): string {
   if (usd === 0) return "$0.00";
   if (Math.abs(usd) < 0.01) return `$${usd.toFixed(4)}`;
   if (Math.abs(usd) < 100) return `$${usd.toFixed(2)}`;
@@ -17,7 +17,7 @@ export function money(usd: number): string {
 }
 
 /** What a gap in a cost is, in the words the Numbers view uses: "2 turns reported no cost". */
-export function turnsWithNoCost(n: number): string {
+function turnsWithNoCost(n: number): string {
   return `${plural(n, "turn")} reported no cost`;
 }
 
@@ -52,7 +52,7 @@ export function costText(cost: CostView): CostText {
 }
 
 /** A duration: "45s", "12m", "3h 05m", "2d 4h". */
-export function duration(ms: number): string {
+function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
