@@ -81,16 +81,17 @@ test("draws a named, focusable box per stage, start and end, and the same bluepr
     "the review policy chooses the reviewer for each task",
   );
   // The list under the diagram holds every stage and every transition.
-  const list = view.container.querySelector("[data-slot=map-list]");
-  const text = list?.textContent ?? "";
+  const list = view.container.querySelector<HTMLElement>(
+    "[data-slot=map-list]",
+  );
+  if (list === null) throw new Error("no list");
+  const text = list.textContent;
   expect(text).toContain("Stages and transitions as a list (4 stages)");
   expect(text).toContain(
     "The blueprint starts at plan when The request needs a change., report",
   );
   for (const stage of ["plan", "build", "check (Check the work)", "report"])
-    expect(
-      within(list as HTMLElement).getByRole("button", { name: stage }),
-    ).toBeTruthy();
+    expect(within(list).getByRole("button", { name: stage })).toBeTruthy();
   expect(text).toContain(
     "goes to build when The check failed and the work goes back.",
   );
@@ -219,8 +220,10 @@ test("#/factory is the first factory: its address is written, and Map again clos
 
 test("the picker moves to another factory's map", async () => {
   show("#/factory/f-1");
-  const picker = await screen.findByLabelText("Factory");
-  expect((picker as HTMLSelectElement).value).toBe("f-1");
+  const picker = await screen.findByRole<HTMLSelectElement>("combobox", {
+    name: "Factory",
+  });
+  expect(picker.value).toBe("f-1");
   fireEvent.change(picker, { target: { value: "f-2" } });
   expect(window.location.hash).toBe("#/factory/f-2");
 });

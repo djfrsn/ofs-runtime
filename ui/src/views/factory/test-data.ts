@@ -11,7 +11,7 @@ import type {
 import { type FakeAnswer, json } from "../../testing/fakes.ts";
 import { small } from "./layout/test-blueprints.ts";
 
-export const NOW = "2026-03-08T12:00:00.000Z";
+const NOW = "2026-03-08T12:00:00.000Z";
 
 function blueprint(): MapBlueprintView {
   const b = small();
