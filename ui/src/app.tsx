@@ -1,7 +1,8 @@
 /**
  * The root of the page: the services, the theme, the header and the view the address names.
  * The document title carries what needs a person while it is above zero
- * ("(3) Overview · ofs control room"), so a window in the background still says so.
+ * ("(3) Overview · ofs control room"), so a window in the background still says so; a view may
+ * give its own title in place of its name (`useDocumentTitle`).
  */
 import {
   type MouseEvent,
@@ -20,6 +21,7 @@ import {
 import { Header, PRODUCT } from "./shell/header.tsx";
 import { NotFound } from "./shell/placeholders.tsx";
 import { parseRoute, type Route, viewTitle } from "./shell/routes.ts";
+import { TitleProvider } from "./shell/title.tsx";
 import {
   applyTheme,
   BUILT_IN_LIST,
@@ -101,17 +103,28 @@ function Page(props: {
   const main = useRef<HTMLElement>(null);
   const ready = counts.kind === "ready" ? counts.data : null;
   const needsYou = ready?.needsYou ?? 0;
-  const title = viewTitle(route.view);
+  const [ownTitle, setOwnTitle] = useState<string | null>(null);
+  const title = ownTitle ?? viewTitle(route.view);
 
   useEffect(() => {
     const prefix = needsYou > 0 ? `(${needsYou}) ` : "";
     document.title = `${prefix}${title} · ${PRODUCT}`;
   }, [needsYou, title]);
 
-  // A new view: back to the top (unless the address names an event), and focus on the view for
-  // a keyboard or screen-reader user, unless something already holds it.
+  // Another view, or another task or factory: back to the top, unless the address names an
+  // event. A change of the query alone (a run opened in Measure, a stage on the Map, a filter)
+  // leaves the page where the reader is.
+  const place = useRef<string | null>(null);
   useEffect(() => {
+    const next = JSON.stringify([route.view, route.id]);
+    if (next === place.current) return;
+    place.current = next;
     if (route.eventId === null) window.scrollTo({ top: 0 });
+  }, [route.view, route.id, route.eventId]);
+
+  // A new address: focus on the view for a keyboard or screen-reader user, unless something
+  // already holds it.
+  useEffect(() => {
     if (document.activeElement === document.body) {
       main.current?.focus({ preventScroll: true });
     }
@@ -145,7 +158,9 @@ function Page(props: {
         tabIndex={-1}
         className="mx-auto max-w-370 px-xl pt-lg pb-2xl outline-none max-lg:px-lg"
       >
-        <ViewFor route={route} />
+        <TitleProvider onTitle={setOwnTitle}>
+          <ViewFor route={route} />
+        </TitleProvider>
       </main>
     </>
   );

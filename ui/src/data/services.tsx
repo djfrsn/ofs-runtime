@@ -7,11 +7,26 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
 } from "react";
 import type { z } from "zod";
-import { type Fetcher, getParsed } from "./api.ts";
-import type { FeedState, LiveFeed } from "./feed.ts";
+import {
+  type Fetched,
+  type Fetcher,
+  getParsed,
+  getText,
+  settle,
+  type TextAnswer,
+} from "./api.ts";
+import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import {
+  type FeedFilter,
+  type FeedState,
+  feedMatcher,
+  type LiveFeed,
+} from "./feed.ts";
 
 export interface Services {
   readonly fetcher: Fetcher;
@@ -50,6 +65,30 @@ export function useFeedState(): FeedState {
   return state;
 }
 
+/**
+ * Requests a view makes when it chooses (a press, a further page), through the same server as
+ * everything else. Each settles to a value, never a rejection: the answer, or the message to show.
+ */
+export interface OnDemand {
+  /** GETs a path and parses its JSON with the schema. */
+  json<T>(path: string, schema: z.ZodType<T>): Promise<Fetched<T>>;
+  /** GETs a plain-text path, with its `X-Total-Size` and `X-Next-Offset`. */
+  text(path: string): Promise<Fetched<TextAnswer>>;
+}
+
+/** The page's server, for requests on demand. The same object while the server is the same. */
+export function useOnDemand(): OnDemand {
+  const { fetcher } = useServices();
+  return useMemo(
+    () => ({
+      json: <T,>(path: string, schema: z.ZodType<T>) =>
+        settle(getParsed(fetcher, path, schema)),
+      text: (path: string) => settle(getText(fetcher, path)),
+    }),
+    [fetcher],
+  );
+}
+
 export type Resource<T> =
   | { readonly kind: "loading" }
   | { readonly kind: "failed"; readonly message: string }
@@ -59,22 +98,58 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+export interface ResourceOptions {
+  /**
+   * Whether the resource follows the event feed. `true` (the default): loaded again on new
+   * events. `false`: loaded once for its path and never again (a further page of a list that
+   * does not change, a definition).
+   */
+  readonly follow?: boolean;
+  /** Which new events reload it; every event when there is none. See `FeedFilter`. */
+  readonly filter?: FeedFilter;
+  /**
+   * Waits this long after the first event that reloads it, and reloads once for every event in
+   * that time (the Map's live layer waited 250 ms). The first load never waits.
+   */
+  readonly debounceMs?: number;
+}
+
 /**
- * A GET resource that follows the event feed: loaded once, then again on every new event. A
- * reload that fails keeps what is shown (a failed request is no reason to show nothing); a first
- * load that fails shows why.
+ * A GET resource that follows the event feed: loaded once, then again on new events (every new
+ * event unless `options` narrow it). A reload that fails keeps what is shown (a failed request is
+ * no reason to show nothing); a first load that fails shows why.
  */
 export function useResource<T>(
   path: string,
   schema: z.ZodType<T>,
+  options: ResourceOptions = {},
 ): Resource<T> {
   const { fetcher, feed } = useServices();
   const [resource, setResource] = useState<Resource<T>>({ kind: "loading" });
+  const follow = options.follow ?? true;
+  const debounceMs = options.debounceMs ?? 0;
+  const taskId = options.filter?.taskId;
+  const factoryId = options.filter?.factoryId;
+  const typesKey = options.filter?.types?.join("\n");
+  // Which events reload it, and how long it waits, are read when events come: a new filter (a
+  // factory's id known once its report is in) neither reloads the resource nor shows it loading.
+  const reloadOn = useRef({ matches: feedMatcher({}), debounceMs });
+  useEffect(() => {
+    reloadOn.current = {
+      matches: feedMatcher({
+        taskId,
+        factoryId,
+        types: typesKey?.split("\n"),
+      }),
+      debounceMs,
+    };
+  }, [taskId, factoryId, typesKey, debounceMs]);
 
   useEffect(() => {
     let active = true;
     let pending = false;
     let shown = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const load = () => {
       if (pending) return;
       pending = true;
@@ -92,14 +167,28 @@ export function useResource<T>(
           pending = false;
         });
     };
+    const onEvents = (messages: readonly LiveAppend[]) => {
+      const { matches, debounceMs: wait } = reloadOn.current;
+      if (!matches(messages)) return;
+      if (wait <= 0) {
+        load();
+        return;
+      }
+      if (timer !== null) return;
+      timer = setTimeout(() => {
+        timer = null;
+        load();
+      }, wait);
+    };
     setResource({ kind: "loading" });
     load();
-    const unsubscribe = feed.onAppend(load);
+    const unsubscribe = follow ? feed.onAppend(onEvents) : () => undefined;
     return () => {
       active = false;
       unsubscribe();
+      if (timer !== null) clearTimeout(timer);
     };
-  }, [fetcher, feed, path, schema]);
+  }, [fetcher, feed, path, schema, follow]);
 
   return resource;
 }

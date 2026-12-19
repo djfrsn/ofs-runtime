@@ -7,14 +7,26 @@ import { type FeedHandlers, type FeedSource, LiveFeed } from "../data/feed.ts";
 import type { Services } from "../data/services.tsx";
 import type { ThemeId, ThemeStore } from "../theme/themes.ts";
 
-/** One answer of the fake server: a JSON body and a status. */
+/** One answer of the fake server: a body, a status, and the headers beside its content type. */
 export interface FakeAnswer {
   readonly status: number;
   readonly body: string;
+  /** `application/json` unless given. */
+  readonly contentType?: string;
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 export function json(value: unknown, status = 200): FakeAnswer {
   return { status, body: JSON.stringify(value) };
+}
+
+/** A plain-text answer, as the text routes give it, with headers such as `X-Total-Size`. */
+export function text(
+  body: string,
+  headers: Readonly<Record<string, string>> = {},
+  status = 200,
+): FakeAnswer {
+  return { status, body, contentType: "text/plain; charset=utf-8", headers };
 }
 
 /** A server that answers each path from the table (read on every request) and 404 otherwise. */
@@ -29,7 +41,10 @@ export function fakeFetcher(answers: Map<string, FakeAnswer>): Fetcher & {
     return Promise.resolve(
       new Response(answer.body, {
         status: answer.status,
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          ...answer.headers,
+          "Content-Type": answer.contentType ?? "application/json",
+        },
       }),
     );
   };
