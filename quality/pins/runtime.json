@@ -692,9 +692,6 @@
     },
     "src/resolve/params.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 2,
-      "eslint(max-depth)": 1,
-      "eslint(max-lines-per-function)": 1,
       "typescript(no-non-null-assertion)": 4
     },
     "src/resolve/refs.ts": {
@@ -706,9 +703,6 @@
     },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1
-    },
-    "src/resolve/sources/registry.ts": {
-      "eslint(complexity)": 1
     },
     "src/review/bench/run.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
