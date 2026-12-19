@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import type {
   Edge,
   EffectiveFactory,
@@ -15,22 +15,43 @@ import type {
 import { isSimulatedCrash } from "../../src/exec/errors.js";
 import type { Executor, RunOutcome } from "../../src/exec/executor.js";
 import { answerGate, type GateAnswerInput } from "../../src/exec/gates.js";
+import { Store } from "../../src/exec/store.js";
 
 /** The temp `OFS_HOME` of the running test. */
 interface TempHome {
   readonly home: string;
 }
 
-/** Points `OFS_HOME` at a fresh temp directory for each test and removes it afterwards. */
+/**
+ * Points `OFS_HOME` at a fresh temp directory for each test and removes it afterwards. Every store
+ * the test opened is closed first, also one a failed assertion left open: Windows cannot delete
+ * a state database that is still open.
+ */
 export function useTempHome(): TempHome {
   const state = { home: "" };
   let previous: string | undefined;
+  const opened: Store[] = [];
   beforeEach(() => {
     previous = process.env["OFS_HOME"];
     state.home = mkdtempSync(join(tmpdir(), "ofs-exec-"));
     process.env["OFS_HOME"] = state.home;
+    const open = Store.open.bind(Store);
+    const openReadOnly = Store.openReadOnly.bind(Store);
+    vi.spyOn(Store, "open").mockImplementation((...args) => {
+      const store = open(...args);
+      opened.push(store);
+      return store;
+    });
+    vi.spyOn(Store, "openReadOnly").mockImplementation((...args) => {
+      const store = openReadOnly(...args);
+      opened.push(store);
+      return store;
+    });
   });
   afterEach(() => {
+    vi.mocked(Store.open).mockRestore();
+    vi.mocked(Store.openReadOnly).mockRestore();
+    for (const store of opened.splice(0)) store.close();
     if (previous === undefined) delete process.env["OFS_HOME"];
     else process.env["OFS_HOME"] = previous;
     rmSync(state.home, { recursive: true, force: true });
