@@ -7,10 +7,18 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useMemo,
   useState,
 } from "react";
 import type { z } from "zod";
-import { type Fetcher, getParsed } from "./api.ts";
+import {
+  type Fetched,
+  type Fetcher,
+  getParsed,
+  getText,
+  settle,
+  type TextAnswer,
+} from "./api.ts";
 import type { FeedState, LiveFeed } from "./feed.ts";
 
 export interface Services {
@@ -50,6 +58,30 @@ export function useFeedState(): FeedState {
   return state;
 }
 
+/**
+ * Requests a view makes when it chooses (a press, a further page), through the same server as
+ * everything else. Each settles to a value, never a rejection: the answer, or the message to show.
+ */
+export interface OnDemand {
+  /** GETs a path and parses its JSON with the schema. */
+  json<T>(path: string, schema: z.ZodType<T>): Promise<Fetched<T>>;
+  /** GETs a plain-text path, with its `X-Total-Size` and `X-Next-Offset`. */
+  text(path: string): Promise<Fetched<TextAnswer>>;
+}
+
+/** The page's server, for requests on demand. The same object while the server is the same. */
+export function useOnDemand(): OnDemand {
+  const { fetcher } = useServices();
+  return useMemo(
+    () => ({
+      json: <T,>(path: string, schema: z.ZodType<T>) =>
+        settle(getParsed(fetcher, path, schema)),
+      text: (path: string) => settle(getText(fetcher, path)),
+    }),
+    [fetcher],
+  );
+}
+
 export type Resource<T> =
   | { readonly kind: "loading" }
   | { readonly kind: "failed"; readonly message: string }
@@ -57,6 +89,15 @@ export type Resource<T> =
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export interface ResourceOptions {
+  /**
+   * Whether the resource follows the event feed. `true` (the default): loaded again on new
+   * events. `false`: loaded once for its path and never again (a further page of a list that
+   * does not change, a definition).
+   */
+  readonly follow?: boolean;
 }
 
 /**
@@ -67,9 +108,11 @@ function messageOf(error: unknown): string {
 export function useResource<T>(
   path: string,
   schema: z.ZodType<T>,
+  options: ResourceOptions = {},
 ): Resource<T> {
   const { fetcher, feed } = useServices();
   const [resource, setResource] = useState<Resource<T>>({ kind: "loading" });
+  const follow = options.follow ?? true;
 
   useEffect(() => {
     let active = true;
@@ -94,12 +137,12 @@ export function useResource<T>(
     };
     setResource({ kind: "loading" });
     load();
-    const unsubscribe = feed.onAppend(load);
+    const unsubscribe = follow ? feed.onAppend(load) : () => undefined;
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [fetcher, feed, path, schema]);
+  }, [fetcher, feed, path, schema, follow]);
 
   return resource;
 }
