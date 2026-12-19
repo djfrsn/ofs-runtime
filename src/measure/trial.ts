@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import { runCommand } from "../exec/commands.js";
 import { newEvent, type NewEvent, type PayloadMap } from "../exec/events.js";
 import {
@@ -34,7 +35,14 @@ export interface TrialContext {
   judgeDriver?: AgentDriver;
   harnessType: string;
   checkouts: Readonly<Record<string, string>>;
+  /** What the runtime sets for every command of a trial, on top of the rule below (never logged). */
   env?: NodeJS.ProcessEnv;
+  /**
+   * The machine's rule for the environment of a command the runtime runs (`commands.env.pass`,
+   * docs/config.md): the stage checks, `openIf` and proof commands of the trial's run, and the
+   * benchmark task's own checks. Default: the fixed list of this process.
+   */
+  commands?: CommandEnvRule;
   now: () => number;
   runId: string;
   /** 1-based position of the trial in the run (names its workspace). */
@@ -134,6 +142,7 @@ async function runAndCheck(
     workspaces: workspace,
   };
   if (ctx.env) options.env = ctx.env;
+  if (ctx.commands) options.commands = ctx.commands;
   if (ctx.stage !== undefined) options.stopAfterStage = ctx.stage;
   const executor = new Executor(options);
   const created = executor.createTask(
@@ -329,12 +338,12 @@ async function runChecks(
     const run = await runCommand(check.run, {
       cwd: workspace.cwd,
       timeoutMs: check.timeoutSeconds * 1000,
-      env: {
-        ...process.env,
+      // The same cleaned environment as a stage's checks (decision 238).
+      env: buildCommandEnv(ctx.commands, {
         ...ctx.env,
         OFS_TASK_ID: taskId,
         OFS_BENCH_TASK: ctx.task.slug,
-      },
+      }),
     });
     const result: CheckResult = {
       name: check.name,

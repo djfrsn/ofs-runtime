@@ -39,7 +39,8 @@ describe("command proofs", () => {
         criteria: [
           crit("c1", {
             type: "command",
-            run: 'test "$OFS_AGENT_SESSION" = 1 && test -z "$OFS_HUMAN_NON_INTERACTIVE"',
+            // The plan check refuses a command that names the variable in full (242).
+            run: 'test "$OFS_AGENT_SESSION" = 1 && ! env | grep -q HUMAN_NON_INTERACTIVE=',
           }),
         ],
       });

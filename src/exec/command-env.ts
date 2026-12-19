@@ -1,6 +1,7 @@
 /**
  * The environment of a command the runtime runs for a factory: a stage's `x-ofs.checks`, a gate's
- * `x-ofs.openIf`, and every later kind of command built on the executor's `commandEnv`.
+ * `x-ofs.openIf`, a proof command (`src/proof/collect.ts`) and the checks of a benchmark task
+ * (`src/measure/trial.ts`).
  *
  * Their output is written to the event log, stored as a blob and put into the agent's next
  * prompt, so they are not given the runtime's own environment: a check that prints a credential
@@ -8,8 +9,9 @@
  * shell and the common tools need to work, and the names the machine allows
  * (`commands.env.pass` in `$OFS_HOME/config.yaml`). See docs/config.md.
  *
- * Proof commands keep their own rule (`src/proof/collect.ts`) and agent processes theirs
- * (`buildAgentEnv` in `src/harness/env.ts`); neither goes through here.
+ * A proof command also loses the agents' model credentials even when `commands.env.pass` names
+ * one (decision 238). Agent processes keep their own rule (`buildAgentEnv` in
+ * `src/harness/env.ts`) and do not go through here.
  */
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 

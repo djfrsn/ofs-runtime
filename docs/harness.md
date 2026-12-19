@@ -124,10 +124,10 @@ adapters:
 ## Environment
 
 This section is about the **agent** process. The commands the runtime runs itself (a stage's
-`x-ofs.checks`, a gate's `x-ofs.openIf`) are under a different rule, built the other way round:
-a fixed list plus the names the machine passes through, not the whole environment minus a few
-names. See [`config.md`](config.md). Proof commands have a rule of their own again
-([`proof.md`](proof.md)).
+`x-ofs.checks`, a gate's `x-ofs.openIf`, a proof command, a benchmark task's checks) are under a
+different rule, built the other way round: a fixed list plus the names the machine passes
+through, not the whole environment minus a few names. See [`config.md`](config.md); a proof
+command also never gets the model credentials ([`proof.md`](proof.md)).
 
 The agent's environment is the parent's environment minus:
 
@@ -272,6 +272,43 @@ that look like paths (absolute, `~`, `..`). The default policy:
   answer its own gate; also tools named like `ofs*answer`), `sudo`/`su`;
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
   name a path outside the workspace;
+- deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`,
+  `ofs improve` and `ofs improve dismiss` (`dismiss` whatever follows it); `ofs improve
+  --report` and `ofs improve list` only read and stay allowed. `ofs` (or `ofs-runtime`) must be
+  a word of its own followed by the subcommand, so a path such as
+  `ofs-runtime/src/cli/commands/retry.ts` or `~/.ofs/…` does not match. Covered: `ofs cancel`,
+  `npx [--yes] ofs cancel`, `npx ofs-runtime[@version] cancel`, `npm exec ofs -- cancel`,
+  `./node_modules/.bin/ofs cancel`, `node …/cli/main.js cancel`, `node src/cli/main.ts cancel`,
+  quotes around either word (`"ofs" "cancel"`, `ofs 'cancel'`), and the same inside
+  `bash -c "…"` or after `&&`; also tools named like `ofs*cancel` or `ofs*retry`. It also
+  refuses text that is not a command, such as `grep "ofs retry" docs` or a commit message that
+  starts with `ofs retry`;
+- deny a request that names a path inside the runtime's state folder (`$OFS_HOME` as the
+  runtime resolved it, and `~/.ofs` too when `OFS_HOME` points elsewhere), unless the path is
+  inside the session's folder (decision 241). The runtime puts the task's workspace inside
+  the home (`factories/<id>/workspaces/<task>/<repository>`), and a judge's empty folder and the
+  factory folder of a proposal's worktree too; the rest of a proposal's worktree is not the
+  session's folder and is refused. What counts as naming a path: for a file tool, every path it
+  reports, links resolved; for a command, every absolute or `~/` word, and every place the
+  home's path (as given or resolved) is written in the text, up to the end of that word, so
+  `-d @<home>/config.yaml`, `file:<home>/…/state.db?mode=ro` and `-C<home>` are seen. A
+  relative path in a command (`../.ofs-workspace.json`) is not resolved, because the shell's
+  current folder is not known: `cd ui && cd ..` must keep working. This covers the state stores
+  (`factories/<id>/state.db`), the machine config (`config.yaml`), the run slots
+  (`runtime.db`), another task's workspace and the task folder's `.ofs-workspace.json` when they
+  are named by absolute path. File tools outside the workspace were already denied by the last
+  rule; this one also wins over an override that allows them. The rule's field, `under`, is not
+  accepted in an override;
+- deny command text that names the state another way (decision 242): `$OFS_HOME` or
+  `${OFS_HOME}`, `OFS_HUMAN_NON_INTERACTIVE` anywhere, `OFS_AGENT_SESSION=`,
+  `-u OFS_AGENT_SESSION`, `--unset=OFS_AGENT_SESSION`, `unset … OFS_AGENT_SESSION`,
+  `$HOME/.ofs`, and `.ofs/config.yaml`, `.ofs/runtime.db`, `.ofs/factories` or
+  `factories/<id>/state.db` at the start of a word. A `grep` for the bare names `OFS_HOME` or
+  `OFS_AGENT_SESSION` stays allowed; one for `OFS_HUMAN_NON_INTERACTIVE` or `$OFS_HOME` is
+  denied, and so is a proof command that names them (the plan check uses this policy).
+  Setting `OFS_HOME=` is allowed, so an agent can try a command on a scratch home
+  (`OFS_HOME=$(mktemp -d) ofs validate .`); `OFS_HOME=` with the real home, `~/.ofs` or
+  `$HOME/.ofs` is still denied by the path rule or the `$HOME/.ofs` pattern;
 - deny everything else (reads or edits outside the workspace, `switch_mode`, unknown tools).
 
 `applyPolicyOverride(base, override)` applies the factory's `x-ofs.permissions` or the
@@ -282,6 +319,15 @@ and reported as a `permission` event.
 
 A command line is checked as text. The policy is a guard against an agent's mistakes, not
 a sandbox: an agent determined to get around it can, for example, write a script and run it.
+What the rules above do not catch is written as tests that pass on purpose, in
+`test/harness/permissions-state.test.ts` ("what the rules do not catch"): a script file, a
+variable (`c=cancel; ofs $c`), an `eval`, a word split by quotes (`ofs can""cel`,
+`o''fs retry`), a line continuation, a glob (`cat ~/.of?/config.yaml`), `cd ~ && ls .ofs`,
+`find / -name state.db`, a relative path out of the workspace (`cat ../.ofs-workspace.json`),
+and an `ofs improve` whose other text holds ` --report`, which reads as the read-only form. The
+older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, so
+it also refuses, for example, `cat` of the workspace's own `src/answer.ts` by its absolute
+path under `~/.ofs`.
 
 ### What each adapter asks about
 

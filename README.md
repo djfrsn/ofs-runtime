@@ -16,7 +16,8 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 - **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
   no agent tool that answers a gate.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
-  applies to every agent; `git push`, `gh pr merge` and `sudo` are denied by default.
+  applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
+  anything that names the state folder outside the task's workspace are denied by default.
 - **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. The files and
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
   and a worktree entry.
@@ -378,7 +379,9 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   Codex and OpenCode asked nothing in the test runs, so only their own sandbox or settings
   limited them.
 - **The human-only guard is not a security boundary.** It stops a well-behaved agent and
-  accidents. A process that runs as your OS user could still write the state store. `ofs verify
+  accidents. The permission rules behind it match a command's text and the paths it names: a
+  script file or a variable gets past them ([`docs/harness.md`](docs/harness.md#permission-policy)
+  lists what they cover). A process that runs as your OS user could still write the state store. `ofs verify
   <task>` finds a state store written that way afterwards: it rebuilds the task from its events
   and reports every row that the events do not lead to. It reports only — a task still leaves a
   gate on the strength of its row.

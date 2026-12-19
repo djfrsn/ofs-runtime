@@ -289,7 +289,7 @@ export class Runtime {
       }),
     );
     const machinePolicy = applyPolicyOverride(
-      defaultPermissionPolicy(),
+      defaultPermissionPolicy(this.env),
       config.permissions,
       "config.yaml permissions",
     );

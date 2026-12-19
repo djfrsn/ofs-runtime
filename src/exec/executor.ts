@@ -118,7 +118,7 @@ export interface ExecutorOptions {
   /** Extra environment for the commands the runtime runs (never logged). */
   env?: NodeJS.ProcessEnv;
   /**
-   * The machine's rule for the environment of a check and an `openIf` command: which of the
+   * The machine's rule for the environment of a check, an `openIf` and a proof command: which of the
    * runtime's own variables reach them (`commands.env.pass`, docs/config.md). Default: the fixed
    * list only.
    */
@@ -1332,7 +1332,8 @@ export class Executor {
       visit,
       attempt,
       workspace: rs.workspace,
-      env: this.proofEnv(rs, stage),
+      commands: this.commands,
+      env: this.ownEnv(rs, stage),
       context: ctx,
     });
     if (evidence.fatal !== undefined)
@@ -1791,14 +1792,6 @@ export class Executor {
    */
   private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
     return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
-  }
-
-  /**
-   * Proof commands keep their own rule (docs/proof.md): the runtime's whole environment minus the
-   * agents' model credentials, which `ProofCollector` removes. Not the rule above.
-   */
-  private proofEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
-    return { ...process.env, ...this.ownEnv(rs, stage) };
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */

@@ -1,4 +1,5 @@
 import type { AgentDriver, EffectiveFactory } from "../model/types.js";
+import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Store } from "../exec/store.js";
 
 /**
@@ -22,8 +23,13 @@ export interface MeasureFactory {
   checkouts: Readonly<Record<string, string>>;
   /** Harness type that `model: <id>` selects. Default `claude-code`. */
   defaultHarnessType?: string;
-  /** Extra environment for check commands (never logged). */
+  /** The runtime's environment: it decides `$OFS_HOME`. Commands never get it whole. */
   env?: NodeJS.ProcessEnv;
+  /**
+   * The machine's rule for the environment of the commands a benchmark runs: the runtime's
+   * environment as the parent and `commands.env.pass` (docs/config.md).
+   */
+  commands?: CommandEnvRule;
   /** Closes the store and anything else `openFactory` opened. */
   close(): Promise<void>;
 }

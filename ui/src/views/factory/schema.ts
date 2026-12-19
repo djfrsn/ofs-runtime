@@ -133,6 +133,7 @@ const rule: z.ZodType<MapPermissionRuleView> = z.object({
   commands: strings.exactOptional(),
   tools: strings.exactOptional(),
   paths: strings.exactOptional(),
+  under: strings.exactOptional(),
   reason: z.string().exactOptional(),
 });
 

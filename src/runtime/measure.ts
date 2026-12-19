@@ -40,6 +40,8 @@ export function runtimeMeasureDeps(options: RuntimeOptions = {}): MeasureDeps {
           checkouts: checkoutMap(config.checkouts),
           defaultHarnessType: config.defaultHarness,
           env: runtime.env,
+          // A benchmark's commands get the cleaned environment a run's commands get (239).
+          commands: { parent: runtime.env, pass: config.commands.env.pass },
           close: () => runtime.close(),
         };
       } catch (error) {

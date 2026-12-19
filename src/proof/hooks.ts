@@ -2,6 +2,7 @@
  * What the executor asks the proof feature at each step. Every function returns nothing (or no
  * events) for a factory without proof settings, so such a factory runs exactly as before.
  */
+import type { CommandEnvRule } from "../exec/command-env.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import {
   newEvent,
@@ -349,6 +350,9 @@ export async function stageEvidence(input: {
   visit: number;
   attempt: number;
   workspace: PreparedWorkspace;
+  /** The machine's rule for the environment of a command the runtime runs (`commands.env.pass`). */
+  commands?: CommandEnvRule | undefined;
+  /** What the runtime sets for the task's commands; it wins over the rule's names. */
   env: NodeJS.ProcessEnv;
   context: Partial<EventContext>;
 }): Promise<EvidenceOutcome> {
@@ -393,6 +397,7 @@ export async function stageEvidence(input: {
     plan: recorded.plan,
     repos,
     settings: factoryProofSettings(input.factory),
+    commands: input.commands,
     env: input.env,
   });
   const events: NewEvent[] = [

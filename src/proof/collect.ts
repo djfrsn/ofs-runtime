@@ -6,6 +6,7 @@
  */
 import { existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
+import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import { runCommand } from "../exec/commands.js";
 import { AGENT_SESSION_MARKER, DEFAULT_BILLING_KEYS } from "../harness/env.js";
 import type { Store } from "../exec/store.js";
@@ -60,7 +61,12 @@ export interface CollectInput {
   plan: ProofPlan;
   repos: TaskRepo[];
   settings: FactoryProofSettings;
-  /** Environment of proof commands (the process environment plus the executor's `env`). */
+  /**
+   * The machine's rule for the environment of a command the runtime runs: the fixed list and
+   * `commands.env.pass` (`src/exec/command-env.ts`). Default: the fixed list of this process.
+   */
+  commands?: CommandEnvRule | undefined;
+  /** What the runtime sets for every command of this task (the executor's `env`, `OFS_TASK_ID`, `OFS_STAGE`). */
   env: NodeJS.ProcessEnv;
 }
 
@@ -590,7 +596,9 @@ class CriterionCollector {
       extraEnv["OFS_EVIDENCE_DIR"] ?? join(this.scratch, "evidence");
     if (extraEnv["OFS_EVIDENCE_DIR"] === undefined)
       mkdirSync(evidenceDir, { recursive: true });
-    const env: NodeJS.ProcessEnv = {
+    // The cleaned environment of every command the runtime runs (decision 238): the fixed
+    // list, the names the machine passes, then what the runtime sets for this command.
+    const env = buildCommandEnv(this.input.commands, {
       ...this.input.env,
       OFS_TASK_ID: this.input.taskId,
       OFS_STAGE: this.input.stage,
@@ -598,12 +606,14 @@ class CriterionCollector {
       OFS_PROOF_COMMIT: commit,
       OFS_EVIDENCE_DIR: evidenceDir,
       ...extraEnv,
-      // Proof commands are written by an agent: they run marked as an agent session, so runtime
-      // commands they reach (for example `ofs answer`) treat them as one.
-      [AGENT_SESSION_MARKER]: "1",
-    };
+    });
+    // Proof commands are written by an agent: they run marked as an agent session, so runtime
+    // commands they reach (for example `ofs answer`) treat them as one. Set after the build, so
+    // that neither `commands.env.pass` nor the runtime's own `env` can bring the override back.
+    env[AGENT_SESSION_MARKER] = "1";
     delete env["OFS_HUMAN_NON_INTERACTIVE"];
-    // Their output is stored and shown on the sheet: they never see the agents' model credentials.
+    // Their output is stored and shown on the sheet: they never see the agents' model
+    // credentials, even when `commands.env.pass` names one (decision 238).
     for (const key of MODEL_CREDENTIALS) delete env[key];
     const started = Date.now();
     const result = await runCommand(command, {

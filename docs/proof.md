@@ -136,12 +136,18 @@ Each `run` is a shell command, run from the repository root of a clean checkout.
 
 A criterion without a proof (`proof` absent or `null`) is `unproven` when the factory allows it.
 
-Proof commands get the runtime's environment (as checks do) plus `OFS_TASK_ID`, `OFS_STAGE`,
-`OFS_PROOF_CRITERION`, `OFS_PROOF_COMMIT` and `OFS_EVIDENCE_DIR`, with `OFS_AGENT_SESSION=1` and without
+Proof commands get the cleaned environment that checks get ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why),
+decision 238): a fixed list of what a shell and the common tools need, and the names
+`commands.env.pass` in the machine config lets through. On top of that they get `OFS_TASK_ID`,
+`OFS_STAGE`, `OFS_PROOF_CRITERION`, `OFS_PROOF_COMMIT` and `OFS_EVIDENCE_DIR` (and the
+viewport or artifact variables of their type), with `OFS_AGENT_SESSION=1` and without
 `OFS_HUMAN_NON_INTERACTIVE`. The agents' model credentials (`CLAUDE_CODE_OAUTH_TOKEN`,
-`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`) are removed: a proof command's
-output is stored and shown on the sheet. Any other secret in your shell's environment is visible
-to proof commands, as it is to checks: read the commands at the plan gate.
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `OPENAI_API_KEY`) are removed even when
+`commands.env.pass` names one: a proof command's output is stored and shown on the sheet. A
+proof that needs another variable of your shell (a browser's path, a token of its own) does not
+see it until you add its name to `commands.env.pass`; `ofs doctor` prints the names a command
+gets. Whatever you pass is visible to every check and proof command on the machine: read the
+commands at the plan gate.
 
 ### Several repositories
 
