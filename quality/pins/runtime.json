@@ -45,9 +45,6 @@
     "src/resolve/params.ts": {
       "type assertion": 1
     },
-    "src/resolve/render.ts": {
-      "type assertion": 4
-    },
     "src/review/bench/run.ts": {
       "type assertion": 1
     },
@@ -186,10 +183,6 @@
     },
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
-    },
-    "src/resolve/render.ts": {
-      "anti-slop(no-chained-type-assertions)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/resolve/sources/git.ts": {
       "typescript(no-non-null-assertion)": 1

@@ -8,7 +8,6 @@ import type {
   EffectiveFactory,
   EffectiveWorker,
   Gate,
-  Json,
   JsonObject,
   Scope,
   Stage,
@@ -62,11 +61,11 @@ function worker(w: EffectiveWorker, prompts: boolean): JsonObject {
   const out: JsonObject = { id: w.id, local: w.local, role: w.role };
   if (w.sharedBase !== undefined) out["sharedBase"] = w.sharedBase;
   if (w.description !== undefined) out["description"] = w.description;
-  out["harness"] = { ...w.harness } as unknown as Json;
+  out["harness"] = { ...w.harness };
   if (w.runner !== undefined) out["runner"] = w.runner;
   out["secrets"] = w.secrets;
   out["mcpServers"] = w.mcpServers;
-  out["requiredRepos"] = w.requiredRepos as unknown as Json;
+  out["requiredRepos"] = w.requiredRepos;
   out["hooks"] = w.hooks;
   if (w.networkPolicy !== undefined) out["networkPolicy"] = w.networkPolicy;
   if (Object.keys(w.ext).length > 0) out["ext"] = w.ext;
