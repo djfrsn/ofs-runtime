@@ -6,6 +6,7 @@ import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
 import { plural } from "../../format.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
+import { Verbatim } from "../../kit/text.tsx";
 import { staleRunning } from "./parts.tsx";
 import { ageOrDash } from "./time.ts";
 
@@ -44,13 +45,8 @@ function BoardCard(props: {
   readonly runtimeAlive: boolean;
 }) {
   const { task } = props;
-  const facts = [
-    task.factory.name,
-    `${ageOrDash(task.statusSince, props.now)} in status`,
-    task.rework > 0 ? `rework ${task.rework}` : "",
-  ]
-    .filter((part) => part !== "")
-    .join(" · ");
+  const age = `${ageOrDash(task.statusSince, props.now)} in status`;
+  const facts = task.rework > 0 ? `${age} · rework ${task.rework}` : age;
   return (
     <li>
       <a
@@ -66,13 +62,19 @@ function BoardCard(props: {
           <StatusBadge
             status={task.status}
             stale={staleRunning(task, props.runtimeAlive)}
+            wrap
           />
-          <span className="font-mono text-sm text-muted">{task.id}</span>
+          <span className="font-mono text-sm text-muted">
+            <Verbatim>{task.id}</Verbatim>
+          </span>
         </span>
         <span data-slot="board-title" className="break-words">
           {task.title === "" ? "(empty request)" : task.title}
         </span>
-        <span className="text-sm text-muted">{facts}</span>
+        <span className="text-sm text-muted">
+          <Verbatim>{task.factory.name}</Verbatim>
+          {` · ${facts}`}
+        </span>
       </a>
     </li>
   );
@@ -97,7 +99,7 @@ function BoardColumn(props: {
         data-slot="board-head"
         className="m-0 mb-xs flex items-center justify-between gap-xs font-mono text-sm"
       >
-        {name}
+        {stage === "" ? name : <Verbatim>{name}</Verbatim>}
         <CountBadge count={tasks.length} what="tasks" />
       </h3>
       <ul className="m-0 grid list-none gap-xs p-0">
@@ -134,7 +136,7 @@ export function TaskBoard(props: {
       role="list"
       aria-label="Tasks by stage"
       data-slot="board"
-      className="relative mt-sm flex items-start gap-sm overflow-x-auto pb-xs"
+      className="mt-sm flex items-start gap-sm overflow-x-auto pb-xs"
     >
       {boardColumns(props.rows, props.stages).map((column) => (
         <BoardColumn
