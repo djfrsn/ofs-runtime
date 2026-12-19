@@ -1,0 +1,14 @@
+/*
+ * Tokens of the Improve view: the colours of a diff's added and removed lines. Each is derived
+ * from a semantic token, so every theme already gives them a value, and a theme may set them
+ * again. Colour is never the only difference: every line keeps its sign (+ or -) as text.
+ */
+@layer theme {
+  :root {
+    --improve-diff-add-bg: var(--ofs-accent-tint);
+    --improve-diff-add-ink: var(--ofs-accent-ink);
+    --improve-diff-remove-bg: var(--ofs-surface-alt);
+    --improve-diff-remove-ink: var(--ofs-muted);
+    --improve-diff-meta-ink: var(--ofs-faint);
+  }
+}
