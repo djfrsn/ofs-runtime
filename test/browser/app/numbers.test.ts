@@ -140,7 +140,11 @@ async function controlsByKeyboard(): Promise<void> {
         expect(await focusOutline(w.page)).not.toBe("none");
       }
     }
-    expect([...reached].toSorted()).toEqual(["n-factory", "n-range", "n-split"]);
+    expect([...reached].toSorted()).toEqual([
+      "n-factory",
+      "n-range",
+      "n-split",
+    ]);
     // Each control changes what is counted, and the address follows it.
     await w.page
       .getByRole("combobox", { name: "Split" })
