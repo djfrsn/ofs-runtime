@@ -13,11 +13,17 @@ exact command to run in your own terminal.
 ofs ui                 # http://127.0.0.1:7419/, opened in your browser
 ofs ui --no-open       # print the address only (or set OFS_NO_OPEN=1)
 ofs ui --port 0        # any free port
+ofs ui --theme my.css  # your own theme (see Themes below)
+ofs ui --legacy-page   # the old page, for now
 ```
 
-It serves the page from the installed package (`dist/ui/web`, built by `npm run build`; a git
-clone builds it on `npm install`). It needs no network and loads nothing from another site. If
-port 7419 is taken, it stops and says to choose another with `--port`. Ctrl-C stops it.
+It serves the page from the installed package: the new page (React, built from [`ui/`](../ui)
+into `dist/ui/app`) at `/`. `npm run build` builds it, installing `ui/`'s own dependencies first
+when they are missing, so a git clone or `npm install github:…` builds it on `npm install`. The
+old page (`dist/ui/web`) is still served with `--legacy-page`; that option is removed together
+with the old page, when the browser tests move to the new one. It needs no network and loads
+nothing from another site. If port 7419 is taken, it stops and says to choose another with
+`--port`. Ctrl-C stops it.
 
 The page stays live: a new event in any factory shows within about a second, with no reload. The
 header badge says what it is about in its own text — **event feed: live** — so it is never read as
@@ -28,6 +34,57 @@ If the stream stops (the server stopped, the laptop slept), it says
 The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
 room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
 and follows the event stream, so a window in the background still says that something is waiting.
+
+## Themes
+
+The page has three built-in themes: **Default** (quiet greys, one amber accent), **Terminal**
+(square corners, heavy borders, one monospace face) and **Soft** (large radii, tinted surfaces,
+cards on shadows). The switcher in the header chooses one and this browser remembers it. The
+address can choose too: `http://127.0.0.1:7419/?theme=terminal` (before any `#`).
+
+Your own theme is one CSS file, given at start:
+
+```sh
+ofs ui --theme ~/square-teal.css
+```
+
+```css
+/* theme: Square teal */
+:root[data-theme="custom"] {
+  --ofs-radius-sm: 0;
+  --ofs-radius-md: 0;
+  --ofs-radius-lg: 0;
+  --ofs-radius-round: 0;
+  --ofs-accent: light-dark(#0f766e, #2dd4bf);
+  --ofs-accent-tint: light-dark(#f0fdfa, #042f2e);
+  --ofs-accent-line: light-dark(#99f6e4, #115e59);
+}
+```
+
+The server serves the file at `/theme.css`, and the page links it after its own stylesheet and
+outside every cascade layer, so what it sets wins. It is read again on every request: edit it and
+reload the page, no restart. The switcher lists it as **Custom**, or under the name a comment on
+the file's first line gives (`/* theme: Square teal */`, at most 40 characters), and starts with it:
+the order of choice is the address, then the file given with `--theme`, then the choice this
+browser remembers, then Default. Choosing it sets `data-theme="custom"` on the root element, so
+write its rules for `:root[data-theme="custom"]` as above; a rule written for plain `:root` would
+apply under every theme. Without `--theme`, `/theme.css` is an empty stylesheet.
+
+What a theme can set is a set of CSS variables in three layers. **Primitives** are raw values
+(the grey and amber scales, the font stacks) that only the token files read. **Semantic** tokens
+say what a value is for: the page, a surface, a line, text, the accent and its tints, the fonts and
+text sizes, `--ofs-density` for spacing, the corner radii and border widths. **Component** tokens
+(`--ofs-card-radius`, `--ofs-button-*`, `--ofs-badge-radius`, …) let one component differ from the
+rest, and each defaults to a semantic token. Every part of every component also carries a stable
+`data-slot` attribute a theme may target. The full list of tokens and slots is in
+[`ui/README.md`](../ui/README.md).
+
+The file is the person's own, on their own machine, but it is served under the page's own policy
+(see Security model): the browser blocks `@import` and `url()` that point at another origin, so a
+theme cannot load a web font, an image or another stylesheet from the network, and fonts are
+system stacks. Nothing in the file is parsed or checked by the server. `ofs ui` stops at start
+(exit 2) when the file cannot be read, is not a regular file, or is larger than 256 KiB; if it
+becomes so later, `/theme.css` answers 500 with the reason and the page keeps its own look.
 
 ## Views
 
@@ -523,6 +580,14 @@ The control room is a read-only window for the person at this computer. What it 
   it with an empty `sandbox` attribute, so it gets an opaque origin, runs no script, submits no
   form and reaches nothing of the page. The route answers only for a task with an approved proof
   plan; anything else is a 404.
+- **Serves only the page's own files** by name: `index.html` at `/`, and files whose path is
+  lower-case letters, digits and dashes with one `.js`, `.css` or `.svg` extension (the page's
+  build names its files to fit, and fails if it did not). Anything else is a 404, and a path that
+  leaves the page's folder is refused.
+- **Reads one more file, named on the command line only**: the theme of `--theme`, served at the
+  fixed path `/theme.css` as `text/css` with `nosniff` and `no-store`, under the same policy as the
+  page. No request can name a file: a query or a path under `/theme.css` reads nothing else. A
+  file over 256 KiB or that is not a regular file is refused, and the reason given names no path.
 - **Writes nothing to disk** and has no export.
 
 What it does **not** protect against:
@@ -583,6 +648,10 @@ clock unless a test passes the fixture's.
 ```sh
 npm run test:browser
 ```
+
+They still drive the **old** page: their server is started with the old page's folder
+(`dist/ui/web`), as `--legacy-page` does. They move to the new page in the step that deletes the
+old one.
 
 Builds, then drives the page in a real browser with Playwright (a pinned dev dependency), from
 vitest (`vitest.browser.config.ts`). Not part of `npm test`. The browser is chosen by
@@ -649,7 +718,10 @@ frame has rendered, so the sheet is in the picture and not an empty slot.
 
 ## Adding a view
 
-The page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web.json` into
+This section is about the old page (`--legacy-page`). A view of the new page is built in
+[`ui/src/views/`](../ui/README.md); its data route is added to the server as in step 1 below.
+
+The old page is plain TypeScript with no framework, compiled by `tsc -p tsconfig.web.json` into
 `dist/ui/web/` as native ES modules. Static files (`src/ui/web/static/`) are copied by
 `scripts/copy-ui-assets.mjs`.
 

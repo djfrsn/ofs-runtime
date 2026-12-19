@@ -333,7 +333,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--legacy-page]`
 
 The control room: a local, read-only web page over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -344,10 +344,22 @@ counts and cost, the task list and board, and each task's timeline; new events a
 is open. It answers, cancels and retries nothing: a gate shows the exact `ofs answer` command to
 run in a terminal. Ctrl-C stops it.
 
+`--theme <file.css>` gives the page your own theme: one CSS file that sets the page's CSS
+variables for `:root[data-theme="custom"]` ([`ui.md`](ui.md#themes)). It is served at
+`/theme.css`, read again on every request (edit it and reload), and offered in the page's theme
+switcher as the theme to start with. A file that cannot be read, is not a regular file or is
+larger than 256 KiB is an error that names `--theme` (exit 2).
+
+`--legacy-page` serves the old page instead of the new one. It is temporary: it is removed with
+the old page, when the browser tests move to the new one.
+
 ```console
 $ ofs ui --no-open
 ofs control room: http://127.0.0.1:7419/
   read-only; Ctrl-C stops it
+
+$ ofs ui --theme missing.css
+error: --theme missing.css: cannot be read
 ```
 
 ### `ofs improve --report [--factory F] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`
