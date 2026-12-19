@@ -6,28 +6,10 @@
     "test/cli/validate.test.ts": {
       "type assertion": 2
     },
-    "test/exec/crash.test.ts": {
-      "type assertion": 1
-    },
-    "test/exec/helpers.ts": {
-      "type assertion": 2
-    },
-    "test/exec/paths.test.ts": {
-      "type assertion": 3
-    },
-    "test/exec/store.test.ts": {
-      "type assertion": 3
-    },
-    "test/exec/turn-started.test.ts": {
-      "type assertion": 3
-    },
     "test/harness/driver.test.ts": {
       "type assertion": 3
     },
     "test/harness/fixtures/mock-agent.ts": {
-      "type assertion": 5
-    },
-    "test/hermetic-env.test.ts": {
       "type assertion": 5
     },
     "test/improve/imports.test.ts": {
@@ -183,28 +165,13 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
-    "test/exec/crash.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "test/exec/helpers.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
     "test/exec/paths.test.ts": {
-      "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3
+      "anti-slop(no-runtime-typeof)": 1
     },
     "test/exec/store.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
     "test/exec/turn-started.test.ts": {
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "eslint(max-lines-per-function)": 1
     },
     "test/harness/adapters-env.test.ts": {
@@ -222,16 +189,7 @@
     "test/harness/helpers.ts": {
       "anti-slop(no-known-value-widening)": 1
     },
-    "test/helpers/fixture.ts": {
-      "anti-slop(no-known-value-widening)": 1
-    },
-    "test/helpers/registry.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-unknown-returns)": 1,
-      "anti-slop(no-unsafe-dictionary-type)": 1
-    },
     "test/hermetic-env.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "eslint(max-lines-per-function)": 1
     },
     "test/improve/helpers.ts": {

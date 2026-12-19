@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { stringify } from "yaml";
+import type { JsonObject } from "../../src/model/types.js";
 
 export class RegistryWriter {
   readonly root: string;
@@ -38,11 +39,7 @@ export class RegistryWriter {
   }
 
   /** `workers/<roster>/<dir>/agent.md`. */
-  worker(
-    path: string,
-    frontmatter: Record<string, unknown>,
-    body: string,
-  ): this {
+  worker(path: string, frontmatter: JsonObject, body: string): this {
     return this.write(
       `workers/${path}/agent.md`,
       `---\n${stringify(frontmatter)}---\n${body}`,
@@ -95,7 +92,7 @@ Report with flourish.
 `;
 
 /** `warp/loop` 2.0.0 (current line): plan -> build -> check, with gates. */
-export function loopV2(): unknown {
+export function loopV2() {
   return {
     worker: "warp/crew/boss@^1",
     start: { to: "plan" },

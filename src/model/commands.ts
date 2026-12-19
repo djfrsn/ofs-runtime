@@ -83,7 +83,7 @@ export function firstCommandWords(line: string): string[] {
     has = false;
   };
   for (let i = 0; i < line.length; i += 1) {
-    const c = line[i] as string;
+    const c = line.charAt(i);
     if (c === "'") {
       const close = line.indexOf("'", i + 1);
       const end = close === -1 ? line.length : close;
@@ -118,6 +118,18 @@ export function firstCommandWords(line: string): string[] {
   return words;
 }
 
+/** `env -u NAME` and `sudo -u user`: options of a wrapper that take a value. */
+const OPTIONS_WITH_VALUE = new Set(["-u", "-g", "-C"]);
+
+/** The index of the first word at or after `start` that is not a wrapper's option or its value. */
+function afterOptions(words: readonly string[], start: number): number {
+  let i = start;
+  for (let opt = words[i]; opt?.startsWith("-"); opt = words[i]) {
+    i += OPTIONS_WITH_VALUE.has(opt) ? 2 : 1;
+  }
+  return i;
+}
+
 /** A shell variable assignment such as `VAR=1`. */
 function isAssignment(word: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
@@ -138,16 +150,14 @@ export function commandClass(command: string): string {
   let i = 0;
   let wrapper: string | undefined;
   for (;;) {
-    while (i < words.length && isAssignment(words[i] as string)) i += 1;
+    for (const word of words.slice(i)) {
+      if (!isAssignment(word)) break;
+      i += 1;
+    }
     const w = words[i];
     if (w === undefined || !WRAPPERS.has(w)) break;
     wrapper = w;
-    i += 1;
-    while (i < words.length && (words[i] as string).startsWith("-")) {
-      // `env -u NAME` and `sudo -u user` take a value.
-      const opt = words[i] as string;
-      i += opt === "-u" || opt === "-g" || opt === "-C" ? 2 : 1;
-    }
+    i = afterOptions(words, i + 1);
   }
   const first = words[i];
   // A wrapper alone runs itself: `env` prints the environment.
@@ -177,8 +187,8 @@ export function toolName(
 /** Absolute paths in a tool call's title. */
 function pathsIn(title: string): string[] {
   const out: string[] = [];
-  for (const m of title.matchAll(PATH_TOKEN)) {
-    const p = (m[2] as string).replace(/[.:]+$/, "");
+  for (const [, , token = ""] of title.matchAll(PATH_TOKEN)) {
+    const p = token.replace(/[.:]+$/, "");
     if (p.length > 1 && !p.startsWith("//"))
       out.push(p.startsWith("~") ? `/~${p.slice(1)}` : p);
   }

@@ -69,8 +69,8 @@ function accessKind(
 /** The marker names `source` spells out, as a string or as one of the runtime's constants. */
 function markersNamedIn(source: string): string[] {
   const names = new Set<string>();
-  for (const match of source.matchAll(STRING_LITERAL))
-    if (isAgentMarker(match[2] as string)) names.add(match[2] as string);
+  for (const [, , name = ""] of source.matchAll(STRING_LITERAL))
+    if (isAgentMarker(name)) names.add(name);
   for (const constant of MARKER_CONSTANTS)
     if (new RegExp(`\\b${constant}\\b`).test(source)) names.add(constant);
   return [...names].toSorted();
@@ -90,13 +90,13 @@ function ambientMarkerReads(source: string): string[] {
   const spelled: Array<{ name: string; start: number; end: number }> = [];
   for (const match of source.matchAll(DOT_ACCESS))
     spelled.push({
-      name: match[1] as string,
+      name: match[1] ?? "",
       start: match.index,
       end: match.index + match[0].length,
     });
   for (const match of source.matchAll(LITERAL_INDEX))
     spelled.push({
-      name: match[2] as string,
+      name: match[2] ?? "",
       start: match.index,
       end: match.index + match[0].length,
     });
@@ -107,8 +107,8 @@ function ambientMarkerReads(source: string): string[] {
     )
       found.push(access.name);
   }
-  for (const match of source.matchAll(DESTRUCTURING)) {
-    for (const part of (match[1] as string).split(",")) {
+  for (const [, names = ""] of source.matchAll(DESTRUCTURING)) {
+    for (const part of names.split(",")) {
       const name = (part.split(":")[0] ?? "").trim();
       if (!name.startsWith("...") && isAgentMarker(name)) found.push(name);
     }

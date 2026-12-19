@@ -1,4 +1,5 @@
-import type { Json } from "../model/types.js";
+import { z } from "zod";
+import type { Json, JsonObject } from "../model/types.js";
 import type { OfsEvent, TextRef } from "./events.js";
 import type { Store } from "./store.js";
 
@@ -243,6 +244,24 @@ function lastLine(text: string): string {
   return lines[lines.length - 1] ?? "";
 }
 
+/** An event read back from its JSON text: the fields `normalizeEvents` rewrites. */
+interface EventJson {
+  type: string;
+  payload: JsonObject;
+  factoryId?: string;
+}
+
+const StoredEventFields = z.looseObject({
+  type: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+  factoryId: z.string().optional(),
+});
+
+/** Whether parsed JSON is an event (its payload values are JSON, as `JSON.parse` gave them). */
+function isEventJson(value: unknown): value is EventJson {
+  return StoredEventFields.safeParse(value).success;
+}
+
 /**
  * Replaces everything that differs between runs (ids, times, sequence numbers, durations, task
  * and gate ids anywhere in the event) with stable placeholders. For tests that compare logs.
@@ -268,11 +287,8 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
     const { id: _id, time: _time, seq: _seq, ...rest } = e;
     let json = JSON.stringify({ n: i + 1, ...rest });
     for (const [from, to] of replacements) json = json.split(from).join(to);
-    const out = JSON.parse(json) as {
-      type: string;
-      payload: Record<string, unknown>;
-      factoryId?: string;
-    };
+    const out: unknown = JSON.parse(json);
+    if (!isEventJson(out)) return out;
     delete out.factoryId;
     if (out.type === "check.ran") out.payload["durationMs"] = 0;
     if (out.type === "runner.started" || out.type === "runner.stopped")

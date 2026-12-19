@@ -18,13 +18,13 @@ import { parseDocument } from "yaml";
 
 export type Base = "full" | "minimal" | "sample";
 
-const BASES: Record<Base, string> = {
+const BASES = {
   full: fileURLToPath(new URL("../fixtures/full", import.meta.url)),
   minimal: fileURLToPath(new URL("../fixtures/minimal", import.meta.url)),
   sample: fileURLToPath(
     new URL("../../examples/sample-factory", import.meta.url),
   ),
-};
+} satisfies Record<Base, string>;
 
 export type YamlPath = (string | number)[];
 

@@ -8,15 +8,21 @@ import type {
   EffectiveWorker,
   Gate,
   JsonObject,
+  LeafStage,
   Scope,
   Stage,
 } from "../../src/model/types.js";
 import { isSimulatedCrash } from "../../src/exec/errors.js";
 import type { Executor, RunOutcome } from "../../src/exec/executor.js";
-import { answerGate } from "../../src/exec/gates.js";
+import { answerGate, type GateAnswerInput } from "../../src/exec/gates.js";
+
+/** The temp `OFS_HOME` of the running test. */
+interface TempHome {
+  readonly home: string;
+}
 
 /** Points `OFS_HOME` at a fresh temp directory for each test and removes it afterwards. */
-export function useTempHome(): { readonly home: string } {
+export function useTempHome(): TempHome {
   const state = { home: "" };
   let previous: string | undefined;
   beforeEach(() => {
@@ -72,9 +78,9 @@ export interface FactorySpec {
 }
 
 function edges(spec: EdgeSpec): Edge[] {
-  return typeof spec === "string"
-    ? [{ to: spec, ext: {} }]
-    : spec.map((e) => ({ to: e.to, when: e.when, ext: {} }));
+  return Array.isArray(spec)
+    ? spec.map((e) => ({ to: e.to, when: e.when, ext: {} }))
+    : [{ to: spec, ext: {} }];
 }
 
 function gates(spec: Record<string, GateSpec> | undefined): Gate[] {
@@ -98,30 +104,27 @@ function scope(
 ): Scope {
   const stages: Record<string, Stage> = {};
   for (const [stageName, s] of Object.entries(specs)) {
-    const base = {
+    const base: Omit<LeafStage, "kind" | "prompt"> = {
       name: stageName,
       worker: s.worker,
       gates: gates(s.gates),
       to: edges(s.to),
       ext: s.x ? { "x-ofs": s.x } : {},
     };
-    const extra: Partial<Stage> = {};
-    if (s.description !== undefined) extra.description = s.description;
-    if (s.inputs !== undefined) extra.inputs = s.inputs;
-    if (s.outputs !== undefined) extra.outputs = s.outputs;
+    if (s.description !== undefined) base.description = s.description;
+    if (s.inputs !== undefined) base.inputs = s.inputs;
+    if (s.outputs !== undefined) base.outputs = s.outputs;
     stages[stageName] = s.scope
-      ? ({
+      ? {
           ...base,
-          ...extra,
           kind: "scope",
           scope: scope(stageName, s.worker, s.scope.start, s.scope.stages),
-        } as Stage)
-      : ({
+        }
+      : {
           ...base,
-          ...extra,
           kind: "leaf",
           prompt: s.prompt ?? `Do the ${stageName} work.`,
-        } as Stage);
+        };
   }
   return { name, worker, start: edges(start), stages };
 }
@@ -220,7 +223,7 @@ export async function drive(
       throw new Error(
         `expected gate ${next.gate} to be open, found ${gate.gate}`,
       );
-    const input: { choice?: string; text?: string; channel: string } = {
+    const input: GateAnswerInput = {
       channel: "cli",
     };
     if (next.choice !== undefined) input.choice = next.choice;

@@ -1,5 +1,5 @@
-import { newEvent, type EventContext } from "./events.js";
-import type { GateRecord, Store } from "./store.js";
+import { newEvent, type EventContext, type PayloadMap } from "./events.js";
+import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
 
 type GateAnswerErrorCode =
   | "unknown-gate"
@@ -57,15 +57,7 @@ function logRejection(
 ): void {
   const gate = store.getGate(gateId);
   if (!gate) return;
-  const payload: {
-    gateId: string;
-    gate: string;
-    choice?: string;
-    text?: string;
-    by: string;
-    channel: string;
-    reason: string;
-  } = {
+  const payload: PayloadMap["gate.answer_rejected"] = {
     gateId,
     gate: gate.gate,
     by,
@@ -81,6 +73,62 @@ function logRejection(
   );
 }
 
+/** An answer that may be written: the open gate, and the choice and text as they will be kept. */
+interface ValidAnswer {
+  gate: GateRecord;
+  choice: string | undefined;
+  text: string | undefined;
+}
+
+/** The gate, if it is open and its task still runs; otherwise the GateAnswerError that refuses any answer. */
+function openGate(store: Store, gateId: string): GateRecord {
+  const gate = store.getGate(gateId);
+  if (!gate)
+    throw new GateAnswerError(
+      "unknown-gate",
+      `no gate ${gateId} in this factory`,
+    );
+  if (gate.status !== "open")
+    throw new GateAnswerError(
+      "already-answered",
+      `gate ${gateId} was already answered`,
+    );
+  const task = store.getTask(gate.taskId);
+  if (!task || TERMINAL_STATUSES.includes(task.status)) {
+    throw new GateAnswerError(
+      "task-closed",
+      `the task of gate ${gateId} is no longer running`,
+    );
+  }
+  return gate;
+}
+
+/** Checks an answer against the gate and its task; throws the GateAnswerError that refuses it. */
+function validAnswer(
+  store: Store,
+  gateId: string,
+  input: GateAnswerInput,
+): ValidAnswer {
+  const gate = openGate(store, gateId);
+  const choice = input.choice?.trim() || undefined;
+  // The human's exact words: only an all-blank text counts as no text.
+  const text =
+    input.text !== undefined && input.text.trim() !== ""
+      ? input.text
+      : undefined;
+  if (gate.answers) {
+    if (choice === undefined || !gate.answers.includes(choice)) {
+      throw new GateAnswerError(
+        "invalid-choice",
+        `gate ${gateId} accepts only: ${gate.answers.join(", ")}${choice === undefined ? "" : ` (got ${JSON.stringify(choice)})`}`,
+      );
+    }
+  } else if (choice === undefined && text === undefined) {
+    throw new GateAnswerError("empty-answer", `gate ${gateId} needs an answer`);
+  }
+  return { gate, choice, text };
+}
+
 function writeAnswer(
   store: Store,
   gateId: string,
@@ -88,57 +136,8 @@ function writeAnswer(
   answeredBy: string,
 ): GateRecord {
   return store.transaction(() => {
-    const gate = store.getGate(gateId);
-    if (!gate)
-      throw new GateAnswerError(
-        "unknown-gate",
-        `no gate ${gateId} in this factory`,
-      );
-    if (gate.status !== "open")
-      throw new GateAnswerError(
-        "already-answered",
-        `gate ${gateId} was already answered`,
-      );
-    const task = store.getTask(gate.taskId);
-    if (
-      !task ||
-      task.status === "cancelled" ||
-      task.status === "failed" ||
-      task.status === "completed"
-    ) {
-      throw new GateAnswerError(
-        "task-closed",
-        `the task of gate ${gateId} is no longer running`,
-      );
-    }
-    const choice = input.choice?.trim() || undefined;
-    // The human's exact words: only an all-blank text counts as no text.
-    const text =
-      input.text !== undefined && input.text.trim() !== ""
-        ? input.text
-        : undefined;
-    if (gate.answers) {
-      if (choice === undefined || !gate.answers.includes(choice)) {
-        throw new GateAnswerError(
-          "invalid-choice",
-          `gate ${gateId} accepts only: ${gate.answers.join(", ")}${choice === undefined ? "" : ` (got ${JSON.stringify(choice)})`}`,
-        );
-      }
-    } else if (choice === undefined && text === undefined) {
-      throw new GateAnswerError(
-        "empty-answer",
-        `gate ${gateId} needs an answer`,
-      );
-    }
-    const payload: {
-      gateId: string;
-      gate: string;
-      choice?: string;
-      text?: string;
-      by: string;
-      channel: string;
-      interactive?: boolean;
-    } = {
+    const { gate, choice, text } = validAnswer(store, gateId, input);
+    const payload: PayloadMap["gate.answered"] = {
       gateId,
       gate: gate.gate,
       by: answeredBy,
@@ -153,7 +152,13 @@ function writeAnswer(
       [newEvent("gate.answered", payload)],
       openedContext(store, gate),
     );
-    return store.getGate(gateId) as GateRecord;
+    const answered = store.getGate(gateId);
+    if (!answered)
+      throw new GateAnswerError(
+        "unknown-gate",
+        `no gate ${gateId} in this factory`,
+      );
+    return answered;
   });
 }
 

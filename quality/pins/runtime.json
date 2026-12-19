@@ -24,12 +24,6 @@
     "src/exec/executor.ts": {
       "type assertion": 1
     },
-    "src/exec/gates.ts": {
-      "type assertion": 1
-    },
-    "src/exec/log.ts": {
-      "type assertion": 1
-    },
     "src/exec/store.ts": {
       "type assertion": 6
     },
@@ -110,9 +104,6 @@
     },
     "src/measure/trial.ts": {
       "type assertion": 6
-    },
-    "src/model/commands.ts": {
-      "type assertion": 5
     },
     "src/numbers/cost.ts": {
       "type assertion": 2
@@ -295,18 +286,7 @@
       "anti-slop(no-runtime-typeof)": 1,
       "eslint(complexity)": 2
     },
-    "src/exec/gates.ts": {
-      "anti-slop(no-known-value-widening)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/exec/interventions.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(no-known-value-widening)": 1
-    },
     "src/exec/log.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "eslint(complexity)": 1
     },
     "src/exec/rebuild.ts": {
@@ -562,8 +542,7 @@
       "eslint(no-shadow)": 1
     },
     "src/model/commands.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "eslint(complexity)": 2
+      "eslint(complexity)": 1
     },
     "src/numbers/cost.ts": {
       "anti-slop(no-runtime-typeof)": 5,

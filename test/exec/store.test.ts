@@ -62,10 +62,9 @@ describe("state store", () => {
     expect(again.schemaVersion()).toBe(SCHEMA_VERSION);
     again.close();
     const db = new DatabaseSync(again.paths.stateDb);
-    expect(
-      (db.prepare("PRAGMA journal_mode").get() as { journal_mode: string })
-        .journal_mode,
-    ).toBe("wal");
+    expect(db.prepare("PRAGMA journal_mode").get()?.["journal_mode"]).toBe(
+      "wal",
+    );
     db.close();
   });
 
@@ -105,7 +104,7 @@ describe("event log", () => {
     );
     expect(() => db.prepare("DELETE FROM events").run()).toThrow(/append-only/);
     expect(
-      (db.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number }).n,
+      db.prepare("SELECT COUNT(*) AS n FROM events").get()?.["n"],
     ).toBeGreaterThan(0);
     db.close();
   });
@@ -248,9 +247,10 @@ describe("event log", () => {
     expect((await executor.run(task.id)).status).toBe("completed");
     const output = "NOISE\n".repeat(2000);
     const db = new DatabaseSync(store.paths.stateDb);
-    const bodies = (
-      db.prepare("SELECT body FROM events").all() as Array<{ body: string }>
-    ).map((r) => r.body);
+    const bodies = db
+      .prepare("SELECT body FROM events")
+      .all()
+      .map((r) => String(r["body"]));
     db.close();
     const needle = JSON.stringify("NOISE\n".repeat(100)).slice(1, -1); // as it would appear in a JSON body
     expect(bodies.some((b) => b.includes(needle))).toBe(false);

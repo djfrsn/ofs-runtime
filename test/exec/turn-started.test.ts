@@ -4,12 +4,14 @@
  * same with it, without it, and on a log written before it existed.
  */
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent } from "../../src/exec/fake-agent.js";
 import { renderLogText, renderTrace } from "../../src/exec/log.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
+import type { Json } from "../../src/model/types.js";
 import { taskFacts } from "../../src/numbers/index.js";
 import { drive, useTempHome } from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
@@ -26,13 +28,15 @@ const withoutStarted = (events: OfsEvent[]) =>
   events.filter((e) => e.type !== "turn.started");
 
 /** A rebuilt state with the ids that differ between two runs replaced. */
-function idsAside(state: unknown, taskId: string): unknown {
-  return JSON.parse(
-    JSON.stringify(state)
-      .split(taskId)
-      .join("T")
-      .replace(/g-[a-z0-9]{4,16}/g, "G"),
-  ) as unknown;
+function idsAside(state: unknown, taskId: string): Json {
+  return z.json().parse(
+    JSON.parse(
+      JSON.stringify(state)
+        .split(taskId)
+        .join("T")
+        .replace(/g-[a-z0-9]{4,16}/g, "G"),
+    ),
+  );
 }
 
 describe("turn.started", () => {
@@ -59,10 +63,10 @@ describe("turn.started", () => {
     const { outcome } = await drive(executor, task.id, ANSWERS);
     expect(outcome.status).toBe("completed");
 
-    const mid = seen[0] as OfsEvent[];
-    const last = mid[mid.length - 1] as OfsEvent;
-    expect(last.type).toBe("turn.started");
-    if (last.type !== "turn.started")
+    const mid = seen[0] ?? [];
+    const last = mid.at(-1);
+    expect(last?.type).toBe("turn.started");
+    if (last?.type !== "turn.started")
       throw new Error("the last event mid-turn is turn.started");
     expect(last.payload).toEqual({
       kind: "stage",
