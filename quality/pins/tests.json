@@ -58,7 +58,7 @@
       "type assertion": 2
     },
     "test/mcp/server.test.ts": {
-      "type assertion": 27
+      "type assertion": 25
     },
     "test/measure/benchmarks.test.ts": {
       "type assertion": 10
@@ -291,8 +291,7 @@
       "unicorn(no-array-sort)": 4
     },
     "test/mcp/binary.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/mcp/helpers.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
@@ -300,16 +299,13 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/mcp/imports.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/mcp/server.test.ts": {
-      "anti-slop(no-unsafe-dictionary-type)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 27,
+      "anti-slop(no-unsafe-dictionary-type)": 2,
+      "anti-slop(require-safety-comment-for-type-assertion)": 25,
       "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 4,
-      "eslint(no-unsafe-optional-chaining)": 1,
-      "unicorn(no-array-sort)": 6
+      "eslint(max-lines-per-function)": 4
     },
     "test/measure/benchmarks.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 10,

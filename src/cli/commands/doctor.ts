@@ -123,7 +123,7 @@ export const doctorCommand: CliCommand = {
           }
 
           const { adapters } = resolveAdapters(config.adapters);
-          for (const [type, adapter] of Object.entries(adapters).sort(
+          for (const [type, adapter] of Object.entries(adapters).toSorted(
             ([a], [b]) => a.localeCompare(b),
           )) {
             const { found, what } = locateAdapter(adapter, runtime.env);

@@ -251,7 +251,7 @@ export function listTasksTool(
     ...(args.status !== undefined ? { status: args.status } : {}),
   });
   // Newest first, at most 50.
-  const newest = tasks.reverse();
+  const newest = tasks.toReversed();
   return {
     tasks: newest
       .slice(0, 50)

@@ -69,7 +69,7 @@ describe("ofs mcp (built binary, stdio)", () => {
         "Never run ofs answer, ofs cancel or ofs retry yourself",
       );
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name).sort()).toEqual([
+      expect(tools.map((t) => t.name).toSorted()).toEqual([
         "get_task",
         "get_task_log",
         "list_factories",

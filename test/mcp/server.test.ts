@@ -101,7 +101,7 @@ describe("ofs MCP server: tool list", () => {
           inputSchema: t.inputSchema,
         })),
       );
-      expect(tools.map((t) => t.name).sort()).toEqual(EXPECTED_TOOLS);
+      expect(tools.map((t) => t.name).toSorted()).toEqual(EXPECTED_TOOLS);
       for (const tool of tools) {
         expect(tool.name).not.toMatch(
           /answer|approve|reject|cancel|retry|resume|register|checkout|config|delete|remove|write|set/i,
@@ -120,22 +120,17 @@ describe("ofs MCP server: tool list", () => {
           expect(around, tool.name).toMatch(/human/i);
         }
         // No input carries an answer, a choice or a config value.
-        const props = Object.keys(
-          (tool.inputSchema as { properties?: Record<string, unknown> })
-            .properties ?? {},
-        );
+        const props = Object.keys(tool.inputSchema.properties ?? {});
         for (const p of props)
           expect(p).not.toMatch(/answer|choice|gate|approve|config|autoStart/i);
         if (tool.name !== "start_task")
           expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
       }
+      const startTool = tools.find((t) => t.name === "start_task");
+      if (!startTool) throw new Error("no start_task tool");
       const startProps = Object.keys(
-        (
-          tools.find((t) => t.name === "start_task")?.inputSchema as {
-            properties: Record<string, unknown>;
-          }
-        ).properties,
-      ).sort();
+        startTool.inputSchema.properties ?? {},
+      ).toSorted();
       expect(startProps).toEqual(["cwd", "factory", "request", "stage"]);
       expect(tools.find((t) => t.name === "list_gates")?.description).toContain(
         "must not run that command yourself",
@@ -301,10 +296,10 @@ describe("ofs MCP server: choosing the factory", () => {
         tasks: Array<{ taskId: string; factory: string; status: string }>;
       };
       // Newest first (tasks created in the same millisecond may tie, so compare as sets here).
-      expect(all.tasks.map((t) => t.taskId).sort()).toEqual(
+      expect(all.tasks.map((t) => t.taskId).toSorted()).toEqual(
         [byFactory, viaFolder, viaCheckout, viaRemote]
           .map((s) => s.task.taskId)
-          .sort(),
+          .toSorted(),
       );
       expect(all.tasks[all.tasks.length - 1]?.taskId).not.toBe(
         byFactory.task.taskId,
@@ -361,7 +356,7 @@ describe("ofs MCP server: choosing the factory", () => {
       const listed = (await mcp.call("list_factories")).json as {
         factories: Array<{ name: string }>;
       };
-      expect(listed.factories.map((x) => x.name).sort()).toEqual([
+      expect(listed.factories.map((x) => x.name).toSorted()).toEqual([
         "docs-factory",
         "web-factory",
       ]);
@@ -619,7 +614,10 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
           answeredBy: "human",
         },
       ]);
-      expect(Object.keys(done.outputs).sort()).toEqual(["implement", "report"]);
+      expect(Object.keys(done.outputs).toSorted()).toEqual([
+        "implement",
+        "report",
+      ]);
       expect(
         ((await mcp.call("list_gates")).json as { openGates: unknown[] })
           .openGates,

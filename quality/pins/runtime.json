@@ -242,8 +242,7 @@
     },
     "src/cli/commands/doctor.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(complexity)": 1
     },
     "src/cli/commands/improve.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 12,
@@ -252,9 +251,6 @@
     },
     "src/cli/commands/mcp.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2
-    },
-    "src/cli/commands/models.ts": {
-      "unicorn(no-array-sort)": 1
     },
     "src/cli/commands/register.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1
@@ -518,8 +514,7 @@
       "anti-slop(no-conditional-empty-object-spread)": 11,
       "anti-slop(no-known-value-widening)": 3,
       "anti-slop(no-unknown-returns)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(no-array-reverse)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/measure/agreement.ts": {
       "anti-slop(no-known-value-widening)": 1,
