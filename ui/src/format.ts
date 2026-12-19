@@ -1,9 +1,8 @@
 /**
  * Formatting numbers, money, times and statuses for display. Missing is never shown as zero.
- * The words are those of the current page (`src/ui/web/format.ts`), which this package cannot
- * import: it compiles on its own. Views use these and keep no copy of their own.
+ * Views use these and keep no copy of their own.
  */
-import type { CostView, TaskStatus } from "../../src/ui/web/api-types.ts";
+import type { CostView, TaskStatus } from "../../src/ui/server/api-types.ts";
 
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
@@ -109,7 +108,7 @@ export function tokens(n: number | null): string {
   return `${(n / 1_000_000).toFixed(1)}M`;
 }
 
-/** A size in bytes, as the current page says it: "512 B", "3.4 KB". */
+/** A size in bytes: "512 B", "3.4 KB". */
 export function byteSize(size: number): string {
   return size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`;
 }
@@ -132,8 +131,8 @@ export function stamp(iso: string | undefined): string {
 }
 
 /**
- * The time of day of `stamp`: "09:15:04". As on the current page it is the end of the stamp, so
- * no time gives "" and a text that is no time gives what follows its eleventh character.
+ * The time of day of `stamp`: "09:15:04". It is the end of the stamp, so no time gives "" and a
+ * text that is no time gives what follows its eleventh character.
  */
 export function timeOfDay(iso: string | undefined): string {
   return stamp(iso).slice(11);
@@ -148,7 +147,7 @@ export function shortSha(sha: string | null | undefined): string {
 
 /**
  * The first ten characters of a commit hash as given: an empty hash stays empty, as the inbox's
- * copy said it. `shortSha` says "—" for it, as the current page does.
+ * copy said it. `shortSha` says "—" for it.
  */
 export function shaPrefix(sha: string): string {
   return sha.slice(0, 10);

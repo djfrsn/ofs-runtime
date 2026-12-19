@@ -12,7 +12,7 @@ import type {
 } from "../../registry/config.js";
 import { checkoutFor, repoLabel } from "../../registry/remote.js";
 import { workerRole } from "../../review/roles.js";
-import type { MapReadinessView } from "../web/api-types.js";
+import type { MapReadinessView } from "./api-types.js";
 
 /**
  * Every repository the factory declares that a task could not get a worktree of: one with no

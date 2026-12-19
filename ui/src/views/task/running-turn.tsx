@@ -3,7 +3,7 @@
  * about, the attempt, and the worker, adapter and model. When no runtime process is alive it says
  * the turn was started and nothing runs it now, never that it is running (docs/ui.md).
  */
-import type { TurnInProgressView } from "../../../../src/ui/web/api-types.ts";
+import type { TurnInProgressView } from "../../../../src/ui/server/api-types.ts";
 import { cx } from "../../kit/cx.ts";
 import { age, stamp } from "../../format.ts";
 import { Icon } from "../../kit/icons.tsx";

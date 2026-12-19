@@ -13,7 +13,7 @@ import type {
   ImproveResponse,
   ImproveRollupMemberView,
   ImproveWhereView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 const rollupMember: z.ZodType<ImproveRollupMemberView> = z.object({
   id: z.string(),

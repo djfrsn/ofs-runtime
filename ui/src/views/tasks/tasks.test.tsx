@@ -10,7 +10,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import type {
   TaskRowView,
   TasksResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { parseRoute } from "../../shell/routes.ts";
 import { type FakeAnswer, fakeServices, json } from "../../testing/fakes.ts";

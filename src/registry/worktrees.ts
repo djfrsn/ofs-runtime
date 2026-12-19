@@ -7,15 +7,8 @@
  * One repository: the agent works in that worktree. Several: in the workspace folder, with the
  * worktrees side by side. No repository: a plain folder.
  */
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { z } from "zod";
 import { taskWorkspacePath } from "../exec/home.js";
 import type {
   CommitRequest,
@@ -26,38 +19,15 @@ import type {
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
 import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
+import {
+  checkManifest,
+  readManifest,
+  WorkspaceError,
+  writeManifest,
+  type Manifest,
+  type ManifestEntry,
+} from "./manifest.js";
 import { repoLabel } from "./remote.js";
-
-/** File in the task folder that records each worktree and its base commit, so a resumed task reuses both. */
-const WORKSPACE_MANIFEST = ".ofs-workspace.json";
-
-interface ManifestEntry {
-  repo: string;
-  dir: string;
-  branch: string;
-  baseCommit: string;
-  /** The user's checkout the worktree belongs to (absent in manifests of older versions). */
-  checkout?: string | undefined;
-}
-
-interface Manifest {
-  repos: ManifestEntry[];
-}
-
-/** The manifest as read back from disk; keys this version does not know are kept. */
-const manifestSchema = z.looseObject({
-  repos: z.array(
-    z.looseObject({
-      repo: z.string(),
-      dir: z.string(),
-      branch: z.string(),
-      baseCommit: z.string(),
-      checkout: z.string().optional(),
-    }),
-  ),
-});
-
-export class WorkspaceError extends Error {}
 
 /** Never run the user's hooks when adding a worktree or committing. */
 const NO_HOOKS = ["-c", "core.hooksPath=/dev/null"];
@@ -120,26 +90,6 @@ export function taskWorktrees(taskDir: string): TaskWorktree[] {
   });
 }
 
-function readManifest(dir: string): Manifest {
-  const file = join(dir, WORKSPACE_MANIFEST);
-  if (!existsSync(file)) return { repos: [] };
-  try {
-    const parsed = manifestSchema.safeParse(
-      JSON.parse(readFileSync(file, "utf8")),
-    );
-    return parsed.success ? parsed.data : { repos: [] };
-  } catch {
-    return { repos: [] };
-  }
-}
-
-function writeManifest(dir: string, manifest: Manifest): void {
-  const file = join(dir, WORKSPACE_MANIFEST);
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(manifest, null, 2) + "\n");
-  renameSync(tmp, file);
-}
-
 /** A folder name made of letters, digits, `.`, `_` and `-` only. */
 function clean(s: string): string {
   return s.replace(/[^A-Za-z0-9._-]+/g, "-");
@@ -197,6 +147,12 @@ export interface GitWorktreeOptions {
 
 export class GitWorktreeWorkspaces implements WorkspaceProvider {
   private readonly options: GitWorktreeOptions;
+  /**
+   * The worktrees `prepare` returned, by task folder. `commit` uses them rather than the
+   * manifest, so a rewritten or emptied manifest cannot move the runtime's commit to another
+   * folder or skip it (decision 236).
+   */
+  private readonly prepared = new Map<string, ManifestEntry[]>();
 
   constructor(options: GitWorktreeOptions) {
     this.options = options;
@@ -230,7 +186,10 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       const name = names[i];
       return name === undefined ? [] : [{ repo, checkout, name }];
     });
-    const manifest = readManifest(dir);
+    // A resumed task: the manifest must agree with the log, and the log's bases are used.
+    const logged = request.recorded ?? [];
+    const manifest =
+      logged.length > 0 ? checkManifest(dir, logged) : readManifest(dir);
     const branch = `ofs/${request.taskId}`;
     const prepared: ManifestEntry[] = [];
     for (const { repo, checkout, name } of named) {
@@ -250,15 +209,28 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       );
     }
 
+    this.prepared.set(dir, prepared);
+    const preparedRepos = prepared.map((e) => ({
+      repository: e.repo,
+      dir: e.dir,
+      branch: e.branch,
+      baseCommit: e.baseCommit,
+    }));
     const [only] = prepared;
     if (prepared.length === 1 && only !== undefined) {
       return {
         cwd: realPath(join(dir, only.dir)),
         git: true,
         baseCommit: only.baseCommit,
+        repos: preparedRepos,
       };
     }
-    return { cwd: realPath(dir), git: false, baseCommit: null };
+    return {
+      cwd: realPath(dir),
+      git: false,
+      baseCommit: null,
+      repos: preparedRepos,
+    };
   }
 
   /**
@@ -269,7 +241,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
   async commit(request: CommitRequest): Promise<WorkspaceCommit[]> {
     const dir = taskWorkspacePath(request.paths, request.taskId);
     const out: WorkspaceCommit[] = [];
-    for (const entry of readManifest(dir).repos) {
+    const entries = this.prepared.get(dir) ?? readManifest(dir).repos;
+    for (const entry of entries) {
       const path = join(dir, entry.dir);
       if (!existsSync(path)) continue;
       const status = await gitOk(path, [

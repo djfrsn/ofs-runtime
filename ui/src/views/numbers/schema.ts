@@ -12,7 +12,7 @@ import type {
   NumbersResponse,
   RangeKindView,
   SplitKindView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { factoryRefSchema } from "../../data/schemas.ts";
 
 const rangeKind: z.ZodType<RangeKindView> = z.enum([

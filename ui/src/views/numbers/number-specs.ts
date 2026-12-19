@@ -1,5 +1,5 @@
 /**
- * What each number of one group says: its label and value in the current page's words, the
+ * What each number of one group says: its label and value in words, the
  * definition the server sent, the sample it is over, and why it could not be computed when its
  * value is null. The page computes no number: every value and every count of tasks here is one
  * the server sent.
@@ -8,7 +8,7 @@ import type {
   InterventionView,
   MeasureView,
   NumbersGroupView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural, turnsWithNoCost } from "../../format.ts";
 import {
   costValue,
@@ -20,7 +20,7 @@ import {
 
 /** One number of a group, as its tile shows it. */
 export interface NumberSpec {
-  /** Names the number for tests and themes (`data-number`), as the current page does. */
+  /** Names the number for tests and themes (`data-number`). */
   readonly id: string;
   readonly label: string;
   readonly value: string;

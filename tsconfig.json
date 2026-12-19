@@ -23,5 +23,5 @@
     "allowImportingTsExtensions": true
   },
   "include": ["src", "test", "quality", "*.ts"],
-  "exclude": ["src/ui/web", "quality/fixtures"]
+  "exclude": ["quality/fixtures"]
 }

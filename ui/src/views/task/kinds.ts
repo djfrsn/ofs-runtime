@@ -4,7 +4,7 @@
  * shown as stored, never dropped.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import type { IconName } from "../../kit/icons.tsx";
 
 /** The event schema version this page reads. */
@@ -35,7 +35,7 @@ export interface KindChip {
   readonly hidden: boolean;
 }
 
-/** The chips, in the order the current page shows them. */
+/** The chips, in the order the timeline shows them. */
 export const KINDS: readonly KindChip[] = [
   { kind: "person", label: "People", icon: "person", hidden: false },
   { kind: "turn", label: "Agent turns", icon: "turn", hidden: false },
@@ -116,6 +116,7 @@ const KIND_OF = new Map<string, Kind>([
   ["scope.entered", "lifecycle"],
   ["scope.left", "lifecycle"],
   ["step.committed", "runtime"],
+  ["workspace.prepared", "runtime"],
   ["runner.started", "runtime"],
   ["runner.stopped", "runtime"],
   ["visit.counted", "runtime"],

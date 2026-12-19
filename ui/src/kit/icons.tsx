@@ -8,7 +8,7 @@
  * is either a drawing (`DrawingName`) or a state's shape (`StateSymbolName`).
  */
 import type { ReactNode } from "react";
-import type { TaskStatus } from "../../../src/ui/web/api-types.ts";
+import type { TaskStatus } from "../../../src/ui/server/api-types.ts";
 import { DRAWINGS, type DrawingName } from "./icon-drawings.tsx";
 import { STATE_SYMBOLS, type StateSymbolName } from "./icon-states.tsx";
 

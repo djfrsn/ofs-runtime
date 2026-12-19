@@ -1,8 +1,8 @@
 /**
- * Measure on the new page in a real browser: the fixture's scorers with their state, rates and
+ * Measure in a real browser: the fixture's scorers with their state, rates and
  * verdicts; the benchmark run as configurations by task, with the cell that did not run and the
  * judge's cost apart; the chart with its table; markup from a run file shown as text; and a run
- * reached and opened with the keyboard only. Ported from "measure" of `../ui.test.ts`.
+ * reached and opened with the keyboard only.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MARKUP_SCRIPT } from "../../../src/ui/fixture/make-fixture-home.js";

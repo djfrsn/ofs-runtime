@@ -4,7 +4,7 @@
  * of its own under the heading (decision 194), so a narrow column never breaks it off at random.
  * It follows this factory's events.
  */
-import type { FactoryLiveResponse } from "../../../../src/ui/web/api-types.ts";
+import type { FactoryLiveResponse } from "../../../../src/ui/server/api-types.ts";
 import { age, plural } from "../../format.ts";
 import type { Resource } from "../../data/services.tsx";
 import { CountBadge } from "../../kit/badge.tsx";

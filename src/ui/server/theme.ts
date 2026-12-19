@@ -14,7 +14,7 @@ import {
   openSync,
   readFileSync,
 } from "node:fs";
-import type { BuiltInThemeId, ThemesResponse } from "../web/api-types.js";
+import type { BuiltInThemeId, ThemesResponse } from "./api-types.js";
 
 /** The largest theme file served. */
 export const THEME_MAX_BYTES = 256 * 1024;

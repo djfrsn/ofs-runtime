@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
-import type { OfsEvent, TextRef } from "./events.js";
+import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import type { Store } from "./store.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
@@ -156,6 +156,8 @@ function describeScopeEvent(
     }
     case "stage.ended":
       return `stage ${stage} ended (visit ${e.payload.visit})`;
+    case "workspace.prepared":
+      return describePrepared(e.payload);
     case "workspace.committed": {
       const n = e.payload.pathCount;
       return `committed ${n} file${n === 1 ? "" : "s"} in ${e.payload.repository} as ${e.payload.commit.slice(0, 12)}`;
@@ -163,6 +165,18 @@ function describeScopeEvent(
     default:
       return undefined;
   }
+}
+
+/** The worktrees and bases of `workspace.prepared`. */
+function describePrepared(p: WorkspacePreparedPayload): string {
+  const where = p.repos.map(
+    (r) => `${r.repository} at ${r.baseCommit.slice(0, 12)}`,
+  );
+  if (where.length === 0 && p.baseCommit !== null)
+    where.push(`base ${p.baseCommit.slice(0, 12)}`);
+  const from =
+    p.from === "stage.started" ? " (from the first stage start)" : "";
+  return `workspace prepared: ${where.length > 0 ? where.join(", ") : "a plain folder"}${from}`;
 }
 
 /** Edges and agent sessions. */

@@ -1,7 +1,7 @@
 /**
  * The view's place in the address: `#/improve?factory=<id>&proposal=<id>`. Read from the route,
  * and written back in place by the shell (`replaceAddress`): the view stays, only the address
- * follows (as the current page does), so a reload or a link opens the same place.
+ * follows, so a reload or a link opens the same place.
  */
 import { useCallback, useEffect, useState } from "react";
 import { onAddressChange, replaceAddress } from "../../shell/routes.ts";

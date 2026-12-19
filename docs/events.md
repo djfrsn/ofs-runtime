@@ -103,7 +103,8 @@ the message:
 | `scope.left` | `scope`, `endedAt`, `result` | a scope reached `end` |
 | `visit.counted` | `visit`, `maxVisits` | a stage was entered (the counter's new value) |
 | `visit.limit` | `visit`, `maxVisits` | entering would exceed `maxVisits` (followed by `task.failed`) |
-| `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` | a stage was entered |
+| `stage.started` | `visit`, `kind` (`leaf` / `scope`), `mode` (`inline` / `child`), `session?` (`worker` / `fresh`), `headCommit`, `baseCommit` (from `workspace.prepared`) | a stage was entered |
+| `workspace.prepared` | `baseCommit` (of a workspace that is one git work tree, else null), `repos` (`[{ repository, dir, branch, baseCommit }]`, `dir` relative to the task's workspace folder), `from` (`prepare` / `stage.started`) | once per task, when the runtime first prepares its workspace, before any agent turn. Proofs, the review diff, the risk tier and `stage.started` take the base from here, never from the workspace manifest (decision 235). `from: stage.started`: a task started by an older version, whose base is its first `stage.started` (decision 237). No cache table is written from it |
 | `workspace.committed` | `visit`, `repository`, `dir` (worktree folder in the task workspace), `commit`, `paths` (at most 50), `pathCount` | a leaf stage ended with uncommitted changes in a git worktree of the task, and the runtime committed them (`x-ofs.defaults.commit: auto`); one event per worktree, right before `stage.ended` |
 | `stage.ended` | `visit`, `headCommit` (after the runtime's commit, so the new commit) | a leaf's checks passed, or a nested scope reached `end` |
 | `edge.chosen` | `scope`, `from` (stage or `start`), `to` (stage or `end`), `how` (`code` / `model`), `choice?` (1-based), `reason?`, `options` (`[{ to, when? }]`, the full list), `kickback`, `afterGates?` | an edge was taken |

@@ -23,8 +23,8 @@ import type {
   MeasureResponse,
   OverviewResponse,
   TasksResponse,
-} from "../../src/ui/web/api-types.js";
-import { json, STATIC_ROOT } from "./helpers.js";
+} from "../../src/ui/server/api-types.js";
+import { json, PAGE_ROOT } from "./helpers.js";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -42,7 +42,7 @@ async function overviewOf(home: string): Promise<{
   const server = await startUiServer({
     home: reader,
     port: 0,
-    webRoot: STATIC_ROOT,
+    webRoot: PAGE_ROOT,
   });
   try {
     return {

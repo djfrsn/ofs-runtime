@@ -2,7 +2,7 @@
  * What the tests of the overview, the tasks, the task page, the inbox, the keyboard, the live
  * feed and the empty home need beside the shared setup: the fixture's ids by role, a strict page
  * that is checked and closed after each test, an event appended to a task's log, a runtime process
- * held for the length of a step, and a server of the new page over a home of a test's own.
+ * held for the length of a step, and a server of the page over a home of a test's own.
  */
 import type { Locator, Page } from "playwright";
 import { expect } from "vitest";
@@ -86,12 +86,12 @@ export async function whileRuntimeRuns(
   }
 }
 
-/** A server of the new page over a home of the test's own, on the real clock. */
+/** A server of the page over a home of the test's own, on the real clock. */
 export async function appServer(home: ReadHome): Promise<UiServer> {
   return startUiServer({ home, port: 0, webRoot: APP_ROOT });
 }
 
-/** A server of the new page on the fixture's clock, on a given port (0: a free one). */
+/** A server of the page on the fixture's clock, on a given port (0: a free one). */
 export async function fixtureServer(
   home: ReadHome,
   port: number,

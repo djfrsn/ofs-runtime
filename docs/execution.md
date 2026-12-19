@@ -315,13 +315,46 @@ The result of a nested scope (and of the task) is
 
 ## Workspaces
 
-`WorkspaceProvider.prepare({ paths, repositories, taskId, request })` returns
-`{ cwd, git, baseCommit }` and must be idempotent (it is called on every `run`).
+`WorkspaceProvider.prepare({ paths, repositories, taskId, request, recorded? })` returns
+`{ cwd, git, baseCommit, repos? }` and must be idempotent (it is called on every `run`).
 The plain-folder provider uses `$OFS_HOME/factories/<id>/workspaces/<task>`,
 `git: false`, `baseCommit: null`. When `git` is true the executor records
 `git rev-parse HEAD` at each stage start and end; otherwise `null`. The optional
 `commit({ ...request, message })` commits the task's uncommitted work and returns
 `[{ repository, dir, commit, paths, pathCount }]` (see above).
+
+The base commits are kept in the task's log, not in a file (decisions 235 to
+237). The executor calls `prepare` through `prepareWorkspace`
+(`src/exec/workspace-record.ts`):
+
+- The first time, before any agent turn, it logs what the provider reports in one
+  `workspace.prepared` event: the base of a workspace that is one git work tree, and
+  each git worktree (`repos`: repository, folder, branch, base).
+- On every later run it hands the logged worktrees to the provider as `recorded`, and
+  the provider's answer must agree with them (same base and folder for each
+  repository, no repository the log does not hold). The `baseCommit` the executor
+  then uses, and logs in `stage.started`, is the logged one.
+- A task whose log has a `stage.started` or an agent turn but no
+  `workspace.prepared` was started by an older version. Its base is the one its
+  first `stage.started` logged, and the record is written with
+  `from: stage.started`. Such a task with several repositories, or with an agent
+  turn and no `stage.started`, has no logged base and is refused unless its
+  workspace is a plain folder: cancel it and run the request again.
+
+The git worktree provider keeps a manifest, `.ofs-workspace.json`, in the task's
+workspace folder, one level above the agent's worktree. It records each worktree's
+repository, folder, branch, base and the user's checkout, and `prepare`, `commit`,
+`ofs clean` and the task listings read it to find the worktrees. The agent can write
+it, so it is not trusted for the base: proof collection, the review diff and the risk
+tier take repository, folder and base from the log, and the manifest must agree.
+A manifest that is missing, unreadable, or disagrees with the log about a worktree's
+base or folder is an error that names the task folder: an evidence stage fails the
+task with it, a review stage stops the run with it (the task is not failed, so the
+next `run` stops the same way until the file is restored or the task cancelled), and
+a later `run` refuses to prepare the workspace. The runtime does not repair the
+file. A logged worktree that is gone or has no HEAD is an error for the review diff.
+`commit` uses the worktrees `prepare` returned in the same process, and the manifest
+only when `prepare` was not called.
 
 ## Fake agent
 

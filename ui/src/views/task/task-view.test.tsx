@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { parseRoute } from "../../shell/routes.ts";
 import { TitleProvider } from "../../shell/title.tsx";

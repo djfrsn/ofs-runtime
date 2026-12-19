@@ -17,6 +17,7 @@ import type {
 import { newEvent } from "../exec/events.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
+import { workspaceRecord } from "../exec/workspace-record.js";
 import type {
   EffectiveFactory,
   EffectiveWorker,
@@ -180,7 +181,12 @@ export class ReviewPolicy {
     const created = events.find((e) => e.type === "task.created");
     const declared =
       created?.type === "task.created" ? created.payload.risk : undefined;
-    const diff = await taskDiff(input.workspace, store.paths, taskId);
+    const diff = await taskDiff(
+      input.workspace,
+      store.paths,
+      taskId,
+      workspaceRecord(events),
+    );
     const risk = computeRisk({
       config: riskConfig(factory),
       diff: diffStats(diff),

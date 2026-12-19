@@ -4,7 +4,7 @@ import type {
   CostView,
   InboxGateView,
   TaskRowView,
-} from "../../../src/ui/web/api-types.ts";
+} from "../../../src/ui/server/api-types.ts";
 import {
   costSchema,
   factoryRefSchema,

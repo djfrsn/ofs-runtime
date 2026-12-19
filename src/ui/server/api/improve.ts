@@ -28,7 +28,7 @@ import type {
   ImprovePatternView,
   ImproveResponse,
   ImproveWhereView,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import type { UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import {

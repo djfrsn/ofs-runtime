@@ -1,6 +1,5 @@
 /**
- * The new page over a home with nothing in it: each view says how to begin, with the commands.
- * Ported from `ui.test.ts` ("an empty home").
+ * The page over a home with nothing in it: each view says how to begin, with the commands.
  */
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -7,7 +7,7 @@ import { useState } from "react";
 import type {
   MapPermissionRuleView,
   MapPermissionsView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

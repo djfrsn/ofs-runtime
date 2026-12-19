@@ -1,7 +1,7 @@
 /**
  * The bodies of the task's own lifecycle: created, completed, failed; stages and scopes entered
  * and left; sessions; errors; and the runtime's bookkeeping (steps, runners, visit counts), which
- * the timeline hides at first. Words as the current page's `src/ui/web/timeline.ts`.
+ * the timeline hides at first.
  */
 import { z } from "zod";
 import { Aside, type BodyProps, Reason, Title } from "./event-parts.tsx";

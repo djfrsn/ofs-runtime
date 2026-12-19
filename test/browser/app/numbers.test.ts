@@ -1,8 +1,8 @@
 /**
- * Numbers on the new page in a real browser: the fixture's values with their definitions, a
+ * Numbers in a real browser: the fixture's values with their definitions, a
  * number's link to exactly the tasks behind it, the range, scope and split controls with the
  * keyboard only, an empty range, "all", refused requests by class, an unreadable factory, and the
- * navigation. Ported from "numbers" of `../ui.test.ts`.
+ * navigation.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MARKUP_SCRIPT } from "../../../src/ui/fixture/make-fixture-home.js";
@@ -57,7 +57,7 @@ async function fixtureValues(): Promise<void> {
     expect(await value(w, "retries")).toBe("1");
     expect(await value(w, "cancels")).toBe("1");
     expect(await value(w, "clean")).toBe("60%");
-    expect(await value(w, "ttcMedian")).toBe("50s");
+    expect(await value(w, "ttcMedian")).toBe("51s");
     expect(await value(w, "ttcP90")).toBe("4h 30m");
     expect(await value(w, "rejectedOutputs")).toBe("7");
     const text = await mainText(w);

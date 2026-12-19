@@ -5,9 +5,8 @@
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isPersonAction, NUMBER_DEFINITIONS } from "../../src/numbers/index.js";
-import type { NumbersResponse } from "../../src/ui/web/api-types.js";
-import { actor } from "../../src/ui/web/format.js";
+import { NUMBER_DEFINITIONS } from "../../src/numbers/index.js";
+import type { NumbersResponse } from "../../src/ui/server/api-types.js";
 import {
   http,
   json,
@@ -277,33 +276,4 @@ describe("a factory whose state cannot be read", () => {
       own.cleanup();
     }
   }, 60_000);
-});
-
-describe("who answered", () => {
-  it("the numbers and the page agree on what counts as a person", () => {
-    const cases = [
-      { by: "human", channel: "cli", interactive: true },
-      { by: "human", channel: "cli", interactive: false },
-      { by: "human", channel: "cli" },
-      { by: "human", channel: "script", interactive: true },
-      { by: "ci-bot", channel: "cli", interactive: true },
-      { by: "test-operator", channel: "cli", interactive: true },
-      // A CI or bot channel named by one of its words, and words that only look like one.
-      { by: "human", channel: "ci-runner", interactive: true },
-      { by: "human", channel: "bot-api", interactive: true },
-      { by: "human", channel: "github_ci", interactive: true },
-      { by: "human", channel: "latest", interactive: true },
-      { by: "human", channel: "robot", interactive: true },
-      {},
-    ];
-    for (const who of cases)
-      expect(isPersonAction(who), JSON.stringify(who)).toBe(actor(who).person);
-    // Both say the same thing, and both say "not a person" for a CI channel.
-    expect(
-      actor({ by: "human", channel: "ci-runner", interactive: true }).person,
-    ).toBe(false);
-    expect(
-      actor({ by: "human", channel: "latest", interactive: true }).person,
-    ).toBe(true);
-  });
 });

@@ -4,6 +4,7 @@ exports[`every path through the sample blueprint > attempts exhausted: checks ke
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -66,6 +67,7 @@ exports[`every path through the sample blueprint > attempts exhausted: checks ke
 exports[`every path through the sample blueprint > attempts exhausted: checks keep failing > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -101,6 +103,7 @@ exports[`every path through the sample blueprint > check fails, then passes > ev
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -202,6 +205,7 @@ exports[`every path through the sample blueprint > check fails, then passes > ev
 exports[`every path through the sample blueprint > check fails, then passes > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -259,6 +263,7 @@ exports[`every path through the sample blueprint > conditional gate opens on a r
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -358,6 +363,7 @@ exports[`every path through the sample blueprint > conditional gate opens on a r
 exports[`every path through the sample blueprint > conditional gate opens on a risky plan > trace 1`] = `
 "task created: "Rewrite the config loader."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -414,6 +420,7 @@ exports[`every path through the sample blueprint > edge answer outside the list 
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -492,6 +499,7 @@ exports[`every path through the sample blueprint > edge answer outside the list 
 exports[`every path through the sample blueprint > edge answer outside the list every time: failed > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -536,6 +544,7 @@ exports[`every path through the sample blueprint > edge answer outside the list:
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -633,6 +642,7 @@ exports[`every path through the sample blueprint > edge answer outside the list:
 exports[`every path through the sample blueprint > edge answer outside the list: re-asked, then accepted > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -688,6 +698,7 @@ exports[`every path through the sample blueprint > entry stage inside the nested
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "runner.started",
   "visit.counted [build] visit=1",
   "stage.started [build] visit=1 mode=child",
@@ -743,6 +754,7 @@ exports[`every path through the sample blueprint > entry stage inside the nested
 exports[`every path through the sample blueprint > entry stage inside the nested scope > trace 1`] = `
 "task created: "Review the pending change." (entry stage review)
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   stage build started (visit 1, child run, worker builder)
   scope build entered (worker builder)
     stage review started (visit 1, child run, worker critic, fresh session)
@@ -777,6 +789,7 @@ exports[`every path through the sample blueprint > gate decision answered badly,
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -874,6 +887,7 @@ exports[`every path through the sample blueprint > gate decision answered badly,
 exports[`every path through the sample blueprint > gate decision answered badly, then validly > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -929,6 +943,7 @@ exports[`every path through the sample blueprint > happy path: change, review ap
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1022,6 +1037,7 @@ exports[`every path through the sample blueprint > happy path: change, review ap
 exports[`every path through the sample blueprint > happy path: change, review approved, shipped > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -1075,6 +1091,7 @@ exports[`every path through the sample blueprint > invalid output, then valid > 
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1172,6 +1189,7 @@ exports[`every path through the sample blueprint > invalid output, then valid > 
 exports[`every path through the sample blueprint > invalid output, then valid > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -1227,6 +1245,7 @@ exports[`every path through the sample blueprint > kickback: go_live answered re
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1397,6 +1416,7 @@ exports[`every path through the sample blueprint > kickback: go_live answered re
 exports[`every path through the sample blueprint > kickback: go_live answered rework sends the work back to assess > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -1490,6 +1510,7 @@ exports[`every path through the sample blueprint > missing result block, then va
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1587,6 +1608,7 @@ exports[`every path through the sample blueprint > missing result block, then va
 exports[`every path through the sample blueprint > missing result block, then valid > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -1642,6 +1664,7 @@ exports[`every path through the sample blueprint > openIf gate opens when the ho
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1741,6 +1764,7 @@ exports[`every path through the sample blueprint > openIf gate opens when the ho
 exports[`every path through the sample blueprint > openIf gate opens when the hold flag exists > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -1797,6 +1821,7 @@ exports[`every path through the sample blueprint > question: conditional start p
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1822,6 +1847,7 @@ exports[`every path through the sample blueprint > question: conditional start p
 exports[`every path through the sample blueprint > question: conditional start picks answer > trace 1`] = `
 "task created: "Does the tool support a quiet mode?"
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
   edge start -> answer (by foreman: 2 of 2)
@@ -1839,6 +1865,7 @@ exports[`every path through the sample blueprint > review loop: changes requeste
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -1963,6 +1990,7 @@ exports[`every path through the sample blueprint > review loop: changes requeste
 exports[`every path through the sample blueprint > review loop: changes requested once, then approved > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -2032,6 +2060,7 @@ exports[`every path through the sample blueprint > schema checked before checks:
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -2129,6 +2158,7 @@ exports[`every path through the sample blueprint > schema checked before checks:
 exports[`every path through the sample blueprint > schema checked before checks: invalid implement output runs no check > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -2184,6 +2214,7 @@ exports[`every path through the sample blueprint > stage asks for a gate mid-wor
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -2282,6 +2313,7 @@ exports[`every path through the sample blueprint > stage asks for a gate mid-wor
 exports[`every path through the sample blueprint > stage asks for a gate mid-work and continues with the answer > trace 1`] = `
 "task created: "Add a quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -2337,6 +2369,7 @@ exports[`every path through the sample blueprint > stage asks for an undeclared 
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -2434,6 +2467,7 @@ exports[`every path through the sample blueprint > stage asks for an undeclared 
 exports[`every path through the sample blueprint > stage asks for an undeclared gate: rejected, then done > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -2489,6 +2523,7 @@ exports[`every path through the sample blueprint > visit limit: review never app
 [
   "task.created",
   "scope.entered scope=root",
+  "workspace.prepared",
   "turn.started kind=edge attempt=1",
   "runner.started",
   "session.started",
@@ -2637,6 +2672,7 @@ exports[`every path through the sample blueprint > visit limit: review never app
 exports[`every path through the sample blueprint > visit limit: review never approves > trace 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
@@ -2716,6 +2752,7 @@ scope root entered (worker foreman)
 exports[`human answers > rejects a gate answer outside x-ofs.answers, then accepts a valid one 1`] = `
 "task created: "Add a --quiet flag."
 scope root entered (worker foreman)
+  workspace prepared: a plain folder
   session foreman started
   turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)

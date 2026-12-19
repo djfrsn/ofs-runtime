@@ -16,7 +16,7 @@ import type {
   FailedTaskView,
   GateView,
   OverviewResponse,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import type { Route } from "../routes.js";
 

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { isPersonAction } from "../../src/numbers/gates.ts";
 import {
   actor,
   age,
@@ -24,7 +25,7 @@ import {
   turnsWithNoCost,
 } from "./format.ts";
 
-test("money is said as the current page says it", () => {
+test("money: two decimals, four below a cent, none from a hundred dollars up", () => {
   expect(money(0)).toBe("$0.00");
   expect(money(0.0042)).toBe("$0.0042");
   expect(money(-0.0042)).toBe("$-0.0042");
@@ -154,6 +155,32 @@ test("an action by a script, a test, CI or a bot is never a person's", () => {
   expect(
     actor({ by: undefined, channel: undefined, interactive: undefined }).person,
   ).toBe(false);
+});
+
+test("the numbers and the page agree on what counts as a person", () => {
+  const cases = [
+    { by: "human", channel: "cli", interactive: true },
+    { by: "human", channel: "cli", interactive: false },
+    { by: "human", channel: "cli" },
+    { by: "human", channel: "script", interactive: true },
+    { by: "ci-bot", channel: "cli", interactive: true },
+    { by: "test-operator", channel: "cli", interactive: true },
+    // A CI or bot channel named by one of its words, and words that only look like one.
+    { by: "human", channel: "ci-runner", interactive: true },
+    { by: "human", channel: "bot-api", interactive: true },
+    { by: "human", channel: "github_ci", interactive: true },
+    { by: "human", channel: "latest", interactive: true },
+    { by: "human", channel: "robot", interactive: true },
+    {},
+  ];
+  for (const who of cases)
+    expect(isPersonAction(who), JSON.stringify(who)).toBe(actor(who).person);
+  expect(
+    actor({ by: "human", channel: "ci-runner", interactive: true }).person,
+  ).toBe(false);
+  expect(
+    actor({ by: "human", channel: "latest", interactive: true }).person,
+  ).toBe(true);
 });
 
 test("a status has its label and its meaning", () => {

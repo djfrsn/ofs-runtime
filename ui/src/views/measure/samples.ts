@@ -8,7 +8,7 @@ import type {
   BenchTrialView,
   MeasureResponse,
   ScorerRowView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 const DOCS = { id: "docs-site-1", name: "docs-site" };
 

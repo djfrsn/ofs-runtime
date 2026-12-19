@@ -4,7 +4,7 @@
  * text.
  */
 import type { ReactNode } from "react";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { StateMark } from "../../kit/state-mark.tsx";
 import { Verbatim } from "../../kit/text.tsx";

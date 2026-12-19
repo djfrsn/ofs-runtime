@@ -4,7 +4,7 @@
  * words, and who gave it: an answer from a script, a test, CI or a bot, or one recorded as
  * non-interactive, is labelled "not a person", never as one.
  *
- * Each further page is asked for once, on the press (`useOnDemand`), as the current page did; a
+ * Each further page is asked for once, on the press (`useOnDemand`); a
  * reload of the first page keeps every page the reader opened, each gate is shown once, and a
  * page that failed is asked for again on the next press.
  */
@@ -12,7 +12,7 @@ import { useState } from "react";
 import type {
   AnsweredGateView,
   InboxResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { type Resource, useOnDemand } from "../../data/services.tsx";
 import { actor, age, plural } from "../../format.ts";
 import { Badge, CountBadge } from "../../kit/badge.tsx";
@@ -21,7 +21,7 @@ import { StateMark } from "../../kit/state-mark.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { inboxSchema } from "./schema.ts";
 
-/** Answered gates per page, as the current page asks for them. */
+/** Answered gates per page. */
 const ANSWERED_PAGE = 20;
 
 export function inboxPath(offset: number): string {

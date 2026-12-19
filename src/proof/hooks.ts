@@ -13,7 +13,8 @@ import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import type { EffectiveFactory, Gate, Json, Stage } from "../model/types.js";
 import { repoLabel } from "../registry/remote.js";
-import { taskWorktrees } from "../registry/worktrees.js";
+import { loggedWorktrees, WorkspaceError } from "../registry/manifest.js";
+import { workspaceRecord } from "../exec/workspace-record.js";
 import { headOf } from "./checkout.js";
 import { collectEvidence, type TaskRepo } from "./collect.js";
 import {
@@ -295,15 +296,20 @@ function planInstructions(factory: EffectiveFactory, gate: string): string {
     .join("\n");
 }
 
-/** The task's git worktrees with their base and current head commits. */
+/**
+ * The task's git worktrees with their current head commits and the base commits from the task's
+ * log (decision 235). Throws a `WorkspaceError` when the manifest is missing or disagrees.
+ */
 async function taskRepos(
   factory: EffectiveFactory,
   store: Store,
   taskId: string,
   workspace: PreparedWorkspace,
 ): Promise<TaskRepo[]> {
+  const record = workspaceRecord(store.events(taskId));
+  const taskDir = taskWorkspacePath(store.paths, taskId);
   const out: TaskRepo[] = [];
-  for (const wt of taskWorktrees(taskWorkspacePath(store.paths, taskId))) {
+  for (const wt of loggedWorktrees(taskDir, record)) {
     if (!wt.present) continue;
     out.push({
       repository: wt.repository,
@@ -312,13 +318,14 @@ async function taskRepos(
       headCommit: await headOf(wt.path),
     });
   }
-  if (out.length === 0 && workspace.git && workspace.baseCommit !== null) {
+  // A provider that keeps no manifest (one git work tree): the base the log holds for it.
+  if (record?.repos.length === 0 && workspace.git && record.baseCommit) {
     const only = repositories(factory);
     const single = only.length === 1 ? only[0] : undefined;
     out.push({
       repository: single ?? "workspace",
       dir: workspace.cwd,
-      baseCommit: workspace.baseCommit,
+      baseCommit: record.baseCommit,
       headCommit: await headOf(workspace.cwd),
     });
   }
@@ -355,12 +362,18 @@ export async function stageEvidence(input: {
           input.store.events(input.taskId),
         ) ?? "no approved proof plan",
     };
-  const repos = await taskRepos(
-    input.factory,
-    input.store,
-    input.taskId,
-    input.workspace,
-  );
+  let repos: TaskRepo[];
+  try {
+    repos = await taskRepos(
+      input.factory,
+      input.store,
+      input.taskId,
+      input.workspace,
+    );
+  } catch (error) {
+    if (!(error instanceof WorkspaceError)) throw error;
+    return { events: [], fatal: error.message };
+  }
   const needsRepo = recorded.plan.criteria.some(
     (c) => c.proof !== null && c.proof.type !== "human",
   );

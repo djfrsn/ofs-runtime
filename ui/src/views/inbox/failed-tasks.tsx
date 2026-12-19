@@ -3,7 +3,7 @@
  * `ofs retry` command and the note that only a person runs it. The inbox response does not carry
  * them; the overview's does, so this part reads `/api/overview`.
  */
-import type { FailedTaskView } from "../../../../src/ui/web/api-types.ts";
+import type { FailedTaskView } from "../../../../src/ui/server/api-types.ts";
 import { age } from "../../format.ts";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";

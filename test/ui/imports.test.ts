@@ -1,6 +1,7 @@
 /**
  * The control room cannot act: its server and `ofs ui` command reach no human-only module and no
- * module that runs tasks, and the page's code writes no log text as HTML.
+ * module that runs tasks. (That the page writes no log text as markup is checked in `ui/`:
+ * `ui/quality/source-rules.ts` and `ui/src/page-source.test.ts`.)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -116,44 +117,5 @@ describe("import graph of the control room", () => {
     expect(reach([join(SRC, "ui/fixture/make-fixture-home.ts")])).toContain(
       "runtime/human.ts",
     );
-  });
-});
-
-describe("the page writes log text only as text", () => {
-  const client = files(join(SRC, "ui/web"), /\.(ts|html|css)$/);
-
-  it("uses no HTML sink, no inline handler, no inline style, no eval", () => {
-    expect(client.length).toBeGreaterThanOrEqual(10);
-    for (const file of client) {
-      const text = readFileSync(file, "utf8");
-      for (const sink of [
-        /\binnerHTML\b/,
-        /\bouterHTML\b/,
-        /insertAdjacentHTML/,
-        /document\.write/,
-        /createContextualFragment/,
-        /\beval\(/,
-        /new Function\(/,
-      ]) {
-        expect(text, `${file}: ${sink}`).not.toMatch(sink);
-      }
-      if (file.endsWith(".html")) {
-        expect(text, file).not.toMatch(/\sstyle=/i);
-        expect(text, file).not.toMatch(/\son[a-z]+=/i);
-        expect(text, file).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
-        expect(text, file).not.toMatch(/https?:\/\//);
-      }
-    }
-  });
-
-  it("loads nothing from another origin", () => {
-    for (const file of client) {
-      const text = readFileSync(file, "utf8");
-      expect(text, file).not.toMatch(
-        /(?:src|href)\s*=\s*["']\s*(?:https?:)?\/\//i,
-      );
-      expect(text, file).not.toMatch(/@import|url\(\s*["']?(?:https?:)?\/\//i);
-      expect(text, file).not.toMatch(/fetch\(\s*["'`]https?:/);
-    }
   });
 });

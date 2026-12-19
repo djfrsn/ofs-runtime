@@ -3,7 +3,7 @@
  * (factory, status, stage, free text; `/` focuses the text filter). The filters live in the
  * address (`?factory=`, `status=`, `stage=`, `q=`, `ids=`, `view=board`, `sort=finished`), so a
  * filtered list can be linked; changing one replaces the address rather than adding to the
- * history, as the current page does. `?ids=t-a,t-b` narrows the list to exactly those tasks and
+ * history. `?ids=t-a,t-b` narrows the list to exactly those tasks and
  * says so. Follows the event feed: a new event reloads the list and keeps the reader's place.
  */
 import {
@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { TasksResponse } from "../../../../src/ui/web/api-types.ts";
+import type { TasksResponse } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
 import {
@@ -37,7 +37,7 @@ import { tasksSchema } from "./schema.ts";
 /** How long typing rests before the list follows it. */
 const TYPING_MS = 80;
 
-/** `/` anywhere but in a field jumps to the text filter, as on the current page. */
+/** `/` anywhere but in a field jumps to the text filter. */
 function useSlashFocus(input: RefObject<HTMLInputElement | null>): void {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

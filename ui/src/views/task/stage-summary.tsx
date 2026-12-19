@@ -6,7 +6,7 @@
 import type {
   StageVisitView,
   VisitCheckView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { costText, plural, timeOfDay } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

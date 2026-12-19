@@ -7,7 +7,7 @@ import type {
   FactoryLiveResponse,
   FactoryMapResponse,
   MapBlueprintView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { type FakeAnswer, json } from "../../testing/fakes.ts";
 import { small } from "./layout/test-blueprints.ts";
 

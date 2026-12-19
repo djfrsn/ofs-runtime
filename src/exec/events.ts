@@ -83,6 +83,28 @@ interface BenchCheckPayload {
   output: TextRef;
 }
 
+/** One git worktree of a task, as the runtime prepared it. */
+export interface PreparedRepo {
+  /** `owner/name` (with the forge when declared) of the repository. */
+  repository: string;
+  /** Folder of the worktree, relative to the task's workspace folder. */
+  dir: string;
+  branch: string;
+  baseCommit: string;
+}
+
+export interface WorkspacePreparedPayload {
+  /** The base of a workspace that is one git work tree; null for a plain folder or several repositories. */
+  baseCommit: string | null;
+  /** The task's git worktrees (empty for a plain folder or a provider that keeps no manifest). */
+  repos: PreparedRepo[];
+  /**
+   * `prepare`: logged when the workspace was first prepared. `stage.started`: a task started by
+   * an older version, whose base is taken from its first `stage.started` (decision 237).
+   */
+  from: "prepare" | "stage.started";
+}
+
 export type RiskTier = "low" | "medium" | "high";
 export type ReviewIndependence =
   | "different-family"
@@ -135,6 +157,12 @@ export interface PayloadMap {
     baseCommit: string | null;
   };
   "stage.ended": { visit: number; headCommit: string | null };
+  /**
+   * The task's workspace and the commit each repository started from, logged once by the
+   * runtime before the agent's first turn (decision 235). Every reader of "the change"
+   * (proofs, the review diff, the risk tier, `stage.started`) takes the base from here.
+   */
+  "workspace.prepared": WorkspacePreparedPayload;
   /** The runtime committed the stage's uncommitted changes in one git worktree of the task. */
   "workspace.committed": {
     visit: number;

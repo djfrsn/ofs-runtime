@@ -10,7 +10,7 @@ import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
 import type {
   ImproveProposalResponse,
   ImproveResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   http,
   json,

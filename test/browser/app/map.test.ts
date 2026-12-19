@@ -1,8 +1,8 @@
 /**
- * The factory map of the new page in a real browser: the blueprint drawn as a graph (flat and
+ * The factory map in a real browser: the blueprint drawn as a graph (flat and
  * nested), a stage opened with the keyboard only, the live counts, a review stage's candidates,
  * zoom and fit, the ways to reach it, a factory this machine cannot run, and one that does not
- * load. Ported from "the factory map" of `../ui.test.ts`.
+ * load.
  */
 import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

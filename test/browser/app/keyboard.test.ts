@@ -1,7 +1,7 @@
 /**
- * The new page with the keyboard only: a gate's answer command reached with Tab and copied with
+ * The page with the keyboard only: a gate's answer command reached with Tab and copied with
  * Enter, in the inbox and on the overview, with its focus visible; the skip link the first Tab
- * reaches. Ported from `ui.test.ts` ("keyboard").
+ * reaches.
  */
 import type { Locator } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

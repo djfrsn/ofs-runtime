@@ -5,7 +5,7 @@
  * when the page is narrower than that.
  */
 import { useEffect, useState } from "react";
-import type { TaskRowView } from "../../../../src/ui/web/api-types.ts";
+import type { TaskRowView } from "../../../../src/ui/server/api-types.ts";
 import { ageOrDash, plural, stamp } from "../../format.ts";
 import { cx } from "../../kit/cx.ts";
 import { Icon } from "../../kit/icons.tsx";

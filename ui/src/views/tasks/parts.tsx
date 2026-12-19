@@ -6,7 +6,7 @@
 import type {
   CostView,
   TaskRowView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { costText, statusMeaning } from "../../format.ts";
 import { StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

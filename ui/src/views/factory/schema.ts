@@ -24,7 +24,7 @@ import type {
   MapTaskPositionView,
   MapVisitView,
   MapWorkerView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { factoryRefSchema, taskStatusSchema } from "../../data/schemas.ts";
 
 const strings = z.array(z.string());

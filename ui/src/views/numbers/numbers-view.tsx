@@ -10,7 +10,7 @@
  * event reloads them without losing the reader's place.
  */
 import { useEffect, useState } from "react";
-import type { NumbersResponse } from "../../../../src/ui/web/api-types.ts";
+import type { NumbersResponse } from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural } from "../../format.ts";
 import { ErrorBox } from "../../kit/alert.tsx";

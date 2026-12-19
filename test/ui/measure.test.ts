@@ -12,7 +12,7 @@ import { Store } from "../../src/exec/store.js";
 import { COST_NOT_REPORTED } from "../../src/numbers/index.js";
 import { MARKUP_SCRIPT } from "../../src/ui/fixture/make-fixture-home.js";
 import type { Json } from "../../src/model/types.js";
-import type { MeasureResponse } from "../../src/ui/web/api-types.js";
+import type { MeasureResponse } from "../../src/ui/server/api-types.js";
 import {
   http,
   json,
