@@ -172,6 +172,11 @@
   }
 }
 
+/* A heading the base styles do not reach (an `h4`) takes the theme's heading case this way. */
+@utility heading-case {
+  text-transform: var(--ofs-heading-transform);
+}
+
 @utility badge-case {
   text-transform: var(--ofs-badge-transform);
 }

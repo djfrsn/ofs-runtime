@@ -25,26 +25,50 @@ export function ViewTitle(props: { readonly children: ReactNode }) {
   );
 }
 
-/** A section's heading, with room beside it for a count and a link. */
+type SectionLevel = 2 | 3 | 4;
+
+const SECTION_TAG = { 2: "h2", 3: "h3", 4: "h4" } satisfies {
+  readonly [L in SectionLevel]: "h2" | "h3" | "h4";
+};
+
+const SECTION_BASE =
+  "m-0 mt-xl mb-sm flex flex-wrap items-center gap-sm text-md";
+
+const SECTION_CLASS = {
+  2: SECTION_BASE,
+  3: cx(SECTION_BASE, "mt-lg text-base text-ink-2"),
+  4: "heading-case m-0 mt-md mb-xs flex flex-wrap items-center gap-xs font-heading text-sm font-semibold tracking-tight text-ink-2",
+} satisfies { readonly [L in SectionLevel]: string };
+
+/** The small-capitals look of a part's label inside a panel ("Transitions", "Checks"). */
+const EYEBROW =
+  "m-0 mt-md mb-xs flex flex-wrap items-center gap-xs text-sm font-semibold tracking-wide text-muted uppercase";
+
+/**
+ * A section's heading, with room beside it for a count and a link. Level 2 heads a section of a
+ * view, 3 a part of it, 4 a part inside that (under a card's or a panel's own heading). `eyebrow`
+ * draws it as a small label in capitals instead. `slot` names it for a theme when it is a heading
+ * of a kind of its own; it is `section-title` by default (`subsection-title` at level 4, which a
+ * theme's section mark does not reach).
+ */
 export function SectionTitle(props: {
-  readonly id: string;
-  readonly level?: 2 | 3;
+  readonly id?: string;
+  readonly level?: SectionLevel;
+  readonly eyebrow?: boolean;
+  readonly slot?: string;
   readonly children: ReactNode;
 }) {
-  const className =
-    "m-0 mt-xl mb-sm flex flex-wrap items-center gap-sm text-md";
-  return props.level === 3 ? (
-    <h3
+  const level = props.level ?? 2;
+  const Tag = SECTION_TAG[level];
+  const slot = level === 4 ? "subsection-title" : "section-title";
+  return (
+    <Tag
       id={props.id}
-      className={cx(className, "mt-lg text-base text-ink-2")}
-      data-slot="section-title"
+      className={props.eyebrow === true ? EYEBROW : SECTION_CLASS[level]}
+      data-slot={props.slot ?? slot}
     >
       {props.children}
-    </h3>
-  ) : (
-    <h2 id={props.id} className={className} data-slot="section-title">
-      {props.children}
-    </h2>
+    </Tag>
   );
 }
 

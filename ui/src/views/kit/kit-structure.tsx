@@ -73,6 +73,15 @@ export function Structure() {
             { term: "Branch", value: <code>ofs/t-a1</code> },
           ]}
         />
+        <SectionTitle id="kit-panel-part" level={3}>
+          Section title, level 3
+        </SectionTitle>
+        <SectionTitle level={4}>Section title, level 4</SectionTitle>
+        <p className="m-0 text-sm">A part inside a part.</p>
+        <SectionTitle level={4} eyebrow>
+          Eyebrow: a part's label
+        </SectionTitle>
+        <p className="m-0 text-sm">Transitions, checks, permissions.</p>
       </Panel>
       <Table
         caption="Table: three tasks"
