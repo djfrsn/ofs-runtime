@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { describe, expect, test } from "vitest";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import { ServicesProvider } from "../../data/services.tsx";
+import { fakeServices } from "../../testing/fakes.ts";
 import { EventBody } from "./bodies.tsx";
 import type { BodyContext } from "./event-parts.tsx";
 import { eventFlag } from "./event-flags.ts";
@@ -13,8 +16,19 @@ const CONTEXT: BodyContext = {
   openGates: new Map([["g-1", ["ofs answer g-1 approve"]]]),
 };
 
+/** The page's services around a body: its long texts are read through them. */
+function wrapper(props: { readonly children: ReactNode }) {
+  return (
+    <ServicesProvider services={fakeServices(new Map()).services}>
+      {props.children}
+    </ServicesProvider>
+  );
+}
+
 function shown(event: EventView): string {
-  const { container } = render(<EventBody event={event} context={CONTEXT} />);
+  const { container } = render(<EventBody event={event} context={CONTEXT} />, {
+    wrapper,
+  });
   return container.textContent ?? "";
 }
 
@@ -104,6 +118,7 @@ test("a check whose command printed nothing says no output, not a button", () =>
       })}
       context={CONTEXT}
     />,
+    { wrapper },
   );
   expect(screen.getByText("no output")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();

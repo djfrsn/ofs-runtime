@@ -14,6 +14,7 @@ import { useResource } from "../../data/services.tsx";
 import { ErrorBox } from "../../kit/alert.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
 import type { Route } from "../../shell/routes.ts";
+import { useDocumentTitle } from "../../shell/title.tsx";
 import { GateCard } from "../shared/gate-card.tsx";
 import type { BodyContext } from "./event-parts.tsx";
 import { sheetState } from "./evidence.tsx";
@@ -118,15 +119,17 @@ function TaskPage(props: {
   readonly taskId: string;
   readonly target: string | null;
 }) {
+  useDocumentTitle(props.taskId);
   const task = useResource(
     `/api/task/${encodeURIComponent(props.taskId)}`,
     taskResponseSchema,
+    { filter: { taskId: props.taskId } },
   );
   switch (task.kind) {
     case "loading":
       return (
         <>
-          <ViewTitle>{props.taskId}</ViewTitle>
+          <ViewTitle verbatim>{props.taskId}</ViewTitle>
           <p role="status" className="text-muted">
             Loading the task…
           </p>
@@ -138,7 +141,7 @@ function TaskPage(props: {
           <p className="m-0 mb-2xs text-sm text-muted">
             <a href="#/tasks">Tasks</a>
           </p>
-          <ViewTitle>{props.taskId}</ViewTitle>
+          <ViewTitle verbatim>{props.taskId}</ViewTitle>
           <ErrorBox
             title="This task could not be shown"
             message={task.message}

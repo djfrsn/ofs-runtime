@@ -1,9 +1,10 @@
 /**
  * The task's log, page by page, kept in the page and only ever added to. It reads through
  * `useResource` on a cursor (`/events?after=<cursor>&limit=1000`): each page moves the cursor to
- * its `next`, and once the log is read the same address is asked again on every new event of the
- * feed, so new events come in without reloading what is shown. Events already held keep their
- * identity, so nothing drawn from them is drawn again and nothing the reader opened closes.
+ * its `next`, and once the log is read the same address is asked again on every new event of this
+ * task in the feed, so new events come in without reloading what is shown. Events already held
+ * keep their identity, so nothing drawn from them is drawn again and nothing the reader opened
+ * closes.
  */
 import { useEffect, useState } from "react";
 import type { EventView } from "../../../../src/ui/web/api-types.ts";
@@ -47,6 +48,7 @@ export function useTaskLog(taskId: string): TaskLog {
   const page = useResource(
     `/api/task/${task}/events?after=${cursor}&limit=${PAGE}`,
     eventsPageSchema,
+    { filter: { taskId } },
   );
   useEffect(() => {
     if (page.kind !== "ready") return;

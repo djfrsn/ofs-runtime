@@ -9,13 +9,20 @@ import type {
   RepositoryView,
   TaskDetailView,
 } from "../../../../src/ui/web/api-types.ts";
-import { costText } from "../../format.ts";
+import {
+  age,
+  costText,
+  duration,
+  shortSha,
+  stamp,
+  tokens,
+} from "../../format.ts";
 import { StatusBadge } from "../../kit/badge.tsx";
 import { Icon } from "../../kit/icons.tsx";
+import { ViewTitle } from "../../kit/text.tsx";
 import { type KeyValue, KeyValueList } from "../../kit/key-value.tsx";
 import { RetryCommand } from "../shared/retry-command.tsx";
 import { EvidenceSheet, type SheetState } from "./evidence.tsx";
-import { duration, shortSha, since, stamp, tokens } from "./task-format.ts";
 
 /** What Duration measures, beside the number and in its tooltip. */
 const DURATION_MEANING =
@@ -135,7 +142,7 @@ function facts(
   const inStatus =
     task.statusSince === undefined
       ? "—"
-      : `${since(task.statusSince, now)} since ${stamp(task.statusSince)}`;
+      : `${age(task.statusSince, now)} since ${stamp(task.statusSince)}`;
   const counted =
     task.cost.inputTokens === null && task.cost.outputTokens === null;
   return [
@@ -162,7 +169,7 @@ function facts(
     },
     {
       term: "Created",
-      value: `${stamp(task.createdAt)} (${since(task.createdAt, now)} ago)`,
+      value: `${stamp(task.createdAt)} (${age(task.createdAt, now)} ago)`,
     },
     { term: "In status", value: inStatus },
     {
@@ -208,11 +215,7 @@ export function TaskHeader(props: {
   const { task, now } = props;
   const stale = task.status === "running" && !task.runtimeAlive;
   return (
-    <section
-      aria-labelledby="task-title"
-      data-slot="task-head"
-      className="mb-lg"
-    >
+    <section aria-label={task.id} data-slot="task-head" className="mb-lg">
       <p data-slot="crumbs" className="m-0 mb-2xs text-sm text-muted">
         <a href="#/tasks">Tasks</a>
         {" / "}
@@ -224,13 +227,9 @@ export function TaskHeader(props: {
         data-slot="task-title-row"
         className="flex flex-wrap items-center gap-x-md gap-y-xs"
       >
-        <h1
-          id="task-title"
-          data-slot="task-id"
-          className="m-0 font-mono text-xl"
-        >
-          {task.id}
-        </h1>
+        <ViewTitle verbatim>
+          <span className="font-mono">{task.id}</span>
+        </ViewTitle>
         <StatusBadge status={task.status} meaning stale={stale} />
       </div>
       <Request request={task.request} />

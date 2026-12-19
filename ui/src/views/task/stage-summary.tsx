@@ -7,14 +7,12 @@ import type {
   StageVisitView,
   VisitCheckView,
 } from "../../../../src/ui/web/api-types.ts";
-import { costText, plural } from "../../format.ts";
+import { costText, plural, timeOfDay } from "../../format.ts";
 import { CountBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
 import { Icon } from "../../kit/icons.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { eventHref } from "./event-row.tsx";
-import { timeOfDay } from "./task-format.ts";
-import { TimelineIcon } from "./task-icons.tsx";
 
 function VisitCheck(props: { readonly check: VisitCheckView }) {
   const { check } = props;
@@ -25,7 +23,7 @@ function VisitCheck(props: { readonly check: VisitCheckView }) {
       className="flex flex-wrap items-center gap-x-xs text-sm"
     >
       {check.passed ? (
-        <TimelineIcon name="check-ran" size={12} />
+        <Icon name="check-ran" size={12} />
       ) : (
         <Icon name="error" size={12} />
       )}
@@ -125,7 +123,7 @@ function VisitRow(props: {
           {rework ? (
             <>
               {" · "}
-              <TimelineIcon name="kickback" size={11} /> rework
+              <Icon name="kickback" size={11} /> rework
             </>
           ) : null}
         </span>

@@ -18,7 +18,7 @@ import {
   text,
   yes,
 } from "./payload.ts";
-import { TimelineIcon } from "./task-icons.tsx";
+import { Icon } from "../../kit/icons.tsx";
 
 const option = lenient(z.object({ to: text, when: text }));
 const edge = lenient(
@@ -108,7 +108,7 @@ function EdgeChosen(props: BodyProps) {
           data-slot="kickback"
           className="m-0 mt-3xs flex items-center gap-2xs text-accent-ink"
         >
-          <TimelineIcon name="kickback" />
+          <Icon name="kickback" size={13} />
           <strong>Kickback:</strong>{" "}
           {`a person's answer${gates} sent the work back to a stage already visited`}
         </p>
