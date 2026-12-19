@@ -76,7 +76,8 @@ const SCRIPTED_BY = /(^|[-_ ])(script|test|bot|benchmark|operator)([-_ ]|$)/i;
  * Whether a recorded human action (a gate answer, a cancel, a retry) was a person's at a terminal
  * (decision 86). An action recorded as non-interactive, or from a script, test, CI or bot channel
  * or operator, is never counted as a person's; nor is one the log says nothing about. The control
- * room's `actor()` (src/ui/web/format.ts) says the same thing in words for the page.
+ * room's `actor()` (ui/src/format.ts) says the same thing in words for the page, and a test there
+ * holds the two to agree.
  */
 export function isPersonAction(who: {
   by?: unknown;

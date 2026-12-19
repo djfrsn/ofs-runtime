@@ -16,7 +16,7 @@ import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle } from "../../kit/text.tsx";
 import { ValidationBadge } from "./marks.tsx";
 
-/** The agreement record's numbers, in the current page's words. */
+/** The agreement record's numbers, in words. */
 export function agreementText(a: AgreementView): string {
   const parts = [
     `Agreement with a person’s labels: ${pctText(a.agreement)} on n=${a.n}`,

@@ -7,7 +7,7 @@ export function NotBuilt(props: { readonly view: ViewId }) {
     <EmptyState
       level={1}
       title={`${viewTitle(props.view)}: not built yet`}
-      text="This view is not built in the new page yet. The page that ofs ui serves today has it."
+      text="This view is not built yet."
     />
   );
 }

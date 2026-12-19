@@ -53,7 +53,7 @@ function typeMatches(types: readonly string[], type: string): boolean {
 /**
  * Whether a batch of new events concerns the filter: one of its events does. An empty batch
  * means "something changed that is not one event" (a factory became readable), so it always
- * does, as on the current page.
+ * does.
  */
 export function feedMatcher(
   filter: FeedFilter,

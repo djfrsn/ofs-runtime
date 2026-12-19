@@ -1,7 +1,6 @@
 /**
- * Load times of the new page in a real browser: the first view of the fixture home, and the
- * large case (a factory with 500 tasks, a task with 5,000 events) on a home of its own. Ported
- * from "load times and the large case in the browser" of `../ui.test.ts`.
+ * Load times of the page in a real browser: the first view of the fixture home, and the
+ * large case (a factory with 500 tasks, a task with 5,000 events) on a home of its own.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { watchedPage, type Setup } from "../helpers.js";
@@ -34,7 +33,7 @@ async function firstView(): Promise<void> {
     await w.page.goto(`${s.base}/#/`);
     await w.page.getByText("Ship this change to the storefront?").waitFor();
     const ms = Date.now() - start;
-    console.log(`browser (new page): fixture overview shown in ${ms} ms`);
+    console.log(`browser: fixture overview shown in ${ms} ms`);
     expect(ms).toBeLessThan(1000);
     await expectClean(w);
   } finally {
@@ -81,7 +80,7 @@ async function largeCase(): Promise<void> {
       .toBe("false");
     const chipMs = Date.now() - start;
     console.log(
-      `browser large (new page): task list first rows ${listMs} ms (${firstRows} rows, more on scroll); ` +
+      `browser large: task list first rows ${listMs} ms (${firstRows} rows, more on scroll); ` +
         `5,000-event task first event ${firstEventMs} ms, all rendered ${allMs} ms, ${nodes} DOM elements; filter chip ${chipMs} ms`,
     );
     expect(listMs).toBeLessThan(2000);

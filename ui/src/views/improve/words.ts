@@ -1,7 +1,6 @@
 /**
  * The Improve view's words and addresses, as pure functions: what the report left out, the
- * summary line, and the links to the task list and a task's timeline. The words are those of the
- * current page (`src/ui/web/views/improve.ts`, `src/ui/web/format.ts`).
+ * summary line, and the links to the task list and a task's timeline.
  */
 import type {
   ImproveProposalRowView,

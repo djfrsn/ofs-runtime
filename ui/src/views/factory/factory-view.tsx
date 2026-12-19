@@ -4,7 +4,7 @@
  * definition of the open stage beside it. `#/factory` is the first registered factory.
  *
  * The open stage is in the address so it can be linked to. Opening or closing one rewrites the
- * address in place (`replaceAddress`), as the current page does: the view stays as it is,
+ * address in place (`replaceAddress`): the view stays as it is,
  * nothing scrolls, and the keyboard goes to the stage's definition, and back to its box on close.
  * The blueprint is drawn once; only the live layer follows this factory's events.
  */

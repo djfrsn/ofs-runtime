@@ -1,8 +1,7 @@
 /**
  * The layout of a factory blueprint: a pure function from the blueprint the server sends to boxes
  * and polylines. No DOM, no measurement, no clock and no randomness, so the same blueprint always
- * lays out the same way. Ported from the current page (`src/ui/web/map-layout.ts`), whose numbers
- * it gives exactly.
+ * lays out the same way.
  *
  * It is a layered (Sugiyama-style) layout, one layer per step away from the scope's `start`:
  *

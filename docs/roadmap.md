@@ -161,7 +161,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   finished, to someone not looking (a notification is outside this version). Page. Source:
   [`dogfood.md`](dogfood.md).
 - **U4. Planned for M6b and not found:** a small map of the path a task took, on the task page
-  (not in `src/ui/web/views/task.ts` or [`ui.md`](ui.md)). Page. Source: the milestone's plan;
+  (not in the task view, `ui/src/views/task/`, or [`ui.md`](ui.md)). Page. Source: the milestone's plan;
   code.
 - **U5. A browser-test fixture folder stays under `/tmp`** when a run is killed. Tests. Source:
   [`dogfood.md`](dogfood.md) "Open".

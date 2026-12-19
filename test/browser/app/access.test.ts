@@ -1,7 +1,7 @@
 /**
- * Accessibility and screenshots of the new page in a real browser: axe on every view, under each
+ * Accessibility and screenshots of the page in a real browser: axe on every view, under each
  * built-in theme in light and in dark, with a screenshot of each; and a narrow window that never
- * scrolls the page sideways. Ported from "accessibility and screenshots" of `../ui.test.ts`.
+ * scrolls the page sideways.
  *
  * axe is injected, so its contexts bypass the page's policy; every other test keeps it strict.
  * Screenshots go to `test-output/ui-screenshots/app/<theme>/` (git-ignored), and with

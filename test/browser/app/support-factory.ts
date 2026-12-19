@@ -1,7 +1,7 @@
 /**
- * Support of the browser tests of the new page's map, numbers, measure, improve, accessibility
+ * Support of the browser tests of the page's map, numbers, measure, improve, accessibility
  * and load files: the fixture's ids by role, a fixture home of a test's own (broken or large) on a
- * server of the new page, waiting with a timeout that holds on a loaded machine, and finding a
+ * server of the page, waiting with a timeout that holds on a loaded machine, and finding a
  * stage box or a focused element by what a person or a screen reader is given.
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -36,7 +36,7 @@ export function taskId(s: Setup, role: string): string {
 }
 
 /**
- * A fixture home of the test's own, served with the new page and driven by the browser of the
+ * A fixture home of the test's own, served with the page and driven by the browser of the
  * shared setup (`browser`): for a home that is changed before the server reads it, or the large
  * one. `close` stops the server and removes the folder, and leaves the browser to its owner.
  */

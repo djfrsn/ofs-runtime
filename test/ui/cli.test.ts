@@ -118,12 +118,6 @@ describe("ofs ui --theme", () => {
     expect(result.code).toBe(0);
   });
 
-  it("has no --legacy-page any more: it is an unknown option (exit 2)", async () => {
-    const result = await ui(["--port", "0", "--legacy-page"], scratchEnv());
-    expect(result.code).toBe(2);
-    expect(result.err).toMatch(/unknown option.*--legacy-page/);
-  });
-
   it("exits 2 with a message naming --theme when the file is missing, a folder or too large", async () => {
     const dir = scratchDir();
     const big = join(dir, "big.css");

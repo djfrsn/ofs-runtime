@@ -1,8 +1,7 @@
 /**
  * The geometry of the kit's charts: pure functions from values to coordinates in a fixed viewBox.
  * No DOM, no measurement, no clock, so the same values always draw the same way and the layout is
- * tested on its own. Ported from the Numbers view (bars, stacks) and the Measure view (points),
- * which ported `niceCeiling` from the current page's `src/ui/web/chart-layout.ts`.
+ * tested on its own. Ported from the Numbers view (bars, stacks) and the Measure view (points).
  *
  * A value that was not reported is never a bar of length zero or a point at zero: it is left out
  * of the drawing and returned in `missing`, so the chart can list it under itself in words.

@@ -8,7 +8,7 @@ import type { TextRefView } from "../../../../src/ui/server/api-types.ts";
 
 /** A text, or `undefined` when it is missing or not a string. */
 export const text = z.string().optional().catch(undefined);
-/** A text, or "?" when it is missing or not a string: what the current page writes for a gap. */
+/** A text, or "?" when it is missing or not a string: what the timeline writes for a gap. */
 export const named = z.string().catch("?");
 /** A finite number, or `undefined`. */
 export const count = z.number().optional().catch(undefined);

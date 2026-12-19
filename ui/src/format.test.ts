@@ -25,7 +25,7 @@ import {
   turnsWithNoCost,
 } from "./format.ts";
 
-test("money is said as the current page says it", () => {
+test("money: two decimals, four below a cent, none from a hundred dollars up", () => {
   expect(money(0)).toBe("$0.00");
   expect(money(0.0042)).toBe("$0.0042");
   expect(money(-0.0042)).toBe("$-0.0042");

@@ -1,5 +1,5 @@
 /**
- * The map's words, in one place, as the current page says them: a stage's title, what it runs
+ * The map's words, in one place: a stage's title, what it runs
  * on, how a gate opens, and the whole name a screen reader hears on a stage box; and its
  * addresses and paths.
  */

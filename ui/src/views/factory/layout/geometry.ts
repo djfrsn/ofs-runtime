@@ -1,7 +1,6 @@
 /**
  * What the map's layout produces, the sizes it uses, and the small geometry it needs: boxes,
- * points, labels, the rectangle around a drawing, and moving a drawing. Ported from the current
- * page's `src/ui/web/map-layout.ts`; the same blueprint gives the same numbers as there.
+ * points, labels, the rectangle around a drawing, and moving a drawing.
  */
 
 export interface Rect {

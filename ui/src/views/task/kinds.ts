@@ -35,7 +35,7 @@ export interface KindChip {
   readonly hidden: boolean;
 }
 
-/** The chips, in the order the current page shows them. */
+/** The chips, in the order the timeline shows them. */
 export const KINDS: readonly KindChip[] = [
   { kind: "person", label: "People", icon: "person", hidden: false },
   { kind: "turn", label: "Agent turns", icon: "turn", hidden: false },

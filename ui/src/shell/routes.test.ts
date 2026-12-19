@@ -51,7 +51,7 @@ test("a late write never puts back the address of a view the person has left", (
   expect(window.location.hash).toBe("#/factory/f-1");
 });
 
-test("the current page's addresses keep their meaning", () => {
+test("the page's addresses keep their meaning", () => {
   expect(parseRoute("").view).toBe("overview");
   expect(parseRoute("#/").view).toBe("overview");
   expect(parseRoute("#/tasks?factory=f-1&status=failed").view).toBe("tasks");

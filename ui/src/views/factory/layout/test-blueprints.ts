@@ -1,7 +1,6 @@
 /**
  * Blueprints for the layout's tests: one stage, a small one with a loop and a fan-out, a nested
- * one, and a large one (forty stages in five scopes, loops, a self-loop, skipping transitions),
- * the same as the current page's own layout tests use.
+ * one, and a large one (forty stages in five scopes, loops, a self-loop, skipping transitions).
  */
 import type {
   MapBlueprintView,

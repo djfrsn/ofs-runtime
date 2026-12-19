@@ -33,9 +33,9 @@ import {
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
-/** What a Vite build of the new page looks like: hashed, lower-case names under `assets/`. */
-const NEW_INDEX = `<!doctype html>
-<html lang="en"><head><title>new page</title>
+/** What a Vite build of the page looks like: hashed, lower-case names under `assets/`. */
+const BUILT_INDEX = `<!doctype html>
+<html lang="en"><head><title>the page</title>
 <script type="module" crossorigin src="/assets/app-0f3a9c.js"></script>
 <link rel="stylesheet" crossorigin href="/assets/app-7b21de.css">
 <link rel="stylesheet" href="/theme.css">
@@ -58,7 +58,7 @@ beforeAll(async () => {
   scratch = mkdtempSync(join(tmpdir(), "ofs-ui-page-"));
   appRoot = join(scratch, "app");
   mkdirSync(join(appRoot, "assets"), { recursive: true });
-  writeFileSync(join(appRoot, "index.html"), NEW_INDEX);
+  writeFileSync(join(appRoot, "index.html"), BUILT_INDEX);
   writeFileSync(join(appRoot, "assets", "app-0f3a9c.js"), "export {};\n");
   writeFileSync(join(appRoot, "assets", "app-7b21de.css"), "body{}\n");
   // A file the default Vite names would produce: upper case in the hash. It must never be served.
@@ -107,12 +107,12 @@ function expectPolicy(r: Reply, what: string): void {
 }
 
 describe("the page", () => {
-  it("serves the new page at / with the policy, and its hashed files", async () => {
+  it("serves the page at / with the policy, and its hashed files", async () => {
     await withServer({ webRoot: appRoot }, async (port) => {
       const page = await http(port, "/");
       expect(page.status).toBe(200);
       expect(page.headers["content-type"]).toBe("text/html; charset=utf-8");
-      expect(page.body).toBe(NEW_INDEX);
+      expect(page.body).toBe(BUILT_INDEX);
       expectPolicy(page, "/");
       const script = await http(port, "/assets/app-0f3a9c.js");
       expect(script.status).toBe(200);
@@ -327,7 +327,7 @@ describe("no request reads another path", () => {
       // the page itself (as before this route existed), never the file it names.
       const slashes = await http(port, "//package.json");
       expect(slashes.status).toBe(200);
-      expect(slashes.body).toBe(NEW_INDEX);
+      expect(slashes.body).toBe(BUILT_INDEX);
     });
   });
 

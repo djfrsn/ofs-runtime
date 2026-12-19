@@ -1,6 +1,6 @@
 /**
  * The numbers of one set of tasks — the whole range, or one worker, model or adapter of a split —
- * in the sections of the current page: what finished, its cost, the human interventions, the
+ * in sections: what finished, its cost, the human interventions, the
  * share completed with no intervention, the time to completion, and rework.
  */
 import type { ReactNode } from "react";

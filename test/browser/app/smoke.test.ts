@@ -1,5 +1,5 @@
 /**
- * The new page in a real browser: every view renders under every built-in theme and under a
+ * The page in a real browser: every view renders under every built-in theme and under a
  * person's own theme file, with no request leaving the origin, no console error and no policy
  * violation. The tests of each view's content are in the other files of this folder.
  */
@@ -31,7 +31,7 @@ const THEME = `/* theme: Square teal */
 }
 `;
 
-describe("the new page with its built-in themes", () => {
+describe("the page with its built-in themes", () => {
   let s: Setup;
   beforeAll(async () => {
     s = await setupApp();
@@ -66,7 +66,7 @@ describe("the new page with its built-in themes", () => {
   }
 });
 
-describe("the new page with a person's own theme", () => {
+describe("the page with a person's own theme", () => {
   let s: Setup;
   let dir: string;
   beforeAll(async () => {
