@@ -648,7 +648,7 @@ const PLAN_PROOF: JsonObject = {
   ],
 };
 
-const DOCS_CHANGE: Record<string, string> = {
+const DOCS_CHANGE = {
   "docs/limits.md":
     "# Rate limits\n\nEach API key may make 600 requests per minute.\n",
   "tests/limits.test.sh": 'grep -q "600 requests per minute" docs/limits.md\n',
@@ -961,6 +961,12 @@ export async function makeFixtureHome(
 
   const tasks: Record<string, string> = {};
   const gates: Record<string, string> = {};
+  /** The id of the task started for `role`; every role is started before it is read. */
+  const taskOf = (role: string): string => {
+    const id = tasks[role];
+    if (id === undefined) throw new Error(`no task was started for ${role}`);
+    return id;
+  };
   const runtime = openRuntime(runtimeOptions);
   const start = async (factory: string, request: string, detach = false) => {
     const { task } = await startTask(runtime, { factory, request, detach });
@@ -980,12 +986,9 @@ export async function makeFixtureHome(
     who: { interactive: boolean } = NON_INTERACTIVE,
   ) => {
     const gateId = openGateOf(taskId);
-    answerGate(
-      runtime,
-      gateId,
-      { choice, ...(text !== undefined ? { text } : {}) },
-      who,
-    );
+    const gateAnswer: Parameters<typeof answerGate>[2] = { choice };
+    if (text !== undefined) gateAnswer.text = text;
+    answerGate(runtime, gateId, gateAnswer, who);
     await continueTask(runtime, taskId);
     return gateId;
   };
@@ -1188,7 +1191,7 @@ export async function makeFixtureHome(
     } catch (error) {
       if (
         !isSimulatedCrash(error) &&
-        !isSimulatedCrash((error as { cause?: unknown }).cause)
+        !(error instanceof Error && isSimulatedCrash(error.cause))
       )
         throw error;
     }
@@ -1216,9 +1219,9 @@ export async function makeFixtureHome(
     return out;
   };
   clock.at(-1, 18);
-  await cli(["score", tasks["proof"] as string, "--factory", "docs-site"]);
+  await cli(["score", taskOf("proof"), "--factory", "docs-site"]);
   const labels = join(root, "labels.yaml");
-  writeFileSync(labels, stringify({ [tasks["proof"] as string]: "solid" }));
+  writeFileSync(labels, stringify({ [taskOf("proof")]: "solid" }));
   await cli([
     "score",
     "agreement",
@@ -1229,12 +1232,7 @@ export async function makeFixtureHome(
     "docs-site",
   ]);
   clock.at(0, 9);
-  await cli([
-    "score",
-    tasks["proofSecond"] as string,
-    "--factory",
-    "docs-site",
-  ]);
+  await cli(["score", taskOf("proofSecond"), "--factory", "docs-site"]);
   // A benchmark run (its trial tasks live in the factory's separate benchmark area).
   clock.at(0, 9, 30);
   await cli(["bench", "smoke", "--factory", "docs-site"]);
@@ -1244,7 +1242,7 @@ export async function makeFixtureHome(
   const injected = injectEvents(
     shopPaths.stateDb,
     shop.id,
-    tasks["completed"] as string,
+    taskOf("completed"),
   );
 
   // The improve loop of docs-site: signals that repeat, and three proposals (no model is asked).
@@ -1254,23 +1252,16 @@ export async function makeFixtureHome(
     entry: docs,
     tasks: {
       candidate: [
-        tasks["proof"] as string,
-        tasks["proofSecond"] as string,
-        tasks["proofWaiting"] as string,
+        taskOf("proof"),
+        taskOf("proofSecond"),
+        taskOf("proofWaiting"),
       ],
-      underThreshold: [
-        tasks["proof"] as string,
-        tasks["docsWaiting"] as string,
-      ],
-      visitLimit: [
-        tasks["proof"] as string,
-        tasks["proof"] as string,
-        tasks["proofSecond"] as string,
-      ],
+      underThreshold: [taskOf("proof"), taskOf("docsWaiting")],
+      visitLimit: [taskOf("proof"), taskOf("proof"), taskOf("proofSecond")],
       dismissed: [
-        tasks["proof"] as string,
-        tasks["proofSecond"] as string,
-        tasks["proofWaiting"] as string,
+        taskOf("proof"),
+        taskOf("proofSecond"),
+        taskOf("proofWaiting"),
       ],
     },
   });
@@ -1310,13 +1301,10 @@ function injectEvents(
 ): FixtureManifest["injected"] {
   const db = new DatabaseSync(stateDb);
   try {
-    const max = Number(
-      (
-        db.prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM events").get() as {
-          seq: number;
-        }
-      ).seq,
-    );
+    const last = db
+      .prepare("SELECT COALESCE(MAX(seq), 0) AS seq FROM events")
+      .get();
+    const max = Number(last?.["seq"]);
     const base = { factoryId, taskId, runId: rootRunId(taskId) };
     const unknown = {
       schemaVersion: EVENT_SCHEMA_VERSION,
@@ -1407,6 +1395,12 @@ function improveRecord(input: {
   dismissed?: ProposalRecord["dismissed"];
 }): ProposalRecord {
   const p = input.pattern;
+  // Optional parts, each in the place the runtime writes it.
+  const rollup: Pick<ProposalRecord["pattern"], "rollup"> = {};
+  if (p.rollup) rollup.rollup = p.rollup;
+  const where: Pick<ProposalRecord, "git" | "patch"> = {};
+  if (input.git) where.git = input.git;
+  if (input.patch) where.patch = input.patch;
   const record: ProposalRecord = {
     schemaVersion: 1,
     id: input.id,
@@ -1424,7 +1418,7 @@ function improveRecord(input: {
       taskIds: p.taskIds,
       eventIds: p.eventIds,
       why: p.why ?? "threshold",
-      ...(p.rollup ? { rollup: p.rollup } : {}),
+      ...rollup,
       signals: p.signals,
     },
     session: {
@@ -1436,14 +1430,13 @@ function improveRecord(input: {
     turns: input.turns,
     cost: input.cost,
     mode: input.mode,
-    ...(input.git ? { git: input.git } : {}),
-    ...(input.patch ? { patch: input.patch } : {}),
+    ...where,
     files: input.files,
     summary: input.summary,
     changes: input.changes,
     bench: input.bench,
-    ...(input.dismissed ? { dismissed: input.dismissed } : {}),
   };
+  if (input.dismissed) record.dismissed = input.dismissed;
   return record;
 }
 
@@ -1857,13 +1850,14 @@ async function makeLarge(
 async function main(argv: string[]): Promise<number> {
   const args = argv.filter((a) => !a.startsWith("--"));
   const large = argv.includes("--large");
-  if (args.length !== 1 || argv.includes("--help")) {
+  const [dir] = args;
+  if (dir === undefined || args.length !== 1 || argv.includes("--help")) {
     process.stderr.write(
       "usage: make-fixture-home <dir> [--large]\n  <dir> must not exist or be empty; the $OFS_HOME is <dir>/home\n",
     );
     return 2;
   }
-  const target = resolve(args[0] as string);
+  const target = resolve(dir);
   if (existsSync(target) && readdirSync(target).length > 0) {
     process.stderr.write(`error: ${target} is not empty\n`);
     return 2;

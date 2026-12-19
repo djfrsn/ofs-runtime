@@ -1,8 +1,5 @@
 {
   "assertions": {
-    "src/ui/fixture/make-fixture-home.ts": {
-      "type assertion": 18
-    },
     "src/ui/web/api.ts": {
       "type assertion": 2
     },
@@ -87,9 +84,6 @@
   },
   "lint": {
     "src/ui/fixture/make-fixture-home.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 5,
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 18,
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
       "eslint(max-lines-per-function)": 4
