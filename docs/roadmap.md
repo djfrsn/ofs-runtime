@@ -149,19 +149,53 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   registered again (`src/runtime/runtime.ts`, `build`); whether the old state folder stays behind
   was not checked. Source: code.
 - **F9. Windows does not work yet, and no real-model run was made on Linux.** CI runs the
-  deterministic tests on Linux only. A Windows job was tried once on a branch
-  ([pull request 5](https://github.com/djfrsn/ofs-runtime/pull/5), a draft, not for merge): the
-  type check, the format check and the build pass; 84 tests in 40 of 89 files fail. The causes,
-  from the job's logs and the code: a short (8.3) temporary path that the runtime's real-path
-  function keeps and git does not (`src/registry/git.ts`, `realPath`), which breaks every task
-  that resumes in its worktree; state stores left open by test helpers; commands written for
-  `sh` and run by `cmd.exe` (`src/exec/commands.ts`); path separators in tests; `file:` sources
-  (`src/resolve/sources/git.ts`); POSIX quoting of commands printed for a person
-  (`src/improve/propose.ts`); a null device given to git as its global config in the bench
-  examples; a bare `tsc` spawned by the `ui` gate script. Three things need a design, not a fix:
-  which shell runs a factory's commands on Windows and how a command is stopped there, one form
-  for a path, and quoting for a person's shell. Two failures are not explained. Sources: README;
-  status; the job's logs.
+  deterministic tests on Linux only. A Windows job runs on a branch
+  ([pull request 5](https://github.com/djfrsn/ofs-runtime/pull/5), a draft, not for merge). Its
+  first run: 84 tests in 40 of 89 files failed. After the fixes of decisions D-win-1 and D-win-2
+  (and others: stores closed before a temp home is removed, one path separator in
+  comparisons, `file:` sources read with `node:url`, the quality scripts starting their tools
+  through node), the last run passes the type check, the format check, the build, the gate's
+  floor, the `ui` package's check and build, and 1218 of 1229 tests (4 skipped) in 115 of 121
+  files (1 skipped), the same with the runner's 8.3 short TEMP and with TEMP on a long path.
+  What fails:
+  - 5 tests in 4 files (`test/exec/store.test.ts`, `test/proof/artifact.test.ts`,
+    `test/proof/collect-branches.test.ts`, `test/proof/types.test.ts`): a check or proof command
+    written for `sh` (`$VAR`, `$(...)`, `{ ...; }`) is run by `cmd.exe`
+    (`src/exec/commands.ts`, `spawn` with `shell: true`). The runner has Git's `usr\bin` on the
+    path, so a plain `grep -q 2 value.txt` passes there; an ordinary Windows machine would fail
+    more. Needs a design: which shell runs a factory's commands on Windows (a `shell` setting:
+    `sh` through an explicit Git for Windows `bash.exe`, not `System32\bash.exe`, which is WSL;
+    `pwsh`/`powershell` with `-NoProfile -NonInteractive` and the script as `-EncodedCommand`,
+    and `exit $LASTEXITCODE` so a native command's code is the result; `cmd` as `/d /s /c`), and
+    how variables are named to the command in each (`$OFS_ARTIFACT`, `$env:OFS_ARTIFACT`,
+    `%OFS_ARTIFACT%`). And how a command is stopped there: on timeout `runCommand` kills only
+    the shell (`child.kill` on win32), and its children keep running and keep the output pipes
+    open; `reapGroup` in `src/harness/acp-client.ts` returns at once on win32, so an agent CLI's
+    children outlive the adapter. Windows has no process groups: `taskkill /pid <pid> /t /f`
+    walks the parent-process tree (and misses a child whose parent already exited); a job object
+    with kill-on-close catches every descendant but needs native code or a helper program, since
+    Node has no API for it.
+  - 2 tests in `test/improve/propose.test.ts`: the commands `ofs improve` prints for a person to
+    paste are quoted for a POSIX shell (`shellQuote` in `src/improve/propose.ts`): a path with a
+    backslash gets single quotes, which `cmd.exe` does not strip and PowerShell reads without
+    the `'\''` escape. Needs a design: whose shell the printed commands are for.
+  - The lint pins (`npm run pins`) on Windows: the strict type check prints CRLF line ends, which
+    the collector's pattern did not match, so a pinned finding counted as gone; fixed in
+    `quality/collect.ts` and not yet confirmed by a run. The coverage floor was not run on
+    Windows.
+  - Skipped on Windows: the theme test that takes read access away with `chmod`
+    (`test/ui/page.test.ts`), which Windows ignores.
+
+  Also open, found on the way: (1) line endings. Git for Windows' system configuration sets
+  `core.autocrlf=true`, and the runtime's own git calls do not pin it, so on such a machine the
+  clean checkout a proof runs in holds CRLF where the commit holds LF: an artifact proof's
+  sha256 then differs from the one computed elsewhere, and `ofs improve`'s worktree differs from
+  the committed factory. The tests pin it in their throwaway home (D-win-2); the runtime needs a
+  choice (pin `core.autocrlf=false` in its checkouts, or digest the committed blob). (2) One
+  form for a path: `realPath` now returns the long form git prints (D-win-1), while
+  `src/exec/home.ts`, `src/harness/permissions.ts`, `src/harness/models.ts` and the `ui` server
+  still use the JavaScript `realpathSync`, which keeps an 8.3 short name; no test fails on it
+  today. Sources: README; status; the job's logs.
 - **F10. Shared components:** withdrawn releases and a lock file are not implemented. Sources:
   decision 28; README.
 
