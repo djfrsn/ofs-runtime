@@ -1,0 +1,60 @@
+/**
+ * The turn in flight, at the foot of the timeline: "Turn running since <time>" with what it is
+ * about, the attempt, and the worker, adapter and model. When no runtime process is alive it says
+ * the turn was started and nothing runs it now, never that it is running (docs/ui.md).
+ */
+import type { TurnInProgressView } from "../../../../src/ui/web/api-types.ts";
+import { cx } from "../../kit/cx.ts";
+import { since, stamp } from "./task-format.ts";
+import { TimelineIcon } from "./task-icons.tsx";
+
+function about(turn: TurnInProgressView): string {
+  if (turn.kind === "gate") return "a gate decision";
+  if (turn.kind === "edge") return "an edge choice";
+  if (turn.kind === "judge") return "a judgement";
+  return `stage ${turn.stage ?? "?"}`;
+}
+
+export function RunningTurn(props: {
+  readonly turn: TurnInProgressView;
+  readonly now: string;
+}) {
+  const { turn } = props;
+  const on =
+    turn.adapter !== undefined && turn.model !== undefined
+      ? `${turn.adapter} / ${turn.model}`
+      : (turn.model ?? turn.adapter);
+  const who = [turn.worker, on]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+  const when = `${stamp(turn.startedAt)} (${since(turn.startedAt, props.now)} ago)`;
+  return (
+    <p
+      role="status"
+      data-slot="running-turn"
+      data-alive={turn.runtimeAlive ? "true" : "false"}
+      className={cx(
+        "m-0 mt-md flex flex-wrap items-center gap-xs rounded-card frame px-md py-xs",
+        turn.runtimeAlive
+          ? "border-accent-line bg-accent-tint"
+          : "border-line-strong bg-surface-alt",
+      )}
+    >
+      <TimelineIcon name="turn" />
+      {turn.runtimeAlive ? (
+        <span>
+          <strong>Turn running</strong> since {when}
+        </span>
+      ) : (
+        <span>
+          <strong>Turn started</strong> {when}; no runtime process is running it
+          now
+        </span>
+      )}
+      <span className="text-sm text-muted">
+        {" "}
+        · {about(turn)} · attempt {turn.attempt} · {who}
+      </span>
+    </p>
+  );
+}
