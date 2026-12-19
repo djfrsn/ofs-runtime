@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   DEFAULT_TURN_SETTINGS,
   MIN_TURN_SECONDS,
+  type Edge,
   type EffectiveFactory,
   type Gate,
   type Json,
@@ -277,6 +278,119 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
     };
   }
   return settings;
+}
+
+/** The shells a command stage may name (`x-ofs.run.shell`). There is no default. */
+export const RUN_SHELLS = ["sh", "bash", "pwsh", "powershell", "cmd"] as const;
+export type RunShell = (typeof RUN_SHELLS)[number];
+
+/** What one exit code of a command stage means. A code the map does not hold fails the task. */
+export type ExitResult = "success" | "fail";
+
+/** `x-ofs.run`: the command a leaf stage runs instead of an agent turn (docs/execution.md). */
+export interface RunSpec {
+  shell: RunShell;
+  command: string;
+  /** As written: a path relative to the folder a check would run in, or an absolute one. */
+  cwd?: string;
+  timeoutSeconds: number;
+  /** Exit code (as text) to its result; `{ "0": "success" }` when the stage lists none. */
+  exitCodes: Record<string, ExitResult>;
+  /** Variable name to a literal string or exactly one reference (docs/execution.md). */
+  env: Record<string, string>;
+}
+
+const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
+const ExitCodes = z.record(
+  z.string().regex(/^-?\d+$/),
+  z.enum(["success", "fail"]),
+);
+const RunEnv = z.record(z.string().regex(/^[A-Za-z_]\w*$/), z.string());
+
+/** `x-ofs.run` of a stage, or undefined when the stage runs an agent turn. */
+export function runSettings(stage: Stage): RunSpec | undefined {
+  const where = `stage ${stage.name}`;
+  const value = xofs(stage.ext, where)["run"];
+  if (value === undefined || value === null) return undefined;
+  const entry = RunEntry.safeParse(value);
+  if (!entry.success) {
+    throw new ConfigError(
+      `${where}: x-ofs.run needs a shell (${RUN_SHELLS.join(", ")}) and a command`,
+    );
+  }
+  const exitCodes = ExitCodes.safeParse(
+    entry.data["exitCodes"] ?? { 0: "success" },
+  );
+  if (!exitCodes.success) {
+    throw new ConfigError(
+      `${where}: x-ofs.run.exitCodes maps an exit code to success or fail`,
+    );
+  }
+  const env = RunEnv.safeParse(entry.data["env"] ?? {});
+  if (!env.success)
+    throw new ConfigError(`${where}: x-ofs.run.env maps names to strings`);
+  const spec: RunSpec = {
+    shell: entry.data.shell,
+    command: entry.data.command,
+    timeoutSeconds: positiveInt(
+      entry.data["timeoutSeconds"],
+      `${where}: x-ofs.run.timeoutSeconds`,
+      DEFAULT_CHECK_TIMEOUT_SECONDS,
+    ),
+    exitCodes: exitCodes.data,
+    env: env.data,
+  };
+  const cwd = z.string().min(1).safeParse(entry.data["cwd"]);
+  if (cwd.success) spec.cwd = cwd.data;
+  return spec;
+}
+
+/** A JSON scalar: what an edge condition compares (no conversion between the types). */
+const Scalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const WhenEntry = z.looseObject({ output: z.string().min(1) });
+
+/** `x-ofs.when` on an edge, as the runtime reads it. Exactly one of `equals` and `in`. */
+export interface EdgeCondition {
+  output: string;
+  /** The stage whose outputs are read; absent means the stage the edge leaves. */
+  of?: string;
+  equals?: Json;
+  in?: Json[];
+}
+
+/** `x-ofs.when` of an edge, or undefined when the edge carries no condition. */
+export function edgeCondition(edge: Edge): EdgeCondition | undefined {
+  const where = `edge to ${edge.to}`;
+  const value = xofs(edge.ext, where)["when"];
+  if (value === undefined || value === null) return undefined;
+  const entry = WhenEntry.safeParse(value);
+  if (!entry.success)
+    throw new ConfigError(`${where}: x-ofs.when needs an output key`);
+  const hasEquals = entry.data["equals"] !== undefined;
+  const hasIn = entry.data["in"] !== undefined;
+  if (hasEquals === hasIn) {
+    throw new ConfigError(
+      `${where}: x-ofs.when takes exactly one of equals and in`,
+    );
+  }
+  const condition: EdgeCondition = { output: entry.data.output };
+  const of = z.string().min(1).safeParse(entry.data["of"]);
+  if (of.success) condition.of = of.data;
+  if (hasEquals) {
+    const equals = Scalar.safeParse(entry.data["equals"]);
+    if (!equals.success)
+      throw new ConfigError(`${where}: x-ofs.when.equals must be a scalar`);
+    condition.equals = equals.data;
+    return condition;
+  }
+  const list = z.array(Scalar).min(1).safeParse(entry.data["in"]);
+  if (!list.success) {
+    throw new ConfigError(
+      `${where}: x-ofs.when.in must be a non-empty list of scalars`,
+    );
+  }
+  condition.in = list.data;
+  return condition;
 }
 
 /** A gate is unconditional when `when` is absent or empty (an empty override clears it). */

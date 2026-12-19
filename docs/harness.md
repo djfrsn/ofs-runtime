@@ -247,7 +247,17 @@ driver sends `session/cancel`, answers further permission requests of that sessi
 ## Permission policy
 
 Every `session/request_permission` is answered from one policy, the same for every agent.
-Nothing is shown to a person and nothing waits for one. A policy is data:
+Nothing is shown to a person and nothing waits for one.
+
+The policy covers what an **agent** asks to do. The commands the factory itself declares and the
+runtime runs — a stage's `x-ofs.checks`, a gate's `x-ofs.openIf`, a command stage's `x-ofs.run`
+([execution.md](execution.md)) and the proof commands of an approved plan — are **not** under
+it. They are the factory author's, read by whoever reviews the factory files, and they run as
+the person who started the runtime, with the cleaned environment of [config.md](config.md). A
+policy that denied them would be a guard against the author's own words; what limits them is
+that a person reads the factory (and, for a proof plan, approves it at a gate).
+
+A policy is data:
 
 ```yaml
 default: deny            # when no rule matches
@@ -398,6 +408,12 @@ runtime refuses to start on any error:
 | `harness/runner-local-only` | A `runner` without `acknowledgeLocalRunner`: this version runs agents on the local machine only. |
 | `harness/auth-secret-unsupported` | `harness.auth.source: secret`: the runtime never handles credential values. |
 | `harness/permissions-not-enforced` (warning) | The adapter does not send permission requests. |
+
+The same step checks one thing that is not about an adapter: `checkRunShells` (`src/exec/shells.ts`)
+reports `commands/shell-missing` for every command stage whose `x-ofs.run.shell` is not on this
+machine's `PATH`, naming the stage and the shell. A missing shell fails every visit of that
+stage and there is nobody to ask again, so the factory is refused before a task starts, and
+`ofs doctor` shows it for a registered factory.
 
 At session start the declared `loadSession` and HTTP/SSE MCP support are compared with
 what `initialize` reports; a mismatch fails the turn with `capability-mismatch`.

@@ -21,6 +21,7 @@ export type XOfsKind =
   | "factory"
   | "stage"
   | "gate"
+  | "edge"
   | "mcpServer"
   | "scorer"
   | "benchmarkTask"

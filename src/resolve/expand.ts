@@ -25,6 +25,7 @@ import { ResolveError } from "./errors.js";
 import {
   checkImportedScope,
   checkImportedStage,
+  checkImportedStartXOfs,
   checkImportedXOfs,
   type ScopeGraph,
   stagesOf,
@@ -254,6 +255,7 @@ export class BlueprintExpander {
     where: string,
   ): Expansion {
     checkImportedScope(graph, where, true);
+    checkImportedStartXOfs(graph, where);
     const leaves = new Map<string, ImportedLeaf>();
     const origin = new Map<string, string>();
     for (const { name } of stagesOf(graph)) origin.set(name, def.resolved);

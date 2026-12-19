@@ -15,6 +15,8 @@ choice the spec does not make is marked **Choice**.
 | `executor.ts` | The step machine: `createTask`, `run` |
 | `gates.ts` | `answerGate`, the only writer of gate answers |
 | `interventions.ts` | `cancelTask`, `retryTask` |
+| `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
+| `edge-output.ts` | Edges the runtime follows from a stage's outputs |
 | `workspace.ts` | `WorkspaceProvider` and the plain-folder provider |
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
@@ -104,6 +106,7 @@ under [Crashes, leases and errors](#crashes-leases-and-errors).
 | `edges` | Choose the next stage from the scope's `start` or a stage's `to` |
 | `enter` | Count the visit, check `maxVisits`, start a leaf or open a nested scope |
 | `turn` | One stage turn; parse, validate, then go to checks or completion |
+| `command` | Run the command of a command stage (`x-ofs.run`) |
 | `checks` | Run one check command |
 | `gates` | Evaluate one gate |
 | `wait` | Wait for a gate answer (no step until it is answered) |
@@ -145,6 +148,46 @@ feedback the agent would have got next), so `retryTask` can continue from it.
 - An edge is a **kickback** when a human answered a gate of the stage it leaves
   in this visit, and its target was visited before. It is marked on the
   `edge.chosen` event.
+
+### Edges decided by a stage's output
+
+An edge can carry a condition on a stage's output in its own `x-ofs`, beside the
+`when` sentence other tools read:
+
+```yaml
+to:
+  - stage: report
+    when: The command measured a small change.
+    x-ofs:
+      when: { output: size, equals: small }
+  - stage: review
+    when: The command measured a large change.
+    x-ofs:
+      when: { output: size, in: [large] }
+```
+
+- `output` is a **top-level key** of a stage's outputs. `of` names the stage
+  whose outputs are read; left out, it is the stage the edge leaves, so an edge
+  of a scope's `start` has to name one. A named stage must be of the same scope,
+  and its **latest outputs in this task** are read.
+- Exactly one of `equals` and `in`. Values are JSON scalars and are compared
+  strictly: the number `404` is not the string `"404"`, and a key the stage did
+  not write satisfies nothing.
+- When an edge list carries conditions, **the runtime follows the list itself**:
+  the first edge in order whose condition holds; else the edge that carries no
+  condition, if there is one; else the task fails with a reason that lists each
+  condition and the value it saw. No foreman turn is made, whatever the list's
+  length.
+- `edge.chosen` says `how: "output"` with the key, the stage and the value
+  ([events.md](events.md)); a value longer than 200 characters goes in by digest
+  and length.
+- In one list either every edge with a `when` carries an `x-ofs.when` or none
+  does: a mixed list is refused at `ofs validate` (`x-ofs/when-mixed-list`), so a
+  list is never followed half by the runtime and half by the foreman. **Choice:**
+  the vendored schema requires a `when` sentence on every edge of a list, so a
+  factory file cannot write the edge that carries no condition; the runtime's
+  fallback is there for a graph built in code, and a factory writes conditions
+  that cover every case (or lets the task fail saying which did not match).
 
 ### A leaf stage
 
@@ -204,6 +247,111 @@ After its commit, in the same step, the runtime proves every criterion of the ap
 clean checkouts and appends one `proof.evidence.collected` per criterion after
 `output.accepted` and `workspace.committed`, before `stage.ended`; a failed criterion is a rejection like a failed check. A plan stage's plan is
 validated after the output schema and recorded (`proof.plan.recorded`) with `output.accepted`.
+
+### A command stage
+
+A leaf stage can carry `x-ofs.run`. The runtime then runs a command instead of
+asking an agent for a turn. The stage is still valid OFS: it keeps a `worker` and
+a `prompt` because the spec requires them, and the prompt says in words what the
+command does, for a reader and for other tools. It is **never sent to an agent**:
+no session is opened for such a stage and no cost is recorded for it.
+
+```yaml
+measure:
+  worker: foreman
+  prompt: The runtime counts the lines the task changed and writes the size to its outputs file.
+  outputs: '{ "size": "small" or "large" }, written by the command.'
+  x-ofs:
+    run:
+      shell: sh
+      command: printf '{"size":"small"}' > "$OFS_OUTPUTS_FILE"
+      timeoutSeconds: 120
+      env:
+        CHANGE: "{{outputs.implement.summary}}"
+```
+
+**What runs.** `shell` is required and is one of `sh`, `bash`, `pwsh`,
+`powershell`, `cmd`; there is no default, so a factory says which shell its
+command is written for. The named program is started with the command as one
+argument — `sh -c`, `bash -c`, `pwsh -NoProfile -NonInteractive -Command`,
+`powershell -NoProfile -NonInteractive -Command`, `cmd /d /s /c` — never through
+`spawn(..., { shell: true })`, so the shell cannot be the machine's default
+instead of the factory's. It runs in its own process group and is killed at
+`timeoutSeconds` (default 600, the checks' default) exactly as a check is. `cwd`
+is a path relative to the folder a check of that stage would run in (an absolute
+one is allowed); without it, that folder. A shell this machine does not have is
+reported **before the task starts** — by the check the runtime runs before every
+run, and so by `ofs doctor` for a registered factory — with the stage and the
+shell named (`commands/shell-missing`). `pwsh`, `powershell` and `cmd` are
+covered by tests of how the argument list is built, not by running them: nothing
+of this runtime has run on Windows.
+
+**The environment.** Values of the task never become part of the command's text.
+An earlier stage's output is written by an agent, and text spliced into a command
+would let that agent choose what the runtime runs; so `{{` anywhere in `command`
+or `cwd` is refused at `ofs validate`, with a message that says to use `env`.
+What the command gets instead:
+
+| Variable | Value |
+| --- | --- |
+| `OFS_TASK_ID` | The task |
+| `OFS_STAGE` | The stage |
+| `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
+| `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
+
+`x-ofs.run.env` **adds** more; it cannot replace the four above or the
+agent-session marker (decision 222). Naming one of them is refused at
+`ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
+values after the stage's, so a graph that reaches the executor without that check
+still cannot move `OFS_OUTPUTS_FILE` or clear the marker. Each value is a literal
+string or **exactly one** reference, written with no spaces inside the braces:
+`{{task.id}}`, `{{task.branch}}` or `{{outputs.<stage>.<key>}}`, where `<key>` is
+a top-level key of that stage's latest outputs in this task (a value that is not
+a string is given as its JSON text; the reference splits at the last dot, so a
+stage name may hold one and a key may not). A reference to a stage the blueprint
+does not have is refused at `ofs validate`; a key that is missing when the stage
+runs fails the stage with a reason that names it, before the command is started.
+Everything else is the cleaned environment of [`config.md`](config.md) — the same
+rule as a check's, `commands.env.pass` included (decisions 221 and 243).
+
+**Outputs.** The runtime creates an empty file for each run of the command,
+outside the task's worktrees
+(`$OFS_HOME/factories/<id>/commands/<task>/<stage>-<visit>.json`), and passes its
+path as `OFS_OUTPUTS_FILE`. After a successful exit the file's content is the
+stage's outputs: one JSON object. A missing file, an empty one, or one that holds only
+blanks (the newline that `echo >` leaves) is `{}`. Anything else
+fails the task: not JSON, not an object, larger than 1 MiB, or no longer a
+regular file the runtime can read (a command that put a folder there, or took the
+right to read it away, fails the stage rather than throwing out of the step).
+Standard output and standard error go to the log as a blob, as a check's output
+does, and are **never** read as outputs. With `x-ofs.outputSchema` the outputs are validated
+against it, and a mismatch fails the task.
+
+**The result.** `exitCodes` maps an exit code to `success` or `fail`; the default
+is `{ 0: success }`, and a code that is not listed fails. A code mapped to
+`success` completes the stage: the runtime commits its work as after any leaf
+stage, the completion gates are evaluated as usual, and the task goes on along
+the stage's edges. Any other end — a code mapped to `fail`, one that is not
+listed, a timeout, a shell that cannot be started, outputs that are not outputs —
+**fails the task**, with a reason that says which of those it was, the exit code,
+and where the output is (the blob of the `command.ended` event). There is nobody
+to ask again, so `x-ofs.maxAttempts` does not apply to a command stage. A command
+that needs the task routed on its result exits with a code mapped to success and
+writes the result to its outputs file, where an edge condition can read it.
+
+**A crash while the command ran.** `command.started` is logged before the command
+starts and `command.ended` after it ends. When a task is continued and the log
+holds a start with no end for the current visit, the runtime does **not** run the
+command again by itself: it may have had effects. The task fails with a reason
+that says so, and `ofs retry` runs it again (decision 244).
+
+A stage with `run` cannot be combined with `x-ofs.checks`, `x-ofs.review`,
+`x-ofs.evidence`, `x-ofs.turn` or nested stages; each is its own diagnostic
+([validation.md](validation.md)). It can declare gates, and they are completion
+gates only: there is no worker turn that could ask for one.
+
+These commands are the factory author's, like checks. They are not under the
+agents' permission policy ([harness.md](harness.md)).
 
 ### Gates
 
@@ -370,11 +518,15 @@ so a re-issued turn gets the same reply.
 
 - `node:sqlite` on Node 24.18 prints no experimental warning; nothing is
   suppressed.
-- Check and `openIf` commands get a cleaned environment, never the runtime's
-  own: a fixed list of what a shell and the common tools need, the names the
-  machine config passes through (`commands.env.pass`), and on top of those
-  `ExecutorOptions.env`, `OFS_TASK_ID`, `OFS_STAGE` and the agent-session marker
-  when the runtime carries one, which win. The list and the reason for each
+- Check, `openIf` and command-stage commands get a cleaned environment, never the
+  runtime's own: a fixed list of what a shell and the common tools need, the
+  names the machine config passes through (`commands.env.pass`), and on top of
+  those what the runtime sets for the command itself (`OFS_TASK_ID`, `OFS_STAGE`,
+  and for a command stage `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE` and its
+  `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
+  which win. A check and an `openIf` command also get `ExecutorOptions.env`, an
+  embedder's own extra (a benchmark trial passes the runtime's whole environment
+  there); a **command stage does not** (decision 248). The list and the reason for each
   group are in `src/exec/command-env.ts`; what a command sees and why is in
   [`config.md`](config.md). The environment is never logged. Proof commands keep
   their own rule ([`proof.md`](proof.md)) and are not built from this one.

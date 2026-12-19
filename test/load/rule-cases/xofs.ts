@@ -1,4 +1,7 @@
-/** Rule cases: This runtime's `x-ofs` extension, `x-improve` and the review policy. */
+/**
+ * Rule cases: This runtime's `x-ofs` extension, `x-improve` and the review policy. Command
+ * stages and edges decided by output have their own file (`commands.ts`).
+ */
 import {
   F,
   IMPL,

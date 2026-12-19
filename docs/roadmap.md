@@ -287,8 +287,9 @@ Since `v0.2.1`, `main` holds, untagged:
 - No limit on the wall time of a turn; a turn is cut when the agent is silent for too long
   (`x-ofs.turn.stallSeconds`).
 - Of patch 0.2.2 below: the cleaned environment of commands the runtime runs (E3, decision O1)
-  and the refusal of a check on a stage that holds nested stages (E2). Command stages and edges
-  decided by output are being built. The Windows job is not green (F9).
+  and the refusal of a check on a stage that holds nested stages (E2); command stages and edges
+  decided by output, run once for real with `examples/command-factory`. The Windows job is not
+  green (F9), so no command stage has run on Windows.
 - `ofs verify` (it reports a task whose rows differ from its log; E5 is detected, not yet
   enforced) and the first-use checks of `ofs doctor` (F1 to F3).
 
@@ -377,20 +378,29 @@ items are pulled into the patch; the rest stays in 0.3.
 
 #### 0.2.2: command stages and edges decided by output
 
-- **Changes.** A leaf stage can say in `x-ofs` that the runtime runs a command instead of an agent
-  turn: shell, folder, command, timeout, exit codes mapped to success or failure, and an outputs
-  file whose JSON becomes the stage's outputs (standard output and error go to the log only). An
-  edge can carry a condition on a stage's output (`equals`, `in`) in its `x-ofs`, which the
-  runtime follows with no model call. Issue parts 3 (without retry and `finally`) and the edge
-  condition of part 6.
-- **Pulled forward.** E3 with decision O1: every new command inherits the environment rule, so it
-  is settled before the first one. E2: a command stage inside a scope would meet the same silent
-  path, so a check or command on a stage with nested stages is rejected at validate. F9: a Windows
-  job for the deterministic tests.
-- **Eval.** Tests that fail today: a check on a stage with nested stages is rejected (today the
-  task completes with no `check.ran`); a check command does not see a variable outside the agreed
-  environment. New tests: outputs come from the file and never from standard output; each exit
-  code mapping; a conditional edge taken with no agent turn in the log. The Windows job runs.
+- **Built.** A leaf stage with `x-ofs.run` runs a command instead of an agent turn: shell (`sh`,
+  `bash`, `pwsh`, `powershell`, `cmd`, started with the command as one argument), folder, timeout,
+  exit codes mapped to success or failure, and an outputs file whose JSON object becomes the
+  stage's outputs (standard output and error go to the log as a blob only). Values of the task
+  reach the command as environment variables, never as text in it (decision 243); a crash while a
+  command ran fails the task rather than running it again (decision 244). An edge carries a
+  condition on a stage's output (`equals`, `in`) in its `x-ofs`, and the runtime follows such a
+  list with no model call (decision 245), saying in `edge.chosen` which condition held
+  (decision 246). Each combination that is refused, and each mistake in a condition, has its own
+  diagnostic code with an invalid fixture. `examples/command-factory` uses both, end to end in the
+  tests. Issue parts 3 (without retry and `finally`) and the edge condition of part 6.
+- **Pulled forward.** E3 with decision O1 (done): the command stage inherits the cleaned
+  environment of decision 221, `commands.env.pass` included, and takes no embedder extra on top
+  of it (decision 248). E2 (done in this patch's first part): a check, and now a command, on a
+  stage with nested stages is rejected at validate.
+- **Left.** F9, the Windows job for the deterministic tests. `pwsh`, `powershell` and `cmd` are
+  covered by tests of how the argument list is built; nothing of this runtime has run on Windows,
+  so a factory that names them is untested where it is meant to be used.
+- **Eval.** Done: a check on a stage with nested stages is rejected; a check command does not see a
+  variable outside the agreed environment; outputs come from the file and never from standard
+  output; each exit-code mapping, an unlisted code, a timeout, bad outputs and a missing `env`
+  reference; the crash rule and the retry after it; a conditional edge taken with no agent turn in
+  the log. Not run: the Windows job.
 - **Size.** Large for a patch: a new kind of stage in the executor. The Windows job is of unknown
   size, because nothing of this runtime has run on Windows yet.
 - **Depends on.** O1; O2. Not at the same time as the runtime cleanup (see "In flight").

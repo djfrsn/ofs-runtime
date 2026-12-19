@@ -9,6 +9,7 @@ import { validateFactory } from "../../src/load/index.js";
 import { checkEffective } from "../../src/resolve/check.js";
 import type { EffectiveFactory, Stage } from "../../src/model/types.js";
 import { type Base, Fixture } from "../helpers/fixture.js";
+import { COMMAND_CASES } from "./rule-cases/commands.js";
 import { COMPONENT_CASES } from "./rule-cases/components.js";
 import { FACTORY_CASES } from "./rule-cases/factory.js";
 import { FILE_CASES } from "./rule-cases/files.js";
@@ -21,6 +22,7 @@ const cases: Case[] = [
   ...FILE_CASES,
   ...SCHEMA_CASES,
   ...XOFS_CASES,
+  ...COMMAND_CASES,
   ...COMPONENT_CASES,
   ...FACTORY_CASES,
   ...RESOURCE_CASES,
@@ -30,6 +32,10 @@ function key([code, file]: [string, string]): string {
   return `${code} @ ${file}`;
 }
 
+/**
+ * Copies still on disk. A case removes its own as its last step, so the cleanup of a few hundred
+ * copies is not one hook that can time out; this removes the copies of the cases that failed.
+ */
 const created: Fixture[] = [];
 afterAll(() => created.forEach((f) => f.cleanup()));
 
@@ -56,6 +62,7 @@ describe("validateFactory fixture cases", () => {
         expect(d.message).not.toContain(fixture.root);
         expect(d.message).not.toContain(dirname(fixture.root));
       }
+      fixture.cleanup();
     });
   }
 });

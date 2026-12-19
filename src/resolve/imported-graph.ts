@@ -3,8 +3,9 @@
  * document, so it is not schema-checked: these checks ask only for what expansion needs,
  * and fail with `extends/invalid-component`.
  */
-import type { Json, JsonObject } from "../model/types.js";
+import type { Diagnostic, Json, JsonObject } from "../model/types.js";
 import { checkGateXOfs, checkStageXOfs } from "../load/xofs.js";
+import { checkEdgeList } from "../load/xofs-edge.js";
 import { isObject, isString } from "../load/json.js";
 import { ResolveError } from "./errors.js";
 
@@ -103,7 +104,20 @@ export function checkImportedStage(
     );
 }
 
-/** Runs this runtime's `x-ofs` checks on an imported stage and its gates. */
+/** The first error of a component's `x-ofs`, as an `extends/invalid-component` failure. */
+function raise(problems: readonly Diagnostic[], about: string): void {
+  const first = problems.find((d) => d.severity === "error");
+  if (first)
+    fail(
+      `${about}: x-ofs${first.pointer ? ` at ${first.pointer}` : ""}: ${first.message}`,
+    );
+}
+
+/**
+ * Runs this runtime's `x-ofs` checks on an imported stage: the stage itself, its gates, and the
+ * edge lists it holds (its `to`, and its `start.to` when it is a nested scope). A component is
+ * not schema-checked, so these are the only checks its `x-ofs` gets.
+ */
 export function checkImportedXOfs(
   name: string,
   stage: JsonObject,
@@ -117,9 +131,19 @@ export function checkImportedXOfs(
           ...checkGateXOfs(value, "component", `/${name}/gates/${gate}`),
         );
   }
-  const first = problems.find((d) => d.severity === "error");
-  if (first)
-    fail(
-      `${where}: stage ${JSON.stringify(name)}: x-ofs${first.pointer ? ` at ${first.pointer}` : ""}: ${first.message}`,
+  problems.push(...checkEdgeList(stage["to"], "component", `/${name}/to`));
+  const start = stage["start"];
+  if (isObject(start)) {
+    problems.push(
+      ...checkEdgeList(start["to"], "component", `/${name}/start/to`),
     );
+  }
+  raise(problems, `${where}: stage ${JSON.stringify(name)}`);
+}
+
+/** The same for the `start.to` of a component graph's root, which belongs to no stage. */
+export function checkImportedStartXOfs(scope: JsonObject, where: string): void {
+  const start = scope["start"];
+  if (!isObject(start)) return;
+  raise(checkEdgeList(start["to"], "component", "/start/to"), where);
 }

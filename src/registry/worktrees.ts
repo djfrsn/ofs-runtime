@@ -223,14 +223,19 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         git: true,
         baseCommit: only.baseCommit,
         repos: preparedRepos,
+        branch,
       };
     }
-    return {
+    // The branch is named only when a worktree of the task is on it; without one there is no
+    // task branch, and `OFS_TASK_BRANCH` is empty (docs/execution.md).
+    const several: PreparedWorkspace = {
       cwd: realPath(dir),
       git: false,
       baseCommit: null,
       repos: preparedRepos,
     };
+    if (prepared.length > 0) several.branch = branch;
+    return several;
   }
 
   /**

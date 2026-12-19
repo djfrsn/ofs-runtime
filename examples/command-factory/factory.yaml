@@ -1,0 +1,92 @@
+schemaVersion: "0.2.0"
+name: command-factory
+description: >-
+  Shows the two things a factory can do without a model: a stage whose work is a command the
+  runtime runs (`x-ofs.run`), and edges the runtime follows from that stage's outputs
+  (`x-ofs.when`). An agent writes the change, the command measures it and writes one JSON object
+  to the file the runtime gives it, and the result routes the task with no foreman turn.
+
+codeForges:
+  - github
+
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. Keep the diff small.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the change.
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [summary]
+          properties:
+            summary: { type: string }
+      to: measure
+
+    # A command stage. It keeps a worker and a prompt because the spec requires them; the prompt
+    # says in words what the command does and is never sent to an agent. No session is opened for
+    # this stage and no cost is recorded for it.
+    measure:
+      worker: foreman
+      prompt: |
+        The runtime runs a command instead of an agent turn: it counts the lines the task
+        changed and writes { "size": "small" | "large" } to its outputs file.
+      outputs: '{ "size": "small" or "large" }, written by the command.'
+      x-ofs:
+        run:
+          shell: sh
+          # Values of the task never become part of this text. They arrive as variables: the
+          # four the runtime always sets, and the one `env` below adds.
+          command: >-
+            echo "measuring: $CHANGE" >&2;
+            lines=$(git diff --numstat "$OFS_TASK_BRANCH~1" |
+            awk '{ added += $1; removed += $2 } END { print added + removed + 0 }');
+            if [ "${lines:-0}" -gt 20 ]; then size=large; else size=small; fi;
+            printf '{"size":"%s","lines":%s}' "$size" "${lines:-0}" > "$OFS_OUTPUTS_FILE"
+          timeoutSeconds: 120
+          env:
+            # Exactly one reference: the runtime resolves it, the command reads it as a variable.
+            CHANGE: "{{outputs.implement.summary}}"
+        outputSchema:
+          type: object
+          required: [size]
+          properties:
+            size: { enum: [small, large] }
+            lines: { type: integer }
+      to:
+        # Both edges carry a condition, so the runtime follows the list itself: no foreman turn.
+        - stage: report
+          when: The command measured a small change.
+          x-ofs:
+            when: { output: size, equals: small }
+        - stage: review
+          when: The command measured a large change.
+          x-ofs:
+            when: { output: size, in: [large] }
+
+    review:
+      worker: reviewer
+      prompt: Read the diff. Say whether it may go on, and what to change if not.
+      outputs: A verdict and the findings behind it.
+      x-ofs:
+        session: fresh
+      to: report
+
+    report:
+      worker: foreman
+      prompt: Summarise what changed, how large it was, and what the review said if it ran.
+      outputs: A short report.
+      to: end

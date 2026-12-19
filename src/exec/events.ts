@@ -42,6 +42,24 @@ export interface EdgeOption {
   when?: string;
 }
 
+/**
+ * The condition that chose an edge (`how: "output"`): the output key, the stage it was read
+ * from, and the value seen. A value whose JSON text is longer than `MAX_LOGGED_VALUE`
+ * characters is logged by digest and length instead.
+ */
+export interface EdgeConditionPayload {
+  output: string;
+  of: string;
+  value?: Json;
+  /** sha256 of the value's JSON text, for a value too long to log. */
+  digest?: string;
+  /** Length of that JSON text in characters. */
+  length?: number;
+}
+
+/** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
+export const MAX_LOGGED_VALUE = 200;
+
 interface Usage {
   inputTokens?: number;
   outputTokens?: number;
@@ -104,6 +122,18 @@ export interface WorkspacePreparedPayload {
    */
   from: "prepare" | "stage.started";
 }
+
+/**
+ * How a command stage's command ended: the result its exit code maps to, a code the stage does
+ * not list, the timeout, a shell that could not be started, or outputs that are not outputs.
+ */
+export type CommandOutcome =
+  | "success"
+  | "fail"
+  | "unlisted"
+  | "timeout"
+  | "not-started"
+  | "bad-outputs";
 
 export type RiskTier = "low" | "medium" | "high";
 export type ReviewIndependence =
@@ -179,9 +209,12 @@ export interface PayloadMap {
     scope: string;
     from: string;
     to: string;
-    how: "code" | "model";
+    /** `code`: the only edge. `model`: the scope worker chose. `output`: a stage's output did. */
+    how: "code" | "model" | "output";
     choice?: number;
     reason?: string;
+    /** `how: output`: the condition that held, absent for the edge that carries none. */
+    condition?: EdgeConditionPayload;
     options: EdgeOption[];
     /** The edge follows a human gate answer of `from` and sends work back to a stage already visited. */
     kickback: boolean;
@@ -245,6 +278,33 @@ export interface PayloadMap {
     timedOut: boolean;
     durationMs: number;
     output: TextRef;
+  };
+  // --- command stages (`x-ofs.run`, docs/execution.md) ---------------------
+  /**
+   * Written on its own right before the command of a command stage starts, so a log that holds
+   * it without a `command.ended` says the runtime died while the command ran (the crash rule).
+   */
+  "command.started": {
+    visit: number;
+    shell: string;
+    command: string;
+    /** `x-ofs.run.cwd` as written; absent when the stage took the default folder. */
+    cwd?: string;
+    /** The outputs file of this run, relative to the factory folder. */
+    outputsFile: string;
+  };
+  /** The command of a command stage ended, however it ended. */
+  "command.ended": {
+    visit: number;
+    exitCode: number | null;
+    timedOut: boolean;
+    durationMs: number;
+    /** What the end was: the exit code's mapping, or why there is no usable result. */
+    result: CommandOutcome;
+    /** Standard output and error, as a check's output: a blob, never read as outputs. */
+    output: TextRef;
+    /** Why the stage failed; absent when `result` is `success`. */
+    reason?: string;
   };
   // --- gates -------------------------------------------------------------------
   "gate.evaluated": {

@@ -28,6 +28,112 @@ export const COMPONENT_CODES = {
       "`x-ofs.checks` on a stage that holds nested stages: only a leaf stage runs checks, so they would never run. Declare them on a stage inside the scope.",
     postExpansion: true,
   },
+  "x-ofs/run-on-scope-stage": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run` on a stage that holds nested stages: only a leaf stage runs work of its own.",
+  },
+  "x-ofs/run-with-checks": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run` next to `x-ofs.checks`: a command stage is its own check, and a failed command fails the task.",
+  },
+  "x-ofs/run-with-review": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run` next to `x-ofs.review`: a review stage is an agent turn.",
+  },
+  "x-ofs/run-with-evidence": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run` next to `x-ofs.evidence`: evidence is collected after a stage an agent worked.",
+  },
+  "x-ofs/run-with-turn": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.run` next to `x-ofs.turn`: a command stage runs no turn, and its limit is `x-ofs.run.timeoutSeconds`.",
+  },
+  "x-ofs/run-placeholder-in-command": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`{{` in `x-ofs.run.command` or `x-ofs.run.cwd`: a value of the task reaches the command through `x-ofs.run.env`, never as text.",
+  },
+  "x-ofs/run-invalid-env-reference": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An `x-ofs.run.env` value holds `{{` but is not exactly one of `{{task.id}}`, `{{task.branch}}` and `{{outputs.<stage>.<key>}}`.",
+  },
+  "x-ofs/run-reserved-env-name": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An `x-ofs.run.env` entry names a variable the runtime sets for every command stage (`OFS_TASK_ID`, `OFS_STAGE`, `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE`) or the agent-session marker.",
+  },
+  "x-ofs/run-unknown-env-stage": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An `x-ofs.run.env` value reads `{{outputs.<stage>.<key>}}` of a stage the blueprint does not have.",
+    postExpansion: true,
+  },
+  "x-ofs/when-unknown-key": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "A key under an edge's `x-ofs.when` other than `output`, `of`, `equals` and `in`.",
+  },
+  "x-ofs/when-one-of-equals-in": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "An edge's `x-ofs.when` sets both `equals` and `in`, or neither.",
+  },
+  "x-ofs/when-invalid-value": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when` compares against something that is not a JSON scalar (or an empty `in` list).",
+  },
+  "x-ofs/when-without-sentence": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge with `x-ofs.when` has no `when` sentence; other tools read the sentence.",
+  },
+  "x-ofs/when-mixed-list": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "One edge list where some edges carry `x-ofs.when` and others do not: either the runtime follows the list or the foreman does.",
+  },
+  "x-ofs/when-unknown-stage": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "An edge's `x-ofs.when.of` is not a stage of the scope the edge is in (a `start` edge must name one).",
+    postExpansion: true,
+  },
   "gate/openif-with-when": {
     section: "x-ofs",
     by: "code",

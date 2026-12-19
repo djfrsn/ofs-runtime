@@ -46,6 +46,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | Where | Field | Meaning |
 | --- | --- | --- |
 | stage | `x-ofs.checks` | List of `{ name, run, timeoutSeconds? }`. The runtime runs each command in the task workspace after the stage's turn. A non-zero exit sends the output back to the stage; the stage does not advance. |
+| stage | `x-ofs.run` | `{ shell, command, cwd?, timeoutSeconds?, exitCodes?, env? }`: the stage's work is this command, run by the runtime instead of an agent turn. Its outputs are the JSON object it writes to `OFS_OUTPUTS_FILE`. Not combinable with `checks`, `review`, `evidence`, `turn` or nested stages. See [`execution.md`](execution.md). |
 | stage | `x-ofs.maxAttempts` | How many times the stage is asked again in one visit after a failed check or an invalid output (default 3). After that the task fails. |
 | stage | `x-ofs.maxVisits` | How many times a task may enter the stage (default 5). The counter is in the state store. Exceeding it fails the task. |
 | stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |
@@ -55,6 +56,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
 | gate | `x-ofs.openIf` | `{ run }`. A mechanical condition instead of `when`: the gate opens if the command exits 0. |
+| edge | `x-ofs.when` | `{ output, of?, equals \| in }`: a condition on a stage's output that the runtime follows with no model call, beside the `when` sentence other tools read. See [`execution.md`](execution.md). |
 | factory | `x-ofs.sources` | Component sources for `extends` (git sources and paths relative to the factory root). |
 | factory | `x-ofs.permissions` | The permission policy for agent tool calls: `{ default?, mode?: extend \| replace, rules? }`, each rule with an `action` (allow or deny) and its matchers. |
 | factory | `x-ofs.risk` | `{ default?, rules?, testFiles? }`: the mechanical risk tier of a review from the task's diff (rules on `paths`, `minDiffLines`, `testFilesChanged`). See [`review.md`](review.md). |
@@ -79,7 +81,11 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
   outputs, runs the stage's checks, evaluates the stage's gates in order, then
   picks the next edge.
 - An unconditional edge is followed by code. For a conditional list, the scope's
-  worker is asked to pick one, and the runtime accepts only an index in the list.
+  worker is asked to pick one, and the runtime accepts only an index in the list;
+  a list whose edges carry `x-ofs.when` is followed by code too, from a stage's
+  output.
+- A leaf stage with `x-ofs.run` runs a command instead of a turn: no session, no
+  cost, outputs from a file, and any end but a successful one fails the task.
 - A gate without `when` always opens. With `when`, the scope's worker decides;
   with `x-ofs.openIf`, a command decides. A stage can also ask for one of its own
   declared gates before its work is done.

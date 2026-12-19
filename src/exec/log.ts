@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { Json, JsonObject } from "../model/types.js";
-import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
+import type {
+  OfsEvent,
+  PayloadMap,
+  TextRef,
+  WorkspacePreparedPayload,
+} from "./events.js";
 import type { Store } from "./store.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
@@ -179,6 +184,23 @@ function describePrepared(p: WorkspacePreparedPayload): string {
   return `workspace prepared: ${where.length > 0 ? where.join(", ") : "a plain folder"}${from}`;
 }
 
+/** How an edge was chosen, in one phrase: by code, by a worker, or by a stage's output. */
+function edgeChoice(
+  payload: PayloadMap["edge.chosen"],
+  worker: string,
+): string {
+  if (payload.how === "code") return "by code";
+  if (payload.how === "model")
+    return `by ${worker}: ${payload.choice} of ${payload.options.length}`;
+  const condition = payload.condition;
+  if (condition === undefined) return "by output: no condition held";
+  const seen =
+    condition.digest === undefined
+      ? JSON.stringify(condition.value)
+      : `sha256 ${condition.digest.slice(0, 12)} (${condition.length} characters)`;
+  return `by output ${condition.of}.${condition.output} = ${seen}`;
+}
+
 /** Edges and agent sessions. */
 function describeEdgeEvent(
   e: OfsEvent,
@@ -187,10 +209,7 @@ function describeEdgeEvent(
   const { worker, taskPrefix } = labels;
   switch (e.type) {
     case "edge.chosen": {
-      const by =
-        e.payload.how === "code"
-          ? "by code"
-          : `by ${worker}: ${e.payload.choice} of ${e.payload.options.length}`;
+      const by = edgeChoice(e.payload, worker);
       return `edge ${e.payload.from} -> ${e.payload.to} (${by})${e.payload.kickback ? " [kickback]" : ""}`;
     }
     case "edge.rejected":
@@ -246,6 +265,10 @@ function describeOutputEvent(
       return `outputs accepted (attempt ${e.payload.attempt}): ${compact(e.payload.outputs)}`;
     case "check.ran":
       return `check ${e.payload.name}: ${e.payload.passed ? "passed" : e.payload.timedOut ? "timed out" : `failed (exit ${e.payload.exitCode ?? "none"})`}`;
+    case "command.started":
+      return `command started (${e.payload.shell}): ${quote(e.payload.command)}`;
+    case "command.ended":
+      return `command ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
       return undefined;
   }

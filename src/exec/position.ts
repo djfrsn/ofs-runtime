@@ -75,6 +75,12 @@ export type Phase =
       /** Set when the turn continues the stage after a gate it asked for was answered. */
       afterGate?: string;
     } & Retry)
+  /** Run the command of a command stage (`x-ofs.run`): no turn, no session, one attempt. */
+  | {
+      kind: "command";
+      stage: string;
+      visit: number;
+    }
   /** Run the stage's checks, starting at `index`, on outputs that already passed validation. */
   | {
       kind: "checks";

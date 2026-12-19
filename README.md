@@ -13,6 +13,11 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
   work of its stage, or picks one of the edges the blueprint offers.
 - **Checks.** A stage can name commands (for example `npm test`). The runtime runs them itself;
   a stage is not done until they pass.
+- **Work without a model.** A stage's work can be a command instead of an agent turn: the
+  runtime runs it in the shell the factory names and takes the stage's outputs from a JSON file
+  the command writes. An edge can carry a condition on those outputs, and the runtime follows it
+  with no model call. Checks, those commands and the proof commands are the factory author's,
+  run by the runtime; they are not under the agents' permission policy.
 - **Human gates.** A task stops at a gate until a person answers it with `ofs answer`. There is
   no agent tool that answers a gate.
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
@@ -393,6 +398,12 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 - **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
   (`limits.parallelRuns`, default 2).
+- **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs its command
+  once: there is no retry, no interval to wait on and no `finally` step, so anything but a
+  successful end fails the task and a person runs `ofs retry`. Its commands run as you, outside
+  the agents' permission policy, like checks: read the factory files before you run them.
+  `sh` and `bash` are tested; `pwsh`, `powershell` and `cmd` are built and refused when the shell
+  is missing, but no run of this runtime has happened on Windows.
 
 [`docs/decisions.md`](docs/decisions.md) lists every choice that the spec left open.
 
