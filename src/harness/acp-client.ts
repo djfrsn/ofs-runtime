@@ -229,7 +229,7 @@ export class AcpAgentProcess {
         agent.connection.agent.request("initialize", {
           protocolVersion: 1,
           clientCapabilities: {},
-          clientInfo: { name: "ofs-runtime", version: "0.2.2" },
+          clientInfo: { name: "ofs-runtime", version: "0.2.3" },
         }),
         "initialize",
       );

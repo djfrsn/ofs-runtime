@@ -41,7 +41,7 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 
 The runtime is generic: it holds no workflow of its own. The factory files decide everything.
 
-**Status:** v0.2.2. It runs real factories on real models, on one machine. It is young: read
+**Status:** v0.2.3. It runs real factories on real models, on one machine. It is young: read
 [Known limits](#known-limits) and [`docs/status.md`](docs/status.md) before relying on it.
 
 ## Requirements

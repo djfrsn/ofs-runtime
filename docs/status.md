@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.2. This page says, for each published tag, what that version holds
+The current version is 0.2.3. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -15,14 +15,13 @@ never run in CI.
 | `v0.2.0` | `7b78758` | M7 Proof, M8 Review policy | 679, 2 skipped |
 | `v0.2.1` | `0159d3e` | M6b Control room, M6c Improve, the dogfood record, smaller changes listed below | 994, 2 skipped; and 59 browser tests |
 | `v0.2.2` | `53910c4` | Command stages and edges decided by output, the quality gate, the rebuilt control room page, hardening items E1 to E3 and part of E4, `ofs verify`, the Windows test job, smaller changes listed below | Linux: 1370, 14 skipped, 406 of the page's own and 70 browser tests. Windows: 1374, 10 skipped, 406 of the page's own |
+| `v0.2.3` | the commit of the tag | Running a command again later and steps that run when a task ends, the two guards delivery rests on (a gate's answer, the factory's files), documents attached to a task, permissions by the kind of the turn, the review told where it stands | Linux: 1549, 14 skipped, 419 of the page's own and 71 browser tests. Windows: 1551, 12 skipped, 419 of the page's own |
 
 Of the skipped tests, 2 need a local clone of Warp's components and 1 is a rule fixture marked to
 skip. The others depend on the machine: on Linux, tests of a shell it does not have (Windows
 PowerShell and `cmd`); on Windows, tests that need a file made unreadable with `chmod`, a command
 quoted for `sh`, or a machine that lacks one of the shells.
 
-`main` has moved past `v0.2.2`; what it holds since is listed under "In flight" in
-[`roadmap.md`](roadmap.md) and is in no tag yet.
 
 ## v0.1.0: M1 to M6
 
@@ -265,3 +264,36 @@ known to be missing, weak or unverified, with a proposed order. In short: local 
 network policy, hooks or secret injection (factories that declare them are rejected); automations
 are validated but never fired; no pull requests; on Windows only the deterministic tests have run
 (CI).
+
+## v0.2.3: waits and end steps, two guards, attached documents, turns that may not write
+
+The second patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+0.2.3), and what `main` took in beside it.
+
+| Part | Eval | Result |
+| --- | --- | --- |
+| Running a command again later, and `x-ofs.finally` | Deterministic tests with a fake clock: a wait met on the third run, outputs of the successful run only, a restart mid-wait, a due time in the past, each limit reached, no run slot held while waiting, cancel during a wait, the crash rules, the steps after each kind of end and again after `ofs retry`, each new diagnostic with an invalid fixture, `examples/wait-factory` end to end (`test/exec`, `test/load`, `test/runtime/wait-*.test.ts`) | **Passed. No real run.** Changed at the merge: a finished task owes end steps only under the factory it ran under (decision 282), so a step declared later is not run for tasks that already ended. |
+| A gate's answer must be in the log (E5) | Tests that failed before: a gate row answered by hand opens the gate again, and the task does not continue (`test/runtime`, `test/exec`) | **Passed.** |
+| The factory a task runs under (E7) | Tests that failed before: a factory file edited during a task stops it until `ofs accept`; a long-running `ofs start` builds the files as they are now; a waiting task is held at its due time (`test/runtime/factory-*.test.ts`, `wait-slots.test.ts`) | **Passed.** `ofs accept` shows digests, not what changed. |
+| Documents attached to a task (U7) | Tests of attaching with `ofs run --attach`, through the MCP tool and by a stage's `x-ofs.documents`; versions; the limits; the text a stage's prompt gets; the route and its policy, and the page in a real browser (`test/documents`, `test/ui`, `test/browser`) | **Passed.** A document can still send its own frame to another address when opened ([`ui.md`](ui.md)). |
+| Turns that may not change files | Tests that failed before: an edge, gate or judge turn asking to edit or run a command is refused, a review stage's turn asking to edit is refused, no override loosens it; a turn that writes without asking is logged, undone and asked again, also after a crash (`test/harness/permissions-turn.test.ts`, `test/review/turn-guard.test.ts`) | **Passed.** Found in real use: a scope worker had edited the code in its edge turns ([`dogfood.md`](dogfood.md)). A judge's turn is not checked by result. |
+| A review told where it stands | Tests of the prompt's new section and of the brief; a replay of one real fourth review on two models (`test/review`) | **Passed; the replay approved with its findings listed on both models.** Not yet seen in a real task. |
+
+**Smaller changes in 0.2.3:**
+
+- This repository's factory: a high or medium finding sends a change back, a low one is listed
+  with the approval; on the last review a task may make, only a high one goes back.
+- Test time limits on the Windows job are 180 s: a test that builds a whole fixture passed 60 s
+  once there.
+
+**Real use.** Two more tasks on this repository through its own factory, on 2026-12-19: both
+failed at the visit limit with one to three small findings left and were merged by hand; 316.85
+USD reported ([`dogfood.md`](dogfood.md)). Both ran before the review was told where it stands.
+
+**Not run for 0.2.3.**
+
+- A wait or a `finally` step in a real factory, and any real-model run of this version beyond one
+  trivial turn and the review replay.
+- A real task under the new permission rules and the new review prompt.
+- Any real-model run on Windows or Linux.
+- A person at any gate.

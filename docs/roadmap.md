@@ -356,12 +356,18 @@ work below; the rest is under "Not planned".
 - `ofs verify` (it reports a task whose rows differ from its log) and the first-use checks of
   `ofs doctor` (F1 to F3).
 
-Since `v0.2.2`, `main` holds, untagged, two things patch 0.2.4 rests on:
+`v0.2.3` holds, on top of `v0.2.2`:
 
+- Patch 0.2.3 below: a command stage that asks to be run again later (a wait), and
+  `x-ofs.finally` steps at every end of a task.
 - E5: a task leaves a gate only when its log holds the answer; a gate row written by hand opens
   the gate again (decision 254).
 - E7: a task records the digest of the factory it runs under, and a run that finds the factory's
   files changed stops it until a person runs `ofs accept` (decisions 256 to 260).
+- U7: documents attached to a task (decisions 261 to 271).
+- A turn that may not change files cannot: permissions by the kind of the turn, and a check of
+  the worktree after it (decisions 283 to 288).
+- A review is told which review it is and what the earlier ones found (decision 272).
 
 ## Proposed 0.2.x: commands the factory declares and the runtime runs
 
