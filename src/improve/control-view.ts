@@ -311,7 +311,10 @@ function describeBlueprint(parts: readonly string[]): Refusal {
   if (parts.includes("x-ofs")) {
     return describeStageXofs(parts, stage);
   }
-  if (stage !== undefined && parts[parts.indexOf("stages") + 2] === undefined) {
+  if (
+    stage !== undefined &&
+    parts[parts.lastIndexOf("stages") + 2] === undefined
+  ) {
     return {
       rule: "structure",
       message: `adds or removes stage ${stage}: a proposal may change prompts and settings, not the blueprint's graph`,
