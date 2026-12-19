@@ -339,7 +339,7 @@ evidence sheet of task t-k3m9qa: /path/to/.ofs/factories/web-factory-3f9a1c2e/ev
 ```
 
 
-### `ofs ui [--port <n>] [--no-open] [--theme <file.css>] [--legacy-page]`
+### `ofs ui [--port <n>] [--no-open] [--theme <file.css>]`
 
 The control room: a local, read-only web page over every registered factory of `$OFS_HOME`
 (see [`ui.md`](ui.md)). It starts a server on `127.0.0.1` (and `[::1]` when the machine has it)
@@ -355,9 +355,6 @@ variables for `:root[data-theme="custom"]` ([`ui.md`](ui.md#themes)). It is serv
 `/theme.css`, read again on every request (edit it and reload), and offered in the page's theme
 switcher as the default (the address and a choice the browser remembers come first). A file that cannot be read, is not a regular file or is
 larger than 256 KiB is an error that names `--theme` (exit 2).
-
-`--legacy-page` serves the old page instead of the new one. It is temporary: it is removed with
-the old page, when the browser tests move to the new one.
 
 ```console
 $ ofs ui --no-open

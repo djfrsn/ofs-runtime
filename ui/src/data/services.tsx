@@ -20,7 +20,7 @@ import {
   settle,
   type TextAnswer,
 } from "./api.ts";
-import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import type { LiveAppend } from "../../../src/ui/server/api-types.ts";
 import {
   type FeedFilter,
   type FeedState,

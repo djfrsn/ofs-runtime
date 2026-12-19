@@ -12,7 +12,7 @@ import type {
   TaskDetailView,
   TaskResponse,
   TurnInProgressView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import {
   costSchema,
   factoryRefSchema,

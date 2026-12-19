@@ -5,7 +5,7 @@
  * approval of that same plan. Without one, the words are the inbox's.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { lenient, text } from "./payload.ts";
 
 export type SheetState = "none" | "unapproved" | "approved";

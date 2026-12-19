@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import type {
   ImproveProposalResponse,
   ImproveWhereView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { useResource } from "../../data/services.tsx";
 import { plural, stamp } from "../../format.ts";
 import { ErrorBox } from "../../kit/alert.tsx";

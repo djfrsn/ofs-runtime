@@ -3,7 +3,7 @@
  * shows whether the feed is live, and since when it is not. This is the state of the page's
  * feed, not of the runtime (decision 192). A dropped connection is opened again every few seconds.
  */
-import type { LiveAppend } from "../../../src/ui/web/api-types.ts";
+import type { LiveAppend } from "../../../src/ui/server/api-types.ts";
 import { liveAppendSchema } from "./schemas.ts";
 
 export type FeedState =
@@ -53,7 +53,7 @@ function typeMatches(types: readonly string[], type: string): boolean {
 /**
  * Whether a batch of new events concerns the filter: one of its events does. An empty batch
  * means "something changed that is not one event" (a factory became readable), so it always
- * does, as on the current page.
+ * does.
  */
 export function feedMatcher(
   filter: FeedFilter,

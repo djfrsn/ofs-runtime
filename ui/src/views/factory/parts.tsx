@@ -4,7 +4,7 @@
  * and scroll, and one task in a list (its status, its id as a link, its request and a note).
  */
 import type { ReactNode } from "react";
-import type { TaskStatus } from "../../../../src/ui/web/api-types.ts";
+import type { TaskStatus } from "../../../../src/ui/server/api-types.ts";
 import { CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { Panel, type Tone } from "../../kit/card.tsx";
 import { SectionTitle, TextBlock } from "../../kit/text.tsx";

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
-import type { StageVisitView } from "../../../../src/ui/web/api-types.ts";
+import type { StageVisitView } from "../../../../src/ui/server/api-types.ts";
 import { StageSummary } from "./stage-summary.tsx";
 import { TASK } from "./test-data.ts";
 

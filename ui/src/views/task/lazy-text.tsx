@@ -5,7 +5,7 @@
  * at 160 characters, is marked as cut and says how to read the rest.
  */
 import { useState } from "react";
-import type { TextRefView } from "../../../../src/ui/web/api-types.ts";
+import type { TextRefView } from "../../../../src/ui/server/api-types.ts";
 import { byteSize } from "../../format.ts";
 import { useOnDemand } from "../../data/services.tsx";
 import { Button } from "../../kit/button.tsx";

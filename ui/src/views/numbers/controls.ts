@@ -1,12 +1,12 @@
 /**
- * The three controls of the Numbers view (range, scope, split) and the addresses they make. They
- * are the current page's exactly: `#/numbers?range=30d&factory=<id>&split=model`, the range
+ * The three controls of the Numbers view (range, scope, split) and the addresses they make:
+ * `#/numbers?range=30d&factory=<id>&split=model`, the range
  * always written, the scope and the split only when they are not the default.
  */
 import type {
   RangeKindView,
   SplitKindView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 
 export interface Controls {
   readonly range: RangeKindView;

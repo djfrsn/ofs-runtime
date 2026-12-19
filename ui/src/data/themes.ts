@@ -3,7 +3,7 @@
  * (`ofs ui --theme`) as the default when one was given. Read once, when the page starts.
  */
 import { z } from "zod";
-import type { ThemesResponse } from "../../../src/ui/web/api-types.ts";
+import type { ThemesResponse } from "../../../src/ui/server/api-types.ts";
 import { BUILT_IN_LIST, type ThemeList } from "../theme/themes.ts";
 import { type Fetcher, getParsed } from "./api.ts";
 

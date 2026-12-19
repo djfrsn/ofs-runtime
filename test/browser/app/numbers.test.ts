@@ -1,8 +1,8 @@
 /**
- * Numbers on the new page in a real browser: the fixture's values with their definitions, a
+ * Numbers in a real browser: the fixture's values with their definitions, a
  * number's link to exactly the tasks behind it, the range, scope and split controls with the
  * keyboard only, an empty range, "all", refused requests by class, an unreadable factory, and the
- * navigation. Ported from "numbers" of `../ui.test.ts`.
+ * navigation.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MARKUP_SCRIPT } from "../../../src/ui/fixture/make-fixture-home.js";

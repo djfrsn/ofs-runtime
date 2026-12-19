@@ -405,7 +405,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 ## Development
 
 ```sh
-npm install --prefix ui  # once: the new page's package has its own dependencies
+npm install --prefix ui  # once: the page's package has its own dependencies
 npm run check      # the quality gate: types, format, pinned lint, tests with a coverage floor
 npm run test:real  # drives real agents; spends model credit; never runs in CI
 npm run test:browser # the control room in your installed Chrome (see docs/ui.md)

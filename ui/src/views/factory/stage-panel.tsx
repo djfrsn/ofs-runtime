@@ -8,7 +8,7 @@ import type {
   FactoryLiveResponse,
   FactoryMapResponse,
   MapStageView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { type Resource, useResource } from "../../data/services.tsx";
 import { age, plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";

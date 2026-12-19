@@ -4,7 +4,7 @@
  * marked "unvalidated" unless the scorer's agreement with a person's labels validated it.
  */
 import { z } from "zod";
-import type { EventView } from "../../../../src/ui/web/api-types.ts";
+import type { EventView } from "../../../../src/ui/server/api-types.ts";
 import { duration, plural } from "../../format.ts";
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 import {

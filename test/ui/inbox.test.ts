@@ -8,7 +8,7 @@ import { SHEET_CSP } from "../../src/ui/server/http.js";
 import type {
   InboxCountResponse,
   InboxResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   http,
   json,

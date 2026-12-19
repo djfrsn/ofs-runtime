@@ -32,10 +32,8 @@ import {
   type UiServerOptions,
 } from "../../src/ui/server/server.js";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-/** The old page as built (`npm run test:browser` builds first). */
-export const WEB_ROOT = join(ROOT, "dist/ui/web");
-/** The new page (`ui/`) as built. */
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+/** The page (`ui/`) as built (`npm run test:browser` builds first). */
 export const APP_ROOT = join(ROOT, "dist/ui/app");
 /** Git-ignored: one screenshot per view and colour scheme. */
 export const SHOTS = join(ROOT, "test-output/ui-screenshots");
@@ -68,10 +66,8 @@ export interface Setup {
   close(): Promise<void>;
 }
 
-/** Which page the server serves, and a person's own theme file (`ofs ui --theme`). */
+/** A person's own theme file (`ofs ui --theme`). */
 export interface SetupOptions {
-  /** `web` is the old page (the default here until it is deleted), `app` the new one. */
-  page?: "web" | "app";
   themeFile?: string;
 }
 
@@ -87,7 +83,7 @@ export async function setup(options: SetupOptions = {}): Promise<Setup> {
   const serverOptions: UiServerOptions = {
     home,
     port: 0,
-    webRoot: options.page === "app" ? APP_ROOT : WEB_ROOT,
+    webRoot: APP_ROOT,
     now,
     offsetMinutes: () => 0,
     pollMs: 100,

@@ -7,7 +7,7 @@
 import type {
   BenchConfigurationView,
   BenchRunView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import {
   benchCost,
   benchUsd,

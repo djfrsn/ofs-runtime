@@ -8,7 +8,7 @@ import { type RefObject, useMemo, useRef } from "react";
 import type {
   FactoryMapResponse,
   MapBlueprintView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { plural } from "../../format.ts";
 import { CommandBox } from "../../kit/command.tsx";
 import { SectionTitle, Verbatim } from "../../kit/text.tsx";

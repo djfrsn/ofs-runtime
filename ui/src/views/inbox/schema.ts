@@ -9,7 +9,7 @@ import type {
   CommitView,
   InboxGateView,
   InboxResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { gateSchema } from "../../data/schemas.ts";
 
 const commit: z.ZodType<CommitView> = z.object({

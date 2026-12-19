@@ -26,7 +26,7 @@ import type {
   EventsPageResponse,
   OverviewResponse,
   TasksResponse,
-} from "../../src/ui/web/api-types.js";
+} from "../../src/ui/server/api-types.js";
 import {
   http,
   json,

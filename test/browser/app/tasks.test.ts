@@ -1,9 +1,8 @@
 /**
- * The task list and the board of the new page over the fixture home: the rows, the filters in
+ * The task list and the board over the fixture home: the rows, the filters in
  * the address, the free text that `/` focuses, the board's columns; a `running` task that no
  * runtime process runs, in the list, on the board and on its page; the Finished column and its
- * sort; the status meanings and the one definition of rework. Ported from `ui.test.ts` ("views
- * show the fixture" and "what the page says in words").
+ * sort; the status meanings and the one definition of rework.
  */
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

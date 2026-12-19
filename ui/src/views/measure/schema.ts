@@ -15,7 +15,7 @@ import type {
   MeasureResponse,
   ScorerRowView,
   ScoreVerdictView,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { factoryRefSchema } from "../../data/schemas.ts";
 
 const verdict: z.ZodType<ScoreVerdictView> = z.object({

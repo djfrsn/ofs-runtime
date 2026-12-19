@@ -1,4 +1,4 @@
-// Builds the control room's new page (`ui/`) into dist/ui/app, where `ofs ui` serves it from.
+// Builds the control room's page (`ui/`) into dist/ui/app, where `ofs ui` serves it from.
 // `npm run build` runs it, and so does `prepare`: a package installed from git is built in a fresh
 // clone where only the root's dependencies are installed, so this installs `ui/`'s own (from its
 // lock file) when they are missing. Then it checks what Vite wrote against what the server

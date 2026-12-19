@@ -12,10 +12,7 @@ import type {
   JsonObject,
 } from "../../model/types.js";
 import type { MachineConfig } from "../../registry/config.js";
-import type {
-  MapPermissionRuleView,
-  MapPermissionsView,
-} from "../web/api-types.js";
+import type { MapPermissionRuleView, MapPermissionsView } from "./api-types.js";
 import { isJsonObject } from "./json.js";
 
 /** The empty policy shown for a factory whose files could not be read at all. */

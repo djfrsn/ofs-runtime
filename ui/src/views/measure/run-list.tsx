@@ -4,7 +4,7 @@
  * (`aria-current`, a heavier rule and a word), and a run whose report cannot be read stays in the
  * list with the reason. Tab reaches each link and Enter opens it: they are plain links.
  */
-import type { BenchRunRowView } from "../../../../src/ui/web/api-types.ts";
+import type { BenchRunRowView } from "../../../../src/ui/server/api-types.ts";
 import { plural, stamp } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";

@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 
 // The control room in a real browser (`npm run test:browser`, which builds first: the page is
-// served from dist/ui/web). Not part of `npm test`. The browser: OFS_UI_BROWSER, default
+// served from dist/ui/app). Not part of `npm test`. The browser: OFS_UI_BROWSER, default
 // `chrome` (the installed Google Chrome); CI sets `chromium` (Playwright's own build).
 export default defineConfig({
   test: {

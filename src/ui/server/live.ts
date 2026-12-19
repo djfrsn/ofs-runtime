@@ -5,7 +5,7 @@
  * then fetches what it shows. A comment line every 15 s keeps the connection open.
  */
 import type { ServerResponse } from "node:http";
-import type { LiveAppend } from "../web/api-types.js";
+import type { LiveAppend } from "./api-types.js";
 import type { UiContext } from "./context.js";
 import { startStream } from "./http.js";
 

@@ -10,7 +10,7 @@ import {
 } from "../../../numbers/index.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
-import type { TaskRowView, TasksResponse } from "../../web/api-types.js";
+import type { TaskRowView, TasksResponse } from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { HttpError } from "../http.js";
 import type { Route } from "../routes.js";

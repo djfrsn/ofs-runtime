@@ -1,11 +1,10 @@
 /**
- * One task's page of the new page over the fixture home: markup in a reply shown as text, a
+ * One task's page over the fixture home: markup in a reply shown as text, a
  * kickback and the answers of a non-interactive operator, a retry, a cancel, a denied permission
  * and a failed check; a turn in flight with and without a runtime process; scores that say
  * whether they are validated, events of an unknown type and a newer schema, a deep link to one
  * event; each stage visit with who ran it, its checks and its cost, linked into the timeline; what
- * Duration measures, what a cost gap is, and that a check with no output says so. Ported from
- * `ui.test.ts` ("views show the fixture" and "what the page says in words").
+ * Duration measures, what a cost gap is, and that a check with no output says so.
  */
 import type { Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

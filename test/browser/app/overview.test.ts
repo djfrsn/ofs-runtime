@@ -1,9 +1,8 @@
 /**
- * The overview of the new page over the fixture home: the gates that need a person, the failed
+ * The overview over the fixture home: the gates that need a person, the failed
  * task with its retry command, the factory cards and the run slots; what "Needs you" counts and
  * the document title that carries the count; whether a runtime process is alive, and the header
- * badge that names the event feed. Ported from `ui.test.ts` ("views show the fixture" and "what
- * the page says in words").
+ * badge that names the event feed.
  */
 import { tmpdir } from "node:os";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

@@ -5,7 +5,7 @@ import type {
   FactoryCardView,
   GateView,
   OverviewResponse,
-} from "../../../../src/ui/web/api-types.ts";
+} from "../../../../src/ui/server/api-types.ts";
 import { ServicesProvider } from "../../data/services.tsx";
 import { fakeServices, json } from "../../testing/fakes.ts";
 import { Overview, OverviewView } from "./overview-view.tsx";

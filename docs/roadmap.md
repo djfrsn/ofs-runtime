@@ -165,7 +165,7 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   finished, to someone not looking (a notification is outside this version). Page. Source:
   [`dogfood.md`](dogfood.md).
 - **U4. Planned for M6b and not found:** a small map of the path a task took, on the task page
-  (not in `src/ui/web/views/task.ts` or [`ui.md`](ui.md)). Page. Source: the milestone's plan;
+  (not in the task view, `ui/src/views/task/`, or [`ui.md`](ui.md)). Page. Source: the milestone's plan;
   code.
 - **U5. A browser-test fixture folder stays under `/tmp`** when a run is killed. Tests. Source:
   [`dogfood.md`](dogfood.md) "Open".
@@ -237,8 +237,8 @@ findings are pinned per file and may only fall, and the tests have a coverage fl
 443 files, 233 of them under `src/`. It is not in a tag yet.
 
 The same change added a `ui/` package (React, Tailwind, Vite) from which the control room's page
-is to be rebuilt, and announced a cleanup of the runtime. Neither has landed: the page that
-`ofs ui` serves is still the one of `v0.2.1`.
+is to be rebuilt, and announced a cleanup of the runtime. The rebuilt page has landed: `ofs ui`
+serves it, and the page of `v0.2.1` is deleted (decision 224).
 
 What it means for the order of work:
 

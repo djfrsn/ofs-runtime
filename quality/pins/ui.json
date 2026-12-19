@@ -1,46 +1,7 @@
 {
   "assertions": {
-    "src/ui/web/api.ts": {
-      "type assertion": 2
-    },
-    "src/ui/web/dom.ts": {
-      "type assertion": 2
-    },
-    "src/ui/web/format.ts": {
-      "type assertion": 2
-    },
-    "src/ui/web/live.ts": {
-      "type assertion": 2
-    },
-    "src/ui/web/main.ts": {
-      "type assertion": 1
-    },
-    "src/ui/web/map-layout.ts": {
-      "type assertion": 47
-    },
-    "src/ui/web/timeline.ts": {
-      "type assertion": 1
-    },
-    "src/ui/web/views/factory.ts": {
-      "type assertion": 11
-    },
-    "src/ui/web/views/numbers.ts": {
-      "type assertion": 3
-    },
-    "src/ui/web/views/task.ts": {
-      "type assertion": 1
-    },
-    "src/ui/web/views/tasks.ts": {
-      "type assertion": 2
-    },
-    "src/ui/web/widgets.ts": {
-      "type assertion": 2
-    },
     "test/browser/helpers.ts": {
       "type assertion": 1
-    },
-    "test/browser/ui.test.ts": {
-      "type assertion": 22
     },
     "test/ui/helpers.ts": {
       "type assertion": 1
@@ -56,128 +17,13 @@
     }
   },
   "lint": {
-    "src/ui/web/api-types.ts": {
+    "src/ui/server/api-types.ts": {
       "eslint(max-lines)": 1
-    },
-    "src/ui/web/api.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/ui/web/dom.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
-    },
-    "src/ui/web/format.ts": {
-      "anti-slop(no-known-value-widening)": 9,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/ui/web/icons.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-shape-in-symbol-names)": 5
-    },
-    "src/ui/web/live.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "unicorn(prefer-add-event-listener)": 1
-    },
-    "src/ui/web/main.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1
-    },
-    "src/ui/web/map-layout.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 47,
-      "eslint(complexity)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-reverse)": 2,
-      "unicorn(no-array-sort)": 2,
-      "unicorn(no-new-array)": 4
-    },
-    "src/ui/web/svg.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/ui/web/timeline.ts": {
-      "anti-slop(no-known-value-widening)": 3,
-      "anti-slop(no-runtime-typeof)": 6,
-      "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/ui/web/view.ts": {
-      "unicorn(no-useless-fallback-in-spread)": 1
-    },
-    "src/ui/web/views/factory.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 11,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 1,
-      "eslint(no-underscore-dangle)": 1,
-      "unicorn(consistent-function-scoping)": 3
-    },
-    "src/ui/web/views/improve.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 2
-    },
-    "src/ui/web/views/inbox.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1
-    },
-    "src/ui/web/views/measure.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/ui/web/views/numbers.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "eslint(no-shadow)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/ui/web/views/overview.ts": {
-      "eslint(complexity)": 1,
-      "eslint(max-lines-per-function)": 1
-    },
-    "src/ui/web/views/task.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(complexity)": 1,
-      "eslint(max-lines)": 1
-    },
-    "src/ui/web/views/tasks.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 2
-    },
-    "src/ui/web/widgets.ts": {
-      "anti-slop(no-conditional-empty-object-spread)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "test/browser/helpers.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "unicorn(consistent-function-scoping)": 1
-    },
-    "test/browser/ui.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 22,
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 7,
-      "eslint(no-shadow)": 3,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-reverse)": 1,
-      "unicorn(no-array-sort)": 2
     },
     "test/ui/factory.test.ts": {
       "eslint(max-lines)": 1
@@ -199,47 +45,6 @@
   "types": {
     "test/browser/helpers.ts": {
       "TS4111": 1
-    },
-    "test/browser/ui.test.ts": {
-      "TS4111": 1
-    }
-  },
-  "unused": {
-    "src/ui/web/api-types.ts": {
-      "exported type": 6
-    },
-    "src/ui/web/api.ts": {
-      "export": 1
-    },
-    "src/ui/web/chart-layout.ts": {
-      "exported type": 2
-    },
-    "src/ui/web/dom.ts": {
-      "export": 2
-    },
-    "src/ui/web/format.ts": {
-      "export": 1
-    },
-    "src/ui/web/map-layout.ts": {
-      "exported type": 4
-    },
-    "src/ui/web/svg.ts": {
-      "export": 1
-    },
-    "src/ui/web/timeline.ts": {
-      "export": 3
-    },
-    "src/ui/web/views/inbox.ts": {
-      "export": 2
-    },
-    "src/ui/web/views/task.ts": {
-      "export": 1
-    },
-    "src/ui/web/widgets.ts": {
-      "export": 1
-    },
-    "test/browser/helpers.ts": {
-      "export": 1
     }
   }
 }

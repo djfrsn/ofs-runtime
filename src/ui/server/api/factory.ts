@@ -17,7 +17,7 @@ import type {
   MapTaskPositionView,
   MapVisitView,
   TaskStatus,
-} from "../../web/api-types.js";
+} from "../api-types.js";
 import { titleOf, type UiContext } from "../context.js";
 import { factoryMap } from "../factory-map.js";
 import { HttpError } from "../http.js";
