@@ -202,7 +202,14 @@ describe("the steps of x-ofs.finally", () => {
     const effective = factory(
       ctx.home,
       [step("notify")],
-      [{ name: "tests", run: 'test -f "$OFS_TASK_ID.pass"' }],
+      // A check runs through this machine's shell (`cmd.exe` on Windows), so it is written
+      // for both: node decides, and the line holds nothing either shell expands.
+      [
+        {
+          name: "tests",
+          run: `node -e "process.exit(require('fs').existsSync(process.env.OFS_TASK_ID + '.pass') ? 0 : 1)"`,
+        },
+      ],
     );
     const store = Store.open(effective);
     const executor = newExecutor(effective, store);
