@@ -35,7 +35,7 @@ function FailedRow(props: {
         <span className="min-w-0 flex-[1_1_12rem] truncate">{task.title}</span>
         <span
           title={task.failureReason}
-          className="min-w-0 flex-[1_1_10rem] truncate text-ink-2"
+          className="min-w-0 flex-[1_1_10rem] break-words text-ink-2"
         >
           {reason}
         </span>
