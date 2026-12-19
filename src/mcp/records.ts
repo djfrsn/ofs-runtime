@@ -19,7 +19,7 @@ export function cut(text: string, max: number): string {
 }
 
 /** A JSON value with every string cut to `max` characters and at most `maxItems` array items. */
-export function bounded(value: Json, max = 1500, maxItems = 50): Json {
+function bounded(value: Json, max = 1500, maxItems = 50): Json {
   if (typeof value === "string") return cut(value, max);
   if (Array.isArray(value)) {
     const items = value

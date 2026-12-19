@@ -1137,12 +1137,6 @@
     "package.json": {
       "dependency": 1
     },
-    "src/cli/commands/bench-reviewers.ts": {
-      "export": 1
-    },
-    "src/cli/commands/doctor.ts": {
-      "exported type": 1
-    },
     "src/exec/config.ts": {
       "export": 1
     },
@@ -1216,19 +1210,6 @@
     },
     "src/load/xofs.ts": {
       "export": 1
-    },
-    "src/mcp/autostart.ts": {
-      "export": 1
-    },
-    "src/mcp/records.ts": {
-      "export": 1
-    },
-    "src/mcp/server.ts": {
-      "export": 1,
-      "exported type": 1
-    },
-    "src/mcp/tools.ts": {
-      "export": 2
     },
     "src/measure/agreement.ts": {
       "export": 2,

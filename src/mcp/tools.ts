@@ -35,7 +35,7 @@ import {
   statusMeaning,
 } from "./records.js";
 
-export const TASK_STATUSES = [
+const TASK_STATUSES = [
   "queued",
   "running",
   "waiting_gate",
@@ -280,7 +280,7 @@ export function listGatesTool(
 }
 
 /** At most this many characters of log text in one result. */
-export const LOG_MAX_CHARS = 12_000;
+const LOG_MAX_CHARS = 12_000;
 
 export function getTaskLogTool(
   ctx: ToolContext,

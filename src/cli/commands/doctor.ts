@@ -9,7 +9,7 @@ import { EXIT } from "../exit.js";
 import { formatDiagnostic } from "../format.js";
 import { json, withRuntime } from "../shared.js";
 
-export interface DoctorCheck {
+interface DoctorCheck {
   status: "ok" | "warn" | "fail";
   check: string;
   detail: string;

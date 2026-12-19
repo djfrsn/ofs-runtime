@@ -40,7 +40,7 @@ export const spawnDetached: SpawnDetached = (request) => {
 };
 
 /** This package's CLI entry (`dist/cli/main.js` in the built package). */
-export function defaultCliEntry(): string {
+function defaultCliEntry(): string {
   return fileURLToPath(new URL("../cli/main.js", import.meta.url));
 }
 

@@ -27,7 +27,7 @@ import {
 
 export const SERVER_NAME = "ofs";
 
-export const INSTRUCTIONS =
+const INSTRUCTIONS =
   "Software factories registered with ofs-runtime run tasks through their blueprints. Use start_task to hand work to a " +
   "factory (pass cwd), and get_task, list_tasks, list_gates and get_task_log to read state. When a task waits at a gate, " +
   "show the human the question, what was presented, the allowed answers and the `ofs answer` command; only the human runs " +
@@ -57,7 +57,7 @@ export const TOOL_DESCRIPTIONS = {
     "Read the last lines of a task's event log in readable form (default 40 lines, at most 200, bounded in size). Read only.",
 } as const;
 
-export type ToolName = keyof typeof TOOL_DESCRIPTIONS;
+type ToolName = keyof typeof TOOL_DESCRIPTIONS;
 
 export interface McpServerOptions {
   runtime: Runtime;

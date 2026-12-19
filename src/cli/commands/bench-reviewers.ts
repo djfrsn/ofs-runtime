@@ -35,9 +35,7 @@ export interface ReviewerBenchDeps {
   driverFor(config: ReviewerConfig): AgentDriver;
 }
 
-export function machineReviewerBenchDeps(
-  env: NodeJS.ProcessEnv,
-): ReviewerBenchDeps {
+function machineReviewerBenchDeps(env: NodeJS.ProcessEnv): ReviewerBenchDeps {
   let cached:
     | { adapters: Record<string, AdapterConfig>; driver: () => AgentDriver }
     | undefined;
