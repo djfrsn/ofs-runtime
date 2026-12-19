@@ -305,10 +305,6 @@
       "eslint(no-unsafe-optional-chaining)": 1,
       "unicorn(no-array-sort)": 6
     },
-    "test/measure/benchmarks.test.ts": {
-      "eslint(max-lines)": 1,
-      "eslint(max-lines-per-function)": 3
-    },
     "test/measure/cli.test.ts": {
       "eslint(max-lines-per-function)": 1
     },
