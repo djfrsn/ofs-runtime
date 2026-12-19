@@ -18,9 +18,6 @@
     "src/cli/commands/validate.ts": {
       "type assertion": 1
     },
-    "src/exec/config.ts": {
-      "type assertion": 2
-    },
     "src/exec/events.ts": {
       "type assertion": 1
     },
@@ -280,10 +277,6 @@
     "src/cli/shared.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
       "anti-slop(no-known-value-widening)": 1
-    },
-    "src/exec/config.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2
     },
     "src/exec/errors.ts": {
       "anti-slop(no-runtime-typeof)": 1

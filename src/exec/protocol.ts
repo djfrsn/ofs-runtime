@@ -10,11 +10,24 @@ export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const BLOCK = /(^|\n)[ \t]*```ofs-result[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/g;
 
-/** The fields of an `ofs-result` block, and of a stage's outputs: a JSON object. */
-const ResultObject = z.record(z.string(), z.json());
+/** A JSON object: a mapping, not an array or null. */
+const AnObject = z.record(z.string(), z.unknown());
 const GateName = z.string().min(1);
 const Question = z.string().refine((text) => text.trim() !== "");
 const Reason = z.string();
+
+/**
+ * Whether a JSON value is an object. The check does not copy the value: the caller keeps the
+ * object exactly as the agent wrote it.
+ */
+function isJsonObject(value: Json): value is JsonObject {
+  return AnObject.safeParse(value).success;
+}
+
+/** Whether a parsed value is JSON (always true for what `JSON.parse` returns). */
+function isJson(value: unknown): value is Json {
+  return z.json().safeParse(value).success;
+}
 
 export function lastResultBlock(text: string): Parsed<Json> {
   let body: string | undefined;
@@ -24,24 +37,27 @@ export function lastResultBlock(text: string): Parsed<Json> {
       ok: false,
       error: "no ofs-result block found at the end of the reply",
     };
+  let value: unknown;
   try {
-    return { ok: true, value: z.json().parse(JSON.parse(body)) };
+    value = JSON.parse(body);
   } catch (error) {
     return {
       ok: false,
       error: `the ofs-result block is not valid JSON (${error instanceof Error ? error.message : String(error)})`,
     };
   }
+  if (!isJson(value))
+    return { ok: false, error: "the ofs-result block is not valid JSON" };
+  return { ok: true, value };
 }
 
 /** The last `ofs-result` block's fields, or why the reply has none. */
 function resultFields(text: string): Parsed<JsonObject> {
   const block = lastResultBlock(text);
   if (!block.ok) return block;
-  const fields = ResultObject.safeParse(block.value);
-  if (!fields.success)
+  if (!isJsonObject(block.value))
     return { ok: false, error: "the ofs-result block must be a JSON object" };
-  return { ok: true, value: fields.data };
+  return { ok: true, value: block.value };
 }
 
 export type StageReply =
@@ -54,10 +70,10 @@ export function parseStageReply(text: string): Parsed<StageReply> {
   if (!fields.ok) return fields;
   const v = fields.value;
   if (v["status"] === "done") {
-    const outputs = ResultObject.safeParse(v["outputs"] ?? {});
-    if (!outputs.success)
+    const outputs = v["outputs"] ?? {};
+    if (!isJsonObject(outputs))
       return { ok: false, error: '"outputs" must be a JSON object' };
-    return { ok: true, value: { status: "done", outputs: outputs.data } };
+    return { ok: true, value: { status: "done", outputs } };
   }
   if (v["status"] === "needs_gate") {
     const gate = GateName.safeParse(v["gate"]);
