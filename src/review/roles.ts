@@ -136,7 +136,7 @@ export function applyRoles(
   const diagnostics: Diagnostic[] = [];
   const workers: Record<string, EffectiveWorker> = {};
   const checked = new Set<string>();
-  const known = Object.keys(adapters).sort().join(", ");
+  const known = Object.keys(adapters).toSorted().join(", ");
   for (const [id, worker] of Object.entries(effective.workers)) {
     const role = workerRole(worker);
     if (role === undefined) {

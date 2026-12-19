@@ -431,26 +431,17 @@
       "anti-slop(no-unknown-returns)": 1
     },
     "test/review/bench.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 10,
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 5
+      "anti-slop(require-safety-comment-for-type-assertion)": 10
     },
     "test/review/examples.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3
     },
     "test/review/helpers.ts": {
       "anti-slop(no-unsafe-dictionary-type)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "unicorn(consistent-function-scoping)": 1
+      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "test/review/machines.ts": {
       "anti-slop(no-known-value-widening)": 4
-    },
-    "test/review/prompt.test.ts": {
-      "eslint(max-lines-per-function)": 1,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-sort)": 1,
-      "unicorn(no-useless-spread)": 1
     },
     "test/review/risk.test.ts": {
       "eslint(max-lines-per-function)": 1

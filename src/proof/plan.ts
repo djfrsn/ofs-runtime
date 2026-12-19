@@ -53,7 +53,7 @@ function canonicalJson(value: Json): string {
     return `[${value.map((v) => canonicalJson(v)).join(",")}]`;
   if (isObject(value)) {
     return `{${Object.keys(value)
-      .sort()
+      .toSorted()
       .map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k] as Json)}`)
       .join(",")}}`;
   }

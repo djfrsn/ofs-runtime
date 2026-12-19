@@ -496,7 +496,7 @@ class CriterionCollector {
       await changedFiles(repo.dir, repo.baseCommit, repo.headCommit)
     )
       .filter((f) => !named.has(f.path))
-      .sort((a, b) => a.path.localeCompare(b.path));
+      .toSorted((a, b) => a.path.localeCompare(b.path));
     const tried: ChangedFile[] = changed.slice(0, MUTATION_LIMIT);
     const mutation: MutationResult = {
       reverted: tried.map((f) => f.path),

@@ -160,7 +160,7 @@
       "type assertion": 2
     },
     "src/proof/sheet.ts": {
-      "type assertion": 4
+      "type assertion": 3
     },
     "src/proof/summary.ts": {
       "type assertion": 13
@@ -654,8 +654,7 @@
       "anti-slop(no-runtime-typeof)": 3,
       "eslint(complexity)": 1,
       "eslint(max-lines)": 1,
-      "eslint(max-params)": 1,
-      "unicorn(no-array-sort)": 1
+      "eslint(max-params)": 1
     },
     "src/proof/hooks.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 2,
@@ -670,8 +669,7 @@
       "anti-slop(no-known-value-widening)": 1,
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 16,
-      "eslint(complexity)": 2,
-      "unicorn(no-array-sort)": 1
+      "eslint(complexity)": 2
     },
     "src/proof/settings.ts": {
       "anti-slop(no-runtime-typeof)": 4,
@@ -679,12 +677,9 @@
     },
     "src/proof/sheet.ts": {
       "anti-slop(no-known-value-widening)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(no-unsafe-dictionary-type)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(complexity)": 2,
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(no-array-reverse)": 2
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "eslint(complexity)": 2
     },
     "src/proof/summary.ts": {
       "anti-slop(no-chained-type-assertions)": 6,
@@ -797,11 +792,7 @@
       "anti-slop(no-chained-type-assertions)": 1,
       "anti-slop(no-conditional-empty-object-spread)": 5,
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(max-params)": 1,
-      "unicorn(consistent-function-scoping)": 1
-    },
-    "src/review/bench/score.ts": {
-      "unicorn(consistent-function-scoping)": 1
+      "eslint(max-params)": 1
     },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
@@ -827,20 +818,17 @@
       "eslint(complexity)": 1
     },
     "src/review/roles.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-runtime-typeof)": 4
     },
     "src/review/select.ts": {
-      "anti-slop(no-known-value-widening)": 1,
-      "eslint(no-shadow)": 1
+      "anti-slop(no-known-value-widening)": 1
     },
     "src/review/settings.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
     "src/review/validate.ts": {
       "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-shape-in-symbol-names)": 3,
-      "unicorn(no-array-sort)": 1
+      "anti-slop(no-shape-in-symbol-names)": 3
     },
     "src/runtime/api.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 3

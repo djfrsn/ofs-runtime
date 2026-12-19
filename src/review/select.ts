@@ -58,7 +58,7 @@ interface Listed {
     | undefined;
 }
 
-function candidate(entry: Listed, tier: RiskTier): ReviewerCandidate {
+function toCandidate(entry: Listed, tier: RiskTier): ReviewerCandidate {
   const high = tier === "high";
   if (high && entry.escalation) {
     const e = entry.escalation;
@@ -114,7 +114,7 @@ export function reviewerCandidates(
       ? listed.filter((entry) => entry.escalation !== undefined)
       : [];
   return (escalating.length > 0 ? escalating : listed).map((entry) =>
-    candidate(entry, tier),
+    toCandidate(entry, tier),
   );
 }
 

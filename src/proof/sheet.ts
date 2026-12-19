@@ -160,14 +160,25 @@ function criterionHtml(
   return parts.join("\n");
 }
 
+/** The payload of the latest event of a type (the latest visit), read loosely. */
+function latestPayload(
+  events: readonly LooseEvent[],
+  type: string,
+): Record<string, unknown> | undefined {
+  return events.findLast((e) => e.type === type)?.payload as
+    | Record<string, unknown>
+    | undefined;
+}
+
+/** A payload value as text, `none` when it is missing. */
+function orNone(v: unknown): string {
+  return String(v ?? "none");
+}
+
 function reviewHtml(events: readonly LooseEvent[]): string {
-  const latest = (type: string) =>
-    [...events].reverse().find((e) => e.type === type)?.payload as
-      | Record<string, unknown>
-      | undefined;
-  const risk = latest("risk.computed");
-  const assigned = latest("review.assigned");
-  const skipped = latest("review.skipped");
+  const risk = latestPayload(events, "risk.computed");
+  const assigned = latestPayload(events, "review.assigned");
+  const skipped = latestPayload(events, "review.skipped");
   const lines: string[] = [];
   if (risk) {
     const reasons = Array.isArray(risk["reasons"])
@@ -323,24 +334,18 @@ export function renderTextSummary(events: readonly LooseEvent[]): string {
     lines.push(`  checks run: ${checks.length}, passed: ${passed}`);
   }
   // The review policy's decision, when the task had a review stage (latest visit).
-  const latest = (type: string) =>
-    [...events].reverse().find((e) => e.type === type)?.payload as
-      | Record<string, unknown>
-      | undefined;
-  const risk = latest("risk.computed");
-  const assigned = latest("review.assigned");
-  const skipped = latest("review.skipped");
-  const text = (v: unknown) =>
-    typeof v === "string" ? v : String(v ?? "none");
+  const risk = latestPayload(events, "risk.computed");
+  const assigned = latestPayload(events, "review.assigned");
+  const skipped = latestPayload(events, "review.skipped");
   if (risk)
     lines.push(
-      `  risk tier: ${text(risk["tier"])} (mechanical ${text(risk["mechanicalTier"])}, declared ${text(risk["declaredTier"])}, model ${text(risk["modelTier"])})`,
+      `  risk tier: ${orNone(risk["tier"])} (mechanical ${orNone(risk["mechanicalTier"])}, declared ${orNone(risk["declaredTier"])}, model ${orNone(risk["modelTier"])})`,
     );
   if (assigned) {
     lines.push(
-      `  reviewer: ${text(assigned["adapter"])}/${text(assigned["model"])}, ${text(assigned["independence"])} from the author on ${text(assigned["authorAdapter"])}/${text(assigned["authorModel"])}${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", no escalation model set" : ""}`,
+      `  reviewer: ${orNone(assigned["adapter"])}/${orNone(assigned["model"])}, ${orNone(assigned["independence"])} from the author on ${orNone(assigned["authorAdapter"])}/${orNone(assigned["authorModel"])}${assigned["escalated"] === true ? ", escalated" : ""}${assigned["escalationMissing"] === true ? ", no escalation model set" : ""}`,
     );
   } else if (skipped)
-    lines.push(`  review skipped: ${text(skipped["reason"])}`);
+    lines.push(`  review skipped: ${orNone(skipped["reason"])}`);
   return lines.join("\n") + "\n";
 }

@@ -133,7 +133,7 @@ function checkStages(
  * run on, because a factory meant to run on any provider must give every worker a role.
  */
 function checkPartialRoles(factory: EffectiveFactory): Diagnostic[] {
-  const workers = Object.values(factory.workers).sort((a, b) =>
+  const workers = Object.values(factory.workers).toSorted((a, b) =>
     a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
   const withRole = workers.filter((w) => workerRole(w) !== undefined);

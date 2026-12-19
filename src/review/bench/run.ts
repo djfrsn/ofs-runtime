@@ -87,13 +87,15 @@ const ajv = new Ajv({ allErrors: true, strict: false });
 const validateResult = ajv.compile(REVIEW_RESULT_SCHEMA);
 const PROTOCOL = stageProtocol({ name: "review" }, REVIEW_RESULT_SCHEMA, []);
 
+function addCount(a: number | null, b: number | undefined): number | null {
+  return b === undefined ? a : (a ?? 0) + b;
+}
+
 function addUsage(total: Usage, turn: TurnResult["usage"]): Usage {
-  const add = (a: number | null, b: number | undefined) =>
-    b === undefined ? a : (a ?? 0) + b;
   return {
-    inputTokens: add(total.inputTokens, turn?.inputTokens),
-    outputTokens: add(total.outputTokens, turn?.outputTokens),
-    costUsd: add(total.costUsd, turn?.costUsd),
+    inputTokens: addCount(total.inputTokens, turn?.inputTokens),
+    outputTokens: addCount(total.outputTokens, turn?.outputTokens),
+    costUsd: addCount(total.costUsd, turn?.costUsd),
   };
 }
 
