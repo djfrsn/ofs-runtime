@@ -1,7 +1,7 @@
 /**
- * Small parts of the task list that the kit has no component for yet: the cost of a task with
- * what is missing from it, the rework count that says what it counts, the kickback symbol, and
- * a task's status with its meaning under it. Candidates for the kit.
+ * Small parts of the task list the kit has no component for: the cost of a task with what is
+ * missing from it, the rework count that says what it counts, and a task's status with its
+ * meaning under it (the kit's `StatusBadge meaning` puts it beside, in other words).
  */
 import type {
   CostView,
@@ -10,32 +10,7 @@ import type {
 import { costText, statusMeaning } from "../../format.ts";
 import { StatusBadge } from "../../kit/badge.tsx";
 import { cx } from "../../kit/cx.ts";
-
-/** The kickback symbol: an arrow that turns back. Decoration beside a number that says it. */
-function KickbackIcon(props: { readonly size?: number }) {
-  const size = props.size ?? 12;
-  return (
-    <svg
-      viewBox="0 0 16 16"
-      width={size}
-      height={size}
-      aria-hidden="true"
-      focusable="false"
-      data-slot="icon"
-      data-icon="kickback"
-      className="inline-block flex-none align-middle"
-    >
-      <path
-        d="M6 3.5 2.5 7 6 10.5M2.8 7h7.2a3.5 3.5 0 0 1 0 7H8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+import { Icon } from "../../kit/icons.tsx";
 
 /** A cost: "not reported" (never "$0.00") when no turn reported one, and the gap in words. */
 export function CostCell(props: { readonly cost: CostView }) {
@@ -76,7 +51,7 @@ export function ReworkCell(props: {
         props.rework > 0 && "font-semibold text-ink",
       )}
     >
-      {props.rework > 0 ? <KickbackIcon /> : null}
+      {props.rework > 0 ? <Icon name="kickback" size={12} /> : null}
       {String(props.rework)}
     </span>
   );
@@ -100,6 +75,7 @@ export function StatusWithMeaning(props: {
       <StatusBadge
         status={props.task.status}
         stale={staleRunning(props.task, props.runtimeAlive)}
+        wrap
       />
       <span
         data-slot="status-meaning"
