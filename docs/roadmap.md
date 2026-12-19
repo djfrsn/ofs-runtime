@@ -507,6 +507,12 @@ items are pulled into the patch; the rest stays in 0.3.
       factory that only reviews needs one.
     - `ofs doctor` names each identity a registered factory uses and whether its source answers,
       without printing a token.
+  - This repository's own factory is the first to use it (the owner's direction). Its tasks end
+    on a branch today, so it first has to deliver a pull request (0.2.4); then it posts each
+    review on that pull request under the owner's account. With that one account the reviews are
+    comment reviews, since the same account opens the pull requests. A GitHub App on the owner's
+    account would let them request changes; it is suggested and not decided, and only the owner
+    can create it.
   - A factory that only reviews pull requests is an item of its own, after 0.2.7: a task for
     each open pull request (a poll trigger), a reviewer stage, the posting step, no `implement`
     stage.
@@ -516,8 +522,8 @@ items are pulled into the patch; the rest stays in 0.3.
   factory's own review: a factory that declares nothing
   posts nothing; the call the runtime makes for a verdict with findings; a finding outside the diff
   moved to the body; the comment review on one's own pull request; the token of a named
-  identity reaches the one command that acts as it and appears in no event and no log. One real run on a scratch
-  repository with a review that requests changes.
+  identity reaches the one command that acts as it and appears in no event and no log. One real
+  run on a scratch repository with a review that requests changes.
 - **Size.** Medium: the posting step, the changed order for a factory that posts, and named
   identities are new runtime code.
 - **Depends on.** 0.2.2, 0.2.3, 0.2.4; O15 for a real run under an identity other than the
