@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { commandEnvNames } from "../../exec/command-env.js";
 import { locateAdapter, resolveAdapters } from "../../harness/adapters.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
@@ -155,6 +156,22 @@ function printChecks(
   io.stdout(failed ? "some checks failed\n" : "all checks passed\n");
 }
 
+/**
+ * The names a command the runtime runs for a factory (a check, a gate's `openIf`) would be given
+ * on this machine. Names only, never a value: a tool that needs a variable it does not find is
+ * then one list away from the reason. Pass more with `commands.env.pass` (docs/config.md).
+ */
+function printCommandEnv(io: CliIO, names: readonly string[]): void {
+  io.stdout("\ncommand environment\n");
+  io.stdout(
+    "      the names a check or an openIf command gets here (values are never shown or logged):\n",
+  );
+  io.stdout(`      ${names.join(", ")}\n`);
+  io.stdout(
+    "      OFS_TASK_ID and OFS_STAGE are added per command; everything else is left out.\n",
+  );
+}
+
 /** `ofs doctor [--json]`: checks this machine without sending a prompt to any model. */
 export const doctorCommand: CliCommand = {
   register(program, context) {
@@ -182,10 +199,17 @@ export const doctorCommand: CliCommand = {
           for (const entry of config.factories)
             await checkFactory(runtime, config, entry, used, add);
           checkAdapters(runtime, config, used, add);
+          const commandEnv = commandEnvNames({
+            parent: runtime.env,
+            pass: config.commands.env.pass,
+          });
 
           const failed = checks.some((c) => c.status === "fail");
-          if (opts.json) json(context.io, { ok: !failed, checks });
-          else printChecks(context.io, checks, failed);
+          if (opts.json) json(context.io, { ok: !failed, checks, commandEnv });
+          else {
+            printChecks(context.io, checks, failed);
+            printCommandEnv(context.io, commandEnv);
+          }
           return failed ? EXIT.failed : EXIT.ok;
         }),
       );

@@ -78,7 +78,9 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   is a **child run** with its own run id (`<task>/<stage>@<visit>`). A nested
   scope is entered through its own `start`; when it reaches `end`, the wrapper
   stage completes and the parent evaluates the wrapper's gates, then its `to`.
-  `end` in the root scope completes the task.
+  `end` in the root scope completes the task. A wrapper stage runs no turn and
+  no check of its own, which is why `x-ofs.checks` on it is refused at
+  validation (see the `checks` step below).
 - **Choice:** a nested scope driven by a different worker is a child run too:
   its stages and edge decisions carry the wrapper's child run id.
 - Conversation key: `<task>:<worker>` (one conversation per task and worker).
@@ -119,9 +121,13 @@ After the stage turn, in this order:
    checked.
 4. Run each `x-ofs.checks` command in the task workspace (`sh` via
    `spawn(shell)`, async, own process group, killed at `timeoutSeconds`,
-   default 600). Only the exit code counts; the agent's claims count for
-   nothing. A non-zero exit is a rejection; the output tail goes back to the
-   stage. Each check is its own committed step.
+   default 600, with the cleaned environment of [`config.md`](config.md)). Only
+   the exit code counts; the agent's claims count for nothing. A non-zero exit
+   is a rejection; the output tail goes back to the stage. Each check is its own
+   committed step. Only a **leaf** stage runs checks: a stage that holds nested
+   stages ends with its gates, so `x-ofs.checks` on one is refused at
+   `ofs validate` (`x-ofs/checks-on-scope-stage`) rather than skipped in
+   silence.
 
 A rejection sends the reason (and check output) to the same conversation and
 asks again. The follow-up message is stored by digest (a blob when long), so
@@ -289,6 +295,11 @@ so a re-issued turn gets the same reply.
 
 - `node:sqlite` on Node 24.18 prints no experimental warning; nothing is
   suppressed.
-- Check and `openIf` commands get the process environment plus
-  `ExecutorOptions.env`, `OFS_TASK_ID` and `OFS_STAGE`. The environment is never
-  logged.
+- Check and `openIf` commands get a cleaned environment, never the runtime's
+  own: a fixed list of what a shell and the common tools need, the names the
+  machine config passes through (`commands.env.pass`), and on top of those
+  `ExecutorOptions.env`, `OFS_TASK_ID`, `OFS_STAGE` and the agent-session marker
+  when the runtime carries one, which win. The list and the reason for each
+  group are in `src/exec/command-env.ts`; what a command sees and why is in
+  [`config.md`](config.md). The environment is never logged. Proof commands keep
+  their own rule ([`proof.md`](proof.md)) and are not built from this one.

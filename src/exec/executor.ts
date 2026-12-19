@@ -20,6 +20,7 @@ import {
   type TurnCut,
   type TurnLimits,
 } from "../model/types.js";
+import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import { runCommand } from "./commands.js";
 import {
   ConfigError,
@@ -113,8 +114,14 @@ export interface ExecutorOptions {
   leaseTtlMs?: number;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
-  /** Extra environment for check and `openIf` commands (never logged). */
+  /** Extra environment for the commands the runtime runs (never logged). */
   env?: NodeJS.ProcessEnv;
+  /**
+   * The machine's rule for the environment of a check and an `openIf` command: which of the
+   * runtime's own variables reach them (`commands.env.pass`, docs/config.md). Default: the fixed
+   * list only.
+   */
+  commands?: CommandEnvRule;
   /**
    * Complete the task as soon as this stage is done (after its checks and gates, before its
    * edges are followed). Used by benchmarks that target one stage. The result holds that stage's outputs.
@@ -281,6 +288,7 @@ export class Executor {
   private readonly leaseTtlMs: number;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
+  private readonly commands: CommandEnvRule;
   private readonly stopAfterStage: string | undefined;
   private readonly reviews: ReviewPolicy;
   private readonly runnerId = randomUUID();
@@ -298,6 +306,7 @@ export class Executor {
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.onStep = options.onStep;
     this.env = options.env;
+    this.commands = options.commands ?? {};
     this.stopAfterStage = options.stopAfterStage;
     this.reviews = options.review ?? new ReviewPolicy();
   }
@@ -1322,7 +1331,7 @@ export class Executor {
       visit,
       attempt,
       workspace: rs.workspace,
-      env: this.commandEnv(rs, stage),
+      env: this.proofEnv(rs, stage),
       context: ctx,
     });
     if (evidence.fatal !== undefined)
@@ -1775,13 +1784,25 @@ export class Executor {
     return rs.workspace.git ? headCommit(rs.workspace.cwd) : null;
   }
 
+  /**
+   * A check and an `openIf` command run with a cleaned environment: the fixed list and the names
+   * this machine passes through, plus what the runtime sets here, which wins (docs/config.md).
+   */
   private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
-    return {
-      ...process.env,
-      ...this.env,
-      OFS_TASK_ID: rs.task.id,
-      OFS_STAGE: stage.name,
-    };
+    return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
+  }
+
+  /**
+   * Proof commands keep their own rule (docs/proof.md): the runtime's whole environment minus the
+   * agents' model credentials, which `ProofCollector` removes. Not the rule above.
+   */
+  private proofEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
+    return { ...process.env, ...this.ownEnv(rs, stage) };
+  }
+
+  /** What the runtime sets for a command of its own, whatever the environment rule is. */
+  private ownEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
+    return { ...this.env, OFS_TASK_ID: rs.task.id, OFS_STAGE: stage.name };
   }
 
   private defaults(): Defaults {

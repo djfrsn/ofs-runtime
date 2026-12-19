@@ -29,16 +29,20 @@ Control-room items say whether they concern the **server** (routes, numbers; kep
   then taken again from the branch or the current tip. `stage.started` logs a `baseCommit`
   (`src/exec/events.ts`), but it is taken from the same file, so only a value logged before the
   agent's first turn can be trusted. Source: code.
-- **E2. A check declared on a stage that holds nested stages is silently skipped.** Only a leaf
-  stage reaches the checks step (`src/exec/executor.ts`, `stepChecks`, which calls `leaf`); when a
-  scope ends, its wrapper stage ends with no checks (`scope.left`). No rule under `src/load`
-  reports such a check; the only rule on `x-ofs.checks` is about duplicate names
-  (`src/load/xofs.ts`). Source: code.
-- **E3. The runtime's own commands inherit its whole environment.** Check and `openIf` commands
-  run in the agent's worktree with `{ ...process.env, ... }` (`src/exec/executor.ts`,
-  `commandEnv`). Their output goes to the log, to a blob and into the agent's next prompt, so a
-  check that prints a credential puts it there. Proof commands drop four credential names only, a
-  deny list (`src/proof/collect.ts`, `MODEL_CREDENTIALS`; decision 70). Source: code.
+- **E2. Done in 0.2.2.** A check declared on a stage that holds nested stages was silently
+  skipped: only a leaf stage reaches the checks step, and a wrapper stage ends with its gates.
+  `ofs validate` now refuses it (`x-ofs/checks-on-scope-stage`, `src/resolve/check.ts`). The
+  other two settings on the same path were already refused on a nested scope before this change
+  (`x-ofs.review` as `x-ofs/invalid-review`, `x-ofs.evidence` and `x-ofs.proofPlan` as
+  `proof/invalid-evidence-stage` and `proof/invalid-plan-gate`). Nothing is open. Source: code.
+- **E3. Done in 0.2.2 for checks and `openIf`; proof commands are still open.** A check and an
+  `openIf` command now get a cleaned environment: a fixed list of what a shell and the common
+  tools need (`src/exec/command-env.ts`), the names the machine config passes through
+  (`commands.env.pass`), and what the runtime sets for the command itself. `ofs doctor` prints
+  the names. What is still open: proof commands keep their deny list of four credential names
+  (`src/proof/collect.ts`, `MODEL_CREDENTIALS`; decision 70), and the checks of a benchmark task
+  build their own environment from `process.env` (`src/measure/trial.ts`, `runChecks`). Source:
+  code.
 - **E4. The rule that keeps agents from answering gates matches plain spellings only.** It is a
   regular expression over the command text (`src/harness/permissions.ts`, in a default policy
   that allows any command not denied), and its tests try three plain spellings and one tool name

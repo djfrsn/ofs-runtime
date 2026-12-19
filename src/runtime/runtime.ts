@@ -4,6 +4,7 @@
  * machine; each factory keeps its own store, sessions and workspaces.
  */
 import { z } from "zod";
+import type { CommandEnvRule } from "../exec/command-env.js";
 import { factoryDefaults } from "../exec/config.js";
 import {
   Executor,
@@ -103,6 +104,8 @@ interface FactoryRuntimeOptions {
   leaseTtlMs?: number;
   env?: NodeJS.ProcessEnv;
   review?: ReviewPolicy;
+  /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
+  commands?: CommandEnvRule;
 }
 
 /** A registered factory, validated and ready to run tasks. */
@@ -149,6 +152,8 @@ export class FactoryRuntime {
       executorOptions.leaseTtlMs = options.leaseTtlMs;
     if (options.env !== undefined) executorOptions.env = options.env;
     if (options.review !== undefined) executorOptions.review = options.review;
+    if (options.commands !== undefined)
+      executorOptions.commands = options.commands;
     this.executor = new Executor(executorOptions);
   }
 
@@ -342,6 +347,9 @@ export class Runtime {
     });
     const runtimeOptions: FactoryRuntimeOptions = {
       review: new ReviewPolicy({ roles: config.roles ?? {} }),
+      // The commands the runtime runs for this factory see the fixed list and the names this
+      // machine passes through, and nothing else of the runtime's environment (docs/config.md).
+      commands: { parent: this.env, pass: config.commands.env.pass },
     };
     if (this.options.leaseTtlMs !== undefined)
       runtimeOptions.leaseTtlMs = this.options.leaseTtlMs;

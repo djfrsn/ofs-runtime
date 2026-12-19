@@ -186,6 +186,13 @@ describe("ofs doctor", () => {
       /^ok {4}adapter claude-code: adapter entry found/m,
     );
 
+    // The names a check or an openIf command would be given here, never a value (docs/config.md).
+    const lines = unmapped.out.split("\n");
+    const heading = lines.indexOf("command environment");
+    expect(heading).toBeGreaterThan(0);
+    expect(lines[heading + 2]?.trim().split(", ")).toContain("PATH");
+    expect(unmapped.out).not.toContain(process.env["PATH"]);
+
     const repo = makeRepo(
       join(temp("repo"), "doc"),
       "git@github.com:acme-test/doc.git",
@@ -198,11 +205,14 @@ describe("ofs doctor", () => {
         checks: z.array(
           z.looseObject({ status: z.string(), check: z.string() }),
         ),
+        commandEnv: z.array(z.string()),
       }),
       mapped.out,
     );
     expect(report.checks.filter((c) => c.status === "fail")).toEqual([]);
     expect(report.ok).toBe(true);
+    expect(report.commandEnv).toContain("PATH");
+    expect(report.commandEnv).not.toContain("ANTHROPIC_API_KEY");
     expect(mapped.code).toBe(0);
     // Adapters no factory uses are only warnings when missing.
     for (const c of report.checks.filter(

@@ -20,6 +20,14 @@ export const COMPONENT_CODES = {
     summary:
       "`x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document.",
   },
+  "x-ofs/checks-on-scope-stage": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.checks` on a stage that holds nested stages: only a leaf stage runs checks, so they would never run. Declare them on a stage inside the scope.",
+    postExpansion: true,
+  },
   "gate/openif-with-when": {
     section: "x-ofs",
     by: "code",

@@ -2,7 +2,13 @@
  * Validation of this runtime's `x-ofs` extension values (see docs/architecture.md).
  * Exported per location so the resolver can run it on imported graphs too.
  */
-import type { Diagnostic, Json, JsonObject } from "../model/types.js";
+import type {
+  Diagnostic,
+  EffectiveFactory,
+  Json,
+  JsonObject,
+  Scope,
+} from "../model/types.js";
 import { walkRawStages } from "./blueprint-walk.js";
 import { diag } from "./codes.js";
 import { indexedObjects, isObject, isString, pointer } from "./json.js";
@@ -74,6 +80,39 @@ function duplicateCheckNames(
       );
     seen.add(name);
   }
+  return out;
+}
+
+/**
+ * A check declared on a stage that holds nested stages would never run: only a leaf stage
+ * reaches the executor's checks step, and a wrapper stage ends with its gates
+ * (`src/exec/executor.ts`, `stepChecks` and `follow`). Refused rather than skipped in silence
+ * (decision 223). A stage's kind is known on the expanded graph only, so this rule runs there.
+ */
+export function checkStageChecks(
+  effective: EffectiveFactory,
+  file = "factory.yaml",
+): Diagnostic[] {
+  const out: Diagnostic[] = [];
+  const walk = (scope: Scope, at: string): void => {
+    for (const stage of Object.values(scope.stages)) {
+      const stageAt = pointer(at, "stages", stage.name);
+      if (stage.kind !== "scope") continue;
+      const value = stage.ext[KEY];
+      const checks = isObject(value) ? value["checks"] : undefined;
+      if (Array.isArray(checks) && checks.length > 0) {
+        out.push(
+          diag(
+            "x-ofs/checks-on-scope-stage",
+            `x-ofs.checks on stage ${JSON.stringify(stage.name)} would never run: the stage holds nested stages, and only a leaf stage runs checks; declare the checks on a stage inside it`,
+            { file, pointer: pointer(stageAt, KEY, "checks") },
+          ),
+        );
+      }
+      walk(stage.scope, stageAt);
+    }
+  };
+  if (effective.blueprint) walk(effective.blueprint.root, "/blueprint");
   return out;
 }
 

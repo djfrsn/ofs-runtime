@@ -54,6 +54,16 @@ limits:
   factories:                 # optional share per factory (by name or id)
     docs-factory: 1
 
+# The commands the runtime runs for a factory (a stage's x-ofs.checks, a gate's x-ofs.openIf)
+# get a cleaned environment: a fixed list of variables a shell and the common tools need, and
+# the names below. Each entry is an exact variable name or a prefix ending in `*`; a name is
+# passed when this machine's own environment has it. See "What a command sees" below.
+commands:
+  env:
+    pass:
+      - NPM_CONFIG_*
+      - SSH_AUTH_SOCK
+
 # Machine-level permission policy override, applied before each factory's x-ofs.permissions.
 permissions:
   mode: extend
@@ -97,6 +107,7 @@ roles:
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
+| `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
 | `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
@@ -117,6 +128,42 @@ roles:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+
+## What a command the runtime runs sees, and why
+
+A stage's `x-ofs.checks` and a gate's `x-ofs.openIf` are run by the runtime itself, in the
+task's workspace. Their output goes to the event log, is stored as a blob, and is put into the
+agent's next prompt when a check fails: a check that prints a credential would put it in all
+three. So they are **not** given the runtime's own environment. They get two groups and nothing
+else:
+
+1. **A fixed list**, in `src/exec/command-env.ts`, of what a shell and the common tools need to
+   work at all. On POSIX: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `LANG`, every `LC_*`,
+   `TZ`, `TMPDIR`, `TERM`. On Windows: `Path`, `PATHEXT`, `SystemRoot`, `SystemDrive`,
+   `ComSpec`, `windir`, `USERPROFILE`, `USERNAME`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`,
+   `LOCALAPPDATA`, `ProgramData`, `ProgramFiles`, `ProgramFiles(x86)`, `TEMP`, `TMP`,
+   `NUMBER_OF_PROCESSORS`, `PROCESSOR_ARCHITECTURE`, `OS` (names compared without regard to
+   case). Each group in that file says why it is there; nothing is added without a test that
+   shows a command needs it.
+2. **The names this machine allows**: `commands.env.pass` above.
+
+On top of those the runtime sets `OFS_TASK_ID` and `OFS_STAGE` for the command, and keeps
+`OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
+inside an agent session still cannot answer a gate. These win over both groups.
+
+`ofs doctor` prints the names — never the values — a command would be given on this machine,
+under a heading of its own, so a tool that cannot find a variable it needs is one list away
+from the reason.
+
+Two kinds of command are **not** under this rule:
+
+- **Proof commands** (`src/proof/collect.ts`, [`proof.md`](proof.md)) keep their own rule: they
+  get the runtime's whole environment minus the agents' model credentials, plus their own
+  `OFS_PROOF_*` and `OFS_EVIDENCE_DIR` variables. They are written by an agent and shown to a
+  person at the plan gate, and some of them need a browser or a tool of the machine.
+- **Agent processes** ([`harness.md`](harness.md), `stripEnv`) keep theirs: the parent's
+  environment minus billing keys and the markers of a nested session. An agent needs its own
+  sign-in, which is exactly what a check may not see.
 
 ## Everything under `$OFS_HOME`
 

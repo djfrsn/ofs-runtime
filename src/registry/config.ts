@@ -62,6 +62,34 @@ const limitsSchema = z
   })
   .strict();
 
+/** An exact variable name, or a prefix ending in `*` (for example `NPM_CONFIG_*`). */
+const PASSED_NAME = /^[A-Za-z_][A-Za-z0-9_]*\*?$/;
+
+/**
+ * The environment of the commands the runtime runs for a factory (a check, a gate's `openIf`):
+ * besides the fixed list in `src/exec/command-env.ts`, these names of the runtime's own
+ * environment reach them. See docs/config.md.
+ */
+const commandsSchema = z
+  .object({
+    env: z
+      .object({
+        pass: z
+          .array(
+            z
+              .string()
+              .regex(
+                PASSED_NAME,
+                "must be a variable name, or a prefix ending in *",
+              ),
+          )
+          .default([]),
+      })
+      .strict()
+      .prefault({}),
+  })
+  .strict();
+
 const mcpSchema = z
   .object({
     /** `start_task` starts a detached `ofs start --drain` when no runtime process is alive. */
@@ -122,6 +150,8 @@ const configSchema = z
     /** Component sources for `extends`, consulted after a factory's own `x-ofs.sources`. */
     sources: z.array(z.record(z.string(), z.unknown())).default([]),
     limits: limitsSchema.prefault({}),
+    /** The environment of the commands the runtime runs for a factory (docs/config.md). */
+    commands: commandsSchema.prefault({}),
     /** Machine-level permission policy override (the shape of `x-ofs.permissions`). */
     permissions: z.unknown().optional(),
     /** Acknowledge that workers naming a `runner` run on this machine. */
@@ -212,9 +242,12 @@ interface WrittenLimits {
 }
 
 /** The config as written to config.yaml; keys are added in the order they appear in the file. */
-type WrittenConfig = Partial<Omit<MachineConfig, "limits" | "mcp">> & {
+type WrittenConfig = Partial<
+  Omit<MachineConfig, "limits" | "mcp" | "commands">
+> & {
   limits?: WrittenLimits;
   mcp?: { autoStart: false };
+  commands?: MachineConfig["commands"];
 };
 
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
@@ -231,6 +264,7 @@ function serializable(config: MachineConfig): WrittenConfig {
   if (Object.keys(config.limits.factories).length > 0)
     limits.factories = config.limits.factories;
   out.limits = limits;
+  if (config.commands.env.pass.length > 0) out.commands = config.commands;
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };

@@ -40,6 +40,7 @@ describe("machine config", () => {
       defaultHarness: "claude-code",
       sources: [],
       limits: { parallelRuns: 2, factories: {} },
+      commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
     });

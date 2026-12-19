@@ -123,6 +123,12 @@ adapters:
 
 ## Environment
 
+This section is about the **agent** process. The commands the runtime runs itself (a stage's
+`x-ofs.checks`, a gate's `x-ofs.openIf`) are under a different rule, built the other way round:
+a fixed list plus the names the machine passes through, not the whole environment minus a few
+names. See [`config.md`](config.md). Proof commands have a rule of their own again
+([`proof.md`](proof.md)).
+
 The agent's environment is the parent's environment minus:
 
 - the adapter's `stripEnv` (default on), so a subscription credential (for Claude:

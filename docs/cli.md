@@ -92,6 +92,12 @@ is fine, and the errors **and** warnings of one that cannot run here. Among them
 which names the workers that run on the factory's own adapter and model instead of a role
 mapping of this machine ([`review.md`](review.md)) — a factory that cannot run for another
 reason reports that mix too.
+
+Under a heading of its own it then prints, by name and never by value, the variables a command
+the runtime runs for a factory (a check, a gate's `openIf`) would be given on this machine, so a
+tool that cannot find a variable it needs is one list away from the reason; pass more with
+`commands.env.pass` ([`config.md`](config.md)). `--json` carries the same names in `commandEnv`.
+
 It sends no prompt to any model. Exit 1 when a check fails.
 
 ### `ofs models <adapter> [--json]`

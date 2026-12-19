@@ -6,6 +6,7 @@ import {
   QUALITY,
   CODE,
   CHECK,
+  DELIVER,
   allRoles,
   type Case,
 } from "./support.js";
@@ -112,6 +113,18 @@ export const XOFS_CASES: Case[] = [
         run: "npm run lint",
       }),
     expect: [["x-ofs/duplicate-check-name", F]],
+  },
+  {
+    // Only a leaf stage runs checks; `deliver` holds nested stages (docs/validation.md).
+    name: "x-ofs: checks on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) =>
+      f.set(
+        F,
+        [...DELIVER, "x-ofs", "checks"],
+        [{ name: "unit", run: "npm test" }],
+      ),
+    expect: [["x-ofs/checks-on-scope-stage", F]],
   },
   {
     name: "x-ofs: outputSchema is not a JSON Schema",

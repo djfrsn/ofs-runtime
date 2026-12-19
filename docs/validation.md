@@ -125,7 +125,7 @@ files; later milestones implement them.
 | §5.8 | Configuration workers exist; configuration names are unique | code | `benchmarks/unknown-configuration-worker`, `benchmarks/duplicate-configuration-name` |
 | §5.8 | `startingRepoRefs` pin 40-character hexadecimal SHAs | schema | `schema/pattern` |
 | x-ofs | Shape of `x-ofs` on the factory, stages, gates, MCP server entries (`transport`), scorers and benchmark tasks | schema (`x-ofs.schema.json`) | `schema/*` with a pointer under `/x-ofs` |
-| x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when` |
+| x-ofs | Check names unique per stage and per benchmark task; `outputSchema` is a valid JSON Schema; a gate uses `when` or `x-ofs.openIf`, not both; `checks` are on a leaf stage, never on one that holds nested stages | code | `x-ofs/duplicate-check-name`, `x-ofs/invalid-output-schema`, `gate/openif-with-when`, `x-ofs/checks-on-scope-stage` |
 | x-ofs | Turn limits ([harness.md](harness.md)): `turn` takes `stallSeconds` and `maxSeconds` only, each key that is written holds a whole number of seconds of at least 60, and the `maxSeconds` in effect is not below the `stallSeconds` in effect | code | `x-ofs/unknown-turn-key`, `x-ofs/invalid-turn-seconds`, `x-ofs/turn-stall-too-short`, `x-ofs/turn-max-too-short`, `x-ofs/turn-max-below-stall` |
 | x-ofs | Review policy ([review.md](review.md)): a worker's role is a role name and declared once; a review stage is a leaf, has no `outputSchema`, names an existing `author`, and is staffed by a worker with a role; the risk rules match the schema | code, schema | `x-ofs/invalid-role`, `x-ofs/invalid-review`, `x-ofs/review-without-role` |
 | x-ofs | Roles on some workers but not on all: the others run on the factory's own adapter and model, not on a machine's role mapping (runtime choice; warning, mixing is allowed) | code | `roles/partial` |
@@ -175,6 +175,7 @@ expanded graph.
 | `schema/property-name` | error | §5.3 | schema | Invalid map key (for example a stage named `end` or containing `/`). |
 | `x-ofs/duplicate-check-name` | error | x-ofs | code | Two `x-ofs.checks` entries of one stage or benchmark task share a name. |
 | `x-ofs/invalid-output-schema` | error | x-ofs | code | `x-ofs.outputSchema` is not a valid JSON Schema 2020-12 document. |
+| `x-ofs/checks-on-scope-stage` | error | x-ofs | code (post-expansion) | `x-ofs.checks` on a stage that holds nested stages: only a leaf stage runs checks, so they would never run. Declare them on a stage inside the scope. |
 | `gate/openif-with-when` | error | x-ofs | code (post-expansion) | A gate declares both `when` and `x-ofs.openIf`. |
 | `x-ofs/invalid-role` | error | x-ofs | code (post-expansion) | A worker's `x-role` is not a role name (letters, digits, `-`, `_`), or `x-role` and `x-ofs.role` name different roles. |
 | `x-ofs/review-without-role` | error | x-ofs | code (post-expansion) | A review stage (`x-ofs.review`) is staffed by a worker that declares no role (`x-role`). |
