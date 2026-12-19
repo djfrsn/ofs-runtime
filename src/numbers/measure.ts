@@ -60,8 +60,8 @@ const obj = (value: unknown): Record<string, unknown> =>
 /** `worker implementer`, `stage review`, or `task` for a whole-task score. */
 export function targetLabel(target: unknown): string {
   const t = obj(target);
-  const kind = str(t.kind) ?? "task";
-  const name = str(t.name);
+  const kind = str(t["kind"]) ?? "task";
+  const name = str(t["name"]);
   return name !== undefined && name !== "" ? `${kind} ${name}` : kind;
 }
 
@@ -76,24 +76,24 @@ export function foldScore(
 ): void {
   if (event.type !== "score.recorded") return;
   const p = obj(event.payload);
-  const slug = str(p.slug);
+  const slug = str(p["slug"]);
   if (slug === undefined || slug === "") return;
   const tally = tallies.get(slug) ?? emptyScorerTally(slug);
-  tally.name = str(p.scorer) ?? tally.name;
+  tally.name = str(p["scorer"]) ?? tally.name;
   tally.verdicts += 1;
-  if (p.passed === true) tally.passed += 1;
+  if (p["passed"] === true) tally.passed += 1;
   tally.passRate = tally.passed / tally.verdicts;
   // The digest of the **latest** verdict, whatever it is: a verdict that records no rubric clears
   // it, rather than leaving an earlier verdict's rubric standing in for one nothing says.
-  const digest = str(p.rubricDigest);
+  const digest = str(p["rubricDigest"]);
   if (digest !== undefined) tally.rubricDigest = digest;
   else delete tally.rubricDigest;
   tally.last.unshift({
     taskId: event.taskId ?? "",
-    target: targetLabel(p.target),
-    label: str(p.label) ?? "",
-    passed: p.passed === true,
-    reason: str(p.reason) ?? "",
+    target: targetLabel(p["target"]),
+    label: str(p["label"]) ?? "",
+    passed: p["passed"] === true,
+    reason: str(p["reason"]) ?? "",
     at: event.time,
   });
   if (tally.last.length > LAST_VERDICTS) tally.last.length = LAST_VERDICTS;
@@ -140,18 +140,18 @@ export function readAgreementNumbers(
   if (typeof record !== "object" || record === null || Array.isArray(record))
     return undefined;
   const r = record as Record<string, unknown>;
-  const thresholds = obj(r.thresholds);
+  const thresholds = obj(r["thresholds"]);
   const out: AgreementNumbers = {
-    n: num(r.n) ?? 0,
-    agreement: num(r.agreement) ?? null,
-    kappa: num(r.kappa) ?? null,
-    minSamples: num(thresholds.minSamples) ?? null,
-    minAgreement: num(thresholds.minAgreement) ?? null,
-    validated: r.validated === true,
+    n: num(r["n"]) ?? 0,
+    agreement: num(r["agreement"]) ?? null,
+    kappa: num(r["kappa"]) ?? null,
+    minSamples: num(thresholds["minSamples"]) ?? null,
+    minAgreement: num(thresholds["minAgreement"]) ?? null,
+    validated: r["validated"] === true,
   };
-  const at = str(r.computedAt);
+  const at = str(r["computedAt"]);
   if (at !== undefined) out.computedAt = at;
-  const digest = str(r.rubricDigest);
+  const digest = str(r["rubricDigest"]);
   if (digest !== undefined) out.rubricDigest = digest;
   return out;
 }

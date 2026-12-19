@@ -590,12 +590,6 @@
     "test/measure/scorers.test.ts": {
       "TS4111": 3
     },
-    "test/numbers/numbers.test.ts": {
-      "TS2379": 1
-    },
-    "test/numbers/stages.test.ts": {
-      "TS4111": 9
-    },
     "test/proof/helpers.ts": {
       "TS4111": 4
     },

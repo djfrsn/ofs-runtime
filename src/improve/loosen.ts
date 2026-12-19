@@ -64,21 +64,21 @@ export function promptFiles(factoryData: JsonObject): string[] {
     for (const stage of Object.values(stages)) {
       if (typeof stage !== "object" || stage === null || Array.isArray(stage))
         continue;
-      const prompt = stage.prompt;
+      const prompt = stage["prompt"];
       if (
         typeof prompt === "object" &&
         prompt !== null &&
         !Array.isArray(prompt) &&
-        typeof prompt.file === "string"
+        typeof prompt["file"] === "string"
       ) {
-        out.push(prompt.file.replace(/^\.\//, ""));
+        out.push(prompt["file"].replace(/^\.\//, ""));
       }
-      walk(stage.stages);
+      walk(stage["stages"]);
     }
   };
-  const bp = factoryData.blueprint;
+  const bp = factoryData["blueprint"];
   if (typeof bp === "object" && bp !== null && !Array.isArray(bp))
-    walk(bp.stages);
+    walk(bp["stages"]);
   return out;
 }
 
@@ -220,7 +220,7 @@ function stageView(stage: Stage, before: Stage | undefined): JsonObject {
     "x-ofs": omit(x, drop),
   };
   if (stage.kind === "scope")
-    view.scope = scopeView(
+    view["scope"] = scopeView(
       stage.scope,
       before?.kind === "scope" ? before.scope : undefined,
     );
@@ -271,7 +271,7 @@ function loadedView(f: EffectiveFactory): JsonObject {
   }
   return {
     scorers: docs(f.loaded.scorers),
-    scorerDefaults: f.loaded.factory.data.scorerDefaults ?? null,
+    scorerDefaults: f.loaded.factory.data["scorerDefaults"] ?? null,
     benchmarks,
     automations: docs(f.loaded.automations),
     runners: docs(f.loaded.runners),
@@ -281,10 +281,10 @@ function loadedView(f: EffectiveFactory): JsonObject {
 
 function factoryXofsView(x: JsonObject): JsonObject {
   const view = omit(x, ["permissions", "proof", "defaults"]);
-  const defaults = isObject(x.defaults) ? x.defaults : {};
-  view.defaults = omit(defaults, ["maxAttempts", "maxVisits"]);
-  const proof = isObject(x.proof) ? x.proof : {};
-  view.proof = omit(proof, ["allowUnproven", "mutation"]);
+  const defaults = isObject(x["defaults"]) ? x["defaults"] : {};
+  view["defaults"] = omit(defaults, ["maxAttempts", "maxVisits"]);
+  const proof = isObject(x["proof"]) ? x["proof"] : {};
+  view["proof"] = omit(proof, ["allowUnproven", "mutation"]);
   return view;
 }
 
@@ -499,20 +499,20 @@ function compareGates(
         });
       const gx = gateXofs(g);
       const hx = gateXofs(h);
-      if (hx.openIf !== undefined && gx.openIf === undefined)
+      if (hx["openIf"] !== undefined && gx["openIf"] === undefined)
         out.push({
           rule: "gate",
           message: `makes gate ${id} conditional (adds x-ofs.openIf)`,
         });
-      else if (hx.openIf !== undefined && !same(hx.openIf, gx.openIf))
+      else if (hx["openIf"] !== undefined && !same(hx["openIf"], gx["openIf"]))
         out.push({
           rule: "gate",
           message: `changes the x-ofs.openIf command of gate ${id}`,
         });
-      if (!same(gx.answers ?? null, hx.answers ?? null)) {
+      if (!same(gx["answers"] ?? null, hx["answers"] ?? null)) {
         out.push({
           rule: "gate",
-          message: `changes the allowed answers of gate ${id} (they must stay exactly ${gx.answers === undefined ? "free text" : JSON.stringify(gx.answers)})`,
+          message: `changes the allowed answers of gate ${id} (they must stay exactly ${gx["answers"] === undefined ? "free text" : JSON.stringify(gx["answers"])})`,
         });
       }
       const otherKeys = (x: JsonObject) => omit(x, ["openIf", "answers"]);
@@ -615,13 +615,13 @@ export function comparePermissions(
       message: `changes x-ofs.permissions.${extra[0] ?? ""}, which cannot be shown to be no wider`,
     });
   }
-  if ((b.mode ?? "extend") !== (a.mode ?? "extend"))
+  if ((b["mode"] ?? "extend") !== (a["mode"] ?? "extend"))
     out.push({
       rule: "permission",
-      message: `changes the permission mode from ${String(b.mode ?? "extend")} to ${String(a.mode ?? "extend")}`,
+      message: `changes the permission mode from ${String(b["mode"] ?? "extend")} to ${String(a["mode"] ?? "extend")}`,
     });
-  const bd = b.default;
-  const ad = a.default;
+  const bd = b["default"];
+  const ad = a["default"];
   if (ad === "allow" && bd !== "allow")
     out.push({
       rule: "permission",
@@ -637,20 +637,25 @@ export function comparePermissions(
       rule: "permission",
       message: `sets an unknown permission default ${JSON.stringify(ad)}`,
     });
-  const rules = (o: JsonObject) => (Array.isArray(o.rules) ? o.rules : []);
+  const rules = (o: JsonObject) =>
+    Array.isArray(o["rules"]) ? o["rules"] : [];
   const allowBefore = new Set(
     rules(b)
-      .filter((r) => isObject(r) && r.action === "allow")
+      .filter((r) => isObject(r) && r["action"] === "allow")
       .map(ruleKey),
   );
   const denyAfter = new Set(
     rules(a)
-      .filter((r) => isObject(r) && r.action === "deny")
+      .filter((r) => isObject(r) && r["action"] === "deny")
       .map(ruleKey),
   );
   for (const r of rules(a)) {
-    if (!isObject(r) || r.action !== "deny") {
-      if (!isObject(r) || r.action !== "allow" || !allowBefore.has(ruleKey(r)))
+    if (!isObject(r) || r["action"] !== "deny") {
+      if (
+        !isObject(r) ||
+        r["action"] !== "allow" ||
+        !allowBefore.has(ruleKey(r))
+      )
         out.push({
           rule: "permission",
           message: `adds or changes an allow rule (${canonical(r)})`,
@@ -658,7 +663,7 @@ export function comparePermissions(
     }
   }
   for (const r of rules(b)) {
-    if (isObject(r) && r.action === "deny" && !denyAfter.has(ruleKey(r)))
+    if (isObject(r) && r["action"] === "deny" && !denyAfter.has(ruleKey(r)))
       out.push({
         rule: "permission",
         message: `removes or changes a deny rule (${canonical(r)})`,
@@ -670,11 +675,11 @@ export function comparePermissions(
 /** `x-ofs.proof`: `allowUnproven` may only go to false, `mutation` only to true. */
 function compareProof(b: JsonObject, a: JsonObject): Refusal[] {
   const out: Refusal[] = [];
-  const pb = isObject(b.proof) ? b.proof : {};
-  const pa = isObject(a.proof) ? a.proof : {};
-  if (pa.allowUnproven === true && pb.allowUnproven !== true)
+  const pb = isObject(b["proof"]) ? b["proof"] : {};
+  const pa = isObject(a["proof"]) ? a["proof"] : {};
+  if (pa["allowUnproven"] === true && pb["allowUnproven"] !== true)
     out.push({ rule: "proof", message: "turns on x-ofs.proof.allowUnproven" });
-  if (pb.mutation === true && pa.mutation !== true)
+  if (pb["mutation"] === true && pa["mutation"] !== true)
     out.push({
       rule: "proof",
       message: "turns off the mutation check (x-ofs.proof.mutation)",
@@ -712,8 +717,8 @@ export function checkLoosening(
   out.push(...compareChecks(sb, sa, before, after));
   out.push(
     ...comparePermissions(
-      xofs(before.ext).permissions,
-      xofs(after.ext).permissions,
+      xofs(before.ext)["permissions"],
+      xofs(after.ext)["permissions"],
     ),
   );
   out.push(...compareProof(xofs(before.ext), xofs(after.ext)));

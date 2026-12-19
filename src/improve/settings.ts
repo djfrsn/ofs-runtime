@@ -32,14 +32,14 @@ const positive = (v: Json | undefined, fallback: number) =>
 /** The improve settings of a factory, from factory.yaml's top-level mapping (or an effective factory's `ext`). */
 export function improveSettings(factoryData: JsonObject): ImproveSettings {
   const x = factoryData["x-ofs"];
-  const raw = isObject(x) && isObject(x.improve) ? x.improve : {};
+  const raw = isObject(x) && isObject(x["improve"]) ? x["improve"] : {};
   const out: ImproveSettings = {
-    minSignals: positive(raw.minSignals, DEFAULT_IMPROVE.minSignals),
-    minTasks: positive(raw.minTasks, DEFAULT_IMPROVE.minTasks),
-    maxTurns: positive(raw.maxTurns, DEFAULT_IMPROVE.maxTurns),
+    minSignals: positive(raw["minSignals"], DEFAULT_IMPROVE.minSignals),
+    minTasks: positive(raw["minTasks"], DEFAULT_IMPROVE.minTasks),
+    maxTurns: positive(raw["maxTurns"], DEFAULT_IMPROVE.maxTurns),
   };
-  if (typeof raw.worker === "string" && raw.worker.trim() !== "")
-    out.worker = raw.worker;
+  if (typeof raw["worker"] === "string" && raw["worker"].trim() !== "")
+    out.worker = raw["worker"];
   return out;
 }
 

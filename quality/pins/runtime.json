@@ -435,7 +435,7 @@
     },
     "src/improve/signals.ts": {
       "anti-slop(no-chained-type-assertions)": 1,
-      "anti-slop(no-conditional-empty-object-spread)": 13,
+      "anti-slop(no-conditional-empty-object-spread)": 11,
       "anti-slop(no-known-value-widening)": 3,
       "anti-slop(no-runtime-typeof)": 4,
       "anti-slop(no-unknown-returns)": 1,
@@ -953,18 +953,6 @@
       "TS1294": 2,
       "TS4111": 3
     },
-    "src/improve/loosen.ts": {
-      "TS4111": 46
-    },
-    "src/improve/prompt.ts": {
-      "TS4111": 7
-    },
-    "src/improve/settings.ts": {
-      "TS4111": 8
-    },
-    "src/improve/signals.ts": {
-      "TS2379": 10
-    },
     "src/load/ajv-errors.ts": {
       "TS4111": 32
     },
@@ -1024,12 +1012,6 @@
     },
     "src/measure/trial.ts": {
       "TS2412": 1
-    },
-    "src/numbers/cost.ts": {
-      "TS4111": 8
-    },
-    "src/numbers/measure.ts": {
-      "TS4111": 19
     },
     "src/proof/collect.ts": {
       "TS1294": 3,

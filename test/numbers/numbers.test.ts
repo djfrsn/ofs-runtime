@@ -55,7 +55,7 @@ describe("numbers: unit", () => {
     expect(timeInCurrentState(facts, Date.parse("2026-03-01T11:00:12Z"))).toBe(
       10_000,
     );
-    expect(timeInCurrentState({ statusSince: undefined }, 0)).toBeUndefined();
+    expect(timeInCurrentState({}, 0)).toBeUndefined();
     expect(
       taskFacts("t-1", [
         ...events,

@@ -182,21 +182,21 @@ export function readProposalReply(reply: string): Parsed<ProposalResult> {
       error: 'a proposal cannot ask for a gate; reply with status "done"',
     };
   const o = parsed.value.outputs;
-  const summary = text(o.summary);
+  const summary = text(o["summary"]);
   if (summary === undefined)
     return { ok: false, error: '"outputs.summary" must be a non-empty string' };
-  if (!Array.isArray(o.changes) || o.changes.length === 0)
+  if (!Array.isArray(o["changes"]) || o["changes"].length === 0)
     return {
       ok: false,
       error: '"outputs.changes" must list at least one change',
     };
   const changes: ProposalChange[] = [];
-  for (const [i, c] of o.changes.entries()) {
+  for (const [i, c] of o["changes"].entries()) {
     const obj =
       typeof c === "object" && c !== null && !Array.isArray(c) ? c : {};
-    const file = text(obj.file);
-    const why = text(obj.why);
-    const prevents = text(obj.prevents);
+    const file = text(obj["file"]);
+    const why = text(obj["why"]);
+    const prevents = text(obj["prevents"]);
     if (file === undefined || why === undefined || prevents === undefined) {
       return {
         ok: false,

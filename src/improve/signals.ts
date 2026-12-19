@@ -155,6 +155,16 @@ export interface SignalOptions {
   workspaceOf?: (taskId: string) => readonly string[];
 }
 
+/** Fields of a signal given to `base`; an `undefined` value is left out of the signal. */
+type SignalFields = { [K in keyof Signal]?: Signal[K] | undefined };
+
+/** A stage's last accepted output, given with a loop or a kickback that leaves the stage. */
+interface AcceptedOutput {
+  id: string;
+  visit?: number;
+  text?: string;
+}
+
 const EXCERPT_LIMIT = 500;
 /** Characters of the sending stage's accepted output given with a loop or a kickback. */
 export const OUTPUT_LIMIT = 1500;
@@ -259,10 +269,7 @@ export function extractSignals(
       reason?: string;
     }
   >();
-  const lastOutput = new Map<
-    string,
-    { id: string; visit?: number; text?: string }
-  >();
+  const lastOutput = new Map<string, AcceptedOutput>();
   const sender = (
     taskId: string,
     stageName: string,
@@ -284,7 +291,7 @@ export function extractSignals(
   for (const e of sorted) {
     const p = e.payload;
     const stage = e.stage ?? stageOf.get(e.taskId);
-    const base = (kind: SignalKind, extra: Partial<Signal> = {}): Signal => {
+    const base = (kind: SignalKind, extra: SignalFields = {}): Signal => {
       const s: Signal = {
         kind,
         taskId: e.taskId,
@@ -303,16 +310,14 @@ export function extractSignals(
         if (e.stage !== undefined) stageOf.set(e.taskId, e.stage);
         break;
       case "output.accepted":
-        if (stage !== undefined)
-          lastOutput.set(`${e.taskId}|${stage}`, {
-            id: e.id,
-            ...(num(field(p, "visit")) !== undefined
-              ? { visit: num(field(p, "visit")) }
-              : {}),
-            ...(outputsText(field(p, "outputs")) !== undefined
-              ? { text: outputsText(field(p, "outputs")) }
-              : {}),
-          });
+        if (stage !== undefined) {
+          const accepted: AcceptedOutput = { id: e.id };
+          const visit = num(field(p, "visit"));
+          if (visit !== undefined) accepted.visit = visit;
+          const text = outputsText(field(p, "outputs"));
+          if (text !== undefined) accepted.text = text;
+          lastOutput.set(`${e.taskId}|${stage}`, accepted);
+        }
         break;
       case "gate.answered": {
         const choice = str(field(p, "choice"));

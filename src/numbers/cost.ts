@@ -35,16 +35,16 @@ export function addTurnCost(sum: CostSum, usage: unknown): CostSum {
     typeof usage === "object" && usage !== null
       ? (usage as Record<string, unknown>)
       : {};
-  if (typeof u.costUsd === "number" && Number.isFinite(u.costUsd)) {
-    sum.usd = round((sum.usd ?? 0) + u.costUsd);
+  if (typeof u["costUsd"] === "number" && Number.isFinite(u["costUsd"])) {
+    sum.usd = round((sum.usd ?? 0) + u["costUsd"]);
     sum.reported += 1;
   } else {
     sum.notReported += 1;
   }
-  if (typeof u.inputTokens === "number")
-    sum.inputTokens = (sum.inputTokens ?? 0) + u.inputTokens;
-  if (typeof u.outputTokens === "number")
-    sum.outputTokens = (sum.outputTokens ?? 0) + u.outputTokens;
+  if (typeof u["inputTokens"] === "number")
+    sum.inputTokens = (sum.inputTokens ?? 0) + u["inputTokens"];
+  if (typeof u["outputTokens"] === "number")
+    sum.outputTokens = (sum.outputTokens ?? 0) + u["outputTokens"];
   return sum;
 }
 
@@ -76,7 +76,7 @@ export function turnCosts(events: readonly NumbersEvent[]): TurnCost[] {
       typeof e.payload === "object" && e.payload !== null
         ? (e.payload as Record<string, unknown>)
         : {};
-    out.push({ at: Date.parse(e.time), usage: payload.usage });
+    out.push({ at: Date.parse(e.time), usage: payload["usage"] });
   }
   return out;
 }
