@@ -16,22 +16,23 @@ import type {
   LiveAppend,
   MachineView,
   OverviewResponse,
+  TaskStatus,
 } from "../../../src/ui/web/api-types.ts";
 
-const factoryRef: z.ZodType<FactoryRefView> = z.object({
+const factoryRef = z.object({
   id: z.string(),
   name: z.string(),
-});
+}) satisfies z.ZodType<FactoryRefView>;
 
-const cost: z.ZodType<CostView> = z.object({
+const cost = z.object({
   usd: z.number().nullable(),
   reported: z.number(),
   notReported: z.number(),
   inputTokens: z.number().nullable(),
   outputTokens: z.number().nullable(),
-});
+}) satisfies z.ZodType<CostView>;
 
-const gate: z.ZodType<GateView> = z.object({
+const gate = z.object({
   factory: factoryRef,
   id: z.string(),
   taskId: z.string(),
@@ -45,7 +46,7 @@ const gate: z.ZodType<GateView> = z.object({
   mode: z.enum(["requested", "completion"]),
   openedAt: z.string(),
   answerCommands: z.array(z.string()),
-});
+}) satisfies z.ZodType<GateView>;
 
 const failedTask: z.ZodType<FailedTaskView> = z.object({
   factory: factoryRef,
@@ -112,3 +113,25 @@ export const liveAppendSchema: z.ZodType<LiveAppend> = z.object({
 
 /** The body of an error response: `{ "error": "..." }`. */
 export const errorBodySchema = z.object({ error: z.string() });
+
+// The pieces a view composes into its own response schema. Each is a zod object, so a view may
+// `.extend` it (the inbox's gate is a gate with more), and each is checked against the API's type.
+
+/** A factory as a response names it: `{ id, name }` (`FactoryRefView`). */
+export const factoryRefSchema = factoryRef;
+
+/** A cost with its gaps (`CostView`). */
+export const costSchema = cost;
+
+/** An open gate (`GateView`). */
+export const gateSchema = gate;
+
+/** A task's status: one of the six the runtime knows (`TaskStatus`). */
+export const taskStatusSchema = z.enum([
+  "queued",
+  "running",
+  "waiting_gate",
+  "completed",
+  "failed",
+  "cancelled",
+]) satisfies z.ZodType<TaskStatus>;
