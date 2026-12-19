@@ -281,7 +281,10 @@ that look like paths (absolute, `~`, `..`). The default policy:
 - deny `git push`, `gh pr merge`, `glab mr merge`, any `ofs ... answer` (an agent must not
   answer its own gate; also tools named like `ofs*answer`), `sudo`/`su`;
 - deny destructive commands (`rm`, `mv`, `dd`, `chmod`, `git clean`, `>` and similar) that
-  name a path outside the workspace;
+  name a path outside the workspace. A word with a shell expansion (`$HOME/x`, `"$(git rev-parse
+  --show-toplevel)"`) counts as such a path, because the policy cannot know what it becomes. A
+  redirect that writes nothing (`2>/dev/null`, `> /dev/null`, `2>&1`) is not a write
+  (decision 249);
 - deny the other human-only commands (decision 240): `ofs cancel`, `ofs retry`,
   `ofs improve` and `ofs improve dismiss` (`dismiss` whatever follows it); `ofs improve
   --report` and `ofs improve list` only read and stay allowed. `ofs` (or `ofs-runtime`) must be

@@ -2,7 +2,7 @@
 
 This repository was changed through its own factory, watched in its own control room. This page
 is the record: what was asked, what happened, what it cost, where a person or the foreman stepped
-in, and what went wrong. Every time and cost is from the event log (UTC, 2026-12-17). Costs are
+in, and what went wrong. Every time and cost is from the event log (UTC, 2026-12-17; five later tasks, of 2026-12-19, have a section of their own near the end). Costs are
 the amounts the agents reported; a turn that reported none is counted as "not reported", never as
 zero.
 
@@ -225,6 +225,64 @@ factory files, stay inside the control rules, leave a branch and nothing else) a
 part weakly. The evidence it hands the agent is a class and a count; the agent wrote a rule from
 the class instead of from the commands.
 
+
+## Later tasks: 2026-12-19
+
+Two days after the record above, five more tasks went through the same factory, on runtime
+builds made from `main` as it moved. Times and costs are from the event log again. This section
+is shorter than the first record: it holds what was new.
+
+| Task | Request | Path | Outcome | Time | Cost (USD) | Interventions |
+| --- | --- | --- | --- | --- | --- | --- |
+| `t-3vxmy7` | No limit on the wall time of a turn; a turn is cut when the agent is silent | implement ×2, review ×2 (1 sent back), ship: gate opened | completed; merged `5a01153` | 59 min to the gate | 10.33 | 1 gate answer (foreman) |
+| `t-w7f446` | A cleaned environment for commands the runtime runs; a check on a stage with nested stages refused | implement, review (approved), ship: gate opened | completed; merged `107d124` | 30 min to the gate | 19.40 | 1 gate answer (foreman) |
+| `t-9bur4a` | `ofs verify` | implement, review (approved), ship: gate opened | completed; merged `3c12f6b` | 38 min to the gate | 20.00 | 1 gate answer (foreman); decision rows renumbered at merge |
+| `t-wvsssw` | First-use checks in `ofs doctor`, a warning for a replaced checkout mapping | implement ×3, review ×3 (2 sent back), ship: gate opened | completed; merged `a25e661` | 41 min to the gate | 20.43 | 1 gate answer (foreman); three files merged by hand |
+| `t-mvqf26` | Command stages and edges decided by output | implement ×4, review ×4 (4 sent back) | **failed** at the visit limit; the foreman merged the branch by hand as `0160905` | 91 min | 86.88 | merged by hand after the failure; one review finding fixed by the foreman; seven files merged by hand |
+
+**Totals.** Five tasks, four completed and one failed at the visit limit. Four gate answers, none
+by a person: the foreman entered each one after merging the branch onto `main` locally and
+running the check and the browser tests, on the owner's standing instruction, with a note in the
+answer that says so. 157.04 USD reported; the eleven review turns ran on Codex and reported no
+cost. Up to three tasks ran at once (the machine's limit was raised from 2 to 10).
+
+**What was new.**
+
+- **Tasks built at the same time numbered their decisions alike.** Each task took "the next free
+  row" of `docs/decisions.md` from the `main` it started on, so three tasks each began at 221,
+  and a pull request from another session took the same numbers twice. Every merge after the
+  first needed the rows and every reference to them renumbered by hand. Since then a request
+  asks for placeholder ids (`D-wait-1`), and the numbers are given at merge in one replace. The
+  general problem, tasks that meet on the same files, is patch 0.2.6 of the
+  [roadmap](roadmap.md).
+- **A task can fail at the visit limit with almost nothing left.** `t-mvqf26` was sent back four
+  times. Its last review held one medium and one low finding in about 3,700 changed lines. The
+  limit did what it says, and the outcome was still a failed task whose branch a person had to
+  pick up. The same happened to `t-ecsu23` in the first record. Open: a review that can say
+  "approve, with these small things" or a limit that looks at what is left.
+- **The reviewer was wrong once in a way that mattered, and right once.** It asked for an
+  outputs file that holds only blanks to fail the stage; the request said an empty file is `{}`,
+  and `echo >` leaves a newline, so the foreman kept the behaviour and wrote it down. Its other
+  point held: a file the runtime could not look at was read as missing.
+- **The machine, not the code, failed checks.** With several full test runs at once (the
+  factory's checks, the foreman's and three agents'), tests that take seconds alone ran into
+  their time limits: `test/improve/propose.test.ts`, `test/runtime/cli-binary.test.ts`, a setup
+  hook of `test/review/bench.test.ts`. Each passed alone or on the next run. Open: the factory's
+  check has no notion of load, and a time limit that fails under load reads like a defect.
+- **A real run found what the tests did not.** `examples/command-factory`, run once with a real
+  agent in a scratch home, completed as designed, and showed the permission policy refusing a
+  read-only `git log … 2>/dev/null`: any redirect next to a word the policy could not place
+  counted as a write outside the workspace. Fixed (decision 249).
+- **The runtime that ran the tasks was older than the code it was building.** The factory
+  process was restarted twice on a build installed from a newer `main`, each time when no task
+  was in flight, so no task of this record continued under another build than the one it started
+  under. Nothing checks whether a task may.
+
+Not through the factory on this day: the base commit read from the log (E1), the rest of the
+command environment (E3), the deny rules for the runtime's own state (E4) and the Windows fixes
+were built by agents the foreman started directly, on branches, and merged the same way. The
+owner had said that features need not go through the factory before the control room is
+redesigned.
 
 ## Not run
 

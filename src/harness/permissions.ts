@@ -84,7 +84,9 @@ const DESTRUCTIVE_COMMANDS = [
   "\\bchown\\b",
   "\\bfind\\b.*\\s-delete\\b",
   "\\bgit\\b.*\\bclean\\b",
-  ">",
+  // A redirect writes a file, except one that throws output away (`2>/dev/null`) or joins two
+  // streams (`2>&1`): those write nothing, and agents put them on read-only commands all the time.
+  ">(?!>?\\s*(?:/dev/null(?![\\w/.-])|&\\d))",
 ];
 
 /**
