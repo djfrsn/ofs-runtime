@@ -47,6 +47,45 @@
     --ofs-header-bg: var(--ofs-page);
   }
 
+  /*
+   * The heavy left rule of what needs a person would bend round the large corners. In this theme
+   * the frame keeps its thin line all round, and the rule is a straight bar inside it, clear of
+   * the corners.
+   */
+  :root[data-theme="soft"] [data-slot="card"][data-tone="attention"],
+  :root[data-theme="soft"] [data-slot="callout"],
+  :root[data-theme="soft"] [data-slot="error"] {
+    position: relative;
+    border-left-width: var(--ofs-border-width);
+    border-left-color: var(--ofs-accent-line);
+  }
+
+  :root[data-theme="soft"] [data-slot="callout"][data-tone="plain"],
+  :root[data-theme="soft"] [data-slot="error"] {
+    border-left-color: var(--ofs-line-strong);
+  }
+
+  :root[data-theme="soft"] [data-slot="card"][data-tone="attention"]::before,
+  :root[data-theme="soft"] [data-slot="callout"]::before,
+  :root[data-theme="soft"] [data-slot="error"]::before {
+    content: "";
+    position: absolute;
+    left: var(--ofs-space-2xs);
+    top: var(--ofs-space-md);
+    bottom: var(--ofs-space-md);
+    width: var(--ofs-border-width-rule);
+    border-radius: var(--ofs-radius-round);
+    background: var(--ofs-accent);
+  }
+
+  :root[data-theme="soft"] [data-slot="callout"][data-tone="plain"]::before {
+    background: var(--ofs-ink-2);
+  }
+
+  :root[data-theme="soft"] [data-slot="error"]::before {
+    background: var(--ofs-ink);
+  }
+
   /* The header floats over the page instead of being ruled off from it. */
   :root[data-theme="soft"] [data-slot="header"] {
     border-bottom-color: transparent;

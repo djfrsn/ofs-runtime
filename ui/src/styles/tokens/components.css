@@ -105,6 +105,26 @@
     --ofs-chart-outline-width: 1.5;
     --ofs-chart-hatch-width: 2.5;
 
+    /*
+     * Diagram: the factory map. Text sizes and corners follow the type scale and the radii; line
+     * widths are in the drawing's own units (one unit is one CSS pixel at 100%), defaults stated.
+     */
+    --ofs-diagram-name-size: calc(var(--ofs-text-xs) * 0.98);
+    --ofs-diagram-line-size: calc(var(--ofs-text-xs) * 0.84);
+    --ofs-diagram-term-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-count-size: calc(var(--ofs-text-xs) * 0.92);
+    --ofs-diagram-box-radius: var(--ofs-radius-lg);
+    --ofs-diagram-label-radius: var(--ofs-radius-sm);
+    --ofs-diagram-edge-width: 1.4;
+    --ofs-diagram-box-width: var(--ofs-border-width);
+    --ofs-diagram-busy-width: 1.8;
+    --ofs-diagram-selected-width: 2.2;
+    --ofs-diagram-focus-width: 2.6;
+    /* The column beside the diagram, and how tall the diagram may grow before it scrolls. */
+    --ofs-diagram-side-width: calc(var(--ofs-space-unit) * 95);
+    --ofs-diagram-height: 72vh;
+    --ofs-diagram-height-narrow: 60vh;
+
     /* Empty state, error box, callout */
     --ofs-empty-border-style: dashed;
     --ofs-empty-radius: var(--ofs-radius-md);

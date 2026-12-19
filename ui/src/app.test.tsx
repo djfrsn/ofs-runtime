@@ -124,7 +124,7 @@ test("the kit page shows every component, with markup in samples as text", () =>
   const container = document.body;
   expect(screen.getByRole("heading", { level: 1, name: "Kit" })).toBeTruthy();
   expect(screen.getByRole("radiogroup", { name: "Range" })).toBeTruthy();
-  expect(screen.getAllByRole("table")).toHaveLength(3);
+  expect(screen.getAllByRole("table")).toHaveLength(4);
   expect(container.querySelector("img")).toBeNull();
   expect(screen.getByText("<img src=x> is shown as text")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Pressed 0 times" }));

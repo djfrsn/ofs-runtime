@@ -16,10 +16,35 @@ export function VisuallyHidden(props: { readonly children: ReactNode }) {
   );
 }
 
-/** The title of a view. One per view. */
-export function ViewTitle(props: { readonly children: ReactNode }) {
+/**
+ * Text from the data that no theme may transform: an id, a command, a path, a name. A theme that
+ * sets headings or badges in capitals would turn `t-2s5u97` into `T-2S5U97`, which names nothing;
+ * inside `Verbatim` the text keeps its case (`data-verbatim`, and a rule that outranks a theme's).
+ * Use it for the data inside a title of words: `Task <Verbatim>{id}</Verbatim>`.
+ */
+export function Verbatim(props: { readonly children: ReactNode }) {
   return (
-    <h1 className="m-0 text-xl" data-slot="view-title">
+    <span className="verbatim" data-verbatim="true">
+      {props.children}
+    </span>
+  );
+}
+
+/**
+ * The title of a view. One per view. `verbatim` when the whole title is data (a name, an id);
+ * otherwise wrap the data in it in `Verbatim`.
+ */
+export function ViewTitle(props: {
+  readonly verbatim?: boolean;
+  readonly children: ReactNode;
+}) {
+  const verbatim = props.verbatim === true;
+  return (
+    <h1
+      className={cx("m-0 text-xl", verbatim && "verbatim")}
+      data-slot="view-title"
+      data-verbatim={verbatim ? "true" : undefined}
+    >
       {props.children}
     </h1>
   );
@@ -56,16 +81,23 @@ export function SectionTitle(props: {
   readonly level?: SectionLevel;
   readonly eyebrow?: boolean;
   readonly slot?: string;
+  /** The whole title is data (a name, an id): no theme transforms it. */
+  readonly verbatim?: boolean;
   readonly children: ReactNode;
 }) {
   const level = props.level ?? 2;
+  const verbatim = props.verbatim === true;
   const Tag = SECTION_TAG[level];
   const slot = level === 4 ? "subsection-title" : "section-title";
   return (
     <Tag
       id={props.id}
-      className={props.eyebrow === true ? EYEBROW : SECTION_CLASS[level]}
+      className={cx(
+        props.eyebrow === true ? EYEBROW : SECTION_CLASS[level],
+        verbatim && "verbatim",
+      )}
       data-slot={props.slot ?? slot}
+      data-verbatim={verbatim ? "true" : undefined}
     >
       {props.children}
     </Tag>

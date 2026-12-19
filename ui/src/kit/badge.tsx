@@ -37,11 +37,12 @@ export function Badge(props: {
     <span
       data-slot={props.slot ?? "badge"}
       data-tone={tone}
+      data-verbatim={props.mono === true ? "true" : undefined}
       title={props.title}
       className={cx(
         "badge-case inline-flex items-center gap-2xs whitespace-nowrap rounded-badge frame-badge p-badge text-badge",
         TONE[tone],
-        props.mono === true && "font-mono",
+        props.mono === true && "verbatim font-mono",
       )}
     >
       {props.iconNode ??

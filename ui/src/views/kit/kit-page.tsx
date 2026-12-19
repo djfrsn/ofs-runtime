@@ -6,6 +6,7 @@ import { TASK_STATUSES } from "../../format.ts";
 import { Badge, CountBadge, StatusBadge } from "../../kit/badge.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
 import { Charts } from "./kit-charts.tsx";
+import { ThemeChecks } from "./kit-checks.tsx";
 import { Controls } from "./kit-controls.tsx";
 import { Icons } from "./kit-icons.tsx";
 import { Compositions, Messages } from "./kit-messages.tsx";
@@ -123,6 +124,7 @@ export function KitPage() {
       <Charts />
       <Messages />
       <Compositions />
+      <ThemeChecks />
     </>
   );
 }

@@ -51,12 +51,20 @@ export function CardHeader(props: { readonly children: ReactNode }) {
   );
 }
 
+/** A card's title; `verbatim` when it is a name from the data, which no theme transforms. */
 export function CardTitle(props: {
   readonly id: string;
+  readonly verbatim?: boolean;
   readonly children: ReactNode;
 }) {
+  const verbatim = props.verbatim === true;
   return (
-    <h3 id={props.id} className="m-0 text-card-title" data-slot="card-title">
+    <h3
+      id={props.id}
+      className={cx("m-0 text-card-title", verbatim && "verbatim")}
+      data-slot="card-title"
+      data-verbatim={verbatim ? "true" : undefined}
+    >
       {props.children}
     </h3>
   );

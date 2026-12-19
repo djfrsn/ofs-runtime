@@ -125,6 +125,7 @@ function Question(props: {
     <Tag
       id={props.id}
       data-slot="gate-question"
+      data-verbatim="true"
       className="verbatim m-0 mt-sm mb-xs font-sans text-md font-semibold whitespace-pre-wrap break-words"
     >
       {props.text === "" ? "(the gate asks no question)" : props.text}
