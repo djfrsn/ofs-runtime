@@ -198,7 +198,7 @@ export async function makeFixtureHome(
 ): Promise<FixtureManifest> {
   mkdirSync(dir, { recursive: true });
   if (readdirSync(dir).length > 0) throw new Error(`${dir} is not empty`);
-  const root = realpathSync(dir);
+  const root = realpathSync.native(dir);
   const home = join(root, "home");
   mkdirSync(home);
   const clock = new Clock();

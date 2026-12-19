@@ -18,7 +18,9 @@ import { ReadHome } from "../../src/runtime/read.js";
 import { startUiServer, type UiServer } from "../../src/ui/server/server.js";
 import { http } from "./helpers.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-ui-branches-")));
+const root = realpathSync.native(
+  mkdtempSync(join(tmpdir(), "ofs-ui-branches-")),
+);
 const webRoot = join(root, "web");
 let home: ReadHome;
 let server: UiServer;

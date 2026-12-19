@@ -113,8 +113,10 @@ let runtime: Runtime;
 let env: NodeJS.ProcessEnv;
 
 beforeAll(async () => {
-  home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-home-")));
-  factoryDir = realpathSync(
+  home = realpathSync.native(
+    mkdtempSync(path.join(os.tmpdir(), "ofs-real-home-")),
+  );
+  factoryDir = realpathSync.native(
     mkdtempSync(path.join(os.tmpdir(), "ofs-real-factory-")),
   );
   writeFactory(factoryDir);

@@ -21,7 +21,7 @@ import { validateFactory } from "../../src/load/index.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
 import { edit, writeImproveFactory } from "./helpers.js";
 
-const root = realpathSync(
+const root = realpathSync.native(
   mkdtempSync(join(tmpdir(), "ofs-improve-loosen-controls-")),
 );
 afterAll(() => rmSync(root, { recursive: true, force: true }));

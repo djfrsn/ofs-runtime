@@ -119,8 +119,10 @@ let repo: ReturnType<typeof buggyRepo>;
 let runtime: Runtime;
 
 beforeAll(async () => {
-  home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ofs-real-home-")));
-  factoryDir = realpathSync(
+  home = realpathSync.native(
+    mkdtempSync(path.join(os.tmpdir(), "ofs-real-home-")),
+  );
+  factoryDir = realpathSync.native(
     mkdtempSync(path.join(os.tmpdir(), "ofs-real-factory-")),
   );
   writeFactory(factoryDir);

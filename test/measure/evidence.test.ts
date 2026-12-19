@@ -18,7 +18,7 @@ import { buildEvidence, targetApplies } from "../../src/measure/evidence.js";
 import { makeFactory } from "../exec/helpers.js";
 import { present } from "../runtime/helpers.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-evidence-")));
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ofs-evidence-")));
 const store = Store.open(
   { name: "evidence-factory", root: join(root, "factory") },
   { env: { OFS_HOME: join(root, "home") } },

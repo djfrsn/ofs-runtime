@@ -23,7 +23,9 @@ import { validateFactory } from "../../src/load/index.js";
 import type { EffectiveFactory } from "../../src/model/types.js";
 import { edit, writeImproveFactory } from "./helpers.js";
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), "ofs-improve-loosen-")));
+const root = realpathSync.native(
+  mkdtempSync(join(tmpdir(), "ofs-improve-loosen-")),
+);
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 const base = writeImproveFactory(join(root, "base"));
 let n = 0;

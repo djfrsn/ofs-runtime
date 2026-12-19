@@ -31,7 +31,9 @@ interface MadeFixtureRepo extends FixtureRepo {
 
 /** Runs the fixture script into a fresh temp directory; returns the directory and `label -> sha`. */
 export function makeFixtureRepo(): MadeFixtureRepo {
-  const holder = realpathSync(mkdtempSync(join(tmpdir(), "ofs-bench-repo-")));
+  const holder = realpathSync.native(
+    mkdtempSync(join(tmpdir(), "ofs-bench-repo-")),
+  );
   const dir = join(holder, "fixture");
   const out = execFileSync(process.execPath, [MAKE_REPO, dir], {
     encoding: "utf8",
