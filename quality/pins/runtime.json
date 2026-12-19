@@ -197,13 +197,6 @@
     }
   },
   "lint": {
-    "src/cli/commands/doctor.ts": {
-      "eslint(complexity)": 1
-    },
-    "src/cli/commands/improve.ts": {
-      "eslint(complexity)": 2,
-      "eslint(max-lines-per-function)": 1
-    },
     "src/exec/config.ts": {
       "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(require-safety-comment-for-type-assertion)": 2
