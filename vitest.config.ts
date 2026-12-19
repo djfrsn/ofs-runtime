@@ -20,6 +20,9 @@ export default defineConfig({
       "test/helpers/no-agent-markers.ts",
     ],
     testTimeout: 20_000,
+    // A hook that builds a git repository commit by commit takes over the default 10 s on a
+    // slow runner (the Windows job) and under load; it guards nothing a longer limit loses.
+    hookTimeout: 60_000,
     // The floor of `npm run test:coverage` (docs/quality.md). The page has its own floor in ui/.
     coverage: {
       provider: "v8",
