@@ -447,6 +447,32 @@ items are pulled into the patch; the rest stays in 0.3.
   it. Without stacks nothing needs the extension. Force push only with lease, only to
   the task's branch, only after a gate. The agents' policy keeps denying `git push`. The README's
   "no pull requests" limit is rewritten. Issue part 4.
+- **The pull request's description (the owner's direction; decision 251).** The runtime writes
+  it, in this order, and the same form on every update:
+  - **Summary.** What changed and why, from the delivering stage's outputs.
+  - **The ticket,** as one line with the tracker's name and the ticket's key as a link, for
+    example `Jira: [OFS-13](https://…/browse/OFS-13)`. The factory names its tracker and the
+    address a key is turned into (`x-ofs.tracker: { name, url }` with the key's place marked);
+    the key belongs to the task: `ofs run --ticket <key>`, the same field of `start_task`, and
+    later the item a trigger started the task from (0.2.7). A task without a ticket has no such
+    line. The key is checked against a pattern before it is put into an address.
+  - **Approach.** How the change was made and what was decided on the way, from the stage's
+    outputs.
+  - **Test plan.** The steps that were taken to validate the change, as a checkbox list, and it
+    is the proof: the runtime builds it from its own record and not from what an agent says. One
+    line for each check the runtime ran on the delivered commit (the command and its result) and
+    one for each criterion of the approved proof plan with how it was proven (the command, the
+    test that failed before the change and passes after it, the screenshot, the metric). A box is
+    ticked only where the log holds a passing result for the delivered commit. A criterion that
+    is unproven, failed or left for a person keeps an empty box and says which of the three it
+    is, so whoever merges sees what is still theirs to check. A factory without a proof plan gets
+    the lines of its checks only.
+  - **Review, optional and last.** A factory can ask for a closing section with the outcome of
+    its own review: the verdict, the number of rounds, what was found and what was fixed. Off by
+    default.
+  The agent supplies the text of the summary and the approach as outputs with a schema; the
+  runtime escapes it, so text of an agent cannot close a section or forge a ticked box, and adds
+  nothing else an agent wrote. `docs/delivery.md` shows one whole description as an example.
 - **Pulled forward.** A push rests on things an agent must not be able to forge. E1: the base
   commit is read from the log, and a missing or broken manifest is an error. E5: a task continues
   past a gate only when the log holds its `gate.answered`. E6: `start_task` cannot enter at or
@@ -457,7 +483,11 @@ items are pulled into the patch; the rest stays in 0.3.
   `start_task` at a delivery stage is refused. New tests with a fake `gh` and a local bare
   remote: only the allowed branch is pushed; a moved remote refuses a force push; a stacked
   delivery calls `gh stack link` with URLs only and no other `gh stack` command. One real run on
-  a scratch repository that opens a pull request, and one that opens two and links them.
+  a scratch repository that opens a pull request, and one that opens two and links them. For the
+  description: the sections and their order; a ticket line only when the task has a key; a key
+  that does not fit the pattern is refused; a box is ticked only for a passing result in the log
+  on the delivered commit; agent text holding a heading or a ticked box does not become one; the
+  review section only when the factory asks for it, and last.
 - **Size.** Large for a patch: the first time the runtime writes to a remote.
 - **Depends on.** 0.2.2 (outputs); O3.
 
@@ -476,10 +506,9 @@ items are pulled into the patch; the rest stays in 0.3.
     default, and all that exists today), or each review is posted ("request changes" with one
     comment per finding on its file and line, or an approval). A third mode, posting only the
     last review as a record, was considered and dropped.
-  - Proposed in its place, not confirmed by the owner: in both modes the description of the pull
-    request that delivery writes carries the outcome of the review (the verdict, the number of
-    rounds, what was found and what was fixed). That is the record for whoever merges, and it
-    needs no second identity. It would belong to delivery (0.2.4) rather than to this patch.
+  - In both modes a factory can have the outcome of its review written into the pull request's
+    description, as an optional last section (see 0.2.4, decision 251). That record needs no
+    second identity.
   - What exists: the reviewer's output already holds a verdict and findings with `file`, `line`
     (in the new version of the file), `severity` and `description` (`src/review/prompt.ts`). That
     is the shape of GitHub's "create a review" call (`event`, and `comments` with `path`, `line`,
