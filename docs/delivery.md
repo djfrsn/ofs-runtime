@@ -358,6 +358,14 @@ each with its own message:
   request that is already open and was on the parent's branch is **retargeted** to that base by
   the same update that writes the description (`gh pr edit --base`, decision 316), so the
   log and the forge say the same thing.
+- **A pull request that is already in a stack keeps its branch.** GitHub refuses to change the
+  target branch of a pull request that is part of a stack, so the retargeting above cannot be
+  done for a child that was linked before its parent's pull request was merged or closed. The
+  runtime then updates the title and the description without the base, `deliver.pull_request`
+  records the base the pull request really has, and `deliver.stack_skipped` says that it stayed
+  there and that taking it out of the stack on GitHub lets the next delivery move it. The
+  attempt does not fail (decision 320). Seen in a real run on 2026-12-19, with a closed parent;
+  what GitHub does to a stack when a parent is merged was not tried.
 - Whether a parent's pull request is open is asked of `gh pr view <number> --json
   number,state,url`, with the number from that task's own `deliver.pull_request`. A `gh pr view`
   that fails **fails the attempt**: the answer decides which branch the change goes against, and

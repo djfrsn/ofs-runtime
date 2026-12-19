@@ -255,8 +255,12 @@ export async function linkStack(input: {
   at: { visit: number; attempt: number };
   /** The pull request this delivery opened or updated. */
   pr: { url: string; number: number };
-  /** The branch the pull request was opened against. */
+  /** The branch the pull request is open against. */
   base: string;
+  /** Set when GitHub kept the pull request on its old branch because it is in a stack. */
+  keptBase?: string | undefined;
+  /** The branch this delivery asked for. */
+  asked?: string | undefined;
   gh: string;
   target: DeliveryTarget;
   run: RunTool;
@@ -264,6 +268,16 @@ export async function linkStack(input: {
   const { plan, at, pr } = input;
   if (plan === undefined) return {};
   const below = plan.open.at(-1);
+  if (below === undefined && input.keptBase !== undefined) {
+    return {
+      skipped: {
+        ...at,
+        onto: plan.onto.task,
+        base: input.keptBase,
+        reason: `${plan.reason ?? `task ${plan.onto.task} has no open pull request`}, but this pull request is still in a stack on GitHub, and GitHub does not let the target branch of a pull request in a stack be changed: it stays open against ${input.keptBase} and was not moved to ${input.asked ?? "the default branch"}. Its title and description were updated. Take it out of the stack on GitHub and let the stage run again to move it`,
+      },
+    };
+  }
   if (below === undefined) {
     return {
       skipped: {

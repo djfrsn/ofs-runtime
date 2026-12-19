@@ -267,6 +267,48 @@ describe("editPullRequest", () => {
     expect(args.slice(0, 3)).toEqual(["pr", "edit", "12"]);
     expect(args[args.indexOf("--base") + 1]).toBe("main");
   });
+
+  // Seen for real: GitHub refuses the change of the base of a pull request in a stack (320).
+  it("updates without the base when GitHub keeps a stacked pull request on its branch", async () => {
+    const calls: string[][] = [];
+    const edited = await editPullRequest({
+      gh: "gh",
+      target: { ...TARGET, base: "main" },
+      found: { number: 12, url: url(12), draft: false, base: "ofs/t-a" },
+      title: "Add the farewell",
+      bodyFile: "/tmp/body.md",
+      run: (_file, args) => {
+        calls.push([...args]);
+        const refused = args.includes("--base");
+        return Promise.resolve({
+          code: refused ? 1 : 0,
+          stdout: "",
+          stderr: refused
+            ? "GraphQL: Cannot change the base branch because the pull request is part of a stack. (updatePullRequest)\n"
+            : "",
+          timedOut: false,
+        });
+      },
+    });
+    expect(edited).toMatchObject({ action: "updated", keptBase: "ofs/t-a" });
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).not.toContain("--base");
+    expect(calls[1]).toContain("--title");
+  });
+
+  it("fails as before when gh pr edit fails for another reason", async () => {
+    const gh = fakeRun({ "pr edit": { code: 1, stderr: "HTTP 502\n" } });
+    const edited = await editPullRequest({
+      gh: "gh",
+      target: { ...TARGET, base: "main" },
+      found: { number: 12, url: url(12), draft: false, base: "ofs/t-a" },
+      title: "Add the farewell",
+      bodyFile: "/tmp/body.md",
+      run: gh.run,
+    });
+    expect(edited).toMatchObject({ problem: { cause: "gh-failed" } });
+    expect(gh.calls).toHaveLength(1);
+  });
 });
 
 describe("linkStack", () => {
@@ -409,5 +451,27 @@ describe("linkStack", () => {
     expect(outcome.failed).toBeUndefined();
     expect(outcome.problem).toBeUndefined();
     expect(gh.calls.some((args) => args[0] === "extension")).toBe(false);
+  });
+});
+
+describe("linkStack after GitHub kept a stacked pull request on its branch", () => {
+  it("says it stayed there, and runs no gh stack command", async () => {
+    const gh = fakeRun({ "pr view": MERGED });
+    const outcome = await linkStack({
+      plan: await planOnA(gh),
+      at: AT,
+      pr: { url: url(12), number: 12 },
+      base: "ofs/t-a",
+      keptBase: "ofs/t-a",
+      asked: "main",
+      gh: "gh",
+      target: TARGET,
+      run: gh.run,
+    });
+    expect(outcome.skipped).toMatchObject({ onto: "t-a", base: "ofs/t-a" });
+    expect(outcome.skipped?.reason).toContain("stays open against ofs/t-a");
+    expect(outcome.skipped?.reason).toContain("was not moved to main");
+    expect(outcome.problem).toBeUndefined();
+    expect(gh.calls.some((args) => args[0] === "stack")).toBe(false);
   });
 });

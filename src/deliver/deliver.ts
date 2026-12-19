@@ -159,7 +159,7 @@ async function pullRequest(input: {
   /** The commit the branch was pushed at. */
   commit: string;
   run: RunTool;
-}): Promise<Step<DeliverPullRequestPayload>> {
+}): Promise<Step<DeliverPullRequestPayload & { keptBase?: string }>> {
   const { gh, target, ask, title, bodyFile, run } = input;
   const open = await findPullRequest(gh, target, run);
   if (stopped(open)) return open;
@@ -176,19 +176,22 @@ async function pullRequest(input: {
         })
       : await editPullRequest({ gh, target, found, title, bodyFile, run });
   if (stopped(delivered)) return delivered;
-  return {
+  const payload: DeliverPullRequestPayload & { keptBase?: string } = {
     visit: ask.visit,
     attempt: ask.attempt,
     action: delivered.action,
     url: delivered.url,
     number: delivered.number,
-    base: target.base,
+    // The base the pull request has: a pull request in a stack keeps its own (decision 320).
+    base: delivered.keptBase ?? target.base,
     head: target.branch,
     commit: input.commit,
     // A pull request that exists keeps the draft state it has; `x-ofs.deliver.draft` says only
     // how one is opened.
     draft: found === undefined ? ask.spec.draft : found.draft,
   };
+  if (delivered.keptBase !== undefined) payload.keptBase = delivered.keptBase;
+  return payload;
 }
 
 /**
@@ -284,7 +287,7 @@ async function deliver(
     head.commit,
   );
   if (stopped(pushed)) return pushed;
-  const pr = await pullRequest({
+  const opened = await pullRequest({
     gh: tools.gh,
     target,
     ask,
@@ -293,14 +296,17 @@ async function deliver(
     commit: pushed.commit,
     run: tools.run,
   });
-  if (stopped(pr)) return pr;
+  if (stopped(opened)) return opened;
+  const { keptBase, ...pr } = opened;
   // Last of all, and only for a task on top of another: the pull request exists by now, so a
   // stack that cannot be made fails the attempt without taking it back (docs/delivery.md).
   const stack = await linkStack({
     plan,
     at: { visit: ask.visit, attempt: ask.attempt },
     pr: { url: pr.url, number: pr.number },
-    base: target.base,
+    base: pr.base,
+    keptBase,
+    asked: target.base,
     gh: tools.gh,
     target,
     run: tools.run,

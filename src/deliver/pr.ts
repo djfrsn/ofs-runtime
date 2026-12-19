@@ -19,6 +19,8 @@ export interface OpenPullRequest {
   url: string;
   /** Whether it is a draft; the runtime reports it and never changes it. */
   draft: boolean;
+  /** The branch it is open against, when `gh` said. */
+  base?: string;
 }
 
 /** What `gh pr list --json …` answers. Anything else it prints is ignored. */
@@ -27,6 +29,7 @@ const PrList = z.array(
     number: z.number(),
     url: z.string(),
     isDraft: z.boolean().optional(),
+    baseRefName: z.string().optional(),
   }),
 );
 
@@ -93,7 +96,7 @@ export async function findPullRequest(
       "--limit",
       "1",
       "--json",
-      "number,url,isDraft",
+      "number,url,isDraft,baseRefName",
     ],
     target.dir,
   );
@@ -115,18 +118,17 @@ export async function findPullRequest(
     };
   }
   const [first] = parsed;
-  return first === undefined
-    ? {}
-    : {
-        found: {
-          number: first.number,
-          // Every URL that reaches a record goes through this, whichever `gh` command it came
-          // from: a pull request's URL is public, but nothing the runtime logs may carry a
-          // credential (docs/delivery.md).
-          url: withoutCredentials(first.url),
-          draft: first.isDraft ?? false,
-        },
-      };
+  if (first === undefined) return {};
+  const found: OpenPullRequest = {
+    number: first.number,
+    // Every URL that reaches a record goes through this, whichever `gh` command it came
+    // from: a pull request's URL is public, but nothing the runtime logs may carry a
+    // credential (docs/delivery.md).
+    url: withoutCredentials(first.url),
+    draft: first.isDraft ?? false,
+  };
+  if (first.baseRefName !== undefined) found.base = first.baseRefName;
+  return { found };
 }
 
 /** The pull request number in a pull request URL (`…/pull/42`). */
@@ -141,7 +143,16 @@ export interface DeliveredPullRequest {
   number: number;
   url: string;
   action: "opened" | "updated";
+  /**
+   * The branch the pull request stays open against, when it is not the one this delivery asked
+   * for: GitHub does not let the target branch of a pull request in a stack be changed
+   * (decision 320).
+   */
+  keptBase?: string;
 }
+
+/** How GitHub says that a pull request in a stack keeps its target branch. */
+const STACKED_BASE = /part of a stack/i;
 
 /** Opens the pull request of the task's branch. */
 export async function createPullRequest(input: {
@@ -196,6 +207,11 @@ export async function createPullRequest(input: {
  * `--base` is given at every update, not only at creation: the target branch of a task on top of
  * another one changes when that task's own pull request is merged or closed, and the base the
  * runtime logs has to be the base the pull request has (decision 316).
+ *
+ * GitHub refuses the change of the target branch while the pull request is in a stack. The title
+ * and the description are then updated without it, and the answer says which branch the pull
+ * request stays on, so the log holds the base it has and not the one that was asked for
+ * (decision 320).
  */
 export async function editPullRequest(input: {
   gh: string;
@@ -206,22 +222,37 @@ export async function editPullRequest(input: {
   run: RunTool;
 }): Promise<Step<DeliveredPullRequest>> {
   const { gh, target, found, title, bodyFile, run } = input;
-  const result = await run(
-    gh,
-    [
-      "pr",
-      "edit",
-      ...repoArgs(target),
-      String(found.number),
-      "--base",
-      target.base,
-      "--title",
-      title,
-      "--body-file",
-      bodyFile,
-    ],
-    target.dir,
-  );
+  const edit = (base: string[]) =>
+    run(
+      gh,
+      [
+        "pr",
+        "edit",
+        ...repoArgs(target),
+        String(found.number),
+        ...base,
+        "--title",
+        title,
+        "--body-file",
+        bodyFile,
+      ],
+      target.dir,
+    );
+  const updated: DeliveredPullRequest = {
+    number: found.number,
+    url: found.url,
+    action: "updated",
+  };
+  let result = await edit(["--base", target.base]);
+  if (
+    result.code !== 0 &&
+    found.base !== undefined &&
+    found.base !== target.base &&
+    STACKED_BASE.test(`${result.stdout}\n${result.stderr}`)
+  ) {
+    result = await edit([]);
+    updated.keptBase = found.base;
+  }
   if (result.code !== 0) {
     return ghProblem(
       `gh pr edit ${found.number}`,
@@ -229,5 +260,5 @@ export async function editPullRequest(input: {
       target.host,
     );
   }
-  return { number: found.number, url: found.url, action: "updated" };
+  return updated;
 }

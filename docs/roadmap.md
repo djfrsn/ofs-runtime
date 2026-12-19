@@ -557,8 +557,15 @@ from the first one's branch, its pull request was opened against that branch wit
 two files in the diff, its description said which pull request it is stacked on, and
 `gh stack link` with the two logged URLs made the stack (GitHub reports the second pull request
 as position 2 of a stack of 2). No other branch of the remote moved.
-Not run for real: a chain of three, a parent merged or closed before the child is delivered, the
-extension missing, a failing `gh stack link`. Added at the merge: agents are denied every
+Run for real after the tag, the same day: a chain of three (GitHub shows one stack of three), an
+update of an open pull request (same number, new commit, description rewritten), and a parent
+closed before its child is delivered (an ordinary pull request against `main`, no stack). A
+fourth case failed and is fixed on `main`: a child already in a stack, delivered again after its
+parent's pull request closed, failed its task because GitHub does not let the target branch of a
+stacked pull request be changed (decision 320). Seen in the same runs and open: a scope worker on
+`gpt-6.1-terra` ignored a gate's answer twice when it chose the edge. Not run for real: a parent
+merged before the child is delivered, the fix of decision 320, the extension missing, a failing
+`gh stack link`. Added at the merge: agents are denied every
 `gh stack` subcommand, because the extension pushes a branch it is given by name (decision 318).
 
 - **Changes.** A delivery step in `x-ofs` pushes the task branch and opens or updates a pull
