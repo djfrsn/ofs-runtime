@@ -115,3 +115,22 @@ export interface Position {
   stack: Frame[];
   phase: Phase;
 }
+
+/** The stage a phase concerns, when it concerns one. */
+export function phaseStage(phase: Phase): string | undefined {
+  switch (phase.kind) {
+    case "edges":
+      return phase.from;
+    case "done":
+      return undefined;
+    default:
+      return phase.stage;
+  }
+}
+
+/** A position in one line: the scopes on the stack, the phase, and the stage it concerns. */
+export function positionSummary(position: Position): string {
+  const stage = phaseStage(position.phase);
+  const scopes = position.stack.map((frame) => frame.scope).join(" > ");
+  return `${scopes === "" ? "(no scope)" : scopes}: ${position.phase.kind}${stage === undefined ? "" : ` ${stage}`}`;
+}

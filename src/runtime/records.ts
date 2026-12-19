@@ -4,7 +4,7 @@
  */
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import { taskWorkspacePath } from "../exec/home.js";
-import type { Frame, Phase } from "../exec/position.js";
+import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -156,17 +156,6 @@ export function gateSummary(
   if (gate.answeredBy !== undefined) out.answeredBy = gate.answeredBy;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
   return out;
-}
-
-function phaseStage(phase: Phase): string | undefined {
-  switch (phase.kind) {
-    case "edges":
-      return phase.from;
-    case "done":
-      return undefined;
-    default:
-      return phase.stage;
-  }
 }
 
 /**

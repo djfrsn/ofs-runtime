@@ -627,6 +627,28 @@ export class Store {
     return row ? rawRow(row) : undefined;
   }
 
+  /**
+   * Sequence numbers from `from` to `to` (both included) that no event row holds: rows deleted
+   * from the append-only log. The numbering is per factory, so a gap found between two events of
+   * one task may be a row of another task of the same factory.
+   */
+  missingSeq(from: number, to: number): number[] {
+    const rows = this.db
+      .prepare(
+        "SELECT seq FROM events WHERE seq >= ? AND seq <= ? ORDER BY seq",
+      )
+      .all(from, to);
+    const missing: number[] = [];
+    let expected = from;
+    for (const row of rows) {
+      const seq = num(row["seq"]);
+      for (; expected < seq; expected += 1) missing.push(expected);
+      expected = seq + 1;
+    }
+    for (; expected <= to; expected += 1) missing.push(expected);
+    return missing;
+  }
+
   /** Number of events of one task. */
   countTaskEvents(taskId: string): number {
     return num(

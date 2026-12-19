@@ -174,6 +174,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs inbox` | The open gates of every factory. |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
+| `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
 | `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
 | `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
@@ -366,7 +367,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   Codex and OpenCode asked nothing in the test runs, so only their own sandbox or settings
   limited them.
 - **The human-only guard is not a security boundary.** It stops a well-behaved agent and
-  accidents. A process that runs as your OS user could still write the state store.
+  accidents. A process that runs as your OS user could still write the state store. `ofs verify
+  <task>` finds a state store written that way afterwards: it rebuilds the task from its events
+  and reports every row that the events do not lead to. It reports only — a task still leaves a
+  gate on the strength of its row.
 - **Scorers are unvalidated** until you validate them; treat their numbers as a hint.
 - **Proof commands run as you.** They are written by an agent, shown to you at the plan gate and
   checked against the deny list, then run by the runtime outside the agent's permission policy.

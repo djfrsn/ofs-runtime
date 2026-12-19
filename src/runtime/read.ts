@@ -12,7 +12,9 @@ import { parse } from "yaml";
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import { Store, StoreSchemaError, type RawEventRow } from "../exec/store.js";
+import { verifyTaskState, type TaskVerification } from "../exec/verify.js";
 import {
   readConfig,
   type MachineConfig,
@@ -25,6 +27,7 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  LookupError,
   taskDetail,
   taskSummary,
   type FactoryRef,
@@ -154,6 +157,67 @@ export function readTaskEventsPage(
     rows: store.rawTaskEvents(taskId, options),
     total: store.countTaskEvents(taskId),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Verifying the tables against the log
+// ---------------------------------------------------------------------------
+
+/** One task's tables compared with its log, with the factory it belongs to. */
+export interface TaskVerificationResult extends TaskVerification {
+  factory: FactoryRef;
+}
+
+/** The task in `entry`, or a `LookupError` naming that factory. */
+function taskOfFactory(
+  runtime: StoreSource,
+  entry: RegisteredFactory,
+  taskId: string,
+): Store {
+  if (!TASK_ID_PATTERN.test(taskId))
+    throw new LookupError(
+      `${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`,
+    );
+  const store = runtime.store(entry);
+  if (store.getTask(taskId) === undefined)
+    throw new LookupError(`no task ${taskId} in ${entry.name} (${entry.id})`);
+  return store;
+}
+
+/**
+ * One task's cache tables compared with the state its events lead to. Looked up across every
+ * registered factory, or in `factory` when one is given. Reads only.
+ */
+export function verifyTask(
+  runtime: StoreSource,
+  taskId: string,
+  options: { factory?: RegisteredFactory } = {},
+): TaskVerificationResult {
+  const entry = options.factory;
+  const located = entry
+    ? { entry, store: taskOfFactory(runtime, entry, taskId) }
+    : locateTask(runtime, taskId);
+  return {
+    factory: factoryRef(located.entry),
+    ...verifyTaskState(located.store, taskId),
+  };
+}
+
+/** Every task of one factory, or of every registered factory, in creation order. Reads only. */
+export function verifyTasks(
+  runtime: StoreSource,
+  filter: { factory?: RegisteredFactory } = {},
+): TaskVerificationResult[] {
+  const out: TaskVerificationResult[] = [];
+  for (const { entry, store } of allStores(runtime)) {
+    if (filter.factory && filter.factory.id !== entry.id) continue;
+    for (const task of store.listTasks())
+      out.push({
+        factory: factoryRef(entry),
+        ...verifyTaskState(store, task.id),
+      });
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
