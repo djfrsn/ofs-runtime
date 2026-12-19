@@ -6,10 +6,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./app.tsx";
 import { fakeServices, json, memoryThemeStore } from "./testing/fakes.ts";
 import type { ThemeId } from "./theme/themes.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const COUNT = { now: "2026-03-08T12:00:00Z", open: 3, failed: 1, needsYou: 4 };
 
@@ -111,6 +115,42 @@ test("the feed badge names the event feed, live or not", () => {
   );
   act(() => source.connection().onHello());
   expect(badge().textContent).toBe("event feed: live");
+});
+
+test("the page goes back to the top for another view or another id, not for a query", () => {
+  const scrolled = vi
+    .spyOn(window, "scrollTo")
+    .mockImplementation(() => undefined);
+  renderApp("#/measure");
+  expect(scrolled).toHaveBeenCalledTimes(1);
+  go("#/measure?run=r-1");
+  go("#/measure?run=r-2");
+  expect(scrolled).toHaveBeenCalledTimes(1);
+  go("#/factory/f-1");
+  expect(scrolled).toHaveBeenCalledTimes(2);
+  go("#/factory/f-1?stage=build");
+  expect(scrolled).toHaveBeenCalledTimes(2);
+  go("#/factory/f-2?stage=build");
+  expect(scrolled).toHaveBeenCalledTimes(3);
+  go("#/tasks?status=failed");
+  go("#/tasks?status=running");
+  expect(scrolled).toHaveBeenCalledTimes(4);
+  go("#/task/t-1/e-e-9");
+  expect(scrolled).toHaveBeenCalledTimes(4);
+  go("#/task/t-1");
+  expect(scrolled).toHaveBeenCalledTimes(4);
+  go("#/task/t-2");
+  expect(scrolled).toHaveBeenCalledTimes(5);
+  expect(scrolled).toHaveBeenLastCalledWith({ top: 0 });
+});
+
+test("a change of address still moves the focus to the view when nothing holds it", () => {
+  renderApp("#/measure");
+  const main = screen.getByRole("main");
+  act(() => main.blur());
+  expect(document.activeElement).toBe(document.body);
+  go("#/measure?run=r-1");
+  expect(document.activeElement).toBe(main);
 });
 
 test("the skip link moves focus to the view", () => {

@@ -1,5 +1,49 @@
 import { expect, test } from "vitest";
-import { navGroup, parseRoute, viewTitle } from "./routes.ts";
+import {
+  currentRoute,
+  navGroup,
+  onAddressChange,
+  parseRoute,
+  replaceAddress,
+  type Route,
+  viewTitle,
+} from "./routes.ts";
+
+test("a view writes its query in place, and those who follow the address are told", () => {
+  window.location.hash = "#/numbers";
+  const length = window.history.length;
+  const seen: Route[] = [];
+  const again: Route[] = [];
+  const stop = onAddressChange((route) => seen.push(route));
+  const stopAgain = onAddressChange((route) => again.push(route));
+
+  replaceAddress("#/numbers?range=30d");
+  expect(window.location.hash).toBe("#/numbers?range=30d");
+  expect(window.history.length).toBe(length);
+  expect(currentRoute().query.get("range")).toBe("30d");
+  expect(seen.map((route) => route.path)).toEqual(["/numbers?range=30d"]);
+
+  replaceAddress("#/numbers?range=30d");
+  expect(seen).toHaveLength(1);
+
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  expect(seen).toHaveLength(2);
+  expect(seen[1]?.view).toBe("numbers");
+
+  stopAgain();
+  replaceAddress("#/numbers?range=7d");
+  expect(seen.map((route) => route.query.get("range"))).toEqual([
+    "30d",
+    "30d",
+    "7d",
+  ]);
+  expect(again).toHaveLength(2);
+
+  stop();
+  replaceAddress("#/numbers");
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  expect(seen).toHaveLength(3);
+});
 
 test("the current page's addresses keep their meaning", () => {
   expect(parseRoute("").view).toBe("overview");

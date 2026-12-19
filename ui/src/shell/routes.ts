@@ -119,3 +119,42 @@ const TITLES = {
 export function viewTitle(view: ViewId | null): string {
   return view === null ? "Not found" : TITLES[view];
 }
+
+/** The route of the address as it is now, including what a view wrote in place. */
+export function currentRoute(): Route {
+  return parseRoute(window.location.hash);
+}
+
+type AddressListener = (route: Route) => void;
+
+const inPlaceListeners = new Set<AddressListener>();
+
+/**
+ * Writes an address in place of the current one (`#/numbers?range=30d`): no history entry, so
+ * Back leaves the view rather than stepping through its controls, and no `hashchange`, so the
+ * view stays as it is. Those who follow the address (`onAddressChange`) are told. Nothing happens
+ * when the address is already this one.
+ */
+export function replaceAddress(hash: string): void {
+  if (window.location.hash === hash) return;
+  window.history.replaceState(null, "", hash);
+  const route = currentRoute();
+  for (const listener of inPlaceListeners) listener(route);
+}
+
+/**
+ * Follows the address: called with its route on every change, whether from outside (a link,
+ * Back, Forward: a `hashchange`) or written in place by `replaceAddress`. A view's own route
+ * (from `app.tsx`) follows `hashchange` only. Returns the function that stops following.
+ */
+export function onAddressChange(listener: AddressListener): () => void {
+  // One entry per call, so following twice and stopping once leaves the other following.
+  const onHash = () => listener(currentRoute());
+  const inPlace: AddressListener = (route) => listener(route);
+  window.addEventListener("hashchange", onHash);
+  inPlaceListeners.add(inPlace);
+  return () => {
+    window.removeEventListener("hashchange", onHash);
+    inPlaceListeners.delete(inPlace);
+  };
+}

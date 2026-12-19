@@ -211,3 +211,22 @@ Which events each view should reload on, as the current page did (`src/ui/web/vi
 | Measure | `/api/measure?…` | `{ follow: false }`: the current page did not follow the feed |
 | Improve | `/api/improve?factory=` | `{ filter: { factoryId } }`, with the id of the factory the report is of (`data.factory.id` once known) |
 | Improve | `/api/improve/proposal/<id>` | `{ follow: false }`: loaded once when opened |
+
+### The shell (`src/app.tsx`, `src/shell/`)
+
+- **Scrolling.** The page goes back to the top when the view changes, or the task or factory it
+  is of; not when only the query changes (a run opened in Measure, a stage on the Map, a filter),
+  and not when the address names an event. The focus moves to the view on every new address
+  when nothing holds it, as before.
+- **The document title.** `useDocumentTitle(title)` (`src/shell/title.tsx`) puts a view's own
+  title in place of its name while the view is shown; the count of what needs a person and the
+  product's name stay around it. `null`, or no call, keeps the name. Rendered without the page (a
+  view's own test), it does nothing. As on the current page: the task page uses the task's id;
+  the Map uses `"<factory name> · map"` once its factory is known.
+- **The address in place** (`src/shell/routes.ts`). `replaceAddress(hash)` writes the view's
+  query without a history entry and without a `hashchange` (Back leaves the view, the view stays
+  as it is). `onAddressChange(listener)` calls back with the route on every change: a
+  `hashchange` (a link, Back, Forward) or a `replaceAddress`. `currentRoute()` is the route of
+  the address as it is now. Tasks (`filters.ts`, `tasks-view.tsx`), Numbers, Improve
+  (`address.ts`) and the Map (`factory-map.tsx`) each wrote their query with `replaceState` and
+  two of them followed `hashchange` themselves; they use these instead.
