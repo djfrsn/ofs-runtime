@@ -26,9 +26,11 @@ export default defineConfig({
     ],
     // No test may touch the machine's default $OFS_HOME, and no test may see the agent markers of
     // the shell that runs the suite: see the files.
+    globalSetup: ["test/helpers/global-setup.ts"],
     setupFiles: [
       "test/helpers/no-default-home.ts",
       "test/helpers/no-agent-markers.ts",
+      "test/helpers/count-spawns.ts",
     ],
     // A limit finds a test that hangs; it is not a measure of speed. The Windows job starts a
     // process several times slower than Linux, and a loaded machine does too, and tests that

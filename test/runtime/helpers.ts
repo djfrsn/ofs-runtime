@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach } from "vitest";
 import type { z } from "zod";
+import { addOrigin, copyRepo } from "../helpers/repo-template.js";
 import type { CliOptions } from "../../src/cli/context.js";
 import { runCli } from "../../src/cli/program.js";
 import {
@@ -68,12 +69,8 @@ export function gitIn(dir: string, ...args: string[]): string {
 
 /** A git repository with one commit on `main` and an `origin` remote (never fetched). */
 export function makeRepo(dir: string, remote: string): string {
-  mkdirSync(dir, { recursive: true });
-  gitIn(dir, "init", "-q", "-b", "main");
-  writeFileSync(join(dir, "README.md"), "# test repository\n");
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "initial");
-  gitIn(dir, "remote", "add", "origin", remote);
+  copyRepo(dir, { "README.md": "# test repository\n" });
+  addOrigin(dir, remote);
   return dir;
 }
 
