@@ -28,6 +28,7 @@ import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
+import { markReady } from "./ready.js";
 import {
   linkStack,
   planStack,
@@ -155,6 +156,20 @@ async function pullRequest(input: {
         })
       : await editPullRequest({ gh, target, found, title, bodyFile, run });
   if (stopped(delivered)) return delivered;
+  // A pull request that exists keeps the draft state it has; `x-ofs.deliver.draft` says only how
+  // one is opened. `x-ofs.deliver.ready` is the one thing that changes it, and only after an
+  // approving review (docs/delivery.md).
+  const draft = found === undefined ? ask.spec.draft : found.draft;
+  const ready = await markReady({
+    gh,
+    target,
+    number: delivered.number,
+    draft,
+    asked: ask.spec.ready,
+    events: ask.events,
+    run,
+  });
+  if (stopped(ready)) return ready;
   const payload: DeliverPullRequestPayload & { keptBase?: string } = {
     visit: ask.visit,
     attempt: ask.attempt,
@@ -165,11 +180,10 @@ async function pullRequest(input: {
     base: delivered.keptBase ?? target.base,
     head: target.branch,
     commit: input.commit,
-    // A pull request that exists keeps the draft state it has; `x-ofs.deliver.draft` says only
-    // how one is opened.
-    draft: found === undefined ? ask.spec.draft : found.draft,
+    draft: draft && !ready.readied,
     ...input.identity,
   };
+  if (ready.readied) payload.readied = true;
   if (delivered.keptBase !== undefined) payload.keptBase = delivered.keptBase;
   return payload;
 }

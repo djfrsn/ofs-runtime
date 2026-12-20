@@ -157,9 +157,10 @@ started with `ofs run --onto` gets a line `<factory> stacks` as well: whether th
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
 
-For each **identity** a factory's delivering stages name (`x-ofs.deliver.as`,
-[`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) there is a line
-`<factory> identity <name>`: the kind of source this machine declares for it and `ok`, or the
+For each **identity** a factory names — a delivering stage's `x-ofs.deliver.as`
+([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) and a review stage's
+`x-ofs.postReview.as` ([`review.md`](review.md#posting-a-review-on-the-pull-request)) — there is a
+line `<factory> identity <name>`: the kind of source this machine declares for it and `ok`, or the
 reason it does not answer — the variable of an `env` source is not set, the program of a
 `command` source failed, the key file of an `app` source cannot be read or does not parse, the
 forge refused the installation token, or this machine declares no identity of that name at all,

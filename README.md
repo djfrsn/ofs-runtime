@@ -375,7 +375,14 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
   (so give an independent candidate its own `escalation`); with none set, the standard model, and
   the log and the sheet say so. A model can raise the tier, never lower it.
 
-Try it with [`examples/review-factory`](examples/review-factory). Details:
+- **Each review on the pull request** (off by default). `x-ofs.postReview` on a review stage has
+  the runtime post that review as a GitHub review — one comment per finding on its file and line,
+  and a finding on a line the diff does not hold in the review's body — under an identity of its
+  own, so teammates read and reply to it where they read the change. A posting that fails is
+  recorded and never fails the task.
+
+Try it with [`examples/review-factory`](examples/review-factory), and the posting with
+[`examples/post-review-factory`](examples/post-review-factory). Details:
 [`docs/review.md`](docs/review.md).
 
 ## Measure
@@ -435,9 +442,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   run once against GitHub, with two tasks. A delivering stage can name the **identity** its `gh`
   commands act as (`x-ofs.deliver.as`), and the machine config says where that name's token comes
   from — the machine's own `gh` sign-in, a variable, a program that prints one, or a GitHub App;
-  that has not been run against GitHub yet. Not yet: a force push (never in this version), reviews
-  posted on a pull request, any forge but GitHub, and a task whose change spans several
-  repositories.
+  that has not been run against GitHub yet. A review stage can have each of its reviews posted on
+  the pull request as a GitHub review (`x-ofs.postReview`), under an identity of its own; that has
+  not been run against GitHub yet either. Not yet: a force push (never in this version), any forge
+  but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a
   source at them yourself.

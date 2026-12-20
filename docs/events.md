@@ -274,7 +274,7 @@ Token first.
 | --- | --- | --- |
 | `deliver.started` | `visit`, `attempt`, `repository` (`owner/name`, with the forge when declared), `remote` (its name in the checkout), `host?` (absent when the remote's URL is not a forge URL), `branch` (the task's, from `workspace.prepared`), `base` (the target branch, never pushed), `again?` (`true` when the log holds a delivery with no end), `identity?` (the name of the identity the delivery's `gh` commands act as, when it is not the reserved `default`) | in its own transaction, right before anything is pushed |
 | `deliver.pushed` | `visit`, `attempt`, `repository`, `remote`, `host?`, `branch`, `commit` (what the remote now holds) | the task's branch, and only it, reached the remote |
-| `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft`, `identity?` (as above) | `gh` opened the pull request, or updated the one that was open |
+| `deliver.pull_request` | `visit`, `attempt`, `action` (`opened` or `updated`), `url`, `number`, `base`, `head`, `commit` (the commit the head was pushed at), `draft` (whether it is a draft now), `readied?` (`true` when this delivery took it out of draft: `x-ofs.deliver.ready` with an approving review in the log), `identity?` (as above) | `gh` opened the pull request, or updated the one that was open |
 | `deliver.failed` | `visit`, `attempt`, `cause` (`gh-missing`, `not-signed-in`, `remote-moved`, `bad-key-functions`, `unknown-identity`, … — the table in [delivery.md](delivery.md#when-it-cannot-be-done)), `reason` (one sentence for a person, with no credential) | the delivery could not be finished; the stage's attempt fails with `reason` |
 | `deliver.stack_linked` | `visit`, `attempt`, `onto` (the task this one is on top of), `urls` (the pull requests of the stack, bottom to top; the last one is this task's), `result` (`created` or `added`), `stack?` (the stack's own URL or number, when `gh stack link` printed one) | `gh stack link` made the stack, or added this pull request to the one that exists |
 | `deliver.stack_skipped` | `visit`, `attempt`, `onto`, `base` (the target branch it was opened against instead), `reason` (the parent has not been delivered, or its pull request is merged or closed) | the task is on top of another one and was delivered as an ordinary pull request |
@@ -415,6 +415,22 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 | `risk.computed` | `visit`, `tier` (`low`, `medium` or `high`), `mechanicalTier` (from `x-ofs.risk` and the diff), `declaredTier` (`ofs run --risk`, or null), `modelTier` (the highest `x-risk` an earlier stage output, or null), `reasons` (one line per rule matched, raise applied, or value ignored) | every visit of a review stage |
 | `review.assigned` | `visit`, `role`, `adapter`, `model`, `reasoningLevel?`, `author` (worker), `authorAdapter`, `authorModel`, `independence` (`different-family`, `different-model` or `same-model-new-session`), `escalated`, `escalationMissing` | tier medium or high: the reviewer chosen. The envelope's `adapter` and `model` are the reviewer's |
 | `review.skipped` | `visit`, `tier`, `reason` | tier low: no reviewer turn; the stage's outputs are a synthetic approval with `skipped: true` |
+
+### A review posted on the pull request
+
+Written **after** the review stage's outputs were accepted, in that stage's run, for a stage that
+carries `x-ofs.postReview` ([`review.md`](review.md#posting-a-review-on-the-pull-request)). A stage
+without the setting writes neither. **No token is in either event**: a posting that acts as a named
+identity carries the identity's **name** and nothing else of it, and every text built from the
+output of its one `gh` process goes through the runtime's credential scrub first.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `review.posted` | `visit`, `reviewId` (the review's own id on the forge), `url`, `event` (`APPROVE`, `REQUEST_CHANGES` or `COMMENT` — what was sent), `verdict` (the verdict in the task, whatever was sent), `commentOnly?` (`same-identity`: the posting identity opened the pull request; `refused`: GitHub refused the verdict's own event anyway), `comments` (findings sent as comments on their line), `inBody` (findings put into the review's body), `number`, `commit` (the commit the review saw), `identity?` (the name the posting acted as, when it is not the reserved `default`) | `gh api` created the review |
+| `review.post_failed` | `visit`, `cause` (`no-pull-request`, `diff-failed`, `gh-failed`, … — the table in [review.md](review.md#posting-a-review-on-the-pull-request)), `reason` (one sentence, with no credential), `number?`, `identity?` | the review could not be posted. **The task is not failed**, the verdict is unchanged and the edge is unchanged: the review in the task is the truth and the posting is a copy |
+
+There is no cache column for a posting, so `rebuildTaskState` and `ofs verify` have nothing new to
+compare: the log is the only place it is written.
 
 ### Checkpoint
 

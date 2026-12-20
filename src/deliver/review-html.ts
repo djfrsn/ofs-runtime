@@ -10,7 +10,7 @@
  */
 import { escapeHtml } from "../proof/sheet.js";
 import { earlierReviews, type EarlierReview } from "../review/rounds.js";
-import { reviewStages } from "./review-section.js";
+import { reviewStagesOf } from "../review/rounds.js";
 import type { LogEvent } from "./test-plan.js";
 
 const h = escapeHtml;
@@ -86,7 +86,7 @@ export function reviewDocument(
   events: readonly LogEvent[],
   taskId: string,
 ): string | undefined {
-  const stages: StageRounds[] = reviewStages(events)
+  const stages: StageRounds[] = reviewStagesOf(events)
     .map((stage) => ({
       stage,
       reviews: earlierReviews(events, stage, Number.MAX_SAFE_INTEGER),

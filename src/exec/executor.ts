@@ -61,6 +61,7 @@ import {
   type StageSettings,
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
+import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
 import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
@@ -2164,6 +2165,10 @@ export class Executor {
     // What the stage ends with: its turn's words, and the pull request a delivery opened or
     // updated, which the runtime adds (docs/delivery.md).
     const ended = withPullRequest(outputs, delivered.pullRequest);
+    // The posting of a review stage's result, after the outputs were accepted and nothing can
+    // reject the attempt any more: a posting that fails is recorded and the task goes on
+    // (docs/review.md).
+    const posted = await this.postReview(rs, stage, { visit, outputs }, ctx);
     const next = clone(pos);
     top(next).results[stage.name] = { visit, outputs: ended };
     next.phase = this.normalizeGates(stage, {
@@ -2184,6 +2189,7 @@ export class Executor {
         ...evidence.events,
         ...documents.events,
         ...delivered.events,
+        ...posted,
         ...planRecorded(this.factory, stage, visit, ended, ctx),
         newEvent(
           "stage.ended",
@@ -2704,6 +2710,36 @@ export class Executor {
       },
       ctx,
     );
+  }
+
+  /**
+   * Posts the review of a stage that carries `x-ofs.postReview` on the task's pull request
+   * (`src/review/post-step.ts`), with no model call. A stage without the setting posts nothing and
+   * produces no event, and a posting that fails never fails the task (docs/review.md).
+   */
+  private async postReview(
+    rs: RunState,
+    stage: Stage,
+    at: { visit: number; outputs: Json },
+    ctx: EventContext,
+  ): Promise<NewEvent[]> {
+    const spec = this.settings(stage).postReview;
+    if (spec === undefined) return [];
+    const outcome = await postStageReview(
+      {
+        paths: this.store.paths,
+        taskId: rs.task.id,
+        stage,
+        visit: at.visit,
+        spec,
+        outputs: at.outputs,
+        events: this.store.events(rs.task.id),
+        commands: this.commands,
+        identities: this.identities,
+      },
+      ctx,
+    );
+    return outcome.events;
   }
 
   private async head(rs: RunState): Promise<string | null> {

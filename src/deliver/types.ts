@@ -90,8 +90,13 @@ export interface DeliverPullRequestPayload extends DeliverAt {
   head: string;
   /** The commit the head branch was pushed at. */
   commit: string;
-  /** Whether it was opened as a draft (an update never changes this). */
+  /** Whether it is a draft now. An update never changes this, except `readied` below. */
   draft: boolean;
+  /**
+   * This delivery took the pull request out of draft (`x-ofs.deliver.ready` with an approving
+   * review in the task's log; docs/delivery.md). Absent when it did not.
+   */
+  readied?: true;
   /** The identity `gh` acted as, when it is not the reserved `default`. The name only. */
   identity?: string;
 }

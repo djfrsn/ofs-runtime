@@ -87,6 +87,13 @@ export interface DeliverSpec {
   /** Close the description with the outcome of the factory's own review. Off by default. */
   review: boolean;
   /**
+   * Mark a pull request that is open as a draft ready for review, when the task's log holds an
+   * approving review (`x-ofs.deliver.ready`, docs/delivery.md). Off by default. It is how the
+   * second delivery of a factory that opens a draft, has it reviewed and posts that review
+   * publishes the pull request once the review approved (decision 355).
+   */
+  ready: boolean;
+  /**
    * The identity the `gh` commands of this delivery act as (`x-ofs.deliver.as`, docs/delivery.md).
    * The factory holds the name only; this machine says where that name's token comes from
    * (`identities` in `$OFS_HOME/config.yaml`). Absent means the reserved name `default`: `gh`
@@ -108,6 +115,7 @@ const DeliverValue = z.strictObject({
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
   review: z.boolean().optional(),
+  ready: z.boolean().optional(),
   as: z.string().regex(IDENTITY_NAME).optional(),
   artifacts: ArtifactsValue.optional(),
 });
@@ -136,16 +144,17 @@ export function deliverSettings(
 ): DeliverSpec | undefined {
   if (value === undefined || value === null || value === false)
     return undefined;
-  if (value === true) return { draft: false, review: false };
+  if (value === true) return { draft: false, review: false, ready: false };
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false), review (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
     );
   }
   const spec: DeliverSpec = {
     draft: parsed.data.draft ?? false,
     review: parsed.data.review ?? false,
+    ready: parsed.data.ready ?? false,
   };
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
   if (parsed.data.as !== undefined) spec.as = parsed.data.as;
