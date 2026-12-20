@@ -18,6 +18,7 @@ import type {
   SessionTable,
   ToolCallRecord,
   TurnKind,
+  TurnUsage,
 } from "../model/types.js";
 import {
   EVENT_SCHEMA_VERSION,
@@ -109,7 +110,7 @@ export interface TurnRecord {
   prompt: string;
   text: string;
   toolCalls: ToolCallRecord[];
-  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+  usage?: TurnUsage;
   resumed: boolean;
   stopReason?: string;
   createdAt: number;

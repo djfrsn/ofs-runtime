@@ -27,6 +27,9 @@ const ev = (
   extra: Partial<NumbersEvent> = {},
 ): NumbersEvent => ({ type, time, taskId: "t-1", ...extra });
 
+/** What a sum carries when no turn's cost was estimated (the fixture's agent reports costs). */
+const NONE_ESTIMATED = { estimatedUsd: null, estimated: 0 } as const;
+
 describe("numbers: unit", () => {
   it("status and time in the current state follow the status-changing events only", () => {
     const events = [
@@ -86,6 +89,7 @@ describe("numbers: unit", () => {
     expect(sum).toEqual({
       usd: 0.3,
       reported: 2,
+      ...NONE_ESTIMATED,
       notReported: 2,
       inputTokens: 15,
       outputTokens: 2,
@@ -95,6 +99,7 @@ describe("numbers: unit", () => {
     expect(none).toEqual({
       usd: null,
       reported: 0,
+      ...NONE_ESTIMATED,
       notReported: 1,
       inputTokens: null,
       outputTokens: null,
@@ -103,6 +108,7 @@ describe("numbers: unit", () => {
     expect(mergeCost(sum, none)).toEqual({
       usd: 0.3,
       reported: 2,
+      ...NONE_ESTIMATED,
       notReported: 3,
       inputTokens: 15,
       outputTokens: 2,
@@ -138,6 +144,7 @@ describe("numbers: unit", () => {
     expect(costOf(turns, today)).toEqual({
       usd: 4,
       reported: 1,
+      ...NONE_ESTIMATED,
       notReported: 1,
       inputTokens: null,
       outputTokens: null,
@@ -240,6 +247,35 @@ describe("numbers: unit", () => {
   });
 });
 
+describe("an estimated cost in a sum", () => {
+  it("is summed apart from a reported one and is not counted as a gap", () => {
+    const sum = emptyCost();
+    addTurnCost(sum, { costUsd: 0.1, inputTokens: 10, outputTokens: 2 });
+    addTurnCost(sum, {
+      estimatedCostUsd: 0.002,
+      inputTokens: 1000,
+      outputTokens: 20,
+    });
+    addTurnCost(sum, { inputTokens: 5 });
+    // A reported cost wins over an estimate beside it; the runtime writes neither over the other.
+    addTurnCost(sum, { costUsd: 0.2, estimatedCostUsd: 9 });
+    expect(sum).toEqual({
+      usd: 0.3,
+      reported: 2,
+      estimatedUsd: 0.002,
+      estimated: 1,
+      // Only the turn with neither a cost nor a price: "reported no cost" counts those alone.
+      notReported: 1,
+      inputTokens: 1015,
+      outputTokens: 22,
+    });
+    const merged = mergeCost(emptyCost(), sum);
+    expect(merged.estimatedUsd).toBe(0.002);
+    expect(merged.estimated).toBe(1);
+    expect(merged.notReported).toBe(1);
+  });
+});
+
 describe("numbers: exact values on the fixture home", () => {
   let fixture: Fixture;
   let home: ReadHome;
@@ -297,6 +333,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(facts("storefront", "completed").cost).toEqual({
       usd: 0.1185,
       reported: 3,
+      ...NONE_ESTIMATED,
       notReported: 2,
       inputTokens: 11700,
       outputTokens: 1250,
@@ -305,6 +342,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(facts("storefront", "kickback").cost).toEqual({
       usd: 0.1934,
       reported: 4,
+      ...NONE_ESTIMATED,
       notReported: 3,
       inputTokens: 18200,
       outputTokens: 2120,
@@ -313,6 +351,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(facts("storefront", "failed").cost).toEqual({
       usd: 0.1297,
       reported: 4,
+      ...NONE_ESTIMATED,
       notReported: 0,
       inputTokens: 14100,
       outputTokens: 1040,
@@ -321,6 +360,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(facts("docs-site", "proof").cost).toEqual({
       usd: 0.1201,
       reported: 5,
+      ...NONE_ESTIMATED,
       notReported: 1,
       inputTokens: 12500,
       outputTokens: 1230,
@@ -335,6 +375,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(costOf(shop, today)).toEqual({
       usd: 0.096,
       reported: 3,
+      ...NONE_ESTIMATED,
       notReported: 0,
       inputTokens: 10000,
       outputTokens: 1110,
@@ -342,6 +383,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(costOf(shop, week)).toEqual({
       usd: 0.8135,
       reported: 21,
+      ...NONE_ESTIMATED,
       notReported: 7,
       inputTokens: 81200,
       outputTokens: 8270,
@@ -349,6 +391,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(costOf(docs, today)).toEqual({
       usd: 0.1293,
       reported: 5,
+      ...NONE_ESTIMATED,
       notReported: 0,
       inputTokens: 11800,
       outputTokens: 1490,
@@ -356,6 +399,7 @@ describe("numbers: exact values on the fixture home", () => {
     expect(costOf(docs, week)).toEqual({
       usd: 0.3611,
       reported: 13,
+      ...NONE_ESTIMATED,
       notReported: 2,
       inputTokens: 35000,
       outputTokens: 3830,

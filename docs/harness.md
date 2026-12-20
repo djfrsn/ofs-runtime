@@ -12,6 +12,8 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
 | `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
+| `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
+| `turn-usage.ts` | The usage recorded for a turn: the tokens, this turn's share of a cumulative cost, and the estimate when no cost was reported. |
 | `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
 | `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
@@ -228,10 +230,19 @@ the adapter takes it from the environment (Claude), else the value the agent rep
 
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.
-`usage.inputTokens` includes cached input. `usage.costUsd` is the cost the agent reported;
+`usage.inputTokens` includes cached input; `usage.cachedReadTokens` and
+`usage.cachedWriteTokens` are the parts of it the agent reported as cached reads and cache
+writes. `usage.costUsd` is the cost the agent reported;
 the Claude adapter reports a running total for the session since its process opened or
 loaded it, so the driver reports the difference to the previous turn of the same live
 session (verified: 0.0185 then 0.0319 USD reported, 0.0133 attributed to the second turn).
+
+An agent that reports tokens but no cost (`codex`) gets `usage.estimatedCostUsd` instead, with
+the prices it used in `usage.estimatePrices`, when the turn's model has a price
+([config.md](config.md#token-prices-and-the-estimated-cost-of-a-turn)). It is a field of its own:
+a reported cost is never overwritten and never estimated over, and a turn with neither stays "not
+reported" ([events.md](events.md#what-a-turn-cost)). The model priced is the one the turn records
+— what the agent reported for its model option, else the worker's `harness.model`.
 
 ## Errors
 

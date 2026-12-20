@@ -62,6 +62,8 @@ const group: z.ZodType<NumbersGroupView> = z.object({
   cost: z.object({
     sum: measure,
     median: measure,
+    estimated: measure,
+    turnsEstimated: measure,
     tasksNotReported: measure,
     turnsNotReported: measure,
   }),

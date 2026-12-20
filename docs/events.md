@@ -170,12 +170,49 @@ edge the limited stage names, and `how` is `limit`.
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either) | right before the runtime asks an agent for a turn |
-| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` (`inputTokens`, `outputTokens`, `costUsd`), `stopReason?` | an agent turn returned |
+| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?` | an agent turn returned |
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`) | one per tool call in the turn result that carried a permission answer |
 | `turn.changes_undone` | `kind`, `review` (a review stage's turn), `deliver?` (`true` for a delivering stage's turn), `sessionKey`, `attempt`, `visit?`, `interrupted` (found before the next turn of the task: the runtime stopped, or putting back failed, before the worktree was as it was), `trees`: per changed worktree `repository`, `dir`, `headBefore`, `headAfter`, `branchBefore`, `branchAfter`, `files` (at most 100), `fileCount`, `patch` (TextRef, always a blob: `git diff --binary` from before the turn to after it). Worker, adapter, model and stage are the envelope's | a turn that may not change files (edge, gate, the turn of a review stage or of a delivering stage) changed a worktree of the task; written in its own transaction before the worktree is put back ([execution.md](execution.md#turns-that-may-not-change-files)) |
 | `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` (a delivering stage's hold `pullRequest` too, which the runtime adds, [delivery.md](delivery.md)) | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
+
+#### What a turn cost
+
+The `usage` of `turn.completed` (the same shape in the transcript and in
+`TurnResult`):
+
+| Field | Meaning |
+| --- | --- |
+| `inputTokens` | Every input token of the turn, cached reads and cache writes included. |
+| `outputTokens` | Output tokens of the turn. |
+| `cachedReadTokens` | Part of `inputTokens`: tokens read from the prompt cache. |
+| `cachedWriteTokens` | Part of `inputTokens`: tokens written to the prompt cache. |
+| `costUsd` | The cost the **adapter reported** for the turn, in USD. |
+| `estimatedCostUsd` | The cost the **runtime estimated**, in USD, when the adapter reported none. |
+| `estimatePrices` | The prices that estimate used: `model` (the id the price was matched under), `source` (`default` or `config`), and `input`, `cachedInput`, `cacheWrite`, `output` in dollars per million tokens. |
+
+Every field is optional: a turn carries the token fields its adapter reported,
+and a turn whose adapter reported no usage at all has no `usage`.
+
+**A reported cost and an estimate are never the same field.** When the adapter
+reports a cost, the runtime writes `costUsd` and no estimate: a reported cost is
+never overwritten and never estimated over. When it reports tokens but no cost
+and the turn's model has a price
+([config.md](config.md#token-prices-and-the-estimated-cost-of-a-turn)), the
+runtime writes `estimatedCostUsd` and `estimatePrices` instead. When there is
+neither, the turn is **not reported** — which no reader counts as zero.
+
+The estimate is computed once, when the turn's usage is recorded, from the tokens
+that same turn records: cached reads and cache writes are priced at their own
+rates and taken out of the input tokens, and the rest at the input rate. Because
+the prices are kept with it, a later correction to the price table does not
+rewrite what an old turn was estimated at.
+
+Every field but `costUsd`, `inputTokens` and `outputTokens` is new in 0.2.5. A
+log written before it loads, replays and verifies unchanged; its turns simply
+have no cached split, and they are **not** estimated from the input total alone
+(decision `360`).
 
 ### Command stages
 

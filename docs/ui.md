@@ -308,10 +308,11 @@ shows under the number):
 | Failed | Tasks whose last terminal event in the range set the status failed. |
 | …resolved by hand | Failed tasks in the range a person marked as finished by hand (ofs resolve) and has not retried since. They are counted as failed as well: the factory did not finish them. |
 | Cancelled | Tasks whose last terminal event in the range set the status cancelled. |
-| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
+| Cost, sum | The sum of usage.costUsd over every agent turn of the completed tasks in the range, judge turns included; a turn whose adapter reported no cost is never counted as zero, and a cost the runtime estimated is counted under “Estimated” instead, never here. It links to the completed tasks that reported a cost, or, when none did, to the completed tasks themselves. |
 | Cost, median per task | The middle per-task cost of the completed tasks that reported one, the mean of the two middle ones when their number is even. |
-| Tasks with no cost reported | Completed tasks in the range with no reported cost at all, a task whose agent turns reported none and a task with no agent turn alike. |
-| Turns with no cost reported | Agent turns of the completed tasks in the range whose adapter reported no cost. |
+| Estimated, beside the sum | The sum of usage.estimatedCostUsd over the agent turns whose adapter reported no cost and whose model has a price: what the runtime worked out from the turn's tokens, not a cost anybody reported. It is never part of the sum above, and a reported cost is never estimated over. |
+| Tasks with no cost reported | Completed tasks in the range with neither a reported nor an estimated cost, a task whose agent turns have neither and a task with no agent turn alike. |
+| Turns with no cost reported | Agent turns of the completed tasks in the range with neither a reported cost nor a price to estimate one from. A turn with an estimate is not one of these. |
 | Gate answers | gate.answered events of the tasks in the range; the mean is that count divided by the tasks in the range. |
 | …by a person | Gate answers recorded as typed by a person in an interactive terminal. |
 | …not a person | Gate answers recorded as non-interactive, or from a script, test, CI or bot channel or operator: counted apart and never as a person’s. |
@@ -453,7 +454,11 @@ tokens, cost and rework. **Duration** says what it measures beside the number an
 *wall time from the task's creation to its terminal event, waiting included* — not the time its
 agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
 cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
-*(1 not reported)*. A failed task carries the exact `ofs retry <task-id>` command here too, with
+*(1 not reported)*. A cost the runtime **estimated** (a turn whose adapter reported tokens but no
+cost, [events.md](events.md#what-a-turn-cost)) is shown as an estimate and never as a reported
+one: the amount carries a `~` and the note says *~$0.0123 estimated from token prices over 2
+turns*. An estimate is never added into a reported sum, so a mixed sum shows what was reported and
+says beside it how much was estimated. A failed task carries the exact `ofs retry <task-id>` command here too, with
 the note that only a person runs it. An open gate shows its answer commands right there. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
@@ -477,7 +482,9 @@ turns: an edge choice, a gate decision and a judge are counted on the task, not 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
 
-- Agent turns: worker, adapter, model, tokens and cost, and the first line of the reply. The full
+- Agent turns: worker, adapter, model, tokens and cost — *cost not reported* when neither the
+  adapter nor a price gave one, and *~$0.0031 estimated* when the runtime worked it out — and the
+  first line of the reply. The full
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
   turn that was asked but has not answered yet shows as *Agent turn asked*, from its
   `turn.started`.

@@ -118,10 +118,15 @@ function CostValue(props: { readonly task: TaskDetailView }) {
   const cost = costText(props.task.cost);
   return (
     <span data-slot="cost">
-      {props.task.cost.usd === null ? (
+      {cost.missing ? (
         <Missing>{cost.main}</Missing>
       ) : (
-        <span data-slot="cost-value" className="font-semibold">
+        // An estimate is a figure, not a gap: it is shown as one, marked by its `~` and its note.
+        <span
+          data-slot="cost-value"
+          data-estimated={cost.estimated ? "true" : undefined}
+          className="font-semibold"
+        >
           {cost.main}
         </span>
       )}

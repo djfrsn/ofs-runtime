@@ -30,7 +30,7 @@ import {
 import type { AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { describeError, HarnessError } from "./errors.js";
-import type { HarnessEvent, HarnessEventListener } from "./events.js";
+import type { HarnessEventListener } from "./events.js";
 import {
   canonicalPath,
   defaultPermissionPolicy,
@@ -38,6 +38,7 @@ import {
   type PermissionQuery,
 } from "./permissions.js";
 import { decideTurnPermission } from "./permissions-turn.js";
+import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -47,6 +48,7 @@ import {
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
+import { turnUsage, usageEvent } from "./turn-usage.js";
 import { toolCommand, toolName, toolPaths, TurnCollector } from "./turn.js";
 
 export interface AcpAgentDriverOptions {
@@ -69,6 +71,11 @@ export interface AcpAgentDriverOptions {
   cancelGraceMs?: number;
   /** Transcript events: text chunks, tool calls, permission decisions, session and config changes. */
   onEvent?: HarnessEventListener;
+  /**
+   * The machine config's `prices` section, over the built-in token prices: the estimate of a turn
+   * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
+   */
+  prices?: PricesConfig | undefined;
 }
 
 interface LiveSession {
@@ -100,6 +107,7 @@ export class AcpAgentDriver implements AgentDriver {
   private readonly requestTimeoutMs: number | undefined;
   private readonly cancelGraceMs: number | undefined;
   private readonly emit: HarnessEventListener | undefined;
+  private readonly prices: PriceTable;
   private readonly processes = new Map<string, Promise<AcpAgentProcess>>();
   private readonly live = new Map<string, LiveSession>();
   private readonly queues = new Map<string, Promise<unknown>>();
@@ -114,6 +122,7 @@ export class AcpAgentDriver implements AgentDriver {
     this.requestTimeoutMs = options.requestTimeoutMs;
     this.cancelGraceMs = options.cancelGraceMs;
     this.emit = options.onEvent;
+    this.prices = resolvePrices(options.prices);
   }
 
   /** Runs turns of the same `sessionKey` one after another. */
@@ -465,35 +474,21 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: live.sessionId,
     };
     if (live.model !== undefined) result.model = live.model;
-    const usage: NonNullable<TurnResult["usage"]> = {};
-    if (response.usage) {
-      usage.inputTokens =
-        response.usage.inputTokens +
-        (response.usage.cachedReadTokens ?? 0) +
-        (response.usage.cachedWriteTokens ?? 0);
-      usage.outputTokens = response.usage.outputTokens;
-    }
-    if (collected.reportedCostUsd !== undefined) {
-      const previous = live.lastReportedCost;
-      usage.costUsd =
-        previous !== undefined && collected.reportedCostUsd >= previous
-          ? collected.reportedCostUsd - previous
-          : collected.reportedCostUsd;
+    const usage = turnUsage({
+      reported: response.usage,
+      costUsd: collected.reportedCostUsd,
+      previousCostUsd: live.lastReportedCost,
+      model: live.model ?? request.worker.harness.model,
+      adapter: name,
+      prices: this.prices,
+    });
+    if (collected.reportedCostUsd !== undefined)
       live.lastReportedCost = collected.reportedCostUsd;
-    }
-    if (Object.keys(usage).length > 0) {
+    if (usage !== undefined) {
       result.usage = usage;
-      const event: Extract<HarnessEvent, { type: "usage" }> = {
-        type: "usage",
-        sessionKey: request.sessionKey,
-      };
-      if (usage.inputTokens !== undefined)
-        event.inputTokens = usage.inputTokens;
-      if (usage.outputTokens !== undefined)
-        event.outputTokens = usage.outputTokens;
-      if (collected.reportedCostUsd !== undefined)
-        event.reportedCostUsd = collected.reportedCostUsd;
-      this.emit?.(event);
+      this.emit?.(
+        usageEvent(request.sessionKey, usage, collected.reportedCostUsd),
+      );
     }
     return result;
   }

@@ -6,7 +6,7 @@
  * They live apart from `PayloadMap` only so that neither file grows past what one screenful of
  * `docs/events.md` describes; nothing here knows about a task, a store or a step.
  */
-import type { Json } from "../model/types.js";
+import type { Json, TurnUsage } from "../model/types.js";
 
 /**
  * A piece of text kept by digest. Short texts are inline in `text`. Longer ones (and every check
@@ -72,12 +72,11 @@ export interface EdgeConditionPayload {
 /** Longest value an `edge.chosen` event holds as it is; a longer one goes in by digest. */
 export const MAX_LOGGED_VALUE = 200;
 
-/** What an agent reported about a turn's cost. */
-export interface Usage {
-  inputTokens?: number;
-  outputTokens?: number;
-  costUsd?: number;
-}
+/**
+ * What an agent reported about a turn's cost, and what the runtime estimated when it reported
+ * none. One shape for the event log, the transcript and the driver: see `TurnUsage`.
+ */
+export type Usage = TurnUsage;
 
 /**
  * A turn the runtime cut (docs/harness.md): which limit cut it, that limit in seconds, and the

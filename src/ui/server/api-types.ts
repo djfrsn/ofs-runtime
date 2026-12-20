@@ -19,10 +19,17 @@ export interface FactoryRefView {
   name: string;
 }
 
-/** Cost the agents reported. `usd: null` means no turn reported one; `notReported` counts the turns that did not. */
+/**
+ * Cost the agents reported, and the cost the runtime estimated for turns that reported none
+ * (docs/events.md). `usd: null` means no turn reported one; `estimatedUsd` is never part of `usd`,
+ * so a reader always knows which kind of figure it has. `notReported` counts the turns with
+ * neither, which are never read as zero.
+ */
 export interface CostView {
   usd: number | null;
   reported: number;
+  estimatedUsd: number | null;
+  estimated: number;
   notReported: number;
   inputTokens: number | null;
   outputTokens: number | null;
@@ -764,6 +771,10 @@ export interface NumbersGroupView {
   cost: {
     sum: MeasureView;
     median: MeasureView;
+    /** What the runtime estimated for turns that reported no cost; never part of `sum`. */
+    estimated: MeasureView;
+    /** Agent turns with an estimated cost. */
+    turnsEstimated: MeasureView;
     tasksNotReported: MeasureView;
     turnsNotReported: MeasureView;
   };

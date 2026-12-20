@@ -27,6 +27,7 @@ import {
   applyPolicyOverride,
   defaultPermissionPolicy,
 } from "../harness/permissions.js";
+import { pricesSchema } from "../harness/prices.js";
 import { ROLE_NAME } from "../review/roles.js";
 import { delegatesSchema } from "./delegates.js";
 
@@ -176,6 +177,11 @@ const configSchema = z
     identities: identitiesSchema.optional(),
     /** Delegate name -> the gates it may answer for this person (`ofs answer --as`, docs/cli.md). */
     delegates: delegatesSchema.optional(),
+    /**
+     * Token prices per model, for the estimated cost of a turn whose adapter reports tokens but
+     * no cost (`src/harness/prices.ts`, docs/config.md). Over the built-in defaults.
+     */
+    prices: pricesSchema.optional(),
   })
   .strict();
 
@@ -289,6 +295,7 @@ function serializable(config: MachineConfig): WrittenConfig {
     Object.keys(config.delegates).length > 0
   )
     out.delegates = config.delegates;
+  if (config.prices !== undefined) out.prices = config.prices;
   return out;
 }
 

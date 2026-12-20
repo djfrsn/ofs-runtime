@@ -248,6 +248,8 @@ test("a failed task shows why and the command that retries it", async () => {
     cost: {
       usd: null,
       reported: 0,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 2,
       inputTokens: null,
       outputTokens: null,

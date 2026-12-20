@@ -231,6 +231,22 @@ async function permissionHang(
   await new Promise(() => undefined);
 }
 
+/**
+ * The usage a turn reports. `@tokens-only` reports tokens with a cached split and no cost at all,
+ * as `codex` does; every other turn reports the small totals the cost tests expect.
+ */
+function reportedUsage(tokensOnly: boolean) {
+  return tokensOnly
+    ? {
+        inputTokens: 1000,
+        outputTokens: 20,
+        cachedReadTokens: 800,
+        cachedWriteTokens: 100,
+        totalTokens: 1920,
+      }
+    : { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+}
+
 const app = agent({ name: "mock-agent" })
   .onRequest("initialize", () => ({
     protocolVersion: 1,
@@ -426,19 +442,22 @@ const app = agent({ name: "mock-agent" })
       case "@auth":
         await say(client, session.id, "Not logged in · Please run /login");
         break;
+      // An agent that reports tokens with a cached split and no cost at all (like `codex`).
+      case "@tokens-only":
+        await say(client, session.id, "tokens but no cost");
+        break;
       default:
         await say(client, session.id, `unknown directive ${command}`);
     }
-    await update(client, session.id, {
-      sessionUpdate: "usage_update",
-      used: 100,
-      size: 1000,
-      cost: { amount: session.cost, currency: "USD" },
-    });
-    return {
-      stopReason,
-      usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
-    };
+    const tokensOnly = command === "@tokens-only";
+    if (!tokensOnly)
+      await update(client, session.id, {
+        sessionUpdate: "usage_update",
+        used: 100,
+        size: 1000,
+        cost: { amount: session.cost, currency: "USD" },
+      });
+    return { stopReason, usage: reportedUsage(tokensOnly) };
   });
 
 const stream = ndJsonStream(

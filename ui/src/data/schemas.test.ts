@@ -15,6 +15,8 @@ import {
 const COST: CostView = {
   usd: null,
   reported: 0,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 2,
   inputTokens: 1200,
   outputTokens: null,

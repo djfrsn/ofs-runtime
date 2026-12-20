@@ -69,6 +69,13 @@ describe("machine config", () => {
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],
     };
     config.acknowledgeLocalRunners = true;
+    // Token prices: a corrected model and one adapter's own name for it (docs/config.md).
+    config.prices = {
+      models: {
+        "gpt-6.1-sol": { input: 2, cachedInput: 0.1, output: 10 },
+      },
+      aliases: { "claude-code": { haiku: "claude-haiku-4-5" } },
+    };
     writeConfig(config, env);
     expect(readConfig(env)).toEqual(config);
     const text = readFileSync(configPath(env), "utf8");

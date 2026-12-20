@@ -8,6 +8,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
+import { turnCostSuffix } from "./turn-cost.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -63,7 +64,9 @@ export function renderLogText(
     const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
-    lines.push(`${prefix}${"  ".repeat(depth)}${text}`);
+    // A deterministic trace leaves the cost out (decision 363).
+    const cost = options.deterministic ? "" : turnCostSuffix(event);
+    lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }
   return lines.join("\n") + (lines.length ? "\n" : "");

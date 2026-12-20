@@ -431,7 +431,13 @@ whether GitHub created or replaced it, and every document it did not publish wit
 reason (field `artifacts`, see [`delivery.md`](delivery.md#pull-request-artifacts)); then open
 gates, the **documents**
 attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
-and the cost the agents reported.
+and what the task's agent turns cost: `cost: $0.4607 reported; ~$0.0123 estimated over 2 turns;
+1 turn reported no cost`. Each part is there only when it applies, and a task whose turns reported
+nothing and could not be estimated says `cost: not reported (3 turns)` — never `$0.0000`
+([`events.md`](events.md#what-a-turn-cost)). With `--json` the same is the `cost` field
+(`reportedUsd?`, `estimatedUsd?`, `turns`, `reported`, `estimated`, `notReported`).
+
+`ofs log` says the same per turn (see below).
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
@@ -469,6 +475,13 @@ died in) and where its output is, so a failed cleanup is not silent
 
 The task's event log: one line per event with time and sequence number, or with `--json` one
 JSON event per line as stored. See [`events.md`](events.md).
+
+Each agent turn's line ends with what the turn cost: `$0.0124` when the adapter reported it,
+`~$0.0031 estimated` when the runtime worked it out from the turn's tokens and the model's price,
+and `cost not reported` when there was neither — never `$0.0000`
+([`events.md`](events.md#what-a-turn-cost)). The deterministic trace of a task
+(`renderTrace`, used by tests) leaves it out: a cost is not part of the work, and a price that can
+be corrected would make two traces of the same run differ.
 
 An edge line says who decided it. `by code` is the only edge; `by <worker>: 2 of 3` is a choice
 the scope worker made; and an edge the runtime followed itself names the condition that held

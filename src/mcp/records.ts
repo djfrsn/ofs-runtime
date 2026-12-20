@@ -4,6 +4,7 @@
  * must not run it.
  */
 import type { TaskResolution } from "../exec/resolution.js";
+import { costTotalsText } from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
 import type { Json } from "../model/types.js";
 
@@ -183,7 +184,15 @@ interface AgentTaskProgress extends AgentTaskState {
   outputs: TaskDetail["outputs"];
   visits: TaskDetail["visits"];
   result?: Json;
+  /** Sum of the cost the adapters reported, in USD; absent when none reported one. */
   costUsd?: number;
+  /**
+   * Sum of the cost the runtime estimated for turns whose adapter reported none, in USD. It is
+   * **not** a reported cost and is never part of `costUsd`.
+   */
+  estimatedCostUsd?: number;
+  /** What the turns cost, in words: what was reported, what was estimated, what was neither. */
+  cost?: string;
 }
 
 /** What `get_task` returns. */
@@ -222,6 +231,12 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
     visits: task.visits,
   };
   if (task.result !== undefined) progress.result = bounded(task.result);
-  if (task.costUsd !== undefined) progress.costUsd = task.costUsd;
+  if (task.cost !== undefined && task.cost.turns > 0) {
+    if (task.cost.reportedUsd !== undefined)
+      progress.costUsd = task.cost.reportedUsd;
+    if (task.cost.estimatedUsd !== undefined)
+      progress.estimatedCostUsd = task.cost.estimatedUsd;
+    progress.cost = costTotalsText(task.cost);
+  }
   return { ...progress, workspace: task.workspace };
 }

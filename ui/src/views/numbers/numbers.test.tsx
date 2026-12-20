@@ -93,6 +93,32 @@ test("a cost over turns of which some reported none says how many reported none"
   expect(
     within(tile("costTurnsNotReported")).getByText("9 turns reported no cost"),
   ).toBeTruthy();
+  // Nothing was estimated in this sample, so the estimate stands as "not reported", never $0.00.
+  expect(valueOf("costEstimated")).toBe("not reported");
+});
+
+test("an estimated cost stands beside the sum, marked as an estimate", () => {
+  const group = sampleGroup({
+    cost: {
+      sum: { value: 0.7313, tasks: ["t-a"] },
+      median: { value: 0.1201, tasks: ["t-a"] },
+      estimated: { value: 0.0124, tasks: ["t-b"] },
+      turnsEstimated: { value: 2, tasks: ["t-b"] },
+      tasksNotReported: { value: 0, tasks: [] },
+      turnsNotReported: { value: 3, tasks: ["t-c"] },
+    },
+  });
+  render(<NumbersBody data={sampleNumbers({ total: group })} />);
+  // Its own number, with the `~` that says it is not a figure an adapter reported.
+  expect(valueOf("costEstimated")).toBe("~$0.01");
+  // And the sum says how much is estimated beside it, with the gap it still has.
+  expect(
+    within(tile("costSum")).getByText(
+      "~$0.01 estimated from token prices over 2 turns · 3 turns reported no cost",
+    ),
+  ).toBeTruthy();
+  // The sum itself is still only what the adapters reported.
+  expect(valueOf("costSum")).toBe("$0.73");
 });
 
 test("a number that cannot be computed says why and is never a zero", () => {
@@ -101,6 +127,8 @@ test("a number that cannot be computed says why and is never a zero", () => {
     cost: {
       sum: { value: null, tasks: [] },
       median: { value: null, tasks: [] },
+      estimated: { value: null, tasks: [] },
+      turnsEstimated: { value: null, tasks: [] },
       tasksNotReported: { value: 0, tasks: [] },
       turnsNotReported: { value: null, tasks: [] },
     },
@@ -154,6 +182,8 @@ test("costs no completed task reported say so, and link to the completed tasks",
     cost: {
       sum: { value: null, tasks: ["t-a", "t-b"] },
       median: { value: null, tasks: [] },
+      estimated: { value: null, tasks: [] },
+      turnsEstimated: { value: null, tasks: [] },
       tasksNotReported: { value: 2, tasks: ["t-a", "t-b"] },
       turnsNotReported: { value: 4, tasks: ["t-a", "t-b"] },
     },

@@ -134,6 +134,16 @@ delegates:
         answers: [approve]
       - factory: docs-factory
         gate: ship
+
+# Token prices (see below): US dollars per million tokens, over the built-in table. An entry
+# replaces the built-in entry of that model id as a whole. `aliases` maps a name one adapter
+# reports (Claude Code answers `claude-haiku-4-5` with its own short name) to a model id above.
+prices:
+  models:
+    gpt-6.1-sol: { input: 2, cachedInput: 0.1, output: 10 }
+  aliases:
+    claude-code:
+      haiku: claude-haiku-4-5
 ```
 
 ## Fields
@@ -153,6 +163,7 @@ delegates:
 | `roles` | none | Role name to `{ adapter, model, reasoningLevel?, family?, escalation?, candidates? }`. A worker that declares the role (`x-role`) runs on this adapter and model. `escalation` (`{ model, adapter?, reasoningLevel?, family? }`) is used for high-risk reviews; `candidates` are more reviewers (each with an optional `escalation`; at high risk only entries that have one are considered, when any has); `family` overrides the derived model family. An unmapped role or an unknown adapter is an error (`roles/unmapped`, `roles/unknown-adapter`); a factory that declares roles on some of its workers only is a warning (`roles/partial`), because the others run on the factory's own adapter and model whatever is mapped here. See [`review.md`](review.md). |
 | `mcp.autoStart` | `true` | When `start_task` (MCP) queues a task and no `ofs start` process is alive, start a detached `ofs start --drain`. With `false` the task stays queued until the user runs `ofs start`. |
 | `identities` | none | Identity name (letters, digits, `-`, `_`) to one source: `{ source: gh }`, `{ source: env, name: <VARIABLE> }`, `{ source: command, run: [<program>, <arg>…] }` or `{ source: app, appId, installationId, keyFile }`. A delivering stage names one with `x-ofs.deliver.as` and the `gh` commands of that delivery act as it ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)). An unknown key, an unknown source and a name that is not a name are refused with the config's other problems; `keyFile` must be absolute. The reserved name `default` means this machine's own `gh` sign-in and can only be declared as `{ source: gh }`. A name a factory uses and this file does not declare is an on-machine error (`identity/unmapped`), as an unmapped role is. |
+| `prices` | none | Token prices per model, over the built-in ones: `models` (model id to `{ input, cachedInput, cacheWrite?, output }` in US dollars per million tokens) and `aliases` (adapter name to the names that adapter reports for a model id of `models`). An entry replaces the built-in entry of the same model id as a whole. See "Token prices and the estimated cost of a turn" below. |
 | `delegates` | none | Delegate name (letters, digits, `-` and `_`) to `{ gates: [ { factory, gate, stage?, answers? } … ] }`: the gates that delegate may answer for you with `ofs answer --as <name>`. `factory` names one factory by its id or its name; `*` is refused, so several factories need one rule each. `stage` narrows a rule to the gate of one stage; a rule without it covers that gate in every stage that declares it. `answers` limits the rule to those choices; without it the rule allows every answer the gate declares. A rule is matched by the factory, the gate name and the stage, in that order, and the first rule that covers the gate is the one recorded in `gate.answered`. Unknown keys and a name with other characters are refused with the config's other problems. See [`cli.md`](cli.md#who-can-answer-a-gate). |
 
 ## How the runtime uses it
@@ -172,6 +183,55 @@ delegates:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+
+## Token prices and the estimated cost of a turn
+
+Some adapters report what a turn cost and some only report its tokens
+(`claude-code` reports a cost, `codex` does not). A turn whose adapter reported
+no cost is **not reported**, never zero — but when the runtime knows what that
+turn's model charges, it records an **estimate** beside the tokens, in a field of
+its own, so an estimate can never be read as a reported cost
+([events.md](events.md#what-a-turn-cost)).
+
+The prices are in US dollars **per million tokens**: `input` (tokens that were
+neither read from nor written to the prompt cache), `cachedInput` (tokens read
+from it), `cacheWrite` (tokens written to it) and `output`. `cacheWrite` may be
+left out, and is then the `input` price — which is what a provider that
+publishes no cache-write price charges for one.
+
+The built-in table (`src/harness/prices.ts`) holds the models this repository's
+documents and examples name, each taken from its provider's own published price
+page:
+
+| Provider | Page | Read on | Models |
+| --- | --- | --- | --- |
+| Anthropic | <https://platform.claude.com/docs/en/about-claude/pricing> | 2026-12-19 | `claude-fable-5`, `claude-haiku-4-5` |
+| OpenAI | <https://developers.openai.com/api/docs/pricing> | 2026-12-19 | `gpt-5.6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra` |
+
+A model whose price is not on its provider's page has **no** default:
+`gpt-6.3-sol` ([benchmarks.md](benchmarks.md)) is not on the OpenAI page, and
+Claude Code's short names `opus`, `sonnet` and `haiku` are not model ids on
+Anthropic's page at all. Turns on them stay "not reported" until a person sets a
+price or an alias here.
+
+**How a model id is matched.** The model a turn records is looked up, in order,
+as it stands; without a provider prefix (`openai/gpt-5.6-luna` →
+`gpt-5.6-luna`); then each of those two without a trailing date
+(`claude-haiku-4-5-20251001` → `claude-haiku-4-5`). Each of those is looked up in the
+adapter's `aliases` table first and then in `models`. There is no other rule:
+nothing is guessed from a prefix or a family name, so a model id the table does
+not name has no price.
+
+**What an alias does.** An alias maps a name one adapter reports to a model id in
+`models` — it never carries a price of its own. It exists because an agent may
+resolve a model name itself: Claude Code turns `claude-haiku-4-5` into its own
+short name `haiku` and reports that back ([harness.md](harness.md)). Which
+generation such a short name means depends on the account and changes over time,
+so no short name has a default: map the ones your account uses.
+
+Correcting a price does not rewrite history. Each estimate keeps the prices it
+was computed from, so old turns keep the figures they were estimated at and only
+later turns use the new price.
 
 ## What a command the runtime runs sees, and why
 
