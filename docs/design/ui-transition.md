@@ -69,6 +69,9 @@ After the first reading of this plan the owner decided:
   corners, lines or layout. `ofs ui --theme` remains. The old Terminal and Soft themes changed
   shape, so they do not carry over as they are (section 7, slices 1 and 13a).
 - **A list across factories** has since been added to the design (gap G1 is closed).
+- **The new page is built with plugin slots**, and the Metrics page's Productivity tab is built
+  as a plugin: the reference for others and the first real user of the plugin contract
+  (section 14).
 
 The sections below are written to these decisions. The three decisions as first put:
 
@@ -666,7 +669,8 @@ not the constraint; review rounds are.
 | 22 | **Automations** | 0.2.7 for polls; schedules and hooks are unplanned |
 | 23 | **Self-improvement in the design's full shape** | SI-3 to SI-8 |
 | 24 | **Settings** (machine, agents, limits, session) | 15; a doctor endpoint |
-| 25 | **Metrics, Productivity** | recording pull request outcomes (11.6) |
+| 25 | **Contributions.** The contributions endpoint, the renderer for plugin views in every slot, the extension store in the fixture home, and a synthetic fixture plugin | 14; the plugin host and its store (section 14) |
+| 25a | **Metrics, Productivity, as a plugin** | 25; section 14.3 |
 | 26 | **First run** | 17 |
 | 27 | **Foreman** | a design of its own (11.7) |
 
@@ -796,7 +800,8 @@ task ends. Counting outcomes needs a reader that visits the forge for finished t
 requests on a schedule and records what it finds. That is a runtime feature with its own
 questions (which forge, whose credentials, what a revert is). It is not on the roadmap.
 Recommended: build Reliability first (it is today's data), Efficiency without the "per merged"
-figures next, and decide on the forge reader separately.
+figures next. Since decided: the forge reader is a plugin, and Productivity is its tab
+(section 14.3).
 
 ### 11.7 The foreman
 
@@ -819,6 +824,88 @@ placement and the drawing are redone. Slice 8 is the likeliest to need a second 
 Between slice 0 and slice 14 the repository holds two pages. The rules that keep this cheap: the
 old page gets fixes only for what is wrong, not for looks; a handler change is an addition; the
 new package has its own coverage floor and source rules from slice 0, not added later.
+
+## 14. Plugins
+
+A design for runtime plugins has been proposed (not yet in this repository): a host inside the
+runtime runs a trusted local plugin as a child process, stores what it observes after a task has
+ended ("execution ends, evidence can keep arriving") in a store of its own, and lets the plugin
+describe views that the control room draws with its own components. A plugin supplies data and
+descriptions; never HTML, script, CSS or a request from the page.
+
+The rebuild is the moment to take this in: the plugin design's view milestone names the kit and
+the server that this plan replaces. Decided by the owner: the new page has slots from the start.
+
+### 14.1 What changes in this plan
+
+| Subject | Change |
+| --- | --- |
+| Primitives (slice 1) | The plugin design's view vocabulary (text, status, statistic, table, timeline, link, standard charts) is built once, as ordinary components with a zod schema for their properties. Core screens use them wherever they fit; plugin views are drawn through the same ones. The vocabulary is proved by the core before any plugin exists |
+| Slots (slices 2, 5 to 7, 10, 12, 13) | Each of these slices adds its named slots as it builds its screen: navigation; run summary, run detail, run timeline; metrics cards, charts and tabs; improvement signals; factory settings. A slot with nothing in it draws nothing: no empty heading, no empty navigation item |
+| Order within a slot | A slot holds an ordered list. The default order is fixed (core first, then plugins by id). A person may reorder and hide the entries of a slot; the choice is kept per machine. Entries do not move between slots of a different shape. This gives layout choice without a free-form dashboard |
+| Metrics (slice 10) | Driven by a registry: each measure declares an id, a unit, an aggregation, its splits and the tasks behind its value. Core measures register the same way a plugin's do. `NumbersResponse.definitions` and `MeasureView.tasks` are most of this already |
+| Timeline (slices 5, 6) | Merges two sources: events of the execution log, and observations from the extension store, marked as external and placed by their own time |
+| Server | Reads the extension store read-only, like every other store. The live feed also announces a new projection generation, so a page refreshes when the execution log is quiet |
+| Component states (slice 1) | "Stale" (the last good snapshot, with its time) and "plugin unavailable" join loading, empty and error |
+| Fixture home | Gains an extension store filled from the plugin design's golden fixture |
+| Workbench | Draws every contribution component in every state, so themes and plugins are checked together |
+
+### 14.2 What already agrees
+
+- The content security policy, kept unchanged, is what makes "no HTML, script or CSS from a
+  plugin" enforceable rather than promised.
+- Themes set colours only and plugin views are descriptions, so a plugin cannot break a theme and
+  a theme cannot break a plugin.
+- Text from a plugin is evidence from outside: it is drawn as plain text, never as Markdown.
+  Links follow the rule of 11.2 (`http:` and `https:` only).
+
+### 14.3 The Productivity tab as the reference plugin
+
+Decided by the owner: the Productivity tab of Metrics (pull requests opened, shipped and
+abandoned; throughput per day; cycle time; revert rate; merged without a person's edits) is
+built as a plugin that ships with the runtime's source, as the worked example for plugin authors
+and the first real demand on the contract. It replaces the forge reader that 11.6 left open.
+
+What it asks of the contract, each a thing other plugins will want:
+
+| Need | Asks for |
+| --- | --- |
+| A tab on a core page | A slot for tabs on Metrics, not only cards and charts |
+| Stacked bars per day, a table with a sparkline per row, a rolling rate | These three in the standard charts |
+| "↑ 12% vs previous 90 days" | The host computes a previous-period value for any measure that declares it can be compared; a plugin does not |
+| Every number opens the runs behind it | Already in the design: values are per task |
+| Reading the forge on a schedule | The sync job, with a credential held on the machine and read access only |
+| Outcomes after delivery | Merged, closed unmerged, reverted, first review, commits by a person on the branch: each an observation attributed to a delivery |
+
+Three cautions:
+
+- A stock install with no plugin enabled must still be whole. Metrics then opens on
+  Reliability; Productivity appears when its plugin is enabled.
+- The synthetic fixture plugin of the plugin design stays: tests and continuous integration
+  must not need a forge or a network. The Productivity plugin is tested on recorded fixtures.
+- "Abandoned", "reverted" and "without a person's edits" each need a written rule, as the
+  plugin design gives for its own example. They are the plugin's rules, not the host's.
+
+### 14.4 What stays outside
+
+Core screens are not rebuilt as plugin contributions. The blueprint diagram, the gate forms and
+the stage drill-in need more than the view vocabulary holds; putting them through it would
+either swell the contract or flatten the design. They are hand-built and share the primitives.
+
+### 14.5 To reconcile with the plugin design
+
+- It says the control room stays read-only; this plan adds actions behind the PIN. Proposed
+  reading: plugin views are read-only, and no contribution can describe an action.
+- It says an improvement session is only ever started by a person; the self-improvement design
+  (draft PR 9) has a schedule. One of the two must yield.
+- It names the old page's views and kit; its slot names should be those of 14.1.
+
+### 14.6 Order
+
+The plugin host, its store and the sync of outcomes are runtime work and run beside slices 0 to
+14 without touching them. The page side is slice 25 (the renderer and a fixture plugin), right
+after the switch, then 25a (Productivity). The slots themselves cost little and are in from
+slice 2.
 
 ## 12. Proposed changes to the roadmap
 
