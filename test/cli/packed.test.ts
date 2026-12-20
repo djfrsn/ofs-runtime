@@ -1,28 +1,38 @@
 /**
- * The packed package, installed into an empty folder: `npm pack` writes a tarball,
- * `npm install <tarball>` installs it and its dependencies there, and the `ofs` that npm puts in
- * `node_modules/.bin` runs — `--version`, `--help` and `tasks` — from that folder.
+ * The packed package, as `npm pack` makes it: the tarball is unpacked into a folder of its own
+ * and the `ofs` in it runs — `--version`, `--help`, `tasks` and `validate` on the example factory
+ * the package ships — with nothing of this checkout beside it but `node_modules`.
  *
- * It needs no network: `npm install --offline` takes every package from the npm cache, which
- * `npm ci` fills (the factory and CI both run it before `npm run check`); a missing package fails
- * the install instead of reaching out. `--ignore-scripts` is passed because nothing in the
- * dependency tree may run code during this test; the first case checks that the package itself
- * declares no install script, so nothing of ours is skipped by it.
+ * Nothing is installed, so nothing is asked of the network or of the npm cache. (An
+ * `npm install <tarball>` asks the registry for the index of every dependency, which `npm ci`
+ * never stores: it takes the lock file's tarballs. On a machine whose cache holds only what
+ * `npm ci` put there, that install cannot work without the network.) The unpacked package sits in
+ * `node_modules/.cache/`, so Node finds its dependencies in the `node_modules` of this checkout
+ * by walking up from it, with no link and no copy. Everything else it reads — the bundled entry,
+ * every command's modules, `schemas/`, `examples/`, `package.json` — is what the tarball holds:
+ * a file the CLI needs that `files` leaves out, or a bundle that does not load, fails here.
  *
- * `npm pack` runs with `--ignore-scripts` too, so the suite never rebuilds the `dist/` that other
- * test files read while they read it. That is also why the `prepare` script is checked as a
- * script and not run here: it is `npm run build`, whose two halves (`tsc` and
- * `scripts/bundle-cli.mjs`) `test/cli/startup.test.ts` runs into a build folder of its own.
+ * What this cannot see, because the checkout's `node_modules` holds the dev dependencies too, is
+ * a package the shipped code imports that `dependencies` does not declare. That is checked from
+ * the shipped files: every package a module in the tarball's `dist/` imports is a declared
+ * dependency. npm's own resolution of the dependency tree and the shim it writes into
+ * `node_modules/.bin` are not exercised.
+ *
+ * `npm pack` runs with `--ignore-scripts`, so this file never rebuilds the `dist/` it packs, and
+ * no other file of the suite writes it: each builds into a folder of its own. That is also why
+ * the `prepare` script is checked as a script and not run here: it is `npm run build`, whose two
+ * halves (`tsc` and `scripts/bundle-cli.mjs`) `test/cli/startup.test.ts` runs into its own build.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
+import { isBuiltin } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,7 +41,14 @@ import { z } from "zod";
 import { personEnv } from "../runtime/helpers.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
-/** The tarball and the folder it is installed into live for the whole file (not per test). */
+/**
+ * Where the tarball is written and unpacked: inside `node_modules`, so the packed package's
+ * dependencies resolve from this checkout's, and no folder above it holds a file of the package.
+ */
+const UNPACKED = join(REPO, "node_modules", ".cache", "ofs-packed-test");
+/** The package as the tarball holds it (npm puts every file under `package/`). */
+const PKG = join(UNPACKED, "package");
+/** Scratch folders outside the checkout: the home and the folder the commands run from. */
 const made: string[] = [];
 const temp = (prefix: string): string => {
   const dir = mkdtempSync(join(tmpdir(), `ofs-packed-${prefix}-`));
@@ -43,20 +60,19 @@ afterAll(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-/** What `npm pack --json` says, and where the package was installed. */
-interface Packed {
-  /** Every path in the tarball, as `npm pack` lists them. */
-  files: string[];
-  /** The folder npm installed into: it holds `node_modules/` and nothing else of ours. */
-  project: string;
-}
-
 const packReport = z.array(
   z.looseObject({
     filename: z.string(),
     files: z.array(z.looseObject({ path: z.string() })),
   }),
 );
+
+const manifest = z.looseObject({
+  version: z.string(),
+  bin: z.record(z.string(), z.string()),
+  scripts: z.record(z.string(), z.string()),
+  dependencies: z.record(z.string(), z.string()),
+});
 
 /** npm on this machine: the one that runs the suite when there is one, else the one on PATH. */
 function npm(args: string[], cwd = REPO): string {
@@ -75,7 +91,42 @@ function npm(args: string[], cwd = REPO): string {
   });
 }
 
-let packed: Packed;
+/** Every file under `dir`, as paths from it with `/` between the parts. */
+function filesUnder(dir: string, prefix = ""): string[] {
+  return readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap(
+    (entry) => {
+      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      return entry.isDirectory() ? filesUnder(dir, path) : [path];
+    },
+  );
+}
+
+/** `zod` of `zod/v4`, `@scope/name` of `@scope/name/sub.js`. */
+function packageOf(specifier: string): string {
+  const parts = specifier.split("/");
+  return specifier.startsWith("@")
+    ? parts.slice(0, 2).join("/")
+    : (parts[0] ?? specifier);
+}
+
+/**
+ * The packages a built module imports. `tsc` writes an import or a re-export as a statement that
+ * starts its line, and a dynamic import as `import("…")`: both are read, and text inside a string
+ * that only looks like one is not (it starts no line).
+ */
+function importedPackages(code: string): string[] {
+  const specifiers = [
+    ...code.matchAll(/^(?:import|export)\s[^;"]*?\bfrom\s*"([^"]+)"/gm),
+    ...code.matchAll(/^import\s*"([^"]+)"/gm),
+    ...code.matchAll(/\bimport\(\s*"([^"]+)"\s*\)/g),
+  ].map((m) => m[1] ?? "");
+  return specifiers
+    .filter((s) => !s.startsWith(".") && !isBuiltin(s))
+    .map(packageOf);
+}
+
+/** Every path in the tarball, as `npm pack` lists them. */
+let packed: string[];
 
 describe("the packed package", () => {
   beforeAll(() => {
@@ -83,66 +134,46 @@ describe("the packed package", () => {
       existsSync(join(REPO, "dist", "cli", "main.js")),
       "dist/cli/main.js is missing: run npm run build (npm ci runs it through prepare)",
     ).toBe(true);
-    const tarballs = temp("tgz");
+    rmSync(UNPACKED, { recursive: true, force: true });
+    mkdirSync(UNPACKED, { recursive: true });
     const out = npm([
       "pack",
       "--ignore-scripts",
       "--json",
       "--pack-destination",
-      tarballs,
+      UNPACKED,
     ]);
     const report = packReport.parse(JSON.parse(out))[0];
     if (!report) throw new Error("npm pack reported nothing");
-    // An empty folder with the package.json a person's project has, and nothing else.
-    const project = temp("project");
-    writeFileSync(
-      join(project, "package.json"),
-      `${JSON.stringify({ name: "ofs-install-test", private: true, version: "0.0.0" }, null, 2)}\n`,
-    );
-    try {
-      npm(
-        [
-          "install",
-          "--offline",
-          "--ignore-scripts",
-          "--no-audit",
-          "--no-fund",
-          join(tarballs, report.filename),
-        ],
-        project,
-      );
-    } catch (error) {
-      throw new Error(
-        "npm install of the packed package failed. It installs from the npm cache only (--offline, no network); npm ci fills that cache.",
-        { cause: error },
-      );
-    }
-    packed = { files: report.files.map((f) => f.path), project };
+    // The tarball is named by its file name, from its own folder: GNU tar (Git's, on Windows)
+    // reads a path with a drive letter as a host and a path.
+    execFileSync("tar", ["-xzf", report.filename], {
+      cwd: UNPACKED,
+      stdio: "pipe",
+    });
+    packed = report.files.map((f) => f.path);
   }, 300_000);
 
   it("holds the bundled entry, its source map and every command's modules", () => {
-    expect(packed.files).toContain("dist/cli/main.js");
-    expect(packed.files).toContain("dist/cli/main.js.map");
+    expect(packed).toContain("dist/cli/main.js");
+    expect(packed).toContain("dist/cli/main.js.map");
     // The implementations the bundle loads when a command runs, and the library entry points
     // other code imports.
-    expect(packed.files).toContain("dist/cli/actions/tasks.js");
-    expect(packed.files).toContain("dist/cli/program.js");
-    expect(packed.files).toContain("dist/mcp/server.js");
-    expect(packed.files).toContain("dist/ui/server/server.js");
+    expect(packed).toContain("dist/cli/actions/tasks.js");
+    expect(packed).toContain("dist/cli/program.js");
+    expect(packed).toContain("dist/mcp/server.js");
+    expect(packed).toContain("dist/ui/server/server.js");
     expect(
-      packed.files.filter((f) => f.startsWith("dist/cli/actions/")).length,
+      packed.filter((f) => f.startsWith("dist/cli/actions/")).length,
     ).toBeGreaterThan(20);
   });
 
   it("needs no install script of its own, and builds its entry in prepare", () => {
-    const pkg = z
-      .looseObject({
-        bin: z.record(z.string(), z.string()),
-        scripts: z.record(z.string(), z.string()),
-      })
-      .parse(JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")));
-    // Nothing runs on install, so `--ignore-scripts` above skips nothing of ours; `prepare`
-    // (the path a git install and `npm pack` take) builds the file `bin` points at.
+    const pkg = manifest.parse(
+      JSON.parse(readFileSync(join(REPO, "package.json"), "utf8")),
+    );
+    // Nothing runs on install; `prepare` (the path a git install and `npm pack` take) builds
+    // the file `bin` points at.
     expect(pkg.scripts["install"]).toBeUndefined();
     expect(pkg.scripts["postinstall"]).toBeUndefined();
     expect(pkg.scripts["prepare"]).toBe("npm run build");
@@ -150,38 +181,72 @@ describe("the packed package", () => {
     expect(pkg.bin["ofs"]).toBe("dist/cli/main.js");
   });
 
-  it("installed the package, its dependencies and the ofs command", () => {
-    const modules = join(packed.project, "node_modules");
-    expect(
-      existsSync(join(modules, "ofs-runtime", "dist", "cli", "main.js")),
-    ).toBe(true);
-    // The dependencies npm resolved for it, not the ones of this checkout.
-    for (const dependency of ["commander", "zod", "yaml", "ajv", "semver"])
-      expect(existsSync(join(modules, dependency)), dependency).toBe(true);
-    expect(
-      readdirSync(join(modules, ".bin")).some((f) => f.startsWith("ofs")),
-    ).toBe(true);
+  it("unpacks to exactly the files npm pack lists, with the entry bin points at", () => {
+    expect(filesUnder(PKG).toSorted()).toEqual(packed.toSorted());
+    const pkg = manifest.parse(
+      JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")),
+    );
+    // The file npm links as `ofs`, and the line that makes it a program.
+    const entry = readFileSync(join(PKG, pkg.bin["ofs"] ?? ""), "utf8");
+    expect(entry.startsWith("#!/usr/bin/env node\n")).toBe(true);
   });
 
-  it("runs ofs --version, --help and tasks from the folder it was installed into", () => {
+  it("imports no package its dependencies do not declare", () => {
+    const pkg = manifest.parse(
+      JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")),
+    );
+    // The page (`dist/ui/app`) is built for a browser and imports nothing at run time.
+    const modules = packed.filter(
+      (f) =>
+        f.startsWith("dist/") &&
+        f.endsWith(".js") &&
+        !f.startsWith("dist/ui/app/"),
+    );
+    const undeclared = new Set<string>();
+    const used = new Set<string>();
+    for (const file of modules)
+      for (const name of importedPackages(
+        readFileSync(join(PKG, file), "utf8"),
+      )) {
+        used.add(name);
+        if (pkg.dependencies[name] === undefined)
+          undeclared.add(`${name} (${file})`);
+      }
+    expect([...undeclared]).toEqual([]);
+    // The scan reads imports at all: the packages the runtime is known to load are among them.
+    for (const name of ["zod", "yaml", "ajv", "semver"])
+      expect(used.has(name), name).toBe(true);
+    // And each declared dependency is in the `node_modules` the commands below resolve from.
+    for (const name of Object.keys(pkg.dependencies))
+      expect(existsSync(join(REPO, "node_modules", name)), name).toBe(true);
+  });
+
+  it("runs ofs --version, --help, tasks and validate from the unpacked package", () => {
     const home = temp("home");
-    const shim = join(packed.project, "node_modules", ".bin", "ofs");
+    const cwd = temp("cwd");
+    const pkg = manifest.parse(
+      JSON.parse(readFileSync(join(PKG, "package.json"), "utf8")),
+    );
     const ofs = (args: string[]) =>
-      spawnSync(shim, args, {
-        cwd: packed.project,
+      spawnSync(process.execPath, [join(PKG, pkg.bin["ofs"] ?? ""), ...args], {
+        cwd,
         encoding: "utf8",
         env: personEnv({ OFS_HOME: home }),
-        // The Windows shim is `ofs.cmd`, which the shell resolves.
-        shell: process.platform === "win32",
       });
     const version = ofs(["--version"]);
     expect([version.status, version.stderr]).toEqual([0, ""]);
-    expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+/);
+    expect(version.stdout.trim()).toBe(pkg.version);
     const help = ofs(["--help"]);
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("  tasks ");
     // A scratch home with no factory in it: the command reads it and says so.
     const tasks = ofs(["tasks"]);
     expect([tasks.status, tasks.stdout]).toEqual([0, "no tasks\n"]);
+    // The factory the package ships, checked against the schemas the package ships.
+    const valid = ofs(["validate", join(PKG, "examples", "sample-factory")]);
+    expect([valid.status, valid.stdout]).toEqual([
+      0,
+      "valid (0 errors, 0 warnings)\n",
+    ]);
   });
 });

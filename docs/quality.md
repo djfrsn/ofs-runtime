@@ -54,11 +54,17 @@ bundle (what a person runs). To see what a count is made of:
 COUNT_MODULES_LIST=1 node --import ./scripts/count-modules.mjs dist/cli/main.js --version
 ```
 
-What a person installs is checked beside it: `test/cli/packed.test.ts` runs `npm pack`, installs
-the tarball into an empty folder (`npm install --offline`, so every package comes from the npm
-cache that `npm ci` fills and nothing reaches the network) and runs the `ofs` npm puts in
-`node_modules/.bin` there — `--version`, `--help` and `tasks`. An install of this test that fails
-with "offline" means the cache is missing a package: run `npm ci` first.
+What a person installs is checked beside it: `test/cli/packed.test.ts` runs `npm pack`, unpacks
+the tarball into a folder of its own under `node_modules/.cache/` and runs the `ofs` in it —
+`--version`, `--help`, `tasks`, and `validate` on the example factory the package ships. Nothing
+is installed, so the test needs neither the network nor the npm cache: the unpacked package finds
+its dependencies in the checkout's `node_modules`, and everything else it reads is what the
+tarball holds, so a file the CLI needs that `files` leaves out fails it, and so does a bundle that
+does not load. Because that `node_modules` holds the dev dependencies too, the same file reads
+the imports of every shipped module and fails on a package that `dependencies` does not declare.
+It does not exercise npm's own resolution of the dependency tree or the `node_modules/.bin` shim.
+No test file writes the repository's `dist/`: each one that needs a build makes it in a folder of
+its own, so the tarball is never packed from a build that is being rewritten.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
