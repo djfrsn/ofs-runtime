@@ -1,7 +1,7 @@
 # Moving the control room to the new design
 
-Status: approved by the owner on 2026-12-19, with the decisions recorded below; one point
-remains open (section 14.5: who may start an improvement session). Nothing
+Status: approved by the owner on 2026-12-19, with the decisions recorded below; no point of
+this plan remains open. Nothing
 here is built. It proposes changes to
 `roadmap.md` (section 12) and does not make them.
 
@@ -1080,7 +1080,19 @@ either swell the contract or flatten the design. They are hand-built and share t
 - It says the control room stays read-only; this plan adds actions behind the PIN. Proposed
   reading: plugin views are read-only, and no contribution can describe an action.
 - It says an improvement session is only ever started by a person; the self-improvement design
-  (draft PR 9) has a schedule. One of the two must yield.
+  (draft PR 9) has a schedule. **Decided by the owner: both.** A person may start a session and
+  so may the schedule. What a scheduled session may read from a plugin depends on whether the
+  person has marked that plugin as trusted on this machine:
+  - **Not trusted (the default):** its signals count toward the schedule's thresholds, and a
+    scheduled session receives their structured fields only (kind, reason code, counts), never
+    free text. Free text reaches a model only in a session a person starts, after opting in.
+  - **Trusted:** its signals, with their approved excerpts, may feed a scheduled session. This
+    is personal software run locally, set up by its user to talk to one known system.
+  - Trust is a setting of the machine, made by the person. A plugin cannot claim it, and a
+    factory checkout cannot grant it. Trusted text is still evidence and never an instruction:
+    nothing in it can authorize a tool or choose the files to change. Nothing merges without
+    the person's answer and the ship gate, whoever started the session.
+  The plugin design and the self-improvement design should both be amended to say this.
 - It names the old page's views and kit; its slot names should be those of 14.1.
 
 ### 14.6 Order
@@ -1118,8 +1130,10 @@ Agreed with the owner. Read-only from the first plugin release:
 - **A problem on the dashboard** when a plugin is paused or far behind.
 - **Commands to copy** for every lifecycle step.
 
-Later, behind the PIN: enable and disable per factory, sync now and start syncing (decided: the
-page may, as it may start the runner), update
+Later, behind the PIN: enable and disable per factory; sync now (one sync, then it stops);
+start and stop syncing, which follows a setting in the machine config, so that a plugin set to
+sync does so whenever the runner runs and the page shows and changes that setting (decided);
+mark a plugin as trusted for scheduled improvement (14.5), update
 with approval of new permissions, settle an ambiguous observation, uninstall and purge.
 
 Not in the page: installing a plugin (it brings code onto the machine; that stays in a
