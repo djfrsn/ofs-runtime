@@ -7,6 +7,8 @@ import { TASK } from "./test-data.ts";
 const NO_COST = {
   usd: null,
   reported: 0,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 1,
   inputTokens: null,
   outputTokens: null,

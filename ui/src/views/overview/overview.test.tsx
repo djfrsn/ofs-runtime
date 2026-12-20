@@ -17,7 +17,15 @@ function cost(
   reported: number,
   notReported: number,
 ): CostView {
-  return { usd, reported, notReported, inputTokens: null, outputTokens: null };
+  return {
+    usd,
+    reported,
+    estimatedUsd: null,
+    estimated: 0,
+    notReported,
+    inputTokens: null,
+    outputTokens: null,
+  };
 }
 
 function factory(over: Partial<FactoryCardView> = {}): FactoryCardView {

@@ -374,13 +374,51 @@ export interface ToolCallRecord {
   status?: string;
 }
 
+/**
+ * The prices an estimated cost was computed from, in US dollars per million tokens, kept with the
+ * estimate so that a later change to the price table does not rewrite what a turn was estimated
+ * at. `source` is `default` for a price of the runtime version that wrote it and `config` for one
+ * the machine config set. See `src/harness/prices.ts` and docs/config.md.
+ */
+export interface EstimatePrices {
+  /** The model id the price was matched under, which need not be the turn's `model`. */
+  model: string;
+  source: "default" | "config";
+  input: number;
+  cachedInput: number;
+  cacheWrite: number;
+  output: number;
+}
+
+/**
+ * What an agent reported about a turn, and the cost the runtime estimated when it reported none.
+ * `costUsd` is a cost an adapter reported and is never estimated over; `estimatedCostUsd` is the
+ * runtime's own figure and is never a reported cost. A turn with neither is "not reported", which
+ * is never read as zero. See docs/events.md.
+ */
+export interface TurnUsage {
+  /** Every input token of the turn, cached reads and cache writes included. */
+  inputTokens?: number;
+  outputTokens?: number;
+  /** Part of `inputTokens`: tokens read from the prompt cache. */
+  cachedReadTokens?: number;
+  /** Part of `inputTokens`: tokens written to the prompt cache. */
+  cachedWriteTokens?: number;
+  /** The cost the adapter reported for this turn, in USD. */
+  costUsd?: number;
+  /** The cost the runtime estimated from the tokens above and a price, in USD. */
+  estimatedCostUsd?: number;
+  /** The prices `estimatedCostUsd` was computed from. */
+  estimatePrices?: EstimatePrices;
+}
+
 export interface TurnResult {
   /** The agent's final message text for the turn. */
   text: string;
   /** True when an existing adapter session was continued or loaded for `sessionKey`. */
   resumed: boolean;
   toolCalls: ToolCallRecord[];
-  usage?: { inputTokens?: number; outputTokens?: number; costUsd?: number };
+  usage?: TurnUsage;
   stopReason?: string;
   /** The adapter's session id (ACP `sessionId`) the turn ran in, when known. Logged in session events. */
   sessionId?: string;

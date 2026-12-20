@@ -131,10 +131,9 @@ function VisitRow(props: {
         <span data-slot="cost">
           <span
             data-slot="cost-value"
-            data-missing={visit.cost.usd === null ? "true" : undefined}
-            className={
-              visit.cost.usd === null ? "italic text-muted" : undefined
-            }
+            data-missing={cost.missing ? "true" : undefined}
+            data-estimated={cost.estimated ? "true" : undefined}
+            className={cost.missing ? "italic text-muted" : undefined}
           >
             {cost.main}
           </span>

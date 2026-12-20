@@ -459,6 +459,7 @@ export class Runtime {
         // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
         // of their own: the factory's defaults are the driver's (docs/harness.md).
         turnLimits: turnLimits(factoryDefaults(effective).turn),
+        prices: config.prices,
       };
       if (context.onEvent) driverOptions.onEvent = context.onEvent;
       return new AcpAgentDriver(driverOptions);

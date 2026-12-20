@@ -30,6 +30,7 @@ import {
   type TaskRecord,
   type TaskStatus,
 } from "../exec/store.js";
+import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
 import type { Json } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
@@ -168,8 +169,12 @@ export interface TaskDetail extends TaskSummary {
   documents: DocumentVersion[];
   /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
   finallyProblems: FinallyStepSummary[];
-  /** Sum of the cost the agents reported, in USD, when any did. */
-  costUsd?: number;
+  /**
+   * What the task's agent turns cost: what the adapters reported, what the runtime estimated for
+   * turns that reported none, and how many turns reported neither. Absent when the caller asked
+   * for no transcript cost (`TaskDetailOptions.transcriptCost`).
+   */
+  cost?: TurnCostTotals;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -341,15 +346,7 @@ export function taskDetail(
   };
   if (task.result !== undefined) detail.result = task.result;
   if (options.transcriptCost === false) return detail;
-  let cost = 0;
-  let reported = false;
-  for (const turn of store.turns(task.id)) {
-    if (turn.usage?.costUsd !== undefined) {
-      cost += turn.usage.costUsd;
-      reported = true;
-    }
-  }
-  if (reported) detail.costUsd = Math.round(cost * 1e6) / 1e6;
+  detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;
 }
 

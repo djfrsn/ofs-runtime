@@ -27,6 +27,8 @@ const factoryRef = z.object({
 const cost = z.object({
   usd: z.number().nullable(),
   reported: z.number(),
+  estimatedUsd: z.number().nullable(),
+  estimated: z.number(),
   notReported: z.number(),
   inputTokens: z.number().nullable(),
   outputTokens: z.number().nullable(),

@@ -14,6 +14,10 @@ export const countText = (m: MeasureView): string =>
 export const costValue = (m: MeasureView): string =>
   m.value === null ? NOT_REPORTED : money(m.value);
 
+/** An estimated amount, marked as an estimate so it reads as nothing else. */
+export const estimatedValue = (m: MeasureView): string =>
+  m.value === null ? NOT_REPORTED : `~${money(m.value)}`;
+
 export const durationValue = (m: MeasureView): string => msText(m.value);
 
 export const shareValue = (m: MeasureView): string => pctText(m.value);

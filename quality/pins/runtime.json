@@ -80,7 +80,7 @@
     },
     "src/harness/driver.ts": {
       "anti-slop(no-conditional-empty-object-spread)": 3,
-      "eslint(complexity)": 2
+      "eslint(complexity)": 1
     },
     "src/harness/env.ts": {
       "anti-slop(no-known-value-widening)": 1

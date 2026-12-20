@@ -37,7 +37,12 @@ import {
 import { Disclosure, TextBlock } from "../../kit/text.tsx";
 
 const usage = lenient(
-  z.object({ inputTokens: count, outputTokens: count, costUsd: count }),
+  z.object({
+    inputTokens: count,
+    outputTokens: count,
+    costUsd: count,
+    estimatedCostUsd: count,
+  }),
 );
 const turn = lenient(
   z.object({
@@ -171,13 +176,23 @@ function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   return (
     <>
       {counted}
-      {u.costUsd === undefined ? (
-        <span data-slot="cost-value" data-missing="true" className="italic">
-          cost not reported
-        </span>
-      ) : (
+      {u.costUsd !== undefined ? (
         <span data-slot="cost-value" className="font-semibold text-ink-2">
           {money(u.costUsd)}
+        </span>
+      ) : u.estimatedCostUsd !== undefined ? (
+        // An estimate is marked as one: it is not a cost the adapter reported.
+        <span
+          data-slot="cost-value"
+          data-estimated="true"
+          className="font-semibold text-ink-2"
+          title="estimated from the turn's tokens and the model's price; the adapter reported no cost"
+        >
+          ~{money(u.estimatedCostUsd)} estimated
+        </span>
+      ) : (
+        <span data-slot="cost-value" data-missing="true" className="italic">
+          cost not reported
         </span>
       )}
     </>

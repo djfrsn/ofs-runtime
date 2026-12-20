@@ -91,6 +91,23 @@ test("a turn with no reported cost says so, never $0.00", () => {
   expect(text).toContain("stage plan");
 });
 
+test("a turn whose cost the runtime estimated says it is an estimate", () => {
+  const text = shown(
+    ev("turn.completed", {
+      kind: "stage",
+      attempt: 1,
+      usage: {
+        inputTokens: 1900,
+        outputTokens: 20,
+        cachedReadTokens: 800,
+        estimatedCostUsd: 0.00026,
+      },
+    }),
+  );
+  expect(text).toContain("1.9k in / 20 out · ~$0.0003 estimated");
+  expect(text).not.toContain("cost not reported");
+});
+
 test("a reply's preview the server cut is marked as cut, with the way to read the rest", () => {
   const text = shown(
     ev("turn.completed", { kind: "judge", attempt: 1, reply: REPLY_REF }),

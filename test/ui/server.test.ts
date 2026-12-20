@@ -121,6 +121,8 @@ describe("routes", () => {
     expect(o.factories[0]?.cost.today).toEqual({
       usd: 0.096,
       reported: 3,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 0,
       inputTokens: 10000,
       outputTokens: 1110,
@@ -143,6 +145,8 @@ describe("routes", () => {
     expect(queued?.cost).toEqual({
       usd: null,
       reported: 0,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 0,
       inputTokens: null,
       outputTokens: null,

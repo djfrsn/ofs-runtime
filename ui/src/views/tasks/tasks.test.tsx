@@ -34,6 +34,8 @@ function task(over: Partial<TaskRowView> = {}): TaskRowView {
     cost: {
       usd: 0.12,
       reported: 2,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 1,
       inputTokens: null,
       outputTokens: null,
@@ -54,6 +56,8 @@ const ROWS: readonly TaskRowView[] = [
     cost: {
       usd: null,
       reported: 0,
+      estimatedUsd: null,
+      estimated: 0,
       notReported: 2,
       inputTokens: null,
       outputTokens: null,

@@ -13,6 +13,8 @@ export const SAMPLE_NOW = "2026-03-08T12:00:00.000Z";
 const reported: CostView = {
   usd: 1.84,
   reported: 12,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 0,
   inputTokens: 120_000,
   outputTokens: 18_000,
@@ -21,14 +23,29 @@ const reported: CostView = {
 const partly: CostView = {
   usd: 0.42,
   reported: 3,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 2,
   inputTokens: 30_000,
   outputTokens: 4_000,
 };
 
+/** Nothing reported a cost, but every turn's model has a price: an estimate, marked as one. */
+const estimated: CostView = {
+  usd: null,
+  reported: 0,
+  estimatedUsd: 0.0123,
+  estimated: 4,
+  notReported: 0,
+  inputTokens: 44_000,
+  outputTokens: 3_200,
+};
+
 const unreported: CostView = {
   usd: null,
   reported: 0,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 4,
   inputTokens: null,
   outputTokens: null,
@@ -37,12 +54,20 @@ const unreported: CostView = {
 const noTurns: CostView = {
   usd: null,
   reported: 0,
+  estimatedUsd: null,
+  estimated: 0,
   notReported: 0,
   inputTokens: null,
   outputTokens: null,
 };
 
-export const SAMPLE_COSTS = { reported, partly, unreported, noTurns };
+export const SAMPLE_COSTS = {
+  reported,
+  partly,
+  estimated,
+  unreported,
+  noTurns,
+};
 
 export const SAMPLE_GATE: GateView = {
   factory: { id: "f-docs", name: "docs-site" },

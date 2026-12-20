@@ -1,4 +1,5 @@
 import { shortDigest } from "../../exec/factory-digest.js";
+import { costTotalsText } from "../../exec/turn-cost.js";
 import { getTask, type TaskDetail } from "../../runtime/api.js";
 import type { CliCommand } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -63,6 +64,15 @@ function deliveryLine(t: TaskDetail): string {
   return `${onto}  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n${stack}${artifactLines(t.artifacts)}`;
 }
 
+/**
+ * What the task's agent turns cost: reported, estimated or not reported, never a zero for a cost
+ * nobody stated (docs/events.md). Empty for a task with no agent turn at all.
+ */
+function costLine(t: TaskDetail): string {
+  if (t.cost === undefined || t.cost.turns === 0) return "";
+  return `  cost: ${costTotalsText(t.cost)}\n`;
+}
+
 export const showCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -107,8 +117,7 @@ export const showCommand: CliCommand = {
             io.stdout(
               `  repositories:\n${formatRepositories(t.repositories, "    ")}`,
             );
-          if (t.costUsd !== undefined)
-            io.stdout(`  reported cost: ${t.costUsd} USD\n`);
+          io.stdout(costLine(t));
           io.stdout(documentLines(t.documents));
           for (const gate of t.openGates)
             io.stdout(formatGate(gate).replace(/^/gm, "  "));

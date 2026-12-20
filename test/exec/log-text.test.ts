@@ -21,6 +21,11 @@ import {
   renderTrace,
 } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
+import {
+  costTotalsText,
+  sumTurnCosts,
+  turnCostText,
+} from "../../src/exec/turn-cost.js";
 
 const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ofs-log-text-")));
 const store = Store.open(
@@ -196,8 +201,9 @@ describe("turns, checks and gates with fields absent", () => {
     expect(lines).toEqual([
       "session t-x:builder resumed",
       "turn edge started by builder, attempt 1 (claude-code/?)",
-      'turn gate ? by builder, attempt 2: ""',
-      'turn edge by builder, attempt 1 after gate ship: "{}"',
+      // A turn with no usage at all reported no cost either; it is never shown as $0.00.
+      'turn gate ? by builder, attempt 2: "" · cost not reported',
+      'turn edge by builder, attempt 1 after gate ship: "{}" · cost not reported',
       "permission denied: fetch WebFetch",
       "check slow: timed out",
       "check odd: failed (exit none)",
@@ -406,5 +412,48 @@ describe("how an edge was chosen", () => {
     expect(edge(undefined, "no condition held; this edge carries none")).toBe(
       "edge ship -> implement (by condition: none held)",
     );
+  });
+});
+
+describe("what a turn cost, in words", () => {
+  it("names a reported cost, an estimate and a gap, and never a zero for a gap", () => {
+    expect(turnCostText({ costUsd: 0.0124 })).toBe("$0.0124");
+    // An estimate always carries the `~` and the word: it is not a figure an adapter reported.
+    expect(turnCostText({ estimatedCostUsd: 0.00031 })).toBe(
+      "~$0.0003 estimated",
+    );
+    // A reported cost wins, so an estimate can never be read as one.
+    expect(turnCostText({ costUsd: 0.5, estimatedCostUsd: 9 })).toBe("$0.5000");
+    expect(turnCostText({ inputTokens: 10 })).toBe("cost not reported");
+    expect(turnCostText(undefined)).toBe("cost not reported");
+  });
+
+  it("sums the reported and the estimated apart, and counts only real gaps", () => {
+    const totals = sumTurnCosts([
+      { costUsd: 0.25 },
+      { estimatedCostUsd: 0.002, inputTokens: 1000 },
+      { estimatedCostUsd: 0.008 },
+      { inputTokens: 5 },
+      undefined,
+    ]);
+    expect(totals).toEqual({
+      turns: 5,
+      reportedUsd: 0.25,
+      estimatedUsd: 0.01,
+      reported: 1,
+      estimated: 2,
+      notReported: 2,
+    });
+    expect(costTotalsText(totals)).toBe(
+      "$0.2500 reported; ~$0.0100 estimated over 2 turns; 2 turns reported no cost",
+    );
+  });
+
+  it("says “not reported” for turns that reported nothing at all", () => {
+    const totals = sumTurnCosts([undefined, { inputTokens: 5 }]);
+    expect(totals.reportedUsd).toBeUndefined();
+    expect(totals.estimatedUsd).toBeUndefined();
+    expect(costTotalsText(totals)).toBe("not reported (2 turns)");
+    expect(costTotalsText(sumTurnCosts([]))).toBe("not reported (0 turns)");
   });
 });
