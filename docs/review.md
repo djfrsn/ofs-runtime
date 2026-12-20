@@ -9,6 +9,10 @@ the task's log.
 This page is for someone setting it up for the first time. The example factory is
 [`examples/review-factory`](../examples/review-factory).
 
+This is the review a factory makes of its own change, before it leaves the machine. The review
+**people** leave on the pull request afterwards, and what a task does with it, is
+[`review-loop.md`](review-loop.md).
+
 ## In one minute
 
 1. In the factory, give workers a **role** and mark a stage as a **review**:

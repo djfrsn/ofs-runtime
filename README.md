@@ -280,6 +280,15 @@ publish recorded and never failing the delivery.
 delivers, and so does [`factory/`](factory/factory.yaml), the factory this repository uses on
 itself. Details: [`docs/delivery.md`](docs/delivery.md).
 
+After the pull request is open, people review it. A factory can **wait for that review and act on
+it**: a command stage asks `gh` for the pull request's review state until a person has approved it
+or asked for changes, a read-only stage (`x-ofs.readOnly`) plans the fix and names the level each
+part of it will be validated at, a person approves that plan at a gate, and the fix is made, proven
+at exactly that level and pushed to the same pull request. Every edge of the loop is decided by an
+output or by a person's answer, and a long exchange asks a person at the loop's visit limit instead
+of failing. [`examples/review-loop-factory`](examples/review-loop-factory) is the whole loop.
+Details: [`docs/review-loop.md`](docs/review-loop.md).
+
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
 repository you configure; [`examples/extends-factory`](examples/extends-factory) shows how.
@@ -499,6 +508,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
 | [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
 | [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
+| [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |

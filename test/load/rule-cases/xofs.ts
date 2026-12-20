@@ -429,4 +429,34 @@ export const XOFS_CASES: Case[] = [
       f.set(F, [...CODE, "x-ofs", "documents"], [{ name: "design.html" }]),
     expect: [["schema/required", F]],
   },
+
+  // ----- x-ofs.readOnly ------------------------------------------------------
+  {
+    name: "readOnly: a leaf stage whose turn may not change files is valid",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "readOnly"], true),
+    expect: [],
+  },
+  {
+    name: "readOnly: on a stage that holds nested stages",
+    base: "full",
+    mutate: (f) => f.set(F, [...DELIVER, "x-ofs"], { readOnly: true }),
+    expect: [["x-ofs/read-only-on-scope-stage", F]],
+  },
+  {
+    name: "readOnly: next to a command stage",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...STAGES, "wrapup", "x-ofs"], {
+        readOnly: true,
+        run: { shell: "sh", command: "report --task" },
+      }),
+    expect: [["x-ofs/read-only-with-run", F]],
+  },
+  {
+    name: "readOnly: not a boolean",
+    base: "full",
+    mutate: (f) => f.set(F, [...CODE, "x-ofs", "readOnly"], "yes"),
+    expect: [["schema/type", F]],
+  },
 ];
