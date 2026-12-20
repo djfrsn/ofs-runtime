@@ -39,6 +39,7 @@ import {
 } from "./permissions.js";
 import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
+import { AgentProcessPool } from "./process-pool.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -108,7 +109,7 @@ export class AcpAgentDriver implements AgentDriver {
   private readonly cancelGraceMs: number | undefined;
   private readonly emit: HarnessEventListener | undefined;
   private readonly prices: PriceTable;
-  private readonly processes = new Map<string, Promise<AcpAgentProcess>>();
+  private readonly processes = new AgentProcessPool();
   private readonly live = new Map<string, LiveSession>();
   private readonly queues = new Map<string, Promise<unknown>>();
   private closed = false;
@@ -142,17 +143,14 @@ export class AcpAgentDriver implements AgentDriver {
   async close(): Promise<void> {
     this.closed = true;
     this.live.clear();
-    const processes = [...this.processes.values()];
-    this.processes.clear();
-    await Promise.all(
-      processes.map(async (p) => {
-        try {
-          await (await p).close();
-        } catch {
-          // the process never started
-        }
-      }),
-    );
+    await this.processes.close();
+  }
+
+  /** Stops the processes only this task's turns used; its sessions stay in the session table. */
+  async closeTask(taskId: string): Promise<void> {
+    await this.processes.closeTask(taskId);
+    for (const [key, session] of this.live)
+      if (session.process.exited) this.live.delete(key);
   }
 
   private adapterFor(request: TurnRequest): [string, AdapterConfig] {
@@ -169,18 +167,13 @@ export class AcpAgentDriver implements AgentDriver {
   }
 
   private async processFor(
-    name: string,
+    request: TurnRequest,
     adapter: AdapterConfig,
     cwd: string,
     modelEnv: Record<string, string>,
   ): Promise<[string, AcpAgentProcess]> {
+    const name = request.worker.harness.type;
     const key = JSON.stringify([name, cwd, modelEnv]);
-    let pending = this.processes.get(key);
-    if (pending) {
-      const existing = await pending.catch(() => undefined);
-      if (existing && !existing.exited) return [key, existing];
-      if (this.processes.get(key) === pending) this.processes.delete(key);
-    }
     const options: AcpProcessOptions = {
       name,
       command: adapter.command,
@@ -196,14 +189,8 @@ export class AcpAgentDriver implements AgentDriver {
       options.requestTimeoutMs = this.requestTimeoutMs;
     if (this.cancelGraceMs !== undefined)
       options.cancelGraceMs = this.cancelGraceMs;
-    pending = AcpAgentProcess.start(options);
-    this.processes.set(key, pending);
-    try {
-      return [key, await pending];
-    } catch (error) {
-      if (this.processes.get(key) === pending) this.processes.delete(key);
-      throw error;
-    }
+    const start = () => AcpAgentProcess.start(options);
+    return [key, await this.processes.get(key, request.taskId, start)];
   }
 
   private async openSession(
@@ -214,7 +201,7 @@ export class AcpAgentDriver implements AgentDriver {
   ): Promise<OpenedSession> {
     const modelEnv = modelEnvOf(adapter, request.worker);
     const [processKey, proc] = await this.processFor(
-      name,
+      request,
       adapter,
       cwd,
       modelEnv,

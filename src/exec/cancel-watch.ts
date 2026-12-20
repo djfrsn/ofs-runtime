@@ -1,0 +1,99 @@
+/**
+ * What a runner does about a task that is cancelled while it works on it. `ofs cancel` only
+ * writes `task.cancelled` to the state store, usually from another process, so the runner has to
+ * look: the timer that renews the task's lease also reads the task's status, and aborts the work
+ * in flight (an agent turn, a check, a command stage, a gate's `openIf`) when it says
+ * `cancelled`. The work is stopped through the abort signal the driver and the command runner
+ * honour, and the log gets one `work.stopped` event (docs/execution.md, decision 378).
+ */
+import { LeaseLostError } from "./errors.js";
+import { newEvent, type NewEvent } from "./events.js";
+import type { Store } from "./store.js";
+
+/** How often a runner looks whether its task was cancelled, when the embedder names no interval. */
+const DEFAULT_CANCEL_POLL_MS = 500;
+
+/** The reason a run's abort signal carries when the task was cancelled while the run worked on it. */
+class TaskCancelledError extends Error {
+  readonly taskId: string;
+  constructor(taskId: string) {
+    super(`task ${taskId} was cancelled`);
+    this.taskId = taskId;
+  }
+}
+
+/** The payload of `work.stopped` (docs/events.md). */
+export interface WorkStoppedPayloadMap {
+  "work.stopped": {
+    /** The phase whose work was stopped: `turn`, `checks`, `command`, `gates`, `edges`, ... */
+    during: string;
+    /** Why. `cancelled`: the task was cancelled while the work ran. */
+    reason: "cancelled";
+    /** What the stopped work ended with, when it said something (the driver's error). */
+    message?: string;
+  };
+}
+
+interface RunWatchAsk {
+  store: Store;
+  taskId: string;
+  /** The lease owner of this run. */
+  owner: string;
+  leaseTtlMs: number;
+  /** How often the task's status is read. Default 500 ms. */
+  pollMs: number | undefined;
+}
+
+export interface RunWatch {
+  /** Aborted with `LeaseLostError` or `TaskCancelledError`. */
+  readonly signal: AbortSignal;
+  stop(): void;
+}
+
+/**
+ * One timer per run: it renews the lease every third of its time to live, as before, and reads
+ * the task's status every `pollMs` (or at every renewal, when that comes sooner).
+ */
+export function watchRun(ask: RunWatchAsk): RunWatch {
+  const { store, taskId, owner, leaseTtlMs } = ask;
+  const controller = new AbortController();
+  const renewEvery = Math.max(10, Math.floor(leaseTtlMs / 3));
+  const every = Math.min(
+    renewEvery,
+    Math.max(10, ask.pollMs ?? DEFAULT_CANCEL_POLL_MS),
+  );
+  const ticksToRenew = Math.max(1, Math.floor(renewEvery / every));
+  let ticks = 0;
+  const timer = setInterval(() => {
+    ticks += 1;
+    try {
+      if (
+        ticks % ticksToRenew === 0 &&
+        !store.renewLease(taskId, owner, leaseTtlMs)
+      )
+        controller.abort(new LeaseLostError(taskId));
+      else if (store.getTask(taskId)?.status === "cancelled")
+        controller.abort(new TaskCancelledError(taskId));
+    } catch {
+      // The store may be busy or closed; the next commit checks ownership again.
+    }
+  }, every);
+  timer.unref();
+  return { signal: controller.signal, stop: () => clearInterval(timer) };
+}
+
+/** Whether the run's work was aborted because its task was cancelled. */
+export function stoppedByCancel(signal: AbortSignal): boolean {
+  return signal.aborted && signal.reason instanceof TaskCancelledError;
+}
+
+/** The event for work that was stopped because the task was cancelled; `error` is what it threw. */
+export function workStopped(during: string, error: unknown): NewEvent {
+  const payload: WorkStoppedPayloadMap["work.stopped"] = {
+    during,
+    reason: "cancelled",
+  };
+  if (!(error instanceof TaskCancelledError))
+    payload.message = error instanceof Error ? error.message : String(error);
+  return newEvent("work.stopped", payload);
+}

@@ -364,6 +364,12 @@ and tasks still running on the older build finish on it
 ([`execution.md`](execution.md#a-build-older-than-the-files)). Ctrl-C stops after the running
 steps.
 
+A task cancelled with `ofs cancel` while this process works on it has its work in flight stopped
+within about a poll interval, and its run slot goes to the next task
+([`ofs cancel`](#ofs-cancel-task---reason-)). The agent processes a task's turns started are
+stopped when the run of the task ends, also when it ends at a gate: the task's next turn loads
+its session again ([`execution.md`](execution.md#agent-processes-end-with-the-run)).
+
 A waiting command stage holds **no run slot**: `ofs start` looks at each poll for the ones whose
 time has come, runs their command then, and leaves the others alone
 ([`execution.md`](execution.md#running-a-command-again-later)).
@@ -564,6 +570,16 @@ opened again, and the task waits there until a person answers it with `ofs answe
 
 Cancels a task that has not finished, a task waiting to run a command again included: no later
 run happens. Its worktree and branch are kept until `ofs clean`. Human only.
+
+The command returns at once. When a runtime process (`ofs start`, or an `ofs run` in another
+terminal) is working on the task, that process notices the cancel at its next poll (half a
+second by default) and **stops the work in flight**: an agent in a turn is told to stop
+(`session/cancel`) and killed if it has not stopped 10 seconds later (with its process group; on
+Windows the adapter process alone); a running check, `openIf` command or command stage is killed
+at once. The task's log then says what was stopped (`work.stopped`); when the task's agent
+processes are gone and its `x-ofs.finally` steps have run, its run slot is free and `ofs start`
+starts the next queued task. The task stays `cancelled`: the stopped work is not recorded as a failure
+([`execution.md`](execution.md#a-cancel-while-a-runner-works)).
 
 When the factory declares `x-ofs.finally` steps, its files are the ones the task ran under, and
 no runtime process holds the task, **this

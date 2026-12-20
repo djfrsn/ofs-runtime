@@ -2,6 +2,7 @@ import type { Json, TurnKind } from "../model/types.js";
 import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
+import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
@@ -58,6 +59,7 @@ export type TaskStatusValue =
 
 /** Every event type and its payload; these modules carry their own (see each of them). */
 type ModulePayloads = HoldPayloadMap &
+  WorkStoppedPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &

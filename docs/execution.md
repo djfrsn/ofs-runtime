@@ -1137,8 +1137,9 @@ The result of a nested scope (and of the task) is
 
 ## Interventions
 
-- `cancelTask(store, task, { by, channel, reason })`: any unfinished task. A
-  runner working on it drops its current step at commit and stops.
+- `cancelTask(store, task, { by, channel, reason })`: any unfinished task. It
+  only writes `task.cancelled`; what a runner working on the task does about it
+  is under [A cancel while a runner works](#a-cancel-while-a-runner-works).
 - `retryTask(store, task, { by, channel, note })`: a failed task only. It
   continues from the failed step: attempts start again at 1, so a stage gets
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
@@ -1147,6 +1148,60 @@ The result of a nested scope (and of the task) is
   at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
 - `task.override` is a reserved event type; no function writes it yet.
+
+### A cancel while a runner works
+
+`ofs cancel` is usually run in another process than the one that works on the
+task, and all it does is write `task.cancelled`. So the runner looks: the timer
+of a run that renews the task's lease also reads the task's status, every
+`pollMs` of the runtime (500 ms by default; `ExecutorOptions.cancelPollMs`).
+When the status is `cancelled`, the run's abort signal fires and the work in
+flight is stopped (decision 378):
+
+| Work in flight | How it is stopped |
+| --- | --- |
+| an agent turn (a stage's, an edge's, a gate's) | as a cut turn is: `session/cancel`, then `cancelGraceMs` (10 s) for the agent to stop, then the agent process is killed, with its process group where there is one: on Windows the adapter process alone ([harness.md](harness.md#errors)) |
+| a check, a gate's `openIf` command, a command stage's command | as at its timeout: the command's process group is killed (on Windows `taskkill /t /f`, as described for a command stage above) |
+
+So a cancel stops the work within about one poll interval when the agent or the
+command obeys, and within the poll interval plus the grace time and the few
+seconds a process is given to exit when the agent ignores `session/cancel`.
+
+The task stays `cancelled`. The stopped work writes no failure, no rejected
+output, no `check.ran`, no `command.ended` and no retry: the log gets one
+`work.stopped` event that names the phase (`during`) and the reason
+(`cancelled`), then the task's `x-ofs.finally` steps and `runner.stopped`.
+`ofs verify` finds nothing to report on such a log. A stopped turn leaves its
+`turn.started` without a `turn.completed`, and a stopped command stage its
+`command.started` without a `command.ended`, as a crash does.
+
+The run slot is free when the run returns, and `ofs start` then starts the
+next queued task or answered gate at once. The run returns once the work has
+stopped, the task's agent processes are stopped (below; stdin is closed, and a
+process that does not exit is given a few seconds before each signal) and the
+`x-ofs.finally` steps of the cancelled task have run.
+
+A lost lease aborts the same signal, so a check, an `openIf` command or a
+command stage of a runner that lost its task to another one is now killed too,
+where it used to run to its end before the commit refused it.
+
+Not stopped this way, because they take no abort signal: preparing the
+workspace, the runtime's own git commands (the commit after a stage, the guard
+of a turn that may not change files), collecting proof, a delivery and posting
+a review. A cancel during one of them takes effect when it returns: the step is
+dropped at its commit, as before, and no `work.stopped` is written.
+
+### Agent processes end with the run
+
+When a run of a task ends — the task completed, failed, was cancelled, stopped
+with an error, waits at a gate or waits for the next run of a command stage —
+the executor has the driver stop the agent processes that only this task's
+turns used (`AgentDriver.closeTask`, decision 379). The task's sessions
+stay in the session table: its next turn, after a gate is answered for
+example, starts a new process and loads the session by its id (`session/load`)
+when the adapter can, and otherwise opens a new session with the replay of the
+earlier turns ([harness.md](harness.md#sessions)). No process is kept alive
+for a task that waits: a gate can stay open for days.
 
 ## Workspaces
 

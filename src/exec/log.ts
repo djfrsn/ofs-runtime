@@ -41,6 +41,7 @@ const RUNTIME_ONLY = new Set([
   "runner.started",
   "runner.stopped",
   "error",
+  "work.stopped",
   "step.committed",
   "visit.counted",
   "turn.started",
@@ -137,6 +138,8 @@ function describeTaskEvent(
       return `runner stopped (${e.payload.status})`;
     case "error":
       return `error during ${e.payload.during}: ${e.payload.message}`;
+    case "work.stopped":
+      return `${e.payload.during} stopped: the task was ${e.payload.reason}`;
     default:
       return undefined;
   }

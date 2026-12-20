@@ -442,6 +442,11 @@ export interface TurnResult {
  */
 export interface AgentDriver {
   runTurn(request: TurnRequest): Promise<TurnResult>;
+  /**
+   * Stop the child processes started for this task's turns; its sessions stay recorded, so a
+   * later turn of the task loads or replays them. Called when a run of the task ends.
+   */
+  closeTask?(taskId: string): Promise<void>;
   /** Release every session and child process. */
   close(): Promise<void>;
 }
