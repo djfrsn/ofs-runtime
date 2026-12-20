@@ -91,6 +91,21 @@ test("a turn with no reported cost says so, never $0.00", () => {
   expect(text).toContain("stage plan");
 });
 
+test("a turn names the reasoning effort it ran at, and says so when none was reported", () => {
+  const at = shown(
+    ev(
+      "turn.completed",
+      { kind: "stage", attempt: 1 },
+      { reasoning: { level: "medium", source: "default" } },
+    ),
+  );
+  expect(at).toContain("claude-code / fixture-model · effort medium (default)");
+  // A turn whose agent reported none, and a log written before the runtime recorded it.
+  expect(shown(ev("turn.completed", { kind: "stage", attempt: 1 }))).toContain(
+    "effort not reported",
+  );
+});
+
 test("a reply's preview the server cut is marked as cut, with the way to read the rest", () => {
   const text = shown(
     ev("turn.completed", { kind: "judge", attempt: 1, reply: REPLY_REF }),

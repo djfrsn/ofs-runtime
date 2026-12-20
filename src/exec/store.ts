@@ -557,6 +557,8 @@ export class Store {
         for (const key of ["stage", "worker", "adapter", "model"] as const) {
           if (context[key] !== undefined) about[key] = context[key];
         }
+        if (context.reasoning !== undefined)
+          about.reasoning = context.reasoning;
         // SAFETY: `e` is a NewEvent, so its type and payload belong together; the envelope
         // around them is the one every OfsEvent has.
         const event = {

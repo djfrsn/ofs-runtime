@@ -374,6 +374,17 @@ export interface ToolCallRecord {
   status?: string;
 }
 
+/**
+ * The reasoning level a turn ran at, as the agent reported it for its session, and who
+ * decided it: `selected` when the runtime set `harness.reasoningLevel`, `default` when the
+ * agent's own level stands. An agent that offers no such option, or reports no value for it,
+ * has none: nothing is guessed (docs/harness.md).
+ */
+export interface TurnReasoning {
+  level: string;
+  source: "selected" | "default";
+}
+
 export interface TurnResult {
   /** The agent's final message text for the turn. */
   text: string;
@@ -386,6 +397,8 @@ export interface TurnResult {
   sessionId?: string;
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
+  /** The reasoning level of the session the turn ran in, when the agent reports one. */
+  reasoning?: TurnReasoning;
 }
 
 /**

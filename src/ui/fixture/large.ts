@@ -5,7 +5,7 @@ import { rootRunId } from "../../exec/ids.js";
 import { registerFactory } from "../../registry/registry.js";
 import { openRuntime } from "../../runtime/runtime.js";
 import { bulkFactory } from "./files.js";
-import type { FixtureManifest } from "./manifest.js";
+import { DAY, type FixtureManifest } from "./manifest.js";
 import type { Clock, Script } from "./script.js";
 
 /** 500 tasks in a third factory, and one task with 5,000 events (agent turns and permission decisions). */
@@ -23,6 +23,9 @@ export async function makeLarge(
     env,
     driverFactory: script.driver,
     now: clock.now,
+    // A lease that outlives the build: its heartbeat would otherwise read the fixture clock on a
+    // wall-clock timer, and the times of the fixture would depend on how loaded the machine is.
+    leaseTtlMs: DAY,
   });
   try {
     clock.at(-2, 6);

@@ -44,6 +44,18 @@ function artifactLines(artifacts: TaskDetail["artifacts"]): string {
 }
 
 /**
+ * The reasoning levels the task's agent turns ran at, with the turns at each: one line that
+ * answers whether the agents of this task ran at the level the factory asks for.
+ */
+function effortLine(effort: TaskDetail["effort"]): string {
+  if (effort.length === 0) return "";
+  const parts = effort.map(
+    (e) => `${e.effort} on ${e.turns} turn${e.turns === 1 ? "" : "s"}`,
+  );
+  return `  reasoning effort: ${parts.join(", ")}\n`;
+}
+
+/**
  * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
  * none. The task a task is on top of is its own line, whether it has delivered yet or not
  * (docs/delivery.md).
@@ -109,6 +121,7 @@ export const showCommand: CliCommand = {
             );
           if (t.costUsd !== undefined)
             io.stdout(`  reported cost: ${t.costUsd} USD\n`);
+          io.stdout(effortLine(t.effort));
           io.stdout(documentLines(t.documents));
           for (const gate of t.openGates)
             io.stdout(formatGate(gate).replace(/^/gm, "  "));

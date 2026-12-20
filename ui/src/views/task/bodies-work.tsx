@@ -162,6 +162,15 @@ function turnWho(event: EventView): string {
     .join(" · ");
 }
 
+/**
+ * The reasoning level the agent reported for the turn and who decided it; a turn whose agent
+ * reported none, or a log written before the runtime recorded it, reads "not reported".
+ */
+function turnEffort(event: EventView): string {
+  const r = event.reasoning;
+  return `effort ${r === undefined ? "not reported" : `${r.level} (${r.source})`}`;
+}
+
 function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   const u = props.usage;
   const counted =
@@ -212,8 +221,8 @@ function TurnCompleted(props: BodyProps) {
         )}
       </Title>
       <p className="m-0 mt-3xs text-sm text-muted">
-        {turnWho(event)} · {plural(p.toolCalls, "tool call")} ·{" "}
-        <Usage usage={p.usage} />
+        {turnWho(event)} · {turnEffort(event)} ·{" "}
+        {plural(p.toolCalls, "tool call")} · <Usage usage={p.usage} />
       </p>
       {p.reply === undefined ? null : <Preview textRef={p.reply} />}
       <div className="mt-3xs flex flex-wrap items-center gap-x-sm">

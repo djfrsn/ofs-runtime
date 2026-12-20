@@ -429,8 +429,17 @@ published on that pull request, one per line with the name, the kind, the type, 
 whether GitHub created or replaced it, and every document it did not publish with its cause and
 reason (field `artifacts`, see [`delivery.md`](delivery.md#pull-request-artifacts)); then open
 gates, the **documents**
-attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
-and the cost the agents reported.
+attached to the task (name, kind, size, version, who attached it and its title), accepted outputs,
+the cost the agents reported and the **reasoning effort** its turns ran at.
+
+The effort line rolls the task's completed turns up, most turns first
+(`reasoning effort: medium (default) on 12 turns, not reported on 2 turns`; field `effort` with
+`--json`, a list of `{ effort, turns }`). Each entry is the level the agent reported for the
+turn's session and who decided it — `selected` when the runtime set the worker's
+`reasoningLevel`, `default` when the agent's own level stands — or `not reported` for an agent
+that offers no such level and for a turn logged before the runtime recorded it
+([`harness.md`](harness.md), [`events.md`](events.md)). `ofs log` names it per turn
+(decision D-effort-3).
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
@@ -468,6 +477,16 @@ died in) and where its output is, so a failed cleanup is not silent
 
 The task's event log: one line per event with time and sequence number, or with `--json` one
 JSON event per line as stored. See [`events.md`](events.md).
+
+The line of a turn that returned names the adapter, the model and the **reasoning effort** the
+agent ran it at, and who decided that level (`ofs show` rolls the same up over the task; with
+`--json` it is `reasoning` on the turn's envelope, and the MCP log and the control room's API
+for a turn carry it too):
+
+```console
+    turn stage implement by implementer, attempt 1 (claude-code/opus, effort medium (default)): "…"
+    turn stage review by critic, attempt 1 (claude-code/sonnet, effort not reported): "…"
+```
 
 An edge line says who decided it. `by code` is the only edge; `by <worker>: 2 of 3` is a choice
 the scope worker made; and an edge the runtime followed itself names the condition that held

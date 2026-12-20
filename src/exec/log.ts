@@ -7,6 +7,7 @@ import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
+import { turnRanOn } from "./turn-effort.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -226,7 +227,7 @@ function describeTurnEvent(
       const after = e.payload.afterGate
         ? ` after gate ${e.payload.afterGate}`
         : "";
-      return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
+      return `turn ${e.payload.kind}${about} by ${worker}, attempt ${e.payload.attempt}${after}${turnRanOn(e)}: ${quote(lastLine(textOf(e.payload.reply)), 120)}`;
     }
     case "permission.decided":
       return `permission ${e.payload.decision}: ${e.payload.toolKind} ${e.payload.command ?? e.payload.tool}`;

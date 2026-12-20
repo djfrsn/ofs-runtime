@@ -8,6 +8,7 @@ import type {
   SessionTable,
   ToolCallRecord,
   TurnKind,
+  TurnReasoning,
   TurnRequest,
   TurnResult,
 } from "../model/types.js";
@@ -44,6 +45,11 @@ export interface FakeReply {
    */
   asks?: FakeAsk[];
   usage?: TurnResult["usage"];
+  /**
+   * The reasoning level the agent reports for its session on this turn, as a real adapter
+   * reports it from its `reasoningVia` option. Absent: an agent that reports none.
+   */
+  reasoning?: TurnReasoning;
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
@@ -112,6 +118,7 @@ export class FakeAgent implements AgentDriver {
       stopReason: reply.stopReason ?? "end_turn",
     };
     if (reply.usage) result.usage = reply.usage;
+    if (reply.reasoning) result.reasoning = reply.reasoning;
     return result;
   }
 

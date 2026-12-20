@@ -425,6 +425,11 @@ export interface EventView {
   worker?: string;
   adapter?: string;
   model?: string;
+  /**
+   * The reasoning level the agent reported for the turn's session and who decided it
+   * (`turn.completed`); absent means not reported (docs/events.md).
+   */
+  reasoning?: { level: string; source: string };
   type: string;
   payload?: unknown;
 }

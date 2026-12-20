@@ -2555,10 +2555,11 @@ export class Executor {
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
     }
-    const ctx: EventContext =
-      result.model !== undefined
-        ? { ...context, model: result.model }
-        : context;
+    // What the agent reported for the turn, over what the factory asked for: its model, and
+    // the reasoning level it ran at (absent when the agent reports none).
+    const ctx: EventContext = { ...context };
+    if (result.model !== undefined) ctx.model = result.model;
+    if (result.reasoning !== undefined) ctx.reasoning = result.reasoning;
     const undone = trees
       ? await guardAfter(guard, guarded, trees, ctx)
       : undefined;

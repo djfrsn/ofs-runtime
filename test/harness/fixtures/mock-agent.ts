@@ -8,6 +8,7 @@
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
  *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_EFFORT     `0` to report no reasoning level option at all (an agent without one)
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -120,7 +121,9 @@ function configOptions(session: MockSession): SessionConfigOption[] {
   return [
     select("mode", "mode", ["auto", "ask"]),
     ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
-    select("effort", "thought_level", ["low", "high"]),
+    ...(process.env["MOCK_EFFORT"] === "0"
+      ? []
+      : [select("effort", "thought_level", ["low", "high"])]),
   ];
 }
 

@@ -1,4 +1,4 @@
-import type { Json, TurnKind } from "../model/types.js";
+import type { Json, TurnKind, TurnReasoning } from "../model/types.js";
 import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
@@ -458,6 +458,8 @@ export interface EventContext {
   /** `worker.harness.type` */
   adapter?: string;
   model?: string;
+  /** The reasoning level the agent reported for the turn's session; absent: not reported. */
+  reasoning?: TurnReasoning;
 }
 
 interface Envelope<T extends EventType> extends EventContext {

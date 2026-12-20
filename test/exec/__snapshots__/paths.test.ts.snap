@@ -69,13 +69,13 @@ exports[`every path through the sample blueprint > attempts exhausted: checks ke
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -83,15 +83,15 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
     check artifact: passed
     check content: failed (exit 1)
     output rejected (attempt 1): check content failed: \`grep -q ready change.txt\` exited with code 1
-    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    turn stage implement by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
     check artifact: passed
     check content: failed (exit 1)
     output rejected (attempt 2): check content failed: \`grep -q ready change.txt\` exited with code 1
-    turn stage implement by builder, attempt 3: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    turn stage implement by builder, attempt 3 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
     check artifact: passed
     check content: failed (exit 1)
     output rejected (attempt 3): check content failed: \`grep -q ready change.txt\` exited with code 1
@@ -207,13 +207,13 @@ exports[`every path through the sample blueprint > check fails, then passes > tr
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -221,30 +221,30 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Draft.\\"}}"
     check artifact: passed
     check content: failed (exit 1)
     output rejected (attempt 1): check content failed: \`grep -q ready change.txt\` exited with code 1
-    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 2): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -252,7 +252,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -365,13 +365,13 @@ exports[`every path through the sample blueprint > conditional gate opens on a r
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Replace the loader.\\",\\"risk\\":\\"high\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Replace the loader.\\",\\"risk\\":\\"high\\"}}"
   outputs accepted (attempt 1): {"plan":"Replace the loader.","risk":"high"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":true,\\"reason\\":\\"risk is high\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":true,\\"reason\\":\\"risk is high\\"}"
   gate risky opens (decided by foreman)
   gate risky opened (completion)
   gate risky answered by reviewer via cli: text "Go ahead, but keep the old loader behind a flag."
@@ -382,26 +382,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -409,7 +409,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -501,13 +501,13 @@ exports[`every path through the sample blueprint > edge answer outside the list 
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -515,26 +515,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
     edge answer rejected (attempt 1): "edge" must be a whole number from 1 to 2, got 7
-    turn edge by builder, attempt 2: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
     edge answer rejected (attempt 2): "edge" must be a whole number from 1 to 2, got 7
-    turn edge by builder, attempt 3: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 3 (fake/fake-model-1, effort not reported): "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
     edge answer rejected (attempt 3): "edge" must be a whole number from 1 to 2, got 7
-    turn edge by builder, attempt 4: "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 4 (fake/fake-model-1, effort not reported): "{\\"edge\\":7,\\"reason\\":\\"scripted\\"}"
     edge answer rejected (attempt 4): "edge" must be a whole number from 1 to 2, got 7
     task failed: no valid transition chosen after review in scope build (asked 4 times): "edge" must be a whole number from 1 to 2, got 7
 "
@@ -644,13 +644,13 @@ exports[`every path through the sample blueprint > edge answer outside the list:
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -658,28 +658,28 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":3,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":3,\\"reason\\":\\"scripted\\"}"
     edge answer rejected (attempt 1): "edge" must be a whole number from 1 to 2, got 3
-    turn edge by builder, attempt 2: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -687,7 +687,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -759,18 +759,18 @@ scope root entered (worker foreman)
   scope build entered (worker builder)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
     session builder started
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
   session foreman started
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -778,7 +778,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -889,15 +889,15 @@ exports[`every path through the sample blueprint > gate decision answered badly,
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "I think it is fine."
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "I think it is fine."
   gate decision rejected (attempt 1): no ofs-result block found at the end of the reply
-  turn gate risky by foreman, attempt 2: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 2 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -905,26 +905,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -932,7 +932,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1039,13 +1039,13 @@ exports[`every path through the sample blueprint > happy path: change, review ap
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -1053,26 +1053,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -1080,7 +1080,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1191,15 +1191,15 @@ exports[`every path through the sample blueprint > invalid output, then valid > 
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add it.\\",\\"risk\\":\\"medium\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add it.\\",\\"risk\\":\\"medium\\"}}"
   output rejected (attempt 1): outputs do not match the output schema: outputs/risk must be equal to one of the allowed values
-  turn stage assess by foreman, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 2): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -1207,26 +1207,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -1234,7 +1234,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1418,13 +1418,13 @@ exports[`every path through the sample blueprint > kickback: go_live answered re
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -1432,26 +1432,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -1459,39 +1459,39 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "rework", text "Also cover the config file option."
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
   edge ship -> assess (by foreman: 2 of 2) [kickback]
   stage assess started (visit 2, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 2)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 2, child run, worker builder)
   scope build entered (worker builder)
     edge start -> implement (by code)
     stage implement started (visit 2, inline, worker builder)
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 2)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 2, child run, worker critic, fresh session)
     session critic:review@2 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 2)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 2)
   edge build -> ship (by code)
   stage ship started (visit 2, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 2)
   gate hold stays closed (openIf exit 1)
@@ -1499,7 +1499,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1610,15 +1610,15 @@ exports[`every path through the sample blueprint > missing result block, then va
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "The plan is done and the tests pass."
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "The plan is done and the tests pass."
   output rejected (attempt 1): no ofs-result block found at the end of the reply
-  turn stage assess by foreman, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 2): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -1626,26 +1626,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -1653,7 +1653,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1766,13 +1766,13 @@ exports[`every path through the sample blueprint > openIf gate opens when the ho
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -1780,26 +1780,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added, but hold it.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added, but hold it.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added, but hold it."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold opens (openIf exit 0)
@@ -1810,7 +1810,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -1849,10 +1849,10 @@ exports[`every path through the sample blueprint > question: conditional start p
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
   edge start -> answer (by foreman: 2 of 2)
   stage answer started (visit 1, inline, worker foreman)
-  turn stage answer by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"answer\\":\\"Yes.\\"}}"
+  turn stage answer by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"answer\\":\\"Yes.\\"}}"
   outputs accepted (attempt 1): {"answer":"Yes."}
   stage answer ended (visit 1)
   edge answer -> end (by code)
@@ -1992,13 +1992,13 @@ exports[`every path through the sample blueprint > review loop: changes requeste
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2006,42 +2006,42 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
     outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
     edge review -> implement (by builder: 1 of 2)
     stage implement started (visit 2, inline, worker builder)
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 2)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 2, child run, worker critic, fresh session)
     session critic:review@2 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 2)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -2049,7 +2049,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -2160,13 +2160,13 @@ exports[`every path through the sample blueprint > schema checked before checks:
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2174,28 +2174,28 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"\\"}}"
     output rejected (attempt 1): outputs do not match the output schema: outputs/summary must NOT have fewer than 1 characters
-    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 2): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -2203,7 +2203,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -2315,13 +2315,13 @@ exports[`every path through the sample blueprint > stage asks for a gate mid-wor
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2329,11 +2329,11 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"clarify\\",\\"question\\":\\"Should the flag be --quiet or --silent?\\"}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"clarify\\",\\"question\\":\\"Should the flag be --quiet or --silent?\\"}"
     gate clarify opened (requested): "Should the flag be --quiet or --silent?"
     gate clarify answered by reviewer via cli: text "Use --silent, keep -q as a short alias."
     gate clarify resumed
-    turn stage implement by builder, attempt 1 after gate clarify: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added --silent.\\"}}"
+    turn stage implement by builder, attempt 1 after gate clarify (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added --silent.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added --silent."}
@@ -2341,16 +2341,16 @@ scope root entered (worker foreman)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -2358,7 +2358,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -2469,13 +2469,13 @@ exports[`every path through the sample blueprint > stage asks for an undeclared 
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2483,28 +2483,28 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"budget\\",\\"question\\":\\"May I spend more?\\"}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"needs_gate\\",\\"gate\\":\\"budget\\",\\"question\\":\\"May I spend more?\\"}"
     output rejected (attempt 1): gate budget is not declared on stage implement (declared: clarify)
-    turn stage implement by builder, attempt 2: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 2 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 2): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -2512,7 +2512,7 @@ scope root entered (worker foreman)
   gate go_live opened (completion) [answers: ship, rework]
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed
@@ -2674,13 +2674,13 @@ exports[`every path through the sample blueprint > visit limit: review never app
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2688,60 +2688,60 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
     outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
     edge review -> implement (by builder: 1 of 2)
     stage implement started (visit 2, inline, worker builder)
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 2)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 2, child run, worker critic, fresh session)
     session critic:review@2 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
     outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
     stage review ended (visit 2)
-    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
     edge review -> implement (by builder: 1 of 2)
     stage implement started (visit 3, inline, worker builder)
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 3)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 3, child run, worker critic, fresh session)
     session critic:review@3 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"changes requested: name the flag --silent\\"}}"
     outputs accepted (attempt 1): {"verdict":"changes requested: name the flag --silent"}
     stage review ended (visit 3)
-    turn edge by builder, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
     edge review -> implement (by builder: 1 of 2)
     stage implement started (visit 4, inline, worker builder)
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 4)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     visit limit: review would be visit 4 of 3
@@ -2754,13 +2754,13 @@ exports[`human answers > rejects a gate answer outside x-ofs.answers, then accep
 scope root entered (worker foreman)
   workspace prepared: a plain folder
   session foreman started
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge start -> assess (by foreman: 1 of 2)
   stage assess started (visit 1, inline, worker foreman)
-  turn stage assess by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
+  turn stage assess by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"plan\\":\\"Add the --quiet flag.\\",\\"risk\\":\\"low\\"}}"
   outputs accepted (attempt 1): {"plan":"Add the --quiet flag.","risk":"low"}
   stage assess ended (visit 1)
-  turn gate risky by foreman, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+  turn gate risky by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
   gate risky stays closed (decided by foreman)
   edge assess -> build (by code)
   stage build started (visit 1, child run, worker builder)
@@ -2768,26 +2768,26 @@ scope root entered (worker foreman)
     edge start -> implement (by code)
     stage implement started (visit 1, inline, worker builder)
     session builder started
-    turn stage implement by builder, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
+    turn stage implement by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"summary\\":\\"Added the flag.\\"}}"
     check artifact: passed
     check content: passed
     outputs accepted (attempt 1): {"summary":"Added the flag."}
     stage implement ended (visit 1)
-    turn gate clarify by builder, attempt 1: "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
+    turn gate clarify by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"open\\":false,\\"reason\\":\\"scripted\\"}"
     gate clarify stays closed (decided by builder)
     edge implement -> review (by code)
     stage review started (visit 1, child run, worker critic, fresh session)
     session critic:review@1 started
-    turn stage review by critic, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
+    turn stage review by critic, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"verdict\\":\\"approved\\"}}"
     outputs accepted (attempt 1): {"verdict":"approved"}
     stage review ended (visit 1)
-    turn edge by builder, attempt 1: "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
+    turn edge by builder, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":2,\\"reason\\":\\"scripted\\"}"
     edge review -> end (by builder: 2 of 2)
   scope build left at review
   stage build ended (visit 1)
   edge build -> ship (by code)
   stage ship started (visit 1, inline, worker foreman)
-  turn stage ship by foreman, attempt 1: "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
+  turn stage ship by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"status\\":\\"done\\",\\"outputs\\":{\\"notes\\":\\"Adds --quiet.\\"}}"
   outputs accepted (attempt 1): {"notes":"Adds --quiet."}
   stage ship ended (visit 1)
   gate hold stays closed (openIf exit 1)
@@ -2797,7 +2797,7 @@ scope root entered (worker foreman)
   gate go_live answer refused (text "looks fine") from reviewer via api: invalid-choice
   gate go_live answered by reviewer via cli: choice "ship"
   gate go_live resumed
-  turn edge by foreman, attempt 1: "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
+  turn edge by foreman, attempt 1 (fake/fake-model-1, effort not reported): "{\\"edge\\":1,\\"reason\\":\\"scripted\\"}"
   edge ship -> end (by foreman: 1 of 2)
 scope root left at ship
 task completed

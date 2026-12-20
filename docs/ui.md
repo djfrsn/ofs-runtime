@@ -477,10 +477,13 @@ turns: an edge choice, a gate decision and a judge are counted on the task, not 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
 
-- Agent turns: worker, adapter, model, tokens and cost, and the first line of the reply. The full
-  prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
-  turn that was asked but has not answered yet shows as *Agent turn asked*, from its
-  `turn.started`.
+- Agent turns: worker, adapter, model, the reasoning **effort** the turn ran at and who decided
+  it (*effort medium (default)*, or *effort not reported* for an agent that reports none and for
+  a turn logged before the runtime recorded it — [`events.md`](events.md)), tokens and cost, and
+  the first line of the reply. The full prompt and reply unfold in place, loaded only when you
+  open them, in pages for large ones. A turn that was asked but has not answered yet shows as
+  *Agent turn asked*, from its `turn.started`, which runs before the agent can report a level
+  and so names none.
 - Checks: the command, exit code and duration; the output on demand, or **no output** when the
   command printed nothing (never a button offering 0 B).
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with
@@ -701,6 +704,11 @@ person's at a terminal, so a reader can tell the two apart. `fixture.json` maps 
 role to its task and gate ids. Counts, costs and texts are the same on every run; ids and commit
 SHAs differ. The fixture's clock ends on 2026-03-08; ages on the page are measured against the real
 clock unless a test passes the fixture's.
+
+That clock moves one second per reading, so **times** are the same on every run only while
+nothing reads it on a wall-clock timer: the build gives its runtimes a lease of a day, because
+the executor's lease heartbeat renews every third of the lease and would otherwise add a second
+to a task on a machine slow enough for one more beat.
 
 ## Browser tests
 

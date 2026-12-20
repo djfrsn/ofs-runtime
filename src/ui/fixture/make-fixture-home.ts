@@ -59,6 +59,7 @@ import { docsFactory, makeRepo, storefrontFactory } from "./files.js";
 import { makeImprove } from "./improve.js";
 import { makeLarge } from "./large.js";
 import {
+  DAY,
   FIXTURE_NOW,
   type FixtureManifest,
   type FixtureOptions,
@@ -213,6 +214,10 @@ export async function makeFixtureHome(
     driverFactory: script.driver,
     now: clock.now,
     pollMs: 20,
+    // The clock ticks one second per reading, so a reading on a wall-clock timer would make the
+    // times of the fixture depend on how loaded the machine is: the lease heartbeat renews every
+    // third of this, and a lease this long outlives any build.
+    leaseTtlMs: DAY,
   };
   const { shop, docs, release } = await setUpHome(root, home, env);
 

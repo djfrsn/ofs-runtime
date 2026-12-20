@@ -38,6 +38,7 @@ import {
   type PermissionQuery,
 } from "./permissions.js";
 import { decideTurnPermission } from "./permissions-turn.js";
+import type { LiveSession, OpenedSession } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -69,26 +70,6 @@ export interface AcpAgentDriverOptions {
   cancelGraceMs?: number;
   /** Transcript events: text chunks, tool calls, permission decisions, session and config changes. */
   onEvent?: HarnessEventListener;
-}
-
-interface LiveSession {
-  processKey: string;
-  process: AcpAgentProcess;
-  sessionId: string;
-  adapter: string;
-  cwd: string;
-  turns: number;
-  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
-  lastReportedCost?: number;
-  /** The model selected when the session was opened or loaded, when known. */
-  model?: string;
-}
-
-interface OpenedSession {
-  live: LiveSession;
-  resumed: boolean;
-  /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
-  fresh: boolean;
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -272,12 +253,15 @@ export class AcpAgentDriver implements AgentDriver {
           mcpServers,
           ...(meta ? { _meta: meta } : {}),
         });
-        const { model } = await configure(
+        const settings = await configure(
           record.sessionId,
           loaded.configOptions,
           loaded.modes,
         );
+        // A loaded session reports its model and reasoning level again: a level that changed
+        // since the last turn is recorded as it is now (docs/harness.md).
         const session: LiveSession = {
+          ...settings,
           processKey,
           process: proc,
           sessionId: record.sessionId,
@@ -285,7 +269,6 @@ export class AcpAgentDriver implements AgentDriver {
           cwd,
           turns: record.turns,
         };
-        if (model !== undefined) session.model = model;
         this.live.set(request.sessionKey, session);
         this.emit?.({
           type: "session",
@@ -314,12 +297,13 @@ export class AcpAgentDriver implements AgentDriver {
       mcpServers,
       ...(meta ? { _meta: meta } : {}),
     });
-    const { model } = await configure(
+    const settings = await configure(
       created.sessionId,
       created.configOptions,
       created.modes,
     );
     const session: LiveSession = {
+      ...settings,
       processKey,
       process: proc,
       sessionId: created.sessionId,
@@ -327,7 +311,6 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       turns: 0,
     };
-    if (model !== undefined) session.model = model;
     this.live.set(request.sessionKey, session);
     this.emit?.({
       type: "session",
@@ -465,6 +448,8 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: live.sessionId,
     };
     if (live.model !== undefined) result.model = live.model;
+    // Reported again on every turn of the session, reused or loaded, never carried over blindly.
+    if (live.reasoning !== undefined) result.reasoning = live.reasoning;
     const usage: NonNullable<TurnResult["usage"]> = {};
     if (response.usage) {
       usage.inputTokens =

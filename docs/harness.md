@@ -208,6 +208,14 @@ offers. When the agent resolves a model name itself (Claude turns `claude-haiku-
 `haiku` through the config option) the event reports what it chose. For Claude the model is
 also passed as `ANTHROPIC_MODEL`, which selects the exact id.
 
+It then **reads the reasoning level back** from the same option the selection uses
+(`reasoningVia`, for every adapter that has one) and reports it on every turn of the session:
+the level the agent now holds, and whether the runtime `selected` it or the agent's own
+`default` stands. An agent that offers no such option, or reports no value for it, has none:
+nothing is guessed, and every reader says "not reported" ([`events.md`](events.md), decision
+D-effort-2). A session that is loaded again reads it again, so a level that changed between two
+turns of one session is visible as a change.
+
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
 starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMeta`; the
@@ -225,6 +233,8 @@ group (the adapter is started in its own group so its children go too).
 
 `TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
 the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
+`TurnResult.reasoning` is `{ level, source }` for the session's reasoning level, when the agent
+reports one, with `source` `selected` or `default` as above; it is absent otherwise.
 
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.

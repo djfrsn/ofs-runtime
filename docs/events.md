@@ -57,6 +57,7 @@ Every event has these fields:
 | `worker` | The worker acting (the stage's worker, or the scope worker for edges and gate decisions) |
 | `adapter` | `worker.harness.type`, when a worker applies |
 | `model` | The model the adapter reported, else `worker.harness.model` |
+| `reasoning` | `{ level, source }` of the turn's session, as the agent reported it for the adapter's `reasoningVia` option: `source` is `selected` (the runtime set `harness.reasoningLevel`) or `default` (the agent's own level). On the events a turn writes when it returns (`turn.completed` and its session event), never on `turn.started`, which runs before the session answers. Absent for an agent that reports none and in every log written before the runtime recorded it: both read "not reported", and nothing is guessed (decisions D-effort-1 and D-effort-2) |
 | `type` | One of the types below |
 | `payload` | The type's payload |
 
@@ -224,7 +225,9 @@ invisible: nothing in the log, the timeline or the live stream would say whether
 the task is working or stuck, or on which worker, adapter and model. Its
 envelope carries the `worker`, `adapter` and `model` the turn runs on as far as
 the runtime knows them before the turn (`turn.completed` may carry a model the
-adapter reported instead), and it uses no name `turn.completed` does not.
+adapter reported instead, and the `reasoning` the agent reported, which is known
+only once the session has answered), and it uses no name `turn.completed` does
+not.
 
 It is **information only**. Replay, resume after a crash, the visit and attempt
 counters, the cost totals and every reader of `turn.completed` behave exactly

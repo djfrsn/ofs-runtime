@@ -23,6 +23,7 @@ import { taskWorkspacePath } from "../exec/home.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import type { GateMode } from "../exec/events.js";
+import { turnEfforts, type EffortCount } from "../exec/turn-effort.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -170,6 +171,11 @@ export interface TaskDetail extends TaskSummary {
   finallyProblems: FinallyStepSummary[];
   /** Sum of the cost the agents reported, in USD, when any did. */
   costUsd?: number;
+  /**
+   * The reasoning levels the task's completed turns ran at, with the number of turns at each
+   * (`turnEfforts`); empty when the task has completed no turn yet.
+   */
+  effort: EffortCount[];
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -338,6 +344,7 @@ export function taskDetail(
     repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
     documents: storedDocuments(store, task.id),
     finallyProblems: finallyProblems(store, task.id),
+    effort: turnEfforts(store.eventsOf(task.id, ["turn.completed"])),
   };
   if (task.result !== undefined) detail.result = task.result;
   if (options.transcriptCost === false) return detail;

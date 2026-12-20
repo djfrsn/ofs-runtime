@@ -13,6 +13,8 @@ import type { AdapterConfig, SettingRoute } from "./adapters.js";
 import { mcpTransport } from "./capabilities.js";
 import { HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
+import { reportedReasoning } from "./reasoning.js";
+import type { SessionSettings } from "./session-live.js";
 
 function isObject(value: Json | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -358,20 +360,27 @@ async function selectReasoning(
 
 /**
  * Selects the adapter's permission mode, then the worker's model, then its reasoning level (which can depend on the model).
- * Returns the model in use: the requested id when it went through the environment, else the value the agent
- * reports for its model option (its own name, e.g. `haiku`), when it reports one.
+ * Returns what the agent then reports for the session: the model in use, and the reasoning level
+ * it runs at, whether the runtime selected that level or the agent's own default stands.
  */
 export async function configureSession(
   ctx: ConfigureContext,
-): Promise<{ model?: string }> {
+): Promise<SessionSettings> {
   let options = ctx.configOptions;
   options = await selectMode(ctx, options);
   options = await selectModel(ctx, options);
-  await selectReasoning(ctx, options);
+  options = await selectReasoning(ctx, options);
   // A model passed in the environment selects the exact id; a config option may hold an alias.
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model
       : currentValue(findOption(options, ctx.adapter.modelVia));
-  return model !== undefined ? { model } : {};
+  const settings: SessionSettings = {};
+  if (model !== undefined) settings.model = model;
+  const reasoning = reportedReasoning(
+    findOption(options, ctx.adapter.reasoningVia),
+    ctx.worker.harness.reasoningLevel,
+  );
+  if (reasoning !== undefined) settings.reasoning = reasoning;
+  return settings;
 }
