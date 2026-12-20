@@ -647,12 +647,20 @@ merged before the child is delivered, the fix of decision 320, the extension mis
 
 #### 0.2.5: the review loop and the validation level
 
-**Being built**, as separate tasks on this repository's own factory. Nothing of it waits for a
-decision. On `main`, untagged: named identities (decisions 324 to 330; deterministic tests only,
-no run against GitHub). To come, in this order: this repository's factory delivers a pull
-request, and its `ship` gate decides against the base from the log (the open half of E6);
-posting the factory's own review under the App identity; the review loop from people; pull
-request artifacts last.
+**Built, on `main`, untagged.** Every part has deterministic tests only; none has run against
+GitHub, and the tag waits for those runs.
+
+1. Named identities (decisions 324 to 330).
+2. This repository's factory delivers a pull request, and its `ship` gate decides against the
+   base from the task's log, which closes the open half of E6 (decisions 351 to 353).
+3. A factory's review posted on the pull request, under its own identity when one is named
+   (`x-ofs.postReview`, decisions 354 to 358).
+4. The review loop from people, as `examples/review-loop-factory`, with a read-only stage setting
+   (`x-ofs.readOnly`, decisions 364 to 368).
+5. Pull request artifacts (decisions 345 to 350).
+
+Before the tag: one real run of each against GitHub; a cancel that stops the work in flight
+(found in the run recorded in [dogfood.md](dogfood.md)).
 
 Built beside it, on `main`, because real runs asked for them:
 
@@ -671,6 +679,24 @@ Built beside it, on `main`, because real runs asked for them:
 - **A gate at a stage's visit limit** (`x-ofs.atVisitLimit`, decisions 337 to 342): the task
   asks a person (accept, again, stop) in place of failing. This repository's `implement` stage
   uses it. Not yet reached in a real task.
+- **An estimated cost for turns that report tokens and no cost** (decisions 359 to 363): a price
+  table keyed by model id, with defaults from the providers' price pages and the machine config
+  over them. A reported cost and an estimate are never added into one figure.
+- **TypeScript 7.1** (decisions 343 and 344).
+
+In pull requests or saved on branches, not on `main`:
+
+- CLI startup time (lazy command code, one bundled file): measured at 25 ms for `ofs --version`
+  and 115 ms for `ofs tasks` on one quiet machine.
+- Far fewer processes per run of the test suite (13,646 were counted, 88% of them `git` from test
+  setup); the aim is a tenth of that with every test kept.
+- A cancel that stops the work in flight and frees its run slot.
+- A queue for heavy checks; ticket keys wherever a task is shown; a note on a gate that it is
+  being verified; the reasoning effort of every turn in the log, and an effort per run.
+
+Later, not started: tests that wait for an event and take a clock in place of wall-clock
+deadlines, and a fast tier of tests an agent runs while it works; a benchmark of reviewer models
+on diffs with known defects.
 
 The control room's part of `resolve` is being designed separately.
 
