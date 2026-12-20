@@ -44,12 +44,13 @@ jobs:
           CHROME=$(command -v google-chrome)
           "$CHROME" --version
           fixture=$(mktemp -d)
-          node bombadil/serve.mjs "$fixture" > server.url &
+          address=$(mktemp)
+          node bombadil/serve.mjs "$fixture" > "$address" &
           server=$!
           trap 'kill "$server" 2>/dev/null || true; wait "$server" || true' EXIT
           for _ in {1..100}; do
             kill -0 "$server"
-            if read -r URL < server.url; then break; fi
+            if read -r URL < "$address"; then break; fi
             sleep 0.1
           done
           [[ "$URL" =~ ^http://127\.0\.0\.1:[0-9]+/$ ]] || { echo "Missing fixture URL"; exit 1; }
