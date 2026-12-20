@@ -39,8 +39,8 @@ Whether the product's own words change too (CLI, documents, event names) is owne
    5 are carried in a changed form, 2 are not drawn (a link to one event, an event of an unknown
    kind) and 2 are dropped on purpose (the three themes, the kit page). Section 2 lists the seven
    gaps that need a decision or a small addition to the design.
-2. **The design is far larger than the runtime.** About a third of the boards can be drawn from
-   what the API returns today, and a seventh more once a field or an endpoint is added to a read
+2. **The design is far larger than the runtime.** By estimate (section 4), about a third of the boards can be
+   drawn from what the API returns today, and a seventh more once a field or an endpoint is added to a read
    path. The remaining half needs the page to *act* (answer, start, cancel, reply), which it
    cannot do at all today, or needs a runtime feature that is not built (checkpoints, autonomy,
    reopen, schedules, a foreman conversation).
@@ -171,13 +171,13 @@ Replaces Overview. Reads `GET /api/overview`.
 | Element | Have | Kind |
 | --- | --- | --- |
 | Runner running, slots in use, parallel limit | `machine` | now |
-| "1 queued", "2 more wait on CI and hold no slot" | no: queued and waiting-without-a-slot are not counted | read |
+| "1 queued", "2 more wait on CI and hold no slot" | `queued` yes; tasks that wait without a slot are not counted | now; read for the second |
 | Needs you across factories (gate, held, failed) | `gates`, `failed`; held tasks are not in the overview | read (add held) |
-| Factory card: counts by state, completed in 7 days, cost today and 7 days | counts and cost yes; queued, blocked, held, and the two cost windows no | read |
+| Factory card: counts by state, completed in 7 days, cost today and 7 days | `FactoryCardView.counts` (by status), `openGates`, `cost.today`, `cost.week`. Held is not a status (it is `holds` on a task), blocked is 0.2.10, and "completed in 7 days" is not windowed | now; read for held and the 7-day count |
 | "Can't run on this machine · 2 things to fix" | `MapReadinessView`, on the map endpoint, not the overview | read (a summary on the card) |
 | "Files don't validate · 2 errors" | `diagnostics`, on the map endpoint | read (a count on the card) |
 | "A factory can't be shown" (newer state version) | `problems` | now |
-| "Choose agent", "Choose folder", "Check again" | writes the machine config | act; `ofs` has no command for the first two |
+| "Choose agent", "Choose folder", "Check again" | "Choose folder" is `ofs checkout`. Mapping a role to an agent is an edit of the machine config (`roles:`), with no command | act; a command for roles first |
 | "Add a factory" | `ofs register` | act |
 | "Start runner", "Change" parallel runs | `ofs start`; the limit is machine config | act; see section 11.4 |
 
@@ -208,15 +208,15 @@ sheet and document routes.
 | Header, request, state, started, duration | `TaskDetailView` | now |
 | Timeline by stage: "Worked for 4m 2s", worker, one-line title | `stageVisits` (duration, worker); the one-line title of a visit is not stored | now, without the title; read for the title (first line of the accepted output) |
 | Gate in the timeline: asked, the stage's output, who answered, how long it waited | `openGates`, answered gates (`AnsweredGateView.answerer`, kind) | now |
-| *RunStageOpen*: adapter, model, visit n of max, checks, denials, turns, tokens, cost, commits | `StageVisitView` has worker, model, checks, cost, turns, reviewer. Tokens in and out, denials per visit and commits per visit are not on it | read |
-| *RunStageDetail*: each check run with its output; permissions allowed and denied; commits with line counts; turns with tool calls and tokens; why this reviewer; activity of the visit | Checks per visit yes; a run-by-run list no. Line counts no (`CommitView` has no stats). Per-turn rows no. Events are per task, with no filter by visit | read: one endpoint, `GET /api/task/<id>/visit/<n>` (section 9.3) |
-| *RunMoreDetails*: pull requests, commits, files changed with line counts | `delivery`, commits; files and line counts no | read |
+| *RunStageOpen*: adapter, model, visit n of max, checks, denials, turns, tokens, cost, commits | `StageVisitView` has worker, adapter, model, checks, turns, reviewer, and `cost` with `inputTokens` and `outputTokens`. Commits carry their stage and visit (`CommitView`). Denials per visit are not returned | now, less the denials |
+| *RunStageDetail*: each check run with its output; permissions allowed and denied; commits with line counts; turns with tool calls and tokens; why this reviewer; activity of the visit | Checks per visit yes; a run-by-run list no. `CommitView` has `paths` and `pathCount` but no line counts. Per-turn rows no. Events are per task, with no filter by visit | read: one endpoint, `GET /api/task/<id>/visit/<n>` (section 9.3) |
+| *RunMoreDetails*: pull requests, commits, files changed with line counts | `delivery`, commits with their paths; line counts no | now, without line counts; read for them |
 | *RunComplete*: the foreman's summary, scorer results for this run | The summary is a stage output. Scores per task are not on the task | read (scores for one task) |
 | *RunHeld*: what changed in the factory, digest from and to, the files | `holds[].from` and `to` (digests). The list of changed files is not returned | read |
 | *RunHeld*: "Continue on the new definition", "Cancel" | `ofs accept`, `ofs cancel` | act |
 | *RunHeld*: "Keep the old definition for this run" | no such choice in the runtime | new; question 6 |
 | *RunFailed*: attempts, why each failed, the output | events of the visit | now, with the visit endpoint |
-| "Retry from", "Send back to implement", "Cancel run" | `ofs retry`, `ofs cancel`. Sending a failed run back to an earlier stage does not exist | act; new for send back from a failure |
+| "Retry from", "Send back to implement", "Cancel run" | `ofs retry` (with a note), `ofs cancel`. Sending a failed run back to an earlier stage does not exist | act; new for send back from a failure |
 | *RunWaiting*: the answer form, a note | `GateView` choices | act (0.2.9) |
 | *SendBack*: leave a gate for any earlier stage | a gate offers the choices its factory declares, not any stage | new; question 6 |
 | The reply box under every run, "wait for the turn" or "interrupt" | none | runtime: 0.2.10 (`ofs say`); interrupting is not planned |
@@ -225,7 +225,7 @@ sheet and document routes.
 | *GateCheckpoint*, *RunCheckpoint*: run until a checkpoint, pre-approved gates | none | runtime: 0.2.8 |
 | *GateAssessed*, *RunNoPerson*: the autonomy assessment | none | runtime: 0.2.12, 0.2.13 |
 | *RunStarting*: the foreman's plan | none: a task starts at the blueprint's start | new (belongs with Foreman) |
-| *RunQueued*: position in the queue, what is ahead | no queue order is returned | read |
+| *RunQueued*: position in the queue, what is ahead | `OverviewResponse.queued` is a count; no order is returned | read |
 | *RunDelivery*: update from main, push, pull request, CI checks of the pull request | `TaskDeliveryView`; the delivery steps are events. Live CI checks are read by a wait stage, not stored per check | now for delivery; read for the check list |
 | *RunReviewLoop*, *RunConflict*: review rounds from the forge, the comments, the conflict and its resolution | events of wait and command stages | now as events; a designed body per event kind is work in the page |
 | *RunWaitStage*: polls so far, next poll, timeout | wait stage events | now as events; the countdown needs the stage's settings from the map |
@@ -243,7 +243,7 @@ Replaces the factory map. Reads `GET /api/factory/<id>` and `/live`.
 | --- | --- | --- |
 | The diagram: scopes, stages, gates, transitions | `MapBlueprintView` | now |
 | Runs per stage, runs now at a stage | `FactoryLiveResponse` | now |
-| *BpStage*: prompt (rendered and source), worker, inputs, outputs, limits, entry and exit | `MapStageView` (prompt, gates, checks, limits) | now for most; inputs and outputs as lists need checking against the schema |
+| *BpStage*: prompt (rendered and source), worker, inputs, outputs, limits, entry and exit | `MapStageView`: `prompt`, `worker`, `adapter`, `model`, `gates`, `checks`, `maxVisits`, `maxAttempts`, `inputs` and `outputs` (each one text, not a list), `outputSchema`. Entry and exit conditions are not a field of the format | now; the lists are drawn from the text or the schema |
 | *BpStage*: median time, times sent back | no per-stage aggregate on the map | read (the numbers index has the visits) |
 | *BpTransition*: the rule, its priority, "taken 8 of 9", last taken, the line in `factory.yaml` | `MapEdgeView` has the condition. Counts, last taken and the source line no | read |
 | *BpGate*: prompt, answers, "answered 8, median wait 9m" | `MapGateView`; the statistics no | read |
@@ -262,11 +262,11 @@ Replaces Numbers. Reads `GET /api/numbers`.
 
 | Tab | Have | Kind |
 | --- | --- | --- |
-| **Reliability**: runs finished by how they ended, time to completion (median, 90th percentile), interventions by kind, rework by stage, failed checks by name, permission denials by kind with examples, runs by adapter with a split, resolved among failed | `NumbersResponse` has interventions, rework, failed checks, denials grouped, the split. The percentile and "done with no extra help" need checking | now, nearly whole |
+| **Reliability**: runs finished by how they ended, time to completion (median, 90th percentile), interventions by kind, rework by stage, failed checks by name, permission denials by kind with examples, runs by adapter with a split, resolved among failed | `NumbersResponse`: `total` and `groups` (`NumbersGroupView`) hold interventions, rework, failed checks and `timeToCompletion` with `median` and `p90`; `denials` are grouped; `split` is none, worker, model or adapter. "Done with no extra help" is to be matched to a measure in its slice | now, nearly whole |
 | **Efficiency**: cost per merged pull request, spend by week and by model, scorer spend, most expensive runs, cost by worker and by automation | cost sums exist. "Merged" is not known (below). Per-week series no | read, and see below |
 | **Productivity**: pull requests opened, shipped, abandoned; throughput per day; cycle time request → open → first review → merge; revert rate; "merged without human edits" | none of it. The runtime opens a pull request and, in a wait stage, reads its state; it does not record merge time, abandonment, reverts or edits by a person | new: needs the forge read over time. Section 11.6 |
 | "↑ 12% vs previous 90 days" on every number | no previous-period value | read |
-| Every number opens the runs behind it | counts only | read |
+| Every number opens the runs behind it | yes: every `MeasureView` carries `tasks`, the ids behind its value | now |
 
 ### Scorers and Benchmarks (7 boards)
 
@@ -276,11 +276,11 @@ Replace Measure. Read `GET /api/measure`.
 | --- | --- | --- |
 | Scorer rows: state (validated or not, why), pass rate, runs scored | `ScorerRowView`, `AgreementView` | now |
 | Pass rate by scorer, weekly, 12 weeks | one rate, no series | read |
-| Sampling rate, stages, observer model of a scorer | the scorer file; not all returned | read |
-| *ScorerDetail*: agreement on failed and passed, kappa, bound rubric digest, scored runs with classification, the scorer's own cost | agreement record yes; verdict rows yes (`ScoreVerdictView`); cost of scoring needs checking | now for most |
-| *LabelWalk*: label 20 runs, the judge's verdict shown after | `ofs agreement` does this in a terminal | act |
+| Sampling rate, stages, observer model of a scorer | not on `ScorerRowView` (it has name, state, agreement, verdict counts, pass rate, the last verdicts) | read |
+| *ScorerDetail*: agreement on failed and passed, kappa, bound rubric digest, scored runs with classification, the scorer's own cost | agreement record yes (`AgreementView`, with `kappa`); the last verdicts yes (`ScoreVerdictView`); a scorer's own cost no | now, less the cost |
+| *LabelWalk*: label 20 runs, the judge's verdict shown after | The agreement record is read from `scorers/<slug>/agreement.json`. Labelling one run at a time has no command in `docs/cli.md` | act; the runtime side to be specified with it |
 | *ScorerNew*: write a `scorer.md` | none | act: the page writes a file into the factory's repository. Question 7 |
-| *Benchmarks*: suites, runs with state, tasks pinned to commits, configurations | `BenchRunRowView`, `BenchRunView`; the suite's definition needs checking | now for runs |
+| *Benchmarks*: suites, runs with state, tasks pinned to commits, configurations | `BenchRunRowView`, `BenchRunView` (with the suite's slug and name); the suite's task list with its pinned commits is not returned on its own | now for runs; read for the suite |
 | *BenchResult*: configurations by task, per scorer, cost, timed-out trials, a recommendation in words | cells, chart points, judge cost apart: yes. The written recommendation and summary no | now, without the prose |
 | *BenchNew*, "Re-run", "Export CSV" | `ofs bench`; CSV can be made in the page | act; now for CSV |
 
@@ -297,7 +297,7 @@ Replaces Improve. The boards follow the self-improvement design (draft PR 9,
 | *Proposal*: what it found, the request, the failed runs with the scorer's reason | partly, in `ImproveProposalResponse` | runtime |
 | *ProposalApply*: the diff, the checks, "merging holds 7 runs" | none | runtime; SI-8 ("the page acts") needs 0.2.9 |
 | *ProposalCompare*, *ProposalApplied*: replay with and without, before and after by digest | none | runtime |
-| "Run now", "Mark done", the answer | `ofs improve` | act |
+| "Run now", "Mark done", the answer | `ofs improve`, `ofs improve dismiss`; the rest comes with the SI slices | act |
 
 Recommendation: the new page shows today's Improve data in the new layout first (slice 12), as a
 read-only list and record, and takes the design's full shape as the SI slices land. It should not
@@ -364,7 +364,8 @@ the order.
 
 ## 4. The count
 
-By board, counting a board once by the hardest thing on it:
+An estimate by board, counting a board once by the hardest thing on it. The boards were read one
+by one for section 3 but not each assigned by a rule, so read the shares, not the digits:
 
 | Kind | Boards | Share |
 | --- | --- | --- |
@@ -422,7 +423,7 @@ Two facts shape every choice:
 | TanStack Table | defer | The design's tables sort and filter on the server side of the address. Add it if a table needs column logic |
 | Recharts | adopt, with a rule | The design has line, stacked bar, sparkline, scatter and a heat grid. The hand-written charts (`kit/chart-layout.ts`) carry two rules a library does not know: a series is told apart by shape (solid, hatched, dashed), not colour alone, and a missing value is a gap, not zero. Both must be kept through Recharts' own options (`connectNulls` off, patterns for fills, dash arrays for lines) and asserted in tests. If slice 0 shows it cannot, keep the hand-written layout and restyle it |
 | react-markdown, sanitised | adopt, narrowly | question 3 and section 11.2 |
-| Shiki | adopt, with a rule | Its default output is `style="color:…"` on every token, which the policy refuses. Use its class-based or CSS-variable output and a stylesheet of ours. Load grammars for YAML, Markdown, diff, shell, JSON and TypeScript only |
+| Shiki | adopt, with a rule | Two conflicts with the policy. Its default output is `style="color:…"` on every token: use its class-based or CSS-variable output and a stylesheet of ours. Its default engine is WebAssembly, which `script-src 'self'` refuses to compile and the server would not serve: use its JavaScript engine, or highlight on the server. Load grammars for YAML, Markdown, diff, shell, JSON and TypeScript only |
 | A diff viewer, chosen at specification time | keep ours | `kit/diff.tsx` is 93 lines and draws the unified diff the design shows |
 | Sandboxed frame for HTML documents | keep | already built, with its own policy (`sandbox; default-src 'none'; …`) |
 | `Intl` for dates and numbers | keep | already the method |
@@ -438,12 +439,12 @@ app's own origin, with `.woff2` added to the list of served kinds. No font servi
 
 | Part | Carries? | Notes |
 | --- | --- | --- |
-| API handlers (`src/ui/server/api/*.ts`, 2,000 lines) | **yes** | Moved under Hono routes. Each already takes the context and returns a typed view |
+| API handlers (`src/ui/server/api/*.ts`, 2,000 lines) | **yes** | Each is a `Route`: a pattern and a function from the context, the URL and the parameters to a view, with errors thrown as `HttpError`. One small adapter mounts all of them on Hono; the few that write to the response themselves (blobs, documents, the sheet) are adapted by hand |
 | Indexes and context (`context.ts`, `index-cache.ts`, `numbers-index.ts`, `measure-index.ts`, `factory-map.ts`, `map-*.ts`, `slim.ts`, `lenient.ts`) | **yes** | The work of reading the stores quickly; untouched by the change of framework |
 | `api-types.ts` | **yes** | The contract; grows with section 9.3 |
 | The live feed (`live.ts`, SSE, a poll of `MAX(seq)` per factory) | **yes** | Hono streams it. The page side is replaced by TanStack Query invalidation |
 | Security helpers (`http.ts`: headers, Host check, method check, the two frame policies) | **the rules yes, the code no** | Rewritten as Hono middleware. Section 10 |
-| The server's tests (`test/ui/*.test.ts`) | **yes** | They call the API over HTTP and read JSON; they hold against any server that answers the same. This is the strongest asset in the move |
+| The server's tests (`test/ui/*.test.ts`) | **yes** | They start a server through one helper (`test/ui/helpers.ts`, `startUiServer`), then call the API over HTTP and read JSON. Pointing the helper at the new server runs the whole set against it. This is the strongest asset in the move |
 | The fixture home (`src/ui/fixture/make-fixture-home.ts`) | **yes** | Makes a home with factories, tasks in every state, scores and benchmark runs. Every browser test starts from it. It will need the states the design adds |
 | Page logic with no React and no kit (about 4,500 lines) | **yes** | `views/task/known-events.ts` (489 lines: a body for each event kind), `task/groups.ts`, `task/payload.ts`, `task/event-flags.ts`; the map layout (`views/factory/layout/*`, 1,000 lines: ranks, positions, routes of edges, nested scopes); `numbers/number-specs.ts`, `numbers-format.ts`; the words files (`factory/words.ts`, `improve/words.ts`); the per-view schemas; `tasks/filters.ts`; `kit/chart-layout.ts` if Recharts is not used |
 | The map layout against the design's diagram | **to check** | The design draws nested scopes top to bottom with gates as nodes between stages; today's layout ranks left to right. The graph code carries; the placement is redone in slice 8 |
@@ -516,8 +517,8 @@ and its browser tests.
   field is safe; a changed or removed one must wait for the deletion, or be made under a new
   name.
 - **Tests:** the 62 old browser tests stay green and untouched until deleted. The server's tests
-  run against both servers through one parameter (the same requests, the same answers), which
-  proves the port. New browser tests are written per slice in a new folder, on the same fixture
+  run against both servers by switching the one helper that starts a server (the same requests,
+  the same answers), which proves the port. New browser tests are written per slice in a new folder, on the same fixture
   and helpers.
 - **Fit with how this repository works:** each slice is one factory task that merges to `main`
   and is small enough to review. `api-types.ts` and the handlers change every week with the
@@ -575,7 +576,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | 7 | **Evidence, documents, delivery.** The Evidence and Documents tabs, the sandboxed document frame, delivery, review rounds, wait stages, conflicts as designed bodies of their events; "more details" | The run pages complete | 6 |
 | 8 | **Blueprint, diagram and inspector.** The diagram in the design's placement, the overview inspector, stage, transition, gate, nested scopes, invalid files | See the factory | 2 |
 | 9 | **Blueprint, the rest.** Permissions, reviewers, components, gate owners (fields added), commands and `finally`, the code view (file route), the tour | The blueprint pages complete, less checkpoints | 8 |
-| 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it; Runs list "filtered from Metrics" | Numbers in the new design | 4 |
+| 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" | Numbers in the new design | 4 |
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
@@ -610,14 +611,14 @@ page reads.
 
 | Addition | For | Source |
 | --- | --- | --- |
-| Overview: held tasks in "needs you"; per-factory queued, blocked and held counts; cost today and 7 days; readiness and diagnostics as counts | 3 | index, map readiness |
-| `GET /api/task/<id>/visit/<n>`: check runs with their output references, permission requests allowed and denied, commits with line counts, turns with tool-call counts and tokens, the reviewer plan as applied, and the visit's events (paged, by kind) | 6 | the log; `git` for line counts, through the runtime's existing read of commits |
-| Task: files changed with line counts; queue position; scores for this task; what changed in a held task's factory (file list) | 5 to 7 | index, scores, `git` |
+| Overview: held tasks in "needs you"; a held count and a 7-day completed count per factory; tasks waiting without a slot; readiness and diagnostics as counts | 3 | index, map readiness |
+| `GET /api/task/<id>/visit/<n>`: check runs with their output references, permission requests allowed and denied, line counts of the visit's commits, turns with tool-call counts and tokens, the reviewer plan as applied, and the visit's events (paged, by kind) | 6 | the log; `git` for line counts, through the runtime's existing read of commits |
+| Task: line counts of the files changed; queue position; scores for this task; what changed in a held task's factory (file list) | 5 to 7 | index, scores, `git` |
 | Evidence as data (proofs, criteria, flags), beside the finished sheet; a verify endpoint (`ofs verify` as a read) | 7 | evidence, verify |
 | Map: `delegates`, `personOnly`, `strayDelegateRules` on gates; per-stage median time and times sent back; per-transition times taken and last taken; source line of a stage, gate and transition | 8, 9 | config, numbers index, the YAML parser's positions |
 | `GET /api/factory/<id>/files` and `/file?path=`: the list of the factory's own files and one file's text. Only files the factory definition names (the factory file, workers, stages, scorers, benchmarks), never an arbitrary path | 9, 13 | the factory folder |
-| Numbers: a 90-day range; the previous period's value for each measure; the task ids behind a measure; time-to-completion percentiles | 10 | numbers index |
-| Measure: weekly pass-rate series per scorer; each scorer's sampling, stages and observer | 11 | scores index, scorer files |
+| Numbers: a 90-day range (today `RangeKindView` is today, 7d, 30d, all); the previous period's value for each measure | 10 | numbers index |
+| Measure: weekly pass-rate series per scorer; each scorer's sampling, stages and observer; a suite's tasks and pinned commits | 11 | scores index, scorer files |
 | Numbers split by worker: quality per worker | 13 | scores index |
 | Task: what started it (manual, automation, hook) | 22 | written by 0.2.7 |
 
@@ -663,7 +664,8 @@ exactly that: the read routes still reach none of them, and nothing else in the 
 Component libraries often add a `<style>` element at run time or write `style="…"` into markup.
 Either is refused by `style-src 'self'`. (Setting a style through the DOM from script, as React
 does for a `style` prop, is not refused; a library that positions a popover that way is fine.)
-Known or suspected: Sonner (a `<style>` element), Shiki (inline colour per token by default),
+Known or suspected: Sonner (a `<style>` element), Shiki (inline colour per token, and a
+WebAssembly engine, by default),
 possibly parts of Base UI and Recharts. Loosening the policy with `'unsafe-inline'` would remove
 the protection against injected style on the page that shows agents' text; a nonce would need
 every library to accept one. **Slice 0 exists to find out before anything is built on them.** A
@@ -804,9 +806,13 @@ Each with a recommendation. The first three are the ones that hold up the start.
    Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
    content; no phone layout.
 10. **May the page start and stop the runner?** Recommended: not yet (11.4).
-11. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
+11. **The order of 0.2.9.** This plan builds answering behind the PIN in the new server, so it
+    comes after the switch (slice 15) and not as the next 0.2.x item. Recommended: accept that
+    order; the old page stays read-only to its end. If answering on the page is wanted sooner,
+    slice 15 can follow slice 5 and ship in `--next` only, before parity.
+12. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
     Recommended: ship them; the design's density depends on Inter's metrics.
-12. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
+13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
     first?
-13. **`ofs ui --theme` and the three themes** go away with the old page. Recommended: yes, with
+14. **`ofs ui --theme` and the three themes** go away with the old page. Recommended: yes, with
     a changelog line; the flag then exits 2 with a message that names light and dark.
