@@ -5,11 +5,7 @@
  */
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { factoryDefaults } from "../exec/config.js";
-import {
-  Executor,
-  type ExecutorOptions,
-  type StepInfo,
-} from "../exec/executor.js";
+import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
 import { factoryDigest } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
 import { checkRunShells } from "../exec/shells.js";
@@ -23,7 +19,6 @@ import {
 import type { HarnessEventListener } from "../harness/events.js";
 import { factoryPermissionPolicy } from "../harness/factory-policy.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
-import { validateFactory } from "../load/index.js";
 import {
   turnLimits,
   type AgentDriver,
@@ -112,6 +107,10 @@ interface FactoryRuntimeOptions {
   digest: string;
   /** The digest of the factory's files as they are now, read again (decision 260). */
   fresh: () => Promise<string>;
+  /** The executor's class; `assemble` loads `exec/executor.ts` when it prepares a factory (373). */
+  executorClass: new (
+    options: ExecutorOptions,
+  ) => Executor;
 }
 
 /** A build of a factory used by one run. Call `done` when the run ends. */
@@ -180,7 +179,7 @@ export class FactoryRuntime {
       executorOptions.commands = options.commands;
     if (options.identities !== undefined)
       executorOptions.identities = options.identities;
-    this.executor = new Executor(executorOptions);
+    this.executor = new options.executorClass(executorOptions);
   }
 
   /** Called after every committed step of any task of this factory. Returns the unsubscribe function. */
@@ -235,8 +234,7 @@ export class Runtime {
   }
 
   /**
-   * The state store of a registered factory, opened by its registered name and path (so a
-   * renamed factory.yaml cannot move its state). Needs no valid factory.
+   * A registered factory's state store, by its registered name and path. Needs no valid factory.
    */
   store(entry: RegisteredFactory): Store {
     let store = this.stores.get(entry.id);
@@ -367,9 +365,10 @@ export class Runtime {
     return this.assemble(entry, await this.load(entry));
   }
 
-  /** Reads and validates the factory's files; refuses invalid files and a changed name. */
+  /** Reads and validates the factory's files (the validator loads here, 373); refuses invalid files and a changed name. */
   private async load(entry: RegisteredFactory): Promise<LoadedFactory> {
     const config = this.config();
+    const { validateFactory } = await import("../load/index.js");
     const { effective: validated, diagnostics } = await validateFactory(
       entry.path,
       {
@@ -469,6 +468,7 @@ export class Runtime {
       checkoutFor: (repo) => findCheckout(this.config(), repo),
     });
     const runtimeOptions: FactoryRuntimeOptions = {
+      executorClass: (await import("../exec/executor.js")).Executor,
       // The factory's own files, before this machine's roles: the machine config is not in it.
       digest: factoryDigest(validated),
       fresh: () => this.freshDigest(entry),

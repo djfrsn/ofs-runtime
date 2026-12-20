@@ -10,7 +10,8 @@ register a factory or change the machine config.** A gate is answered only by yo
 **through the CLI only** (`ofs answer --as <delegate>`,
 [`cli.md`](cli.md#who-can-answer-a-gate)): no tool here takes `--as`, and the server cannot reach
 the code that records such an answer. The server has no tool for any of these, and no module of
-the server (`src/mcp`, `src/cli/commands/mcp.ts`) imports, directly or through another module, the
+the server (`src/mcp`, `src/cli/commands/mcp.ts` and `src/cli/actions/mcp.ts`) imports, directly
+or through another module (a dynamic import included), the
 code that does them (`src/runtime/human.ts`, `src/runtime/delegate.ts`, `src/exec/gates.ts`,
 `src/exec/interventions.ts`); tests check both. (The `ofs` program as a whole still contains your
 own commands.)

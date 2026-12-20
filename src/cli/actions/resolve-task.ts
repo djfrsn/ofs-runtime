@@ -2,13 +2,14 @@
  * The task half of `ofs resolve`: `ofs resolve <task> [--commit <sha>] --note "<text>" [--json]`
  * marks a failed or cancelled task as finished by hand (decision 335). The factory half
  * (`ofs resolve <dir>`, the expanded factory) is in `resolve.ts`, which dispatches on the
- * argument.
+ * argument; `src/cli/commands/resolve.ts` declares the command.
  */
 import type { TaskResolution } from "../../exec/resolution.js";
 import { resolveTask, type ResolveOptions } from "../../runtime/resolve.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
-import { humanTerminal, json, withRuntime } from "../shared.js";
+import { humanTerminal } from "../human-terminal.js";
+import { json, withRuntime } from "../shared.js";
 
 /** The flags of the task form, as commander hands them over. */
 export interface ResolveTaskFlags {

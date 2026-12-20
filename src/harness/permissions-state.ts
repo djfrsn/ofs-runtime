@@ -36,7 +36,7 @@ const STATE_VARIABLES = [
   // tries a command without touching real state, and one that points at the real home is caught
   // by the path rule or by `$HOME/.ofs` below (decision 242).
   "\\$\\{?OFS_HOME\\b",
-  // The override of the human-only commands' terminal check (`src/cli/shared.ts`).
+  // The override of the human-only commands' terminal check (`src/cli/human-terminal.ts`).
   "\\bOFS_HUMAN_NON_INTERACTIVE\\b",
   // Clearing or replacing the marker of an agent session (`src/runtime/human.ts`).
   "\\bOFS_AGENT_SESSION=",

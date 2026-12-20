@@ -1,0 +1,91 @@
+/** The work of `ofs run`; `src/cli/commands/run.ts` declares the command. */
+import { readAttachments } from "../../documents/files.js";
+import { isTier } from "../../review/risk.js";
+import {
+  runtimeProcessAlive,
+  startTask,
+  type StartOptions,
+} from "../../runtime/api.js";
+import type { CliContext } from "../context.js";
+import { EXIT } from "../exit.js";
+import { EventPrinter } from "../continue.js";
+import { json, reportOutcome, withRuntime } from "../shared.js";
+
+/** What `ofs run` takes from the command line. */
+export interface RunOptions {
+  factory?: string;
+  stage?: string;
+  risk?: string;
+  ticket?: string;
+  onto?: string;
+  attach?: string[];
+  detach?: boolean;
+  json?: boolean;
+}
+
+/** The options of one `ofs run`, apart from its hooks and the documents it attaches. */
+function startOptions(request: string, opts: RunOptions): StartOptions {
+  const start: StartOptions = { request };
+  if (opts.factory !== undefined) start.factory = opts.factory;
+  if (opts.stage !== undefined) start.entryStage = opts.stage;
+  if (opts.risk !== undefined && isTier(opts.risk)) start.risk = opts.risk;
+  if (opts.ticket !== undefined) start.ticket = opts.ticket;
+  if (opts.onto !== undefined) start.onto = opts.onto;
+  if (opts.detach) start.detach = true;
+  return start;
+}
+
+/** Creates the task and runs it here until it completes, fails or waits at a gate. */
+export function runAction(
+  context: CliContext,
+  request: string,
+  opts: RunOptions,
+): Promise<void> {
+  const { io } = context;
+  return withRuntime(context, async (runtime) => {
+    if (opts.risk !== undefined && !isTier(opts.risk)) {
+      io.stderr(
+        `error: --risk must be low, medium or high, not ${JSON.stringify(opts.risk)}\n`,
+      );
+      return EXIT.usage;
+    }
+    const attached = readAttachments(runtime.cwd, opts.attach ?? []);
+    if ("problem" in attached) {
+      io.stderr(`error: --attach ${attached.problem}\n`);
+      return EXIT.usage;
+    }
+    const printer = new EventPrinter(io);
+    const start = startOptions(request, opts);
+    if (attached.documents.length > 0) start.documents = attached.documents;
+    // A wait for the next run of a command stage goes to standard error, with the time,
+    // also with `--json`: the JSON on standard output stays one object (docs/cli.md).
+    start.onRetryWait = (message: string) => io.stderr(`${message}\n`);
+    if (!opts.json) {
+      start.onEvent = printer.push;
+      start.onWait = (message: string) => io.stdout(`${message}\n`);
+      start.onFollow = (message: string) => io.stdout(`${message}\n`);
+    }
+    const result = await startTask(runtime, start);
+    const { task, outcome } = result;
+    if (!outcome) {
+      if (opts.json) json(io, result);
+      else {
+        io.stdout(`queued task ${task.id} in ${task.factory.name}\n`);
+        if (!runtimeProcessAlive(runtime))
+          io.stdout(
+            "no runtime process is running; start one with: ofs start (or run it here with: ofs resume " +
+              task.id +
+              ")\n",
+          );
+      }
+      return EXIT.ok;
+    }
+    if (opts.json) {
+      json(io, result);
+      return outcome.status === "failed" || outcome.status === "cancelled"
+        ? EXIT.failed
+        : EXIT.ok;
+    }
+    return reportOutcome(io, outcome);
+  });
+}

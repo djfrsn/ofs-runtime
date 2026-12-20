@@ -61,8 +61,9 @@ const HUMAN_ONLY = [
   "exec/interventions.ts",
   "exec/factory-accept.ts",
   "exec/index.ts",
-  "cli/exit.ts",
-  "cli/shared.ts",
+  // The CLI modules that reach the human-only ones (371).
+  "cli/human-terminal.ts",
+  "cli/report-error.ts",
 ];
 const RUNS_TASKS = [
   "runtime/runtime.ts",

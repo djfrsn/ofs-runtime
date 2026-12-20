@@ -287,8 +287,9 @@ run; edit the suite's `configurations` to models your agent offers.
 ## CLI wiring
 
 `src/cli/commands/score.ts` and `bench.ts` depend only on the `MeasureDeps` interface
-(`src/measure/deps.ts`). `src/runtime/measure.ts` implements it from the machine config and the
-registry: the factory is chosen as every other command chooses it, the repository -> checkout
+(`src/measure/deps.ts`); their work is in `src/cli/actions/`, loaded when the command runs, and
+the runtime's own deps are assembled then too (`src/cli/measure-deps.ts`, decision 371).
+`src/runtime/measure.ts` implements it from the machine config and the registry: the factory is chosen as every other command chooses it, the repository -> checkout
 map comes from `config.yaml`, and judges and trials get their own agent drivers with the
 factory's adapters and permission policy. Tests pass their own `MeasureDeps` to
 `createScoreCommand(deps)` and `createBenchCommand(deps)`.
