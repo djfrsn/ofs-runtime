@@ -1,0 +1,162 @@
+/** The work of `ofs score`; `src/cli/commands/score.ts` declares the command. */
+import {
+  computeAgreement,
+  findScorer,
+  notWiredMeasureDeps,
+  readHumanLabels,
+  scoreTask,
+  targetLabel,
+  writeAgreement,
+  type AgreementRecord,
+  type MeasureDeps,
+  type MeasureFactory,
+  type ScoreResult,
+  type ScoreTaskOptions,
+} from "../../measure/index.js";
+import type { CliContext, CliIO } from "../context.js";
+
+export interface ScoreFlags {
+  scorer?: string;
+  factory?: string;
+  ignoreSampling?: boolean;
+  force?: boolean;
+  json?: boolean;
+}
+
+/** The flags of `ofs score agreement`, as `optsWithGlobals` hands them over. */
+export interface ScoreAgreementFlags {
+  labels: string;
+  factory?: string;
+  json?: boolean;
+}
+
+const pct = (v: number | null): string =>
+  v === null ? "n/a" : `${Math.round(v * 100)}%`;
+
+function scoreLine(r: ScoreResult): string {
+  const head = `${r.scorer} on ${targetLabel(r.target)}`;
+  const marker = r.validated ? "validated" : "unvalidated";
+  switch (r.status) {
+    case "scored":
+    case "already-scored": {
+      const again =
+        r.status === "already-scored"
+          ? " (already scored under this rubric; --force to score again)"
+          : "";
+      return `${head}: ${r.label} (score ${r.score}, ${r.passed ? "pass" : "fail"}, passing score ${r.passingScore}) [${marker}]${again}${r.reason ? `\n  reason: ${r.reason}` : ""}`;
+    }
+    case "not-sampled":
+      return `${head}: not sampled (${r.reason ?? ""})`;
+    case "failed":
+    case "no-model":
+      return `${head}: no score: ${r.reason ?? ""}`;
+  }
+}
+
+function agreementText(r: AgreementRecord, file: string): string {
+  const kappa = r.kappa === null ? "n/a" : r.kappa.toFixed(2);
+  const lines = [
+    `${r.scorer}: n=${r.n}, agreement ${pct(r.agreement)}, Cohen's kappa ${kappa}: ${r.validated ? "validated" : "unvalidated"}`,
+    `  thresholds: n >= ${r.thresholds.minSamples}, agreement >= ${pct(r.thresholds.minAgreement)} (x-ofs.validation on the scorer)`,
+  ];
+  if (r.unmatched.length > 0)
+    lines.push(
+      `  no judge label under the current rubric for: ${r.unmatched.join(", ")}`,
+    );
+  lines.push(`  record: ${file}`);
+  return lines.join("\n");
+}
+
+async function withFactory(
+  io: CliIO,
+  setExitCode: (code: number) => void,
+  deps: MeasureDeps,
+  selector: string | undefined,
+  fn: (f: MeasureFactory) => Promise<void>,
+): Promise<void> {
+  let opened: MeasureFactory | undefined;
+  try {
+    opened = await deps.openFactory(selector);
+    await fn(opened);
+  } catch (error) {
+    io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
+    setExitCode(1);
+  } finally {
+    await opened?.close();
+  }
+}
+
+/** Scores a finished task with the factory's scorers (LLM judges). */
+export async function scoreAction(
+  context: CliContext,
+  deps: MeasureDeps | undefined,
+  task: string,
+  opts: ScoreFlags,
+): Promise<void> {
+  const { io, setExitCode } = context;
+  await withFactory(
+    io,
+    setExitCode,
+    deps ?? notWiredMeasureDeps,
+    opts.factory,
+    async (f) => {
+      const driver = f.createDriver({ kind: "judge" });
+      try {
+        const scoring: ScoreTaskOptions = {
+          factory: f.factory,
+          store: f.store,
+          taskId: task,
+          driver,
+        };
+        if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
+        if (opts.ignoreSampling) scoring.ignoreSampling = true;
+        if (opts.force) scoring.force = true;
+        if (f.defaultHarnessType !== undefined)
+          scoring.defaultHarnessType = f.defaultHarnessType;
+        const results = await scoreTask(scoring);
+        if (opts.json) io.stdout(`${JSON.stringify(results, null, 2)}\n`);
+        else if (results.length === 0)
+          io.stdout(`no scorer applies to task ${task}\n`);
+        else for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+        setExitCode(
+          results.some((r) => r.status === "failed" || r.status === "no-model")
+            ? 1
+            : 0,
+        );
+      } finally {
+        await driver.close();
+      }
+    },
+  );
+}
+
+/** Compares human labels with the judge's and records whether the scorer is validated. */
+export async function scoreAgreementAction(
+  context: CliContext,
+  deps: MeasureDeps | undefined,
+  selector: string,
+  opts: ScoreAgreementFlags,
+): Promise<void> {
+  const { io, setExitCode } = context;
+  await withFactory(
+    io,
+    setExitCode,
+    deps ?? notWiredMeasureDeps,
+    opts.factory,
+    async (f) => {
+      const scorer = findScorer(f.factory, selector);
+      const record = computeAgreement({
+        store: f.store,
+        scorer,
+        human: readHumanLabels(opts.labels),
+      });
+      const file = writeAgreement(f.store.paths, record);
+      io.stdout(
+        opts.json
+          ? `${JSON.stringify(record, null, 2)}\n`
+          : `${agreementText(record, file)}\n`,
+      );
+      setExitCode(0);
+    },
+  );
+}

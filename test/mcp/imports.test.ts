@@ -5,7 +5,7 @@
  * leaves nothing attached.
  */
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { spawnDetached } from "../../src/mcp/autostart.js";
@@ -24,8 +24,10 @@ const FORBIDDEN = [
   "runtime/resolve.ts",
   "exec/resolve-task.ts",
   "exec/index.ts",
-  "cli/exit.ts",
-  "cli/shared.ts",
+  // The CLI modules that reach the human-only ones: the terminal check of a person's command,
+  // and the error printer, which holds every error type of the runtime (D-start-1).
+  "cli/human-terminal.ts",
+  "cli/report-error.ts",
   // Starting and dismissing a factory proposal (`ofs improve`) is human-only too.
   "runtime/improve.ts",
   "improve/propose.ts",
@@ -67,8 +69,12 @@ describe("import graph of the MCP server", () => {
     expect(reached).toContain("runtime/api.ts");
     expect(reached).toContain("exec/store.ts");
     for (const file of FORBIDDEN) expect(reached, file).not.toContain(file);
-    // No dynamic import anywhere in the server.
+    // Every dynamic import names its module as a string, so the walk above follows it: the
+    // command file imports its own implementation that way (D-start-1), and no module of the
+    // server may import anything the walk cannot see.
     for (const entry of entries)
+      expect(readFileSync(entry, "utf8")).not.toMatch(/\bimport\(\s*[^'"]/);
+    for (const entry of entries.filter((e) => e.includes(`${sep}mcp${sep}`)))
       expect(readFileSync(entry, "utf8")).not.toMatch(/\bimport\(/);
   });
 
@@ -76,8 +82,10 @@ describe("import graph of the MCP server", () => {
     const fromAnswer = reach([join(SRC, "cli/commands/answer.ts")]);
     expect(fromAnswer).toContain("runtime/human.ts");
     expect(fromAnswer).toContain("runtime/delegate.ts");
-    expect(reach([join(SRC, "cli/shared.ts")])).toContain("exec/gates.ts");
-    const fromResolve = reach([join(SRC, "cli/commands/resolve-task.ts")]);
+    expect(reach([join(SRC, "cli/report-error.ts")])).toContain(
+      "exec/gates.ts",
+    );
+    const fromResolve = reach([join(SRC, "cli/commands/resolve.ts")]);
     expect(fromResolve).toContain("runtime/resolve.ts");
     expect(fromResolve).toContain("exec/resolve-task.ts");
   });

@@ -4,11 +4,10 @@
  * hold machine paths. See docs/config.md.
  */
 import { randomBytes } from "node:crypto";
-import {
-  defaultCacheDir,
-  type SourceOptions,
-  type SourceSpec,
-} from "../resolve/sources/index.js";
+// The cache directory comes from its own module, and the source types are erased: reading the
+// machine config loads no component source, and with it no loader and no Ajv (D-start-3).
+import { defaultCacheDir } from "../resolve/sources/cache-dir.js";
+import type { SourceOptions, SourceSpec } from "../resolve/sources/index.js";
 import {
   existsSync,
   mkdirSync,

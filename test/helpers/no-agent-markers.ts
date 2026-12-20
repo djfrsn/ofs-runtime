@@ -21,7 +21,7 @@
  * Written out rather than imported so that this file, loaded before every test file, pulls in no
  * runtime module. `test/hermetic-env.test.ts` checks it against the runtime's own lists:
  * `AGENT_SESSION_MARKER` and `NESTED_SESSION_MARKERS` (`src/harness/env.ts`),
- * `CODING_AGENT_MARKERS` (`src/runtime/human.ts`) and `HUMAN_NON_INTERACTIVE` (`src/cli/shared.ts`).
+ * `CODING_AGENT_MARKERS` (`src/runtime/human.ts`) and `HUMAN_NON_INTERACTIVE` (`src/cli/human-terminal.ts`).
  */
 export const AMBIENT_AGENT_MARKERS: readonly string[] = [
   "OFS_AGENT_SESSION",

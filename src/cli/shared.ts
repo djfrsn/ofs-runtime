@@ -1,13 +1,14 @@
-/** Helpers shared by the runtime commands: opening the runtime, printing events, gates and outcomes. */
-import type { OfsEvent } from "../exec/events.js";
+/**
+ * Helpers shared by the runtime commands: opening the runtime, printing gates and outcomes.
+ *
+ * What it imports is what every command that opens the runtime pays for, so three things that
+ * only some commands need live next to it: printing a task's events and continuing it
+ * (`continue.ts`, which reaches the executor), the human-only check (`human-terminal.ts`, which
+ * reaches `runtime/human.ts`), and printing an error (`report-error.ts`, loaded in the `catch`
+ * below only when there is an error to print). Decision D-start-1.
+ */
 import type { TaskHold } from "../exec/hold-types.js";
-import { renderLogText } from "../exec/log.js";
-import {
-  continueTask,
-  type GateSummary,
-  type RunSummary,
-} from "../runtime/api.js";
-import { assertHuman, HumanOnlyError } from "../runtime/human.js";
+import type { GateSummary, RunSummary } from "../runtime/api.js";
 import { openRuntime, type Runtime } from "../runtime/runtime.js";
 import type { TaskWorktree } from "../registry/worktrees.js";
 import {
@@ -15,7 +16,7 @@ import {
   type CliContext,
   type CliIO,
 } from "./context.js";
-import { EXIT, reportError } from "./exit.js";
+import { EXIT } from "./exit.js";
 
 /**
  * Opens the runtime, runs `fn`, closes the runtime (agents and stores) and sets the exit code
@@ -35,78 +36,12 @@ export async function withRuntime(
     if (options.handleSignals !== false) process.once("SIGINT", onSignal);
     context.setExitCode(await fn(runtime));
   } catch (error) {
+    const { reportError } = await import("./report-error.js");
     context.setExitCode(reportError(context.io, error));
   } finally {
     process.off("SIGINT", onSignal);
     await runtime?.close();
   }
-}
-
-/** Set to `1` to let `answer`, `cancel` and `retry` run without an interactive terminal (a person's own scripts). */
-export const HUMAN_NON_INTERACTIVE = "OFS_HUMAN_NON_INTERACTIVE";
-
-/** Whether the person runs the command at an interactive terminal (recorded in the event log). */
-interface HumanTerminal {
-  interactive: boolean;
-}
-
-/**
- * The human-only commands (`answer`, `cancel`, `retry`) refuse inside an agent (see `assertHuman`)
- * and when standard input is not an interactive terminal, unless `OFS_HUMAN_NON_INTERACTIVE=1`.
- * Returns whether the terminal is interactive, for the event log.
- */
-export function humanTerminal(
-  context: CliContext,
-  runtime: Runtime,
-  action: string,
-): HumanTerminal {
-  assertHuman(runtime, action);
-  const interactive =
-    context.options.interactive ?? process.stdin.isTTY === true;
-  const env = context.options.env ?? process.env;
-  if (!interactive && env[HUMAN_NON_INTERACTIVE] !== "1") {
-    throw new HumanOnlyError(
-      action,
-      `standard input is not an interactive terminal (in a script of your own, set ${HUMAN_NON_INTERACTIVE}=1)`,
-    );
-  }
-  return { interactive };
-}
-
-/**
- * Prints a task's events as they arrive, one line each (the text log without times). Rendering
- * the whole log keeps the scope indentation right; only lines not printed yet are written.
- */
-export class EventPrinter {
-  private readonly events: OfsEvent[] = [];
-  private printed = 0;
-  private readonly io: CliIO;
-  private readonly indent: string;
-
-  constructor(io: CliIO, indent = "  ") {
-    this.io = io;
-    this.indent = indent;
-  }
-
-  /** Events already in the log before this command: kept for indentation, not printed. */
-  seed(events: readonly OfsEvent[]): void {
-    this.events.push(...events);
-    this.printed = lines(this.events).length;
-  }
-
-  push = (event: OfsEvent): void => {
-    this.events.push(event);
-    const all = lines(this.events);
-    for (const line of all.slice(this.printed))
-      this.io.stdout(`${this.indent}${line}\n`);
-    this.printed = all.length;
-  };
-}
-
-function lines(events: readonly OfsEvent[]): string[] {
-  return renderLogText(events, { deterministic: true })
-    .split("\n")
-    .filter((l) => l !== "");
 }
 
 function age(seconds: number): string {
@@ -209,37 +144,4 @@ function printHolds(
 
 export function json(io: CliIO, value: unknown): void {
   io.stdout(JSON.stringify(value, null, 2) + "\n");
-}
-
-/** Continues a task in this process, printing its new events, and returns the exit code. */
-export async function continueHere(
-  runtime: Runtime,
-  io: CliIO,
-  taskId: string,
-  asJson: boolean,
-): Promise<number> {
-  const printer = new EventPrinter(io);
-  const say = (message: string) => io.stdout(`${message}\n`);
-  // A wait for the next run of a command stage goes to standard error, with the time, also with
-  // `--json`: the JSON on standard output stays one object (docs/cli.md).
-  const waiting = (message: string) => io.stderr(`${message}\n`);
-  const outcome = await continueTask(
-    runtime,
-    taskId,
-    asJson
-      ? { onRetryWait: waiting }
-      : {
-          onEvent: printer.push,
-          onWait: say,
-          onFollow: say,
-          onRetryWait: waiting,
-        },
-  );
-  if (asJson) {
-    json(io, outcome);
-    return outcome.status === "failed" || outcome.status === "cancelled"
-      ? EXIT.failed
-      : EXIT.ok;
-  }
-  return reportOutcome(io, outcome);
 }

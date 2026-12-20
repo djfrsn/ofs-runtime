@@ -21,6 +21,8 @@ browser is a second command, `npm run test:browser`; CI runs both.
 | The floor | `npm run test:floor` | A gate that accepts a fixture it exists to reject, or rejects it for another reason |
 | The page's package | `npm run check:ui` | Any finding at all in [`ui/`](../ui): it has its own gate and nothing pinned |
 
+The startup check is part of the tests: see [How long a command takes to start](#how-long-a-command-takes-to-start).
+
 The linter is oxlint with its correctness and suspicious rules as errors, limits on size and
 complexity (a function of at most 150 lines and complexity 15, a file of at most 500 lines, at
 most 5 parameters, nesting of at most 4), no dependency cycle, no `any`, no non-null assertion
@@ -33,6 +35,56 @@ The stricter compiler flags are in `tsconfig.strict.json`: `exactOptionalPropert
 `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `noUnusedLocals`,
 `noUnusedParameters`, `noUncheckedSideEffectImports`, `erasableSyntaxOnly` and
 `isolatedModules`. The unused-code check is Knip (`knip.json`).
+
+## How long a command takes to start
+
+`ofs --version` once loaded 708 modules — every command's imports, because registering a command
+imported its implementation. It is now one file: each command's work loads when that command runs
+(decision D-start-1), and the entry `bin` points at is a single bundle (D-start-2).
+
+What the gate checks is a **count of modules**, not a time: `test/cli/startup.test.ts` runs a
+command under a loader hook (`scripts/count-modules.mjs`) and fails when the count is over its
+ceiling. A count is the same on an idle machine and on a loaded CI runner, which a wall-clock
+limit is not (D-start-4). It runs inside `npm run test:coverage`, so inside `npm run check`, on
+Windows as everywhere else. Both builds of the same source are counted, because each hides what
+the other shows: the built modules (`tsc`, what the ceiling on registration is about) and the
+bundle (what a person runs). To see what a count is made of:
+
+```sh
+COUNT_MODULES_LIST=1 node --import ./scripts/count-modules.mjs dist/cli/main.js --version
+```
+
+What a person installs is checked beside it: `test/cli/packed.test.ts` runs `npm pack`, installs
+the tarball into an empty folder (`npm install --offline`, so every package comes from the npm
+cache that `npm ci` fills and nothing reaches the network) and runs the `ofs` npm puts in
+`node_modules/.bin` there — `--version`, `--help` and `tasks`. An install of this test that fails
+with "offline" means the cache is missing a package: run `npm ci` first.
+
+`npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
+`ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
+itself with three queued tasks. **It fails nothing**, and no check may rest on it.
+
+Measured with that script on macOS (Node 24.18.1), 9 runs each, the two builds one after the
+other so that both saw the same machine. It was **not a quiet machine**: the load average was
+about 54 (it is shared with other work), and a bare `node -e 0` took 25 ms (min) / 28 ms (median)
+in the "before" run and 31 / 34 ms in the "after" run — that is the floor any `ofs` run starts
+from. The same measurement before and after the change:
+
+| Command | Modules before | Modules after | Before, min / median | After, min / median |
+| --- | --- | --- | --- | --- |
+| `ofs --version` | 708 | 1 | 285 / 336 ms | 38 / 42 ms |
+| `ofs --help` | 708 | 1 | 282 / 311 ms | 38 / 44 ms |
+| `ofs tasks` (a home with 3 tasks) | 708 | 273 | 335 / 684 ms | 225 / 243 ms |
+
+The target for `ofs --version` is under 100 ms and it is met, at 42 ms, 8 ms over a bare
+`node -e 0`. **The target for `ofs tasks` is under 150 ms and it is missed by about 93 ms**
+(243 ms median, 225 ms min; the shortfall is the same under either statistic). What it still
+loads: 273 modules, of which 169 are zod and yaml, which `registry/config.ts` reads
+`$OFS_HOME/config.yaml` with — every command does that. The rest is the read path of the runtime
+(the state stores, the task records, the registry) and the runtime assembly without the executor
+and without the validator, neither of which a command that only reads loads any more
+(D-start-3). Bringing it under the target means reading the machine config without a schema
+library, which is a change of its own and not one this change made.
 
 ## Pins: a count that may only fall
 

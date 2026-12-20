@@ -1,19 +1,8 @@
-import { UnknownTaskError } from "../exec/errors.js";
-import { GateAnswerError } from "../exec/gates.js";
-import { FactoryChangedError } from "../exec/factory-digest.js";
-import { InterventionError } from "../exec/interventions.js";
-import { MachineConfigError } from "../registry/config.js";
-import { RegistryError } from "../registry/registry.js";
-import { WorkspaceError } from "../registry/manifest.js";
-import { ImproveError } from "../improve/record-write.js";
-import { DelegateError } from "../runtime/delegate.js";
-import { HumanOnlyError } from "../runtime/human.js";
-import { LookupError } from "../runtime/records.js";
-import { TaskRunError } from "../runtime/run.js";
-import { FactoryNotRunnableError } from "../runtime/runtime.js";
-import { RuntimeBusyError } from "../runtime/start.js";
-import type { CliIO } from "./context.js";
-import { formatDiagnostic } from "./format.js";
+/**
+ * The exit codes of every command. This module imports nothing: `program.ts` reads it while it
+ * registers the commands, and a module there must pull in no implementation (decision
+ * D-start-1). Printing an error is `report-error.ts`, which reaches the error types.
+ */
 
 /** Exit codes of every command. */
 export const EXIT = {
@@ -24,52 +13,3 @@ export const EXIT = {
   /** Usage or configuration error: bad arguments, unknown ids, an invalid or unrunnable factory, a bad config. */
   usage: 2,
 } as const;
-
-const USAGE_ERRORS = [
-  MachineConfigError,
-  RegistryError,
-  LookupError,
-  FactoryNotRunnableError,
-  GateAnswerError,
-  InterventionError,
-  UnknownTaskError,
-  HumanOnlyError,
-  DelegateError,
-  RuntimeBusyError,
-  WorkspaceError,
-  ImproveError,
-];
-
-/** Prints an error the way every command does and returns its exit code. */
-export function reportError(io: CliIO, error: unknown): number {
-  const message = error instanceof Error ? error.message : String(error);
-  io.stderr(`error: ${message}\n`);
-  const diagnostics =
-    error instanceof RegistryError || error instanceof FactoryNotRunnableError
-      ? error.diagnostics
-      : [];
-  for (const d of diagnostics) io.stderr(`  ${formatDiagnostic(d)}\n`);
-  // A changed factory is not an error to fix: its message already says what a person runs.
-  if (
-    error instanceof TaskRunError &&
-    !(error.cause instanceof FactoryChangedError)
-  ) {
-    const id = error.taskId;
-    io.stderr(
-      `task ${id} in ${error.factory.name} stopped with this error and is ${error.status === "running" ? "left running (status running; nothing runs it now)" : error.status}; its state and workspace are kept.\n`,
-    );
-    if (error.aboutModel) {
-      io.stderr(
-        `  the model comes from the worker's \`model\` or \`harness.model\` in the factory (or from \`workerDefaults\`); check that this agent offers it.\n`,
-      );
-    }
-    io.stderr(
-      `  after fixing the cause, continue it with: ofs resume ${id}\n  or drop it with: ofs cancel ${id}\n`,
-    );
-  }
-  // A run that stopped on a configuration problem (a repository without a checkout) is still a usage error.
-  const cause = error instanceof TaskRunError ? error.cause : error;
-  return USAGE_ERRORS.some((type) => cause instanceof type)
-    ? EXIT.usage
-    : EXIT.failed;
-}

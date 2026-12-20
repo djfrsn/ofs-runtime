@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { HUMAN_NON_INTERACTIVE } from "../src/cli/shared.js";
+import { HUMAN_NON_INTERACTIVE } from "../src/cli/human-terminal.js";
 import {
   AGENT_SESSION_MARKER,
   NESTED_SESSION_MARKERS,
