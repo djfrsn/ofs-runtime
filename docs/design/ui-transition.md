@@ -646,19 +646,24 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 
 ### 9.1 To parity with today (no runtime feature needed)
 
+Plugin support is not one late slice. The page is made ready for plugins as it is built (the
+parts marked **For plugins** below, and the contract before slice 1); the runtime's plugin host
+is built beside these slices (9.4); the page draws plugin content in slices 25 and 25a.
+
 | # | Slice | Usable after | Depends on |
 | --- | --- | --- | --- |
-| 0 | **The proof.** New package; Hono server with every security rule of section 10 as middleware; the old API mounted unchanged; one empty page that loads each chosen library (Base UI dialog, popover, toast and select; cmdk; Recharts; Shiki; react-markdown; TanStack Virtual) and both fonts. Browser tests: no policy violation, no outside request, axe clean. The server's existing tests run against the new server too | A blank shell that proves the stack, or names the library to drop | none |
-| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the colour-only theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme` with the file checked), the contrast test over the pair list and the workbench page with its hard cases; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The workbench shows each in each state; axe on it for every theme and mode | The kit route | 0 |
-| 2 | **Shell and data layer.** Sidebar with the factory switcher and counts, top bar with the runner state and live badge, the toast for a gate; router with history addresses and a redirect from old hash links; the query client and the one event source that marks queries stale | Navigation among empty pages, live counts | 1 |
+| C | **The contribution contract, version 0.** A short document, not code: the names of the slots and the schema of each view component a plugin may describe, agreed with the plugin design | Nothing to see; slices 1, 2, 5 and 10 build to it | the plugin design |
+| 0 | **The proof.** New package; Hono server with every security rule of section 10 as middleware; the old API mounted unchanged; one empty page that loads each chosen library (Base UI dialog, popover, toast and select; cmdk; Recharts; Shiki; react-markdown; TanStack Virtual) and both fonts. Browser tests: no policy violation, no outside request, axe clean. The server's existing tests run against the new server too **For plugins:** every read goes through one place that knows a factory's stores, so the extension store is one more store. | A blank shell that proves the stack, or names the library to drop | none |
+| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the colour-only theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme` with the file checked), the contrast test over the pair list and the workbench page with its hard cases; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The workbench shows each in each state; axe on it for every theme and mode **For plugins:** the view components a plugin may describe (text, status, statistic, table, timeline, link, charts) take plain data checked by a schema, to the contribution contract; the stale and unavailable states. | The kit route | 0 |
+| 2 | **Shell and data layer.** Sidebar with the factory switcher and counts, top bar with the runner state and live badge, the toast for a gate; router with history addresses and a redirect from old hash links; the query client and the one event source that marks queries stale **For plugins:** navigation drawn from a list; live refresh by a general key, not only by task; the first named slots. | Navigation among empty pages, live counts | 1 |
 | 3 | **Dashboard.** Needs you, factory cards, problems, the runner line. Read-only: actions show their command | The first real page | 2; small additions to the overview (held, queued, readiness and diagnostics counts) |
 | 4 | **Runs list.** Tabs by state, filters, sort, search, empty state, the resolved mark | Find any run | 2 |
-| 5 | **Run detail, timeline.** Header, facts column, the timeline by stage, gates in the timeline with the locked form, the failed and held and resolved banners, path through the blueprint | Read a run end to end, copy the command to answer | 4 |
+| 5 | **Run detail, timeline.** Header, facts column, the timeline by stage, gates in the timeline with the locked form, the failed and held and resolved banners, path through the blueprint **For plugins:** the timeline takes rows from more than one source; the run summary and detail slots. | Read a run end to end, copy the command to answer | 4 |
 | 6 | **Run detail, depth.** The visit endpoint (9.3); stage opened in place and the stage drill-in: checks run by run, permissions, commits, turns, reviewer, activity with filters; unknown events as plain rows (G4); the address of one event (G3); virtual list for long activity | Everything today's task page shows | 5 |
 | 7 | **Evidence, documents, delivery.** The Evidence and Documents tabs, the sandboxed document frame, delivery, review rounds, wait stages, conflicts as designed bodies of their events; "more details" | The run pages complete | 6 |
 | 8 | **Blueprint, diagram and inspector.** The diagram in the design's placement, the overview inspector, stage, transition, gate, nested scopes, invalid files | See the factory | 2 |
 | 9 | **Blueprint, the rest.** Permissions, reviewers, components, gate owners (fields added), commands and `finally`, the code view (file route), the tour | The blueprint pages complete, less checkpoints | 8 |
-| 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" | Numbers in the new design | 4 |
+| 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" **For plugins:** measures and tabs come from a registry. | Numbers in the new design | 4 |
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
 | 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the scheduled sweep of real screens with its coverage setting | A second theme | 1 |
@@ -708,6 +713,22 @@ page reads.
 | Measure: weekly pass-rate series per scorer; each scorer's sampling, stages and observer; a suite's tasks and pinned commits | 11 | scores index, scorer files |
 | Numbers split by worker: quality per worker | 13 | scores index |
 | Task: what started it (manual, automation, hook) | 22 | written by 0.2.7 |
+
+### 9.4 The plugin work beside the page
+
+Runtime work from the plugin design, in its own order. It touches no slice of the page and can
+start when 0.2.5 is done.
+
+| # | Work | Meets the page at |
+| --- | --- | --- |
+| P1 | The host and the SDK: install, link, enable, diagnose, disable, roll back, with a fixture plugin | Slice 25 reads what is installed and enabled (14.7) |
+| P2 | Deliveries and outcomes: the extension store, sync, replay, projections | Slice 25 reads the store; the fixture home gains one |
+| P3 | Views and measures: what a plugin registers, served as data to the contract of slice C | Slices 25 and 25a |
+| P4 | Improvement signals from plugins | Slice 23 |
+| P5 | The pull request outcomes plugin (Productivity) | Slice 25a |
+
+P1 and P2 need nothing from the page. P3 needs the contract (slice C), which is why the
+contract comes first of all.
 
 ## 10. The server: what must hold
 
@@ -920,7 +941,10 @@ Not made here. For the owner and the foreman:
    against the new page only. Until slice 14 a new runtime feature needs no screen in the old
    page beyond what the generic event row gives it.
 4. **SI-8** ("the page acts") follows slice 15.
-5. **New items to consider:** recording pull request outcomes (11.6); a design for the foreman
+5. **New items to consider:** the plugin host and its store (9.4, P1 to P5), which can start
+   after 0.2.5 beside the page; the contribution contract (slice C) before the first component;
+   widening the MCP server for a coordinating session (11.7); recording pull request outcomes
+   (11.6), now as a plugin; a design for the foreman
    (11.7); schedules and git hooks as triggers (the design's Automations beyond 0.2.7's polls).
 6. **U2 to U7** of the control-room section are taken up by slices 5 to 9 and should be checked
    against them one by one; U1 (remote access) is
