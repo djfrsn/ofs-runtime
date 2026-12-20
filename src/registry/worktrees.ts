@@ -20,7 +20,14 @@ import type {
   WorkspaceRequest,
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
-import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
+import {
+  git,
+  gitOk,
+  gitSync,
+  hasIdentity,
+  realPath,
+  workTreeRoot,
+} from "./git.js";
 import { branchBase, startPoint } from "./start-point.js";
 import {
   checkManifest,
@@ -268,9 +275,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         .filter((p) => p !== "");
       if (staged.length === 0) continue;
       const identity: string[] = [];
-      const name = (await git(path, ["config", "user.name"])).stdout.trim();
-      const email = (await git(path, ["config", "user.email"])).stdout.trim();
-      if (name === "" || email === "")
+      if (!(await hasIdentity(path)))
         identity.push(
           "-c",
           `user.name=${FALLBACK_IDENTITY.name}`,
