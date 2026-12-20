@@ -21,8 +21,16 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
-Before you finish, run `npm run check` and make it pass. The runtime runs the install and
-`npm run check` again itself; your word is not what counts.
+While you work, run only what covers your change: `npx tsc --noEmit -p .`, `npm run format`,
+`npm run pins`, and `npx vitest run <the test files or folders you touched>`. Run the whole gate,
+`npm run check`, **once**, before you finish. The runtime runs the install and `npm run check`
+again itself after your turn, and that run is the one that counts.
+
+If that one run fails in a test your change cannot have touched, run that test file alone. If it
+passes alone, the failure came from the machine (other tasks run their suites beside yours), not
+from your work: do **not** run the whole gate again, do not raise a timeout, add a retry or skip
+the test, and end your turn, naming the test in your summary. Running the whole suite again and
+again fixes nothing and slows every other task.
 
 `npm run check` is the quality gate (`docs/quality.md`). New code meets every rule. Never raise a
 pin in `quality/pins/`, never add a comment that switches a check off, and never weaken a

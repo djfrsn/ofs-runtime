@@ -1,0 +1,50 @@
+# Working in this repository
+
+Read `CONTRIBUTING.md` and `docs/quality.md` first. This file adds what a coding agent needs
+beyond them.
+
+## Tests
+
+- While working, run the tests of what you changed (`npx vitest run <files or folders>`), the
+  typecheck and the formatter. Run the whole gate (`npm run check`) once, at the end.
+- A test that fails in the whole run and passes alone failed because of the machine. Do not run
+  the whole suite again to make it pass, and never raise a timeout, add a retry or skip a test
+  for it. Say which test it was.
+- The verdict on a change is CI on its pull request (the `test` and `test-windows` jobs), not a
+  local run on a busy machine.
+
+## Operating procedure for a session that runs tasks on the factory (the foreman)
+
+A session that starts tasks is responsible for them until each has ended. Starting a task and
+waiting for a notice is not watching it. This procedure exists because six tasks once spent four
+hours rerunning the whole suite against each other, 140 runs in all, while the session that
+started them read only their stage times.
+
+1. **Before starting tasks.** Start no more tasks at once than the machine has been shown to
+   carry (`docs/dogfood.md` records the number). Give each task a ticket key. If a request is
+   broad, split it.
+2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
+   every state it can stop in, the gate included. When a wait fires for one task, start it again
+   for the others in the same step.
+3. **Look inside, on a schedule.** At least every 30 minutes while a task runs, read for each
+   running task: how long its current turn has lasted, how many times its agent has run the whole
+   suite in that turn, and when it last changed a file. Read the machine's load with them.
+4. **Limits that mean "act now", not "keep waiting".**
+   - A turn longer than 45 minutes: read what the agent is doing.
+   - More than two whole-suite runs in one turn, or 20 minutes with test runs and no file
+     change: the agent is looping. Stop waiting.
+   - A check that fails twice on tests the change did not touch: the machine is the cause.
+   - A gate open for more than 15 minutes: verify it now, and say so to the owner.
+5. **What to do when a limit is passed.** Tell the owner in one message what was measured and
+   what is proposed. Cancelling and retrying are a person's commands: ask for them with the exact
+   command. Take the finished work from the task's worktree into a pull request and let CI judge
+   it. Do not start more tasks until the cause is fixed.
+6. **Cause before blame.** Before naming a cause (the machine, the model, the runtime), read one
+   affected turn from start to end. A stage's times say that something is slow, never why.
+7. **Report cost with the work.** Each report to the owner on running tasks gives the reported
+   cost so far and what it bought. Money spent on a loop is reported as that.
+8. **Surface what is slow, unasked.** When tasks take too long or agents fail, tell the owner
+   what was measured and how the factory can be made faster. The factory is meant to be fast;
+   a slow one is a defect to report, not a condition to wait out.
+9. **A rule found this way goes where it acts.** A lesson about agents goes into the stage's
+   prompt or a check of the runtime, and a lesson about the foreman goes into this list.
