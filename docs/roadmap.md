@@ -647,7 +647,7 @@ merged before the child is delivered, the fix of decision 320, the extension mis
 
 #### 0.2.5: the review loop and the validation level
 
-**Built, on `main`.** Each of the four GitHub features ran once for real against a scratch
+**All five parts are in `v0.2.5`.** Each of the four GitHub features ran once for real against a scratch
 repository on 2026-12-20 ([status.md](status.md) says what ran and what did not); one defect was
 found and fixed (decision 377).
 
@@ -660,8 +660,8 @@ found and fixed (decision 377).
    (`x-ofs.readOnly`, decisions 364 to 368).
 5. Pull request artifacts (decisions 345 to 350).
 
-Before the tag: a cancel that stops the work in flight (found in the run recorded in
-[dogfood.md](dogfood.md)).
+Also in the tag: a cancel that stops the work in flight (decisions 378 and 379), found in the
+run recorded in [dogfood.md](dogfood.md).
 
 Built beside it, on `main`, because real runs asked for them:
 
@@ -685,13 +685,15 @@ Built beside it, on `main`, because real runs asked for them:
   over them. A reported cost and an estimate are never added into one figure.
 - **TypeScript 7.1** (decisions 343 and 344).
 
-In pull requests or saved on branches, not on `main`:
+- **CLI startup time** (decisions 371 to 374): a command's code loads when the command runs and
+  the CLI is one bundled file.
+- **Fewer processes per run of the test suite** (decisions 369, 370, 375, 376): 13,646 were
+  counted and about 9,400 are left; what is left is the runtime's own work per task.
 
-- CLI startup time (lazy command code, one bundled file): measured at 25 ms for `ofs --version`
-  and 115 ms for `ofs tasks` on one quiet machine.
-- Far fewer processes per run of the test suite (13,646 were counted, 88% of them `git` from test
-  setup); the aim is a tenth of that with every test kept.
-- A cancel that stops the work in flight and frees its run slot.
+After the tag, in work or saved on branches:
+
+- The test suite's wall time: a file takes about twenty times longer inside a whole run than
+  alone on a macOS machine, with most of the processor idle. The cause is being looked for.
 - A queue for heavy checks; ticket keys wherever a task is shown; a note on a gate that it is
   being verified; the reasoning effort of every turn in the log, and an effort per run.
 
