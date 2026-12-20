@@ -61,6 +61,7 @@ import {
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
 import type { Identities } from "../identity/tokens.js";
+import { withDelivered } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { taskOnto } from "../deliver/state.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
@@ -140,10 +141,9 @@ import {
 } from "./workspace.js";
 import { prepareWorkspace } from "./workspace-record.js";
 import {
-  deliverUndoneReason,
   guardAfter,
   guardBefore,
-  reviewUndoneReason,
+  stageUndoneReason,
   unlessUndone,
   type TurnGuardContext,
 } from "./turn-guard.js";
@@ -325,6 +325,8 @@ interface TurnAsk {
   review?: boolean;
   /** A delivering stage's turn: it may not change files either (docs/delivery.md). */
   deliver?: boolean;
+  /** A read-only stage's turn (`x-ofs.readOnly`): it may not change files (docs/execution.md). */
+  readOnly?: boolean;
 }
 
 /** A turn's result, its transcript row and events, and what the guard undid (docs/execution.md). */
@@ -1547,6 +1549,7 @@ export class Executor {
       limits: turnLimits(settings.turn),
       review: settings.review !== undefined,
       deliver: settings.deliver !== undefined,
+      readOnly: settings.readOnly === true,
     });
     const reject = (reason: string): Commit =>
       this.reject(rs, pos, {
@@ -1557,15 +1560,10 @@ export class Executor {
         events: asked.events,
         turn: asked.turn,
       });
-    // A review or a delivery that changed files is rejected like a failed check; its changes
-    // were undone (decisions 285 to 287).
-    if (asked.undone !== undefined) {
-      return reject(
-        settings.deliver === undefined
-          ? reviewUndoneReason(asked.undone)
-          : deliverUndoneReason(asked.undone),
-      );
-    }
+    // A review, a delivery or a read-only stage that changed files is rejected like a failed
+    // check; its changes were undone (decisions 285 to 287).
+    if (asked.undone !== undefined)
+      return reject(stageUndoneReason(settings, asked.undone));
     const parsed = parseStageReply(asked.result.text);
     if (!parsed.ok) return reject(parsed.error);
 
@@ -2154,8 +2152,11 @@ export class Executor {
         ],
       });
     }
+    // A delivering stage's outputs also carry the pull request the runtime opened or updated, so
+    // a later stage reads its address from an output (docs/delivery.md).
+    const ended = withDelivered(outputs, delivered.outputs);
     const next = clone(pos);
-    top(next).results[stage.name] = { visit, outputs };
+    top(next).results[stage.name] = { visit, outputs: ended };
     next.phase = this.normalizeGates(stage, {
       kind: "gates",
       stage: stage.name,
@@ -2169,7 +2170,7 @@ export class Executor {
       position: next,
       events: [
         ...events,
-        newEvent("output.accepted", { visit, attempt, outputs }, ctx),
+        newEvent("output.accepted", { visit, attempt, outputs: ended }, ctx),
         ...committed,
         ...evidence.events,
         ...documents.events,
@@ -2512,6 +2513,7 @@ export class Executor {
     // and moves whatever the permission policy says (docs/harness.md).
     if (ask.review) request.review = true;
     if (ask.deliver) request.deliver = true;
+    if (ask.readOnly) request.readOnly = true;
     if (replay !== undefined) request.replayContext = replay;
     return request;
   }
@@ -2529,6 +2531,7 @@ export class Executor {
       kind,
       review: ask.review,
       deliver: ask.deliver,
+      readOnly: ask.readOnly,
       sessionKey,
       attempt: meta.attempt ?? 1,
       visit: meta.visit,
@@ -2543,6 +2546,7 @@ export class Executor {
       visit: meta.visit,
       trees,
       deliver: ask.deliver === true ? true : undefined,
+      readOnly: ask.readOnly === true ? true : undefined,
     });
     this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
     let result: TurnResult;

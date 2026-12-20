@@ -368,6 +368,7 @@ whole task, and one worker can staff both a scope and a stage.
 | --- | --- | --- |
 | `stage` | what the policy allows | nothing more |
 | `stage` of a review stage (`review: true`) | read, search, run commands, under the policy | `edit`, `delete`, `move`: "a review stage's turn does not change files: it reports findings and the implementer makes the changes" |
+| `stage` of a read-only stage (`readOnly: true`, [execution.md](execution.md#turns-that-may-not-change-files)) | the same | `edit`, `delete`, `move`: "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change" |
 | `edge` | `read` and `search` with every path inside the workspace, if the policy allows them too | everything else: "a turn that picks the next stage only reads: it does not change files, run commands or use other tools" |
 | `gate` | the same | everything else: "a turn that decides whether a gate opens only reads: …" |
 | `judge` | the same (its workspace is an empty folder) | everything else: "a judge's turn only reads: …" |

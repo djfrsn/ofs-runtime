@@ -318,12 +318,36 @@ feedback the agent would have got next), so `retryTask` can continue from it.
 
 An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
 `judge` turn, every turn of a review stage (`x-ofs.review`,
-[review.md](review.md)) and every turn of a delivering stage (`x-ofs.deliver`,
-[delivery.md](delivery.md)) may not change the task's files. A delivering stage's
-turn writes the pull request's description and nothing else, so what is delivered
-is the commit the review saw (305). Two things hold them to it;
+[review.md](review.md)), every turn of a delivering stage (`x-ofs.deliver`,
+[delivery.md](delivery.md)) and every turn of a stage a factory declares
+**read-only** (`x-ofs.readOnly: true`) may not change the task's files. A
+delivering stage's turn writes the pull request's description and nothing else, so
+what is delivered is the commit the review saw (305). Two things hold them to it;
 a judge turn only the first, because it runs outside the executor's turns, in an
 empty folder of its own (285).
+
+**`x-ofs.readOnly`** is the general form of this for a stage that works for an
+agent: a stage that plans, reads or judges and whose change belongs to the stage
+that follows it (decision D-loop-1). It is a boolean on a leaf stage an
+agent works, and nothing else of the stage changes: its outputs, its schema, its
+checks, its gates and its session are what the factory writes.
+
+```yaml
+plan_fix:
+  worker: planner
+  prompt: Write the plan of the fix. Change no file.
+  outputs: The plan, and the acceptance criteria under "x-proof".
+  x-ofs:
+    readOnly: true
+```
+
+`ofs validate` refuses it on a stage that holds nested stages
+(`x-ofs/read-only-on-scope-stage`) and beside `x-ofs.run`
+(`x-ofs/read-only-with-run`): neither runs a turn, so the setting would hold
+nothing back. A review stage's and a delivering stage's turns are held to the same
+rule by their own settings, so `readOnly` beside one of them changes nothing and is
+accepted. [`examples/review-loop-factory`](../examples/review-loop-factory) uses it
+for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 
 **The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
@@ -359,13 +383,18 @@ branch:
    content and come back as they were. Putting back that does not reach the
    recorded state is an error of the run (an `error` event; the run stops), and
    the next turn of the task tries again (below).
-3. The turn of a review stage or of a delivering stage is rejected like a failed
-   check: it uses an attempt and the next attempt is told which files it changed
-   and that they were undone. A reviewer is told to report what should change as
-   findings instead; a delivering stage is told that the commit which is pushed is
-   the one the review saw, and to let the task go back to the stage that makes the
-   change. An edge or gate turn is asked again the way an answer that cannot be
-   read is (`edge.rejected`, `gate.rejected`, bounded by `maxAttempts`; 286).
+3. The turn of a review stage, of a delivering stage or of a read-only stage is
+   rejected like a failed check: it uses an attempt and the next attempt is told
+   which files it changed and that they were undone. A reviewer is told to report
+   what should change as findings instead; a delivering stage is told that the
+   commit which is pushed is the one the review saw, and to let the task go back to
+   the stage that makes the change; a read-only stage is told to write what should
+   change into its outputs. An edge or gate turn is asked again the way an answer
+   that cannot be read is (`edge.rejected`, `gate.rejected`, bounded by
+   `maxAttempts`; 286).
+
+`turn.started` carries which kind of turn it was (`deliver`, `readOnly`), so a
+crash is put back and reported with the right reason.
 
 **A crash between the turn and the putting back** (287). The next turn
 of the task, whatever its kind, first looks at the task's latest `turn.started`:

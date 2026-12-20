@@ -2,7 +2,7 @@ import type { Json, TurnKind } from "../model/types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
-import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
+import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { Position } from "./position.js";
 import type {
@@ -56,9 +56,9 @@ export type TaskStatusValue =
 
 /**
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
- * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
- * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`,
- * and the stack of a delivery in `StackPayloadMap`.
+ * ones of a task's documents in `DocumentPayloadMap`, the start of a turn and the guard of its
+ * result in `TurnGuardPayloadMap`, the push and the pull request of a delivery in
+ * `DeliverPayloadMap`, and the stack of a delivery in `StackPayloadMap`.
  */
 type ModulePayloads = HoldPayloadMap &
   DocumentPayloadMap &
@@ -176,25 +176,6 @@ export interface PayloadMap extends ModulePayloads {
     replayed: boolean;
   };
   "session.resumed": { sessionKey: string; sessionId: string | null };
-  /**
-   * The one event written before its step ends: appended in its own transaction right before the
-   * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
-   * worker, adapter and model are the envelope's, as in `turn.completed`. Nothing counts it; a turn
-   * never completed is asked again. `trees`: see `TreeSnapshot` (docs/execution.md).
-   */
-  "turn.started": {
-    kind: TurnKind;
-    sessionKey: string;
-    attempt: number;
-    visit?: number;
-    trees?: TreeSnapshot[];
-    /**
-     * A turn of a delivering stage (`x-ofs.deliver`), which may not change files as a review
-     * stage's turn may not: so a crash during it is put back with the right reason. Written
-     * only when it is true.
-     */
-    deliver?: boolean;
-  };
   "turn.completed": {
     kind: TurnKind;
     sessionKey: string;

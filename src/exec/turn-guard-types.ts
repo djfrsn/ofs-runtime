@@ -1,6 +1,7 @@
 /**
  * The types of the guard by result (285): the state of a task's git worktrees before a
  * turn that may not change them, what such a turn changed, and the event that records it.
+ * `turn.started`, which carries that state, is here too (its payload is the guard's).
  */
 import type { TurnKind } from "../model/types.js";
 import type { TextRef } from "./events.js";
@@ -48,8 +49,9 @@ interface UndoneTree extends Omit<TreeChange, "patch"> {
 
 /**
  * A turn that may not change the task's worktrees (an edge or gate turn, or the turn of a review
- * stage or of a delivering stage) changed one: the change is kept and the worktree is put back as
- * it was before the turn. The worker, adapter, model and stage are the envelope's.
+ * stage, of a delivering stage or of a read-only stage) changed one: the change is kept and the
+ * worktree is put back as it was before the turn. The worker, adapter, model and stage are the
+ * envelope's.
  */
 export interface TurnChangesUndonePayload {
   kind: TurnKind;
@@ -57,6 +59,8 @@ export interface TurnChangesUndonePayload {
   review: boolean;
   /** True for a turn of a delivering stage (`x-ofs.deliver`). */
   deliver?: boolean;
+  /** True for a turn of a stage declared read-only (`x-ofs.readOnly`). */
+  readOnly?: boolean;
   sessionKey: string;
   attempt: number;
   visit?: number;
@@ -69,7 +73,33 @@ export interface TurnChangesUndonePayload {
   trees: UndoneTree[];
 }
 
+/**
+ * The one event written before its step ends: appended in its own transaction right before the
+ * runtime asks an agent for a turn, so a turn of twenty minutes is visible while it runs. The
+ * worker, adapter and model are the envelope's, as in `turn.completed`. Nothing counts it; a turn
+ * never completed is asked again. `trees`: see `TreeSnapshot` (docs/execution.md).
+ */
+interface TurnStartedPayload {
+  kind: TurnKind;
+  sessionKey: string;
+  attempt: number;
+  visit?: number;
+  trees?: TreeSnapshot[];
+  /**
+   * A turn of a delivering stage (`x-ofs.deliver`), which may not change files as a review
+   * stage's turn may not: so a crash during it is put back with the right reason. Written only
+   * when it is true.
+   */
+  deliver?: boolean;
+  /**
+   * A turn of a stage declared read-only (`x-ofs.readOnly`), for the same reason. Written only
+   * when it is true.
+   */
+  readOnly?: boolean;
+}
+
 /** The payloads of the events of this module, by type (part of `PayloadMap`). */
 export interface TurnGuardPayloadMap {
+  "turn.started": TurnStartedPayload;
   "turn.changes_undone": TurnChangesUndonePayload;
 }

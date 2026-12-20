@@ -611,7 +611,10 @@ describe("ofs improve: refusals", () => {
         name,
       ).toBe("factory/workers/implementer/worker.md");
     }
-  });
+    // Ten whole `ofs improve` runs, each with its own git worktree: about half a minute of work
+    // on a quiet machine, and past the default limit on a busy one, which the limit is not there
+    // to measure (see vitest.config.ts).
+  }, 120_000);
 
   it("past the bound nothing is kept: no branch, no worktree, and the signals still count", async () => {
     const s = await setup({ maxTurns: 2 });

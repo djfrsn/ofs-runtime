@@ -24,6 +24,7 @@ import type { Json, Stage } from "../model/types.js";
 import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { composeDescription, DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
+import { deliveredPullRequest, type DeliveredPullRequest } from "./outputs.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
 import {
   linkStack,
@@ -67,6 +68,11 @@ export interface DeliveryOutcome {
   events: NewEvent[];
   /** Set when the delivery did not finish: the stage's attempt fails with this reason. */
   failed?: { reason: string };
+  /**
+   * The pull request this delivery opened or updated, for the stage's outputs: the runtime's own
+   * two keys beside the words of the description (`src/deliver/outputs.ts`).
+   */
+  outputs?: DeliveredPullRequest;
 }
 
 /** The `git` and `gh` of one delivery, and how each is run. */
@@ -472,6 +478,9 @@ function stackedOutcome(
     events.push(newEvent("deliver.stack_linked", linked, context));
   if (failed !== undefined)
     events.push(newEvent("deliver.stack_failed", failed, context));
-  if (problem === undefined) return { events };
-  return { events, failed: { reason: problem } };
+  // The pull request goes into the stage's outputs whether or not the stack step succeeded: it is
+  // open, and the log says so.
+  const outputs = deliveredPullRequest(result.pr);
+  if (problem === undefined) return { events, outputs };
+  return { events, outputs, failed: { reason: problem } };
 }

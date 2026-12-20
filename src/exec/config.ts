@@ -47,6 +47,8 @@ export interface StageSettings {
   review?: ReviewSettings;
   /** `x-ofs.deliver`: the runtime pushes and opens the pull request when the stage's work is committed (docs/delivery.md). */
   deliver?: DeliverSpec;
+  /** `x-ofs.readOnly`: the stage's turn may not change files (docs/execution.md). */
+  readOnly?: true;
 }
 
 export interface GateSettings {
@@ -253,6 +255,12 @@ export function stageSettings(stage: Stage, defaults: Defaults): StageSettings {
     session: session.data,
   };
   if (outputSchema) settings.outputSchema = outputSchema;
+  // A stage whose turn may not change files: the permission rules of the turn's kind refuse its
+  // edits and the guard by result undoes a change it made anyway (docs/execution.md).
+  const readOnly = z.boolean().safeParse(x["readOnly"] ?? false);
+  if (!readOnly.success)
+    throw new ConfigError(`${where}: x-ofs.readOnly must be true or false`);
+  if (readOnly.data) settings.readOnly = true;
   const review = setting(() => reviewSettings(x["review"], where));
   if (review) {
     settings.review = review;

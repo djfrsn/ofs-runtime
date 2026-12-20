@@ -3,8 +3,9 @@
  * command on the interval until it succeeds, the task holds no run slot in between, and the
  * `x-ofs.finally` step runs when the task reaches its end.
  *
- * The clock is the runtime's (every state store reads it), moved on by a short real interval, so
- * the foreground wait of `ofs run` ends after a few milliseconds and not after half a minute.
+ * The clock is the runtime's (every state store reads it), and it moves a step with each reading
+ * instead of with real time, so the foreground wait of `ofs run` ends after a few polls and not
+ * after half a minute.
  */
 import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,16 +42,23 @@ const RULES: FakeRule[] = [
 ];
 
 /**
- * A clock that jumps 30 seconds (the wait's interval) every few real milliseconds, so a wait of
- * any length is over in the time a few polls take.
+ * A clock that moves 200 ms with every reading, so the wait's 30-second interval is over after a
+ * few dozen polls (the foreground wait reads the clock each poll) and a wait of any length is over
+ * in the time those polls take.
+ *
+ * It moves with the readings and not with real time on purpose: a machine busy with the rest of
+ * the suite would otherwise let minutes of clock time pass while one command runs, and the task
+ * would stop waiting at `x-ofs.run.retry.timeoutSeconds` for no reason of its own.
  */
 function movingClock() {
   let now = 1_700_000_000_000;
-  const timer = setInterval(() => {
-    now += 30_000;
-  }, 5);
-  timer.unref();
-  return { now: () => now, stop: () => clearInterval(timer) };
+  return {
+    now: () => {
+      now += 200;
+      return now;
+    },
+    stop: () => {},
+  };
 }
 
 async function setup() {

@@ -1,0 +1,197 @@
+schemaVersion: "0.2.0"
+name: review-loop-factory
+description: >-
+  The review loop from people: the runtime opens a pull request, waits for the review people
+  leave on it, has a fix planned and the plan approved by a person, makes the fix and pushes it
+  to the same pull request, and waits again. Every edge of the loop is decided by code, by an
+  output or by a gate's answer — the foreman chooses none — and the validation level of the fix
+  is fixed once, at the plan gate. See docs/review-loop.md.
+
+codeForges:
+  - github
+
+# One repository: a delivery delivers one repository per task (docs/delivery.md).
+repositories:
+  - owner: example
+    name: demo-app
+
+workerDefaults:
+  model: sonnet
+
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+
+  stages:
+    implement:
+      worker: implementer
+      prompt: |
+        Make the change the request describes. Keep the diff small and add or update tests.
+        Do not commit and do not push; the runtime commits your work.
+      outputs: A one-paragraph summary of the change.
+      x-ofs:
+        checks:
+          - name: tests
+            run: npm test
+            timeoutSeconds: 600
+      to: deliver
+
+    # The delivering stage. Its turn writes the words of the pull request's description and may
+    # not change files; the runtime pushes the task's branch and opens the pull request, or
+    # updates the one that is already open — so the second and every later visit of this stage
+    # updates the same pull request (docs/delivery.md). Besides the words of the description, the
+    # stage's outputs carry the pull request the runtime opened or updated:
+    # `pullRequestUrl` and `pullRequestNumber`, which is how the wait below is told what to ask
+    # GitHub about.
+    deliver:
+      worker: implementer
+      prompt: >-
+        Write the description of the pull request for the change of this task. Do not push and do
+        not run gh: the runtime delivers.
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        deliver:
+          draft: false
+          review: false
+      to: wait_for_review
+
+    # The wait. A command stage, so no model decides anything here: the command asks `gh` for the
+    # pull request's review decision and the bodies of its reviews, and is run again every five
+    # minutes while there is none (`exitCodes` maps 75 to `retry`, docs/execution.md). It ends
+    # with `state` — `approved` or `changes_requested` — and the review comments as the stage's
+    # outputs, which the next stage reads.
+    #
+    # Exit codes, and what each means to a reader of a failed task:
+    #   0   a review decision is in: the outputs hold it;
+    #   75  no review decision yet: run again at the next interval;
+    #   71  `gh` could not be asked: treated as "no answer yet" and run again, so one failed call
+    #       does not end a task that waits for days; the retry limits end the waiting;
+    #   70  the pull request is merged or closed while the task waited: the task fails with that
+    #       as its reason, because the decision was taken outside the loop (docs/review-loop.md).
+    wait_for_review:
+      worker: foreman
+      prompt: |
+        The runtime runs a command instead of an agent turn: it asks GitHub for the review state
+        of the pull request this task delivered and for the review comments, and is run again
+        every five minutes until a person has approved it or asked for changes.
+      outputs: >-
+        { "state": "approved" or "changes_requested", "comments": the bodies of the reviews },
+        written by the command.
+      x-ofs:
+        # Three rounds of the loop, and then a person decides instead of the task failing: the
+        # runtime opens its own `visit-limit` gate (accept, again, stop) on the stage the edge
+        # leaves, and `accept` takes the forward edge named here (docs/execution.md).
+        maxVisits: 3
+        atVisitLimit:
+          gate: true
+          accept: end
+        run:
+          shell: sh
+          # Written for `sh`; on Windows the runtime starts Git for Windows' `sh`, never WSL's.
+          # The pull request's address arrives as a variable, never as part of this text: an
+          # earlier stage's output is written by an agent, and `{{` in a command is refused at
+          # `ofs validate`.
+          command: |
+            status=$(gh pr view "$PR_URL" --json state,reviewDecision --jq '[.state, (.reviewDecision // "NONE")] | join(" ")') || exit 71
+            case "$status" in
+              "OPEN APPROVED"|"OPEN CHANGES_REQUESTED") ;;
+              "OPEN "*) echo "no review decision yet ($status)" >&2; exit 75 ;;
+              *) echo "the pull request is not open any more ($status)" >&2; exit 70 ;;
+            esac
+            gh pr view "$PR_URL" --json reviewDecision,reviews --jq '{ state: (if .reviewDecision == "APPROVED" then "approved" else "changes_requested" end), comments: ([.reviews[] | select((.body // "") != "") | ((.author.login // "a reviewer") + " (" + .state + "): " + .body)] | join("\n\n")) }' > "$OFS_OUTPUTS_FILE" || exit 71
+          timeoutSeconds: 120
+          env:
+            PR_URL: "{{outputs.deliver.pullRequestUrl}}"
+          exitCodes:
+            0: success
+            75: retry
+            71: retry
+            70: fail
+            default: fail
+          retry:
+            intervalSeconds: 300
+            # The first limit reached ends the waiting: two days of five-minute runs.
+            maxRuns: 576
+            timeoutSeconds: 172800
+        outputSchema:
+          type: object
+          required: [state, comments]
+          properties:
+            state: { enum: [approved, changes_requested] }
+            comments: { type: string }
+      to:
+        # Both edges carry a condition on the wait's own output, so the runtime follows the list
+        # itself and no foreman turn is made.
+        - stage: plan_fix
+          when: The reviewers asked for changes.
+          x-ofs:
+            when: { output: state, equals: changes_requested }
+        - stage: end
+          when: The pull request is approved.
+          x-ofs:
+            when: { output: state, equals: approved }
+
+    # The plan. `x-ofs.readOnly` holds this stage's turn to its outputs: it may not edit, delete
+    # or move a file, and a change it makes anyway is undone and the attempt rejected
+    # (docs/execution.md). The plan says what the fix is and, as an `x-proof` record, at what
+    # level each criterion of the fix will be validated — a red/green test, a command, a person
+    # reading the diff (docs/proof.md). A person approves exactly that at the gate below.
+    plan_fix:
+      worker: planner
+      prompt: |
+        The reviewers asked for changes. Read their comments in the outputs of the
+        wait_for_review stage and the diff of this task, and write the plan of the fix: what you
+        will change, and under "x-proof" the acceptance criteria of the fix with the proof of
+        each. Change no file: this stage plans, and the fix stage makes the change.
+      outputs: A short plan of the fix, and the acceptance criteria with their proofs under "x-proof".
+      x-ofs:
+        readOnly: true
+        proofPlan:
+          gate: approve-plan
+          approve: [approve]
+      gates:
+        approve-plan:
+          prompt: >-
+            Approve the fix plan? The fix is made and validated exactly as the plan says, and no
+            later stage decides that again. 'revise' sends the plan back with your notes; 'stop'
+            leaves the pull request as it is and ends the task.
+          outputs: "'approve', 'revise' with notes, or 'stop'."
+          x-ofs:
+            answers: [approve, revise, stop]
+            # The evidence rests on a person having read the plan: no delegate answers this one.
+            answeredBy: person
+      to:
+        # Every edge reads the gate's answer from the task's log, in code (docs/execution.md).
+        - stage: fix
+          when: The plan was approved.
+          x-ofs:
+            when: { gate: approve-plan, equals: approve }
+        - stage: plan_fix
+          when: The plan has to be revised.
+          x-ofs:
+            when: { gate: approve-plan, equals: revise }
+        - stage: end
+          when: The person stopped the loop.
+          x-ofs:
+            when: { gate: approve-plan, equals: stop }
+
+    # The fix. It declares `evidence: collect` and names no criterion and no command of its own:
+    # the runtime proves every criterion of the plan the person approved, in clean checkouts of
+    # the commit it made, and a failed criterion rejects the attempt like a failed check. So the
+    # validation level of the fix is the one the plan gate approved, and nothing after that gate
+    # decides it again.
+    fix:
+      worker: implementer
+      prompt: |
+        Make the change the approved fix plan describes, and add the files its criteria name.
+        Keep the diff small. Do not commit and do not push; the runtime commits your work.
+      outputs: A one-line summary of the fix.
+      x-ofs:
+        evidence: collect
+        checks:
+          - name: tests
+            run: npm test
+            timeoutSeconds: 600
+      # Back to the delivering stage, which updates the same pull request, and then to the wait.
+      to: deliver

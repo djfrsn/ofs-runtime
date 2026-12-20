@@ -63,6 +63,23 @@ blueprint:
 | `approach` | 1500 characters | A few short points a developer reads in a minute |
 | `keyFunctions` | 8 entries of `{ path, name, why }` (200 / 120 / 200 characters) | The functions, types or files that carry the change |
 
+Two more are the runtime's own, added to the stage's outputs when the delivery has finished, so a
+later stage of the task reads the pull request's address from an output instead of guessing it from
+a branch name (decision D-loop-2, `src/deliver/outputs.ts`):
+
+| Output | What it is |
+| --- | --- |
+| `pullRequestUrl` | The address of the pull request that was opened or updated |
+| `pullRequestNumber` | Its number |
+
+They are written whenever `deliver.pull_request` is (a stack that could not be linked still fails
+the attempt, and the pull request is open). An agent writes neither: the turn's outputs are
+validated before the delivery runs, and these two are put on top of them when it is done. A later
+stage reads one with `{{outputs.<the delivering stage>.pullRequestUrl}}` in `x-ofs.run.env`
+([execution.md](execution.md#a-command-stage)), which is how the wait of
+[`examples/review-loop-factory`](../examples/review-loop-factory) is told what to ask GitHub about
+([review-loop.md](review-loop.md)).
+
 A reply that does not match — an approach over the limit, a ninth key function, a missing field —
 is rejected and the stage is asked again, within `x-ofs.maxAttempts`, like any invalid output.
 The runtime adds a section to the stage's prompt that says what each one is for, so a factory does

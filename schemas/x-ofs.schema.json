@@ -352,6 +352,10 @@
           ],
           "description": "worker (default): one conversation per task and worker. fresh: a new conversation for each visit."
         },
+        "readOnly": {
+          "type": "boolean",
+          "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages (docs/execution.md)."
+        },
         "review": {
           "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema.",
           "oneOf": [
