@@ -1,7 +1,7 @@
 # Moving the control room to the new design
 
-Status: approved by the owner on 2026-12-19, with the decisions recorded below; three points
-remain open (question 6, and sections 14.5 and 14.7 on starting a sync from the page). Nothing
+Status: approved by the owner on 2026-12-19, with the decisions recorded below; one point
+remains open (section 14.5: who may start an improvement session). Nothing
 here is built. It proposes changes to
 `roadmap.md` (section 12) and does not make them.
 
@@ -973,7 +973,8 @@ Each with a recommendation. The first three are the ones that hold up the start.
    of its own; nothing in slices 0 to 26 assumes it.
 5. **Paths of this machine on the page** (G5). *Decided: as recommended.* Recommended: allow paths under the state home and
    the factory's own folders, shown with `~`; never others.
-6. **Actions the runtime does not have** (*open; the owner is undecided*): send a gate back to
+6. **Actions the runtime does not have** (*decided: as recommended; a gate shows the answers its
+   factory declares and nothing else*): send a gate back to
    *any* earlier stage; send a failed run back; keep the old definition for a held run. The
    reason to leave them out is not difficulty. Today the blueprint decides where a run can go:
    a gate offers the answers its factory declares, and each answer has a transition. The
@@ -1117,7 +1118,8 @@ Agreed with the owner. Read-only from the first plugin release:
 - **A problem on the dashboard** when a plugin is paused or far behind.
 - **Commands to copy** for every lifecycle step.
 
-Later, behind the PIN: enable and disable per factory, sync now and start syncing, update
+Later, behind the PIN: enable and disable per factory, sync now and start syncing (decided: the
+page may, as it may start the runner), update
 with approval of new permissions, settle an ambiguous observation, uninstall and purge.
 
 Not in the page: installing a plugin (it brings code onto the machine; that stays in a
