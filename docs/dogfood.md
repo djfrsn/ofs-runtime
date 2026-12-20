@@ -15,12 +15,15 @@ zero.
   change is pushed and its **pull request** opened by the runtime, `ship` means that a person
   merges that pull request rather than a branch on one machine, and `rework` sends the task back
   to `implement` and updates the same pull request ([`delivery.md`](delivery.md)). No task of this
-  record ran with it.
+  record has run with it yet.
 - **Home:** the default `$OFS_HOME` of one machine. The tests never touch it: a test file that
   creates the default home fails (decision 72).
 - **Models:** implementer Claude Opus; reviewer chosen by the review policy, every time Codex
   `gpt-5.6-luna` (independence `different-family`); foreman Claude Sonnet; reporter Claude Haiku.
-  At most two tasks ran at once.
+  At most two tasks ran at once. Changed on 2026-12-19 and 2026-12-20, for tasks started after
+  the change: the foreman role on Codex `gpt-6.1-terra`, the reviewer candidate Codex
+  `gpt-6.2-sol`, the implementer at reasoning level `medium`, and up to six tasks at once. No
+  task has yet ended under the new roles, so nothing is known about them.
 - **Two paths out of `ship`** (decision 73). The gate has an `openIf` command: it opens when the
   task changed a file outside `src/ui/`, `src/numbers/`, `test/ui/`, `test/browser/`,
   `test/numbers/` and `docs/`. A change inside those folders completes without a gate, and the
@@ -402,6 +405,70 @@ What went wrong, none of it in the tasks' own checks:
 
 Seven tasks have run since the visit limit was raised to six, and all ended at the gate.
 
+### 0.2.5 and the tasks beside it: twelve tasks, and four hours lost to a loop
+
+Twelve tasks ran on 2026-12-19 and 2026-12-20. Five ended at the gate and were merged. One failed
+on its check. Six were cancelled by the owner, and the work of four of them was then taken by
+hand from their worktrees.
+
+| Key | Task | What | End | Reported cost | How it reached `main` |
+|---|---|---|---|---|---|
+| | `t-2t5gkf` | TypeScript 7.1 | gate | 5.96 USD | pull request, CI |
+| `0.2.5-5` | `t-yg7hu3` | pull request artifacts | gate | 61.28 USD | pull request, CI |
+| `0.2.5-2` | `t-udg7vc` | this factory delivers a pull request | gate | 65.96 USD | pull request, CI; three test changes made for load taken out |
+| `0.2.5-3` | `t-k828hh` | a review posted on the pull request | gate | 55.92 USD | pull request, CI; five conflicts resolved by hand |
+| `0.2.5-4` | `t-zvqg4g` | the review loop from people | failed on its check | 69.32 USD | integrated by hand by a subagent, which found and fixed seven defects no review had seen |
+| `X-cost-estimate` | `t-kd2pt8` | an estimated cost for turns with no reported cost | cancelled | 79.68 USD | taken by hand, pull request, CI |
+| `X-startup` | `t-d7ajbd` | CLI startup time | cancelled | 60.31 USD | taken by hand; in a pull request |
+| `X-keys` | `t-75wh5d` | ticket keys wherever a task is shown | cancelled | 87.18 USD | not yet: saved on a branch |
+| `X-check-queue` | `t-aktc55` | a queue for heavy checks | cancelled | 97.01 USD | not yet: saved on a branch |
+| `X-gate-claim` | `t-7mbh2d` | a note on a gate that it is being verified | cancelled | 30.60 USD | not yet: saved on a branch |
+| `X-effort-log` | `t-j9rhut` | the reasoning effort of every turn in the log | cancelled | 27.87 USD | not yet: saved on a branch |
+| `X-effort-per-run` | `t-hx3mwv` | an effort per run | cancelled in its first minutes | none | nothing to take |
+
+The reported cost is 641 USD and leaves out every turn that was cut off, so the real figure is
+higher. Most of it bought nothing, for one reason:
+
+**The agents ran the whole suite against each other.** The implementer's prompt said to run
+`npm run check` and make it pass. With six tasks on one machine the check failed on timing, so
+each agent ran it again: 140 whole-suite runs in about four hours, each starting some 13,600
+processes (88% of them `git`, from test setup). No agent could finish its turn, and one turn
+lasted two hours and seventeen minutes after its last real change. What made it worse:
+
+- macOS's own code-assessment service used more processor time than the tests did (measured at 4
+  to 19 cores), because every started process is assessed. The load average stayed between 70
+  and 90 on a machine with 30 cores, with a third of the processor idle.
+- The foreman read the tasks' stage times and not the turns, named the machine as the cause, and
+  missed two open gates for two hours because its wait had ended for another task.
+- `ofs cancel` did not stop the agent of a cancelled task, and `ofs start` kept its run slot, so
+  nothing queued could start until the processes were stopped by hand. Agent processes of tasks
+  that had ended hours before were still alive.
+
+What was changed because of it:
+
+- The implementer's prompt: run what covers the change while working, the whole gate once, and
+  end the turn when a failing test passes alone ([`factory/stages/implement.md`](../factory/stages/implement.md)).
+- An operating procedure for the session that starts tasks, in [`CLAUDE.md`](../CLAUDE.md): a
+  wait over every open task, a look inside each running turn every 30 minutes, and limits at
+  which it acts.
+- While the machine was loaded, the verdict on a merge was CI on a pull request, and not a run of
+  the check on that machine.
+- In work, not on `main` yet: fewer processes per suite run, a cancel that stops the work in
+  flight, and the queue for heavy checks.
+
+Other things these tasks showed:
+
+- A task that fails on its check can hold finished work. The review loop's work was whole; its
+  integration by hand then found seven defects in it, among them a wait that would have ended at
+  once on GitHub's stale "changes requested" after a fix was pushed. None of the task's own
+  reviews could have seen that: the task never reached review.
+- Two tasks built the same thing in two shapes (the pull request of a delivery as a stage
+  output), because they ran side by side from the same base.
+- A role changed in the machine config reaches only tasks started after the change.
+
+The foreman answered the two `0.2.5` gates as a declared delegate (`ofs answer --as foreman`);
+the log says `by: delegate`.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.
@@ -410,6 +477,11 @@ Seven tasks have run since the visit limit was raised to six, and all ended at t
   the foreman's run) and by the foreman looking at the overview, the task page, the numbers and
   the map on this home. They were not each checked by hand.
 - No task was retried or cancelled: the one failed task was merged from its branch by hand.
+  Since then (2026-12-20) seven tasks were cancelled by the owner; none was retried.
+- None of 0.2.5 has run against GitHub: no pull request opened by this factory, no review posted
+  under the App identity, no artifact published, no round of the review loop.
+- The new roles (Terra as foreman, `gpt-6.2-sol` as reviewer, `medium` effort) were never
+  observed in a finished task.
 - The improvement proposal was not benchmarked (no suite) and was not merged.
 - The second candidate (the review loop) got no proposal: the foreman had already changed the
   review prompt by hand.
