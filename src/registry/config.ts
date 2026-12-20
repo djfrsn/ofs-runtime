@@ -21,6 +21,7 @@ import { isAbsolute, join } from "node:path";
 import { parse, stringify } from "yaml";
 import { z } from "zod";
 import { ofsHome } from "../exec/home.js";
+import { NO_QUEUE, QUEUE_NAME } from "../exec/queue-types.js";
 import { identitiesSchema } from "../identity/config.js";
 import { resolveAdapters } from "../harness/adapters.js";
 import {
@@ -61,6 +62,26 @@ const limitsSchema = z
     parallelRuns: z.number().int().min(1).default(DEFAULT_PARALLEL_RUNS),
     /** Optional per-factory share of `parallelRuns`, keyed by factory id or name. */
     factories: z.record(z.string().min(1), z.number().int().min(1)).default({}),
+    /**
+     * Heavy commands running at the same time on this machine, per queue name: how many of a
+     * factory's checks and of its agents' own `ofs check-slot` runs may run together, across
+     * every task and every runtime process of this home (docs/execution.md). A queue this map
+     * does not name gets its documented default.
+     */
+    queues: z
+      .record(
+        z
+          .string()
+          .regex(
+            QUEUE_NAME,
+            "must be a queue name (lower case letters, digits and -)",
+          )
+          .refine((q) => q !== NO_QUEUE, {
+            message: `${NO_QUEUE} is not a queue: it is what a factory writes to keep a command out of every queue`,
+          }),
+        z.number().int().min(1),
+      )
+      .default({}),
   })
   .strict();
 
@@ -244,10 +265,11 @@ export function readConfig(
   return parseConfig(raw);
 }
 
-/** The limits as written: an empty per-factory share is left out. */
+/** The limits as written: an empty per-factory share and an empty queue map are left out. */
 interface WrittenLimits {
   parallelRuns: number;
   factories?: MachineConfig["limits"]["factories"];
+  queues?: MachineConfig["limits"]["queues"];
 }
 
 /** The config as written to config.yaml; keys are added in the order they appear in the file. */
@@ -272,6 +294,8 @@ function serializable(config: MachineConfig): WrittenConfig {
   };
   if (Object.keys(config.limits.factories).length > 0)
     limits.factories = config.limits.factories;
+  if (Object.keys(config.limits.queues).length > 0)
+    limits.queues = config.limits.queues;
   out.limits = limits;
   if (config.commands.env.pass.length > 0) out.commands = config.commands;
   if (config.permissions !== undefined) out.permissions = config.permissions;

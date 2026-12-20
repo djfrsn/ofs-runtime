@@ -11,6 +11,7 @@ export * from "./home.js";
 export * from "./ids.js";
 export * from "./interventions.js";
 export * from "./log.js";
+export * from "./log-normalize.js";
 export type * from "./position.js";
 export * from "./protocol.js";
 export * from "./rebuild.js";

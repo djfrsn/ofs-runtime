@@ -21,8 +21,15 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
-Before you finish, run `npm run check` and make it pass. The runtime runs the install and
-`npm run check` again itself; your word is not what counts.
+Before you finish, run the whole gate as `ofs check-slot -- npm run check` and make it pass. The
+runtime runs the install and `npm run check` again itself; your word is not what counts.
+
+`ofs check-slot` waits until this machine has a free slot for a heavy command and then runs it,
+so the gate runs of the tasks beside yours do not choke the machine. It needs no gate and no
+person, its exit code and its output are the command's own, and the waiting counts against no
+limit of yours. A bare `npm run check`, a bare `npm test` and a bare full `vitest run` are
+refused; a run of one test file (`npx vitest run test/exec/store.test.ts`) is not heavy, needs no
+slot and is not refused.
 
 `npm run check` is the quality gate (`docs/quality.md`). New code meets every rule. Never raise a
 pin in `quality/pins/`, never add a comment that switches a check off, and never weaken a

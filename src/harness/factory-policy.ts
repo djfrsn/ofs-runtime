@@ -1,7 +1,8 @@
 /**
  * The permission policy one factory runs under on this machine: the runtime's own default, then
- * the machine config's `permissions`, then the factory's `x-ofs.permissions`, each applied with
- * `applyPolicyOverride` (docs/config.md, docs/harness.md).
+ * the machine config's `permissions`, then the factory's `x-ofs.permissions`, and last the deny
+ * rules of its `x-ofs.heavyCommands`, which no override can loosen because they come after it
+ * (docs/config.md, docs/harness.md).
  *
  * An invalid override is a diagnostic and refuses the factory rather than dropping a rule, so the
  * caller pushes the diagnostics with its other problems.
@@ -13,6 +14,7 @@ import {
   defaultPermissionPolicy,
   type PermissionPolicy,
 } from "./permissions.js";
+import { heavyCommandRules } from "./queue-rules.js";
 
 /** The `permissions` of a factory's `x-ofs` block (checked by `applyPolicyOverride`). */
 const xofsPermissionsSchema = z.object({ permissions: z.unknown() });
@@ -43,8 +45,18 @@ export function factoryPermissionPolicy(input: {
     xofs.success ? xofs.data.permissions : undefined,
     "x-ofs.permissions",
   );
+  // Last, so a factory that replaces the whole policy still has its own heavy commands refused
+  // when they are run bare: the rules are the factory's own words, not a limit put on it.
+  const heavy = heavyCommandRules(input.factory);
   return {
-    policy: factoryPolicy.policy,
-    diagnostics: [...machinePolicy.diagnostics, ...factoryPolicy.diagnostics],
+    policy: {
+      default: factoryPolicy.policy.default,
+      rules: [...factoryPolicy.policy.rules, ...heavy.rules],
+    },
+    diagnostics: [
+      ...machinePolicy.diagnostics,
+      ...factoryPolicy.diagnostics,
+      ...heavy.diagnostics,
+    ],
   };
 }

@@ -23,6 +23,7 @@ import { roleAdapters } from "../../review/roles.js";
 import { findCheckout } from "../../registry/registry.js";
 import { git, workTreeRoot } from "../../registry/git.js";
 import { repoLabel } from "../../registry/remote.js";
+import { queueChecks } from "../../runtime/queue-doctor.js";
 import {
   FactoryNotRunnableError,
   type Runtime,
@@ -436,6 +437,8 @@ export const doctorCommand: CliCommand = {
                 { used, offline },
                 add,
               );
+            for (const line of await queueChecks(runtime, config))
+              add(line.status, line.check, line.detail);
             checkAdapters(runtime, config, used, add);
             const openSessions = opts.sessions && !offline;
             const sessions = openSessions

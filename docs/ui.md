@@ -138,6 +138,11 @@ to exactly those tasks and says so above it, with a button that drops the filter
 each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
 behind them.
 
+Where the status's meaning would be, a task one of whose commands **waits for a slot** of a queue
+of heavy commands says that instead — which command waits, in which queue, how many are ahead, and
+that no command of the task is running (`waitingForSlot` of `/api/tasks`,
+[`execution.md`](execution.md#the-queue-of-heavy-commands)).
+
 **Finished** is the time of the task's terminal event, and is empty for a task that has not
 finished. The column header is a button that sorts the list by it, newest first, with the tasks
 that have not finished after them; the sort is in the address (`?sort=finished`), so the order can

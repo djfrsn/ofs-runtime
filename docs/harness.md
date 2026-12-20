@@ -357,6 +357,50 @@ older `ofs … answer` rule matches `answer` anywhere after the word `ofs`, so
 it also refuses, for example, `cat` of the workspace's own `src/answer.ts` by its absolute
 path under `~/.ofs`.
 
+### Heavy commands of the factory's agents
+
+A factory names the commands that are **heavy** when its own agents run them, so that an
+implementer's own test run waits in the same queue the runtime's checks wait in
+([execution.md](execution.md#the-queue-of-heavy-commands)):
+
+```yaml
+x-ofs:
+  heavyCommands:
+    - commands: ['\bnpm\s+run\s+check\b']        # regexes, as a permission rule has them
+      queue: heavy                               # default `heavy`
+      reason: the whole gate takes this machine's cores for minutes
+```
+
+Each entry becomes **one deny rule** of that factory's policy, applied after the machine's
+override and the factory's own `x-ofs.permissions`, so a policy that replaces everything still
+has these: they are the factory's own words, not a limit put on it (decision D-queue-6). The
+reason the agent is shown names the command to run instead: *the whole gate takes this machine's
+cores for minutes: run it as `ofs check-slot -- <command>`, which waits for a slot of the heavy
+queue* (with `--queue <name>` when the entry names another queue). Only what the factory names is
+refused: a narrow run of one test file is not heavy, needs no slot and is allowed as before.
+
+What counts as going through the queue is read strictly, so that the rule cannot be satisfied by
+a slot of the wrong queue or by another command on the same line:
+
+- **Each command of the line is read on its own** (`;`, `&&`, `||`, `|` and a new line separate
+  them). `ofs check-slot -- npm run check && npx vitest run` refuses the second command and
+  allows the first; `echo hi && ofs check-slot -- npm test` is allowed.
+- **The call has to take a slot of the entry's own queue.** An entry in `browser` is satisfied
+  only by `ofs check-slot --queue browser` (`--queue=browser` too), never by a bare
+  `ofs check-slot`, which would take a slot of `heavy` and leave the browser limit unused. An
+  entry in `heavy` is satisfied by a call that names no queue or names `heavy`, and not by one
+  that names another.
+
+What the rule still does not catch is what the rules above do not catch: a script file, an
+`eval`, a command built from a variable, or a `--queue` written inside the command after the `--`
+rather than as `check-slot`'s own option. The policy is a guard against an agent's mistakes, not
+a sandbox. A declaration that is not a list of such groups, and a pattern that is not a regular
+expression, are diagnostics (`x-ofs/heavy-commands-invalid`,
+`x-ofs/heavy-commands-invalid-pattern`) and refuse the factory rather than dropping a rule.
+
+`ofs check-slot` itself is an ordinary allowed command: it answers no gate, cancels and retries
+nothing, and a person needs it too ([cli.md](cli.md)).
+
 ### The kind of the turn
 
 Before the policy, each request is checked against the kind of the turn it belongs to

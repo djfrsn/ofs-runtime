@@ -217,9 +217,6 @@
     },
     "src/runtime/run.ts": {
       "eslint(complexity)": 1
-    },
-    "src/runtime/runtime.ts": {
-      "eslint(max-params)": 1
     }
   }
 }

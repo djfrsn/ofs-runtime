@@ -82,7 +82,9 @@ export function StatusWithMeaning(props: {
         data-slot="status-meaning"
         className="mt-3xs block text-sm leading-tight break-words text-muted"
       >
-        {statusMeaning(props.task.status)}
+        {/* A command of the task waits for a slot of a queue of heavy commands: say that
+            instead, because no command of the task is running (docs/execution.md). */}
+        {props.task.waitingForSlot?.message ?? statusMeaning(props.task.status)}
       </span>
     </>
   );

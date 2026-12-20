@@ -21,7 +21,8 @@ import {
 } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import { slotRequest, type Held } from "./machine.js";
-import type { FactoryRuntime, Runtime } from "./runtime.js";
+import type { FactoryRuntime } from "./factory-runtime.js";
+import type { Runtime } from "./runtime.js";
 import { sleep } from "./sleep.js";
 
 /**

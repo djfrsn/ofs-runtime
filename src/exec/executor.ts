@@ -48,6 +48,13 @@ import {
   type FinallyStep,
 } from "./finally-steps.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
+import type { CommandQueue } from "./queue-types.js";
+import {
+  freeOnThrow,
+  runQueued,
+  takeSlot,
+  type SlotContext,
+} from "./queue-wait.js";
 import {
   ConfigError,
   factoryDefaults,
@@ -56,6 +63,7 @@ import {
   runSettings,
   stageSettings,
   type Defaults,
+  type OpenIfSpec,
   type RunSpec,
   type StageSettings,
 } from "./config.js";
@@ -206,6 +214,12 @@ export interface ExecutorOptions {
   stopAfterStage?: string;
   /** The review policy of review stages (`x-ofs.review`): the machine's role mappings. Default: no mappings. */
   review?: ReviewPolicy;
+  /**
+   * The machine's queue of heavy commands (`limits.queues`, docs/execution.md): a check, an
+   * `openIf` command or a command stage that belongs to a queue waits for a slot of it before it
+   * starts. Default: none, so every command starts at once (an embedder with no `$OFS_HOME`).
+   */
+  queue?: CommandQueue | undefined;
   /** Digest of the factory's own files (decision 256). Default: `factoryDigest(factory)`. */
   factoryDigest?: string;
   /** Reads the factory's files again and returns their digest (decision 260). Default: none. */
@@ -460,6 +474,8 @@ export class Executor {
   private readonly identities: Identities | undefined;
   private readonly stopAfterStage: string | undefined;
   private readonly reviews: ReviewPolicy;
+  /** The machine's queue of heavy commands; undefined when nothing is queued. */
+  private readonly queue: CommandQueue | undefined;
   /** Digest of the factory this executor was built from (decision 256). */
   readonly digest: string;
   private readonly freshDigest: (() => Promise<string>) | undefined;
@@ -482,6 +498,7 @@ export class Executor {
     this.identities = options.identities;
     this.stopAfterStage = options.stopAfterStage;
     this.reviews = options.review ?? new ReviewPolicy();
+    this.queue = options.queue;
     this.digest = options.factoryDigest ?? factoryDigest(options.factory);
     this.freshDigest = options.freshDigest;
   }
@@ -1657,18 +1674,36 @@ export class Executor {
     if (waitingFor(phase.retry, this.store.now()) !== undefined)
       return undefined;
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const ready = this.startCommand(rs, phase, stage, spec, ctx);
-    if ("failed" in ready)
-      return this.fail(pos, pos, ready.failed, ready.events ?? []);
-    const { file, env, run, began } = ready;
-    const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
-      cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
-      timeoutMs: spec.timeoutSeconds * 1000,
-      // The cleaned environment and the variables the runtime resolved for this command, and
-      // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
-      // command stage (docs/config.md).
-      env: buildCommandEnv(this.commands, env),
+    // A slot of the stage's queue, taken before `command.started` is written: a process that dies
+    // while the command waits leaves no start without an end, so the crash rule (decision 244)
+    // still only speaks of a command that really ran (docs/execution.md).
+    const slot = await takeSlot(this.slots(rs.task.id, ctx), {
+      queue: spec.queue,
+      what: "command",
+      command: spec.command,
+      visit: phase.visit,
     });
+    const ready = freeOnThrow(slot, () =>
+      this.startCommand(rs, phase, stage, spec, ctx),
+    );
+    if ("failed" in ready) {
+      slot?.release();
+      return this.fail(pos, pos, ready.failed, ready.events ?? []);
+    }
+    const { file, env, run, began } = ready;
+    let result: CommandResult;
+    try {
+      result = await runShellCommand(shellArgv(spec.shell, spec.command), {
+        cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
+        timeoutMs: spec.timeoutSeconds * 1000,
+        // The cleaned environment and the variables the runtime resolved for this command, and
+        // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
+        // command stage (docs/config.md).
+        env: buildCommandEnv(this.commands, env),
+      });
+    } finally {
+      slot?.release();
+    }
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
       stage,
@@ -2008,12 +2043,28 @@ export class Executor {
         requested: phase.requested,
         events: [],
       });
-    const started = Date.now();
-    const run = await runCommand(check.run, {
-      cwd: rs.workspace.cwd,
-      timeoutMs: check.timeoutSeconds * 1000,
-      env: this.commandEnv(rs, stage),
-    });
+    const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    // The wait for a slot is before the command starts, so it counts against neither
+    // `timeoutSeconds` nor the attempt: `started` is the start of the command (docs/execution.md).
+    let started = Date.now();
+    const run = await runQueued(
+      this.slots(rs.task.id, ctx),
+      {
+        queue: check.queue,
+        what: `check ${check.name}`,
+        command: check.run,
+        visit: phase.visit,
+        attempt: phase.attempt,
+      },
+      () => {
+        started = Date.now();
+        return runCommand(check.run, {
+          cwd: rs.workspace.cwd,
+          timeoutMs: check.timeoutSeconds * 1000,
+          env: this.commandEnv(rs, stage),
+        });
+      },
+    );
     const passed = run.exitCode === 0;
     const ran = newEvent(
       "check.ran",
@@ -2028,7 +2079,7 @@ export class Executor {
         durationMs: Date.now() - started,
         output: this.store.putText(run.output, { blob: true }),
       },
-      this.stageContext(rs.task.id, pos, stage, phase.visit),
+      ctx,
     );
     if (!passed) {
       const why = run.timedOut
@@ -2222,11 +2273,7 @@ export class Executor {
     let evaluated: PayloadMap["gate.evaluated"];
 
     if (gs.openIf) {
-      const run = await runCommand(gs.openIf.run, {
-        cwd: rs.workspace.cwd,
-        timeoutMs: gs.openIf.timeoutSeconds * 1000,
-        env: this.commandEnv(rs, stage),
-      });
+      const run = await this.runOpenIf(rs, ctx, stage, gate.name, gs.openIf);
       evaluated = {
         gate: gate.name,
         open: run.exitCode === 0,
@@ -2706,6 +2753,43 @@ export class Executor {
    */
   private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
     return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
+  }
+
+  /**
+   * The `openIf` command of one gate, in the task workspace, holding a slot of its queue when the
+   * factory put it in one (docs/execution.md). Only its exit code decides.
+   */
+  private runOpenIf(
+    rs: RunState,
+    ctx: EventContext,
+    stage: Stage,
+    gate: string,
+    openIf: OpenIfSpec,
+  ): Promise<CommandResult> {
+    return runQueued(
+      this.slots(rs.task.id, ctx),
+      { queue: openIf.queue, what: `openIf ${gate}`, command: openIf.run },
+      () =>
+        runCommand(openIf.run, {
+          cwd: rs.workspace.cwd,
+          timeoutMs: openIf.timeoutSeconds * 1000,
+          env: this.commandEnv(rs, stage),
+        }),
+    );
+  }
+
+  /**
+   * Where a slot of the machine's queue is taken for one command of this task, and where the two
+   * events of a wait are written (`src/exec/queue-wait.ts`).
+   */
+  private slots(taskId: string, context: EventContext): SlotContext {
+    return {
+      queue: this.queue,
+      store: this.store,
+      taskId,
+      factoryId: this.store.factoryId,
+      context,
+    };
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */

@@ -171,6 +171,17 @@ export type CommandOutcome =
 /** How one `x-ofs.finally` step ended. There is no `retry`: a step runs once per end. */
 export type FinallyOutcome = "success" | "fail" | "timeout" | "not-started";
 
+/**
+ * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
+ * the record of why a delegate's answer was allowed. The executor never reads it.
+ */
+export interface DelegateRulePayload {
+  factory: string;
+  gate: string;
+  stage?: string;
+  answers?: string[];
+}
+
 export type RiskTier = "low" | "medium" | "high";
 export type ReviewIndependence =
   | "different-family"

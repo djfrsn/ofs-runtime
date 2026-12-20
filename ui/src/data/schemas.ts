@@ -16,6 +16,7 @@ import type {
   LiveAppend,
   MachineView,
   OverviewResponse,
+  TaskSlotWaitView,
   TaskStatus,
 } from "../../../src/ui/server/api-types.ts";
 
@@ -126,6 +127,16 @@ export const costSchema = cost;
 
 /** An open gate (`GateView`). */
 export const gateSchema = gate;
+
+/** A command of a task waiting for a slot of a queue of heavy commands (`TaskSlotWaitView`). */
+export const slotWaitSchema = z.object({
+  queue: z.string(),
+  ahead: z.number(),
+  limit: z.number(),
+  what: z.string(),
+  since: z.string(),
+  message: z.string(),
+}) satisfies z.ZodType<TaskSlotWaitView>;
 
 /** A task's status: one of the seven the runtime knows (`TaskStatus`). */
 export const taskStatusSchema = z.enum([

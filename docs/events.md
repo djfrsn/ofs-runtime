@@ -177,6 +177,31 @@ edge the limited stage names, and `how` is `limit`.
 | `output.accepted` | `visit`, `attempt`, `outputs` | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
 
+### The queue of heavy commands
+
+A command the runtime runs for a factory — a check, a gate's `openIf`, a command
+stage — waits for a slot of its queue when the factory put it in one and the
+machine has none free ([execution.md](execution.md#the-queue-of-heavy-commands)).
+Both events are written **on their own**, before the step ends, as `turn.started`
+is, and only when the command really had to wait: one that found a slot at once
+writes neither.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `slot.waiting` | `queue`, `limit` (of that queue on this machine), `ahead` (commands of the queue that asked earlier and have no slot), `what` (`check <name>`, `openIf <gate>` or `command`), `command`, `visit?`, `attempt?`, `longHold?` (`label`, `heldMs`: a slot of the queue held past the generous limit) | the command asked for a slot and none was free |
+| `slot.taken` | `queue`, `what`, `waitedMs`, `visit?`, `attempt?` | it got the slot |
+
+A task whose **newest** event is a `slot.waiting` waits for a slot right now, and
+`ofs show`, `ofs tasks` and the control room's `/api/tasks` (`waitingForSlot`)
+say so: no command of that task is running. A later event means the command
+started, or that the step was done again. The wait is **not** an attempt and not
+a failed one: a runtime that dies while a command waits leaves a `slot.waiting`
+with no `slot.taken`, and because the step was never committed the next run asks
+for a slot again, writes a second `slot.waiting` and runs the command on the same
+attempt. `renderTrace` leaves the length of a wait out and says `after a wait`,
+so a trace does not change with the machine's load; `normalizeEvents` sets
+`waitedMs` to 0 for the same reason.
+
 ### Command stages
 
 A stage with `x-ofs.run` ([execution.md](execution.md)) runs a command instead of

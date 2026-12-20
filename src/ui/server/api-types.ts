@@ -195,6 +195,21 @@ export interface TaskHoldView {
   to?: string;
 }
 
+/**
+ * A command of the task waiting for a slot of a queue of heavy commands, as the log records it
+ * (`TaskSummary.waitingForSlot`, docs/execution.md).
+ */
+export interface TaskSlotWaitView {
+  queue: string;
+  ahead: number;
+  limit: number;
+  /** The check, `openIf` command or command stage that waits. */
+  what: string;
+  since: string;
+  /** One sentence for a person. */
+  message: string;
+}
+
 export interface TaskRowView {
   factory: FactoryRefView;
   id: string;
@@ -214,6 +229,8 @@ export interface TaskRowView {
   rework: number;
   /** Absent when nothing holds the task. */
   holds?: TaskHoldView[];
+  /** A command of the task waits for a slot and has not started; absent when none does. */
+  waitingForSlot?: TaskSlotWaitView;
   /** SHA-256 of the factory the task runs under, from its log (decision 256). */
   factoryDigest?: string;
   /**

@@ -86,6 +86,30 @@ export interface FactoryFiles {
   factoryExtra?: string;
   /** Extra lines inside the `ship` gate's `x-ofs` (e.g. `answeredBy: person`). */
   shipGateXOfs?: string;
+  /** The command of the stage's one check. Default: `test -f change.txt`. */
+  checkRun?: string;
+  /** `queue` of that check: a queue name, or `none` to keep it out of every queue. */
+  checkQueue?: string;
+  /** `timeoutSeconds` of that check. Default: the runtime's (600). */
+  checkTimeoutSeconds?: number;
+}
+
+/**
+ * The one check of `writeFactory`'s `implement` stage, as YAML lines. A command YAML reads as
+ * plain text is written as it is, so a test that rewrites the file by its exact text still finds
+ * it; anything else is quoted.
+ */
+function checkLines(spec: FactoryFiles): string {
+  const command = spec.checkRun ?? "test -f change.txt";
+  const run = /^[A-Za-z][\w ./=-]*$/.test(command)
+    ? command
+    : `'${command.replace(/'/g, "''")}'`;
+  const lines = [`          - name: change-file`, `            run: ${run}`];
+  if (spec.checkQueue !== undefined)
+    lines.push(`            queue: ${spec.checkQueue}`);
+  if (spec.checkTimeoutSeconds !== undefined)
+    lines.push(`            timeoutSeconds: ${spec.checkTimeoutSeconds}`);
+  return lines.join("\n");
 }
 
 /**
@@ -123,8 +147,7 @@ ${spec.factoryExtra ?? ""}blueprint:
       outputs: A summary of the change.
       x-ofs:
         checks:
-          - name: change-file
-            run: test -f change.txt
+${checkLines(spec)}
         outputSchema:
           type: object
           required: [summary]

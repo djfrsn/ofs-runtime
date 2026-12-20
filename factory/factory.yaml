@@ -17,6 +17,17 @@ workerDefaults:
   model: sonnet
 
 x-ofs:
+  # The install and the whole gate are heavy: each takes a machine's cores for minutes, and eight
+  # tasks running them at once choke it (docs/execution.md). The agents' own runs of the gate and
+  # of the whole test suite go through the same queue, so the policy refuses them run bare.
+  heavyCommands:
+    # A narrow run of one test file is not heavy and is not refused: `vitest run` only counts
+    # when no path of `test/` follows it in the same command.
+    - commands:
+        - '\bnpm\s+run\s+check\b'
+        - '\bnpm\s+(?:run\s+)?test\b(?![:\w])'
+        - '\bvitest\s+run\b(?![^;&|\n]*\btest/)'
+      reason: the whole gate and the whole test suite take this machine's cores for minutes
   defaults:
     maxAttempts: 3
     # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with

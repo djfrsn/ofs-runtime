@@ -9,7 +9,7 @@ import { SimulatedCrash } from "../../src/exec/errors.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, scriptTable } from "../../src/exec/fake-agent.js";
-import { normalizeEvents } from "../../src/exec/log.js";
+import { normalizeEvents } from "../../src/exec/log-normalize.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
 import type { JsonObject } from "../../src/model/types.js";

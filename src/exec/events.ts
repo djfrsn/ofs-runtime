@@ -2,6 +2,7 @@ import type { Json, TurnKind } from "../model/types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
+import type { QueuePayloadMap } from "./queue-types.js";
 import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { Position } from "./position.js";
@@ -19,6 +20,7 @@ import type {
 import type {
   BenchCheckPayload,
   CommandOutcome,
+  DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
   FinallyOutcome,
@@ -64,17 +66,8 @@ type ModulePayloads = HoldPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &
-  StackPayloadMap;
-/**
- * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
- * the record of why a delegate's answer was allowed. The executor never reads it.
- */
-export interface DelegateRulePayload {
-  factory: string;
-  gate: string;
-  stage?: string;
-  answers?: string[];
-}
+  StackPayloadMap &
+  QueuePayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------

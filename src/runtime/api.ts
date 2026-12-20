@@ -32,7 +32,8 @@ import {
   type TaskSummary,
 } from "./records.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
-import type { FactoryRuntime, Runtime } from "./runtime.js";
+import type { FactoryRuntime } from "./factory-runtime.js";
+import type { Runtime } from "./runtime.js";
 
 export type { RunHooks } from "./run.js";
 // The read functions (list factories, tasks and gates, read a task and its log) live in a module

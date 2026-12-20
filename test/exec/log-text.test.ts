@@ -14,8 +14,8 @@ import {
   type TextRef,
 } from "../../src/exec/events.js";
 import { rootRunId } from "../../src/exec/ids.js";
+import { normalizeEvents } from "../../src/exec/log-normalize.js";
 import {
-  normalizeEvents,
   renderLogJsonl,
   renderLogText,
   renderTrace,

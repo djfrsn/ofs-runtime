@@ -36,6 +36,7 @@ describe("docs/cli.md and docs/config.md", () => {
       "sources",
       "limits.parallelRuns",
       "limits.factories",
+      "limits.queues",
       "permissions",
       "acknowledgeLocalRunners",
     ]) {

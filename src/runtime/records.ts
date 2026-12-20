@@ -14,6 +14,8 @@ import { answererText } from "../exec/answerer.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
+import { taskSlotWait } from "../exec/queue-log.js";
+import type { TaskSlotWait } from "../exec/queue-types.js";
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
@@ -70,6 +72,11 @@ export interface TaskSummary {
   factoryDigest?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
+  /**
+   * A command of this task waits for a slot of a queue of heavy commands and has not started
+   * (docs/execution.md). Read from the log; absent when no command of the task waits.
+   */
+  waitingForSlot?: TaskSlotWait;
   /**
    * What a person recorded when they finished a failed or cancelled task by hand
    * (`ofs resolve`, 335). The status stays `failed` or `cancelled`. Absent for a task
@@ -191,6 +198,8 @@ export function taskSummary(
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) out.factoryDigest = digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
+  const slot = taskSlotWait(store, task);
+  if (slot !== undefined) out.waitingForSlot = slot;
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
   // answers all three: the pull request, the task this one is on top of, and its stack.

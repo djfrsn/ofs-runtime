@@ -169,6 +169,42 @@ test("a status is never colour alone: a symbol, a word and what it means; a stal
   expect(screen.getByText("waits for a person to answer a gate")).toBeTruthy();
 });
 
+test("a task whose command waits for a slot says that instead of what its status means", async () => {
+  show(
+    "#/tasks",
+    json(
+      response({
+        tasks: [
+          task({
+            id: "t-slot",
+            status: "running",
+            waitingForSlot: {
+              queue: "heavy",
+              ahead: 1,
+              limit: 2,
+              what: "check check",
+              since: "2026-03-08T11:55:00.000Z",
+              message:
+                "check check waits for a slot of the heavy queue (1 ahead, 2 at a time): no command of this task is running",
+            },
+          }),
+        ],
+      }),
+    ),
+  );
+  await screen.findByText("1 of 1 task");
+  expect(
+    screen.getByText(
+      "check check waits for a slot of the heavy queue (1 ahead, 2 at a time): no command of this task is running",
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.queryByText(
+      "started; its agents and checks work while a runtime process runs it",
+    ),
+  ).toBeNull();
+});
+
 test("a running task with a live runtime process is plainly running", async () => {
   show("#/tasks", json(response({ runtimeAlive: true })));
   await screen.findByText("5 of 5 tasks");

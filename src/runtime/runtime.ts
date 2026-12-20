@@ -3,13 +3,7 @@
  * store, agent driver, workspaces and executor. One `Runtime` serves every factory on the
  * machine; each factory keeps its own store, sessions and workspaces.
  */
-import type { CommandEnvRule } from "../exec/command-env.js";
 import { factoryDefaults } from "../exec/config.js";
-import {
-  Executor,
-  type ExecutorOptions,
-  type StepInfo,
-} from "../exec/executor.js";
 import { factoryDigest } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
 import { checkRunShells } from "../exec/shells.js";
@@ -41,8 +35,16 @@ import { findCheckout, findFactory } from "../registry/registry.js";
 import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import { machineIdentities } from "../identity/machine.js";
-import type { Identities } from "../identity/tokens.js";
+import {
+  FactoryRuntime,
+  type FactoryRuntimeOptions,
+} from "./factory-runtime.js";
 import { MachineState, type MachineTiming } from "./machine.js";
+import {
+  openSlotQueue,
+  type SlotQueue,
+  type SlotQueueOptions,
+} from "./slot-queue.js";
 import { ReviewPolicy } from "../review/policy.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 
@@ -70,7 +72,10 @@ export interface RuntimeOptions {
   cwd?: string;
   /** Slot and runtime-process heartbeat timing. */
   timing?: MachineTiming;
-  /** How often a waiting command checks for a free slot or follows another runner. Default 500 ms. */
+  /**
+   * How often a run waiting for a free run slot, a heavy command waiting for a slot of its queue,
+   * or a process following another runner looks again. Default 500 ms.
+   */
   pollMs?: number;
   /** Task lease TTL for the executors. Default the executor's (60 s). */
   leaseTtlMs?: number;
@@ -99,21 +104,6 @@ export class FactoryNotRunnableError extends Error {
   }
 }
 
-/** Options of a `FactoryRuntime`, passed on to its executor. */
-interface FactoryRuntimeOptions {
-  leaseTtlMs?: number;
-  env?: NodeJS.ProcessEnv;
-  review?: ReviewPolicy;
-  /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
-  commands?: CommandEnvRule;
-  /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
-  identities?: Identities;
-  /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
-  digest: string;
-  /** The digest of the factory's files as they are now, read again (decision 260). */
-  fresh: () => Promise<string>;
-}
-
 /** A build of a factory used by one run. Call `done` when the run ends. */
 export interface BuildUse {
   build: FactoryRuntime;
@@ -127,69 +117,6 @@ interface LoadedFactory {
   diagnostics: Diagnostic[];
 }
 
-/** A registered factory, validated and ready to run tasks. */
-export class FactoryRuntime {
-  private readonly listeners = new Set<(info: StepInfo) => void>();
-  readonly executor: Executor;
-  /**
-   * Builds another agent driver with this factory's adapters and permission policy, on the given
-   * session table (scorers and benchmarks use their own, so they never touch the factory's
-   * sessions). The caller closes it. Set by the runtime.
-   */
-  createDriver?: (sessions: SessionTable) => AgentDriver;
-  readonly entry: RegisteredFactory;
-  readonly effective: EffectiveFactory;
-  readonly store: Store;
-  readonly driver: AgentDriver;
-  /** Warnings from validation and the capability check. */
-  readonly warnings: Diagnostic[];
-  /** The digest new tasks record and running tasks are checked against (decision 256). */
-  readonly digest: string;
-
-  constructor(
-    entry: RegisteredFactory,
-    effective: EffectiveFactory,
-    store: Store,
-    driver: AgentDriver,
-    warnings: Diagnostic[],
-    workspaces: GitWorktreeWorkspaces,
-    options: FactoryRuntimeOptions,
-  ) {
-    this.entry = entry;
-    this.effective = effective;
-    this.store = store;
-    this.driver = driver;
-    this.warnings = warnings;
-    this.digest = options.digest;
-    const executorOptions: ExecutorOptions = {
-      factory: effective,
-      store,
-      driver,
-      workspaces,
-      factoryDigest: options.digest,
-      freshDigest: options.fresh,
-      onStep: (info) => {
-        for (const listener of this.listeners) listener(info);
-      },
-    };
-    if (options.leaseTtlMs !== undefined)
-      executorOptions.leaseTtlMs = options.leaseTtlMs;
-    if (options.env !== undefined) executorOptions.env = options.env;
-    if (options.review !== undefined) executorOptions.review = options.review;
-    if (options.commands !== undefined)
-      executorOptions.commands = options.commands;
-    if (options.identities !== undefined)
-      executorOptions.identities = options.identities;
-    this.executor = new Executor(executorOptions);
-  }
-
-  /** Called after every committed step of any task of this factory. Returns the unsubscribe function. */
-  onStep(listener: (info: StepInfo) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-}
-
 export class Runtime {
   readonly env: NodeJS.ProcessEnv;
   /** The one request an App identity makes; `ofs doctor` makes it too (docs/delivery.md). */
@@ -197,6 +124,11 @@ export class Runtime {
   readonly cwd: string;
   readonly pollMs: number;
   readonly machine: MachineState;
+  /**
+   * The machine's queues of heavy commands (`limits.queues`): every check, `openIf` command and
+   * command stage of every factory waits here, as `ofs check-slot` does (docs/execution.md).
+   */
+  readonly queue: SlotQueue;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
   /** The newest build of each factory, by id. */
@@ -215,6 +147,17 @@ export class Runtime {
     this.cwd = options.cwd ?? process.cwd();
     this.pollMs = options.pollMs ?? 500;
     this.machine = MachineState.open(this.env, options.timing);
+    // The limits are read again at every look at a queue, so a change of `limits.queues` in the
+    // config takes effect while commands run (docs/config.md).
+    const queue: SlotQueueOptions = {
+      env: this.env,
+      limits: () => this.config().limits.queues,
+      pollMs: this.pollMs,
+    };
+    if (options.timing?.staleMs !== undefined)
+      queue.staleMs = options.timing.staleMs;
+    if (options.timing?.now !== undefined) queue.now = options.timing.now;
+    this.queue = openSlotQueue(queue);
   }
 
   get home(): string {
@@ -316,6 +259,7 @@ export class Runtime {
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
+    this.queue.close();
   }
 
   /** Makes `pending` the newest build of the factory; a failed build is forgotten. */
@@ -476,18 +420,19 @@ export class Runtime {
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
       identities: machineIdentities(config, this.env, this.forge),
+      queue: this.queue,
     };
     if (this.options.leaseTtlMs !== undefined)
       runtimeOptions.leaseTtlMs = this.options.leaseTtlMs;
-    const prepared = new FactoryRuntime(
+    const prepared = new FactoryRuntime({
       entry,
       effective,
       store,
       driver,
       warnings,
       workspaces,
-      runtimeOptions,
-    );
+      options: runtimeOptions,
+    });
     prepared.createDriver = createDriver;
     return prepared;
   }

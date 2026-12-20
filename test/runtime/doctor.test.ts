@@ -199,3 +199,36 @@ describe("ofs doctor: the sign-in check", () => {
     expect(readdirSync(stateDir)).toEqual([]);
   });
 });
+
+describe("ofs doctor: the queues of heavy commands", () => {
+  it("names the limits, and every queue only a factory names", async () => {
+    const home = machine();
+    const dir = writeFactory(temp("factory"), {
+      name: "doc-factory",
+      repositories: [],
+      checkQueue: "browser",
+    });
+    expect((await cli(["register", dir], { home })).code).toBe(0);
+    const run = await cli(["doctor", "--no-sessions"], { home });
+    expect(run.code).toBe(0);
+    expect(run.out).toContain(
+      "ok    queues: heavy commands at a time — none declared, so heavy: 2",
+    );
+    expect(run.out).toContain(
+      "warn  queues: named by a factory and not declared here, so 1 at a time: browser (set limits.queues in config.yaml)",
+    );
+  });
+
+  it("names the limit of each queue the machine declares", async () => {
+    const home = machine();
+    const config = defaultConfig();
+    config.defaultHarness = "mock";
+    config.limits.queues = { heavy: 3, browser: 1 };
+    writeConfig(config, { OFS_HOME: home });
+    const run = await cli(["doctor", "--no-sessions"], { home });
+    expect(run.out).toContain(
+      "ok    queues: heavy commands at a time — heavy: 3, browser: 1",
+    );
+    expect(run.out).not.toContain("warn  queues:");
+  });
+});

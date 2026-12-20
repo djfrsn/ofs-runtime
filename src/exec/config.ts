@@ -16,6 +16,8 @@ import {
 } from "../deliver/settings.js";
 import { REVIEW_RESULT_SCHEMA } from "../review/prompt.js";
 import { reviewSettings, type ReviewSettings } from "../review/settings.js";
+import { commandQueue } from "./queue-settings.js";
+import { DEFAULT_QUEUE } from "./queue-types.js";
 
 /**
  * Typed, defensive readers for this runtime's `x-ofs` extension fields. The loader validates
@@ -32,6 +34,11 @@ export interface CheckSpec {
   name: string;
   run: string;
   timeoutSeconds: number;
+  /**
+   * The queue of heavy commands this check waits for a slot of (`queue`, default `heavy`).
+   * Absent when the factory wrote `queue: none`: the check takes no slot (docs/execution.md).
+   */
+  queue?: string;
 }
 
 export interface StageSettings {
@@ -49,9 +56,17 @@ export interface StageSettings {
   deliver?: DeliverSpec;
 }
 
+/** `x-ofs.openIf`: the command that decides whether a gate opens. */
+export interface OpenIfSpec {
+  run: string;
+  timeoutSeconds: number;
+  /** The queue it waits for a slot of (`queue`); absent unless the factory names one. */
+  queue?: string;
+}
+
 export interface GateSettings {
   answers?: string[];
-  openIf?: { run: string; timeoutSeconds: number };
+  openIf?: OpenIfSpec;
   /** `x-ofs.answeredBy: person`: no delegate may answer this gate (docs/execution.md). */
   personOnly?: boolean;
 }
@@ -199,7 +214,7 @@ function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
       throw new ConfigError(`${where}: x-ofs.checks[${i}] needs a run command`);
     }
     const name = CheckName.safeParse(entry.data["name"]);
-    return {
+    const spec: CheckSpec = {
       name: name.success ? name.data : `check-${i + 1}`,
       run: entry.data.run,
       timeoutSeconds: positiveInt(
@@ -208,6 +223,16 @@ function checkSpecs(value: Json | undefined, where: string): CheckSpec[] {
         DEFAULT_CHECK_TIMEOUT_SECONDS,
       ),
     };
+    // Every check is heavy unless the factory says `queue: none` (docs/execution.md).
+    const queue = setting(() =>
+      commandQueue(
+        entry.data["queue"],
+        `${where}: x-ofs.checks[${i}].queue`,
+        DEFAULT_QUEUE,
+      ),
+    );
+    if (queue !== undefined) spec.queue = queue;
+    return spec;
   });
 }
 
@@ -287,7 +312,7 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
     if (!openIf.success) {
       throw new ConfigError(`${where}: x-ofs.openIf needs a run command`);
     }
-    settings.openIf = {
+    const spec: OpenIfSpec = {
       run: openIf.data.run,
       timeoutSeconds: positiveInt(
         openIf.data["timeoutSeconds"],
@@ -295,6 +320,16 @@ export function gateSettings(stage: Stage, gate: Gate): GateSettings {
         DEFAULT_CHECK_TIMEOUT_SECONDS,
       ),
     };
+    // Light unless the factory names a queue: an `openIf` is usually one `git diff`.
+    const queue = setting(() =>
+      commandQueue(
+        openIf.data["queue"],
+        `${where}: x-ofs.openIf.queue`,
+        undefined,
+      ),
+    );
+    if (queue !== undefined) spec.queue = queue;
+    settings.openIf = spec;
   }
   // `person` is the only value the schema accepts; anything else is refused at `ofs validate`.
   if (x["answeredBy"] === "person") settings.personOnly = true;
@@ -344,6 +379,11 @@ export interface RunSpec {
   env: Record<string, string>;
   /** Set when the map holds `retry`; `ofs validate` refuses one without the other. */
   retry?: RetrySpec;
+  /**
+   * The queue of heavy commands this stage's command waits for a slot of (`queue`); absent
+   * unless the factory names one, so a command stage is light by default (docs/execution.md).
+   */
+  queue?: string;
 }
 
 const RunEntry = z.looseObject({ shell: z.enum(RUN_SHELLS), command: Command });
@@ -390,6 +430,11 @@ export function runSettings(stage: Stage): RunSpec | undefined {
   if (cwd.success) spec.cwd = cwd.data;
   const retry = retrySettings(entry.data["retry"], where);
   if (retry) spec.retry = retry;
+  // Light unless the factory names a queue: a command stage is as often a poll as a build.
+  const queue = setting(() =>
+    commandQueue(entry.data["queue"], `${where}: x-ofs.run.queue`, undefined),
+  );
+  if (queue !== undefined) spec.queue = queue;
   return spec;
 }
 

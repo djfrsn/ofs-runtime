@@ -45,6 +45,10 @@ export const tasksCommand: CliCommand = {
             context.io.stdout(
               `${t.id}  ${status.padEnd(12)}  ${t.factory.name}  ${t.createdAt}  ${request.length > 60 ? `${request.slice(0, 59)}…` : request}\n`,
             );
+            if (t.waitingForSlot !== undefined)
+              context.io.stdout(
+                `  waiting for a slot: ${t.waitingForSlot.message}\n`,
+              );
             for (const hold of t.holds ?? [])
               context.io.stdout(`  held: ${hold.message}\n`);
           }

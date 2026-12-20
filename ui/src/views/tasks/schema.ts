@@ -11,6 +11,7 @@ import type {
 import {
   costSchema,
   factoryRefSchema,
+  slotWaitSchema,
   taskStatusSchema,
 } from "../../data/schemas.ts";
 
@@ -26,6 +27,7 @@ const taskRow: z.ZodType<TaskRowView> = z.object({
   finishedAt: z.string().exactOptional(),
   cost: costSchema,
   rework: z.number(),
+  waitingForSlot: slotWaitSchema.exactOptional(),
 });
 
 export const tasksSchema: z.ZodType<TasksResponse> = z.object({

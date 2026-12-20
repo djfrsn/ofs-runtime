@@ -18,6 +18,20 @@ function factoryLine(t: TaskDetail): string {
   return `${shortDigest(t.factoryDigest)}${change?.to === undefined ? "" : `; a change to ${shortDigest(change.to)} waits to be accepted (ofs accept ${t.id})`}`;
 }
 
+/**
+ * What the task waits for and is not working on: the due time of the next run of its command
+ * stage, and a command of it that asked for a slot of a queue and has not started
+ * (docs/execution.md). Nothing when it waits for neither.
+ */
+function waitLines(t: TaskDetail): string {
+  const lines: string[] = [];
+  if (t.retryDueAt !== undefined)
+    lines.push(`  next run of its command stage: ${t.retryDueAt}\n`);
+  if (t.waitingForSlot !== undefined)
+    lines.push(`  waiting for a slot: ${t.waitingForSlot.message}\n`);
+  return lines.join("");
+}
+
 /** `ofs show <task> [--json]`: status, position, open gate, outputs. */
 /** The task's documents, one per line under a title; nothing when it has none. */
 function documentLines(documents: TaskDetail["documents"]): string {
@@ -74,8 +88,7 @@ export const showCommand: CliCommand = {
           // A person finished this task's work by hand: the status is unchanged (335).
           if (t.resolved !== undefined)
             io.stdout(`  ${resolutionLine(t.resolved)}\n`);
-          if (t.retryDueAt !== undefined)
-            io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
+          io.stdout(waitLines(t));
           // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
           for (const step of t.finallyProblems)
             io.stdout(

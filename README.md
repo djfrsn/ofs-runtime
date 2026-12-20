@@ -450,7 +450,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   the runtime bundles no browser.
 - **A reviewer on Codex or OpenCode** is limited by that agent's own sandbox, as above.
 - **One stage at a time per task.** Several tasks run in parallel, within the machine's limit
-  (`limits.parallelRuns`, default 2).
+  (`limits.parallelRuns`, default 2). The **heavy commands** of those tasks have a limit of their
+  own (`limits.queues`, default 2 for the `heavy` queue): a stage's checks wait for a slot, and
+  so does anything a person or an agent runs through `ofs check-slot`, so eight tasks do not run
+  eight test suites at once ([`docs/execution.md`](docs/execution.md#the-queue-of-heavy-commands)).
 - **A stage is an agent turn or one command.** A command stage (`x-ofs.run`) runs a command and
   can ask to be run again later, which is how a wait is written, but there is nothing else
   between those two kinds of stage. Its commands, and the `x-ofs.finally` steps, run as you,

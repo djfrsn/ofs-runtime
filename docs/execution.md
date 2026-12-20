@@ -19,6 +19,7 @@ choice the spec does not make is marked **Choice**.
 | `factory-digest.ts`, `factory-accept.ts` | The digest of the factory a task runs under, the check before a run, and `ofs accept` (decisions 256 to 260) |
 | `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
+| `queue-types.ts`, `queue-settings.ts`, `queue-wait.ts`, `queue-log.ts` | The queue of heavy commands: the names and limits, `queue` as a factory writes it, taking a slot around one command, and the lines and the reader of a wait (the queue itself is `src/runtime/slot-queue.ts`) |
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
 | `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally`: reading them, their environment, and running the ones an end still owes |
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
@@ -467,7 +468,10 @@ After the stage turn, in this order:
    shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
    written for `sh` does not run; async, killed with what it started at
    `timeoutSeconds` as a command stage is (below), default 600, with the cleaned
-   environment of [`config.md`](config.md)). Only
+   environment of [`config.md`](config.md)). Every check is **heavy**: it waits
+   for a slot of the machine's `heavy` queue before it starts, unless the factory
+   wrote `queue: none` ([The queue of heavy
+   commands](#the-queue-of-heavy-commands)). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
    is a rejection; the output tail goes back to the stage. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
@@ -661,6 +665,95 @@ gates only: there is no worker turn that could ask for one.
 
 These commands are the factory author's, like checks. They are not under the
 agents' permission policy ([harness.md](harness.md)).
+
+### The queue of heavy commands
+
+`limits.parallelRuns` bounds **tasks**, not test suites. Eight tasks running at
+once each ran their stage's `npm run check` and their implementer's own test runs
+beside it; the load average reached 80 and timing-dependent tests failed. So the
+machine config holds a second limit, of a different thing: how many **heavy
+commands** may run at the same time, across every task and every runtime process
+of one `$OFS_HOME` ([`config.md`](config.md)):
+
+```yaml
+limits:
+  parallelRuns: 2      # tasks
+  queues:
+    heavy: 2           # heavy commands, the default queue
+    browser: 1         # another queue, named by a factory
+```
+
+Agent turns are not queued: they keep `parallelRuns`. The default limit of
+`heavy` is **2**, a plain number and not something read from the machine's cores:
+it is a starting point to tune on real runs. A queue a factory names that the
+machine config does not declare gets **1**, and `ofs doctor` says so
+(decision D-queue-1).
+
+**What is heavy.** One key, `queue`, says both whether a command is heavy and
+which queue it belongs to (decision D-queue-2):
+
+| Where | Default | What `queue` says |
+| --- | --- | --- |
+| `x-ofs.checks[].queue` | `heavy` | Every check is heavy. `none` makes one light: it runs at once and takes no slot |
+| `x-ofs.run.queue` (a command stage) | none | A command stage is light unless the factory names a queue |
+| `x-ofs.openIf.queue` (a gate) | none | An `openIf` command is light unless the factory names a queue |
+| `x-ofs.heavyCommands` (the factory) | — | The commands that are heavy when this factory's **agents** run them ([`harness.md`](harness.md#heavy-commands-of-the-factorys-agents)) |
+
+A queue name is lower case letters, digits and `-`; `none` is the one reserved
+word. Nothing else is queued: a proof command, a `finally` step and the `git` and
+`gh` of a delivery take no slot, and neither do the stages of a **benchmark
+trial** (`ofs bench`, [`measure.md`](measure.md)), which a person starts, in a
+store and workspaces of its own, to measure one agent.
+
+**The wait.** A heavy command that is due asks for a slot and waits until one is
+free, first come first served: a command only starts when its queue has a free
+slot and no command of that queue that asked earlier is still waiting. The wait
+happens **inside the step, before the command starts**, so:
+
+- it counts against **neither** the command's `timeoutSeconds` (the clock starts
+  when the command is spawned) **nor** the stage's attempts (nothing was run, so
+  nothing was rejected);
+- a run that dies while a command waits leaves a step that was never committed,
+  and the next run of the task asks for a slot again and runs the command on the
+  same attempt. The task **re-queues**; it does not keep its place;
+- for a command stage the slot is taken **before** `command.started` is written,
+  so the crash rule of decision 244 still speaks only of a command that really
+  ran (decision D-queue-3).
+
+**What it says while it waits.** Two events, each written on its own before the
+step ends, as `turn.started` is, and only when the command really had to wait
+([`events.md`](events.md#the-queue-of-heavy-commands)): `slot.waiting` (the
+queue, its limit, how many are ahead, and what waits) and `slot.taken` (how long
+it waited). A task whose newest event is a `slot.waiting` is waiting for a slot
+and running no command, and `ofs show`, `ofs tasks` and the control room's
+`/api/tasks` (`waitingForSlot`) say so in those words.
+
+**The same queue from a shell**: `ofs check-slot [--queue <name>] -- <command>…`
+([`cli.md`](cli.md)). It waits for a slot of that queue, runs the command with its
+own exit code and output, and frees the slot however the command ends. A person
+and the foreman run their verification at a merge through it, and so does an
+agent inside a turn: it needs no gate and no person, and is refused nowhere
+(decision D-queue-5).
+
+**A slot is never kept by a process that is gone.** Each row of the queue names
+its process and keeps a heartbeat; before every decision the runtime removes
+every row whose process no longer exists (`process.kill(pid, 0)`, which answers on
+Windows too) or whose heartbeat is older than a minute. So a crash, a kill, a
+cancelled or failed task, and a `release` that never ran all free the slot by
+themselves; a pid that the system gave to another process is caught by the
+heartbeat. A holder that runs **past a generous limit** (four hours) is reported
+by `ofs doctor` and in the line the next waiting command logs, and is never taken
+away: the runtime cannot know whether that command is still working
+(decision D-queue-4).
+
+**No daemon.** The slots are rows of `$OFS_HOME/runtime.db` (table
+`command_slots`), beside the run slots, and every change is one
+`BEGIN IMMEDIATE` transaction; a waiting process looks again every few hundred
+milliseconds. Nothing has to be running for the queue to work, and a process that
+is killed takes nothing with it.
+
+Keep a queue to what it is: a name and a limit. There are no priorities, no
+weights, and no queue that waits for another.
 
 ### Documents of a task
 

@@ -39,7 +39,7 @@ describe("machine config", () => {
       checkouts: {},
       defaultHarness: "claude-code",
       sources: [],
-      limits: { parallelRuns: 2, factories: {} },
+      limits: { parallelRuns: 2, factories: {}, queues: {} },
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
@@ -63,7 +63,11 @@ describe("machine config", () => {
     };
     config.defaultHarness = "codex";
     config.sources = [{ git: "acme-test/components", ref: "main" }];
-    config.limits = { parallelRuns: 3, factories: { demo: 1 } };
+    config.limits = {
+      parallelRuns: 3,
+      factories: { demo: 1 },
+      queues: { heavy: 3, browser: 1 },
+    };
     config.permissions = {
       mode: "extend",
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],

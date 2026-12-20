@@ -31,6 +31,43 @@
         "timeoutSeconds": {
           "$ref": "#/$defs/positiveInteger",
           "description": "Kill the command after this many seconds."
+        },
+        "queue": {
+          "$ref": "#/$defs/queueName",
+          "description": "The queue of heavy commands this check waits for a slot of (docs/execution.md). Default `heavy`: every check is heavy. `none` makes it light, so it runs at once and takes no slot."
+        }
+      }
+    },
+    "queueName": {
+      "type": "string",
+      "pattern": "^(none|[a-z][a-z0-9-]{0,31})$",
+      "description": "A queue name (lower case letters, digits and -), or `none` for a command that takes no slot. The machine config holds the limit of each queue (`limits.queues`, docs/config.md)."
+    },
+    "heavyCommand": {
+      "type": "object",
+      "required": [
+        "commands"
+      ],
+      "additionalProperties": false,
+      "description": "Commands that are heavy when this factory's own agents run them: the permission policy refuses each one run bare and tells the agent to run it through `ofs check-slot` (docs/harness.md).",
+      "properties": {
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "description": "Regular expressions searched in the command line, as a permission rule has them."
+        },
+        "queue": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+          "description": "The queue these commands belong to. Default `heavy`."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why the command is heavy; the agent is shown it with the command to run instead."
         }
       }
     },
@@ -107,6 +144,10 @@
         "retry": {
           "$ref": "#/$defs/runRetry",
           "description": "How a code mapped to `retry` is run again: the interval, and the limit that ends the waiting. Required when the map holds `retry`, and refused without it."
+        },
+        "queue": {
+          "$ref": "#/$defs/queueName",
+          "description": "The queue of heavy commands this command stage waits for a slot of (docs/execution.md). Default `none`: a command stage is light unless the factory names a queue."
         }
       }
     },
@@ -416,6 +457,10 @@
         "run": {
           "$ref": "#/$defs/nonEmptyString",
           "description": "Shell command; the gate opens if it exits 0."
+        },
+        "queue": {
+          "$ref": "#/$defs/queueName",
+          "description": "The queue of heavy commands this command waits for a slot of (docs/execution.md). Default `none`: an openIf command is light unless the factory names a queue."
         }
       }
     },
@@ -597,6 +642,13 @@
         "permissions": {
           "$ref": "#/$defs/permissions",
           "description": "Permission policy override for agent tool calls."
+        },
+        "heavyCommands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/heavyCommand"
+          },
+          "description": "Commands that are heavy when this factory's agents run them: the policy refuses each one run bare and tells the agent to run it through `ofs check-slot` (docs/harness.md)."
         },
         "defaults": {
           "type": "object",

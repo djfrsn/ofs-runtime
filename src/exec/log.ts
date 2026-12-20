@@ -1,10 +1,10 @@
-import { z } from "zod";
-import type { Json, JsonObject } from "../model/types.js";
+import type { Json } from "../model/types.js";
 import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { describeQueueEvent } from "./queue-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
 
@@ -59,7 +59,11 @@ export function renderLogText(
   for (const event of events) {
     if (event.type === "scope.left") depth = Math.max(0, depth - 1);
     if (options.deterministic && RUNTIME_ONLY.has(event.type)) continue;
-    const text = describe(event, sessionKeyPrefix(event.taskId));
+    const text = describe(
+      event,
+      sessionKeyPrefix(event.taskId),
+      options.deterministic === true,
+    );
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     lines.push(`${prefix}${"  ".repeat(depth)}${text}`);
@@ -94,13 +98,20 @@ interface EventLabels {
   worker: string;
   /** The task's prefix of a session key (`<taskId>:`), left out of session names. */
   taskPrefix: string;
+  /** A trace holds no times, so a line that would name a duration leaves it out. */
+  deterministic: boolean;
 }
 
-function describe(e: OfsEvent, taskPrefix: string): string | undefined {
+function describe(
+  e: OfsEvent,
+  taskPrefix: string,
+  deterministic: boolean,
+): string | undefined {
   const labels: EventLabels = {
     stage: e.stage ?? "?",
     worker: e.worker ?? "?",
     taskPrefix,
+    deterministic,
   };
   for (const describeFamily of DESCRIBERS) {
     const text = describeFamily(e, labels);
@@ -415,6 +426,7 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeQueueEvent,
   describeGateEvent,
   describeAnswerEvent,
   describeHoldEvent,
@@ -430,59 +442,4 @@ const targetText = (t: { kind: string; name?: string }): string =>
 function lastLine(text: string): string {
   const lines = text.trim().split("\n");
   return lines.findLast((l) => !l.startsWith("```")) ?? "";
-}
-
-/** An event read back from its JSON text: the fields `normalizeEvents` rewrites. */
-interface EventJson {
-  type: string;
-  payload: JsonObject;
-  factoryId?: string;
-}
-
-const StoredEventFields = z.looseObject({
-  type: z.string(),
-  payload: z.record(z.string(), z.unknown()),
-  factoryId: z.string().optional(),
-});
-
-/** Whether parsed JSON is an event (its payload values are JSON, as `JSON.parse` gave them). */
-function isEventJson(value: unknown): value is EventJson {
-  return StoredEventFields.safeParse(value).success;
-}
-
-/**
- * Replaces everything that differs between runs (ids, times, sequence numbers, durations, task
- * and gate ids anywhere in the event) with stable placeholders. For tests that compare logs.
- */
-export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
-  const replacements = new Map<string, string>();
-  let tasks = 0;
-  let gates = 0;
-  let sessions = 0;
-  for (const e of events) {
-    if (!replacements.has(e.taskId)) replacements.set(e.taskId, `T${++tasks}`);
-    if (e.type === "gate.opened" && !replacements.has(e.payload.gateId))
-      replacements.set(e.payload.gateId, `G${++gates}`);
-    if (
-      (e.type === "session.started" || e.type === "session.resumed") &&
-      e.payload.sessionId &&
-      !replacements.has(e.payload.sessionId)
-    ) {
-      replacements.set(e.payload.sessionId, `S${++sessions}`);
-    }
-  }
-  return events.map((e, i) => {
-    const { id: _id, time: _time, seq: _seq, ...rest } = e;
-    let json = JSON.stringify({ n: i + 1, ...rest });
-    for (const [from, to] of replacements) json = json.split(from).join(to);
-    const out: unknown = JSON.parse(json);
-    if (!isEventJson(out)) return out;
-    delete out.factoryId;
-    if (out.type === "check.ran") out.payload["durationMs"] = 0;
-    if (out.type === "runner.started" || out.type === "runner.stopped")
-      out.payload["runner"] = "R";
-    if (out.type === "runner.started" && out.payload["takeover"])
-      out.payload["takeover"] = { previousRunner: "R" };
-    return out;
-  });
 }

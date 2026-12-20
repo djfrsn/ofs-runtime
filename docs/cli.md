@@ -157,6 +157,14 @@ started with `ofs run --onto` gets a line `<factory> stacks` as well: whether th
 extension a stacked delivery needs is installed, with the `gh extension install github/gh-stack`
 command when it is not ([`delivery.md`](delivery.md#the-stack)).
 
+A line `queues` names how many **heavy commands** this machine runs at a time, per queue
+(`limits.queues`, [`config.md`](config.md)), and whether a queue got its documented default
+because this machine declares none. A second `queues` line, a warning, lists every queue a
+registered factory names that this machine does not declare, with the limit it gets and the
+field to set. A slot held past the generous limit of four hours gets a `queues` warning of its
+own, with what holds it and its process: it is reported and never taken away
+([`execution.md`](execution.md#the-queue-of-heavy-commands)).
+
 For each **identity** a factory's delivering stages name (`x-ofs.deliver.as`,
 [`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)) there is a line
 `<factory> identity <name>`: the kind of source this machine declares for it and `ok`, or the
@@ -407,7 +415,9 @@ task t-k3m9qa completed
 ### `ofs tasks [--factory F] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
-directory chooses one. A held task has a `held: ...` line under it (see `ofs show`). A task a
+directory chooses one. A held task has a `held: ...` line under it (see `ofs show`). A task one
+of whose commands waits for a slot of a queue of heavy commands has a
+`waiting for a slot: ...` line (see `ofs show`). A task a
 person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
 (`ofs resolve <task>`).
 
@@ -433,6 +443,13 @@ answered and the log did not hold that answer (decision 254); the line names the
 says to run `ofs verify <task>` and then `ofs answer <gate>`. It is also held when a run found
 the factory's files changed since the task started (decision 257); the line says to run
 `ofs accept <task>`.
+
+A line `waiting for a slot: <what> waits for a slot of the <queue> queue (<n> ahead, <limit> at a
+time): no command of this task is running` says that a check, an `openIf` command or a command
+stage of the task asked for a slot of a queue of heavy commands and has not started
+([`execution.md`](execution.md#the-queue-of-heavy-commands)). It is read from the task's log, is
+no fault of anyone's and needs nothing of a person; the field is `waitingForSlot` with `--json`,
+and `ofs tasks --json` and the control room's API carry the same.
 
 ### `ofs document <task> <name> [--version n] [--out <file>]`
 
@@ -606,6 +623,40 @@ A task waiting to run a command again is continued too: the command waits in the
 until the recorded time, says so on standard error with that time, and runs the command then,
 exactly as `ofs run` does. A finished task whose `x-ofs.finally` steps a dead process left
 unfinished runs the steps it still owes, except one that started and never ended.
+
+### `ofs check-slot [--queue <name>] -- <command>…`
+
+Runs one **heavy command** when this machine has a free slot of its queue, and holds that slot
+until the command ends. The same queue the runtime's own checks wait in
+([`execution.md`](execution.md#the-queue-of-heavy-commands)), so a verification run at a merge, an
+agent's own test run inside a turn and a stage's `npm run check` never pile up on one machine.
+
+```console
+$ ofs check-slot -- npm run check
+waiting for a slot of the heavy queue for `npm run check` (1 ahead, 2 at a time)
+got a slot of the heavy queue after 94s
+> ofs-runtime@0.2.4 check
+...
+```
+
+- The words after `--` are run as **one command through this machine's shell**, exactly as a
+  check is (`/bin/sh -c`, `cmd.exe /d /s /c`), with this process's own standard input, output and
+  error: the exit code and the output are the command's own. A word that needs quoting is quoted
+  as it was given, so `ofs check-slot -- sh -c "a b"` runs what it says.
+- `--queue <name>` takes a slot of that queue instead of `heavy`. The machine config holds the
+  limit of each queue ([`config.md`](config.md), `limits.queues`).
+- It waits for as long as it has to, saying on **standard error** once that it waits, how many
+  commands are ahead of it, and — when there is one — that a slot has been held past the generous
+  limit. Nothing is written to the event log of any task.
+- Anyone may run it, in any folder: it answers no gate, cancels and retries nothing, and a person
+  and the foreman need it as much as an agent does. It is the one command the permission policy
+  points an agent to when the factory calls a command heavy
+  ([`harness.md`](harness.md#heavy-commands-of-the-factorys-agents)).
+- The slot is freed however the command ends, and a `ofs check-slot` that is killed keeps no
+  slot: its row names its process, and the queue removes the rows of processes that are gone.
+
+Exit codes: the command's own. 2 for a usage error (no command after `--`, or a `--queue` that is
+not a queue name).
 
 ### `ofs clean [<task> | --finished] [--force] [--json]`
 

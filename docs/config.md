@@ -59,6 +59,9 @@ limits:
   parallelRuns: 2            # tasks running at the same time on this machine, all factories together
   factories:                 # optional share per factory (by name or id)
     docs-factory: 1
+  queues:                    # heavy commands at a time, per queue, across every task and process
+    heavy: 2                 # the default queue: every check of every stage is in it
+    browser: 1               # a queue a factory names (docs/execution.md)
 
 # The commands the runtime runs for a factory (a stage's x-ofs.checks, a gate's x-ofs.openIf,
 # a proof command, a benchmark task's checks, a command stage's x-ofs.run) get a cleaned
@@ -147,6 +150,7 @@ delegates:
 | `sources` | `[]` | Component sources (`{ git, ref?, path? }` or `{ path }`). Kept for the resolver; not used yet. |
 | `limits.parallelRuns` | `2` | Machine-wide limit on running tasks (see below). |
 | `limits.factories` | `{}` | Per-factory share of that limit, keyed by factory name or id. |
+| `limits.queues` | `{}` | How many **heavy commands** may run at the same time on this machine, per queue name, across every task and every runtime process of this home (see below and [`execution.md`](execution.md#the-queue-of-heavy-commands)). A name is lower case letters, digits and `-`; `none` is refused, because that is what a factory writes to keep a command out of every queue. A queue this map does not name gets its documented default: **2** for `heavy` and **1** for every other name. |
 | `commands.env.pass` | `[]` | Names of this machine's own environment that a command the runtime runs for a factory (a check, a gate's `openIf`, a proof command, a benchmark task's check, a command stage's `x-ofs.run`) may see, besides the fixed list below. An exact variable name, or a prefix ending in `*` (`NPM_CONFIG_*`). A name is passed when this machine's environment has it; one it lacks is not an error. Anything that is not a list of such strings is refused with the config's other problems. On Windows names are compared without regard to case. |
 | `permissions` | none | A policy override (`default`, `mode: extend \| replace`, `rules`), the shape of `x-ofs.permissions`. |
 | `acknowledgeLocalRunners` | `false` | Without it, a worker that names a `runner` is refused (`harness/runner-local-only`). |
@@ -172,6 +176,18 @@ delegates:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+- **The queues of heavy commands** (`limits.queues`) are a different limit of a different thing:
+  `parallelRuns` bounds **tasks**, and a queue bounds the **commands** the runtime runs for a
+  factory. Eight tasks each running `npm run check` are eight tasks under `parallelRuns` and
+  eight heavy commands under `limits.queues.heavy`, which is what takes a machine down. Agent
+  turns are not in a queue: they keep `parallelRuns` alone. The slots of the queues live in the
+  same `$OFS_HOME/runtime.db`, so every process of one home shares them — the runtime, a
+  detached `ofs run`, an agent's `ofs check-slot` inside a turn, and a person's in any folder.
+  The limit of every queue is read again at every look, so changing it here takes effect while
+  commands run, and `ofs doctor` prints the limits and every queue a registered factory names
+  that this file does not declare. What is heavy, how the waiting is recorded and what happens
+  to a slot of a process that dies are in
+  [`execution.md`](execution.md#the-queue-of-heavy-commands).
 
 ## What a command the runtime runs sees, and why
 
@@ -262,7 +278,8 @@ Not under this rule:
 ```text
 $OFS_HOME/
   config.yaml                          # this file
-  runtime.db                           # run slots and the `ofs start` lock and heartbeat
+  runtime.db                           # run slots, the slots of the queues of heavy commands,
+                                       # and the `ofs start` lock and heartbeat
   cache/                               # fetched components (later)
   factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
   factories/<id>/blobs/                # long texts of the event log

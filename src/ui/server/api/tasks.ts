@@ -9,6 +9,7 @@ import {
   TASK_STATUSES,
 } from "../../../numbers/index.js";
 import { factoryState } from "../../../exec/factory-digest.js";
+import { taskSlotWait } from "../../../exec/queue-log.js";
 import type { TaskRecord } from "../../../exec/store.js";
 import { taskHolds } from "../../../runtime/records.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
@@ -44,6 +45,9 @@ export function taskRow(
   const store = ctx.home.store(entry);
   const holds = taskHolds(store, task);
   if (holds.length > 0) row.holds = holds;
+  // A command of the task asked for a slot of a queue and has not started (docs/execution.md).
+  const slot = taskSlotWait(store, task);
+  if (slot !== undefined) row.waitingForSlot = slot;
   const { digest } = factoryState(store, task.id);
   if (digest !== undefined) row.factoryDigest = digest;
   return row;
