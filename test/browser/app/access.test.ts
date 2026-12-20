@@ -80,6 +80,12 @@ const VIEWS: readonly View[] = [
     route: () => `#/factory/${f("storefront")}`,
     ready: "This machine can run this factory",
   },
+  // A stage open, with its permission rules: the panel beside the diagram from 1101 px up.
+  {
+    name: "map-stage",
+    route: () => `#/factory/${f("storefront")}?stage=implement`,
+    ready: "in order",
+  },
   {
     name: "map-scopes",
     route: () => `#/factory/${f("release")}?stage=verify`,
@@ -220,12 +226,23 @@ async function axeEveryView(
   }
 }
 
+/**
+ * The widths a window is measured at: both sides of each width where the layout changes (1101,
+ * from which a view may put a panel beside its content; 976, where the navigation's labels
+ * appear, so the header is at its fullest; 761; 560, under which the header has two rows), the
+ * width of the other tests, 1360, and two phones, 390 and 320. A layout is tightest at the narrow
+ * end of its range, so that is where a part that is too wide shows first.
+ */
+const NARROW_WIDTHS = [
+  1360, 1101, 1100, 1024, 976, 975, 761, 760, 560, 559, 390, 320,
+] as const;
+
 async function narrowWindow(theme: (typeof THEMES)[number]): Promise<void> {
   const w = await watchedPage(s);
   try {
     // Every view at every width is measured before the verdict, so a failure names them all.
     const wide: string[] = [];
-    for (const width of [1024, 760]) {
+    for (const width of NARROW_WIDTHS) {
       await w.page.setViewportSize({ width, height: 800 });
       for (const view of VIEWS) {
         await open(s, w, `?theme=${theme}${view.route()}`, view.ready);
@@ -252,7 +269,7 @@ describe("accessibility and screenshots", () => {
 
   for (const theme of THEMES)
     it(
-      `a narrow window (1024 px and 760 px) keeps every view usable: no horizontal page scroll (${theme})`,
+      `a window from 1360 px down to 320 px wide keeps every view usable: no horizontal page scroll (${theme})`,
       () => narrowWindow(theme),
       240_000,
     );

@@ -89,7 +89,7 @@ const GroupSection = memo(function GroupSection(props: {
     >
       <div
         data-slot="event-group-bar"
-        className="sticky top-header z-1 flex flex-wrap items-center justify-between gap-x-md gap-y-3xs rounded-t-card frame-b border-line bg-surface-alt px-md py-2xs"
+        className="sticky top-header z-1 max-sm:top-header-tall flex flex-wrap items-center justify-between gap-x-md gap-y-3xs rounded-t-card frame-b border-line bg-surface-alt px-md py-2xs"
       >
         <GroupHead group={group} />
         <span className="font-mono text-sm text-muted">{span}</span>

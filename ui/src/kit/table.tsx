@@ -122,7 +122,10 @@ export function Table<Row>(
   return (
     <div
       data-slot="table-frame"
-      className="overflow-x-auto rounded-table frame border-line bg-surface"
+      // `relative`: a visually hidden text in a cell is positioned, and a positioned part is cut off
+      // only by a frame that is positioned too. Without it, such a text in a column that has
+      // scrolled out of a narrow window makes the whole page scroll sideways.
+      className="relative overflow-x-auto rounded-table frame border-line bg-surface"
     >
       <table
         {...data}

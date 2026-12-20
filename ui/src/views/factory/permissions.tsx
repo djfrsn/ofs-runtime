@@ -29,7 +29,7 @@ function Condition(props: {
   const values = props.values ?? [];
   if (values.length === 0) return null;
   return (
-    <span data-slot="map-rule-cond">
+    <span data-slot="map-rule-cond" className="min-w-0">
       <span className="text-muted">{props.label} </span>
       <code className="font-mono text-ink-2">{values.join(" ")}</code>
     </span>

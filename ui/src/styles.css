@@ -93,6 +93,8 @@
   --spacing-cell: var(--ofs-table-cell-padding);
   --spacing-status: var(--ofs-status-padding);
   --spacing-header: var(--ofs-header-height);
+  /* The header of a phone has two rows (under `sm`); what sticks below it reads this. */
+  --spacing-header-tall: calc(var(--ofs-header-height) * 1.75);
 
   --radius-sm: var(--ofs-radius-sm);
   --radius-md: var(--ofs-radius-md);
@@ -114,8 +116,15 @@
 
   --shadow-elevated: var(--ofs-card-shadow);
 
-  /* Media queries cannot read a variable: these two widths are fixed. */
+  /*
+   * Media queries cannot read a variable: these widths are fixed. `sm` and `nav` are the header's
+   * own (`shell/header.tsx`): under `sm` it has two rows, and from `nav` up its navigation shows
+   * its labels. `nav` is where the labels fit in the widest built-in theme with room to spare
+   * (about 870px are needed); a browser test measures both sides of each width.
+   */
+  --breakpoint-sm: 35rem;
   --breakpoint-md: 47.5625rem;
+  --breakpoint-nav: 61rem;
   --breakpoint-lg: 68.8125rem;
 }
 
