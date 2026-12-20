@@ -5,6 +5,7 @@ import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
 import { describeHoldEvent } from "./hold-log.js";
+import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
 
@@ -421,6 +422,7 @@ const DESCRIBERS = [
   describeDeliverEvent,
   describeMeasureEvent,
   describeReviewEvent,
+  describePostReviewEvent,
   describeProofEvent,
 ];
 

@@ -94,7 +94,7 @@ function target(dir: string) {
   return deliveryTarget({
     record,
     taskDir: dir,
-    spec: { base: "main", draft: false, review: false },
+    spec: { base: "main", draft: false, review: false, ready: false },
     git: "git",
     run: toolRunner(process.env),
   });

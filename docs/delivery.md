@@ -37,6 +37,7 @@ blueprint:
         deliver:
           base: main      # optional; default: the default branch the remote reports
           draft: false    # optional; default false
+          ready: false    # optional; default false: take an approved draft out of draft
           review: false   # optional; default false: close with the factory's own review
           as: team-bot    # optional; default: this machine's own gh sign-in
           artifacts:      # optional; default: nothing is published on the pull request
@@ -152,7 +153,9 @@ means the machine's own `gh` sign-in, and a stage that names no identity acts as
 own sign-in exactly as it always has.
 
 **Which commands run as it.** Every `gh` command of that delivery: `pr list`, `pr create`,
-`pr edit`, `pr view` (of a parent's pull request), `extension list` and `stack link`. The token
+`pr edit`, `pr ready`, `pr view` (of a parent's pull request), `extension list` and `stack link`.
+A review stage names its own identity, and its one `gh api` runs as that one
+([`review.md`](review.md#posting-a-review-on-the-pull-request)). The token
 is `GH_TOKEN` in the environment of each of those processes, with `GH_HOST` beside it when the
 host is not `github.com`, and nothing else of the cleaned environment changes
 ([`config.md`](config.md#what-a-command-the-runtime-runs-sees-and-why)).
@@ -252,12 +255,37 @@ remote the push used.
 
 So a stage visited again, a retried task and a process restarted after a crash never open a second
 pull request. An update does not change the draft state of a pull request that exists:
-`x-ofs.deliver.draft` says only how one is opened. It does set the **target branch**, because the
+`x-ofs.deliver.draft` says only how one is opened — with one exception, `x-ofs.deliver.ready`
+([below](#a-draft-that-the-review-approved)). It does set the **target branch**, because the
 base of a task on top of another one changes when that task's pull request is merged or closed: the
 base the log records is the base the pull request has (decision 316).
 
 The description is written to a file under `$OFS_HOME/factories/<id>/deliver/<task>/`, which only
 the runtime and `gh` read, so no text an agent wrote is ever part of a command line.
+
+### A draft that the review approved
+
+A factory that has the runtime post its reviews on the pull request
+([`review.md`](review.md#posting-a-review-on-the-pull-request)) delivers a **draft** after
+`implement` — a review is posted on a pull request, so the pull request comes first — reviews it,
+and publishes it once the review approved. The step that publishes it is a **later delivering
+stage** with `x-ofs.deliver.ready: true` (decision 355): it updates the same pull request, so
+the description is rewritten with the review section, and
+
+```sh
+gh pr ready <number>
+```
+
+takes it out of draft. The runtime runs that command only when the pull request **is** a draft and
+the task's **log** holds an approving review of a review stage — never from a file or an output an
+agent can write. Otherwise it is not run and the pull request stays as it is.
+`deliver.pull_request` then carries `readied: true` and `draft: false`. A failing `gh pr ready`
+fails the stage's attempt, like a failing `gh pr edit`: the pull request is open and the next
+attempt finds it.
+
+`examples/post-review-factory` is the whole shape: `implement` → `deliver` (a draft) → `review`
+(which the runtime posts) → `publish` (`ready: true`), with the review's own verdict deciding
+between `implement` and `publish`.
 
 ### The description
 

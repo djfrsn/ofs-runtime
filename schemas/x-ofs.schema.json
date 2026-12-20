@@ -154,6 +154,10 @@
               "type": "boolean",
               "description": "Close the description with the outcome of the factory's own review: the verdict, how many reviews there were and what the last one found, read from the task's log (default false)."
             },
+            "ready": {
+              "type": "boolean",
+              "description": "Mark a pull request that is open as a draft ready for review, when the task's log holds an approving review of a review stage (default false). For the second delivery of a factory that opens a draft, has it reviewed and publishes it once the review approved (docs/delivery.md)."
+            },
             "as": {
               "type": "string",
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
@@ -391,6 +395,25 @@
                 "maxDiffBytes": {
                   "$ref": "#/$defs/positiveInteger",
                   "description": "Most bytes of diff in the review prompt (default 60000); a longer diff is cut with a note."
+                }
+              }
+            }
+          ]
+        },
+        "postReview": {
+          "description": "Post each review of this review stage on the task's pull request as a GitHub review (docs/review.md): one comment per finding on its file and line, and a finding on a line the diff does not hold in the review's body. `true` is the same as `{}`. Off by default; it needs a review stage and a delivering stage that can have run before it.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "as": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+                  "description": "The identity the one gh command of the posting acts as (docs/review.md). The factory holds the name only; the machine config says where that name's token comes from (identities in $OFS_HOME/config.yaml). Default: the reserved name `default`, this machine's own gh sign-in."
                 }
               }
             }

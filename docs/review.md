@@ -300,6 +300,97 @@ events and from the stage's accepted results, so it says what the task's log hol
 The reviewer's `turn.completed` events carry the reviewer's adapter and model. After a crash,
 the reviewer is read back from `review.assigned`, so a repeated turn goes to the same model.
 
+## Posting a review on the pull request
+
+By default a review stays in the task: the findings go back to the implementer and nothing leaves
+this machine. A factory can declare that **each** review of a stage is also posted on the task's
+pull request as a GitHub review, so teammates read and reply to it where they read the change:
+
+```yaml
+    review:
+      worker: reviewer
+      x-ofs:
+        review: true
+        postReview:
+          as: review-bot        # optional; default: this machine's own gh sign-in
+```
+
+`postReview: true` is the same as `postReview: {}`. It is a **sibling** of `x-ofs.review` and not a
+key inside it, because it is a step the runtime runs after the stage, as `x-ofs.deliver` is
+(decision 354). Off by default: a factory that declares nothing posts nothing and makes no
+call of its own. The example factory is
+[`examples/post-review-factory`](../examples/post-review-factory).
+
+**The order.** A review is posted on a pull request, so the pull request comes first: a factory
+that posts delivers after `implement`, as a **draft** (`x-ofs.deliver.draft: true`), then reviews,
+then the runtime posts. `ofs validate` refuses `x-ofs.postReview`
+
+- on a stage that is not a review stage (`x-ofs/post-review-without-review`), and
+- in a factory where no stage that declares `x-ofs.deliver` can have run before that review stage
+  along the blueprint's edges (`x-ofs/post-review-without-delivery`).
+
+The step after an approving review takes the pull request out of draft
+([`delivery.md`](delivery.md#the-pull-request)).
+
+**The step.** It runs after the stage's outputs were accepted, makes no model call, and makes
+**one** request — "create a review" through `gh api`, because `gh pr review` posts one body only:
+
+| Field | What the runtime sends |
+| --- | --- |
+| `commit_id` | The commit the review saw: the commit the delivery pushed, from the task's log |
+| `event` | `REQUEST_CHANGES` or `APPROVE`, from the verdict |
+| `comments` | One per finding: its `path`, its `line`, `side: RIGHT`, and a body with the severity and the description |
+| `body` | Which review of the change this is and what it found, and the findings that could not be comments |
+
+The request is handed to `gh` in a file (`--input`), so no text a model wrote is part of a command
+line, and the endpoint is built from the repository the task's log names, never from the checkout's
+git configuration. Every description is escaped as the pull request's description is
+([`delivery.md`](delivery.md#the-description)), so a finding cannot open a section, forge a link or
+mention a person.
+
+**A finding on a line the diff does not hold** goes into the review's **body**, under a heading
+that says so, and is never sent as a comment: GitHub refuses the whole review when one comment
+names such a line. Which lines the diff holds the runtime computes itself, from `git diff` of the
+delivered base and head in the task's worktree, and not from what a model said (decision 356).
+A line a hunk covers — added or shown as context — is one a comment can name; a file the change
+never touched holds none.
+
+**One identity.** GitHub refuses "request changes" and "approve" from the identity that opened the
+pull request. When the posting identity is the one the delivery acted as, the review is posted as a
+`COMMENT` review whose first line says that the verdict was X and why it is a comment. The runtime
+decides that from the two names before the request, not from a refusal; and a factory that names
+neither has both steps on this machine's own `gh` sign-in, which is one identity too. When GitHub
+refuses for that reason anyway, the comment form is sent **once** and the event records why
+(decision 357).
+
+**The token** of a named identity is made as a delivery's is ([`delivery.md`](delivery.md#the-identity-a-delivery-acts-as)),
+with the least permissions this step needs — `pull_requests: write`, and nothing else — and for the
+one repository. It reaches that one `gh` process and nothing else, and appears in no event, no log
+and no error text. `ofs doctor` names each identity a posting review stage uses, as it does for a
+delivery ([`cli.md`](cli.md#ofs-doctor---no-sessions---offline---json)).
+
+**The record.** Two events, in the review stage's run ([`events.md`](events.md)):
+
+- `review.posted {visit, reviewId, url, event, verdict, commentOnly?, comments, inBody, number, commit, identity?}`
+- `review.post_failed {visit, cause, reason, number?, identity?}`
+
+A posting that fails **does not fail the task**, does not change the verdict and does not change
+the edge: the review in the task is the truth and the posting is a copy (decision 358). `ofs log`
+has one line per event. There is no cache column for a posting, so `ofs verify` has nothing new to
+compare: the log is the only place it is written.
+
+Causes of `review.post_failed`:
+
+| Cause | What happened |
+| --- | --- |
+| `no-pull-request` | The task's log holds no pull request: nothing was delivered before the review |
+| `no-worktree` | The task has no single git worktree, so no diff can be read |
+| `git-missing`, `gh-missing` | The tool is not on the `PATH` of the commands the runtime runs |
+| `diff-failed` | The diff of the delivered base and head could not be read |
+| `unknown-identity`, `identity-failed` | The stage names an identity this machine does not declare, or its source gave no token |
+| `gh-failed` | `gh api` failed (and the comment form failed too, when it was tried) |
+| `bad-answer` | `gh api` answered something that is not the review it created, or the stage's outputs are not a review result |
+
 ## Measuring reviewers: `ofs bench reviewers`
 
 Which model catches bugs on your code? `ofs bench reviewers` has each reviewer configuration

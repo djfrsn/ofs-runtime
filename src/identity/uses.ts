@@ -1,13 +1,15 @@
 /**
- * The identities a factory uses: the names its delivering stages carry (`x-ofs.deliver.as`), and
- * the error for a name this machine does not declare.
+ * The identities a factory uses: the names its delivering stages carry (`x-ofs.deliver.as`) and
+ * the ones its posting review stages carry (`x-ofs.postReview.as`), and the error for a name this
+ * machine does not declare.
  *
  * A factory holds the name only, so `ofs validate` accepts any well-formed one wherever the
  * factory is validated; whether the machine knows it is a question about the machine, like an
- * unmapped role (docs/review.md), and `ofs validate` on the machine, `ofs doctor` and the
- * delivery itself each report it (decision 326).
+ * unmapped role (docs/review.md), and `ofs validate` on the machine, `ofs doctor` and the step
+ * itself each report it (decision 326).
  */
 import { deliverSettings, rawDeliver } from "../deliver/settings.js";
+import { postReviewSettings, rawPostReview } from "../review/post-settings.js";
 import type {
   Diagnostic,
   EffectiveFactory,
@@ -23,12 +25,23 @@ interface IdentityUse {
   stage: string;
   /** JSON pointer of the setting in `factory.yaml`. */
   pointer: string;
+  /** What the stage does as that identity, for the diagnostic's own words. */
+  what: "delivers" | "posts its review";
 }
 
 /** The identity a stage's `x-ofs.deliver` names, or undefined (a malformed value is `ofs validate`'s). */
 function stageIdentity(ext: JsonObject): string | undefined {
   try {
     return deliverSettings(rawDeliver(ext), "stage")?.as;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The identity a stage's `x-ofs.postReview` names, or undefined. */
+function postIdentityOf(ext: JsonObject): string | undefined {
+  try {
+    return postReviewSettings(rawPostReview(ext), "stage")?.as;
   } catch {
     return undefined;
   }
@@ -49,6 +62,15 @@ function usesIn(scope: Scope, at: string): IdentityUse[] {
         identity,
         stage: stage.name,
         pointer: `${stageAt}/x-ofs/deliver/as`,
+        what: "delivers",
+      });
+    const posting = postIdentityOf(stage.ext);
+    if (posting !== undefined)
+      out.push({
+        identity: posting,
+        stage: stage.name,
+        pointer: `${stageAt}/x-ofs/postReview/as`,
+        what: "posts its review",
       });
   }
   return out;
@@ -89,7 +111,7 @@ export function identityDiagnostics(
     out.push({
       code: "identity/unmapped",
       severity: "error",
-      message: `Stage \`${use.stage}\` delivers as the identity \`${use.identity}\`, which this machine does not declare. Add \`identities.${use.identity}\` to the machine config (${configFile}); see docs/config.md.`,
+      message: `Stage \`${use.stage}\` ${use.what} as the identity \`${use.identity}\`, which this machine does not declare. Add \`identities.${use.identity}\` to the machine config (${configFile}); see docs/config.md.`,
       file: "factory.yaml",
       pointer: use.pointer,
     });

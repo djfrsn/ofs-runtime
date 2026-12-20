@@ -11,6 +11,7 @@ import type {
   EffectiveWorker,
   Scope,
 } from "../model/types.js";
+import { checkPostReviewRules } from "./post-validate.js";
 import { ROLE_NAME, workerRole } from "./roles.js";
 import { rawReview } from "./settings.js";
 
@@ -153,5 +154,6 @@ export function checkReviewRules(factory: EffectiveFactory): Diagnostic[] {
   out.push(...checkPartialRoles(factory));
   if (factory.blueprint)
     checkStages(factory, factory.blueprint.root, "/blueprint", out);
+  out.push(...checkPostReviewRules(factory));
   return out;
 }

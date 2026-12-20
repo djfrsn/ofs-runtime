@@ -10,6 +10,9 @@
 import { z } from "zod";
 import type { LooseEvent } from "./evidence.js";
 
+/** Every review of a task is one of these, so a log says which of its stages are reviews. */
+const REVIEW_EVENTS = new Set(["risk.computed", "review.skipped"]);
+
 /** Most findings of one earlier review that are listed; the rest are counted. */
 const MAX_LISTED = 30;
 /** Longest description of an earlier finding, in characters. */
@@ -44,6 +47,19 @@ export interface ReviewStanding {
   maxVisits: number;
   /** The reviews of earlier entries, oldest first; an entry skipped for low risk is not one. */
   earlier: EarlierReview[];
+}
+
+/**
+ * The stages of the task that are review stages, in the order the log first names them. Every
+ * review writes a `risk.computed`, and one the runtime skipped for low risk a `review.skipped`,
+ * so the log alone says which stages they were — a reader of a task needs no factory for it.
+ */
+export function reviewStagesOf(events: readonly LooseEvent[]): string[] {
+  const names = new Set<string>();
+  for (const event of events)
+    if (REVIEW_EVENTS.has(event.type) && event.stage !== undefined)
+      names.add(event.stage);
+  return [...names];
 }
 
 /**
