@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.4. This page says, for each published tag, what that version holds
+The current version is 0.2.5. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -333,7 +333,29 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
   person, and the gate does not yet decide against the base from the log (the open half of E6).
 - Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.
 
-## 0.2.5 before its tag: one real run of each GitHub feature
+## v0.2.5: the review loop, identities, and what a pull request carries
+
+The fourth patch of the path from a ticket to a pull request ([`roadmap.md`](roadmap.md), patch
+0.2.5). Five parts, each with deterministic tests in CI on Linux and Windows: named GitHub
+identities; this repository's own factory delivering a pull request, with a `ship` gate that
+decides against the base from the task's log; a factory's review posted on the pull request; the
+review loop from people as an example factory, with a read-only stage setting; pull request
+artifacts. Built beside it and in this tag: an edge decided by a gate's answer, delegates for
+gate answers, `ofs resolve <task>`, a gate at a stage's visit limit, an estimated cost for turns
+that report tokens and no cost, a CLI that loads a command's code when it runs (measured once on
+one quiet machine: `ofs --version` 26 ms, `ofs tasks` 108 ms), a cancel from another process
+that stops the work in flight, and TypeScript 7.1.
+
+How it was built, what it cost and what went wrong on the way is in
+[`dogfood.md`](dogfood.md): the work of several tasks was taken by hand from their worktrees.
+
+**Not run for 0.2.5:** this repository's own factory has not delivered a pull request to this
+repository; no task has run under `ofs start` with a real agent since the cancel change; the
+roles changed on the dogfood home (another routing model, another reviewer, a lower reasoning
+level) were never observed in a finished task. What the real runs below left out is listed
+under them.
+
+### One real run of each GitHub feature, before the tag
 
 Patch 0.2.5 ([`roadmap.md`](roadmap.md)) was built with deterministic tests only. On 2026-12-20
 (UTC) each of its four GitHub features was run once for real, on `main` at `f988caa`, against a
