@@ -22,6 +22,7 @@ import {
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
 import { checkFactoryTracker, checkStageDeliver } from "./xofs-deliver.js";
+import { checkStageReadOnly } from "./xofs-read-only.js";
 import { checkStageRun } from "./xofs-run.js";
 
 // The rules of `x-ofs.atVisitLimit` and of the gate name the runtime keeps live next door;
@@ -48,6 +49,7 @@ export function checkStageXOfs(
   const out = [...misplaced, ...checkStageRun(stage, file, stagePointer)];
   out.push(...checkStageDeliver(stage, file, stagePointer));
   out.push(...checkStageDocuments(stage, file, stagePointer));
+  out.push(...checkStageReadOnly(stage, file, stagePointer));
   out.push(...duplicateCheckNames(value, file, at, "stage"));
   out.push(...checkTurn(value["turn"], file, pointer(at, "turn")));
   if (value["outputSchema"] !== undefined) {

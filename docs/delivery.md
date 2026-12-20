@@ -74,7 +74,11 @@ The stage **ends** with one output more, which no turn writes: `pullRequest`, th
 pull request the runtime opened or updated. It is in `output.accepted` and in the stage's outputs,
 so a stage after the delivery is given it in its prompt like any other output of an earlier stage
 and never has to ask `gh` for it; a stage whose delivery did not finish has no such output, and
-neither has any other stage (decision 353).
+neither has any other stage (decision 353). A command stage reads it with
+`{{outputs.<the delivering stage>.pullRequest}}` in `x-ofs.run.env`
+([execution.md](execution.md#a-command-stage)), which is how the wait of
+[`examples/review-loop-factory`](../examples/review-loop-factory) is told which pull request to ask
+GitHub about ([review-loop.md](review-loop.md)).
 
 A reply that does not match — an approach over the limit, a ninth key function, a missing field —
 is rejected and the stage is asked again, within `x-ofs.maxAttempts`, like any invalid output.

@@ -328,6 +328,12 @@ export interface TurnRequest {
    * like a review's (docs/delivery.md). Omitted for every other turn.
    */
   deliver?: boolean;
+  /**
+   * A turn of a stage declared read-only (`x-ofs.readOnly`): it writes the stage's outputs and
+   * changes no file, so the driver refuses its edits, deletes and moves as it does a review's
+   * (docs/execution.md). Omitted for every other turn.
+   */
+  readOnly?: boolean;
   /** The worker whose session runs this turn. */
   worker: EffectiveWorker;
   /**

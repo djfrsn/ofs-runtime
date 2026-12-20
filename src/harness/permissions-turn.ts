@@ -27,12 +27,13 @@ type TurnAccess = "full" | "no-changes" | "read-only";
 
 /**
  * The turn a permission request belongs to: its kind, and whether it is the turn of a review
- * stage or of a delivering stage (both only write the stage's outputs).
+ * stage, of a delivering stage or of a read-only stage (each only writes the stage's outputs).
  */
 interface TurnOfRequest {
   kind: TurnKind;
   review?: boolean | undefined;
   deliver?: boolean | undefined;
+  readOnly?: boolean | undefined;
 }
 
 const READ_ONLY_KINDS: ReadonlySet<TurnKind> = new Set([
@@ -56,19 +57,24 @@ const REVIEW_WHY =
   "a review stage's turn does not change files: it reports findings and the implementer makes the changes";
 const DELIVER_WHY =
   "a delivering stage's turn does not change files: it writes the pull request's description, and what is delivered is the commit the review saw";
+const READ_ONLY_WHY =
+  "this stage is declared read-only (x-ofs.readOnly): its turn writes the stage's outputs, and a later stage makes the change";
 
 /** Why a turn that may not change files may not: the sentence its agent is shown. */
 function noChangesWhy(turn: TurnOfRequest): string {
-  return turn.review === true ? REVIEW_WHY : DELIVER_WHY;
+  if (turn.review === true) return REVIEW_WHY;
+  return turn.deliver === true ? DELIVER_WHY : READ_ONLY_WHY;
 }
 
 /**
  * The access of a turn: read-only for edge, gate and judge turns, no changes for the turn of a
- * review stage or of a delivering stage.
+ * review stage, of a delivering stage or of a stage declared `x-ofs.readOnly`.
  */
 export function turnAccess(turn: TurnOfRequest): TurnAccess {
   if (READ_ONLY_KINDS.has(turn.kind)) return "read-only";
-  return turn.review === true || turn.deliver === true ? "no-changes" : "full";
+  const noChanges =
+    turn.review === true || turn.deliver === true || turn.readOnly === true;
+  return noChanges ? "no-changes" : "full";
 }
 
 /** The deny these rules give a request, or undefined when the policy decides it. */
