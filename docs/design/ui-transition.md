@@ -70,6 +70,9 @@ After the first reading of this plan the owner decided:
   shape, so they do not carry over as they are (section 7, slices 1 and 13a).
 - **The order of 0.2.9** is as recommended: the rebuild starts now, and answering behind the PIN
   is built in the new server after the switch (slice 15, question 11).
+- **No foreman in the page.** The coordinating role is a session in any MCP client (a desktop
+  coding agent, for example) using the runtime's MCP server; the Foreman boards are not built
+  (11.7, question 4).
 - **A list across factories** has since been added to the design (gap G1 is closed).
 - **The new page is built with plugin slots**, and the Metrics page's Productivity tab is built
   as a plugin: the reference for others and the first real user of the plugin contract
@@ -674,7 +677,7 @@ not the constraint; review rounds are.
 | 25 | **Contributions.** The contributions endpoint, the renderer for plugin views in every slot, the extension store in the fixture home, and a synthetic fixture plugin | 14; the plugin host and its store (section 14) |
 | 25a | **Metrics, Productivity, as a plugin** | 25; section 14.3 |
 | 26 | **First run** | 17 |
-| 27 | **Foreman** | a design of its own (11.7) |
+| 27 | ~~Foreman~~ | not built: the role is a session in an MCP client (11.7) |
 
 ### 9.3 What the API must gain
 
@@ -811,8 +814,23 @@ The design's Foreman is the product's front door: a conversation that starts run
 The runtime has nothing like it: no agent across tasks, no memory, no thread store, no rule for
 what it may do without a person. It is a design of its own, in the class of the agent-messaging
 and self-improvement designs, and it touches the human-only boundary (an agent that starts work
-and holds runs). Recommended: the page ships without it; "New run" is a request box that starts
-a task (slice 16); the Foreman gets its own design document before any slice.
+and holds runs). Decided by the owner: there is no foreman in the page. The role is taken by a session in any
+MCP client, through the runtime's MCP server (`ofs mcp`, `docs/mcp.md`), which already lets an
+agent list factories, start a task, read a task, its gates and its log, and which cannot answer
+a gate, cancel or retry. The client supplies what the boards drew as the foreman's own: the
+conversation, the memory across runs, splitting one request into several tasks, asking before
+starting, the morning summary. "New run" in the page is a request box that starts a task
+(slice 16).
+
+What this asks of the MCP server and the page, to be weighed when it is taken up:
+
+- Tools to read what a coordinator reports on and the server does not offer yet: the numbers,
+  the scores, the improvement proposals.
+- A way to wait for a change (a gate opened, a task ended) without polling.
+- The human-only boundary stays as it is: no tool answers a gate. A session that may answer
+  does so as a declared delegate, through the CLI, and is recorded as one.
+- The page shows what started a task (a person in a terminal, the page, an MCP session, an
+  automation), which is the "trigger" field section 3 lists as missing.
 
 ### 11.8 The diagram
 
@@ -862,7 +880,8 @@ Each with a recommendation. The first three are the ones that hold up the start.
    in the sidebar.
 3. **May agents' text be rendered as Markdown?** *Decided: yes, and links are followed.* The
    rule is in 11.2.
-4. **The foreman:** is it the product's direction (then it needs its design soon, since "New
+4. **The foreman.** *Decided: not in the page; an MCP session takes the role (11.7).* As first
+   put: is it the product's direction (then it needs its design soon, since "New
    run" and the dashboard lean on it), or an idea in the canvas? Recommended: a design document
    of its own; nothing in slices 0 to 26 assumes it.
 5. **Paths of this machine on the page** (G5). Recommended: allow paths under the state home and
