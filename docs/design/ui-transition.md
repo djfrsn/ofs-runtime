@@ -1,6 +1,8 @@
 # Moving the control room to the new design
 
-Status: a plan, for the owner to decide on. Nothing here is built. It proposes changes to
+Status: approved by the owner on 2026-12-19, with the decisions recorded below; three points
+remain open (question 6, and sections 14.5 and 14.7 on starting a sync from the page). Nothing
+here is built. It proposes changes to
 `roadmap.md` (section 12) and does not make them.
 
 The new design is a canvas of 96 boards on 22 pages ("v3"), with its own token file. It is kept
