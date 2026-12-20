@@ -14,6 +14,7 @@ const created = lenient(
 const failed = lenient(z.object({ step: named, reason: text }));
 const visitLimit = lenient(z.object({ visit: numbered, maxVisits: numbered }));
 const errorPayload = lenient(z.object({ during: named, message: text }));
+const workStopped = lenient(z.object({ during: named, reason: named }));
 const stageStarted = lenient(
   z.object({
     visit: numbered,
@@ -86,6 +87,17 @@ function ErrorBody(props: BodyProps) {
       <Title>Error during {p.during}</Title>
       <Reason>{p.message}</Reason>
     </>
+  );
+}
+
+/** Work in flight that was stopped because the task was cancelled while it ran. */
+function WorkStopped(props: BodyProps) {
+  const p = workStopped.parse(props.event.payload);
+  return (
+    <Title>
+      Stopped during {p.during}
+      <Aside> · the task was {p.reason}</Aside>
+    </Title>
   );
 }
 
@@ -200,6 +212,7 @@ export const LIFECYCLE_BODIES = [
   ["task.failed", TaskFailed],
   ["visit.limit", VisitLimit],
   ["error", ErrorBody],
+  ["work.stopped", WorkStopped],
   ["stage.started", StageStarted],
   ["stage.ended", StageEnded],
   ["scope.entered", ScopeEntered],

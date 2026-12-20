@@ -123,6 +123,7 @@ const KIND_OF = new Map<string, Kind>([
   ["workspace.prepared", "runtime"],
   ["runner.started", "runtime"],
   ["runner.stopped", "runtime"],
+  ["work.stopped", "lifecycle"],
   ["visit.counted", "runtime"],
 ]);
 

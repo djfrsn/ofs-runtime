@@ -96,11 +96,12 @@ export class FactoryNotRunnableError extends Error {
 
 /** Options of a `FactoryRuntime`, passed on to its executor. */
 interface FactoryRuntimeOptions {
-  leaseTtlMs?: number;
+  leaseTtlMs: number | undefined;
+  cancelPollMs: number;
   env?: NodeJS.ProcessEnv;
   review?: ReviewPolicy;
   /** The machine's rule for the environment of check and `openIf` commands (docs/config.md). */
-  commands?: CommandEnvRule;
+  commands: CommandEnvRule;
   /** This machine's named GitHub identities, for a delivering stage's `x-ofs.deliver.as`. */
   identities?: Identities;
   /** Digest of the factory as its files resolve, before this machine's roles (decision 256). */
@@ -167,16 +168,15 @@ export class FactoryRuntime {
       workspaces,
       factoryDigest: options.digest,
       freshDigest: options.fresh,
+      leaseTtlMs: options.leaseTtlMs,
+      cancelPollMs: options.cancelPollMs,
+      commands: options.commands,
       onStep: (info) => {
         for (const listener of this.listeners) listener(info);
       },
     };
-    if (options.leaseTtlMs !== undefined)
-      executorOptions.leaseTtlMs = options.leaseTtlMs;
     if (options.env !== undefined) executorOptions.env = options.env;
     if (options.review !== undefined) executorOptions.review = options.review;
-    if (options.commands !== undefined)
-      executorOptions.commands = options.commands;
     if (options.identities !== undefined)
       executorOptions.identities = options.identities;
     this.executor = new options.executorClass(executorOptions);
@@ -405,8 +405,8 @@ export class Runtime {
     // Workers with a role (`x-role`) get the adapter and model this machine maps the role to.
     const roles = applyRoles(validated, config.roles ?? {}, adapters);
     const effective = roles.effective;
-    problems.push(...roles.diagnostics);
     problems.push(
+      ...roles.diagnostics,
       ...checkCapabilities(effective, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
         // A review picks one of the role's candidates per task: warn about all of their adapters.
@@ -477,9 +477,9 @@ export class Runtime {
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
       identities: machineIdentities(config, this.env, this.forge),
+      leaseTtlMs: this.options.leaseTtlMs,
+      cancelPollMs: this.pollMs,
     };
-    if (this.options.leaseTtlMs !== undefined)
-      runtimeOptions.leaseTtlMs = this.options.leaseTtlMs;
     const prepared = new FactoryRuntime(
       entry,
       effective,

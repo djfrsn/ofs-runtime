@@ -17,6 +17,8 @@ export interface CommandOptions {
   env?: NodeJS.ProcessEnv;
   /** Keep at most this many characters of output (the tail). Default 16000. */
   maxOutput?: number;
+  /** Aborted: the command and what it started are killed, as at the timeout. The caller reads the signal. */
+  signal?: AbortSignal;
 }
 
 /** A started command: its two output streams are piped, its input is closed. */
@@ -90,12 +92,16 @@ function watch(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      options.signal?.removeEventListener("abort", onAbort);
       resolve({ exitCode, timedOut, output: output.slice(-maxOutput) });
     };
     const timer = setTimeout(() => {
       timedOut = true;
       stop(child);
     }, options.timeoutMs);
+    const onAbort = (): void => stop(child);
+    if (options.signal?.aborted) onAbort();
+    else options.signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout.on("data", append);
     child.stderr.on("data", append);
     child.on("error", (error) => {

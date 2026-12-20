@@ -48,6 +48,7 @@ import {
   pendingFinally,
   type FinallyStep,
 } from "./finally-steps.js";
+import { stoppedByCancel, watchRun, workStopped } from "./cancel-watch.js";
 import { runCommand, runShellCommand, type CommandResult } from "./commands.js";
 import {
   ConfigError,
@@ -180,7 +181,9 @@ export interface ExecutorOptions {
   /** Default: a plain folder per task under `$OFS_HOME/factories/<id>/workspaces/`. */
   workspaces?: WorkspaceProvider;
   /** A runner holds a task's lease for this long without a heartbeat. Default 60 s. */
-  leaseTtlMs?: number;
+  leaseTtlMs?: number | undefined;
+  /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
+  cancelPollMs?: number | undefined;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
   /**
@@ -458,6 +461,7 @@ export class Executor {
   private readonly workspaces: WorkspaceProvider;
   private readonly graph: BlueprintIndex;
   private readonly leaseTtlMs: number;
+  private readonly cancelPollMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
@@ -480,6 +484,7 @@ export class Executor {
     this.workspaces = options.workspaces ?? new DirectoryWorkspaces();
     this.graph = BlueprintIndex.of(options.factory);
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
+    this.cancelPollMs = options.cancelPollMs;
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
@@ -595,19 +600,14 @@ export class Executor {
     const owner = `${this.runnerId}.${this.runs}`;
     const lease = this.store.acquireLease(taskId, owner, this.leaseTtlMs);
     if (!lease.ok) throw new TaskBusyError(taskId);
-    const controller = new AbortController();
-    const heartbeat = setInterval(
-      () => {
-        try {
-          if (!this.store.renewLease(taskId, owner, this.leaseTtlMs))
-            controller.abort(new LeaseLostError(taskId));
-        } catch {
-          // The store may be busy or closed; the next commit checks ownership again.
-        }
-      },
-      Math.max(10, Math.floor(this.leaseTtlMs / 3)),
-    );
-    heartbeat.unref();
+    // Renews the lease and notices a cancel from another process (decision 378).
+    const watch = watchRun({
+      store: this.store,
+      taskId,
+      owner,
+      leaseTtlMs: this.leaseTtlMs,
+      pollMs: this.cancelPollMs,
+    });
 
     const runner: RunnerState = {
       owner,
@@ -625,8 +625,15 @@ export class Executor {
     try {
       // A task that only owes its `finally` steps prepares no workspace: the steps run in the
       // task folder, which exists however the task ended.
-      if (!finished)
-        await this.stepUntilSettled(taskId, runner, controller.signal, at);
+      if (!finished) {
+        try {
+          await this.stepUntilSettled(taskId, runner, watch.signal, at);
+        } finally {
+          // No agent process outlives the run that started it, a run that stops at a gate
+          // included: the next turn loads or replays its session (decision 379).
+          await this.driver.closeTask?.(taskId).catch(() => undefined);
+        }
+      }
       // The steps of `x-ofs.finally`, after the event of the end and before the run slot is
       // given up (the caller releases it when this returns).
       at.during = "finally";
@@ -641,7 +648,7 @@ export class Executor {
       }
       throw error;
     } finally {
-      clearInterval(heartbeat);
+      watch.stop();
       if (!crashed) this.store.releaseLease(taskId, owner);
     }
   }
@@ -672,7 +679,15 @@ export class Executor {
       if (TERMINAL_STATUSES.includes(task.status)) return;
       const pos = this.store.getPosition(taskId);
       at.during = pos.phase.kind;
-      const commit = await this.step({ task, workspace, signal }, pos);
+      let commit: Commit | undefined;
+      try {
+        commit = await this.step({ task, workspace, signal }, pos);
+      } catch (error) {
+        // The task was cancelled and the work in flight stopped for it: that is no failure.
+        if (!stoppedByCancel(signal) || isSimulatedCrash(error)) throw error;
+        this.recordStopped(taskId, runner, pos, error);
+        return;
+      }
       if (!commit) return; // waiting for a gate answer or for the next run of a command
       if (!this.commit(taskId, runner, pos, commit)) return;
       this.steps += 1;
@@ -787,6 +802,26 @@ export class Executor {
         context,
       );
     }
+  }
+
+  /** One `work.stopped` for the step a cancel stopped; the task stays `cancelled`. */
+  private recordStopped(
+    taskId: string,
+    runner: RunnerState,
+    pos: Position,
+    error: unknown,
+  ): void {
+    this.store.transaction(() => {
+      const lease = this.store.leaseOwner(taskId);
+      if (!lease || lease.owner !== runner.owner) return;
+      if (!runner.started) this.appendRunnerEvent(taskId, runner, "started");
+      const stage = "stage" in pos.phase ? pos.phase.stage : undefined;
+      this.store.append(
+        taskId,
+        [workStopped(pos.phase.kind, error)],
+        this.scopeContext(pos, stage),
+      );
+    });
   }
 
   private recordError(
@@ -1665,6 +1700,7 @@ export class Executor {
     const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
       cwd,
       timeoutMs: spec.timeoutSeconds * 1000,
+      signal: rs.signal,
       // The cleaned environment and the variables the runtime resolved for this command, and
       // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
       // command stage (docs/config.md). `OFS_TASK_BASE` is the base of the repository this
@@ -1674,6 +1710,7 @@ export class Executor {
         taskBaseCommit(rs.workspace, cwd),
       ),
     });
+    if (rs.signal.aborted) throw rs.signal.reason;
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
       stage,
@@ -2018,7 +2055,9 @@ export class Executor {
       cwd: rs.workspace.cwd,
       timeoutMs: check.timeoutSeconds * 1000,
       env: this.commandEnv(rs, stage),
+      signal: rs.signal,
     });
+    if (rs.signal.aborted) throw rs.signal.reason;
     const passed = run.exitCode === 0;
     const ran = newEvent(
       "check.ran",
@@ -2239,7 +2278,9 @@ export class Executor {
         cwd: rs.workspace.cwd,
         timeoutMs: gs.openIf.timeoutSeconds * 1000,
         env: this.commandEnv(rs, stage),
+        signal: rs.signal,
       });
+      if (rs.signal.aborted) throw rs.signal.reason;
       evaluated = {
         gate: gate.name,
         open: run.exitCode === 0,

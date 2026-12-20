@@ -225,6 +225,12 @@ turn the record is written to the `SessionTable`. `close()` stops every process:
 closed, then SIGTERM, then SIGKILL, and finally what is left of the adapter's own process
 group (the adapter is started in its own group so its children go too).
 
+`closeTask(taskId)` stops, the same way, the processes that only this task's turns used
+(`TurnRequest.taskId`); a process another task's turns also used keeps running until that task
+is closed too. The executor calls it when a run of the task ends, so no agent process outlives
+the run that started it ([execution.md](execution.md#agent-processes-end-with-the-run)). The
+session records stay, and the task's next turn takes step 2 or 3 above.
+
 `TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
 the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
 
