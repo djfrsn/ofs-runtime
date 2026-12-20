@@ -8,12 +8,14 @@
  * (the CLI running `git`, a shell running a command) is not counted here.
  */
 import type { ChildProcess } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, statSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
-import { basename } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { expect } from "vitest";
+import { z } from "zod";
 
 const log = process.env["OFS_SPAWN_LOG"];
+const WithPath = z.object({ env: z.object({ PATH: z.string() }) });
 type Launched = ChildProcess | Buffer | string | undefined;
 type Launch = (...a: unknown[]) => Launched;
 /** The runtime's own sources, as a stack frame names them (a path or a `file:` URL). */
@@ -30,7 +32,32 @@ function words(args: string[]): string {
   return kept.join(" ");
 }
 
-function record(logFile: string, command: unknown, args: unknown): void {
+/**
+ * How many seconds ago the program was written, when that is under a minute, else `-`. A program
+ * written moments ago is assessed by the operating system on its first start (a macOS machine
+ * checks its code signature), which costs far more than starting one it already knows.
+ */
+function freshness(program: string, path: string): string {
+  const candidates = program.includes("/")
+    ? [program]
+    : path.split(delimiter).map((dir) => join(dir, program));
+  for (const candidate of candidates) {
+    try {
+      const age = (Date.now() - statSync(candidate).birthtimeMs) / 1000;
+      return age < 60 ? age.toFixed(1) : "-";
+    } catch {
+      // Not there: the next folder of the path.
+    }
+  }
+  return "-";
+}
+
+function record(
+  logFile: string,
+  command: unknown,
+  args: unknown,
+  path: string,
+): void {
   const file = (expect.getState().testPath ?? "?").replace(
     /^.*[\\/]test[\\/]/,
     "",
@@ -54,9 +81,10 @@ function record(logFile: string, command: unknown, args: unknown): void {
     .join(" < ");
   const program = basename(text.split(" ")[0] ?? "").replace(/\.exe$/i, "");
   const detail = `${text.slice(0, 60)} ${first}`.replace(/[\t\r\n]+/g, " ");
+  const fresh = freshness(text.split(" ")[0] ?? "", path);
   appendFileSync(
     logFile,
-    `${file}\t${program}\t${caller}\t${detail}\t${sites}\n`,
+    `${file}\t${program}\t${caller}\t${detail}\t${sites}\t${fresh}\n`,
   );
 }
 
@@ -71,10 +99,20 @@ interface Launchers {
   fork: Launch;
 }
 
+/** The `PATH` a launch will search: the one in its `env` option, else this process's. */
+function pathOf(args: unknown[]): string {
+  for (const x of args) {
+    const found = WithPath.safeParse(x);
+    if (found.success) return found.data.env.PATH;
+  }
+  return process.env["PATH"] ?? "";
+}
+
 /** The same launcher, noting each launch first. */
 function counted(logFile: string, original: Launch): Launch {
   return (...a) => {
-    record(logFile, a[0], a[1]);
+    const path = pathOf(a);
+    record(logFile, a[0], a[1], path);
     return original(...a);
   };
 }
