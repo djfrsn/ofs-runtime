@@ -149,6 +149,13 @@ set the speed. So:
   copies one built per run (`test/ui/fixture-template.ts`, made ready by
   `test/helpers/global-setup.ts`). The copy's paths and factory ids are rewritten to its own.
 
+A test does not start a program it has just written when the same program can be written once
+for the whole run: a macOS machine assesses a program the first time it starts at a path it has
+not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
+`syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
+`test/helpers/fake-gh.ts` links `node` as `gh` once per run, in the run folder. The counter's last
+column says how many seconds ago the started program was written when that is under a minute.
+
 To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
 `node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the

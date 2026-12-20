@@ -18,11 +18,14 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { z } from "zod";
 
@@ -168,6 +171,37 @@ function linkNode(target: string): void {
 }
 
 /**
+ * The folder holding the one fake `gh` of the whole test run (the run folder `global-setup.ts`
+ * makes; a folder of this process without one), so every test starts the same file.
+ *
+ * It is not one per test: a macOS machine assesses a program the first time it starts at a path
+ * it has not seen, and for a copy of `node` that took 10 to 20 CPU seconds of `syspolicyd` per
+ * test file, which every test file running beside it paid for in start-up time (decision 380).
+ */
+let sharedBin: string | undefined;
+function sharedGhBin(): string {
+  if (sharedBin !== undefined) return sharedBin;
+  const run = process.env["OFS_FIXTURE_RUN"];
+  let bin: string;
+  if (run !== undefined && run !== "") bin = join(run, "gh-bin");
+  else {
+    const own = mkdtempSync(join(tmpdir(), "ofs-gh-bin-"));
+    process.once("exit", () => rmSync(own, { recursive: true, force: true }));
+    bin = own;
+  }
+  mkdirSync(bin, { recursive: true });
+  try {
+    linkNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
+  } catch (error) {
+    // Another worker made it between the check and the link.
+    if (!existsSync(join(bin, process.platform === "win32" ? "gh.exe" : "gh")))
+      throw error;
+  }
+  sharedBin = bin;
+  return bin;
+}
+
+/**
  * Puts a fake `gh` in `dir/bin` and returns what a test needs to run the CLI with it.
  * `found: false` leaves the folder without a `gh`, which is how "gh is missing" is tested.
  */
@@ -176,7 +210,9 @@ export function fakeGh(
   replies: readonly GhReply[],
   options: { found?: boolean } = {},
 ): FakeGh {
-  const bin = join(dir, "bin");
+  const found = options.found !== false;
+  // With a `gh`: the shared folder. Without one: an empty folder of the test's own.
+  const bin = found ? sharedGhBin() : join(dir, "bin");
   mkdirSync(bin, { recursive: true });
   const preload = join(dir, "fake-gh.cjs");
   const script = join(dir, "fake-gh.json");
@@ -184,9 +220,6 @@ export function fakeGh(
   writeFileSync(preload, PRELOAD);
   writeFileSync(script, JSON.stringify(replies));
   writeFileSync(log, "");
-  const found = options.found !== false;
-  if (found)
-    linkNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
   // Without a fake `gh`, the real one must not be found either: the parts of `PATH` that hold
   // one are left out, so the test is the same on a machine that has the GitHub CLI installed.
   const path = found
