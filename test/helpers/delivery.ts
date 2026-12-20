@@ -7,6 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
+import { copyRemote } from "./repo-template.js";
 import { fakeGh, type FakeGh, type GhReply } from "./fake-gh.js";
 
 const IDENTITY = [
@@ -40,21 +41,7 @@ export function makeRemote(
   name = "demo-app",
 ): string {
   const bare = join(dir, `${name}.git`);
-  mkdirSync(bare, { recursive: true });
-  git(bare, "init", "--bare", "-q", "-b", "main");
-  const seed = join(dir, "seed");
-  mkdirSync(seed, { recursive: true });
-  git(seed, "init", "-q", "-b", "main");
-  for (const [path, text] of Object.entries(files)) {
-    const file = join(seed, path);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, text);
-  }
-  git(seed, "add", ".");
-  git(seed, "commit", "-q", "-m", "initial");
-  git(seed, "remote", "add", "origin", bare);
-  git(seed, "push", "-q", "origin", "main");
-  return bare;
+  return copyRemote(bare, files);
 }
 
 /**

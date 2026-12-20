@@ -70,6 +70,32 @@ The checks behind the pins, each of which can be run alone (`node quality/ratche
 | `escapes` | Comments that switch a check off (`oxlint-disable`, `@ts-expect-error` and the like). None existed when the gate was made, so none is pinned |
 | `assertions` | Every type assertion, with or without a `SAFETY:` comment. The linter accepts an assertion that has the comment; this count does not fall when a comment is written, only when the assertion is removed |
 
+## When a test starts a process
+
+On a machine with many cores several copies of the suite run at once, and every process a test
+starts is assessed by the operating system's code-signing services before it runs. The suite
+used to start about 13,600 (87% of them `git`); the number of launches, not the work in them,
+set the speed. So:
+
+- A test that only needs what a command prints and its exit code calls the CLI in process:
+  `cli()` in `test/runtime/helpers.ts`, which passes the home, current directory, environment
+  and drivers in. It starts nothing.
+- A test starts a real process only where the process boundary is what it tests: signals and
+  kills, crash and resume, a detached `ofs start`, the human channel's terminal checks, the
+  environment of commands the runtime runs, agent adapters, the packed package, `test/browser/`.
+- A test that needs a repository holding some files does not run `git init`, `add` and `commit`
+  itself: `copyRepo` and `copyRemote` in `test/helpers/repo-template.ts` build it with git once
+  per test process and copy it. A test builds its own only when the history is what it tests
+  (several commits, branches, a merge). A copy is a real repository, and a test may change it.
+- The control room's tests get a fixture home from `makeFixture()` (`test/ui/helpers.ts`), which
+  copies one built per run (`test/ui/fixture-template.ts`, made ready by
+  `test/helpers/global-setup.ts`). The copy's paths and factory ids are rewritten to its own.
+
+To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
+`node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
+says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
+test process only, not what a launched program starts in turn.
+
 ## The page's package
 
 [`ui/`](../ui) is the control room's page: React and Tailwind, its own `package.json` and

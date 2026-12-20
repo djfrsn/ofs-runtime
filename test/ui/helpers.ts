@@ -2,14 +2,13 @@
  * Shared setup of the control room's tests: a fixture home in a temp folder, a server over it on
  * a free loopback port, and small HTTP helpers that send any method and any Host header.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { request } from "node:http";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyFixture } from "./fixture-template.js";
 import {
   FIXTURE_NOW,
-  makeFixtureHome,
   type FixtureManifest,
 } from "../../src/ui/fixture/make-fixture-home.js";
 import { ReadHome } from "../../src/runtime/read.js";
@@ -43,8 +42,7 @@ export const FIXTURE_HOOK_MS = 180_000;
 export async function makeFixture(
   options: { large?: boolean } = {},
 ): Promise<Fixture> {
-  const dir = mkdtempSync(join(tmpdir(), "ofs-ui-fixture-"));
-  const manifest = await makeFixtureHome(join(dir, "fx"), options);
+  const { dir, manifest } = await copyFixture(options);
   return {
     dir,
     manifest,

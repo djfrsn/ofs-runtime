@@ -3,16 +3,11 @@
  * run by the fake agent in real git worktrees, and the task's events.
  */
 import { execFileSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
+import { copyRepo } from "../helpers/repo-template.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Executor, type ExecutorOptions } from "../../src/exec/executor.js";
 import {
@@ -95,15 +90,7 @@ export function useProofTemp(): ProofTemp {
 
 /** A git repository with one commit holding `files`. */
 export function makeRepo(dir: string, files: Record<string, string>): string {
-  mkdirSync(dir, { recursive: true });
-  gitIn(dir, "init", "-q", "-b", "main");
-  for (const [path, text] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), text);
-  }
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "initial");
-  return dir;
+  return copyRepo(dir, files);
 }
 
 /** The base repository: `value.txt` holds 1; a test the task will add checks that it holds 2. */
