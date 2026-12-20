@@ -4,6 +4,7 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
+import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
@@ -417,6 +418,7 @@ const DESCRIBERS = [
   describeCommandEvent,
   describeGateEvent,
   describeAnswerEvent,
+  describeGateNoteEvent,
   describeHoldEvent,
   describeDeliverEvent,
   describeMeasureEvent,

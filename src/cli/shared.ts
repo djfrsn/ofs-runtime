@@ -1,4 +1,5 @@
 /** Helpers shared by the runtime commands: opening the runtime, printing events, gates and outcomes. */
+import { answererText } from "../exec/answerer.js";
 import type { OfsEvent } from "../exec/events.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { renderLogText } from "../exec/log.js";
@@ -121,6 +122,15 @@ function excerpt(text: string, max = 600): string {
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
+/**
+ * The note that stands on a gate, on one line: who is looking at it, what they said they are
+ * doing and how long ago, marked stale past the machine's limit (`ofs gate note`, docs/cli.md).
+ * It says nothing about who may answer: a noted gate is answered exactly like any other.
+ */
+function noteLine(note: NonNullable<GateSummary["note"]>): string {
+  return `  note: ${answererText(note.by, note.delegate)}, ${age(note.ageSeconds)} ago${note.stale ? " (stale)" : ""}: ${note.text}`;
+}
+
 /** A gate as the human needs it: where it is, what is asked, what to answer and how. */
 export function formatGate(
   gate: GateSummary,
@@ -130,6 +140,7 @@ export function formatGate(
     `gate ${gate.id}  ${gate.factory.name} / task ${gate.taskId} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
     `  question: ${gate.question.trim()}`,
   ];
+  if (gate.note !== undefined) out.push(noteLine(gate.note));
   if (options.presented !== false && gate.presented.trim() !== "") {
     out.push(
       `  presented: ${excerpt(gate.presented).split("\n").join("\n    ")}`,

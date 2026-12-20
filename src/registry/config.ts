@@ -28,6 +28,7 @@ import {
   defaultPermissionPolicy,
 } from "../harness/permissions.js";
 import { ROLE_NAME } from "../review/roles.js";
+import { DEFAULT_NOTE_STALE_MINUTES } from "../exec/gate-note-types.js";
 import { delegatesSchema } from "./delegates.js";
 
 const DEFAULT_PARALLEL_RUNS = 2;
@@ -99,6 +100,14 @@ const mcpSchema = z
   })
   .strict();
 
+/** Notes on open gates (`ofs gate note`, docs/cli.md): how long one stays fresh on this machine. */
+const gateNotesSchema = z
+  .object({
+    /** A note older than this is shown as stale by every reader; computed when read, never stored. */
+    staleMinutes: z.number().int().min(1).default(DEFAULT_NOTE_STALE_MINUTES),
+  })
+  .strict();
+
 /** One reviewer or worker target of a role: an adapter and a model (docs/review.md). */
 const roleTargetSchema = z
   .object({
@@ -160,6 +169,8 @@ const configSchema = z
     acknowledgeLocalRunners: z.boolean().default(false),
     /** The MCP server (`ofs mcp`). */
     mcp: mcpSchema.prefault({}),
+    /** Notes on open gates (`ofs gate note`, docs/cli.md). */
+    gateNotes: gateNotesSchema.prefault({}),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -277,6 +288,8 @@ function serializable(config: MachineConfig): WrittenConfig {
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
   if (!config.mcp.autoStart) out.mcp = { autoStart: false };
+  if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
+    out.gateNotes = config.gateNotes;
   if (config.roles !== undefined && Object.keys(config.roles).length > 0)
     out.roles = config.roles;
   if (

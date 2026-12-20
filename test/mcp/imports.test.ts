@@ -16,6 +16,10 @@ const FORBIDDEN = [
   "runtime/human.ts",
   // Answering a gate as a delegate of a person (`ofs answer --as`, 331): the CLI only.
   "runtime/delegate.ts",
+  // Writing the note on an open gate (`ofs gate note`, D-note-1): the CLI only. Reading one back
+  // (`exec/gate-note.ts`) is not here: the gate records this server sends carry the note.
+  "runtime/gate-note.ts",
+  "exec/gate-note-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
@@ -77,6 +81,9 @@ describe("import graph of the MCP server", () => {
     expect(fromAnswer).toContain("runtime/human.ts");
     expect(fromAnswer).toContain("runtime/delegate.ts");
     expect(reach([join(SRC, "cli/shared.ts")])).toContain("exec/gates.ts");
+    const fromGate = reach([join(SRC, "cli/commands/gate.ts")]);
+    expect(fromGate).toContain("runtime/gate-note.ts");
+    expect(fromGate).toContain("exec/gate-note-write.ts");
     const fromResolve = reach([join(SRC, "cli/commands/resolve-task.ts")]);
     expect(fromResolve).toContain("runtime/resolve.ts");
     expect(fromResolve).toContain("exec/resolve-task.ts");

@@ -12,7 +12,8 @@ register a factory or change the machine config.** A gate is answered only by yo
 the code that records such an answer. The server has no tool for any of these, and no module of
 the server (`src/mcp`, `src/cli/commands/mcp.ts`) imports, directly or through another module, the
 code that does them (`src/runtime/human.ts`, `src/runtime/delegate.ts`, `src/exec/gates.ts`,
-`src/exec/interventions.ts`); tests check both. (The `ofs` program as a whole still contains your
+`src/exec/interventions.ts`, and `src/runtime/gate-note.ts` and `src/exec/gate-note-write.ts`,
+which write the note on a gate); tests check both. (The `ofs` program as a whole still contains your
 own commands.)
 
 ## Install
@@ -111,6 +112,11 @@ page of the control room shows them and every stage of the task is given their t
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
 `ofs answer g-x7cw2p approve`) and `note`, which tells the agent that only the human runs them.
+When somebody said they are looking at the gate (`ofs gate note`, [`cli.md`](cli.md)), it also
+carries `gateNote`: `by` (`human` or `delegate`), `delegate?`, `text`, `at` and `stale`. It is
+called `gateNote`, not `note`, because `note` is already the statement above (`D-note-3`). It is
+a record and no claim on the gate: it answers nothing, keeps nobody from answering, and this
+server cannot write one.
 
 **Runtime process.** `start_task` only queues the task. If no `ofs start` process is alive it
 starts one in the background: the same Node binary running this package's CLI with

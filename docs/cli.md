@@ -378,7 +378,8 @@ runtime stopped: 1 run, 0 with errors
 ### `ofs inbox [--json]`
 
 The open gates of every factory, each labelled with its factory, task, stage, gate name,
-question, allowed answers and age.
+question, allowed answers and age. A gate somebody said they are looking at carries a
+`note: ...` line under its question (see `ofs gate note`).
 
 ### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
 
@@ -404,6 +405,56 @@ answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (de
 task t-k3m9qa completed
 ```
 
+### `ofs gate note <gate-id> --text "<text>" [--as <delegate>] [--json]`, `ofs gate note <gate-id> --clear [--as <delegate>] [--json]`
+
+Says on an **open** gate who is looking at it and what they are doing, so that a gate somebody is
+already checking does not read like a gate nobody has seen. A note **answers nothing** and
+**locks nothing**: `ofs answer` behaves on a noted gate exactly as it does on any other, for
+anyone who may answer it.
+
+`--text` is required and is one line, not empty, of at most 200 characters. A newer note replaces
+the older one in what readers show; the log keeps every one. `--clear` withdraws the note the gate
+carries now (a gate with none is refused, exit 2, `D-note-4`). Answering the gate ends the note: an
+answered gate shows none.
+
+Who may write one follows [Who can answer a gate](#who-can-answer-a-gate), with two differences a
+note earns by not being an answer (`D-note-2`): the `answers` of a delegate's rule are not looked
+at (a rule limited to `approve` still lets its delegate note the gate), and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note. What is the same: without `--as` the
+command goes through the human channel (the agent markers and the terminal check apply), and with
+`--as <delegate>` this machine must declare that delegate with a rule covering this gate, and the
+command is refused inside an agent session the runtime itself started.
+
+```console
+$ ofs gate note g-x7cw2p --text "verifying the branch, checks running"
+noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as human: verifying the branch, checks running
+
+$ ofs gate note g-x7cw2p --text "checks green, reading the diff" --as foreman-bot
+noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (delegate): checks green, reading the diff
+
+$ ofs inbox
+gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 12m)
+  question: Ship this change?
+  note: foreman-bot (delegate), 2m ago: checks green, reading the diff
+  answers: approve, reject
+  answer with: ofs answer g-x7cw2p approve   or   ofs answer g-x7cw2p reject
+
+$ ofs gate note g-x7cw2p --clear
+withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
+```
+
+A note older than `gateNotes.staleMinutes` (default 30, [`config.md`](config.md)) is shown as
+**stale** by every reader. Staleness is computed when the note is read, from the event's own time
+and the reader's clock; it is never written to the log or the state store (`D-note-1`).
+
+`ofs log` prints `gate <gate> noted by <who> via cli: "<text>"` and
+`gate <gate> note withdrawn by <who> via cli`. With `--json`, and in the MCP gate record and the
+control room's API (inbox, task page, the overview's gates), the gate carries `note` with `by`,
+`delegate?`, `text`, `at` and `stale` — in the MCP record under `gateNote`, because `note` there
+is already the standing statement that only the human answers (`D-note-3`). `--json` adds
+`ageSeconds`, the age the CLI prints, measured the same way as the gate's own. A note is written
+**through the CLI only**: the MCP server has no tool for it and the control room cannot write one.
+
 ### `ofs tasks [--factory F] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
@@ -424,7 +475,8 @@ checkout; the **pull request** the runtime delivered, when it delivered one
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
 the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**
 (`on top of: task <id> (branch <branch>)`, field `onto`) and the **stack** its pull request is in,
-the URLs bottom to top or `stack: none` (field `stack`); then open gates, the **documents**
+the URLs bottom to top or `stack: none` (field `stack`); then open gates, each with the `note: ...`
+line of whoever said they are looking at it (`ofs gate note`), the **documents**
 attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
 and the cost the agents reported.
 
@@ -881,6 +933,14 @@ delegates:
 What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
 What it is **not**: proof of identity. A process running as you can claim any name, as it can
 remove the markers of the person's path.
+
+### Neither: a note on a gate
+
+`ofs gate note` says who is looking at a gate. It is not an answer, so it takes neither path
+whole: a person writes one through the human channel above, and a delegate writes one under a rule
+that covers the gate, but the rule's `answers` are not looked at and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note (`D-note-2`). A note changes nothing about
+who may answer the gate or when: the answer paths above read no note (`D-note-1`).
 
 Other commands and the limits of both paths:
 

@@ -138,6 +138,35 @@ function answerLabel(gate: GateView, command: string): string {
   return `${command} (answers gate ${gate.gate} of task ${gate.taskId})`;
 }
 
+/**
+ * Who is looking at this gate and what they said they are doing (`ofs gate note`). It is a note,
+ * not a claim: the gate is still answered by whoever answers it, and this page writes no note.
+ */
+function GateNoteLine(props: {
+  readonly note: NonNullable<GateView["note"]>;
+  readonly now: string;
+}) {
+  const { note } = props;
+  const who =
+    note.delegate === undefined ? note.by : `${note.delegate} (delegate)`;
+  return (
+    <p
+      data-slot="gate-note"
+      data-stale={note.stale ? "true" : undefined}
+      className="m-0 mt-xs flex flex-wrap items-baseline gap-xs text-sm text-ink-2"
+    >
+      <span className="font-semibold">{who}</span>
+      <span className="text-muted">
+        is looking at this gate ({age(note.at, props.now)} ago
+        {note.stale ? ", stale" : ""})
+      </span>
+      <span className="min-w-0 break-words" data-verbatim="true">
+        {note.text}
+      </span>
+    </p>
+  );
+}
+
 export function GateCard(props: {
   readonly gate: GateView;
   readonly now: string;
@@ -156,6 +185,9 @@ export function GateCard(props: {
         now={props.now}
         showStage={props.showStage === true}
       />
+      {gate.note === undefined ? null : (
+        <GateNoteLine note={gate.note} now={props.now} />
+      )}
       <Question id={titleId} text={first} level={props.level} />
       {rest === "" ? null : <TextBlock>{rest}</TextBlock>}
       <Answers gate={gate} />

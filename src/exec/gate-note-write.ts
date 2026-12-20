@@ -1,0 +1,140 @@
+/**
+ * The only functions that write the note of an open gate (`ofs gate note`, docs/cli.md). They
+ * append `gate.noted` and `gate.note_cleared` and change nothing else: no gate row, no task
+ * status, no position. A note never answers a gate and never keeps anyone from answering it.
+ *
+ * Like `gates.ts`, this module is out of reach of every agent-facing interface: `src/mcp` and
+ * `src/runtime/api.ts` do not import it (a test checks the import graph), so only the CLI, through
+ * `src/runtime/gate-note.ts`, can write a note. Reading one back is `gate-note.ts`.
+ */
+import { newEvent, type PayloadMap } from "./events.js";
+import { gateNoteOf, type GateNote } from "./gate-note.js";
+import {
+  GATE_NOTE_TEXT_MAX,
+  type GateNotePayloadMap,
+} from "./gate-note-types.js";
+import { openedContext } from "./gates.js";
+import { TERMINAL_STATUSES, type GateRecord, type Store } from "./store.js";
+
+/** A note that is refused, with the one sentence that says why. Exit code 2. */
+export class GateNoteError extends Error {}
+
+/** What the writer records besides the text: who wrote it, and under which rule. */
+interface GateNoteInput {
+  /** The delegate that wrote it, when a delegate did (`--as`). */
+  delegate?: string;
+  /** The rule of the machine config that allowed that delegate, as declared. */
+  rule?: GateNotePayloadMap["gate.noted"]["rule"];
+  /** Where the note came from. Default `cli`. */
+  channel?: string;
+  /** Whether the command ran in an interactive terminal; recorded when known. */
+  interactive?: boolean;
+}
+
+/** The gate, if it is open and its task still runs; otherwise the sentence that refuses the note. */
+function openGate(store: Store, gateId: string, action: string): GateRecord {
+  const gate = store.getGate(gateId);
+  if (!gate)
+    throw new GateNoteError(
+      `refusing to ${action}: no gate ${gateId} in this factory.`,
+    );
+  if (gate.status !== "open")
+    throw new GateNoteError(
+      `refusing to ${action}: gate ${gateId} was already answered, and only an open gate takes a note.`,
+    );
+  const task = store.getTask(gate.taskId);
+  if (!task || TERMINAL_STATUSES.includes(task.status))
+    throw new GateNoteError(
+      `refusing to ${action}: the task of gate ${gateId} is no longer running.`,
+    );
+  return gate;
+}
+
+/** The text as it is kept: one line, not empty, no longer than `GATE_NOTE_TEXT_MAX`. */
+function validText(text: string, action: string): string {
+  const one = text.trim();
+  if (one === "")
+    throw new GateNoteError(
+      `refusing to ${action}: --text is empty, and a note says what someone is doing.`,
+    );
+  if (/[\n\r]/.test(one))
+    throw new GateNoteError(
+      `refusing to ${action}: a note is one line, and this --text holds a line break.`,
+    );
+  if (one.length > GATE_NOTE_TEXT_MAX)
+    throw new GateNoteError(
+      `refusing to ${action}: a note is at most ${GATE_NOTE_TEXT_MAX} characters, and this --text has ${one.length}.`,
+    );
+  return one;
+}
+
+/** The fields of the note's events that say who wrote it; the two carry the same ones. */
+function writerFields(
+  gate: GateRecord,
+  input: GateNoteInput,
+): Omit<PayloadMap["gate.noted"], "text"> {
+  const payload: Omit<PayloadMap["gate.noted"], "text"> = {
+    gateId: gate.id,
+    gate: gate.gate,
+    by: input.delegate === undefined ? "human" : "delegate",
+    channel: input.channel ?? "cli",
+  };
+  if (input.interactive !== undefined) payload.interactive = input.interactive;
+  if (input.delegate !== undefined) payload.delegate = input.delegate;
+  if (input.rule !== undefined) payload.rule = input.rule;
+  return payload;
+}
+
+/**
+ * Writes a note on an open gate, replacing the note it had for every reader (the log keeps both).
+ * One transaction: a gate answered in the meantime takes no note.
+ */
+export function writeGateNote(
+  store: Store,
+  gateId: string,
+  text: string,
+  input: GateNoteInput,
+): GateNote {
+  const action = `note gate ${gateId}`;
+  const one = validText(text, action);
+  return store.transaction(() => {
+    const gate = openGate(store, gateId, action);
+    store.append(
+      gate.taskId,
+      [newEvent("gate.noted", { ...writerFields(gate, input), text: one })],
+      openedContext(store, gate),
+    );
+    const written = gateNoteOf(store, gate);
+    if (written === undefined)
+      throw new GateNoteError(
+        `refusing to ${action}: the note was not written.`,
+      );
+    return written;
+  });
+}
+
+/** Withdraws the note of an open gate. Refuses a gate that has none: nothing to withdraw. */
+export function clearGateNote(
+  store: Store,
+  gateId: string,
+  input: GateNoteInput,
+): GateNote {
+  const action = `clear the note of gate ${gateId}`;
+  return store.transaction(() => {
+    const gate = openGate(store, gateId, action);
+    const note = gateNoteOf(store, gate);
+    if (note === undefined)
+      throw new GateNoteError(`refusing to ${action}: it has no note.`);
+    store.append(
+      gate.taskId,
+      [
+        newEvent("gate.note_cleared", {
+          ...writerFields(gate, input),
+          text: note.text,
+        }),
+      ],
+      openedContext(store, gate),
+    );
+    return note;
+  });
+}

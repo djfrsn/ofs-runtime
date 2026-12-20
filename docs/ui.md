@@ -117,7 +117,8 @@ Then **Needs you**: its count carries what it counts, in the same words as the l
 *3 open gates · 1 failed task* — and the link beside the heading says the same (*Open 3 gates in
 the inbox*), as the navigation's badge does (*3 open gates*): no number stands on its own
 (decision 194). Under it: every open gate in every factory, oldest first, with its question, the
-task, the permitted answers and the exact `ofs answer <gate-id> <answer>` command with a copy
+task, the note on the gate when it carries one (as in the inbox), the permitted answers and the
+exact `ofs answer <gate-id> <answer>` command with a copy
 button, followed by the failed tasks. Each failed task carries the exact `ofs retry <task-id>`
 command, with the same copy widget the gates use and the same note that **only a person runs it,
 in their own terminal**.
@@ -161,6 +162,10 @@ those words beside it.
 
 First the **open gates** of every factory, oldest first. Each one shows, for one gate:
 
+- the **note** on the gate, when somebody said they are looking at it (`ofs gate note`,
+  [`cli.md`](cli.md)): who (a person, or a delegate by name), what they are doing, how long ago,
+  and *stale* past the machine's limit. It is a note, not a claim: the gate is still answered by
+  whoever answers it, and this page writes no note either — only the CLI does;
 - the question as the gate presented it, and what the stage presented (or what the worker asked,
   for a gate asked for mid-work);
 - the permitted answers, or the expected free text;
@@ -454,7 +459,8 @@ tokens, cost and rework. **Duration** says what it measures beside the number an
 agents worked. A gap in the **cost** says what was not reported in words — *1 turn reported no
 cost* — the same words the Numbers view uses for its *Turns that reported no cost*, never a bare
 *(1 not reported)*. A failed task carries the exact `ofs retry <task-id>` command here too, with
-the note that only a person runs it. An open gate shows its answer commands right there. A task
+the note that only a person runs it. An open gate shows its answer commands right there, and the
+note on the gate when it carries one. A task
 whose runtime delivered a **pull request** ([delivery.md](delivery.md)) has one more fact: its
 number as a link, the head and base branches, and *draft* when it is one. There is no view of a
 delivery; the header is where a reader already looks for the task's facts (decision 295). The

@@ -43,6 +43,7 @@ describe("machine config", () => {
       commands: { env: { pass: [] } },
       acknowledgeLocalRunners: false,
       mcp: { autoStart: true },
+      gateNotes: { staleMinutes: 30 },
     });
   });
 
@@ -69,6 +70,7 @@ describe("machine config", () => {
       rules: [{ action: "deny", commands: ["\\bnpm\\s+publish\\b"] }],
     };
     config.acknowledgeLocalRunners = true;
+    config.gateNotes = { staleMinutes: 45 };
     writeConfig(config, env);
     expect(readConfig(env)).toEqual(config);
     const text = readFileSync(configPath(env), "utf8");

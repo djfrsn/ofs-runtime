@@ -4,6 +4,7 @@ import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TreeSnapshot, TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
+import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
@@ -19,6 +20,7 @@ import type {
 import type {
   BenchCheckPayload,
   CommandOutcome,
+  DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
   FinallyOutcome,
@@ -58,23 +60,15 @@ export type TaskStatusValue =
  * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
  * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
  * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`,
- * and the stack of a delivery in `StackPayloadMap`.
+ * the stack of a delivery in `StackPayloadMap`, and the note on an open gate in
+ * `GateNotePayloadMap`.
  */
 type ModulePayloads = HoldPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &
-  StackPayloadMap;
-/**
- * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
- * the record of why a delegate's answer was allowed. The executor never reads it.
- */
-export interface DelegateRulePayload {
-  factory: string;
-  gate: string;
-  stage?: string;
-  answers?: string[];
-}
+  StackPayloadMap &
+  GateNotePayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------

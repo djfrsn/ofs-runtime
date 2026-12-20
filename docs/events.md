@@ -325,6 +325,19 @@ event.
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `delegate?`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused an answer (an unknown gate id has no task to log it on) |
 | `gate.reopened` | `gateId`, `gate`, `differences` (the kinds `ofs verify` reported for the gate, e.g. `gate-answered-without-event`), `found` (`ofs verify`'s sentence for each, as it was before the row was cleared; a text by length and digest only), `reason` (which gate, and the commands a person runs) | the next `run` found the gate's row saying answered while the log does not hold that answer; the row's answer is cleared, the gate is open again and the task waits (decision 254). Its own step, `step.committed` with step `gate.reopened` and status `waiting_gate` |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
+| `gate.noted` | `gateId`, `gate`, `text` (one line, at most 200 characters), `by` (`human` / `delegate`), `channel`, `interactive?`, `delegate?`, `rule?` (as in `gate.answered`) | `ofs gate note <gate> --text` said who is looking at the gate and what they are doing (`D-note-1`) |
+| `gate.note_cleared` | `gateId`, `gate`, `text` (the note that was withdrawn), `by`, `channel`, `interactive?`, `delegate?`, `rule?` | `ofs gate note <gate> --clear` withdrew the note the gate carried |
+
+A **note** holds nothing back: the executor reads neither of the two events, and
+`gate.answered` by anyone who may answer the gate happens exactly as it would on
+a gate with no note. Readers show the newest `gate.noted` of a gate; a
+`gate.note_cleared` or a `gate.answered` after it ends the note, and the log
+keeps every one. There is no column and no cached row of a note, so nothing
+about it can disagree with the log and `ofs verify` has nothing of it to
+compare. How old a note may be before readers call it **stale** is
+`gateNotes.staleMinutes` ([config.md](config.md)); staleness is computed when
+the note is read, from the event's own time and the reader's clock, and is never
+written to the log or the state store.
 
 `mode: limit` is the gate the runtime opens itself when an edge would enter a
 stage past its `maxVisits` and the stage asks for a gate
@@ -416,7 +429,7 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 
 Every human action is an event with who, where and the exact words:
 `gate.opened` (what was asked and shown), `gate.answered`,
-`gate.answer_rejected`, `task.cancelled`,
+`gate.answer_rejected`, `gate.noted`, `gate.note_cleared`, `task.cancelled`,
 `task.retried`, `task.resolved`, `factory.accepted`, and kickbacks (`edge.chosen` with
 `kickback: true`).
 `task.override` is reserved for manual overrides.

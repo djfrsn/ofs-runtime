@@ -1,4 +1,5 @@
 import { UnknownTaskError } from "../exec/errors.js";
+import { GateNoteError } from "../exec/gate-note-write.js";
 import { GateAnswerError } from "../exec/gates.js";
 import { FactoryChangedError } from "../exec/factory-digest.js";
 import { InterventionError } from "../exec/interventions.js";
@@ -31,6 +32,7 @@ const USAGE_ERRORS = [
   LookupError,
   FactoryNotRunnableError,
   GateAnswerError,
+  GateNoteError,
   InterventionError,
   UnknownTaskError,
   HumanOnlyError,
