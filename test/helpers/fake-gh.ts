@@ -2,7 +2,7 @@
  * A fake `gh` for the delivery tests: a node script that records every call and answers with
  * what the test scripted. No test ever calls the real GitHub CLI or reaches the network.
  *
- * The program on `PATH` is this process's own `node`, linked (or copied) under the name the
+ * The program on `PATH` is this process's own `node`, copied under the name the
  * runtime looks up, and the script runs as a preload (`NODE_OPTIONS=--require`), so the same
  * mechanism works on Windows, where a file without `.exe` cannot be started and a `.cmd` cannot
  * be spawned without a shell. The preload runs before node looks at its entry point, records the
@@ -14,13 +14,14 @@
 import {
   appendFileSync,
   chmodSync,
+  constants,
   copyFileSync,
   existsSync,
-  linkSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -159,15 +160,26 @@ if (reply.stderr) process.stderr.write(reply.stderr);
 process.exit(reply.exitCode ?? 0);
 `;
 
-/** node under another name: a hard link where the file system allows one, else a copy. */
-function linkNode(target: string): void {
+/**
+ * node under another name: always a copy, never a hard link. A hard link is the same file as
+ * the machine's own `node`, so whatever is done to the link (a change of mode, an attribute the
+ * system sets on a program it starts under a new name) is done to that `node` too. On one macOS
+ * machine `node` itself was killed at every start after a day of runs with a link.
+ */
+function copyNode(target: string): void {
   if (existsSync(target)) return;
+  // Written under a name of this process and then renamed, so no other worker of the run ever
+  // starts a half-written program. The copy is a clone where the file system has them.
+  const own = `${target}.${process.pid}.tmp`;
+  copyFileSync(process.execPath, own, constants.COPYFILE_FICLONE);
+  chmodSync(own, 0o755);
   try {
-    linkSync(process.execPath, target);
-  } catch {
-    copyFileSync(process.execPath, target);
+    renameSync(own, target);
+  } catch (error) {
+    rmSync(own, { force: true });
+    // Another worker put its copy there first (a rename over a program in use fails on Windows).
+    if (!existsSync(target)) throw error;
   }
-  chmodSync(target, 0o755);
 }
 
 /**
@@ -191,9 +203,9 @@ function sharedGhBin(): string {
   }
   mkdirSync(bin, { recursive: true });
   try {
-    linkNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
+    copyNode(join(bin, process.platform === "win32" ? "gh.exe" : "gh"));
   } catch (error) {
-    // Another worker made it between the check and the link.
+    // Another worker made it between the check and the copy.
     if (!existsSync(join(bin, process.platform === "win32" ? "gh.exe" : "gh")))
       throw error;
   }
