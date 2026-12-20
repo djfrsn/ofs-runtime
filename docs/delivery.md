@@ -69,6 +69,12 @@ blueprint:
 | `approach` | 1500 characters | A few short points a developer reads in a minute |
 | `keyFunctions` | 8 entries of `{ path, name, why }` (200 / 120 / 200 characters) | The functions, types or files that carry the change |
 
+The stage **ends** with one output more, which no turn writes: `pullRequest`, the address of the
+pull request the runtime opened or updated. It is in `output.accepted` and in the stage's outputs,
+so a stage after the delivery is given it in its prompt like any other output of an earlier stage
+and never has to ask `gh` for it; a stage whose delivery did not finish has no such output, and
+neither has any other stage (decision 353).
+
 A reply that does not match — an approach over the limit, a ninth key function, a missing field —
 is rejected and the stage is asked again, within `x-ofs.maxAttempts`, like any invalid output.
 The runtime adds a section to the stage's prompt that says what each one is for, so a factory does
@@ -86,7 +92,9 @@ place marked exactly once as `{key}`. The address must be `https` and hold `{key
 `ofs validate` refuses anything else (`x-ofs/invalid-tracker`). No tracker is built in, and a
 factory that declares none still takes a task's ticket — it is then shown as text.
 
-[`examples/deliver-factory`](../examples/deliver-factory) implements, reviews and delivers.
+[`examples/deliver-factory`](../examples/deliver-factory) implements, reviews and delivers, and
+[`factory/`](../factory/factory.yaml), the factory this repository uses for its own changes, does
+the same between its `review` stage and its `ship` gate ([`dogfood.md`](dogfood.md)).
 
 ## What a person sets up
 

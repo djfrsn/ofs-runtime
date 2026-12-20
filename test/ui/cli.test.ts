@@ -35,7 +35,9 @@ async function ui(
     { env },
   );
   if (whileRunning) {
-    const deadline = Date.now() + 5000;
+    // Waits for the line the server prints when it listens. The deadline only finds a server that
+    // never starts; a loaded machine takes longer to start one, and waiting costs nothing.
+    const deadline = Date.now() + 45_000;
     while (!/http:\/\/127\.0\.0\.1:\d+\//.test(out) && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 20));
     const url = /http:\/\/127\.0\.0\.1:\d+\//.exec(out)?.[0];

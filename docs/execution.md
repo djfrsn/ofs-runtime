@@ -467,7 +467,8 @@ After the stage turn, in this order:
    shell via `spawn(shell)`: `/bin/sh`, and `cmd.exe` on Windows, where a check
    written for `sh` does not run; async, killed with what it started at
    `timeoutSeconds` as a command stage is (below), default 600, with the cleaned
-   environment of [`config.md`](config.md)). Only
+   environment of [`config.md`](config.md) and the task's base
+   ([The base a command is given](#the-base-a-command-is-given))). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
    is a rejection; the output tail goes back to the stage. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
@@ -605,12 +606,13 @@ What the command gets instead:
 | `OFS_STAGE` | The stage |
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
+| `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 
-`x-ofs.run.env` **adds** more; it cannot replace the four above or the
-agent-session marker (decision 222). Naming one of them is refused at
+`x-ofs.run.env` **adds** more; it cannot replace the four above, `OFS_TASK_BASE`
+or the agent-session marker (decision 222). Naming one of them is refused at
 `ofs validate` (`x-ofs/run-reserved-env-name`), and the runtime sets its own
 values after the stage's, so a graph that reaches the executor without that check
-still cannot move `OFS_OUTPUTS_FILE` or clear the marker. Each value is a literal
+still cannot move `OFS_OUTPUTS_FILE`, invent a base or clear the marker. Each value is a literal
 string or **exactly one** reference, written with no spaces inside the braces:
 `{{task.id}}`, `{{task.branch}}` or `{{outputs.<stage>.<key>}}`, where `<key>` is
 a top-level key of that stage's latest outputs in this task (a value that is not
@@ -661,6 +663,36 @@ gates only: there is no worker turn that could ask for one.
 
 These commands are the factory author's, like checks. They are not under the
 agents' permission policy ([harness.md](harness.md)).
+
+### The base a command is given
+
+A check, a gate's `x-ofs.openIf` and a command stage are given **`OFS_TASK_BASE`**:
+the full commit id the repository the command runs in was prepared at, as the
+task's own log holds it (`workspace.prepared`, decision 235;
+`src/exec/task-base.ts`). A condition over "what this task changed" is written
+against it — `git diff "$OFS_TASK_BASE" HEAD` — and never against a ref of the
+worktree such as `origin/HEAD`, which the task's agent can move (E6,
+[roadmap.md](roadmap.md)).
+
+- **Which repository.** The folder the command runs in: the task's workspace, or
+  the folder a command stage's `cwd` names under it. A task with several
+  worktrees gets the base of the one the command works in, and a command that
+  runs outside all of them gets no base.
+- **Absent, not empty**, when the task's log holds no base for that repository (a
+  plain-folder workspace, a folder outside the worktrees). A command that reads
+  it sees an unset variable and decides what that means; the `openIf` of
+  [`factory/`](../factory/factory.yaml) opens its gate.
+- **The runtime's alone.** It is set, or taken away, **after** the cleaned
+  environment is built, so neither the machine's own environment nor a
+  `commands.env.pass` entry that names it
+  ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) nor an
+  `x-ofs.run.env` of the stage can give a command a base of its own
+  (decision 351). Every spelling of the name goes before the runtime's own is
+  set, whatever its case: Windows resolves a variable without regard to case, so
+  a name that differs only in case would be a second answer to
+  `%OFS_TASK_BASE%` there.
+- A proof command keeps its own rule ([proof.md](proof.md)) and is not given it:
+  it runs in a clean checkout of its own, which is not the task's workspace.
 
 ### Documents of a task
 
@@ -908,7 +940,7 @@ In declaration order, after the stage's work passed its checks:
 | Gate | Decided by |
 | --- | --- |
 | no `when` (or an empty one) | opens |
-| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
@@ -1150,9 +1182,11 @@ so a re-issued turn gets the same reply.
   runtime's own: a fixed list of what a shell and the common tools need, the
   names the machine config passes through (`commands.env.pass`), and on top of
   those what the runtime sets for the command itself (`OFS_TASK_ID`, `OFS_STAGE`,
-  and for a command stage `OFS_TASK_BRANCH`, `OFS_OUTPUTS_FILE` and its
+  `OFS_TASK_BASE`, and for a command stage `OFS_TASK_BRANCH`,
+  `OFS_OUTPUTS_FILE` and its
   `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
-  which win. A check and an `openIf` command also get `ExecutorOptions.env`, an
+  which win. `OFS_TASK_BASE` is set, or taken away, last of all
+  ([above](#the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
   embedder's own extra (a benchmark trial passes the runtime's whole environment
   there); a **command stage does not** (decision 248). The list and the reason for each
   group are in `src/exec/command-env.ts`; what a command sees and why is in

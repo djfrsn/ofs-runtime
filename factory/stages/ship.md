@@ -1,11 +1,29 @@
 Write a short note for the person who decides whether this change is merged. Change no file.
 
-Read the diff of the task branch against its base (`git diff "$(git merge-base HEAD origin/HEAD)" HEAD`,
-and `git log` for the commits). Say, in plain words and without praise:
+The work of this task is already a **pull request**: the runtime pushed the task's branch and
+opened or updated it in the `deliver` stage. Its address is that stage's `pullRequest` output,
+shown with the outputs above. Start the note with that address, on a line of its own, so the
+person at the gate opens the right pull request; write no address of your own and do not run `gh`.
+
+Read what this task changed, from the task's own commits. The runtime made one commit per stage
+of this task on the task's branch, each with the message `ofs: <stage> (task <id>)`, and
+`git branch --show-current` prints that branch (`ofs/<id>`):
+
+```sh
+git log --format='%h %s' -20    # the task's commits are the newest ones, named after it
+git show <commit>               # what one of them changed
+git diff <the first one>~1 HEAD # the whole change, once you have found that commit
+```
+
+Do **not** build the range from `origin/HEAD` or from a branch of this worktree: a task can move
+either, so a note written from them can describe a diff that is not the change. The `ship` gate
+itself compares with the base the runtime's own log holds and reads no ref of the worktree. Say,
+in plain words and without praise:
 
 1. What the change does, in two or three sentences.
 2. The files that matter most, and anything a reader would not expect from the request.
 3. What is not covered: behaviour without a test, a document not updated, a follow-up the change
    needs.
 
-Report only what you read in the diff. Do not repeat what the implementer claimed.
+Report only what you read in the diff. Do not repeat what the implementer claimed. Saying that
+the change is merged is not yours to say: a person merges the pull request after the gate.

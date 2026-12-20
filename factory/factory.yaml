@@ -3,8 +3,9 @@ name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
   runtime runs the hard checks itself (the install and `npm run check`), a reviewer on another
-  model reviews the diff in a new session, and a person decides at the `ship` gate. Changes
-  that touch only the control room and the documents skip the gate (see docs/dogfood.md).
+  model reviews the diff in a new session, the runtime opens the pull request, and a person
+  decides at the `ship` gate whether to merge it. Changes that touch only the control room and
+  the documents skip the gate (see docs/dogfood.md).
 
 codeForges:
   - github
@@ -57,11 +58,13 @@ blueprint:
         file: stages/implement.md
       outputs: A summary of the change, the files changed, and how it was tested.
       x-ofs:
-        # At the limit the task asks the person instead of failing: take the work as it is (the
-        # task goes on to `ship`), allow one more round, or stop (docs/execution.md).
+        # At the limit the task asks the person instead of failing: take the work as it is,
+        # allow one more round, or stop (docs/execution.md). `accept` is `deliver`, not `ship`,
+        # so accepted work reaches the gate as a pull request like every other change; the
+        # description then carries the review that did not approve it (decision 352).
         atVisitLimit:
           gate: true
-          accept: ship
+          accept: deliver
         checks:
           - name: install
             run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix ui
@@ -79,10 +82,33 @@ blueprint:
       x-ofs:
         review: true
       to:
+        # Both edges carry a condition on the review's verdict, so the runtime follows the list
+        # itself: nothing but the review decides whether the change is delivered.
         - stage: implement
           when: The review requested changes (verdict changes_requested).
-        - stage: ship
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: deliver
           when: The review approved the change (verdict approved).
+          x-ofs:
+            when: { output: verdict, equals: approved }
+
+    # The runtime pushes the task's branch and opens the pull request, or updates the one that is
+    # already open, after this stage's commit (docs/delivery.md). The turn writes the words of
+    # the description and may not change files, so what is delivered is the commit the review
+    # saw; no agent of this factory pushes or runs `gh`.
+    deliver:
+      worker: reporter
+      prompt:
+        file: stages/deliver.md
+      outputs: The title, the summary, the approach and the key functions of the change.
+      x-ofs:
+        deliver:
+          base: main
+          draft: false
+          # The description ends with what the reviews found and what was fixed.
+          review: true
+      to: ship
 
     ship:
       worker: reporter
@@ -92,17 +118,26 @@ blueprint:
       gates:
         ship:
           prompt: >-
-            Read the note, the review and the diff of the task branch. Answer 'ship' to accept
-            the change as it is (you merge the branch yourself), or 'rework' with what to change.
+            Read the note, the review and the pull request of this task. Answer 'ship' to accept
+            the change as it is — you merge the pull request yourself; the runtime never merges
+            and never pushes to the target branch — or 'rework' with what to change, which sends
+            the task back to `implement` and delivers again to the same pull request.
           outputs: "'ship', or 'rework' with notes."
           x-ofs:
             answers: [ship, rework]
             # Computed by the runtime, not by a model: the gate opens when the task changed any
-            # file outside the control room and the documents.
+            # file outside the control room and the documents. The base is `OFS_TASK_BASE`, the
+            # commit this task's workspace was prepared at as the runtime's own log holds it, so
+            # a ref the task moved in its worktree cannot change the answer; without it the gate
+            # opens. One `node` call, so this machine's shell — `cmd.exe` on Windows — runs the
+            # same line, and nothing of it is expanded by either shell (decision 351).
             openIf:
               run: >-
-                git diff --name-only "$(git merge-base HEAD origin/HEAD 2>/dev/null || git rev-list --max-parents=0 HEAD | tail -1)" HEAD
-                | grep -qvE '^(src/ui/|src/numbers/|test/ui/|test/browser/|test/numbers/|ui/src/|docs/)'
+                node -e "const b=process.env.OFS_TASK_BASE;if(!b)process.exit(0);
+                const a=['diff','--quiet',b,'HEAD','--','.'];
+                for(const p of ['src/ui','src/numbers','test/ui','test/browser','test/numbers','ui/src','docs'])a.push(':(exclude)'+p);
+                const r=require('node:child_process').spawnSync('git',a,{stdio:'ignore'});
+                process.exit(r.status===0?1:0)"
       to:
         # Decided by the person's answer, in code: no model picks this edge (docs/execution.md).
         - stage: implement

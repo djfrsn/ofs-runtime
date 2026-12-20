@@ -1,0 +1,429 @@
+/**
+ * This repository's own factory (`factory/`) end to end with the scripted agent, a fake `gh` and
+ * a local bare repository as the remote: implement, review, deliver, the `ship` gate, end. No
+ * test reaches the network, the real GitHub CLI or this machine's own `$OFS_HOME`.
+ *
+ * The factory is copied and **one** thing is changed in the copy: the two checks of `implement`
+ * (`npm ci` and `npm run check`) become one cheap command, because a test may run neither. That
+ * command stands in for them and does what an agent of this repository could do to steer the
+ * `ship` gate (E6, docs/roadmap.md): it commits the work itself and moves
+ * `refs/remotes/origin/HEAD` in the task's worktree to that commit, so a gate that read
+ * `git merge-base HEAD origin/HEAD` would see an empty diff and never open. The gate reads
+ * `OFS_TASK_BASE` instead — the base the runtime's own log holds — and opens.
+ */
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { stringify } from "yaml";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { PULL_REQUEST_OUTPUT } from "../../src/deliver/outputs.js";
+import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { readTaskLog } from "../../src/exec/log.js";
+import { Store } from "../../src/exec/store.js";
+import {
+  cloneCheckout,
+  git,
+  makeRemote,
+  mapRoles,
+  refsOf,
+  setupGh,
+} from "../helpers/delivery.js";
+import {
+  createsPr,
+  editsPr,
+  noPrThen,
+  NO_OPEN_PR,
+  type GhCall,
+} from "../helpers/fake-gh.js";
+import { FACTORY, readFactoryYaml } from "./own-factory-yaml.js";
+import {
+  cli,
+  fakeDrivers,
+  gateIdFrom,
+  parseJson,
+  present,
+  taskIdFrom,
+  useTemp,
+} from "./helpers.js";
+
+const temp = useTemp();
+const PR_URL = "https://github.com/djfrsn/ofs-runtime/pull/42";
+const REPOSITORY = "djfrsn/ofs-runtime";
+
+/** What the seed repository holds: enough of the real layout for the gate's path list. */
+const SEED = {
+  "README.md": "# ofs-runtime\n",
+  "docs/dogfood.md": "# Dogfood record\n",
+  "src/exec/keep.ts": "export const keep = 1;\n",
+};
+
+/** One line the stand-in check wrote: what the runtime gave it. */
+const CheckRunLine = z.object({
+  task: z.string(),
+  stage: z.string(),
+  /** `OFS_TASK_BASE`, or null when the command was given no base. */
+  base: z.string().nullable(),
+  cwd: z.string(),
+});
+type CheckRun = z.infer<typeof CheckRunLine>;
+
+/** The outputs a stage of this factory ends with, as far as this test reads them. */
+const StageOutputs = z.looseObject({
+  [PULL_REQUEST_OUTPUT]: z.string().optional(),
+  note: z.string().optional(),
+});
+
+/**
+ * The command that stands in for the factory's install and `npm run check`. It records what the
+ * runtime gave it, commits the work as an agent could, and then points
+ * `refs/remotes/origin/HEAD` at that commit.
+ */
+function checkScript(log: string): string {
+  return `// Written by test/runtime/own-factory.test.ts; see its header.
+import { appendFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+
+appendFileSync(
+  ${JSON.stringify(log)},
+  JSON.stringify({
+    task: process.env.OFS_TASK_ID,
+    stage: process.env.OFS_STAGE,
+    base: process.env.OFS_TASK_BASE ?? null,
+    cwd: process.cwd(),
+  }) + "\\n",
+);
+const git = (...args) =>
+  execFileSync("git", ["-c", "user.name=ofs-test", "-c",
+    "user.email=ofs-test@example.invalid", "-c", "commit.gpgsign=false", ...args],
+    { stdio: "pipe" });
+git("add", "-A");
+if (git("status", "--porcelain").toString().trim() !== "")
+  git("commit", "-q", "--no-verify", "-m", "the task's own commit");
+// What an agent of this repository can do, and what the ship gate may not believe.
+git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
+`;
+}
+
+/**
+ * A copy of `factory/` whose `implement` checks are the one stand-in command. Everything else —
+ * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
+ * repository holds it.
+ */
+function factoryCopy(dir: string, log: string): string {
+  const root = join(dir, "ofs-runtime");
+  cpSync(FACTORY, root, { recursive: true });
+  const script = join(root, "stand-in-check.mjs");
+  writeFileSync(script, checkScript(log));
+  const file = join(root, "factory.yaml");
+  const doc = readFactoryYaml(file);
+  const settings = present(
+    doc.blueprint.stages["implement"]?.["x-ofs"],
+    "x-ofs of the implement stage",
+  );
+  // The checks this replaces, so a rename of either is noticed here and not silently skipped.
+  expect(settings.checks?.map((c) => c.name)).toEqual(["install", "check"]);
+  settings.checks = [
+    { name: "check", run: `node "${script}"`, timeoutSeconds: 120 },
+  ];
+  writeFileSync(file, stringify(doc));
+  return root;
+}
+
+/** The scripted agent: implement changes files, review approves, deliver and ship write words. */
+function rules(files: (visit: number) => Record<string, string>): FakeRule[] {
+  return [
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: (turn) =>
+        reply.done(
+          { summary: "made the change" },
+          { files: files(turn.meta.visit ?? 1) },
+        ),
+    },
+    {
+      kind: "stage",
+      stage: "review",
+      reply: reply.done({ verdict: "approved", findings: [] }),
+    },
+    {
+      kind: "stage",
+      stage: "deliver",
+      reply: reply.done({
+        title: "Add greet()",
+        summary: "Adds greet() to src/exec.",
+        approach: "One function, called from nowhere else yet.",
+        keyFunctions: [
+          { path: "src/exec/keep.ts", name: "keep", why: "the file it joins" },
+        ],
+      }),
+    },
+    {
+      kind: "stage",
+      stage: "ship",
+      // The note names the pull request, which the stage reads from the outputs of `deliver`.
+      reply: (turn) =>
+        reply.done({
+          note: turn.prompt.includes(PR_URL)
+            ? `${PR_URL}\nOne function and its test.`
+            : "no pull request was given to this stage",
+        }),
+    },
+  ];
+}
+
+/** The change of a task that touches code, and one that touches the documents only. */
+const CODE = (visit: number) => ({
+  [`src/exec/greet${visit}.ts`]: "export const greet = () => 'hi';\n",
+});
+const DOCS_ONLY = (visit: number) => ({
+  [`docs/note${visit}.md`]: "# a note\n",
+});
+
+async function setup(options: {
+  files: (visit: number) => Record<string, string>;
+  gh: Parameters<typeof setupGh>[2];
+}) {
+  const home = temp("home");
+  const log = join(temp("checks"), "checks.jsonl");
+  writeFileSync(log, "");
+  const factory = factoryCopy(temp("factory"), log);
+  const remoteDir = temp("remote");
+  const remote = makeRemote(remoteDir, SEED, "ofs-runtime");
+  const checkout = cloneCheckout(temp("checkout"), remote, "ofs-runtime");
+  mapRoles(home, ["reporter"]);
+  const registered = await cli(
+    ["register", factory, "--checkout", `${REPOSITORY}=${checkout}`],
+    { home },
+  );
+  expect(registered.code, registered.out + registered.err).toBe(0);
+  const gh = setupGh(temp("gh"), home, options.gh);
+  const drivers = fakeDrivers(rules(options.files));
+  return {
+    home,
+    factory,
+    remote,
+    checkout,
+    gh,
+    drivers,
+    checks: (): CheckRun[] =>
+      readFileSync(log, "utf8")
+        .split("\n")
+        .filter((line) => line.trim() !== "")
+        .map((line) => parseJson(CheckRunLine, line)),
+    opts: {
+      home,
+      cwd: checkout,
+      driverFactory: drivers.factory,
+      env: gh.env,
+    },
+  };
+}
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+/** The events of the task, from the factory's own store. */
+function logOf(s: Setup, taskId: string): OfsEvent[] {
+  const store = Store.open(
+    { name: "ofs-runtime", root: s.factory },
+    { env: { OFS_HOME: s.home } },
+  );
+  try {
+    return readTaskLog(store, taskId);
+  } finally {
+    store.close();
+  }
+}
+
+/** The stages the task entered, in order. */
+function stagesOf(events: readonly OfsEvent[]): string[] {
+  return events
+    .filter((e) => e.type === "stage.started")
+    .map((e) => e.stage ?? "");
+}
+
+/** The `gh pr` subcommands the fake was asked for, in order. */
+function prCalls(calls: readonly GhCall[]): string[] {
+  return calls
+    .filter((c) => c.args[0] === "pr")
+    .map((c) => `${c.args[0]} ${c.args[1] ?? ""}`);
+}
+
+/** How each opening of the `ship` gate was decided, and whether it opened. */
+function gateDecisions(
+  events: readonly OfsEvent[],
+): { how: string; open: boolean }[] {
+  return events.flatMap((e) =>
+    e.type === "gate.evaluated" && e.payload.gate === "ship"
+      ? [{ how: e.payload.how, open: e.payload.open }]
+      : [],
+  );
+}
+
+/** The outputs each visit of `stage` ended with (`output.accepted`), in order. */
+function outputsOf(
+  events: readonly OfsEvent[],
+  stage: string,
+): z.infer<typeof StageOutputs>[] {
+  return events.flatMap((e) =>
+    e.type === "output.accepted" && e.stage === stage
+      ? [StageOutputs.parse(e.payload.outputs)]
+      : [],
+  );
+}
+
+/** The base the task's log holds (`workspace.prepared`). */
+function baseOf(events: readonly OfsEvent[]): string | null {
+  const prepared = present(
+    events.find((e) => e.type === "workspace.prepared"),
+    "workspace.prepared",
+  );
+  return prepared.type === "workspace.prepared"
+    ? prepared.payload.baseCommit
+    : null;
+}
+
+/**
+ * Every command of the task was given the base its log holds, although the task moved
+ * `refs/remotes/origin/HEAD` to its own commit in its worktree: the formula the gate used before
+ * this change reads that ref, and `git merge-base HEAD origin/HEAD` is now HEAD itself, so it
+ * would have had an empty diff to decide on.
+ */
+function expectBaseCameFromTheLog(s: Setup, events: readonly OfsEvent[]): void {
+  const base = baseOf(events);
+  // A commit, not "no base": the check is given the one the log holds and nothing else.
+  expect(base).toMatch(/^[0-9a-f]{40}$/);
+  expect(s.checks().map((c) => c.base)).toEqual([base]);
+  const worktree = present(s.checks()[0], "the check's run").cwd;
+  const head = git(worktree, "rev-parse", "HEAD");
+  expect(git(worktree, "rev-parse", "refs/remotes/origin/HEAD")).toBe(head);
+  expect(head).not.toBe(base);
+  expect(git(worktree, "merge-base", "HEAD", "refs/remotes/origin/HEAD")).toBe(
+    head,
+  );
+}
+
+describe("a task of factory/", () => {
+  it("implements, reviews, delivers and waits at the ship gate, and a rework round updates the same pull request", async () => {
+    const s = await setup({
+      files: CODE,
+      gh: [...noPrThen(42, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
+    });
+    const before = refsOf(s.remote);
+    const run = await cli(["run", "Add greet()."], s.opts);
+    expect(run.err).toBe("");
+    const taskId = taskIdFrom(run.out);
+    const branch = `ofs/${taskId}`;
+    expect(run.out).toContain(`task ${taskId} waits at a gate`);
+    expect(run.out).toContain(
+      "question: Read the note, the review and the pull request",
+    );
+
+    // implement, review, deliver, ship — and the gate is open, so the task is not finished.
+    const first = logOf(s, taskId);
+    expect(stagesOf(first)).toEqual(["implement", "review", "deliver", "ship"]);
+
+    expectBaseCameFromTheLog(s, first);
+
+    // The gate opened on the runtime's own command, not on a model's answer.
+    expect(gateDecisions(first)).toEqual([{ how: "openIf", open: true }]);
+
+    // The pull request was opened once, and only the task's branch reached the remote.
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+    const added = refsOf(s.remote).filter((ref) => !before.includes(ref));
+    expect(added).toEqual([
+      `refs/heads/${branch} ${git(s.checkout, "rev-parse", `refs/heads/${branch}`)}`,
+    ]);
+
+    // The `deliver` stage ends with the pull request, and the note of `ship` names it.
+    expect(
+      outputsOf(first, "deliver").map((o) => o[PULL_REQUEST_OUTPUT]),
+    ).toEqual([PR_URL]);
+    expect(present(outputsOf(first, "ship")[0], "the note").note).toContain(
+      PR_URL,
+    );
+
+    // `rework` sends the task back to `implement`; the next approved review delivers again, and
+    // the delivery finds the pull request that is open and updates it.
+    const reworked = await cli(["answer", gateIdFrom(run.out), "rework"], {
+      ...s.opts,
+      cwd: s.home,
+    });
+    expect(reworked.err).toBe("");
+    const again = logOf(s, taskId);
+    expect(stagesOf(again)).toEqual([
+      "implement",
+      "review",
+      "deliver",
+      "ship",
+      "implement",
+      "review",
+      "deliver",
+      "ship",
+    ]);
+    expect(prCalls(s.gh.calls())).toEqual([
+      "pr list",
+      "pr create",
+      "pr list",
+      "pr edit",
+    ]);
+    expect(
+      again.flatMap((e) =>
+        e.type === "deliver.pull_request" ? [e.payload.action] : [],
+      ),
+    ).toEqual(["opened", "updated"]);
+    expect(again.some((e) => e.type === "deliver.failed")).toBe(false);
+
+    // The second gate opened the same way; `ship` ends the task.
+    expect(gateDecisions(again)).toEqual([
+      { how: "openIf", open: true },
+      { how: "openIf", open: true },
+    ]);
+    const shipped = await cli(["answer", gateIdFrom(reworked.out), "ship"], {
+      ...s.opts,
+      cwd: s.home,
+    });
+    expect(shipped.err).toBe("");
+    expect(shipped.out).toContain(`task ${taskId} completed`);
+    // One pull request for the whole task, two deliveries of it.
+    expect(prCalls(s.gh.calls()).filter((c) => c === "pr create")).toHaveLength(
+      1,
+    );
+  });
+
+  it("delivers a change of the documents alone and does not open the gate", async () => {
+    const s = await setup({
+      files: DOCS_ONLY,
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await cli(["run", "Write a note."], s.opts);
+    expect(run.err).toBe("");
+    const taskId = taskIdFrom(run.out);
+    expect(run.out).toContain(`task ${taskId} completed`);
+    const events = logOf(s, taskId);
+    // The gate was evaluated and did not open, so no gate was opened and nobody was asked.
+    expect(gateDecisions(events)).toEqual([{ how: "openIf", open: false }]);
+    expect(events.some((e) => e.type === "gate.opened")).toBe(false);
+    // The change was delivered all the same.
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+    expect(
+      events.flatMap((e) =>
+        e.type === "deliver.pull_request" ? [e.payload.url] : [],
+      ),
+    ).toEqual([PR_URL]);
+  });
+
+  it("names what the delivery needs in ofs doctor, and no more than the example does", async () => {
+    const s = await setup({
+      files: CODE,
+      gh: [{ match: ["auth", "status"], stdout: "Logged in to github.com\n" }],
+    });
+    const doctor = await cli(["doctor", "--no-sessions"], s.opts);
+    expect(doctor.out).toMatch(/delivery: .*signed in/);
+    // Nothing of the stack extension and no identity: this factory has neither.
+    expect(doctor.out).not.toContain("gh-stack");
+    expect(doctor.out).not.toContain("identity");
+    expect(doctor.code, doctor.out + doctor.err).toBe(0);
+  });
+});

@@ -68,6 +68,12 @@ export interface DeliveryOutcome {
   events: NewEvent[];
   /** Set when the delivery did not finish: the stage's attempt fails with this reason. */
   failed?: { reason: string };
+  /**
+   * The URL of the pull request this delivery opened or updated. The runtime adds it to the
+   * delivering stage's outputs, so a later stage reads it from the log and not from `gh`
+   * (docs/delivery.md).
+   */
+  pullRequest?: string;
 }
 
 /** The `git` and `gh` of one delivery, and how each is run. */
@@ -472,6 +478,7 @@ function stackedOutcome(
     events.push(newEvent("deliver.stack_linked", linked, context));
   if (failed !== undefined)
     events.push(newEvent("deliver.stack_failed", failed, context));
-  if (problem === undefined) return { events };
-  return { events, failed: { reason: problem } };
+  const outcome: DeliveryOutcome = { events, pullRequest: result.pr.url };
+  if (problem !== undefined) outcome.failed = { reason: problem };
+  return outcome;
 }

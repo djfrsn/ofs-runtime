@@ -99,8 +99,14 @@ function holdingDrivers(): Holding {
   return { factory, hold, built: () => built, closed: () => closed };
 }
 
+/**
+ * Waits for a condition of a running `ofs start`. The deadline only finds a wait that will never
+ * end: the loop leaves as soon as the condition holds, so a longer one costs a passing run
+ * nothing, while a machine that runs this suite beside another one takes a task to its gate well
+ * past five seconds — the reason `vitest.config.ts` raises its own limits for a loaded machine.
+ */
 async function until(test: () => boolean, what: string): Promise<void> {
-  const deadline = Date.now() + 5000;
+  const deadline = Date.now() + 45_000;
   while (!test()) {
     if (Date.now() > deadline) throw new Error(`timed out waiting: ${what}`);
     await new Promise((r) => setTimeout(r, 10));

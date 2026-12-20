@@ -8,20 +8,22 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { RUN_SHELLS } from "../../src/exec/config.js";
-import { Executor } from "../../src/exec/executor.js";
+import type { Executor } from "../../src/exec/executor.js";
 import { shellFound } from "../../src/exec/shells.js";
-import { FakeAgent, reply, scriptTable } from "../../src/exec/fake-agent.js";
 import { retryTask } from "../../src/exec/interventions.js";
 import { Store } from "../../src/exec/store.js";
 import { SimulatedCrash } from "../../src/exec/errors.js";
 import { AGENT_SESSION_MARKER } from "../../src/harness/env.js";
-import type { OfsEvent } from "../../src/exec/events.js";
-import type {
-  EffectiveFactory,
-  Json,
-  JsonObject,
-} from "../../src/model/types.js";
-import { drive, makeFactory, useTempHome, type StageSpec } from "./helpers.js";
+import type { EffectiveFactory, JsonObject } from "../../src/model/types.js";
+import {
+  commandExecutor,
+  commandFactory,
+  commandOutputs as accepted,
+  runCommandStage,
+  writeOutputs as write,
+  type CommandRun as Run,
+} from "./command-run.js";
+import { useTempHome } from "./helpers.js";
 
 const ctx = useTempHome();
 
@@ -36,92 +38,13 @@ afterEach(() => {
   delete process.env[AGENT_SESSION_MARKER];
 });
 
-/**
- * `report` (an agent stage) and `measure` (a command stage), then end. The command's `x-ofs.run`
- * is the test's.
- */
-function factory(home: string, spec: JsonObject, extra: JsonObject = {}) {
-  const measure: StageSpec = {
-    worker: "foreman",
-    prompt: "The command counts the files it was asked about.",
-    outputs: "What the command wrote to its outputs file.",
-    x: { run: spec, ...extra },
-    to: "end",
-  };
-  return makeFactory({
-    name: "commands",
-    root: `${home}/checkouts/commands`,
-    workers: { foreman: { role: "foreman" } },
-    blueprint: {
-      worker: "foreman",
-      start: "report",
-      stages: {
-        report: {
-          worker: "foreman",
-          prompt: "Say what to measure.",
-          to: "measure",
-        },
-        measure,
-      },
-    },
-  });
-}
-
-interface Run {
-  status: string;
-  failureReason: string | undefined;
-  events: OfsEvent[];
-  store: Store;
-  taskId: string;
-  executor: Executor;
-  effective: EffectiveFactory;
-}
-
-/** The one agent stage of the factory: it says what the command then measures. */
-const REPORT = [
-  {
-    kind: "stage" as const,
-    stage: "report",
-    reply: reply.done({ what: "the files" }),
-  },
-];
-
-function newExecutor(effective: EffectiveFactory, store: Store): Executor {
-  return new Executor({
-    factory: effective,
-    store,
-    driver: new FakeAgent(scriptTable(REPORT), { sessions: store.sessions }),
-  });
-}
-
-async function run(x: JsonObject, extra: JsonObject = {}): Promise<Run> {
-  const effective = factory(ctx.home, x, extra);
-  const store = Store.open(effective);
-  const executor = newExecutor(effective, store);
-  const task = executor.createTask("Measure the change.");
-  const { outcome } = await drive(executor, task.id, []);
-  return {
-    status: outcome.status,
-    failureReason: outcome.failureReason,
-    events: store.events(task.id),
-    store,
-    taskId: task.id,
-    executor,
-    effective,
-  };
-}
-
-/** The outputs the stage ended with, from its `output.accepted` event. */
-function accepted(events: readonly OfsEvent[]): Json | undefined {
-  const event = events.find(
-    (e) => e.type === "output.accepted" && e.stage === "measure",
-  );
-  return event?.type === "output.accepted" ? event.payload.outputs : undefined;
-}
-
-/** Writes `text` to the outputs file the runtime passes the command. */
-const write = (text: string): string =>
-  `printf %s ${JSON.stringify(text)} > "$OFS_OUTPUTS_FILE"`;
+/** The factory, the executor and one run of it: the harness this file shares with its siblings. */
+const factory = (home: string, spec: JsonObject, extra: JsonObject = {}) =>
+  commandFactory(home, spec, extra);
+const newExecutor = (effective: EffectiveFactory, store: Store): Executor =>
+  commandExecutor(effective, store);
+const run = (spec: JsonObject, extra: JsonObject = {}): Promise<Run> =>
+  runCommandStage(ctx.home, spec, extra);
 
 describe("a command stage", () => {
   it("runs the command instead of an agent turn, and takes its outputs from the file", async () => {
@@ -396,10 +319,7 @@ describe("a crash while the command ran", () => {
     const task = first.createTask("Measure it.");
     // Killed at the step that enters the command stage, so the task stands where a crash
     // during the command leaves it.
-    const crashing = new Executor({
-      factory: effective,
-      store,
-      driver: new FakeAgent(scriptTable(REPORT), { sessions: store.sessions }),
+    const crashing = commandExecutor(effective, store, {
       onStep: () => {
         if (store.getPosition(task.id).phase.kind === "command")
           throw new SimulatedCrash("killed while the command ran");
