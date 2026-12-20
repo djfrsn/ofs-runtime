@@ -181,7 +181,8 @@ A test does not start a program it has just written when the same program can be
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has
 not seen, and a copy of `node` made per test (the old fake `gh`) cost the machine's
 `syspolicyd` 10 to 20 CPU seconds per test file and slowed every file beside it five times over.
-`test/helpers/fake-gh.ts` links `node` as `gh` once per run, in the run folder. The counter's last
+`test/helpers/fake-gh.ts` copies `node` as `gh` once per run, into the run folder (a copy, never a
+hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
 To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
