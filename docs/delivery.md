@@ -372,7 +372,10 @@ on an earlier commit gets no line at all (decision 300).
 **Review**, optional and last: **what was found and what was fixed**, read from the log of the
 task's review stage ([`review.md`](review.md)) — the verdict, how many reviews there were, the
 findings of every review before the last one line each, marked as raised in that review, and then
-what the last review found. Off by default; `x-ofs.deliver.review: true` asks for it.
+what the last review found. A finding's line holds the first 200 characters of its description and
+ends in `…` when the description is longer (decision 377): the whole finding is in the task's
+log, in the review artifact and, for a factory that posts its reviews, on the pull request. Off
+by default; `x-ofs.deliver.review: true` asks for it.
 
 A finding of an earlier review is **not called fixed unless the log shows it**: the rule is that
 the next review by the same stage does not list it again — the same file, the same line and the
@@ -497,17 +500,22 @@ is reported by `ofs log` and `ofs show`:
 Nothing is taken back, the stage's attempt does not fail, and the next delivery publishes the same
 names again.
 
-**What is not known.** GitHub's feature is a public preview, and the route was tried by hand once,
-on 2026-12-19 ([roadmap.md](roadmap.md)). Three things are open:
+**What is not known.** GitHub's feature is a public preview; the route was tried by hand once,
+on 2026-12-19 ([roadmap.md](roadmap.md)), and by one real delivery the day after. Three things
+are open:
 
 - **How GitHub shows the HTML**: whether a script in it would run, which styles survive, and what a
   reader sees. The two documents the runtime renders hold no script and load nothing, so nothing of
   theirs depends on the answer. A person also sees the tab only after turning the preview on for
   their own account.
-- **What a GitHub App needs**: which permission the route asks for, and whether an installation
-  token is accepted at all. A delivery under a named identity asks for `pull_requests: write` and
-  `contents: read` and nothing more; if the route needs another permission, the publish is refused
-  and recorded like any other refusal, and the pull request stands.
+- **What a GitHub App needs** on other repositories and plans. Seen once, on 2026-12-20, on a
+  private repository: a delivery under an App identity opened the pull request and published two
+  artifacts (a review document as `embedded_html` and an attached Markdown document as `generic`),
+  each answered with 201, with the installation token the runtime asks for — `pull_requests:
+  write` and `contents: read` and nothing more ([`status.md`](status.md)). A publish that replaces
+  an artifact (200) and the evidence sheet as an artifact have not been seen for real. Where the
+  route asks for more, the publish is refused and recorded like any other refusal, and the pull
+  request stands.
 - **GitHub Enterprise Server**: whether the route exists there. `--hostname` names the host of the
   remote, and a server that does not know the route answers 404, which is recorded as
   `publish-failed`.

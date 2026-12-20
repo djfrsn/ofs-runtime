@@ -451,9 +451,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   run once against GitHub, with two tasks. A delivering stage can name the **identity** its `gh`
   commands act as (`x-ofs.deliver.as`), and the machine config says where that name's token comes
   from — the machine's own `gh` sign-in, a variable, a program that prints one, or a GitHub App;
-  that has not been run against GitHub yet. A review stage can have each of its reviews posted on
-  the pull request as a GitHub review (`x-ofs.postReview`), under an identity of its own; that has
-  not been run against GitHub yet either. Not yet: a force push (never in this version), any forge
+  that was run once against GitHub, with a GitHub App. A review stage can have each of its reviews
+  posted on the pull request as a GitHub review (`x-ofs.postReview`), under an identity of its own;
+  that was run against GitHub with three tasks, under a GitHub App
+  ([`docs/status.md`](docs/status.md)). Not yet: a force push (never in this version), any forge
   but GitHub, and a task whose change spans several repositories.
 - **Shared components.** Withdrawn releases and "keep the version already applied" (a lock file)
   are not implemented. Warp's public components are not bundled (they carry no license); point a

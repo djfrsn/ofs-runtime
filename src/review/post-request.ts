@@ -7,7 +7,7 @@
  * through the same escaping as the pull request's description (`src/deliver/escape.ts`), so a
  * finding cannot open a section, forge a link or notify a person on a public pull request.
  */
-import { codeSpan, escapeAsLine } from "../deliver/escape.js";
+import { codeSpan, escapeAsCutLine, escapeAsLine } from "../deliver/escape.js";
 import { DELIVER_WHY_MAX } from "../deliver/settings.js";
 import type { DiffLines } from "./post-diff.js";
 
@@ -77,6 +77,14 @@ export interface PostRequestInput {
   visit: number;
 }
 
+/**
+ * Most characters of one finding's description in a posted review. The review on the pull request
+ * is where a teammate reads the finding, so it is posted whole: the limit only keeps one runaway
+ * description from filling a comment or the body, whose length GitHub limits, and a description
+ * that is cut ends in a mark that says so. The findings listed in the body have no limit together.
+ */
+const POSTED_FINDING_MAX = 4000;
+
 /** The heading the findings that are not in the diff are listed under. */
 const OUTSIDE_HEADING =
   "## Findings on a file or line this pull request's diff does not hold";
@@ -93,12 +101,12 @@ function verdictText(verdict: PostedReview["verdict"]): string {
 
 /** One finding as a line of text: its severity, where it is and what it says. */
 function findingLine(finding: PostFinding): string {
-  return `**${finding.severity}** ${codeSpan(escapeAsLine(`${finding.file}:${finding.line}`, DELIVER_WHY_MAX))} — ${escapeAsLine(finding.description, DELIVER_WHY_MAX)}`;
+  return `**${finding.severity}** ${codeSpan(escapeAsLine(`${finding.file}:${finding.line}`, DELIVER_WHY_MAX))} — ${escapeAsCutLine(finding.description, POSTED_FINDING_MAX)}`;
 }
 
 /** One finding as the body of a comment on its own line of the diff. */
 function commentBody(finding: PostFinding): string {
-  return `**${finding.severity}** — ${escapeAsLine(finding.description, DELIVER_WHY_MAX)}`;
+  return `**${finding.severity}** — ${escapeAsCutLine(finding.description, POSTED_FINDING_MAX)}`;
 }
 
 /** The first line of a comment review: the verdict it really is, and why it is a comment. */

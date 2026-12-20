@@ -350,7 +350,9 @@ The request is handed to `gh` in a file (`--input`), so no text a model wrote is
 line, and the endpoint is built from the repository the task's log names, never from the checkout's
 git configuration. Every description is escaped as the pull request's description is
 ([`delivery.md`](delivery.md#the-description)), so a finding cannot open a section, forge a link or
-mention a person.
+mention a person. A finding's description is posted **whole**, on its line and in the body: this
+is where a teammate reads it. Only one longer than 4000 characters is cut, and it then ends in `…`
+(decision 377).
 
 **A finding on a line the diff does not hold** goes into the review's **body**, under a heading
 that says so, and is never sent as a comment: GitHub refuses the whole review when one comment

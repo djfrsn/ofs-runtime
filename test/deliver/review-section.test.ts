@@ -65,6 +65,24 @@ describe("the review section", () => {
   });
 
   /**
+   * A finding's description has no limit of its own, and a reviewer's real one ran to 463
+   * characters: its line keeps the first 200 and says that it was cut.
+   */
+  it("marks a finding it cut to one line's length", () => {
+    const long = `${"a".repeat(199)} b and the rest of what the reviewer wrote`;
+    const events = review(1, "approved", [
+      { file: "greet.js", line: 2, severity: "low", description: long },
+      { file: "greet.js", line: 3, severity: "low", description: "short" },
+    ]);
+    expect(reviewSection(events, true)).toEqual([
+      "Verdict: approved, after 1 review(s).",
+      "What the last review found (2):",
+      `- low, greet.js:2: ${"a".repeat(199)}…`,
+      "- low, greet.js:3: short",
+    ]);
+  });
+
+  /**
    * What was found and what was fixed, over three reviews: a finding the next review lists again
    * is never called fixed, and one it drops is (decision 312).
    */

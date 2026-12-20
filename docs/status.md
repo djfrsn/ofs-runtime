@@ -332,3 +332,56 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 - A delivery from this repository's own factory: its `ship` gate still leaves the merge to a
   person, and the gate does not yet decide against the base from the log (the open half of E6).
 - Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.
+
+## 0.2.5 before its tag: one real run of each GitHub feature
+
+Patch 0.2.5 ([`roadmap.md`](roadmap.md)) was built with deterministic tests only. On 2026-12-20
+(UTC) each of its four GitHub features was run once for real, on `main` at `f988caa`, against a
+private scratch repository with no branch protection and no ruleset. Every task ran on a scratch
+home, on copies of the example factories pointed at that repository, with `node --test` as the
+check, Claude Code with Sonnet for the implementer, the reviewer and the planner, and Haiku for the
+foreman and for the reporter of this repository's factory. Two identities: the machine's own `gh`
+sign-in (the repository's owner) and a GitHub App installed on the repository. `ofs verify` found
+no task that differs from its log in any of the four homes. The pull requests were left open.
+
+| Feature | What ran | Result |
+| --- | --- | --- |
+| Delivery under a named identity, with artifacts ([`delivery.md`](delivery.md)) | `examples/deliver-factory` with `x-ofs.deliver.as` naming the App, `artifacts: { review, documents }`, a task with `--ticket` and one attached Markdown document: implement, review (approved), deliver. [Pull request 20](https://github.com/djfrsn/ofs-scratch/pull/20) | **Worked.** GitHub shows the pull request opened by the App's bot account, with the description the runtime wrote (summary, ticket line as a link, approach, four key functions as permalinks to the delivered commit, one ticked check). The artifacts route lists both documents the log says were created, each tied to the delivered commit and created by the App: `ofs-review-<task>.html` (`embedded_html`, 2481 bytes) and `ofs-document-<task>-spec-clamp.md` (`generic`, 186 bytes). The installation token with `pull_requests: write` and `contents: read` was enough for both. 0.28 USD reported. |
+| A review posted on the pull request ([`review.md`](review.md)) | `examples/post-review-factory`, the pull request opened by the machine's own sign-in and `x-ofs.postReview.as` naming the App. Three tasks: one clean change ([21](https://github.com/djfrsn/ofs-scratch/pull/21)), and two whose request left a defect in the first pass ([22](https://github.com/djfrsn/ofs-scratch/pull/22), and [26](https://github.com/djfrsn/ofs-scratch/pull/26) after the fix below) | **Worked after a fix.** Each review in the log is a review on GitHub by the App's bot account, on the commit the log names, with the event the log names: `APPROVED` on 21; `CHANGES_REQUESTED` with one comment on `average.mjs` line 3 and then `APPROVED` on 22; `CHANGES_REQUESTED` with two line comments and then `APPROVED` on 26. The body is the runtime's one sentence. After each approving review the later delivery took the draft out of draft and wrote the Review section. **Found:** on 22 the finding of 463 characters was posted as its first 200, cut inside a word with no mark, and the same in the description's Review section. Fixed (decision 377) and run again on the branch with the fix, not on `f988caa`: on 26 the two findings of 231 and 236 characters are on GitHub whole, and the description's lines end in `…`. 0.32, 0.63 and 0.59 USD reported. |
+| The review loop from people ([`review-loop.md`](review-loop.md)) | `examples/review-loop-factory` with the delivery under the App, so that the owner is not the author, and the wait's interval set to 15 seconds. One task, one round: wait (four runs of the command, the first three with no review) → the owner requests changes with one line comment → `plan_fix` → `approve` at the plan gate → `fix`, with the three criteria of the approved plan proven by the runtime → the same pull request updated → wait (five runs) → the owner approves → completed. [Pull request 23](https://github.com/djfrsn/ofs-scratch/pull/23) | **Worked, with the example unchanged.** The risk that GitHub leaves `reviewDecision` empty without a review requirement did not hold for the owner's reviews: the wait's own query returned no decision before a review, `CHANGES_REQUESTED` after the request, `CHANGES_REQUESTED` still after the fix was pushed (the wait went on, as decision 368 says), and `APPROVED` after the approval. The plan stage was given the review's body and its line comment as `words.mjs:1: …`. The pull request has two commits and its test plan lists the check and the three criteria, all ticked. Every edge was taken by code, by an output or by the gate's answer. **Seen beside it:** the App's own approving reviews on 21, 22 and 26 left `reviewDecision` empty, so a review posted by the factory under an App is no verdict to this wait. 0.46 USD reported. |
+| This repository's factory: `deliver` and the `ship` gate ([`dogfood.md`](dogfood.md)) | A copy of `factory/` pointed at the scratch repository, with `node --test` in place of the install and `npm run check` and a short implement prompt. A task that adds two files at the root ([24](https://github.com/djfrsn/ofs-scratch/pull/24)) and a task that adds only `docs/notes.md` ([25](https://github.com/djfrsn/ofs-scratch/pull/25)) | **Worked.** 24: implement, review (approved with a low finding), deliver (pull request opened), `ship` gate **opened** (`openIf` exit 0). `rework` with a note sent the task back to `implement`; review, deliver again: the **same** pull request, now with two commits and a Review section that says which finding was raised again; the gate opened again and `ship` completed the task. Nothing was merged. 25: the gate **stayed closed** (`openIf` exit 1) and the task completed with its pull request open. 0.66 and 0.26 USD reported. |
+
+**Who answered the gates: not a person.** The three gates (`approve-plan` once, `ship` twice)
+were answered by the coding agent that made the runs, on the scratch homes, by removing the
+coding-agent markers and setting `OFS_HUMAN_NON_INTERACTIVE=1`, as the tests do. The log records
+each as `by: human`, `interactive: false`. The two reviews of the review loop were written by the
+same agent through the owner's `gh` sign-in.
+
+**Smaller things the runs showed.**
+
+- A delivering stage that named a changed text file as a key function, with the path as its name,
+  was refused once (`bad-key-functions`: the file does not hold its own path as a word) and then
+  delivered with no key function. The prompt says "functions, types or files".
+- `examples/review-loop-factory` names its repository a second time, in the implementer's
+  `requiredRepos`: a copy pointed at another repository is invalid until both are changed.
+- Haiku as the reporter did not start its ship note with the pull request's address, as the stage's
+  prompt asks.
+- A comment on a line that a later push changed is shown by GitHub as outdated (`line` empty,
+  `original_line` 3).
+- Every `#` was missing from `docs/execution.md` and `docs/review-loop.md` on `main`: no heading,
+  and every link to a section broken. Both are restored, and a test now fails on a document
+  without its title or with a link to a heading that does not exist.
+
+**Not run for 0.2.5.**
+
+- For real: the evidence sheet as an artifact, a delivery that replaces an artifact, an artifact
+  the route refuses or one over the size limit; a review with a finding outside the diff, a review
+  posted by the identity that opened the pull request (the comment form), a posting that fails; in
+  the review loop a second round, several reviewers, `revise` and `stop`, the gate at the visit
+  limit, a pull request closed or merged during the wait, a wait at its real interval of five
+  minutes, a repository that requires reviews.
+- This repository's factory against this repository with the new `deliver` stage and gate.
+- Any forge but GitHub, a GitHub Enterprise host, any real-model run on Windows or Linux, a person
+  at any gate.
+
+Reported cost of the seven tasks: 3.20 USD.

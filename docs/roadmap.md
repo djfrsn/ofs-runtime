@@ -647,8 +647,9 @@ merged before the child is delivered, the fix of decision 320, the extension mis
 
 #### 0.2.5: the review loop and the validation level
 
-**Built, on `main`, untagged.** Every part has deterministic tests only; none has run against
-GitHub, and the tag waits for those runs.
+**Built, on `main`.** Each of the four GitHub features ran once for real against a scratch
+repository on 2026-12-20 ([status.md](status.md) says what ran and what did not); one defect was
+found and fixed (decision 377).
 
 1. Named identities (decisions 324 to 330).
 2. This repository's factory delivers a pull request, and its `ship` gate decides against the
@@ -659,8 +660,8 @@ GitHub, and the tag waits for those runs.
    (`x-ofs.readOnly`, decisions 364 to 368).
 5. Pull request artifacts (decisions 345 to 350).
 
-Before the tag: one real run of each against GitHub; a cancel that stops the work in flight
-(found in the run recorded in [dogfood.md](dogfood.md)).
+Before the tag: a cancel that stops the work in flight (found in the run recorded in
+[dogfood.md](dogfood.md)).
 
 Built beside it, on `main`, because real runs asked for them:
 
