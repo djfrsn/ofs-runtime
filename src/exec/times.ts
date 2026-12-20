@@ -1,0 +1,375 @@
+/**
+ * Where the time of a task went, folded from its event log and its stored turns: for the task and
+ * for each stage visit, the wall time and what it was spent on. `ofs show <task> --times` prints
+ * it (docs/cli.md). Nothing here reads a clock: the answer for a log is always the same.
+ *
+ * The time between two events of the task is one of three things, decided by what the log said
+ * before it: a **gate was open**; else **no runner** held the task (it waited for a slot, for the
+ * next run of a command stage, or for a person); else a runner was **running** it. Running time
+ * is then split by the durations the events carry: the **agent**'s turns (`turn.completed`, and
+ * the time of a turn that never returned), split into the model's share and the tools' share
+ * where the turn says so; the runtime's
+ * **checks** (`check.ran`); its **commands** (`command.ended`, `finally.ended`); and the rest,
+ * which is the **runtime**'s own.
+ *
+ * Each stretch of time belongs to one row: the visit of the latest `stage.started` or
+ * `stage.ended` before it, so a visit's row holds the gates that opened after the stage ended
+ * and the choice of the next edge. The rows and the time before the first stage add up to the
+ * task. Judge turns and scores are written after a task's run and are left out.
+ */
+import type { ToolCallRecord, TurnKind } from "../model/types.js";
+import type { EventOf, OfsEvent } from "./events.js";
+import { intervalOf } from "./turn-times.js";
+
+/** The times of the task, of one stage visit, or of the task before its first stage. */
+export interface TimesRow {
+  /** The stage and visit of a visit's row; absent on the task's row and the row before the first stage. */
+  stage?: string;
+  visit?: number;
+  /** Time between the events of the row: the sum of the five parts below `wallMs`'s split. */
+  wallMs: number;
+  /** Agent turns that returned in the row, and how long they and the unfinished ones took. */
+  turns: number;
+  /**
+   * Turns that were started and never returned: cut by a limit, failed, stopped by a cancel, or
+   * dead with their runner. Their time is agent time and is not split.
+   */
+  turnsUnfinished: number;
+  agentMs: number;
+  /** The model's share and the tools' share of the turns that say how long their tool calls took. */
+  modelMs: number;
+  toolMs: number;
+  /** Agent time of the turns that do not say, and of the unfinished ones: neither the model's nor the tools'. */
+  unsplitMs: number;
+  /** The runtime's checks: how many ran and how long they took. */
+  checks: number;
+  checksMs: number;
+  /** Commands of command stages and of `x-ofs.finally` steps. */
+  commandsMs: number;
+  /** Time with a gate open. */
+  gateMs: number;
+  /** Time with no gate open and no runner. */
+  noRunnerMs: number;
+  /** Time a runner ran the task that is in no turn, check or command: the runtime's own. */
+  runtimeMs: number;
+}
+
+/** One command line agents ran in the task, with every run of it counted. */
+export interface CommandTime {
+  command: string;
+  runs: number;
+  /** The runs that have a start and an end; only these are in `ms`. */
+  timedRuns: number;
+  ms: number;
+}
+
+export interface TaskTimes {
+  /** The times of the task's first and last event; absent for a task with no event. */
+  startedAt?: string;
+  endedAt?: string;
+  /** Turns whose `turn.completed` carries no duration: a log from before the runtime recorded one. */
+  turnsWithoutTimes: number;
+  task: TimesRow;
+  /** The task before its first stage started (the wait for a runner, the first edge). */
+  beforeFirstStage: TimesRow;
+  /** One row per stage visit, in the order the task made them. */
+  visits: TimesRow[];
+  /** Commands of the agents' tool calls, the one that took the most time first. */
+  commands: CommandTime[];
+}
+
+/** A turn of the task as the store keeps it, as far as the commands are read from it. */
+export interface TimedTurn {
+  kind: TurnKind;
+  toolCalls: readonly ToolCallRecord[];
+}
+
+/** A row and the running time it has not yet split. */
+interface OpenRow extends TimesRow {
+  runningMs: number;
+}
+
+function emptyRow(stage?: string, visit?: number): OpenRow {
+  const row: OpenRow = {
+    wallMs: 0,
+    turns: 0,
+    turnsUnfinished: 0,
+    agentMs: 0,
+    modelMs: 0,
+    toolMs: 0,
+    unsplitMs: 0,
+    checks: 0,
+    checksMs: 0,
+    commandsMs: 0,
+    gateMs: 0,
+    noRunnerMs: 0,
+    runtimeMs: 0,
+    runningMs: 0,
+  };
+  if (stage !== undefined) row.stage = stage;
+  if (visit !== undefined) row.visit = visit;
+  return row;
+}
+
+/** What the fold knows after each event. */
+interface Fold {
+  before: OpenRow;
+  visits: OpenRow[];
+  current: OpenRow;
+  /** Ids of the gates that are open. */
+  gates: Set<string>;
+  running: boolean;
+  /** Time of the event before, in milliseconds. */
+  last: number | undefined;
+  /** The turn in flight: the latest `turn.started` that nothing has ended yet (decision 143). */
+  openTurn: { sessionKey: string; at: number } | undefined;
+  turnsWithoutTimes: number;
+}
+
+/** Events written after a task's run that are not its work: scores and judge turns. */
+function isTaskWork(event: OfsEvent): boolean {
+  if (event.type.startsWith("score.") || event.type.startsWith("bench."))
+    return false;
+  if (event.type === "turn.started" || event.type === "turn.completed")
+    return event.payload.kind !== "judge";
+  return true;
+}
+
+/** The time since the event before goes to the current row, as what the log said it was. */
+function addElapsed(fold: Fold, at: number): void {
+  const ms = fold.last === undefined ? 0 : Math.max(0, at - fold.last);
+  fold.last = at;
+  const row = fold.current;
+  row.wallMs += ms;
+  if (fold.gates.size > 0) row.gateMs += ms;
+  else if (fold.running) row.runningMs += ms;
+  else row.noRunnerMs += ms;
+}
+
+/**
+ * One agent turn. Its duration is the one it carries; a log from before that takes the time
+ * between the turn's two events, which is close (the step of a turn holds little else).
+ */
+function addTurn(fold: Fold, event: EventOf<"turn.completed">, at: number) {
+  const { durationMs, toolMs, sessionKey } = event.payload;
+  const started =
+    fold.openTurn?.sessionKey === sessionKey ? fold.openTurn.at : undefined;
+  fold.openTurn = undefined;
+  if (durationMs === undefined) fold.turnsWithoutTimes += 1;
+  const duration =
+    durationMs ?? (started === undefined ? 0 : Math.max(0, at - started));
+  const row = fold.current;
+  row.turns += 1;
+  row.agentMs += duration;
+  if (toolMs === undefined) {
+    row.unsplitMs += duration;
+    return;
+  }
+  // A script may give calls longer than the turn took: the tools never get more than the turn.
+  const tools = Math.min(toolMs, duration);
+  row.toolMs += tools;
+  row.modelMs += duration - tools;
+}
+
+/**
+ * A turn that was started and did not return is over at the first event that says so: the error
+ * or the stop that ended it, the end of its runner, or, for a turn that died with its process,
+ * the next turn's start (which then includes the time until the task was run again: the log
+ * does not say when a process died). Its time is the agent's, and nothing splits it.
+ */
+function closeOpenTurn(fold: Fold, at: number): void {
+  if (fold.openTurn === undefined) return;
+  const ms = Math.max(0, at - fold.openTurn.at);
+  fold.openTurn = undefined;
+  fold.current.turnsUnfinished += 1;
+  fold.current.agentMs += ms;
+  fold.current.unsplitMs += ms;
+}
+
+/** The visit a `stage.ended` closes becomes the current row again (a scope stage after its child). */
+function visitOf(fold: Fold, event: EventOf<"stage.ended">): OpenRow {
+  return (
+    fold.visits.findLast(
+      (row) => row.stage === event.stage && row.visit === event.payload.visit,
+    ) ?? fold.current
+  );
+}
+
+/** What the event changes for the time after it: the current row, the gates, the runner. */
+function applyState(fold: Fold, event: OfsEvent): void {
+  switch (event.type) {
+    case "stage.started": {
+      const row = emptyRow(event.stage ?? "?", event.payload.visit);
+      fold.visits.push(row);
+      fold.current = row;
+      break;
+    }
+    case "stage.ended":
+      fold.current = visitOf(fold, event);
+      break;
+    // A runner's `runner.started` is appended with its first step, which can be after the
+    // `turn.started` or `command.started` of that step: each of them says a runner is at work.
+    case "runner.started":
+    case "turn.started":
+    case "command.started":
+    case "finally.started":
+      fold.running = true;
+      break;
+    case "runner.stopped":
+      fold.running = false;
+      break;
+    case "gate.opened":
+      fold.gates.add(event.payload.gateId);
+      break;
+    case "gate.answered":
+      fold.gates.delete(event.payload.gateId);
+      break;
+    // A task that ended at an open gate (cancelled there) waits for no answer any more.
+    case "task.completed":
+    case "task.failed":
+    case "task.cancelled":
+      fold.gates.clear();
+      break;
+    default:
+      break;
+  }
+}
+
+/** The durations the event carries, added to the current row. */
+function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
+  const row = fold.current;
+  switch (event.type) {
+    case "turn.started":
+      closeOpenTurn(fold, at);
+      fold.openTurn = { sessionKey: event.payload.sessionKey, at };
+      break;
+    case "error":
+    case "work.stopped":
+    case "runner.stopped":
+      closeOpenTurn(fold, at);
+      break;
+    case "turn.completed":
+      addTurn(fold, event, at);
+      break;
+    case "check.ran":
+      row.checks += 1;
+      row.checksMs += event.payload.durationMs;
+      break;
+    case "command.ended":
+    case "finally.ended":
+      row.commandsMs += event.payload.durationMs;
+      break;
+    default:
+      break;
+  }
+}
+
+/** The row as it is reported: the running time that no turn, check or command took is the runtime's. */
+function closeRow(row: OpenRow): TimesRow {
+  const { runningMs, ...out } = row;
+  out.runtimeMs = Math.max(
+    0,
+    runningMs - row.agentMs - row.checksMs - row.commandsMs,
+  );
+  return out;
+}
+
+/** The fields of a row that are counts and times, which the task's row sums. */
+const SUMMED: readonly Exclude<keyof TimesRow, "stage" | "visit">[] = [
+  "wallMs",
+  "turns",
+  "turnsUnfinished",
+  "agentMs",
+  "modelMs",
+  "toolMs",
+  "unsplitMs",
+  "checks",
+  "checksMs",
+  "commandsMs",
+  "gateMs",
+  "noRunnerMs",
+  "runtimeMs",
+];
+
+/** The task's row: the sum of every other row. */
+function sumRows(rows: readonly TimesRow[]): TimesRow {
+  const total: TimesRow = closeRow(emptyRow());
+  for (const row of rows) for (const key of SUMMED) total[key] += row[key];
+  return total;
+}
+
+/** A command line with its runs of blanks made one, so the same command is one entry. */
+function commandKey(command: string): string {
+  return command.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * The commands of the agents' tool calls, identical command lines as one entry with its runs
+ * counted, the one that took the most time first. A run without a start and an end is counted
+ * and adds no time. Two runs of one command at the same time add both their times.
+ */
+export function commandTimes(turns: readonly TimedTurn[]): CommandTime[] {
+  const byCommand = new Map<string, CommandTime>();
+  for (const turn of turns) {
+    if (turn.kind === "judge") continue;
+    for (const call of turn.toolCalls) {
+      if (call.command === undefined) continue;
+      const command = commandKey(call.command);
+      const entry = byCommand.get(command) ?? {
+        command,
+        runs: 0,
+        timedRuns: 0,
+        ms: 0,
+      };
+      byCommand.set(command, entry);
+      entry.runs += 1;
+      const interval = intervalOf(call.startedAt, call.endedAt);
+      if (interval === undefined) continue;
+      entry.timedRuns += 1;
+      entry.ms += interval.end - interval.start;
+    }
+  }
+  return [...byCommand.values()].toSorted(
+    (a, b) =>
+      b.ms - a.ms || b.runs - a.runs || a.command.localeCompare(b.command),
+  );
+}
+
+/** The times of one task from its events, in log order, and its stored turns. */
+export function taskTimes(
+  events: readonly OfsEvent[],
+  turns: readonly TimedTurn[],
+): TaskTimes {
+  const before = emptyRow();
+  const fold: Fold = {
+    before,
+    visits: [],
+    current: before,
+    gates: new Set(),
+    running: false,
+    last: undefined,
+    openTurn: undefined,
+    turnsWithoutTimes: 0,
+  };
+  const work = events.filter(isTaskWork);
+  for (const event of work) {
+    const at = Date.parse(event.time);
+    addElapsed(fold, at);
+    applyDurations(fold, event, at);
+    applyState(fold, event);
+  }
+  const beforeFirstStage = closeRow(fold.before);
+  const visits = fold.visits.map(closeRow);
+  const times: TaskTimes = {
+    turnsWithoutTimes: fold.turnsWithoutTimes,
+    task: sumRows([beforeFirstStage, ...visits]),
+    beforeFirstStage,
+    visits,
+    commands: commandTimes(turns),
+  };
+  const first = work[0];
+  const last = work.at(-1);
+  if (first !== undefined) times.startedAt = first.time;
+  if (last !== undefined) times.endedAt = last.time;
+  return times;
+}

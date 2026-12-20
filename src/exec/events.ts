@@ -32,6 +32,7 @@ import type {
   TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
+  TurnTimesPayload,
   Usage,
   WorkspacePreparedPayload,
 } from "./event-payloads.js";
@@ -189,12 +190,14 @@ export interface PayloadMap extends ModulePayloads {
     toolCalls: number;
     usage?: Usage;
     stopReason?: string;
-  };
+  } & TurnTimesPayload;
   "permission.decided": {
     tool: string;
     toolKind: string;
     command?: string;
     decision: "allowed" | "denied";
+    /** When the policy answered (ISO 8601); the event's own `time` is when it was appended. */
+    decidedAt?: string;
   };
   "output.rejected": { visit: number; attempt: number; reason: string };
   "output.accepted": { visit: number; attempt: number; outputs: Json };

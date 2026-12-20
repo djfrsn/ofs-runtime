@@ -92,6 +92,34 @@ and without the validator, neither of which a command that only reads loads any 
 (373). Bringing it under the target means reading the machine config without a schema
 library, which is a change of its own and not one this change made.
 
+## What the runtime costs per task
+
+`npm run task-overhead` (`scripts/task-overhead.mjs`, after `npm run build`) runs one task of
+this repository's own factory with the scripted agent, whose turns take no time, and prints the
+time between the task's events grouped by the step that committed them, and the total with and
+without the stand-in check. The setup is the one of `test/runtime/own-factory.test.ts`, made
+from `dist/`: a copy of `factory/` whose two checks of `implement` are one command that only
+starts `node`, a local bare repository as the remote, a fake `gh`, a scratch home. The task
+changes one document, so the `ship` gate stays shut and the task ends by itself. **It fails
+nothing**, and no test asserts a time (385). It does not run on Windows (its fake `gh` is a
+shell script).
+
+Measured with it on macOS (Node 24.18.1), 3 runs, load average about 1.4:
+
+```text
+  step                           times  median of the time before its commit
+  edge                               4      37 ms
+  stage.started                      4      57 ms
+  turn                               1       1 ms
+  stage.ended                        4     264 ms
+  gate.evaluated                     1      32 ms
+  task.completed                     1       1 ms
+  (after the last step)              1       0 ms
+  the task, first to last event  min    387 ms  median    388 ms  max    399 ms
+  the stand-in check             min     21 ms  median     22 ms  max     23 ms
+  the task without the check     min    364 ms  median    367 ms  max    377 ms
+```
+
 ## Pins: a count that may only fall
 
 The code that existed before the gate does not meet it. Turning the rules off for that code

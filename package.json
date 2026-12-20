@@ -23,6 +23,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/bundle-cli.mjs && node scripts/build-ui-app.mjs",
     "prepare": "npm run build",
     "startup": "node scripts/startup-time.mjs",
+    "task-overhead": "node scripts/task-overhead.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "node quality/ratchet.ts check lint lint-types",
     "pins": "node quality/ratchet.ts check",

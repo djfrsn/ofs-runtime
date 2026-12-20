@@ -378,6 +378,15 @@ export interface ToolCallRecord {
   /** What the runtime's permission policy answered, when the agent asked. */
   permission?: "allowed" | "denied";
   status?: string;
+  /**
+   * When the driver first heard of the call (a `tool_call`, an update or a permission request),
+   * ISO 8601. Absent in turns stored before the runtime recorded times (docs/harness.md).
+   */
+  startedAt?: string;
+  /** When the call first reached a final status (`completed` or `failed`); absent when it never did. */
+  endedAt?: string;
+  /** When the permission policy answered the agent's request for this call. */
+  permissionAt?: string;
 }
 
 /**

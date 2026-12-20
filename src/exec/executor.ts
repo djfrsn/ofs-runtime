@@ -150,6 +150,7 @@ import {
   unlessUndone,
   type TurnGuardContext,
 } from "./turn-guard.js";
+import { toolTime } from "./turn-times.js";
 import {
   checkStageOutputs,
   evidenceStartRefusal,
@@ -2602,6 +2603,8 @@ export class Executor {
       readOnly: ask.readOnly === true ? true : undefined,
     });
     this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
+    // Like a check's duration, read from the machine's clock: the store's may be a test's.
+    const began = Date.now();
     let result: TurnResult;
     try {
       result = await this.driver.runTurn(request);
@@ -2612,6 +2615,8 @@ export class Executor {
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
     }
+    // The turn's own time: `turn.completed` is appended when its step ends, which is later.
+    const durationMs = Date.now() - began;
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
@@ -2639,6 +2644,8 @@ export class Executor {
       toolCalls: result.toolCalls.length,
       usage: result.usage,
       stopReason: result.stopReason,
+      durationMs,
+      ...toolTime(result.toolCalls),
     });
     events.push(newEvent("turn.completed", completed, ctx));
     events.push(...permissionEvents(result, ctx));
@@ -2928,6 +2935,7 @@ function permissionEvents(result: TurnResult, ctx: EventContext): NewEvent[] {
               toolKind: call.kind,
               command: call.command,
               decision: call.permission,
+              decidedAt: call.permissionAt,
             }),
             ctx,
           ),

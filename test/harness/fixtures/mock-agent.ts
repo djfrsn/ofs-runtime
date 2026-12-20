@@ -24,6 +24,7 @@
  *   @config          reply with the current config option values
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart, then end the turn
+ *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
  *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
  *   @permission-hang <command> ask permission for an `execute` tool call (nothing else), then wait for ever
  *   @sleep           wait until cancelled
@@ -190,6 +191,34 @@ async function ticks(
   for (let i = 0; i < Number(count); i += 1) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, Number(gap)));
     await tick(client, sessionId, i);
+  }
+}
+
+/** `@calls <step>...`: tool calls that start and end when the prompt says, so two can overlap. */
+async function calls(
+  client: AgentContext,
+  sessionId: string,
+  steps: string[],
+): Promise<void> {
+  for (const step of steps) {
+    const toolCallId = step.slice(1);
+    if (/^\d+$/.test(step))
+      await new Promise((resolve) => setTimeout(resolve, Number(step)));
+    else if (step.startsWith("+"))
+      await update(client, sessionId, {
+        sessionUpdate: "tool_call",
+        toolCallId,
+        title: `execute ${toolCallId}`,
+        kind: "execute",
+        status: "pending",
+        rawInput: { command: toolCallId },
+      });
+    else
+      await update(client, sessionId, {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status: step.startsWith("!") ? "failed" : "completed",
+      });
   }
 }
 
@@ -411,6 +440,9 @@ const app = agent({ name: "mock-agent" })
       }
       case "@tick":
         await ticks(client, session.id, rest);
+        break;
+      case "@calls":
+        await calls(client, session.id, rest);
         break;
       case "@tool-hang":
         await toolHang(client, session.id, rest.join(" "));

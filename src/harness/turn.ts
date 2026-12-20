@@ -69,6 +69,9 @@ export function toolPaths(tool: ToolInfo): string[] {
   return [...new Set(paths)];
 }
 
+/** The statuses of a tool call that end it (ACP `ToolCallStatus`). */
+const FINAL_STATUS: ReadonlySet<string> = new Set(["completed", "failed"]);
+
 export interface CollectedTurn {
   text: string;
   toolCalls: ToolCallRecord[];
@@ -84,10 +87,21 @@ export class TurnCollector {
   private reportedCost: number | undefined;
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
+  private readonly now: () => number;
 
-  constructor(sessionKey: string, emit?: HarnessEventListener) {
+  /** `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one). */
+  constructor(
+    sessionKey: string,
+    emit?: HarnessEventListener,
+    now: () => number = Date.now,
+  ) {
     this.sessionKey = sessionKey;
     this.emit = emit;
+    this.now = now;
+  }
+
+  private time(): string {
+    return new Date(this.now()).toISOString();
   }
 
   private closeSegment(): void {
@@ -96,10 +110,18 @@ export class TurnCollector {
   }
 
   private upsert(id: string, tool: ToolInfo): ToolCallRecord {
-    const record = this.calls.get(id) ?? { kind: "other", title: "" };
+    // The first report of a call is its start, whatever it was: a call, an update or a request.
+    const record: ToolCallRecord = this.calls.get(id) ?? {
+      kind: "other",
+      title: "",
+      startedAt: this.time(),
+    };
     if (tool.kind) record.kind = tool.kind;
     if (tool.title) record.title = tool.title;
     if (tool.status) record.status = tool.status;
+    // The first final status is the end: a later update of a finished call does not move it.
+    if (FINAL_STATUS.has(tool.status ?? "") && record.endedAt === undefined)
+      record.endedAt = this.time();
     const command = toolCommand(tool);
     if (
       command !== undefined &&
@@ -158,6 +180,7 @@ export class TurnCollector {
   ): ToolCallRecord {
     const record = this.upsert(tool.toolCallId, tool);
     record.permission = decision;
+    record.permissionAt = this.time();
     return record;
   }
 

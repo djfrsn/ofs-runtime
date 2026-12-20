@@ -695,6 +695,10 @@ After the tag, in work or saved on branches:
 - **The test suite's wall time** (decision 380): on one macOS machine a whole run took 155 s and
   takes 31 s, because the tests' fake `gh` was a fresh copy of `node` per test and the system
   assesses every new program, one at a time. Not faster on CI's Linux job.
+- **Where a task's time went** (key `X-turn-times`, decisions 381 to 385): tool calls
+  carry their times, `turn.completed` the turn's duration and its tool time, and
+  `ofs show <task> --times` prints the split per stage visit and the commands that took the most
+  time. Run on the mock and the scripted agent only, not on a real agent's log yet.
 - A queue for heavy checks; ticket keys wherever a task is shown; a note on a gate that it is
   being verified; the reasoning effort of every turn in the log, and an effort per run.
 

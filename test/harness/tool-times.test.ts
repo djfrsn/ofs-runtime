@@ -1,0 +1,186 @@
+/**
+ * The times the driver's collector records on a turn's tool calls: when each was first reported,
+ * when it reached a final status and when its permission request was answered (docs/harness.md).
+ * The mock agent plays calls that take a while and calls that overlap. No test asserts that a
+ * time is under a bound: a loaded machine is slow, and order and relations hold on it all the same.
+ */
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { toolTime } from "../../src/exec/turn-times.js";
+import { AcpAgentDriver } from "../../src/harness/driver.js";
+import { TurnCollector } from "../../src/harness/turn.js";
+import type { ToolCallRecord } from "../../src/model/types.js";
+import { mockAdapter, tempDir, turn } from "./helpers.js";
+
+let work: ReturnType<typeof tempDir>;
+let state: ReturnType<typeof tempDir>;
+const drivers: AcpAgentDriver[] = [];
+
+beforeEach(() => {
+  work = tempDir("work");
+  state = tempDir("state");
+});
+
+afterEach(async () => {
+  await Promise.all(drivers.splice(0).map((d) => d.close()));
+  work.cleanup();
+  state.cleanup();
+});
+
+function makeDriver(): AcpAgentDriver {
+  const driver = new AcpAgentDriver({
+    adapters: { mock: mockAdapter(state.dir) },
+    env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "" },
+  });
+  drivers.push(driver);
+  return driver;
+}
+
+/** A recorded time in milliseconds; fails the test when the call has none. */
+function ms(time: string | undefined): number {
+  if (time === undefined) throw new Error("the call has no such time");
+  return Date.parse(time);
+}
+
+/** The call whose command is `command`. */
+function callOf(calls: ToolCallRecord[], command: string): ToolCallRecord {
+  const call = calls.find((c) => c.command === command);
+  if (call === undefined) throw new Error(`no tool call ${command}`);
+  return call;
+}
+
+describe("the times of a turn's tool calls, with the mock agent", () => {
+  it("records the start and the end of a call that takes a while, inside the turn", async () => {
+    const driver = makeDriver();
+    const before = Date.now();
+    const result = await driver.runTurn(turn(work.dir, "@calls +a 30 -a"));
+    const after = Date.now();
+    const call = callOf(result.toolCalls, "a");
+    expect(call.status).toBe("completed");
+    expect(ms(call.startedAt)).toBeGreaterThanOrEqual(before);
+    expect(ms(call.endedAt)).toBeGreaterThanOrEqual(ms(call.startedAt));
+    expect(ms(call.endedAt)).toBeLessThanOrEqual(after);
+    const time = toolTime(result.toolCalls);
+    expect(time?.toolCallsTimed).toBe(1);
+    expect(time?.toolMs).toBe(ms(call.endedAt) - ms(call.startedAt));
+    expect(time?.toolMs).toBeLessThanOrEqual(after - before);
+  });
+
+  it("counts the time two overlapping calls cover once, not the sum of the two", async () => {
+    const driver = makeDriver();
+    const result = await driver.runTurn(
+      turn(work.dir, "@calls +a 20 +b 20 -a 20 -b"),
+    );
+    const a = callOf(result.toolCalls, "a");
+    const b = callOf(result.toolCalls, "b");
+    // a starts, b starts, a ends, b ends: the two overlap between b's start and a's end.
+    expect(ms(b.startedAt)).toBeGreaterThanOrEqual(ms(a.startedAt));
+    expect(ms(a.endedAt)).toBeGreaterThanOrEqual(ms(b.startedAt));
+    expect(ms(b.endedAt)).toBeGreaterThanOrEqual(ms(a.endedAt));
+    const time = toolTime(result.toolCalls);
+    expect(time?.toolCallsTimed).toBe(2);
+    expect(time?.toolMs).toBe(ms(b.endedAt) - ms(a.startedAt));
+    const sum =
+      ms(a.endedAt) - ms(a.startedAt) + (ms(b.endedAt) - ms(b.startedAt));
+    expect(time?.toolMs).toBeLessThanOrEqual(sum);
+  });
+
+  it("records when the permission request of a call was answered, between its start and its end", async () => {
+    const driver = makeDriver();
+    const result = await driver.runTurn(
+      turn(work.dir, "@tool execute npm test"),
+    );
+    const call = callOf(result.toolCalls, "npm test");
+    expect(call.permission).toBe("allowed");
+    expect(ms(call.permissionAt)).toBeGreaterThanOrEqual(ms(call.startedAt));
+    expect(ms(call.endedAt)).toBeGreaterThanOrEqual(ms(call.permissionAt));
+  });
+
+  it("ends a failed call, and leaves a call that never finished without an end", async () => {
+    const driver = makeDriver();
+    const result = await driver.runTurn(turn(work.dir, "@calls +a +b 5 !a"));
+    const failed = callOf(result.toolCalls, "a");
+    const open = callOf(result.toolCalls, "b");
+    expect(failed.status).toBe("failed");
+    expect(failed.endedAt).toBeDefined();
+    expect(open.startedAt).toBeDefined();
+    expect(open.endedAt).toBeUndefined();
+    // The open call is in the count of the turn's calls and in no time.
+    expect(toolTime(result.toolCalls)?.toolCallsTimed).toBe(1);
+  });
+
+  it("says a turn with no tool call spent no time in tools", async () => {
+    const driver = makeDriver();
+    const result = await driver.runTurn(turn(work.dir, "@echo"));
+    expect(result.toolCalls).toEqual([]);
+    expect(toolTime(result.toolCalls)).toEqual({
+      toolMs: 0,
+      toolCallsTimed: 0,
+    });
+  });
+});
+
+/** A collector whose clock the test moves. */
+function collector() {
+  const clock = { at: Date.parse("2026-01-01T00:00:00.000Z") };
+  return { clock, turn: new TurnCollector("k", undefined, () => clock.at) };
+}
+
+describe("TurnCollector with a clock of its own", () => {
+  it("takes the first report as the start and the first final status as the end", () => {
+    const { clock, turn: t } = collector();
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "npm test",
+      kind: "execute",
+      status: "pending",
+    });
+    clock.at += 1000;
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "in_progress",
+    });
+    clock.at += 4000;
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "completed",
+    });
+    // A later update of a finished call (its output, say) moves nothing.
+    clock.at += 9000;
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "completed",
+    });
+    expect(t.result().toolCalls).toEqual([
+      {
+        kind: "execute",
+        title: "npm test",
+        command: "npm test",
+        status: "completed",
+        startedAt: "2026-01-01T00:00:00.000Z",
+        endedAt: "2026-01-01T00:00:05.000Z",
+      },
+    ]);
+  });
+
+  it("starts a call at its permission request when no tool_call came first", () => {
+    const { clock, turn: t } = collector();
+    clock.at += 250;
+    t.recordPermission(
+      { toolCallId: "p", title: "edit a.txt", kind: "edit" },
+      "denied",
+    );
+    expect(t.result().toolCalls).toEqual([
+      {
+        kind: "edit",
+        title: "edit a.txt",
+        permission: "denied",
+        startedAt: "2026-01-01T00:00:00.250Z",
+        permissionAt: "2026-01-01T00:00:00.250Z",
+      },
+    ]);
+  });
+});

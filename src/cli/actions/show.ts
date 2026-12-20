@@ -1,8 +1,9 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { shortDigest } from "../../exec/factory-digest.js";
 import { costTotalsText } from "../../exec/turn-cost.js";
-import { getTask, type TaskDetail } from "../../runtime/api.js";
-import type { CliContext } from "../context.js";
+import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
+import type { TaskTimes } from "../../exec/times.js";
+import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import {
   formatGate,
@@ -11,9 +12,12 @@ import {
   withRuntime,
 } from "../shared.js";
 import { resolutionLine } from "./resolve-task.js";
+import { renderTaskTimes } from "./show-times.js";
 
 export interface ShowFlags {
   json?: boolean;
+  /** Print where the task's time went instead of the task (`show-times.ts`). */
+  times?: boolean;
 }
 
 /** The short digest of the factory the task runs under, and whether a change waits. */
@@ -77,54 +81,74 @@ function costLine(t: TaskDetail): string {
   return `  cost: ${costTotalsText(t.cost)}\n`;
 }
 
+/** `--times`: where the task's time went, in place of the task (`show-times.ts`). */
+function printTimes(
+  io: CliIO,
+  taskId: string,
+  times: TaskTimes,
+  asJson: boolean,
+): number {
+  if (asJson) json(io, { taskId, ...times });
+  else io.stdout(renderTaskTimes(taskId, times));
+  return EXIT.ok;
+}
+
 export function showAction(
   context: CliContext,
   taskId: string,
   opts: ShowFlags,
 ): Promise<void> {
   const { io } = context;
-  return withRuntime(context, (runtime) => {
-    const t = getTask(runtime, taskId);
-    if (opts.json) {
-      json(io, t);
-      return EXIT.ok;
-    }
-    io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
-    io.stdout(`  request: ${t.request}\n`);
-    io.stdout(
-      `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
-    );
-    // A person finished this task's work by hand: the status is unchanged (335).
-    if (t.resolved !== undefined)
-      io.stdout(`  ${resolutionLine(t.resolved)}\n`);
-    if (t.retryDueAt !== undefined)
-      io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
-    // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
-    for (const step of t.finallyProblems)
-      io.stdout(
-        `  finally ${step.name} (after ${step.end}): ${step.result}${step.reason === undefined ? "" : ` — ${step.reason}`}\n`,
-      );
-    io.stdout(
-      `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
-    );
-    io.stdout(`  factory digest: ${factoryLine(t)}\n`);
-    for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
-    io.stdout(`  workspace: ${t.workspace}\n`);
-    io.stdout(deliveryLine(t));
-    if (t.repositories.length > 0)
-      io.stdout(
-        `  repositories:\n${formatRepositories(t.repositories, "    ")}`,
-      );
-    io.stdout(costLine(t));
-    io.stdout(documentLines(t.documents));
-    for (const gate of t.openGates)
-      io.stdout(formatGate(gate).replace(/^/gm, "  "));
-    const stages = Object.entries(t.outputs);
-    if (stages.length > 0) io.stdout("  outputs:\n");
-    for (const [stage, o] of stages)
-      io.stdout(
-        `    ${stage} (visit ${o.visit}): ${JSON.stringify(o.outputs)}\n`,
-      );
+  return withRuntime(context, (runtime) =>
+    opts.times
+      ? printTimes(
+          io,
+          taskId,
+          readTaskTimes(runtime, taskId),
+          opts.json === true,
+        )
+      : printTask(io, getTask(runtime, taskId), opts.json === true),
+  );
+}
+
+/** The task as `ofs show` prints it. */
+function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
+  if (asJson) {
+    json(io, t);
     return EXIT.ok;
-  });
+  }
+  io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
+  io.stdout(`  request: ${t.request}\n`);
+  io.stdout(
+    `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
+  );
+  // A person finished this task's work by hand: the status is unchanged (335).
+  if (t.resolved !== undefined) io.stdout(`  ${resolutionLine(t.resolved)}\n`);
+  if (t.retryDueAt !== undefined)
+    io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
+  // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
+  for (const step of t.finallyProblems)
+    io.stdout(
+      `  finally ${step.name} (after ${step.end}): ${step.result}${step.reason === undefined ? "" : ` — ${step.reason}`}\n`,
+    );
+  io.stdout(
+    `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
+  );
+  io.stdout(`  factory digest: ${factoryLine(t)}\n`);
+  for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
+  io.stdout(`  workspace: ${t.workspace}\n`);
+  io.stdout(deliveryLine(t));
+  if (t.repositories.length > 0)
+    io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
+  io.stdout(costLine(t));
+  io.stdout(documentLines(t.documents));
+  for (const gate of t.openGates)
+    io.stdout(formatGate(gate).replace(/^/gm, "  "));
+  const stages = Object.entries(t.outputs);
+  if (stages.length > 0) io.stdout("  outputs:\n");
+  for (const [stage, o] of stages)
+    io.stdout(
+      `    ${stage} (visit ${o.visit}): ${JSON.stringify(o.outputs)}\n`,
+    );
+  return EXIT.ok;
 }
