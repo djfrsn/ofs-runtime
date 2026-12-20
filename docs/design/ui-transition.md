@@ -1155,8 +1155,11 @@ Agreed with the owner. Read-only from the first plugin release:
 - **Commands to copy** for every lifecycle step.
 
 Later, behind the PIN: enable and disable per factory; sync now (one sync, then it stops);
-start and stop syncing, which follows a setting in the machine config, so that a plugin set to
-sync does so whenever the runner runs and the page shows and changes that setting (decided);
+start and stop syncing (decided): syncing is a process of its own, as the plugin design has
+it, so a plugin fault cannot touch a run and syncing can go on with no runner. A setting in the
+machine config, "sync plugins while the runner runs", on by default, has the runner start and
+stop that process with itself. The page shows one line of state (syncing with the runner,
+syncing on its own, not syncing) and changes the setting;
 mark a plugin as trusted for scheduled improvement (14.5), update
 with approval of new permissions, settle an ambiguous observation, uninstall and purge.
 
