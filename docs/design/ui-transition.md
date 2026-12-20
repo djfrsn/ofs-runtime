@@ -35,9 +35,9 @@ Whether the product's own words change too (CLI, documents, event names) is owne
 ## The short version
 
 1. **Almost everything the page does today has a place in the new design.** The owner's work of
-   carrying capabilities over holds up: of 31 capabilities counted in section 1, 22 are carried,
+   carrying capabilities over holds up: of 31 capabilities counted in section 1, 23 are carried,
    5 are carried in a changed form, 2 are not drawn (a link to one event, an event of an unknown
-   kind) and 2 are dropped on purpose (the three themes, the kit page). Section 2 lists the seven
+   kind) and 1 is dropped on purpose (the kit page). Section 2 lists the seven
    gaps that need a decision or a small addition to the design.
 2. **The design is far larger than the runtime.** By estimate (section 4), about a third of the boards can be
    drawn from what the API returns today, and a seventh more once a field or an endpoint is added to a read
@@ -54,6 +54,23 @@ Whether the product's own words change too (CLI, documents, event names) is owne
    opened read-only, and a server that cannot reach the modules that act. The first slice proves
    every chosen library under that policy before any screen is built.
 
+## Decided by the owner (2026-12-19)
+
+After the first reading of this plan the owner decided:
+
+- **Standalone** means a package and server in this repository, not a second repository
+  (question 1).
+- **The first release** is as proposed: parity first, then the PIN and acting on a run
+  (question 2).
+- **Agents' text is rendered as Markdown, and its links are followed** like any link, as
+  agent tools already do (question 3; the rule is in 11.2).
+- **Theming stays.** The themes were proved on the old page and what was learned carries over:
+  a theme is one CSS file of token values, and `ofs ui --theme` remains. This reverses an
+  earlier word that only light and dark would remain (sections 6 and 7, slice 1).
+- **A list across factories** has since been added to the design (gap G1 is closed).
+
+The sections below are written to these decisions. The three decisions as first put:
+
 ## The three decisions most needed
 
 1. **What "standalone" means** (question 1). This plan reads it as: its own package and its own
@@ -66,7 +83,7 @@ Whether the product's own words change too (CLI, documents, event names) is owne
 3. **Whether agent-written text may be rendered as Markdown and highlighted code** (question 3).
    Today no log text is ever markup and no URL from a log is a link. The design renders stage
    outputs, prompts and pull request bodies. The plan's answer: yes for factory files and accepted
-   stage outputs, through one sanitising component, with links shown but never followed in place.
+   stage outputs, through one sanitising component, with links shown but never followed in place. (Decided: yes, and links are followed.)
 
 ---
 
@@ -86,7 +103,7 @@ form and something about it needs a decision or a small design addition.
 | 5 | Inbox: every open gate with its brief, the outputs of its stage, the commits | *RunWaiting* (the gate inside the run), the toast, the sidebar badge | Changed: there is no Inbox page. The cross-factory list is the dashboard's; see gap G1 |
 | 6 | Inbox: the command to copy (`ofs answer`, `ofs retry`) | Buttons; the command shows when answering is locked (*ProposalLocked*) | Changed: the locked state is drawn for a proposal only; see G2 |
 | 7 | Inbox: answered gates, with who answered and how | *GateHistory* | Carried; adds filters |
-| 8 | Tasks: the list, filters by state, factory, range; finished time; rework counts | *Main* (Runs): state tabs, Stage, Trigger and Worker filters, sort, search | Changed: Runs is per factory; see G1. Trigger has no data yet |
+| 8 | Tasks: the list, filters by state, factory, range; finished time; rework counts | *Main* (Runs): state tabs, Stage, Trigger and Worker filters, sort, search | Carried (a list across factories was added to the design; G1). Trigger has no data yet |
 | 9 | Tasks: held tasks and resolved tasks marked | *RunHeld*, *ResolveList* | Carried |
 | 10 | Task: request, position, repositories, duration, the branch it delivers onto | Run header and the right-hand facts column | Carried |
 | 11 | Task: one row per stage visit with worker, model, checks, cost, turns, reviewer | The timeline itself, *RunStageOpen*, *RunStageDetail* | Carried, and much extended |
@@ -108,7 +125,7 @@ form and something about it needs a decision or a small design addition.
 | 27 | Numbers: interventions, rework by stage, failed checks, denials by kind, split by worker, model or adapter | *Metrics*, Reliability tab | Carried, nearly one to one |
 | 28 | Measure: scorers with state, pass rate, verdicts and the agreement record; benchmark runs | *Scorers*, *ScorerDetail*, *Benchmarks*, *BenchResult* | Carried, extended |
 | 29 | Improve: proposals and their record | *SelfImprove*, *Proposal* and its states | Changed: the design follows the self-improvement design (draft PR 9), not today's Improve |
-| 30 | Three themes, a person's own theme file (`ofs ui --theme`), density | *Settings* "Appearance" still draws them | Dropped by the owner's decision: light and dark only. The board is out of date |
+| 30 | Three themes, a person's own theme file (`ofs ui --theme`), density | *Settings* "Appearance" still draws them | Carried: theming stays (decided). The three themes are re-made on the new tokens; density is to be decided with them |
 | 31 | The kit page (`#/kit`), every component in every state | The canvas's own Components page | Dropped from the product; kept as a development route (section 6) |
 
 Three rules of today's page are not screens and must be carried as rules. The design keeps all
@@ -127,7 +144,7 @@ Small things, each needing a decision or a small addition to the design. None bl
 
 | Gap | What is missing | Recommendation |
 | --- | --- | --- |
-| G1 | **A list across factories.** Today Tasks and Inbox cover every factory. In the design Runs, Gate history and Metrics belong to one factory; only the dashboard's "Needs you" crosses. | Accept it. Add "All factories" as a choice in the factory switcher for Runs only when someone misses it. |
+| G1 | **A list across factories.** Today Tasks and Inbox cover every factory. In the boards read for this plan, Runs, Gate history and Metrics belong to one factory; only the dashboard's "Needs you" crosses. | **Closed:** the owner has since added a list across factories to the design. Its board was not read for this plan; slice 4 takes it in. `GET /api/tasks` already answers across factories. |
 | G2 | **The locked state of a gate.** Answering needs the PIN; the locked form with the command to copy is drawn for a proposal, not for a gate in a run, a held run, a failed run or a reply. | One component for "locked, here is the command" used by every action. Until the PIN exists (slice 15) this *is* the gate's form, so it is needed first. |
 | G3 | **One event, by address.** Today every event has a link, and the CLI and a person can point at it. The design reaches events through a stage visit. | Keep an address for an event (`…/runs/<id>/events/<event>`) that opens its visit with the event in view. Keep an "all events of the run" choice above the per-visit filter. |
 | G4 | **An event the page does not know.** Today it shows with its kind and raw payload. Agents and newer runtimes produce kinds the page has never seen. | Keep the rule: an unknown kind is a plain row with its payload. `known-events.ts` carries over. |
@@ -346,7 +363,7 @@ one task; there is no agent that lives across tasks, no memory across runs, no t
 | Settings: self-improvement and autonomy, read-only | factory file | runtime |
 | Settings: "Watch CI on target branches" | none | new |
 | Settings: toast and desktop notification | page only | now (the page's own setting) |
-| Settings: Appearance with three themes and a theme file | dropped | light and dark only |
+| Settings: Appearance with three themes, a theme file and the colour mode | `/api/themes`, `/theme.css` | now |
 
 ### Checkpoints, Autonomy, Follow-ups, Delivery, Commands, Trust
 
@@ -450,7 +467,7 @@ app's own origin, with `.woff2` added to the list of served kinds. No font servi
 | The map layout against the design's diagram | **to check** | The design draws nested scopes top to bottom with gates as nodes between stages; today's layout ranks left to right. The graph code carries; the placement is redone in slice 8 |
 | The kit (`ui/src/kit`, React components) | **no** | Replaced by primitives from Base UI styled with the new tokens. Its states list is the checklist for the new components |
 | The views (`ui/src/views/*/*.tsx`) | **no** | Redrawn |
-| Themes (`theme/`, `styles/themes/`, `/api/themes`, `/theme.css`, `ofs ui --theme`) | **no** | Dropped. Light and dark remain (section 7). `--theme` is a documented flag: removing it is a breaking change, made when the old page is deleted, with a line in the changelog |
+| Themes (`theme/`, `styles/themes/`, `/api/themes`, `/theme.css`, `ofs ui --theme`) | **the method yes, the values no** | Kept (decided). What was learned holds: a theme is one CSS file that sets semantic and component tokens and nothing else; `ofs ui --theme <file>` serves a person's own at `/theme.css`; every theme passes axe in light and dark. The default theme becomes the new design. Terminal and Soft are re-made on the new token names (slice 13). A person's existing theme file names old tokens: the token names that survive are kept as they are, and the changelog lists the ones that change |
 | The token method (three layers, `light-dark()`) | **yes** | Section 7 |
 | Hash routes | **no** | History addresses. Old `#/task/<id>` links are redirected by the page for one release (section 11.3) |
 | The 62 browser tests (`test/browser/app/`) | **the frame yes, the assertions no** | The helpers, the fixture, the axe pass per view, the no-outside-request and no-violation checks carry. About 280 selectors name the old page's words and roles and are rewritten view by view |
@@ -473,15 +490,21 @@ kept.** The values and several meanings change. The design's token file gives li
 | Stage hues | none | A hue and a wash per stage kind | New component tokens for the diagram and the timeline. Decorative: never the only carrier of meaning |
 | Charts | Three series told apart by solid, hatched, dashed | Five colours and a five-step heat ramp | Keep shape as the second channel (section 5, Recharts). The heat ramp needs a number in each cell, which the design shows |
 | Type | System stacks, root 13px, six steps | Inter and JetBrains Mono; display 32/700 down to micro 12 and an 11 overline | Replace the scale; ship the fonts. Root size returns to the browser's default so that zoom and user settings hold |
-| Spacing | Density × 4px | 4, 8, 12, 16, 24, 32 | Same base. Density as a setting is dropped with the themes |
+| Spacing | Density × 4px | 4, 8, 12, 16, 24, 32 | Same base. Whether density stays a setting is decided with the themes in slice 13 |
 | Radii | 5, 7, 9, 999 | 6, 8, 10, 12, 999 | Replace |
 | Shadows | One | Four (float, composer, toast, tour) | Add as component tokens |
 | Sizes | none fixed | Top bar 60, sidebar 272 (56 collapsed), row 36, inspector 439 | Component tokens. The design is drawn for a wide window; what happens under about 1,100px is not drawn (question 9) |
 | Dark | Every semantic token has a dark value | **No dark values** | The dark palette is derived (section 11.5) |
 
 Light and dark are done as today: `color-scheme` on the root, every semantic token a
-`light-dark()` pair, the choice (system, light, dark) kept in the browser. No theme files, no
-`data-theme`.
+`light-dark()` pair, the choice (system, light, dark) kept in the browser.
+
+Themes are done as today too: a theme is one CSS file that gives the semantic and component
+tokens other values, chosen by `data-theme` on the root or supplied with `ofs ui --theme`. The
+rule that made this work is kept as a failing check: no component names a primitive or a raw
+value, so a theme that sets every semantic token changes the whole page. Libraries are the new
+risk to that rule: a chart or a highlighter that takes colours as arguments must be given token
+values read from the root, not constants.
 
 ## 8. The path
 
@@ -499,7 +522,7 @@ Replace one view at a time in `ui/`, behind the old shell.
   views well. The old kit and the new primitives ship together, with two token sets on one root.
   The router and data layer cannot be swapped under living views without touching all of them.
 - **Tests:** each view's tests are rewritten as it moves, which is fine; the per-theme axe passes
-  fail for every new view until themes are removed.
+  fail for every new view until each theme has values for the new tokens.
 - **Risk:** high, for no gain. **Ruled out** by the change of server, router and data layer.
 
 ### 8.2 A new package beside the old, on `main` (recommended)
@@ -507,7 +530,7 @@ Replace one view at a time in `ui/`, behind the old shell.
 A new folder, `app/` (page) with its server in `src/app/server/`, built and shipped in the same
 npm package. `ofs ui` starts the old page; `ofs ui --next` starts the new. When the new covers
 what the old covers (after slice 13), one task makes the new the default and keeps the old as
-`ofs ui --classic` for one release; the next deletes the old page, its server shell, the themes
+`ofs ui --classic` for one release; the next deletes the old page, its server shell
 and its browser tests.
 
 - **What a person sees:** the old page, whole and unchanged, until the day the new one is at
@@ -567,7 +590,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | # | Slice | Usable after | Depends on |
 | --- | --- | --- | --- |
 | 0 | **The proof.** New package; Hono server with every security rule of section 10 as middleware; the old API mounted unchanged; one empty page that loads each chosen library (Base UI dialog, popover, toast and select; cmdk; Recharts; Shiki; react-markdown; TanStack Virtual) and both fonts. Browser tests: no policy violation, no outside request, axe clean. The server's existing tests run against the new server too | A blank shell that proves the stack, or names the library to drop | none |
-| 1 | **Tokens and primitives.** The three token layers with the design's values, light and derived dark; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The development kit route shows each in each state; axe in light and dark | The kit route | 0 |
+| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme`) carried over; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The development kit route shows each in each state; axe in light and dark | The kit route | 0 |
 | 2 | **Shell and data layer.** Sidebar with the factory switcher and counts, top bar with the runner state and live badge, the toast for a gate; router with history addresses and a redirect from old hash links; the query client and the one event source that marks queries stale | Navigation among empty pages, live counts | 1 |
 | 3 | **Dashboard.** Needs you, factory cards, problems, the runner line. Read-only: actions show their command | The first real page | 2; small additions to the overview (held, queued, readiness and diagnostics counts) |
 | 4 | **Runs list.** Tabs by state, filters, sort, search, empty state, the resolved mark | Find any run | 2 |
@@ -579,8 +602,9 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" | Numbers in the new design | 4 |
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
+| 13a | **Themes.** Terminal and Soft re-made on the new tokens; the Appearance setting; axe for each theme in each scheme | The three themes | 1 |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
-| 14 | **The switch.** `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell, themes, `--theme`, and the old browser tests | One page | 3 to 13 |
+| 14 | **The switch.** `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
 
 Slices 3, 4, 8, 11 and 12 depend only on slice 2 and can run at the same time, in separate
 tasks; they touch different folders. Slices 5 to 7 are a chain. The number of tasks at once is
@@ -680,14 +704,17 @@ the foreman's summary, prompts, worker files and pull request bodies, and highli
 
 The risk is not script (the policy stops it; react-markdown makes no raw HTML unless told to).
 It is a link or an image that sends a person or a request somewhere: an agent's output that says
-"approve at this address". Recommended rule, as one component used everywhere:
+"approve at this address". The rule, as one component used everywhere:
 
 - Markdown is rendered for **factory files** (prompts, worker and scorer files) and **accepted
   stage outputs and gate briefs**. Raw tool output, command output and unknown payloads stay
   plain text, as today.
-- No raw HTML. No images (the policy already refuses any outside image). A link is shown as its
-  text followed by its full address, and opens in a new tab with no referrer only after a click
-  on the address itself. Nothing is fetched by rendering.
+- No raw HTML. No images (the policy already refuses any outside image). Nothing is fetched by
+  rendering.
+- **Links are followed** (decided). A link opens in a new tab with `rel="noopener noreferrer"`.
+  Only `http:` and `https:` addresses become links; anything else stays text. Because the words
+  of a link are the agent's and the address may not match them, the address shows on hover and
+  focus, as a browser's status line does.
 - The source rule in `quality/` is rewritten from "no log text as markup" to "log text becomes
   markup only through this component", and stays a failing check.
 
@@ -775,16 +802,17 @@ Not made here. For the owner and the foreman:
 
 Each with a recommendation. The first three are the ones that hold up the start.
 
-1. **What is "standalone"?** Recommended: a package and server in this repository, started by
+1. **What is "standalone"?** *Decided: as recommended.* Recommended: a package and server in this repository, started by
    `ofs ui`, reading the runtime's stores through `ReadHome`, with no database of its own until a
    feature needs state the runtime does not own (the PIN session is the first candidate, and
    0.2.9 decides where it lives). Not a second repository: the handlers and the fixture change
    with the runtime every week.
-2. **What is in the first release of the new page?** Recommended: slices 0 to 14 (parity, in the
+2. **What is in the first release of the new page?** *Decided: as recommended.* Recommended: slices 0 to 14 (parity, in the
    new design, read-only with commands to copy), then 15 and 16 (the PIN, answering and acting
    on a run). Boards that need an unbuilt feature are not stubbed: a page that is not real is not
    in the sidebar.
-3. **May agents' text be rendered as Markdown?** Recommended: yes, by the rule of 11.2.
+3. **May agents' text be rendered as Markdown?** *Decided: yes, and links are followed.* The
+   rule is in 11.2.
 4. **The foreman:** is it the product's direction (then it needs its design soon, since "New
    run" and the dashboard lean on it), or an idea in the canvas? Recommended: a design document
    of its own; nothing in slices 0 to 26 assumes it.
@@ -806,13 +834,15 @@ Each with a recommendation. The first three are the ones that hold up the start.
    Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
    content; no phone layout.
 10. **May the page start and stop the runner?** Recommended: not yet (11.4).
-11. **The order of 0.2.9.** This plan builds answering behind the PIN in the new server, so it
-    comes after the switch (slice 15) and not as the next 0.2.x item. Recommended: accept that
-    order; the old page stays read-only to its end. If answering on the page is wanted sooner,
-    slice 15 can follow slice 5 and ship in `--next` only, before parity.
+11. **The order of 0.2.9.** The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
+    (answering behind the PIN) that moves: it is built in the new server, so it comes after the
+    switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
+    page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
+    follow slice 5 and ship in `--next` only, before parity.
 12. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
     Recommended: ship them; the design's density depends on Inter's metrics.
 13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
     first?
-14. **`ofs ui --theme` and the three themes** go away with the old page. Recommended: yes, with
-    a changelog line; the flag then exits 2 with a message that names light and dark.
+14. **Themes.** *Decided: theming stays*, with `ofs ui --theme`. Still open: whether density
+    stays a setting (recommended: no; the design has one density), and whether a theme may set
+    the fonts (recommended: yes, as today).
