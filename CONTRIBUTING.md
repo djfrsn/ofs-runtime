@@ -43,6 +43,7 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 | `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
 | `plugin/` | The Claude Code plugin and its eval suite |
 | `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
+| `bombadil/` | Random exploration of the control room's page, run by hand ([`README.md`](bombadil/README.md)) |
 | `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
