@@ -40,11 +40,24 @@ function record(logFile: string, command: unknown, args: unknown): void {
   // Who asked: the runtime under test (`src/`), or the test's own setup and checks.
   const limit = Error.stackTraceLimit;
   Error.stackTraceLimit = 60;
-  const caller = (new Error().stack ?? "").includes(SRC) ? "src" : "test";
+  const stack = new Error().stack ?? "";
   Error.stackTraceLimit = limit;
+  const caller = stack.includes(SRC) ? "src" : "test";
+  // The first six frames of the runtime's own code, as `file:line`, innermost first.
+  const sites = stack
+    .split("\n")
+    .filter((line) => line.includes(SRC))
+    .slice(0, 6)
+    .map((line) =>
+      line.slice(line.indexOf(SRC) + SRC.length).replace(/:\d+\)?$/, ""),
+    )
+    .join(" < ");
   const program = basename(text.split(" ")[0] ?? "").replace(/\.exe$/i, "");
   const detail = `${text.slice(0, 60)} ${first}`.replace(/[\t\r\n]+/g, " ");
-  appendFileSync(logFile, `${file}\t${program}\t${caller}\t${detail}\n`);
+  appendFileSync(
+    logFile,
+    `${file}\t${program}\t${caller}\t${detail}\t${sites}\n`,
+  );
 }
 
 /** The launchers of `node:child_process`, as far as this file treats them alike. */

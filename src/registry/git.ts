@@ -124,20 +124,44 @@ export async function workTreeRoot(dir: string): Promise<string | undefined> {
   return result.code === 0 && top !== "" ? realPath(top) : undefined;
 }
 
-/** Every remote of the repository at `dir` that parses as a forge repository. */
+/**
+ * Every remote of the repository at `dir` that parses as a forge repository, from one
+ * `git remote -v`: the fetch address of each remote, as `git remote get-url <name>` prints it
+ * (the first address, with `url.<base>.insteadOf` applied). A remote with no address is skipped.
+ */
 export async function remotes(
   dir: string,
 ): Promise<Array<{ remote: string; repo: RemoteRepo }>> {
-  const list = await git(dir, ["remote"]);
+  const list = await git(dir, ["remote", "-v"]);
   if (list.code !== 0) return [];
   const out: Array<{ remote: string; repo: RemoteRepo }> = [];
-  for (const remote of list.stdout
-    .split("\n")
-    .map((s) => s.trim())
-    .filter(Boolean)) {
-    const url = await git(dir, ["remote", "get-url", remote]);
-    const repo = url.code === 0 ? parseRemoteUrl(url.stdout.trim()) : undefined;
-    if (repo) out.push({ remote, repo });
+  for (const line of list.stdout.split("\n")) {
+    const found = /^(\S+)\t(.*) \(fetch\)$/.exec(
+      line.trim() === "" ? "" : line,
+    );
+    if (found === null) continue;
+    const repo = parseRemoteUrl((found[2] ?? "").trim());
+    if (repo) out.push({ remote: found[1] ?? "", repo });
   }
   return out;
+}
+
+/**
+ * Whether git has a name and an email to commit with in `path`, in one call: `git config
+ * user.name` and `user.email` each print the last value of their key, and so does the last line
+ * of `--get-regexp` for it.
+ */
+export async function hasIdentity(path: string): Promise<boolean> {
+  const out = (
+    await git(path, ["config", "--get-regexp", "^user\\.(name|email)$"])
+  ).stdout;
+  const last = new Map<string, string>();
+  for (const line of out.split("\n")) {
+    const space = line.indexOf(" ");
+    if (space > 0) last.set(line.slice(0, space), line.slice(space + 1).trim());
+  }
+  return (
+    (last.get("user.name") ?? "") !== "" &&
+    (last.get("user.email") ?? "") !== ""
+  );
 }
