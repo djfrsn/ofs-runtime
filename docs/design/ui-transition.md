@@ -825,6 +825,77 @@ Between slice 0 and slice 14 the repository holds two pages. The rules that keep
 old page gets fixes only for what is wrong, not for looks; a handler change is an addition; the
 new package has its own coverage floor and source rules from slice 0, not added later.
 
+## 12. Proposed changes to the roadmap
+
+Not made here. For the owner and the foreman:
+
+1. **0.3 slice 7** ("the control room on the rebuilt page") becomes this plan's slices 0 to 14,
+   and can start now: nothing in it waits for 0.2.6 to 0.2.13.
+2. **0.2.9** (answering on the page behind a PIN) is built in the new server (slice 15) and
+   therefore comes after slice 14, not before the rebuild. Its note "depends on the rebuilt
+   page" already says so; the plan makes it concrete. If 0.2.9 must ship before slice 14, it
+   ships in `--next` only.
+3. **0.2.7, 0.2.8, 0.2.10 to 0.2.13** each gain a page slice from 9.2 (22, 19, 20, 21), written
+   against the new page only. Until slice 14 a new runtime feature needs no screen in the old
+   page beyond what the generic event row gives it.
+4. **SI-8** ("the page acts") follows slice 15.
+5. **New items to consider:** recording pull request outcomes (11.6); a design for the foreman
+   (11.7); schedules and git hooks as triggers (the design's Automations beyond 0.2.7's polls).
+6. **U2 to U7** of the control-room section are taken up by slices 5 to 9 and should be checked
+   against them one by one; U1 (remote access) is
+   untouched by this plan and stays open. The loopback-only rule is kept.
+
+## 13. Questions for the owner
+
+Each with a recommendation. The first three are the ones that hold up the start.
+
+1. **What is "standalone"?** *Decided: as recommended.* Recommended: a package and server in this repository, started by
+   `ofs ui`, reading the runtime's stores through `ReadHome`, with no database of its own until a
+   feature needs state the runtime does not own (the PIN session is the first candidate, and
+   0.2.9 decides where it lives). Not a second repository: the handlers and the fixture change
+   with the runtime every week.
+2. **What is in the first release of the new page?** *Decided: as recommended.* Recommended: slices 0 to 14 (parity, in the
+   new design, read-only with commands to copy), then 15 and 16 (the PIN, answering and acting
+   on a run). Boards that need an unbuilt feature are not stubbed: a page that is not real is not
+   in the sidebar.
+3. **May agents' text be rendered as Markdown?** *Decided: yes, and links are followed.* The
+   rule is in 11.2.
+4. **The foreman:** is it the product's direction (then it needs its design soon, since "New
+   run" and the dashboard lean on it), or an idea in the canvas? Recommended: a design document
+   of its own; nothing in slices 0 to 26 assumes it.
+5. **Paths of this machine on the page** (G5). Recommended: allow paths under the state home and
+   the factory's own folders, shown with `~`; never others.
+6. **Actions the runtime does not have:** send a gate back to *any* earlier stage; send a failed
+   run back; keep the old definition for a held run. Each is a runtime rule, not a button.
+   Recommended: leave all three out until someone needs one; the design's forms work without
+   them (a gate shows the choices its factory declares).
+7. **May the page write files into the factory's repository** (new scorer, new automation, new
+   worker)? Recommended: no for now. The design itself says definitions are read-only in the
+   app; these three forms are the exception. Show the file to create, with a copy button.
+8. **The words.** Does the product become "runs", "runner", "blueprint" everywhere (CLI,
+   documents, events), or only on the page? Recommended: the page uses the design's words; the
+   CLI and the event names stay; `docs/ui.md` carries the table at the top of this document. A
+   rename of the CLI is a breaking change for scripts and is not worth it before 1.0 settles
+   the names.
+9. **Narrow windows.** The design is drawn wide (a 272px sidebar and a 439px inspector).
+   Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
+   content; no phone layout.
+10. **May the page start and stop the runner?** Recommended: not yet (11.4).
+11. **The order of 0.2.9.** The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
+    (answering behind the PIN) that moves: it is built in the new server, so it comes after the
+    switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
+    page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
+    follow slice 5 and ship in `--next` only, before parity.
+12. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
+    Recommended: ship them; the design's density depends on Inter's metrics.
+13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
+    first?
+14. **Themes.** *Decided: theming stays, for colours only*, with `ofs ui --theme`. Still open:
+    which colour themes ship beside the default (recommended: one, chosen in slice 13a), and
+    whether the test plan of section 7 (contrast for all, the full browser suite once, the
+    workbench for every theme and mode, a sampled sweep of real screens off the gate) is
+    accepted.
+
 ## 14. Plugins
 
 A design for runtime plugins has been proposed (not yet in this repository): a host inside the
@@ -906,74 +977,3 @@ The plugin host, its store and the sync of outcomes are runtime work and run bes
 14 without touching them. The page side is slice 25 (the renderer and a fixture plugin), right
 after the switch, then 25a (Productivity). The slots themselves cost little and are in from
 slice 2.
-
-## 12. Proposed changes to the roadmap
-
-Not made here. For the owner and the foreman:
-
-1. **0.3 slice 7** ("the control room on the rebuilt page") becomes this plan's slices 0 to 14,
-   and can start now: nothing in it waits for 0.2.6 to 0.2.13.
-2. **0.2.9** (answering on the page behind a PIN) is built in the new server (slice 15) and
-   therefore comes after slice 14, not before the rebuild. Its note "depends on the rebuilt
-   page" already says so; the plan makes it concrete. If 0.2.9 must ship before slice 14, it
-   ships in `--next` only.
-3. **0.2.7, 0.2.8, 0.2.10 to 0.2.13** each gain a page slice from 9.2 (22, 19, 20, 21), written
-   against the new page only. Until slice 14 a new runtime feature needs no screen in the old
-   page beyond what the generic event row gives it.
-4. **SI-8** ("the page acts") follows slice 15.
-5. **New items to consider:** recording pull request outcomes (11.6); a design for the foreman
-   (11.7); schedules and git hooks as triggers (the design's Automations beyond 0.2.7's polls).
-6. **U2 to U7** of the control-room section are taken up by slices 5 to 9 and should be checked
-   against them one by one; U1 (remote access) is
-   untouched by this plan and stays open. The loopback-only rule is kept.
-
-## 13. Questions for the owner
-
-Each with a recommendation. The first three are the ones that hold up the start.
-
-1. **What is "standalone"?** *Decided: as recommended.* Recommended: a package and server in this repository, started by
-   `ofs ui`, reading the runtime's stores through `ReadHome`, with no database of its own until a
-   feature needs state the runtime does not own (the PIN session is the first candidate, and
-   0.2.9 decides where it lives). Not a second repository: the handlers and the fixture change
-   with the runtime every week.
-2. **What is in the first release of the new page?** *Decided: as recommended.* Recommended: slices 0 to 14 (parity, in the
-   new design, read-only with commands to copy), then 15 and 16 (the PIN, answering and acting
-   on a run). Boards that need an unbuilt feature are not stubbed: a page that is not real is not
-   in the sidebar.
-3. **May agents' text be rendered as Markdown?** *Decided: yes, and links are followed.* The
-   rule is in 11.2.
-4. **The foreman:** is it the product's direction (then it needs its design soon, since "New
-   run" and the dashboard lean on it), or an idea in the canvas? Recommended: a design document
-   of its own; nothing in slices 0 to 26 assumes it.
-5. **Paths of this machine on the page** (G5). Recommended: allow paths under the state home and
-   the factory's own folders, shown with `~`; never others.
-6. **Actions the runtime does not have:** send a gate back to *any* earlier stage; send a failed
-   run back; keep the old definition for a held run. Each is a runtime rule, not a button.
-   Recommended: leave all three out until someone needs one; the design's forms work without
-   them (a gate shows the choices its factory declares).
-7. **May the page write files into the factory's repository** (new scorer, new automation, new
-   worker)? Recommended: no for now. The design itself says definitions are read-only in the
-   app; these three forms are the exception. Show the file to create, with a copy button.
-8. **The words.** Does the product become "runs", "runner", "blueprint" everywhere (CLI,
-   documents, events), or only on the page? Recommended: the page uses the design's words; the
-   CLI and the event names stay; `docs/ui.md` carries the table at the top of this document. A
-   rename of the CLI is a breaking change for scripts and is not worth it before 1.0 settles
-   the names.
-9. **Narrow windows.** The design is drawn wide (a 272px sidebar and a 439px inspector).
-   Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
-   content; no phone layout.
-10. **May the page start and stop the runner?** Recommended: not yet (11.4).
-11. **The order of 0.2.9.** The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
-    (answering behind the PIN) that moves: it is built in the new server, so it comes after the
-    switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
-    page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
-    follow slice 5 and ship in `--next` only, before parity.
-12. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
-    Recommended: ship them; the design's density depends on Inter's metrics.
-13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
-    first?
-14. **Themes.** *Decided: theming stays, for colours only*, with `ofs ui --theme`. Still open:
-    which colour themes ship beside the default (recommended: one, chosen in slice 13a), and
-    whether the test plan of section 7 (contrast for all, the full browser suite once, the
-    workbench for every theme and mode, a sampled sweep of real screens off the gate) is
-    accepted.
