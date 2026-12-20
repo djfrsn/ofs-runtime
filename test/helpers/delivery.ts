@@ -34,15 +34,22 @@ export function refsOf(repo: string): string[] {
 }
 
 /** A bare repository that stands in for the remote, with `main` and one commit on it. */
-export function makeRemote(dir: string, files: Record<string, string>): string {
-  const bare = join(dir, "demo-app.git");
+export function makeRemote(
+  dir: string,
+  files: Record<string, string>,
+  name = "demo-app",
+): string {
+  const bare = join(dir, `${name}.git`);
   mkdirSync(bare, { recursive: true });
   git(bare, "init", "--bare", "-q", "-b", "main");
   const seed = join(dir, "seed");
   mkdirSync(seed, { recursive: true });
   git(seed, "init", "-q", "-b", "main");
-  for (const [name, text] of Object.entries(files))
-    writeFileSync(join(seed, name), text);
+  for (const [path, text] of Object.entries(files)) {
+    const file = join(seed, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
   git(seed, "add", ".");
   git(seed, "commit", "-q", "-m", "initial");
   git(seed, "remote", "add", "origin", bare);
@@ -54,8 +61,12 @@ export function makeRemote(dir: string, files: Record<string, string>): string {
  * A clone of the remote as this machine's checkout. A clone is what a person has, and it is what
  * sets `refs/remotes/origin/HEAD`, from which the runtime takes the default target branch.
  */
-export function cloneCheckout(dir: string, remote: string): string {
-  const checkout = join(dir, "demo-app");
+export function cloneCheckout(
+  dir: string,
+  remote: string,
+  name = "demo-app",
+): string {
+  const checkout = join(dir, name);
   git(dir, "clone", "-q", remote, checkout);
   return checkout;
 }
@@ -241,7 +252,7 @@ ${artifacts}      to: verify
  * Maps every role the example factory's workers declare, as docs/review.md does. Written before
  * the factory is registered, which refuses a role this machine does not map.
  */
-export function mapRoles(home: string): void {
+export function mapRoles(home: string, extra: string[] = []): void {
   const env = { OFS_HOME: home };
   const config = readConfig(env);
   config.roles = {
@@ -249,6 +260,9 @@ export function mapRoles(home: string): void {
     worker: { adapter: "claude-code", model: "opus" },
     reviewer: { adapter: "claude-code", model: "sonnet" },
   };
+  // A factory with more roles than the example's (this repository's own has a reporter).
+  for (const role of extra)
+    config.roles[role] = { adapter: "claude-code", model: "haiku" };
   writeConfig(config, env);
 }
 

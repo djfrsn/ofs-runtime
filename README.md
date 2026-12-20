@@ -277,7 +277,8 @@ publish the documents the runtime already makes **on the pull request**
 and every document attached to the task, each under one fixed name per task, with a refused
 publish recorded and never failing the delivery.
 [`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
-delivers. Details: [`docs/delivery.md`](docs/delivery.md).
+delivers, and so does [`factory/`](factory/factory.yaml), the factory this repository uses on
+itself. Details: [`docs/delivery.md`](docs/delivery.md).
 
 `ofs validate <dir>` tells you what is wrong, with the file and the place in it. Shared
 components (`extends: warp/<name>@<version>`) are resolved from a local folder or a git
@@ -309,7 +310,12 @@ nothing from another site; it cannot answer, cancel, retry, resolve or start any
 shows an answer typed by a script as "not a person". See [`docs/ui.md`](docs/ui.md). This
 repository was changed through its own factory while the page was built;
 [`docs/dogfood.md`](docs/dogfood.md) is
-the record, with the costs and what went wrong.
+the record, with the costs and what went wrong. A task of that factory
+([`factory/`](factory/factory.yaml)) implements, has the diff reviewed on another model, lets the
+runtime open the **pull request**, and then waits at its `ship` gate: answering `ship` means a
+person merges that pull request, and `rework` sends the task back and updates the same one. The
+gate decides whether to open from the base the runtime's own log holds, so a task cannot steer
+past it by moving a ref in its worktree.
 
 ![The control room overview](docs/images/ui/overview-light.png)
 

@@ -4,13 +4,14 @@
  * hold, and the crash rule. See docs/execution.md.
  */
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { z } from "zod";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
 import type { Json, JsonObject } from "../model/types.js";
 import { EXIT_CODE_DEFAULT, type ExitResult, type RunSpec } from "./config.js";
 import type { OfsEvent } from "./events.js";
 import { slugify, type FactoryPaths } from "./home.js";
+import { TASK_BASE_ENV } from "./task-base.js";
 
 /** A larger outputs file is refused rather than parsed: outputs are a result, not a payload. */
 const MAX_OUTPUTS_BYTES = 1024 * 1024;
@@ -135,14 +136,16 @@ function resolveValue(
 
 /**
  * Variable names `x-ofs.run.env` may not set: the four the runtime owns for every command stage,
- * and the agent-session marker, which is what stops a command the runtime started inside an agent
- * session from answering its own gate (decision 222). `ofs validate` refuses them by name.
+ * `OFS_TASK_BASE`, which it sets after the cleaned environment is built (`task-base.ts`), and the
+ * agent-session marker, which is what stops a command the runtime started inside an agent session
+ * from answering its own gate (decision 222). `ofs validate` refuses them by name.
  */
 export const RESERVED_ENV_NAMES: readonly string[] = [
   "OFS_TASK_ID",
   "OFS_STAGE",
   "OFS_TASK_BRANCH",
   "OFS_OUTPUTS_FILE",
+  TASK_BASE_ENV,
   AGENT_SESSION_MARKER,
 ];
 
@@ -165,8 +168,16 @@ export function commandEnv(spec: RunSpec, context: CommandContext): EnvResult {
   env.set("OFS_STAGE", context.stage);
   env.set("OFS_TASK_BRANCH", context.branch);
   env.set("OFS_OUTPUTS_FILE", context.outputsFile);
+  // `OFS_TASK_BASE` is not set here: the runtime sets it, or takes it away, after the cleaned
+  // environment is built, so no name of this map can reach a command under it (`withTaskBase`).
+  env.delete(TASK_BASE_ENV);
   env.delete(AGENT_SESSION_MARKER);
   return { env: Object.fromEntries(env) };
+}
+
+/** Where a command stage's command runs: the task's workspace, or the folder its `cwd` names. */
+export function commandCwd(workspace: string, spec: RunSpec): string {
+  return spec.cwd === undefined ? workspace : resolve(workspace, spec.cwd);
 }
 
 /**

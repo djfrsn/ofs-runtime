@@ -174,7 +174,7 @@ edge the limited stage names, and `how` is `limit`.
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`) | one per tool call in the turn result that carried a permission answer |
 | `turn.changes_undone` | `kind`, `review` (a review stage's turn), `deliver?` (`true` for a delivering stage's turn), `sessionKey`, `attempt`, `visit?`, `interrupted` (found before the next turn of the task: the runtime stopped, or putting back failed, before the worktree was as it was), `trees`: per changed worktree `repository`, `dir`, `headBefore`, `headAfter`, `branchBefore`, `branchAfter`, `files` (at most 100), `fileCount`, `patch` (TextRef, always a blob: `git diff --binary` from before the turn to after it). Worker, adapter, model and stage are the envelope's | a turn that may not change files (edge, gate, the turn of a review stage or of a delivering stage) changed a worktree of the task; written in its own transaction before the worktree is put back ([execution.md](execution.md#turns-that-may-not-change-files)) |
 | `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
-| `output.accepted` | `visit`, `attempt`, `outputs` | outputs passed the schema and every check |
+| `output.accepted` | `visit`, `attempt`, `outputs` (a delivering stage's hold `pullRequest` too, which the runtime adds, [delivery.md](delivery.md)) | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
 
 ### Command stages

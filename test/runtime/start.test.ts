@@ -263,7 +263,9 @@ describe("ofs start with a live runtime process", () => {
         `the runtime process picks task ${taskId} up`,
       );
       expect(answered.out).not.toContain("completed");
-      const deadline = Date.now() + 5000;
+      // The deadline only finds a task the running process never picks up: the loop leaves as
+      // soon as it is completed, and a loaded machine takes longer to get there.
+      const deadline = Date.now() + 45_000;
       while (
         listTasks(daemon).find((t) => t.id === taskId)?.status !==
           "completed" &&

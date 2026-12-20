@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
 import { Ajv, type ValidateFunction } from "ajv";
 import type {
   AgentDriver,
@@ -30,6 +29,7 @@ import { sessionDocumentsSection, withDocuments } from "../documents/prompt.js";
 import { collectStageDocuments } from "../documents/stage.js";
 import { buildCommandEnv, type CommandEnvRule } from "./command-env.js";
 import {
+  commandCwd,
   commandEnv,
   exitCodeListed,
   exitCodeMapping,
@@ -39,6 +39,7 @@ import {
   startedWithoutEnd,
   type OutputsFile,
 } from "./command-stage.js";
+import { taskBaseCommit, withTaskBase } from "./task-base.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
 import {
@@ -61,6 +62,7 @@ import {
 } from "./config.js";
 import { stageDelivery, type DeliveryOutcome } from "../deliver/deliver.js";
 import type { Identities } from "../identity/tokens.js";
+import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { taskOnto } from "../deliver/state.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
@@ -1661,13 +1663,18 @@ export class Executor {
     if ("failed" in ready)
       return this.fail(pos, pos, ready.failed, ready.events ?? []);
     const { file, env, run, began } = ready;
+    const cwd = commandCwd(rs.workspace.cwd, spec);
     const result = await runShellCommand(shellArgv(spec.shell, spec.command), {
-      cwd: spec.cwd ? resolve(rs.workspace.cwd, spec.cwd) : rs.workspace.cwd,
+      cwd,
       timeoutMs: spec.timeoutSeconds * 1000,
       // The cleaned environment and the variables the runtime resolved for this command, and
       // nothing else: `ExecutorOptions.env` is an embedder's own extra and does not reach a
-      // command stage (docs/config.md).
-      env: buildCommandEnv(this.commands, env),
+      // command stage (docs/config.md). `OFS_TASK_BASE` is the base of the repository this
+      // command runs in, from the task's log, and is the runtime's own last word on that name.
+      env: withTaskBase(
+        buildCommandEnv(this.commands, env),
+        taskBaseCommit(rs.workspace, cwd),
+      ),
     });
     const output = this.store.putText(result.output, { blob: true });
     const end = this.commandEnd({
@@ -2154,8 +2161,11 @@ export class Executor {
         ],
       });
     }
+    // What the stage ends with: its turn's words, and the pull request a delivery opened or
+    // updated, which the runtime adds (docs/delivery.md).
+    const ended = withPullRequest(outputs, delivered.pullRequest);
     const next = clone(pos);
-    top(next).results[stage.name] = { visit, outputs };
+    top(next).results[stage.name] = { visit, outputs: ended };
     next.phase = this.normalizeGates(stage, {
       kind: "gates",
       stage: stage.name,
@@ -2169,12 +2179,12 @@ export class Executor {
       position: next,
       events: [
         ...events,
-        newEvent("output.accepted", { visit, attempt, outputs }, ctx),
+        newEvent("output.accepted", { visit, attempt, outputs: ended }, ctx),
         ...committed,
         ...evidence.events,
         ...documents.events,
         ...delivered.events,
-        ...planRecorded(this.factory, stage, visit, outputs, ctx),
+        ...planRecorded(this.factory, stage, visit, ended, ctx),
         newEvent(
           "stage.ended",
           { visit, headCommit: await this.head(rs) },
@@ -2703,9 +2713,14 @@ export class Executor {
   /**
    * A check and an `openIf` command run with a cleaned environment: the fixed list and the names
    * this machine passes through, plus what the runtime sets here, which wins (docs/config.md).
+   * `OFS_TASK_BASE` is the base of the repository the command runs in, read from the task's log
+   * and never from the worktree (`task-base.ts`); it is absent when the log holds none.
    */
   private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
-    return buildCommandEnv(this.commands, this.ownEnv(rs, stage));
+    return withTaskBase(
+      buildCommandEnv(this.commands, this.ownEnv(rs, stage)),
+      taskBaseCommit(rs.workspace, rs.workspace.cwd),
+    );
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */

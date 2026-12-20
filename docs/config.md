@@ -200,6 +200,15 @@ rule, decision 279), and keeps
 `OFS_AGENT_SESSION` exactly as it has it, so a command started by a runtime that itself runs
 inside an agent session still cannot answer a gate. These win over both groups.
 
+A check, a gate's `x-ofs.openIf` and a command stage also get **`OFS_TASK_BASE`**: the commit the
+repository the command runs in was prepared at, from the task's log
+([execution.md](execution.md#the-base-a-command-is-given)). The runtime sets it, or takes the name
+away when the log holds no base, **after** this whole environment is built, and it takes away
+every spelling of the name whatever its case (Windows resolves a variable without regard to
+case) — so a machine that lists `OFS_TASK_BASE` in `commands.env.pass`, and a stage that names it
+in `x-ofs.run.env`, reach no command under it, and a condition over what a task changed cannot be
+steered by the task (decision 351). A `finally` step and a proof command are not given it.
+
 `ofs doctor` prints the names — never the values — a command would be given on this machine,
 under a heading of its own, so a tool that cannot find a variable it needs is one list away
 from the reason.

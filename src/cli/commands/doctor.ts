@@ -384,7 +384,7 @@ function printCommandEnv(io: CliIO, names: readonly string[]): void {
   );
   io.stdout(`      ${names.join(", ")}\n`);
   io.stdout(
-    "      OFS_TASK_ID and OFS_STAGE are added per command; everything else is left out.\n",
+    "      OFS_TASK_ID, OFS_STAGE and the task's OFS_TASK_BASE are added per command; everything else is left out.\n",
   );
   io.stdout(
     "      a proof command also gets its own OFS_* variables (docs/proof.md) and never the agents' model credentials.\n",

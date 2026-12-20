@@ -8,9 +8,14 @@ zero.
 
 ## The setup
 
-- **Factory:** [`factory/`](../factory/factory.yaml). Three stages: `implement` (the runtime then
-  runs the install, the typecheck, the lint and the tests itself), `review` (a different model in
-  a new session), `ship` (a note for a person, and the `ship` gate).
+- **Factory:** [`factory/`](../factory/factory.yaml). The tasks of this record ran through three
+  stages: `implement` (the runtime then runs the install, the typecheck, the lint and the tests
+  itself), `review` (a different model in a new session), `ship` (a note for a person, and the
+  `ship` gate). Since 0.2.5 there is a fourth, `deliver`, between `review` and `ship`: an approved
+  change is pushed and its **pull request** opened by the runtime, `ship` means that a person
+  merges that pull request rather than a branch on one machine, and `rework` sends the task back
+  to `implement` and updates the same pull request ([`delivery.md`](delivery.md)). No task of this
+  record ran with it.
 - **Home:** the default `$OFS_HOME` of one machine. The tests never touch it: a test file that
   creates the default home fails (decision 72).
 - **Models:** implementer Claude Opus; reviewer chosen by the review policy, every time Codex
