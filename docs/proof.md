@@ -275,6 +275,11 @@ It is one HTML file with no scripts, no network requests and no external styles,
 (a Content-Security-Policy forbids them), works in light and dark mode, and HTML-escapes every
 value. It holds no time stamps; command output may hold whatever the commands printed.
 
+A delivering stage can have the runtime publish the same sheet **on the pull request**, as the
+artifact `ofs-evidence-<task>.html` (`x-ofs.deliver.artifacts.evidence`,
+[`delivery.md`](delivery.md#pull-request-artifacts)): the file is rendered again from the log at
+delivery time, so a reader of the pull request sees the evidence without this machine.
+
 ## Reading proofs from code
 
 The test plan of a pull request the runtime opens is built from the same events: one checkbox line

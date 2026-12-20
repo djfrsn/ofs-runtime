@@ -145,6 +145,8 @@ export interface IdentitySetupOptions {
   /** The identity to declare in the machine config under that name; `app` builds one with a key. */
   declare?: IdentitySource | "app";
   replies?: readonly GhReply[];
+  /** `x-ofs.deliver.artifacts`: the documents the delivery publishes on the pull request. */
+  artifacts?: Parameters<typeof writeDeliverFactory>[1]["artifacts"];
   /**
    * Variables of the runtime's own environment that this machine passes to the commands it runs
    * (`commands.env.pass`, docs/config.md): how a test says that a token lives in a variable the
@@ -168,6 +170,7 @@ export async function setupIdentity(
     check: "node check-env.cjs",
   };
   if (options.as !== undefined) spec.as = options.as;
+  if (options.artifacts !== undefined) spec.artifacts = options.artifacts;
   const factory = writeDeliverFactory(
     join(temp("factory"), options.name),
     spec,

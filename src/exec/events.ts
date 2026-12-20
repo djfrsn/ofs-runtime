@@ -1,4 +1,5 @@
 import type { Json, TurnKind } from "../model/types.js";
+import type { ArtifactPayloadMap } from "../deliver/artifact-types.js";
 import type { DeliverPayloadMap } from "../deliver/types.js";
 import type { StackPayloadMap, TaskOnto } from "../deliver/stack-types.js";
 import type { HoldPayloadMap } from "./hold-types.js";
@@ -54,17 +55,13 @@ export type TaskStatusValue =
   | "failed"
   | "cancelled";
 
-/**
- * Every event type and its payload; the events that hold a task are in `HoldPayloadMap`, the
- * ones of a task's documents in `DocumentPayloadMap`, the guard of a turn's result in
- * `TurnGuardPayloadMap`, the push and the pull request of a delivery in `DeliverPayloadMap`,
- * and the stack of a delivery in `StackPayloadMap`.
- */
+/** Every event type and its payload; these modules carry their own (see each of them). */
 type ModulePayloads = HoldPayloadMap &
   DocumentPayloadMap &
   TurnGuardPayloadMap &
   DeliverPayloadMap &
-  StackPayloadMap;
+  StackPayloadMap &
+  ArtifactPayloadMap;
 /**
  * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
  * the record of why a delegate's answer was allowed. The executor never reads it.

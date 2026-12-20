@@ -31,7 +31,8 @@ export interface SheetOptions {
   readBlob?: (ref: string) => Buffer | undefined;
 }
 
-function escapeHtml(value: unknown): string {
+/** Every value of a generated document goes through this (the reviews document too). */
+export function escapeHtml(value: unknown): string {
   return String(value)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

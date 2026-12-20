@@ -15,7 +15,9 @@ method and every `gh stack` subcommand included, while reading one stays allowed
 This is patch 0.2.4 ([`roadmap.md`](roadmap.md)). It delivers **one repository per task**, writes
 the description of decision 251 (the ticket, the approach, the key functions and the test plan
 built from the log), and puts the pull request of a task that was started on top of another task
-into a stack with its parents' ([below](#a-task-on-top-of-another-task)).
+into a stack with its parents' ([below](#a-task-on-top-of-another-task)). Patch 0.2.5 adds the
+**pull request artifacts** a factory can turn on ([below](#pull-request-artifacts)): the documents
+the runtime already makes, published on the pull request it opened.
 
 ## What a factory declares
 
@@ -37,6 +39,10 @@ blueprint:
           draft: false    # optional; default false
           review: false   # optional; default false: close with the factory's own review
           as: team-bot    # optional; default: this machine's own gh sign-in
+          artifacts:      # optional; default: nothing is published on the pull request
+            evidence: true
+            review: true
+            documents: true
       to: end
 ```
 
@@ -361,6 +367,111 @@ it cannot
 The runtime adds nothing else an agent wrote. The title is made one line the same way; it is an
 argument of `gh`, never Markdown.
 
+## Pull request artifacts
+
+GitHub can hold Markdown and HTML documents on a pull request, each tied to a commit, in an
+**Artifacts** tab. A delivering stage can have the runtime publish the documents it already makes
+there, so a reader of the pull request sees the evidence and the spec without the machine the task
+ran on:
+
+```yaml
+x-ofs:
+  deliver:
+    artifacts:          # off by default
+      evidence: true    # the evidence sheet of the task, when the factory makes one
+      review: true      # the reviews of the task, as one HTML document
+      documents: true   # every document attached to the task
+```
+
+`artifacts: true` turns every kind on; a mapping turns on exactly the kinds it sets to `true`, and
+each one is off by default, so a factory that wants the spec on the pull request and not the whole
+evidence sheet beside it writes `{ documents: true }` (345). A mapping that turns nothing on
+says the same as leaving the setting out. An unknown key under `artifacts` is refused at
+`ofs validate` (`schema/unknown-property`), and so is a value that is neither a switch nor a
+mapping of the three kinds (`schema/type`).
+
+**What is published, and under which name.** Each kind has **one fixed name per task**, so a
+second delivery replaces what the first published instead of adding a copy. Every name carries the
+task's id, which is what makes it fixed and says which task the document belongs to (346):
+
+| Kind | Name | `type` | What it is |
+| --- | --- | --- | --- |
+| `evidence` | `ofs-evidence-<task>.html` | `embedded_html` | The evidence sheet of [proof.md](proof.md#the-evidence-sheet), as `ofs evidence` writes it |
+| `review` | `ofs-review-<task>.html` | `embedded_html` | Every round of every review stage: its verdict and its findings, each with file, line, severity and description |
+| `documents` | `ofs-document-<task>-<document>` | `embedded_html` or `generic` | One per document attached to the task ([execution.md](execution.md#documents-of-a-task)), its newest version, under the document's own name |
+
+Both documents the runtime renders are built from the task's event log alone, by the runtime, with
+**no model call**: one HTML file each, with no script, nothing loaded from anywhere (a
+Content-Security-Policy forbids it), its styles inline, light and dark mode, and every value
+HTML-escaped — the rules the evidence sheet already follows. An attached document is published as
+it was attached: HTML as `embedded_html`, Markdown and plain text as `generic`, which is what
+GitHub reads as Markdown (347). No extension is needed in a name and none is checked for.
+
+A kind that is on and has nothing to publish — a factory that makes no evidence sheet, a task with
+no review or no document — publishes nothing and records nothing (349). A review stage whose
+review was **skipped** counts as no review, whether the policy skipped it for low risk
+([`review.md`](review.md)) or the stage returned a skipped result: the log then names a review
+stage and holds no verdict and no finding, so nothing is published for it. A task whose other
+review stage did review has that stage's rounds published, and the skipped one is not named in the
+document.
+
+**The call**, once per document, after the pull request was opened or updated:
+
+```sh
+gh api --method PUT repos/<owner>/<name>/pulls/<number>/artifacts/<name> --include --input <file>
+```
+
+- The file holds `type`, `body` and `commit_oid` as JSON and is written under
+  `$OFS_HOME/factories/<id>/deliver/<task>/`, beside the description's own file: the text of a
+  document is never part of a command line.
+- **`commit_oid` is always sent**, and it is the delivered commit: without it the artifact is tied
+  to no commit.
+- `--include` prints the status line, which says whether GitHub created the artifact (201) or
+  replaced the one that had that name (200). The event records which it was (348).
+- It runs under the identity the stage names (`x-ofs.deliver.as`), with the token handled exactly
+  as every other `gh` of the delivery handles it: `GH_TOKEN` in those processes only, and scrubbed
+  out of every text the runtime keeps.
+- `--hostname` is given when the remote's URL is a forge URL, because `gh api` takes no `--repo`.
+- It needs **no `gh` extension** and nothing else installed, so `ofs doctor` asks for nothing new.
+- It runs **after the pull request and before the stack step**: the pull request the artifacts hang
+  on exists by then, and a stack that cannot be made does not keep the evidence and the spec off
+  the pull request (350).
+
+**The size.** A body over **3 MiB** is not sent at all and is recorded as skipped with its size. A
+body of 4 MiB was accepted by GitHub and one of 16 MiB refused when this was tried by hand, so the
+runtime keeps a margin under what was accepted (348). An evidence sheet with large images
+inline is the one document that reaches the limit; an attached document is at most 2 MiB by its own
+rule.
+
+**A failed publish never fails the delivery or the task.** The pull request is the delivery, and
+the Artifacts tab is a public preview that may be off for the repository or the account. Each of
+these is recorded as `deliver.artifact_skipped` with its cause and one sentence for a person, and
+is reported by `ofs log` and `ofs show`:
+
+| Cause | What happened |
+| --- | --- |
+| `too-large` | The body is over 3 MiB; nothing was sent |
+| `publish-failed` | `gh api` failed or GitHub refused: the preview is off for the repository, a permission is missing, the server does not know the route, or the answer carried no status line |
+| `content-missing` | The text of an attached document is not in this factory's blobs any more |
+
+Nothing is taken back, the stage's attempt does not fail, and the next delivery publishes the same
+names again.
+
+**What is not known.** GitHub's feature is a public preview, and the route was tried by hand once,
+on 2026-12-19 ([roadmap.md](roadmap.md)). Three things are open:
+
+- **How GitHub shows the HTML**: whether a script in it would run, which styles survive, and what a
+  reader sees. The two documents the runtime renders hold no script and load nothing, so nothing of
+  theirs depends on the answer. A person also sees the tab only after turning the preview on for
+  their own account.
+- **What a GitHub App needs**: which permission the route asks for, and whether an installation
+  token is accepted at all. A delivery under a named identity asks for `pull_requests: write` and
+  `contents: read` and nothing more; if the route needs another permission, the publish is refused
+  and recorded like any other refusal, and the pull request stands.
+- **GitHub Enterprise Server**: whether the route exists there. `--hostname` names the host of the
+  remote, and a server that does not know the route answers 404, which is recorded as
+  `publish-failed`.
+
 ## When it cannot be done
 
 The attempt fails and the stage is asked again (within `x-ofs.maxAttempts`), with a message that
@@ -383,6 +494,10 @@ The push happens before `gh`, so a delivery that fails at the pull request has a
 work on the remote: nothing is lost. Everything that can still reject the attempt happens before
 the push, the whole description included: a `bad-key-functions` attempt never reaches the remote,
 and neither does one that could not act as the identity the stage names.
+
+The pull request artifacts are published **after** the pull request too, and a publish that fails
+is neither a `deliver.failed` nor a cause above: it is its own event and the attempt goes on
+([above](#pull-request-artifacts)).
 
 The stack is made **after** the pull request, so a failure there is its own event,
 `deliver.stack_failed`, and not `deliver.failed`: the log keeps the `deliver.pull_request` of the
@@ -545,9 +660,15 @@ passes that gate, and what follows it is guarded.
   `ofs tasks --json`, the MCP task record and the control room's API for a task carry the same
   record, read from the log (`onto` and the stack's URLs); the task page shows the pull request as
   a link, and there is no view of its own for a stack.
+- `ofs show <task>` also lists the **artifacts** of the last delivery under the pull request, one
+  per line — the name, the kind, the type, the bytes and whether GitHub created or replaced it —
+  and every document that was not published with its cause and reason (field `artifacts`, in
+  `ofs tasks --json`, the MCP task record and the control room's API too). Only the newest
+  delivery's round is listed: an older one said what an older commit held.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
   `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
-  `deliver.stack_skipped` and `deliver.stack_failed`.
+  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published` and
+  `deliver.artifact_skipped`.
 - There is no cache column for a delivery (decision 295), so `rebuildTaskState` and
   `ofs verify` have nothing new to compare: the log is the only place it is written.

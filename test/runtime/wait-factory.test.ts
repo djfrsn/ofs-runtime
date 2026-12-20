@@ -41,14 +41,20 @@ const RULES: FakeRule[] = [
 ];
 
 /**
- * A clock that jumps 30 seconds (the wait's interval) every few real milliseconds, so a wait of
+ * A clock that jumps 30 seconds (the wait's interval) every 100 real milliseconds, so a wait of
  * any length is over in the time a few polls take.
+ *
+ * The step is per 100 ms and not per 5 ms because the whole wait has a budget: the example gives
+ * the stage `timeoutSeconds: 1800`, which is 60 steps, and at one step per 5 ms a worker that the
+ * machine starves for a third of a second would see the budget spent before its second run and
+ * fail the task for waiting too long. At 100 ms the three runs this test needs cost about 200 ms
+ * of real time and the budget is 6 s, which a loaded machine does not eat.
  */
 function movingClock() {
   let now = 1_700_000_000_000;
   const timer = setInterval(() => {
     now += 30_000;
-  }, 5);
+  }, 100);
   timer.unref();
   return { now: () => now, stop: () => clearInterval(timer) };
 }

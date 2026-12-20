@@ -6,6 +6,7 @@
  * (decision 295), so nothing can say a task has a pull request that its events do not.
  */
 import type { OfsEvent } from "../exec/events.js";
+import type { TaskArtifact } from "./artifact-types.js";
 import type { TaskOnto, TaskStack } from "./stack-types.js";
 import type { TaskDelivery } from "./types.js";
 
@@ -21,6 +22,8 @@ export const DELIVER_LOG_TYPES = [
   "deliver.stack_linked",
   "deliver.stack_skipped",
   "deliver.stack_failed",
+  "deliver.artifact_published",
+  "deliver.artifact_skipped",
 ] as const;
 
 /**
@@ -61,6 +64,40 @@ export function taskStack(events: readonly OfsEvent[]): TaskStack | undefined {
       const p = event.payload;
       found = { urls: p.urls, result: p.result, at: event.time };
       if (p.stack !== undefined) found.stack = p.stack;
+    }
+  }
+  return found;
+}
+
+/**
+ * The pull request artifacts of the task's **last** delivery, in the order that delivery recorded
+ * them: what was published and what was not. A new delivery publishes the same names again, so
+ * only the newest round says what is on the pull request now (docs/delivery.md).
+ */
+export function taskArtifacts(events: readonly OfsEvent[]): TaskArtifact[] {
+  let found: TaskArtifact[] = [];
+  for (const event of events) {
+    // Every delivery starts a new round: the one before it said what an older commit held.
+    if (event.type === "deliver.started") found = [];
+    else if (event.type === "deliver.artifact_published") {
+      const p = event.payload;
+      found.push({
+        name: p.name,
+        kind: p.kind,
+        type: p.type,
+        bytes: p.bytes,
+        result: p.result,
+      });
+    } else if (event.type === "deliver.artifact_skipped") {
+      const p = event.payload;
+      found.push({
+        name: p.name,
+        kind: p.kind,
+        type: p.type,
+        bytes: p.bytes,
+        cause: p.cause,
+        reason: p.reason,
+      });
     }
   }
   return found;

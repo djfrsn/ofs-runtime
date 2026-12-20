@@ -6,9 +6,10 @@
  * No agent runs `git push` or `gh`: the permission policy keeps denying both, and the runtime
  * does it here, with the cleaned environment of a command it runs and without ever reading,
  * printing or logging a credential.
+ *
+ * The description's own body is built in `body.ts`, and the documents a stage asks to have
+ * published on the pull request in `artifacts.ts`.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import {
   newEvent,
@@ -16,13 +17,15 @@ import {
   type NewEvent,
   type OfsEvent,
 } from "../exec/events.js";
-import { slugify, taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import { DEFAULT_IDENTITY } from "../identity/config.js";
 import type { Identities } from "../identity/tokens.js";
 import type { Json, Stage } from "../model/types.js";
+import { publishArtifacts, type ArtifactsOutcome } from "./artifacts.js";
+import { deliverDir, describe, logEvents, writeBodyFile } from "./body.js";
 import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
-import { composeDescription, DeliverOutputs } from "./compose.js";
+import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
 import {
@@ -30,12 +33,10 @@ import {
   planStack,
   type StackOutcome,
   type StackPlan,
-  type StackPullRequest,
 } from "./stack.js";
 import { PROGRAM_TIMEOUT_MS, programPath } from "./programs.js";
 import { branchCommit, pushTaskBranch } from "./push.js";
-import { deliveryStartedWithoutEnd, taskTicket } from "./state.js";
-import type { LogEvent } from "./test-plan.js";
+import { deliveryStartedWithoutEnd } from "./state.js";
 import type { Tracker } from "./tracker.js";
 import { DELIVER_TITLE_MAX, type DeliverSpec } from "./settings.js";
 import {
@@ -119,58 +120,6 @@ export interface DeliveryAsk {
   logOf: (taskId: string) => readonly OfsEvent[];
 }
 
-/** The description of this delivery, written where only the runtime and `gh` read it. */
-function writeBodyFile(ask: DeliveryAsk, body: string): string {
-  const dir = join(ask.paths.dir, "deliver", slugify(ask.taskId));
-  mkdirSync(dir, { recursive: true });
-  const path = join(dir, `${slugify(ask.stage.name)}-${ask.visit}.md`);
-  writeFileSync(path, body);
-  return path;
-}
-
-/** The events the description is built from: the task's log and this step's pending events. */
-function describeFrom(ask: DeliveryAsk): LogEvent[] {
-  const pending = ask.pending.map((event) => {
-    const stage = event.context?.stage;
-    return stage === undefined
-      ? { type: event.type, payload: event.payload }
-      : { type: event.type, stage, payload: event.payload };
-  });
-  return [...ask.events, ...pending];
-}
-
-/** The whole description of this delivery, or the problem that fails the stage's attempt. */
-async function describe(
-  ask: DeliveryAsk,
-  outputs: DeliverOutputs,
-  target: DeliveryTarget,
-  input: {
-    commit: string;
-    git: string;
-    run: RunTool;
-    /** The pull request this one is stacked on, when it is stacked on one. */
-    stackedOn: StackPullRequest | undefined;
-  },
-): Promise<Step<{ body: string }>> {
-  const on = input.stackedOn;
-  return composeDescription({
-    stackedOn:
-      on === undefined ? undefined : { url: on.url, number: on.number },
-    taskId: ask.taskId,
-    stage: ask.stage.name,
-    outputs,
-    events: describeFrom(ask),
-    ticket: taskTicket(ask.events),
-    tracker: ask.tracker,
-    review: ask.spec.review,
-    dir: target.dir,
-    repo: target.repo,
-    commit: input.commit,
-    git: input.git,
-    run: input.run,
-  });
-}
-
 /** Opens the pull request of the task's branch, or updates the one that is open. */
 async function pullRequest(input: {
   gh: string;
@@ -239,10 +188,44 @@ function remoteOf(target: DeliveryTarget): DeliverRemote {
   return target.host === undefined ? remote : { ...remote, host: target.host };
 }
 
-/** What one delivery produced: the push, the pull request and the stack step. */
+/**
+ * The documents of the task on the pull request it has just opened or updated, when the stage
+ * turned artifacts on. It runs **before** the stack step and after the pull request: the pull
+ * request the artifacts hang on exists by now, and a publish never fails the delivery, so a stack
+ * that cannot be made does not keep the evidence and the spec off the pull request (350).
+ */
+function deliveredArtifacts(
+  ask: DeliveryAsk,
+  input: {
+    target: DeliveryTarget;
+    number: number;
+    commit: string;
+    gh: string;
+    run: RunTool;
+    identity: { identity?: string };
+  },
+): Promise<ArtifactsOutcome> {
+  return publishArtifacts({
+    spec: ask.spec.artifacts,
+    taskId: ask.taskId,
+    events: logEvents(ask),
+    factoryDir: ask.paths.dir,
+    dir: deliverDir(ask),
+    at: { visit: ask.visit, attempt: ask.attempt },
+    commit: input.commit,
+    number: input.number,
+    gh: input.gh,
+    target: input.target,
+    run: input.run,
+    identity: input.identity,
+  });
+}
+
+/** What one delivery produced: the push, the pull request, its artifacts and the stack step. */
 interface Delivered {
   pushed: DeliverPushedPayload;
   pr: DeliverPullRequestPayload;
+  artifacts: ArtifactsOutcome;
   stack: StackOutcome;
 }
 
@@ -341,6 +324,14 @@ async function deliver(
   });
   if (stopped(opened)) return opened;
   const { keptBase, ...pr } = opened;
+  const artifacts = await deliveredArtifacts(ask, {
+    target,
+    number: pr.number,
+    commit: pushed.commit,
+    gh: tools.gh,
+    run: runGh,
+    identity,
+  });
   // Last of all, and only for a task on top of another: the pull request exists by now, so a
   // stack that cannot be made fails the attempt without taking it back (docs/delivery.md).
   const stack = await linkStack({
@@ -363,6 +354,7 @@ async function deliver(
       commit: pushed.commit,
     },
     pr,
+    artifacts,
     stack,
   };
 }
@@ -464,6 +456,14 @@ function stackedOutcome(
   const events: NewEvent[] = [
     newEvent("deliver.pushed", result.pushed, context),
     newEvent("deliver.pull_request", result.pr, context),
+    // One per document published, and one per document skipped or failed; neither ever fails the
+    // delivery (docs/delivery.md).
+    ...result.artifacts.published.map((p) =>
+      newEvent("deliver.artifact_published", p, context),
+    ),
+    ...result.artifacts.skipped.map((p) =>
+      newEvent("deliver.artifact_skipped", p, context),
+    ),
   ];
   const { linked, skipped, failed, problem } = result.stack;
   if (skipped !== undefined)

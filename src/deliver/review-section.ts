@@ -23,7 +23,7 @@ const MAX_EARLIER_LINES = 30;
 type Finding = EarlierReview["findings"][number];
 
 /** The stages of the task that are reviews, in the order the log first names them. */
-function reviewStages(events: readonly LogEvent[]): string[] {
+export function reviewStages(events: readonly LogEvent[]): string[] {
   const names = new Set<string>();
   for (const event of events)
     if (REVIEW_EVENTS.has(event.type) && event.stage !== undefined)
