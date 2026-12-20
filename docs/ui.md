@@ -90,9 +90,11 @@ becomes so later, `/theme.css` answers 500 with the reason and the page keeps it
 
 The header holds the product name, the views (Overview, Tasks, Inbox with the number of **open
 gates** beside it — the badge says what it counts, in its text and in its tooltip — Map, Numbers,
-Measure, Improve), a "read-only" note and the event-feed indicator. A narrow window shows the
-view icons alone; their labels stay in the markup for the keyboard, the tooltip and a screen
-reader. Every view has its own address, so links and the back button work:
+Measure, Improve), a "read-only" note and the event-feed indicator. A window narrower than 976 px
+shows the view icons alone; their labels stay in the markup for the keyboard, the tooltip and a
+screen reader. Under 560 px (a phone) the header has two rows, the view icons on the second. The
+page does not scroll sideways at any width from 320 px up. Every view has its own address, so
+links and the back button work:
 
 | Address | View |
 | --- | --- |
@@ -733,7 +735,8 @@ test), that there is no CSP violation or console error, that an appended event s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
 (on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
 into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that a narrow window does not scroll sideways. For what the page says
+when the stream stops, and that no view scrolls sideways in a window from 1024 px down to 320 px
+wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
 failed task shows its `ofs retry` command with the note that only a person runs it, that the
 overview says whether a runtime process is alive and the header badge names the event feed, that a
