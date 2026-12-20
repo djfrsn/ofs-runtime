@@ -64,9 +64,10 @@ After the first reading of this plan the owner decided:
   (question 2).
 - **Agents' text is rendered as Markdown, and its links are followed** like any link, as
   agent tools already do (question 3; the rule is in 11.2).
-- **Theming stays.** The themes were proved on the old page and what was learned carries over:
-  a theme is one CSS file of token values, and `ofs ui --theme` remains. This reverses an
-  earlier word that only light and dark would remain (sections 6 and 7, slice 1).
+- **Theming stays, for colours only**, as in a text editor. A theme is one file that gives the
+  colour tokens other values, in a light and a dark form; it cannot change type, spacing,
+  corners, lines or layout. `ofs ui --theme` remains. The old Terminal and Soft themes changed
+  shape, so they do not carry over as they are (section 7, slices 1 and 13a).
 - **A list across factories** has since been added to the design (gap G1 is closed).
 
 The sections below are written to these decisions. The three decisions as first put:
@@ -125,7 +126,7 @@ form and something about it needs a decision or a small design addition.
 | 27 | Numbers: interventions, rework by stage, failed checks, denials by kind, split by worker, model or adapter | *Metrics*, Reliability tab | Carried, nearly one to one |
 | 28 | Measure: scorers with state, pass rate, verdicts and the agreement record; benchmark runs | *Scorers*, *ScorerDetail*, *Benchmarks*, *BenchResult* | Carried, extended |
 | 29 | Improve: proposals and their record | *SelfImprove*, *Proposal* and its states | Changed: the design follows the self-improvement design (draft PR 9), not today's Improve |
-| 30 | Three themes, a person's own theme file (`ofs ui --theme`), density | *Settings* "Appearance" still draws them | Carried: theming stays (decided). The three themes are re-made on the new tokens; density is to be decided with them |
+| 30 | Three themes, a person's own theme file (`ofs ui --theme`), density | *Settings* "Appearance" still draws them | Changed (decided): themes stay but set colours only. Terminal and Soft changed shape and are not carried as they are; density is dropped |
 | 31 | The kit page (`#/kit`), every component in every state | The canvas's own Components page | Dropped from the product; kept as a development route (section 6) |
 
 Three rules of today's page are not screens and must be carried as rules. The design keeps all
@@ -363,7 +364,7 @@ one task; there is no agent that lives across tasks, no memory across runs, no t
 | Settings: self-improvement and autonomy, read-only | factory file | runtime |
 | Settings: "Watch CI on target branches" | none | new |
 | Settings: toast and desktop notification | page only | now (the page's own setting) |
-| Settings: Appearance with three themes, a theme file and the colour mode | `/api/themes`, `/theme.css` | now |
+| Settings: Appearance with themes, a theme file and the colour mode | `/api/themes`, `/theme.css`. The board's Terminal and Soft change shape and are out of date: themes set colours only | now |
 
 ### Checkpoints, Autonomy, Follow-ups, Delivery, Commands, Trust
 
@@ -467,7 +468,7 @@ app's own origin, with `.woff2` added to the list of served kinds. No font servi
 | The map layout against the design's diagram | **to check** | The design draws nested scopes top to bottom with gates as nodes between stages; today's layout ranks left to right. The graph code carries; the placement is redone in slice 8 |
 | The kit (`ui/src/kit`, React components) | **no** | Replaced by primitives from Base UI styled with the new tokens. Its states list is the checklist for the new components |
 | The views (`ui/src/views/*/*.tsx`) | **no** | Redrawn |
-| Themes (`theme/`, `styles/themes/`, `/api/themes`, `/theme.css`, `ofs ui --theme`) | **the method yes, the values no** | Kept (decided). What was learned holds: a theme is one CSS file that sets semantic and component tokens and nothing else; `ofs ui --theme <file>` serves a person's own at `/theme.css`; every theme passes axe in light and dark. The default theme becomes the new design. Terminal and Soft are re-made on the new token names (slice 13). A person's existing theme file names old tokens: the token names that survive are kept as they are, and the changelog lists the ones that change |
+| Themes (`theme/`, `styles/themes/`, `/api/themes`, `/theme.css`, `ofs ui --theme`) | **the method yes, narrowed to colour** | Kept (decided), for colours only. What was learned holds: a theme is one CSS file that sets tokens and nothing else, and `ofs ui --theme <file>` serves a person's own at `/theme.css`. New: the file may set colour tokens only, and the server refuses any other declaration. The default theme is the new design. Terminal and Soft set corners, lines and type, so they are not carried; a second built-in colour theme is slice 13a. A person's existing theme file names old tokens and sets more than colour: the changelog says what a theme may now hold |
 | The token method (three layers, `light-dark()`) | **yes** | Section 7 |
 | Hash routes | **no** | History addresses. Old `#/task/<id>` links are redirected by the page for one release (section 11.3) |
 | The 62 browser tests (`test/browser/app/`) | **the frame yes, the assertions no** | The helpers, the fixture, the axe pass per view, the no-outside-request and no-violation checks carry. About 280 selectors name the old page's words and roles and are rewritten view by view |
@@ -490,21 +491,47 @@ kept.** The values and several meanings change. The design's token file gives li
 | Stage hues | none | A hue and a wash per stage kind | New component tokens for the diagram and the timeline. Decorative: never the only carrier of meaning |
 | Charts | Three series told apart by solid, hatched, dashed | Five colours and a five-step heat ramp | Keep shape as the second channel (section 5, Recharts). The heat ramp needs a number in each cell, which the design shows |
 | Type | System stacks, root 13px, six steps | Inter and JetBrains Mono; display 32/700 down to micro 12 and an 11 overline | Replace the scale; ship the fonts. Root size returns to the browser's default so that zoom and user settings hold |
-| Spacing | Density × 4px | 4, 8, 12, 16, 24, 32 | Same base. Whether density stays a setting is decided with the themes in slice 13 |
+| Spacing | Density × 4px | 4, 8, 12, 16, 24, 32 | Same base. Density as a setting is dropped: a theme sets colours only |
 | Radii | 5, 7, 9, 999 | 6, 8, 10, 12, 999 | Replace |
 | Shadows | One | Four (float, composer, toast, tour) | Add as component tokens |
 | Sizes | none fixed | Top bar 60, sidebar 272 (56 collapsed), row 36, inspector 439 | Component tokens. The design is drawn for a wide window; what happens under about 1,100px is not drawn (question 9) |
-| Dark | Every semantic token has a dark value | **No dark values** | The dark palette is derived (section 11.5) |
+| Dark | Every semantic token has a dark value | **No dark values** | The dark palette is derived (section 11.5), with lines a step stronger than a plain inversion gives, as the owner asked |
 
 Light and dark are done as today: `color-scheme` on the root, every semantic token a
 `light-dark()` pair, the choice (system, light, dark) kept in the browser.
 
-Themes are done as today too: a theme is one CSS file that gives the semantic and component
-tokens other values, chosen by `data-theme` on the root or supplied with `ofs ui --theme`. The
-rule that made this work is kept as a failing check: no component names a primitive or a raw
-value, so a theme that sets every semantic token changes the whole page. Libraries are the new
-risk to that rule: a chart or a highlighter that takes colours as arguments must be given token
-values read from the root, not constants.
+Themes set colours only, as in a text editor (decided). A theme is one CSS file that gives the
+colour tokens a light and a dark value, chosen by `data-theme` on the root or supplied with
+`ofs ui --theme`. It cannot set type, spacing, radii, line widths, shadows or sizes, so a theme
+cannot move or resize anything, and layout is tested once.
+
+What keeps this true, each a failing check:
+
+- No component names a primitive or a raw colour; every colour on the page is a semantic or
+  component token. A chart or a highlighter that takes colours as arguments is given token values
+  read from the root, not constants.
+- Colour tokens are opaque. A wash or an overlay is its own token with a solid value, so the
+  contrast of text on it can be computed without a browser.
+- A theme file is read by the server before it is served: a declaration that is not a known
+  colour token with a colour value is refused, with the line named. This also means a theme
+  file cannot carry any other CSS into the page.
+
+How themes are tested, which is what makes them cheap:
+
+- **Contrast, for every theme in both modes, with no browser.** The repository holds one list of
+  pairs that must be readable: each ink on each surface it is used on, state text on its
+  background, the accent and the focus ring against what they sit on (4.5:1 for text, 3:1 for
+  lines, rings and large marks). A unit test computes every pair for every built-in theme. The
+  same check runs on a person's own file at start and prints what fails; it warns and does not
+  refuse.
+- **The whole browser suite, once:** in the default theme, light.
+- **A smoke pass for every other theme and mode:** the development kit route (every component in
+  every state) and three real screens, with axe. axe measures contrast as drawn, so it catches a
+  pair missing from the list; the list is then extended.
+
+What colour alone can still get wrong, and its guard: a state told by colour alone (the word is
+always there, asserted in the browser suite); chart series that a theme makes alike (series also
+differ by shape); a focus ring that vanishes (it is in the pair list).
 
 ## 8. The path
 
@@ -590,7 +617,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | # | Slice | Usable after | Depends on |
 | --- | --- | --- | --- |
 | 0 | **The proof.** New package; Hono server with every security rule of section 10 as middleware; the old API mounted unchanged; one empty page that loads each chosen library (Base UI dialog, popover, toast and select; cmdk; Recharts; Shiki; react-markdown; TanStack Virtual) and both fonts. Browser tests: no policy violation, no outside request, axe clean. The server's existing tests run against the new server too | A blank shell that proves the stack, or names the library to drop | none |
-| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme`) carried over; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The development kit route shows each in each state; axe in light and dark | The kit route | 0 |
+| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the colour-only theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme` with the file checked) and the contrast test over the pair list; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The development kit route shows each in each state; axe in light and dark | The kit route | 0 |
 | 2 | **Shell and data layer.** Sidebar with the factory switcher and counts, top bar with the runner state and live badge, the toast for a gate; router with history addresses and a redirect from old hash links; the query client and the one event source that marks queries stale | Navigation among empty pages, live counts | 1 |
 | 3 | **Dashboard.** Needs you, factory cards, problems, the runner line. Read-only: actions show their command | The first real page | 2; small additions to the overview (held, queued, readiness and diagnostics counts) |
 | 4 | **Runs list.** Tabs by state, filters, sort, search, empty state, the resolved mark | Find any run | 2 |
@@ -602,7 +629,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" | Numbers in the new design | 4 |
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
-| 13a | **Themes.** Terminal and Soft re-made on the new tokens; the Appearance setting; axe for each theme in each scheme | The three themes | 1 |
+| 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the smoke pass for each theme and mode | A second theme | 1 |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
 | 14 | **The switch.** `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
 
@@ -843,6 +870,7 @@ Each with a recommendation. The first three are the ones that hold up the start.
     Recommended: ship them; the design's density depends on Inter's metrics.
 13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
     first?
-14. **Themes.** *Decided: theming stays*, with `ofs ui --theme`. Still open: whether density
-    stays a setting (recommended: no; the design has one density), and whether a theme may set
-    the fonts (recommended: yes, as today).
+14. **Themes.** *Decided: theming stays, for colours only*, with `ofs ui --theme`. Still open:
+    which colour themes ship beside the default (recommended: one, chosen in slice 13a), and
+    whether the test plan of section 7 (contrast for all, the full browser suite once, a smoke
+    pass for the rest) is accepted.
