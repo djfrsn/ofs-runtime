@@ -73,6 +73,15 @@ After the first reading of this plan the owner decided:
 - **No foreman in the page.** The coordinating role is a session in any MCP client (a desktop
   coding agent, for example) using the runtime's MCP server; the Foreman boards are not built
   (11.7, question 4).
+- **Paths of this machine** may show when they are under the state home or the factory's own
+  folders, with `~` (question 5).
+- **The page may write into the factory's repository**, as a draft that is published as a pull
+  request, never as a direct write (question 7, section 11.10).
+- **The words are aligned now**, while it is cheap: the product says run, runner, blueprint
+  where a person reads it (question 8, section 11.11).
+- **Narrow windows** as recommended (question 9).
+- **The page may start and stop the runner** (question 10, section 11.4).
+- **Fonts are shipped; the dark palette is derived** (questions 12 and 13).
 - **A list across factories** has since been added to the design (gap G1 is closed).
 - **The new page is built with plugin slots**, and the Metrics page's Productivity tab is built
   as a plugin: the reference for others and the first real user of the plugin contract
@@ -653,6 +662,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
 | 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the scheduled sweep of real screens with its coverage setting | A second theme | 1 |
+| 13b | **One set of words** (11.11): CLI and MCP names with aliases, documents, printed messages | The same words in the terminal and the page | none |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
 | 14 | **The switch.** `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
 
@@ -665,7 +675,9 @@ not the constraint; review rounds are.
 | # | Slice | Depends on |
 | --- | --- | --- |
 | 15 | **The write path and the PIN (roadmap 0.2.9).** `ofs pin set`; unlock, auto-lock; the acting routes of section 10; answer a gate from the run page. The first time the page changes anything | 14; 0.2.8 only if "run until" is in the form |
+| 16a | **The runner from the page.** Start, drain, stop; parallel runs (11.4) | 15 |
 | 16 | **Acting on a run.** Retry, cancel, accept a held run, mark resolved, start a run (New run without templates or a plan) | 15 |
+| 17a | **Draft and publish factory files** (11.10): new scorer first, then automation and worker | 15 |
 | 17 | **Acting elsewhere.** Label walk, queue a benchmark run, answer a proposal, register a factory, fix readiness | 15; proposal answers want SI-8 |
 | 18 | **Metrics, Efficiency.** Spend by week and model, scorer spend, most expensive runs; "per merged pull request" once merges are recorded | 10; 11.6 |
 | 19 | **Checkpoints** on the gate form, the run and the blueprint | 0.2.8, 15 |
@@ -783,9 +795,58 @@ by the page for one release.
 
 The dashboard has "Start runner". The page's server is a read-only process by design; the runner
 is the process that spends money and runs agents. Starting one from the other means the page's
-server spawns a long-lived process that outlives it, or becomes it. Recommended: not in the first
-write slices. The page shows the state and the command (`ofs start`); a later, separate decision
-says whether the server may spawn the runner (question 10).
+server spawns a long-lived process that outlives it, or becomes it. Decided by the owner: the page may start and stop
+the runner. How, so that the page's server stays what it is:
+
+- Starting is an action like any other: behind the PIN, in the acting folder of section 10. The
+  server launches `ofs start` as a separate, detached process with its own lock and log, exactly
+  as a terminal would; it does not become the runner, and closing the page does not stop it.
+- Stopping asks the runner to drain: the running stage ends at its next safe point, as the
+  design says. A second, explicit choice stops at once.
+- The page shows which runner it is talking to (process, since when, started from where), so a
+  runner started in a terminal and one started from the page read the same.
+- Changing the number of parallel runs is a write of the machine config, in the same slice.
+
+This is slice 16a, after the PIN.
+
+### 11.10 Writing into the factory's repository
+
+Decided by the owner: the page may create and change factory files (a scorer, an automation, a
+worker), as a draft that is published, not as a direct write. A person should not need the
+command line for it.
+
+- **Draft.** The form builds the file and shows it, with the diff against the factory as it is
+  and the result of validating the factory with the change. A draft lives in the app and
+  touches no checkout.
+- **Publish.** Behind the PIN. The runtime makes a branch from the factory repository's target
+  branch in a worktree of its own (never the person's working copy), commits the file, pushes
+  the branch and opens a pull request, the same way it delivers a run. Without a remote it
+  leaves the branch and says so. The runtime never merges.
+- **After the merge.** The factory changed, so runs that started before it are held until a
+  person moves them on, as today. The page already draws this (*RunHeld*).
+- **Limits.** Only files of the kinds the factory format defines, at the paths it defines.
+  What measures a change cannot be changed in the same pull request as the thing measured,
+  the rule the self-improvement design already has.
+
+This is slice 17a; it needs the PIN (slice 15) and the runtime's delivery code.
+
+### 11.11 One set of words
+
+Decided by the owner: align the words now, because two vocabularies confuse and the cost only
+grows. What is cheap to change now and what never is:
+
+| Where the word is | Change? | Why |
+| --- | --- | --- |
+| The page, the documents, messages the CLI prints | yes | Read by people; no script depends on them |
+| CLI commands and flags (`ofs tasks`, `--task`) | yes, with the old name kept as an alias for some releases | `ofs run` and `ofs start` already fit. Scripts keep working through the alias |
+| MCP tool names (`start_task`, `list_tasks`) | yes, with the old names kept as aliases | Agent prompts and the plugin's evals name them |
+| Field names in `--json` output and the API (`taskId`) | no | Every script and the page parse them; a rename breaks silently |
+| Event kinds in the log (`task.created`) and ids (`t-…`) | no | They are stored in every existing log. A rename means reading both forms for ever |
+
+So a person reads "run" everywhere, and "task" remains the name of the record underneath,
+said once in the documents. The page shows an event's kind as stored where it shows raw
+events. This is one task of its own, before the switch (slice 13b), since the page's words and
+the CLI's should change in the same release.
 
 ### 11.5 Dark mode with no dark design
 
@@ -884,32 +945,35 @@ Each with a recommendation. The first three are the ones that hold up the start.
    put: is it the product's direction (then it needs its design soon, since "New
    run" and the dashboard lean on it), or an idea in the canvas? Recommended: a design document
    of its own; nothing in slices 0 to 26 assumes it.
-5. **Paths of this machine on the page** (G5). Recommended: allow paths under the state home and
+5. **Paths of this machine on the page** (G5). *Decided: as recommended.* Recommended: allow paths under the state home and
    the factory's own folders, shown with `~`; never others.
-6. **Actions the runtime does not have:** send a gate back to *any* earlier stage; send a failed
-   run back; keep the old definition for a held run. Each is a runtime rule, not a button.
-   Recommended: leave all three out until someone needs one; the design's forms work without
-   them (a gate shows the choices its factory declares).
+6. **Actions the runtime does not have** (*open; the owner is undecided*): send a gate back to
+   *any* earlier stage; send a failed run back; keep the old definition for a held run. The
+   reason to leave them out is not difficulty. Today the blueprint decides where a run can go:
+   a gate offers the answers its factory declares, and each answer has a transition. The
+   design's "Send back to…" lets a person pick any earlier stage, which goes around the
+   blueprint. That needs rules the runtime does not have: which gates open again, whether visit
+   limits count, what the autonomy record makes of it. Recommended: a gate shows the answers
+   its factory declares and nothing else; a factory that wants "send back to spec" declares it
+   as an answer. The design's forms work that way unchanged.
 7. **May the page write files into the factory's repository** (new scorer, new automation, new
-   worker)? Recommended: no for now. The design itself says definitions are read-only in the
-   app; these three forms are the exception. Show the file to create, with a copy button.
-8. **The words.** Does the product become "runs", "runner", "blueprint" everywhere (CLI,
-   documents, events), or only on the page? Recommended: the page uses the design's words; the
-   CLI and the event names stay; `docs/ui.md` carries the table at the top of this document. A
-   rename of the CLI is a breaking change for scripts and is not worth it before 1.0 settles
-   the names.
-9. **Narrow windows.** The design is drawn wide (a 272px sidebar and a 439px inspector).
+   worker)? *Decided: yes, as a draft that is published as a pull request* (section 11.10). The
+   first recommendation was no.
+8. **The words.** *Decided: align now* (section 11.11). The first recommendation was to change
+   the page only.
+9. **Narrow windows.** *Decided: as recommended.* The design is drawn wide (a 272px sidebar and a 439px inspector).
    Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
    content; no phone layout.
-10. **May the page start and stop the runner?** Recommended: not yet (11.4).
+10. **May the page start and stop the runner?** *Decided: yes* (11.4). The first recommendation
+    was not yet.
 11. **The order of 0.2.9.** *Decided: as recommended.* The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
     (answering behind the PIN) that moves: it is built in the new server, so it comes after the
     switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
     page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
     follow slice 5 and ship in `--next` only, before parity.
-12. **Fonts:** ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
+12. **Fonts:** *Decided: ship them.* Ship Inter and JetBrains Mono in the package (about 400 KB), or keep system fonts?
     Recommended: ship them; the design's density depends on Inter's metrics.
-13. **The dark palette:** derived here and reviewed by use (recommended), or drawn in the design
+13. **The dark palette:** *Decided: derived.* Derived here and reviewed by use (recommended), or drawn in the design
     first?
 14. **Themes.** *Decided: theming stays, for colours only*, with `ofs ui --theme`. Still open:
     which colour themes ship beside the default (recommended: one, chosen in slice 13a), and
