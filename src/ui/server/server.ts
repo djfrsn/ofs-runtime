@@ -25,11 +25,12 @@ import type { ReadHome } from "../../runtime/read.js";
 import { UiContext } from "./context.js";
 import { guard, HttpError, sendBytes, sendError, sendJson } from "./http.js";
 import { LiveHub } from "./live.js";
+import { DEFAULT_UI_PORT } from "./port.js";
 import { matchRoute } from "./routes.js";
 import { readThemeFile, themesResponse } from "./theme.js";
 
-/** The default port of `ofs ui`. */
-export const DEFAULT_UI_PORT = 7419;
+/** The default port of `ofs ui` (`port.ts`, so `ofs ui --help` loads no server). */
+export { DEFAULT_UI_PORT };
 
 /** The port is taken on 127.0.0.1. */
 export class UiPortBusyError extends Error {

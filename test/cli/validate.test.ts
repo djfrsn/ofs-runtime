@@ -121,6 +121,13 @@ describe("ofs validate (built CLI, end to end)", () => {
       ],
       { cwd: REPO, stdio: "pipe" },
     );
+    // The entry `bin` points at is the bundle (decision 372): build it too, so this
+    // file leaves `dist/` as `npm run build` leaves it.
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL("../../scripts/bundle-cli.mjs", import.meta.url))],
+      { cwd: REPO, stdio: "pipe" },
+    );
   }, 120_000);
 
   function cli(args: string[]): CliRun {

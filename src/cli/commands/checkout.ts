@@ -1,12 +1,9 @@
-import { resolve } from "node:path";
-import { mapCheckout } from "../../registry/registry.js";
+import type { CheckoutFlags } from "../actions/checkout.js";
 import type { CliCommand } from "../context.js";
-import { EXIT, reportError } from "../exit.js";
-import { json } from "../shared.js";
 
 /** `ofs checkout <owner/name> <dir> [--json]` */
 export const checkoutCommand: CliCommand = {
-  register(program, { io, setExitCode, options }) {
+  register(program, context) {
     program
       .command("checkout")
       .description(
@@ -18,23 +15,9 @@ export const checkoutCommand: CliCommand = {
       )
       .argument("<dir>", "a git work tree of that repository")
       .option("--json", "print the result as JSON")
-      .action(async (key: string, dir: string, opts: { json?: boolean }) => {
-        try {
-          const result = await mapCheckout(
-            key,
-            resolve(options.cwd ?? process.cwd(), dir),
-            { env: options.env ?? process.env },
-          );
-          if (opts.json) {
-            json(io, result);
-          } else {
-            io.stdout(`${result.key} -> ${result.path}\n`);
-            for (const w of result.warnings) io.stdout(`  warning: ${w}\n`);
-          }
-          setExitCode(EXIT.ok);
-        } catch (error) {
-          setExitCode(reportError(io, error));
-        }
+      .action(async (key: string, dir: string, opts: CheckoutFlags) => {
+        const { checkoutAction } = await import("../actions/checkout.js");
+        await checkoutAction(context, key, dir, opts);
       });
   },
 };

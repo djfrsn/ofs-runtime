@@ -6,7 +6,7 @@ import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
 import { z } from "zod";
 import { factoryId } from "../exec/home.js";
-import { loadFactory, validateFactory } from "../load/index.js";
+import { readFactoryTree } from "../load/loader.js";
 import type { Diagnostic, Json, RepoRef } from "../model/types.js";
 import {
   componentSourceOptions,
@@ -75,9 +75,18 @@ function asRepo(value: Json): RepoRef | undefined {
   return repo;
 }
 
+/**
+ * The validator, loaded when a factory is validated and not when this module is: selecting a
+ * registered factory (`selectFactory`, which every command does) does not validate anything, and
+ * the validator is the largest import graph in the repository — the schemas, Ajv and the
+ * component resolver (decision 373). Reading the files is `loader.ts`, which is the YAML
+ * parser and nothing more.
+ */
+const validator = () => import("../load/index.js");
+
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
 export async function declaredRepositories(root: string): Promise<RepoRef[]> {
-  const { loaded } = await loadFactory(root);
+  const { loaded } = readFactoryTree(root);
   const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
   const forges = singleForgeSchema.safeParse(
@@ -272,6 +281,7 @@ export async function registerFactory(
     throw new RegistryError(`${path} is not a directory`);
   const root = realPath(path);
   const config = readConfig(env);
+  const { validateFactory } = await validator();
   const { effective, diagnostics } = await validateFactory(root, {
     defaultHarnessType: config.defaultHarness,
     ...componentSourceOptions(config, env),

@@ -1,21 +1,21 @@
 import { readFileSync } from "node:fs";
 import { Command, CommanderError } from "commander";
-import { z } from "zod";
+import { isObject, isString } from "../load/json.js";
 import { commands } from "./commands/index.js";
 import type { CliIO, CliOptions } from "./context.js";
 import { EXIT } from "./exit.js";
 
-/** The part of `package.json` the CLI reads. */
-const PackageVersion = z.object({ version: z.string() });
-
+/**
+ * The version in `package.json`, narrowed by the repository's own JSON guards and not by a schema
+ * library: `ofs --version` is the shortest run there is, and loading zod for one string was most
+ * of it (decision 371).
+ */
 function packageVersion(): string {
   try {
-    const pkg = PackageVersion.safeParse(
-      JSON.parse(
-        readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
-      ),
+    const pkg: unknown = JSON.parse(
+      readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
     );
-    if (pkg.success) return pkg.data.version;
+    if (isObject(pkg) && isString(pkg["version"])) return pkg["version"];
   } catch {
     // fall through
   }

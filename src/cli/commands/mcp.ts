@@ -1,15 +1,10 @@
 /**
- * `ofs mcp`: the MCP server over stdio, for the user's own coding agent (docs/mcp.md).
- *
- * This module imports only the server and the runtime assembly, not `../shared.js` or
- * `../exit.js` (those reach the human-only modules), so neither it nor the server's modules
- * import code that answers a gate, cancels or retries a task, and the server registers no tool
- * that does. (The CLI program as a whole still holds the human's commands.) Logs go to stderr;
- * stdout carries protocol messages only.
+ * `ofs mcp`: the MCP server over stdio, for the user's own coding agent (docs/mcp.md). The work
+ * is in `../actions/mcp.ts`, which this file imports when the command runs; neither reaches
+ * `../shared.js` or `../exit.js` (those reach the human-only modules), so the server registers
+ * no tool that answers a gate, cancels or retries a task (`test/mcp/imports.test.ts` walks both).
  */
-import { serveStdio } from "../../mcp/server.js";
-import { openRuntime, type Runtime } from "../../runtime/runtime.js";
-import { invocationRuntimeOptions, type CliCommand } from "../context.js";
+import type { CliCommand } from "../context.js";
 
 export const mcpCommand: CliCommand = {
   register(program, context) {
@@ -19,23 +14,8 @@ export const mcpCommand: CliCommand = {
         "Serve the MCP server over stdio (start tasks and read state; no gate answers)",
       )
       .action(async () => {
-        let runtime: Runtime | undefined;
-        try {
-          runtime = openRuntime(invocationRuntimeOptions(context.options));
-          await serveStdio({
-            runtime,
-            log: (line) => context.io.stderr(`ofs mcp: ${line}\n`),
-          });
-          context.setExitCode(0);
-        } catch (error) {
-          context.io.stderr(
-            `error: ${error instanceof Error ? error.message : String(error)}\n`,
-          );
-          // Exit code 2: configuration error (the same code as the other commands; see docs/cli.md).
-          context.setExitCode(2);
-        } finally {
-          await runtime?.close();
-        }
+        const { mcpAction } = await import("../actions/mcp.js");
+        await mcpAction(context);
       });
   },
 };

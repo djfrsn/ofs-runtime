@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { parseSourceArg } from "../../src/cli/commands/resolve.js";
+import { parseSourceArg } from "../../src/cli/actions/resolve.js";
 import { runCli } from "../../src/cli/program.js";
 import { Fixture } from "../helpers/fixture.js";
 import { writeTestRegistry } from "../helpers/registry.js";

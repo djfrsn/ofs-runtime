@@ -21,6 +21,12 @@ stages.
 
 The shared types are in [`src/model/types.ts`](../src/model/types.ts).
 
+The `ofs` command is split once more inside its folder: `src/cli/commands` declares each command
+(its name, arguments, options and help text) and `src/cli/actions` holds the work, which the
+command loads when it runs, so a run pays only for what it uses (decision 364,
+[`quality.md`](quality.md#how-long-a-command-takes-to-start)). The entry `bin` points at is a
+bundle of the declarations alone (372).
+
 ## Runtime home
 
 Everything the runtime writes on a machine is under one directory: `$OFS_HOME`,
