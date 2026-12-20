@@ -11,7 +11,21 @@ defects nobody wrote a test for, not a part of `npm run check` or `npm run test:
 | `probe.ts` | The facts the properties read from the page |
 | `serve.mjs` | The fixture home and the control room's server, on a free port |
 
-## Run it
+## Nightly runs
+
+[The Bombadil workflow](../.github/workflows/bombadil.yml) runs on main at 03:37 UTC each
+night. To start it by hand, choose **Actions → Bombadil → Run workflow**. It uses full Chrome
+on Ubuntu and explores a new fixture for 60 seconds.
+
+If the job fails, check the exit code in the run summary. For code 2, read the violated
+properties and the steps from each shortened trace. Download the `bombadil` artifact within
+14 days for `bombadil.log`, the original `run.bin` and any `shrunk-<property>.bin` files.
+If shrinking failed, the violation still counts. Check the log and try to reproduce it with
+a fresh fixture. Confirm a page defect with Playwright and add a failing browser test before
+fixing it. If the property misread the page, explain why and correct it. For other failures,
+check the failed step's log for setup, server or browser errors.
+
+## Run it locally
 
 Take the binary for your platform from the
 [v0.9.0 release](https://github.com/antithesishq/bombadil/releases/tag/v0.9.0) and check its SHA-256.
