@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
+import { taskTimes, type TaskTimes } from "../exec/times.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
@@ -141,6 +142,12 @@ const repoNameSchema = z.object({ owner: z.string(), name: z.string() });
 export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
   const { entry, store } = locateTask(runtime, taskId);
   return { factory: factoryRef(entry), events: store.events(taskId) };
+}
+
+/** Where the task's time went, from its log and its stored turns (docs/cli.md, `ofs show --times`). */
+export function readTaskTimes(runtime: StoreSource, taskId: string): TaskTimes {
+  const { store } = locateTask(runtime, taskId);
+  return taskTimes(store.events(taskId), store.turns(taskId));
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */

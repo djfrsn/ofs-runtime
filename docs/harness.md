@@ -10,7 +10,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `adapters.ts` | Adapter config (plain data), the built-in presets, merging the machine config's `adapters`. |
 | `env.ts` | The environment of an agent child process. |
 | `acp-client.ts` | One agent process: spawn, `initialize`, `session/new`, `session/load`, config options, `session/prompt`, cancel, timeouts, shutdown. |
-| `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls, cost. |
+| `turn.ts` | Collects a turn from `session/update` notifications: text, tool calls and their times, cost. |
 | `turn-watch.ts` | The stall clock of a running turn and the optional hard limit on its wall time. |
 | `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
 | `turn-usage.ts` | The usage recorded for a turn: the tokens, this turn's share of a cumulative cost, and the estimate when no cost was reported. |
@@ -233,6 +233,26 @@ session records stay, and the task's next turn takes step 2 or 3 above.
 
 `TurnResult.sessionId` is the ACP session the turn ran in. `TurnResult.model` is the model in use: the requested id when
 the adapter takes it from the environment (Claude), else the value the agent reports for its model option.
+
+### The times of a tool call
+
+The collector (`turn.ts`) records three times on a tool call of `TurnResult.toolCalls`, as ISO
+8601 text read from the clock of the driver's process (381):
+
+| Field | When |
+| --- | --- |
+| `startedAt` | The call was first reported, whatever reported it: a `tool_call`, a `tool_call_update` or a permission request |
+| `endedAt` | The call first reached a final status, `completed` or `failed`. A later update of a finished call does not move it, and a call that never reached one has no `endedAt`: the driver does not invent an end |
+| `permissionAt` | The permission policy answered the agent's request for the call |
+
+They travel in `TurnResult`, are stored with the turn (the `tool_calls` of the `turns` table),
+and the executor writes their sum into `turn.completed` and each `permissionAt` into its
+`permission.decided` as `decidedAt` ([events.md](events.md#where-a-turns-time-went)). Every one
+is optional when read: a turn stored before the runtime recorded them, and a tool call of the
+scripted agent whose script gives none, carry no time. What the times say depends on the agent:
+they are when the agent **reported** a call and its end, and an adapter that reports a call only
+when it has finished gives that call no duration. Not verified against a real agent yet: the
+tests use the mock ACP agent (`@calls`) and the scripted agent.
 
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.

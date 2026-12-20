@@ -418,7 +418,7 @@ directory chooses one. A held task has a `held: ...` line under it (see `ofs sho
 person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
 (`ofs resolve <task>`).
 
-### `ofs show <task> [--json]`
+### `ofs show <task> [--json] [--times]`
 
 Status, position (scope and phase), the digest of the factory the task runs under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
@@ -444,6 +444,72 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 (`reportedUsd?`, `estimatedUsd?`, `turns`, `reported`, `estimated`, `notReported`).
 
 `ofs log` says the same per turn (see below).
+
+#### Where a task's time went: `ofs show <task> --times`
+
+With `--times` the command prints, in place of the task, where its time went (384): a row
+for the task, one for the time before its first stage, and one for each stage visit.
+
+```text
+task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.000Z (its first and last event)
+                                 wall      agent       model       tools  checks   gate open  no runner  runtime
+  task                    14 min 29 s  3 min 0 s  1 min 25 s  1 min 35 s  30.0 s  10 min 4 s     17.0 s   38.0 s
+  before the first stage       11.0 s       0 ms        0 ms        0 ms    0 ms        0 ms      7.0 s    4.0 s
+  implement #1             7 min 46 s  2 min 0 s      55.0 s   1 min 5 s  20.0 s   5 min 2 s      5.0 s   19.0 s
+  implement #2             6 min 32 s  1 min 0 s      30.0 s      30.0 s  10.0 s   5 min 2 s      5.0 s   15.0 s
+  3 agent turns, 3 check runs
+  commands of the agents' tool calls, by time:
+    npm run check: 3 runs, 1 min 30 s
+    git status: 1 run, 15.0 s
+    npm test: 1 run, time not recorded
+```
+
+(The output of the fixture of `test/exec/times.test.ts`: a real run's events with times set by a
+fixed rule.)
+
+| Column | What it is |
+| --- | --- |
+| `wall` | Time between the events of the row. For the task: from its first event to its last, so a task that is still running is counted up to its last event, not up to now |
+| `agent` | The agent turns that returned in the row (`turn.completed.durationMs`), and the time of every turn that was started and did not return |
+| `model`, `tools` | The agent time split: `tools` is the wall time covered by at least one tool call (`toolMs`), `model` the rest of the turn |
+| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return |
+| `checks` | The runtime's checks (`check.ran.durationMs`) |
+| `commands` | Shown when there is any: commands of command stages and of `x-ofs.finally` steps (`command.ended`, `finally.ended`) |
+| `gate open` | Time with a gate of the task open, from `gate.opened` to `gate.answered` |
+| `no runner` | Time with no gate open and no runner on the task: it waited for a slot, for the next run of a command stage, or for a person to continue it |
+| `runtime` | The rest of the time a runner had the task: the runtime's own work (the workspace, commits, the delivery, the log) |
+
+`agent`, `checks`, `commands`, `gate open`, `no runner` and `runtime` add up to `wall`, and the
+rows under the task add up to the task. A stretch of time belongs to the visit of the latest
+`stage.started` or `stage.ended` before it, so a visit's row holds the gate that opened after the
+stage ended and the choice of the next edge; a stage that is a scope has a row for its own time,
+and its stages have theirs. The task's workspace is prepared before its first runner is
+logged, so that time is `no runner` in the row before the first stage. A runner that died without a `runner.stopped` counts as running until
+the next one starts. Judge turns and scores, written after a task's run, are left out.
+
+Under the table are the commands of the agents' tool calls that took the most time, at most ten:
+the same command line is one entry with its runs counted, however many turns ran it, and blanks
+are not told apart. The time of an entry is the sum of its runs. These are read from the turns
+stored with the task (the transcript), not from the event log.
+
+A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
+`turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,
+is agent time and `not split`, and a line under the table counts such turns (`1 turn did not
+return ...`). Its tool calls are stored nowhere, because a turn that did not return has no
+result: the commands it ran are not in the list. A turn that died with its process is counted up
+to the next turn's start, which includes the time until the task was run again, since the log
+does not say when a process died.
+
+A task whose log was written before turns carried their times prints what it can: the agent time
+of a turn is then the time between its `turn.started` and its `turn.completed`, it is all
+`not split`, the commands are counted without a time, and a line says so: `times inside turns
+were not recorded for 3 of 3 turns ...`. A log older than `turn.started` has no start of a turn
+to read, and its turns get no time.
+
+With `--json` the same as data: `taskId`, `startedAt`, `endedAt`, `turnsWithoutTimes`, the rows
+`task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`, `agentMs`,
+`modelMs`, `toolMs`, `unsplitMs`, `checks`, `checksMs`, `commandsMs`, `gateMs`, `noRunnerMs`,
+`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`), every one of them, not ten.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and

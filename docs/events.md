@@ -171,12 +171,31 @@ edge the limited stage names, and `how` is `limit`.
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason) | right before the runtime asks an agent for a turn |
-| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?` | an agent turn returned |
-| `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`) | one per tool call in the turn result that carried a permission answer |
+| `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
+| `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
 | `turn.changes_undone` | `kind`, `review` (a review stage's turn), `deliver?` (`true` for a delivering stage's turn), `readOnly?` (`true` for a read-only stage's turn), `sessionKey`, `attempt`, `visit?`, `interrupted` (found before the next turn of the task: the runtime stopped, or putting back failed, before the worktree was as it was), `trees`: per changed worktree `repository`, `dir`, `headBefore`, `headAfter`, `branchBefore`, `branchAfter`, `files` (at most 100), `fileCount`, `patch` (TextRef, always a blob: `git diff --binary` from before the turn to after it). Worker, adapter, model and stage are the envelope's | a turn that may not change files (edge, gate, the turn of a review stage, of a delivering stage or of a read-only stage) changed a worktree of the task; written in its own transaction before the worktree is put back ([execution.md](execution.md#turns-that-may-not-change-files)) |
 | `output.rejected` | `visit`, `attempt`, `reason` | missing or malformed result, schema errors, undeclared or repeated gate request, failed check |
 | `output.accepted` | `visit`, `attempt`, `outputs` (a delivering stage's hold `pullRequest` too, which the runtime adds, [delivery.md](delivery.md)) | outputs passed the schema and every check |
 | `check.ran` | `visit`, `attempt`, `name`, `command`, `passed`, `exitCode`, `timedOut`, `durationMs`, `output` (TextRef, always a blob) | one check command ran |
+
+#### Where a turn's time went
+
+`turn.completed` is appended when its step ends, with the turn's `session.started` and
+`permission.decided` events, so the `time` of all of them is the end of the step. What happened
+inside the turn is in three fields of `turn.completed`, each of them absent in a log written
+before the runtime recorded it (382), where a reader takes it as **not recorded**, never as
+zero:
+
+| Field | Meaning |
+| --- | --- |
+| `durationMs` | How long the driver's turn took, from the request to its result, measured by the executor as a check's `durationMs` is. The model's share of a turn is `durationMs` minus `toolMs` |
+| `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them) |
+| `toolCallsTimed` | How many of the turn's `toolCalls` have a start and an end and so are in `toolMs`. A call that never reached a final status has no end and is in no time |
+
+The times of each call (`startedAt`, `endedAt`, `permissionAt`) are stored with the turn, in the
+transcript ([harness.md](harness.md#the-times-of-a-tool-call)); the log carries the sum and, on
+`permission.decided`, the time of each decision (`decidedAt`). `ofs show <task> --times` reads
+both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
 
 #### What a turn cost
 

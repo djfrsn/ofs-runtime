@@ -486,7 +486,7 @@ export function normalizeEvents(events: readonly OfsEvent[]): unknown[] {
     const out: unknown = JSON.parse(json);
     if (!isEventJson(out)) return out;
     delete out.factoryId;
-    if (out.type === "check.ran") out.payload["durationMs"] = 0;
+    if ("durationMs" in out.payload) out.payload["durationMs"] = 0;
     if (out.type === "runner.started" || out.type === "runner.stopped")
       out.payload["runner"] = "R";
     if (out.type === "runner.started" && out.payload["takeover"])

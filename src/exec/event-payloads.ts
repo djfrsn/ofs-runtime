@@ -175,3 +175,19 @@ export type ReviewIndependence =
   | "different-family"
   | "different-model"
   | "same-model-new-session";
+
+/**
+ * Where the time of a turn went, in `turn.completed`. Every field is absent in a log written
+ * before the runtime recorded them, and a reader must take that as "not recorded", never as zero.
+ */
+export interface TurnTimesPayload {
+  /** How long the driver's turn took, from the request to its result, as a check's `durationMs`. */
+  durationMs?: number;
+  /**
+   * Wall time covered by at least one tool call of the turn: overlapping calls are counted once.
+   * Absent when the driver gave no times for the turn's calls (`src/exec/turn-times.ts`).
+   */
+  toolMs?: number;
+  /** How many of the turn's `toolCalls` have a start and an end, and so are in `toolMs`. */
+  toolCallsTimed?: number;
+}
