@@ -478,8 +478,8 @@ the log says `by: delegate`.
   the map on this home. They were not each checked by hand.
 - No task was retried or cancelled: the one failed task was merged from its branch by hand.
   Since then (2026-12-20) seven tasks were cancelled by the owner; none was retried.
-- None of 0.2.5 has run against GitHub: no pull request opened by this factory, no review posted
-  under the App identity, no artifact published, no round of the review loop.
+- This repository's own factory has not delivered a pull request to this repository; the four
+  GitHub features of 0.2.5 ran once each against a scratch repository ([status.md](status.md)).
 - The new roles (Terra as foreman, `gpt-6.2-sol` as reviewer, `medium` effort) were never
   observed in a finished task.
 - The improvement proposal was not benchmarked (no suite) and was not merged.

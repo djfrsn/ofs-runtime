@@ -13,8 +13,8 @@ import {
   reviewStagesOf,
   type EarlierReview,
 } from "../review/rounds.js";
-import { escapeAsLine } from "./escape.js";
-import { DELIVER_WHY_MAX } from "./settings.js";
+import { escapeAsCutLine, escapeAsLine } from "./escape.js";
+import { DELIVER_FINDING_MAX, DELIVER_WHY_MAX } from "./settings.js";
 import type { LogEvent } from "./test-plan.js";
 
 /** Most lines the findings of the earlier reviews of one stage take; the rest are counted. */
@@ -25,7 +25,7 @@ type Finding = EarlierReview["findings"][number];
 
 /** The file, line, severity and text of one finding, escaped. */
 function findingText(f: Finding): string {
-  return `${f.severity}, ${escapeAsLine(`${f.file}:${f.line}`, DELIVER_WHY_MAX)}: ${escapeAsLine(f.description, DELIVER_WHY_MAX)}`;
+  return `${f.severity}, ${escapeAsLine(`${f.file}:${f.line}`, DELIVER_WHY_MAX)}: ${escapeAsCutLine(f.description, DELIVER_FINDING_MAX)}`;
 }
 
 /** One finding on one line: the file and line it names, its severity and its text, escaped. */

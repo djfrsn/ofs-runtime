@@ -80,8 +80,9 @@ function withoutBlockStart(line: string): string {
 /**
  * Text an agent wrote, as it may appear in a description: at most `max` characters of it, with no
  * HTML tag, no link, no checkbox, no heading, no fence, no break and no mention of a person.
- * The limit is the one the stage's output schema already set, applied to the text as the agent
- * wrote it, so escaping never costs a reader part of a sentence.
+ * The limit is applied to the text as the agent wrote it, so escaping never costs a reader part
+ * of a sentence. For the outputs of a delivering stage it is the limit the stage's output schema
+ * already set, so nothing is cut here; text no schema limits goes through `escapeAsCutLine`.
  */
 export function escapeForDescription(text: string, max: number): string {
   const plain = withoutControls(text.replace(/\r\n?/g, "\n")).trim();
@@ -92,9 +93,20 @@ export function escapeForDescription(text: string, max: number): string {
   return escaped.split("\n").map(withoutBlockStart).join("\n").trim();
 }
 
-/** Text an agent wrote as one line of the description: a finding, a key function's reason. */
+/** Text an agent wrote as one line of the description: a key function's reason, a place. */
 export function escapeAsLine(text: string, max: number): string {
   return escapeForDescription(text.replace(/\s+/g, " "), max);
+}
+
+/**
+ * One line of text that no output schema limits — a review finding's description — cut at `max`
+ * characters of what the agent wrote, and ending in `…` when it was cut. A cut without a mark
+ * reads as the whole sentence, and a reader of a pull request cannot see that more was said.
+ */
+export function escapeAsCutLine(text: string, max: number): string {
+  const flat = withoutControls(text.replace(/\s+/g, " ")).trim();
+  const line = escapeForDescription(flat, max);
+  return flat.length > max ? `${line}…` : line;
 }
 
 /**

@@ -1,4 +1,4 @@
- The review loop from people
+# The review loop from people
 
 What a task does after the runtime has opened a pull request and people review it on GitHub: it
 waits for their verdict, has a fix planned and the plan approved by a person, makes the fix, pushes
@@ -6,7 +6,7 @@ it to the same pull request, and waits again. It ends when the pull request is a
 
 This is a **factory**, not a new part of the runtime: the loop is written in `x-ofs` with the
 pieces of 0.2.2 to 0.2.4 — a command stage that asks to be run again later
-([execution.md](execution.mdrunning-a-command-again-later)), edges decided by an output and by a
+([execution.md](execution.md#running-a-command-again-later)), edges decided by an output and by a
 gate's answer, a proof plan approved at a gate ([proof.md](proof.md)), a delivery that updates the
 pull request it already opened ([delivery.md](delivery.md)) and the gate at a stage's visit limit.
 The whole example is
@@ -16,7 +16,7 @@ It is the factory's own review ([review.md](review.md)) turned around: there, an
 factory reviews the change before it leaves the machine; here, people review it on the forge and
 the task carries what they asked for back into the work.
 
- The loop
+## The loop
 
 ```
 implement ──▶ deliver ──▶ wait_for_review ──▶ (approved) ──▶ end
@@ -42,16 +42,16 @@ implement ──▶ deliver ──▶ wait_for_review ──▶ (approved) ─�
 
 **No model decides an edge of this loop.** Every list of edges carries a condition — on the wait's
 output or on the gate's answer — so the runtime follows the list itself and makes no foreman turn
-([execution.md](execution.mdedges-decided-by-a-stages-output-or-by-a-gates-answer)); the rest are
+([execution.md](execution.md#edges-decided-by-a-stages-output-or-by-a-gates-answer)); the rest are
 single edges, which are taken in code. A test says so: the task's log holds no `edge` turn, and
 every `edge.chosen` says `how: code`, `output` or `limit`.
 
- What the wait asks GitHub, and how often
+## What the wait asks GitHub, and how often
 
 The command runs `gh` **once** a run, and that call only reads:
 
 ```sh
-host=${PR_URL*://}
+host=${PR_URL#*://}
 host=${host%%/*}
 answer=$(gh api graphql --hostname "$host" -f query="$QUERY" -f url="$PR_URL") || exit 71
 printf '%s' "$answer" | node -e "$DECIDE"
@@ -70,7 +70,7 @@ the tests run the example's own lines against answers of every kind
 
 **The address of the pull request** reaches the command as `PR_URL`, from the one output the
 runtime adds to a delivering stage (`{{outputs.deliver.pullRequest}}`,
-[delivery.md](delivery.mdwhat-a-factory-declares), decision 353). It is never part of the
+[delivery.md](delivery.md#what-a-factory-declares), decision 353). It is never part of the
 command's text: `{{` in a command is refused at `ofs validate`, because an output is written by an
 agent and text spliced into a command would let that agent choose what the runtime runs. `gh api`
 is told the host of that address, so a pull request on a GitHub Enterprise host is asked there.
@@ -91,7 +91,7 @@ wait picks it up at the recorded time, not a full interval after its own start.
 
 A code the map does not list fails the task as well (`default: fail`).
 
- "Review state", with several reviewers and after a fix
+## "Review state", with several reviewers and after a fix
 
 The verdict is GitHub's own `reviewDecision` of the pull request; the wait counts no approvals
 itself (decision 366). GitHub derives it from the **latest review of each reviewer** and from the
@@ -120,15 +120,22 @@ review made on it, who wrote it, its state and its body, and under it every comm
 on a line, as `path:line: text`. Reviews of earlier commits are left out — the fix for those was
 already planned and made — and so is a review nobody submitted.
 
-**A repository that requires no review** leaves `reviewDecision` empty, and the wait then finds no
-decision until its limit is reached. A factory that uses this loop should require a review on the
-branch the pull request targets (a branch protection rule or a ruleset); a repository without one
-has nothing for the loop to wait for.
+**A repository that requires no review.** GitHub can still give a `reviewDecision` there. Seen in
+the real run of 2026-12-20, with the repository's owner as the reviewer, on a private
+repository with no branch protection rule and no ruleset: empty before any review,
+`CHANGES_REQUESTED` after the owner asked for changes, still `CHANGES_REQUESTED` after the fix was
+pushed, and `APPROVED` after the owner approved — so the loop ran there as it is written
+([`status.md`](status.md)). What it did **not** move for, on the same repository: an approving
+review posted by a GitHub App left `reviewDecision` empty, so a review the factory itself posts
+under an App identity ([review.md](review.md#posting-a-review-on-the-pull-request)) was no verdict
+to this wait, which keeps waiting for a person. Requiring a review on the target branch (a branch
+protection rule or a ruleset) is the repository's way of saying whose approval counts and how many
+are needed; without one, the first approval GitHub counts ends the wait.
 
- The plan, and the validation level
+## The plan, and the validation level
 
 `plan_fix` is declared `x-ofs.readOnly`
-([execution.md](execution.mdturns-that-may-not-change-files)): its turn is refused `edit`, `delete`
+([execution.md](execution.md#turns-that-may-not-change-files)): its turn is refused `edit`, `delete`
 and `move`, and a change it makes without asking is logged with its patch, undone and the attempt
 rejected. It plans; the `fix` stage makes the change.
 
@@ -149,19 +156,19 @@ The gate prints the whole plan and every command the runtime will run, and it is
 collect` and names no criterion and no command of its own; the runtime proves the criteria of the
 **approved plan** in clean checkouts of the commit it made, and what the fix stage says about its
 own results is recorded as ignored and changes nothing
-([proof.md](proof.mdagent-supplied-evidence-is-not-accepted)). A criterion that fails rejects the
+([proof.md](proof.md#agent-supplied-evidence-is-not-accepted)). A criterion that fails rejects the
 attempt like a failed check. The pull request's test plan then shows each criterion, ticked only
 where the runtime proved it on the delivered commit.
 
- Going round again, and the limit
+## Going round again, and the limit
 
 `fix` leads back to `deliver`, which finds the pull request it opened and **updates** it — the same
 pull request, a new commit, the description written again — and then to the wait, which now waits
-for a review of that new commit ([above](review-state-with-several-reviewers-and-after-a-fix)).
+for a review of that new commit ([above](#review-state-with-several-reviewers-and-after-a-fix)).
 
 The wait carries `x-ofs.maxVisits: 3` with
 `x-ofs.atVisitLimit: { gate: true, accept: end }`
-([execution.md](execution.mdthe-gate-at-a-visit-limit)): after three rounds the edge into the wait
+([execution.md](execution.md#the-gate-at-a-visit-limit)): after three rounds the edge into the wait
 is held before it is taken, and the runtime opens its own `visit-limit` gate on the stage the edge
 leaves, with `accept`, `again` and `stop`. A long exchange with reviewers therefore **asks a
 person** instead of failing the task:
@@ -180,15 +187,15 @@ end }`: a plan sent back again and again asks a person too. `deliver` and `fix` 
 person could sensibly accept in their place, so the twelfth round is where the task does fail — after
 a person has said `again` nine times.
 
- What a person sets up
+## What a person sets up
 
-What a delivery needs ([delivery.md](delivery.mdwhat-a-person-sets-up)): `gh` on the `PATH` of the
+What a delivery needs ([delivery.md](delivery.md#what-a-person-sets-up)): `gh` on the `PATH` of the
 commands the runtime runs, signed in for the host of the remote. The wait's one `gh` call only
 reads. The wait also runs `node`, which a machine that runs the runtime has. The task has to run
 under a process that keeps looking at it — `ofs start`, or `ofs run`/`ofs resume` in the foreground
 — for the wait to be run again at its due time.
 
- What is not covered
+## What is not covered
 
 - **A review that only comments.** GitHub does not change `reviewDecision` for a `COMMENTED`
   review, so the wait keeps waiting; a reviewer who wants the task to act has to approve or request
@@ -217,20 +224,23 @@ under a process that keeps looking at it — `ofs start`, or `ofs run`/`ofs resu
 - **More than one pull request or repository per task**, a pull request a person opened by hand,
   and a task that is on top of another one in a stack: the wait reads the pull request of this
   task's own delivery and no other.
-- **A real run.** This part has deterministic tests only — the scripted agent, a fake `gh` and a
-  local bare repository as the remote (`test/runtime/review-loop-*.test.ts`,
+- **More than one real run.** The loop was walked once against GitHub, on 2026-12-20: one task,
+  one reviewer, one round — wait, a request for changes with a comment on a line, the plan, the
+  gate, the fix, the same pull request updated, wait, an approval, completed
+  ([`status.md`](status.md)). Not seen for real: several reviewers, a second round, `revise` and
+  `stop` at the plan gate, the gate at the visit limit, a pull request closed or merged while the
+  task waits, a repository that requires reviews, a wait of five minutes or of days, and a
+  GitHub Enterprise host. Those have deterministic tests only — the scripted agent, a fake `gh`
+  and a local bare repository as the remote (`test/runtime/review-loop-*.test.ts`,
   `test/helpers/review-loop.ts`, and `test/exec/read-only-stage.test.ts` for the read-only stage
-  on its own). No task has run this loop against GitHub yet. The wait's command was run by hand
-  once against an open pull request nobody had reviewed, where GitHub accepted the query and the
-  command exited 75; what it does with a real review has only been seen through the fake `gh`. What
-  [`status.md`](status.md) says about real runs is the record.
+  on its own).
 
- On Windows
+## On Windows
 
 The wait's command is written for `sh`, and the example says so (`x-ofs.run.shell: sh`). On Windows
 the runtime starts **Git for Windows'** `sh` — looked up on `PATH` outside `System32` and
 `WindowsApps`, whose `bash.exe` starts WSL, and then in Git's own install folders
-([execution.md](execution.mda-command-stage)). The CI job for Windows has it, and the tests of this
+([execution.md](execution.md#a-command-stage)). The CI job for Windows has it, and the tests of this
 loop run there as they do elsewhere: the fake `gh` is this process's own `node` linked as `gh.exe`
-and the command's text uses nothing but `sh`'s own syntax (`${……}`, `$(…)`, `||`, a pipe and the
+and the command's text uses nothing but `sh`'s own syntax (`${…#…}`, `$(…)`, `||`, a pipe and the
 built-in `printf`), `gh` and `node`, so no `jq`, no `grep` and no Unix-only tool is needed.

@@ -1,10 +1,10 @@
- Execution
+# Execution
 
 How `src/exec` runs a blueprint, as implemented. The contract is SPEC §5.3 and
 [`architecture.md`](architecture.md); this page adds what they leave open. Every
 choice the spec does not make is marked **Choice**.
 
- Pieces
+## Pieces
 
 | File | What it does |
 | --- | --- |
@@ -30,11 +30,11 @@ choice the spec does not make is marked **Choice**.
 | `fake-agent.ts` | A scripted `AgentDriver` for deterministic tests |
 | `index.ts` | The module's entry: everything above in one import (the reading API in [`events.md`](events.md)) |
 
- Tasks and the state store
+## Tasks and the state store
 
 - A task is one run of the blueprint for one request. Statuses: `queued`,
   `running`, `waiting_gate`, `waiting_retry` (a command stage asked to be run
-  again later, see [Running a command again later](running-a-command-again-later)),
+  again later, see [Running a command again later](#running-a-command-again-later)),
   `completed`, `failed`, `cancelled`.
 - Task ids look like `t-k3m9qa`, gate ids like `g-x7cw2p`: six characters from
   an alphabet without look-alikes (no `0 o 1 l i`). They are random, checked for
@@ -48,7 +48,7 @@ choice the spec does not make is marked **Choice**.
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
   replay. `sessions` implements `SessionTable`. `leases` guards runners.
 
- The state kept twice, and `ofs verify`
+## The state kept twice, and `ofs verify`
 
 A task's state is kept twice: as events, and as the rows the executor reads when
 it continues the task. `projectEvent` (`projection.ts`) writes the rows from each
@@ -57,7 +57,7 @@ the same state from the events alone. Nothing but `Store.append` writes the rows
 — but anything that runs as the user's OS account can write the database file, and
 then a row says something no event does. Most rows are read as they are. The
 one that lets a task leave a gate is checked: see
-[A gate's answer comes from the log](a-gates-answer-comes-from-the-log).
+[A gate's answer comes from the log](#a-gates-answer-comes-from-the-log).
 
 `ofs verify <task>` ([`cli.md`](cli.md)) is what notices. It opens the store
 read-only, rebuilds the task from its events, and compares the two, field by
@@ -91,7 +91,7 @@ last event leaves no gap to find.
 `ofs verify` reports only and repairs nothing. The executor runs the same
 comparison for one gate before it lets a task leave it (next section).
 
- A gate's answer comes from the log
+### A gate's answer comes from the log
 
 A task waiting at a gate continues when the gate's row says `answered`, and only
 when the log agrees (decision 254, roadmap E5). Before it continues, the
@@ -134,9 +134,9 @@ What this does not stop:
   the position from the row and never comes to the gate. `ofs verify` reports it
   (`task-position`, `task-status`); nothing stops it.
 
-See [`cli.md`](cli.mdwho-can-answer-a-gate).
+See [`cli.md`](cli.md#who-can-answer-a-gate).
 
- The factory a task runs under
+## The factory a task runs under
 
 A runtime process builds a factory from its files and keeps the build while the
 factory has a task in flight (`prepare`, `use` and `release` in
@@ -197,7 +197,7 @@ What it does not cover:
 - benchmarks, automations, runners and webhooks, which no step of a task reads;
 - the runtime's own code and its built-in prompts.
 
- A build older than the files
+### A build older than the files
 
 A long-running process (`ofs start`, the MCP server) can keep a build of a
 factory while the files change, and another process can create or accept a task
@@ -239,7 +239,7 @@ What this does not stop: a process that runs as the user's OS account can append
 together. The check makes a change visible and stops the task; it is not a lock on
 the factory folder.
 
- The step machine
+## The step machine
 
 The executor keeps a durable **position**: a stack of scope runs (root first)
 and a **phase**. Each step reads the committed position, does at most one
@@ -260,7 +260,7 @@ decision, a judge, an improvement proposal — the factory's
 (`x-ofs.defaults.turn`). A stage's value wins over the factory default, key by
 key, and that over the built-in default (stall 1800 s, no maximum). What the
 limits mean is in [`harness.md`](harness.md); what happens after a cut is
-under [Crashes, leases and errors](crashes-leases-and-errors).
+under [Crashes, leases and errors](#crashes-leases-and-errors).
 
 | Phase | What the step does |
 | --- | --- |
@@ -276,7 +276,7 @@ under [Crashes, leases and errors](crashes-leases-and-errors).
 **Choice:** a failed task keeps the position of the step that failed (with the
 feedback the agent would have got next), so `retryTask` can continue from it.
 
- Scopes and workers
+### Scopes and workers
 
 - The root scope is driven by its worker (the foreman). `start` picks the first
   stage.
@@ -296,7 +296,7 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   `<task>:<worker>` conversation with other stages of the same worker in the
   task (decision 8). Use `session: fresh` to isolate a stage per visit.
 
- Edges
+### Edges
 
 - A single edge is followed by code with no model call. **Choice:** this also
   holds for a list with one conditional edge (there is nothing to choose).
@@ -314,7 +314,7 @@ feedback the agent would have got next), so `retryTask` can continue from it.
   nothing else, and a change it makes anyway is undone and the edge is asked
   again (next section).
 
- Turns that may not change files
+### Turns that may not change files
 
 An `edge` turn, a `gate` turn (the scope worker deciding a conditional gate), a
 `judge` turn, every turn of a review stage (`x-ofs.review`,
@@ -349,13 +349,13 @@ rule by their own settings, so `readOnly` beside one of them changes nothing and
 accepted. [`examples/review-loop-factory`](../examples/review-loop-factory) uses it
 for the stage that plans a fix from a review ([review-loop.md](review-loop.md)).
 
-**The permission rules of the turn's kind** ([harness.md](harness.mdpermission-policy)).
+**The permission rules of the turn's kind** ([harness.md](harness.md#permission-policy)).
 The driver decides each permission request by the turn in flight: an edge, gate
 or judge turn may read and search inside the workspace and nothing else; the turn
 of a review stage or of a delivering stage may not edit, delete or move. An
 override cannot loosen this. These
 rules only reach an agent that asks; Codex and OpenCode, as configured by the
-built-in presets, do not ask ([harness.md](harness.mdwhat-each-adapter-asks-about)),
+built-in presets, do not ask ([harness.md](harness.md#what-each-adapter-asks-about)),
 and the command rules let a reviewer's command write files (`sed -i`, a redirect
 inside the workspace, `git commit`).
 
@@ -375,7 +375,7 @@ branch:
 1. `turn.changes_undone` is written in a transaction of its own, before
    anything is undone: who (the envelope's worker, adapter, model and stage, the
    payload's kind and session key), which files, and the patch from the state
-   before the turn to the state after it as a blob ([events.md](events.mdagent-turns)).
+   before the turn to the state after it as a blob ([events.md](events.md#agent-turns)).
 2. Each worktree is put back: HEAD and the branch where they were, the content
    and the index as recorded (`git read-tree -u --reset`, then the recorded
    index), and every untracked file the turn created removed with the folders it
@@ -405,7 +405,7 @@ turn is that same turn asked again, and it runs on the tree as it was before the
 crashed one; the next stage's commit never sees the change. A crash after the
 event and before the putting back logs the change a second time.
 
- Edges decided by a stage's output or by a gate's answer
+### Edges decided by a stage's output or by a gate's answer
 
 An edge can carry a condition in its own `x-ofs`, beside the `when` sentence
 other tools read. It reads a stage's output:
@@ -477,7 +477,7 @@ to:
   included (334). A condition on a gate's answer reads a delegate's answer
   like any other: the choice is the choice, whoever gave it.
 
- A leaf stage
+### A leaf stage
 
 After the stage turn, in this order:
 
@@ -497,7 +497,7 @@ After the stage turn, in this order:
    written for `sh` does not run; async, killed with what it started at
    `timeoutSeconds` as a command stage is (below), default 600, with the cleaned
    environment of [`config.md`](config.md) and the task's base
-   ([The base a command is given](the-base-a-command-is-given))). Only
+   ([The base a command is given](#the-base-a-command-is-given))). Only
    the exit code counts; the agent's claims count for nothing. A non-zero exit
    is a rejection; the output tail goes back to the stage. Each check is its own
    committed step. Only a **leaf** stage runs checks: a stage that holds nested
@@ -532,7 +532,7 @@ leaves nothing to commit). **Choice:** the commit is made before the step is
 stored; after a crash in between, the stage's checks run again and find nothing
 left to commit, so the commit exists without its event. What a turn that may not
 change files changed is undone before the next stage starts ([Turns that may not
-change files](turns-that-may-not-change-files)), so this commit holds only the
+change files](#turns-that-may-not-change-files)), so this commit holds only the
 work of the stage's own turns.
 
 **Proof** ([`proof.md`](proof.md)). A stage with `x-ofs.evidence: collect` is refused at
@@ -542,7 +542,7 @@ clean checkouts and appends one `proof.evidence.collected` per criterion after
 `output.accepted` and `workspace.committed`, before `stage.ended`; a failed criterion is a rejection like a failed check. A plan stage's plan is
 validated after the output schema and recorded (`proof.plan.recorded`) with `output.accepted`.
 
-**Documents** (see [Documents of a task](documents-of-a-task) below). A stage with
+**Documents** (see [Documents of a task](#documents-of-a-task) below). A stage with
 `x-ofs.documents` has each listed file read and attached in the same step, after its
 commit and before `stage.ended`. A file of a kind or size the runtime does not accept
 fails the attempt like a failed check; a file that is not there is logged and is no error.
@@ -556,7 +556,7 @@ machine: everything that can still reject the attempt has happened by then. The 
 supplies only the words of the description and may not change files, so what is delivered is the
 commit the review saw; no agent pushes or runs `gh`.
 
- A command stage
+### A command stage
 
 A leaf stage can carry `x-ofs.run`. The runtime then runs a command instead of
 asking an agent for a turn. The stage is still valid OFS: it keeps a `worker` and
@@ -635,7 +635,7 @@ What the command gets instead:
 | `OFS_STAGE` | The stage |
 | `OFS_TASK_BRANCH` | The task's branch, or empty when the task has no git worktree |
 | `OFS_OUTPUTS_FILE` | The outputs file of this run (see below) |
-| `OFS_TASK_BASE` | The task's base ([below](the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
+| `OFS_TASK_BASE` | The task's base ([below](#the-base-a-command-is-given)); absent when the log holds none for the repository the command runs in |
 
 `x-ofs.run.env` **adds** more; it cannot replace the four above, `OFS_TASK_BASE`
 or the agent-session marker (decision 222). Naming one of them is refused at
@@ -693,7 +693,7 @@ gates only: there is no worker turn that could ask for one.
 These commands are the factory author's, like checks. They are not under the
 agents' permission policy ([harness.md](harness.md)).
 
- The base a command is given
+### The base a command is given
 
 A check, a gate's `x-ofs.openIf` and a command stage are given **`OFS_TASK_BASE`**:
 the full commit id the repository the command runs in was prepared at, as the
@@ -714,7 +714,7 @@ worktree such as `origin/HEAD`, which the task's agent can move (E6,
 - **The runtime's alone.** It is set, or taken away, **after** the cleaned
   environment is built, so neither the machine's own environment nor a
   `commands.env.pass` entry that names it
-  ([config.md](config.mdwhat-a-command-the-runtime-runs-sees-and-why)) nor an
+  ([config.md](config.md#what-a-command-the-runtime-runs-sees-and-why)) nor an
   `x-ofs.run.env` of the stage can give a command a base of its own
   (decision 351). Every spelling of the name goes before the runtime's own is
   set, whatever its case: Windows resolves a variable without regard to case, so
@@ -723,11 +723,11 @@ worktree such as `origin/HEAD`, which the task's agent can move (E6,
 - A proof command keeps its own rule ([proof.md](proof.md)) and is not given it:
   it runs in a clean checkout of its own, which is not the task's workspace.
 
- Documents of a task
+### Documents of a task
 
 A **document** is a spec, a design or a mock-up that belongs to one task: a
 self-contained HTML page, Markdown or plain text. It is shown on the task page of
-the control room ([ui.md](ui.mddocuments-of-a-task)) and given to the task's
+the control room ([ui.md](ui.md#documents-of-a-task)) and given to the task's
 stages as text.
 
 **Where one comes from.**
@@ -784,7 +784,7 @@ runs no agent to write one.
 
 **How it is stored.** One `document.attached` event per attachment, with the
 name, title, kind, size, sha256, version and who attached it
-([events.md](events.mddocuments)). The text is a blob of the factory's store and
+([events.md](events.md#documents)). The text is a blob of the factory's store and
 is never in the event. Attaching a name again adds a **version**; the earlier one
 stays in the log and can still be read. Nothing is ever deleted, and nothing
 caches the list: the events are the list (decision 262). `ofs show <task>`
@@ -815,7 +815,7 @@ completed turn, which is all of them for a session that has had none
 (decision 265). A re-ask after a failed check therefore carries no document
 again.
 
- Running a command again later
+### Running a command again later
 
 A command stage can ask to be run again instead of ending the stage. A **wait**
 is that mechanism with a map that retries on everything but success: the command
@@ -888,7 +888,7 @@ does not run it again by itself whatever the retry settings say. A recorded wait
 with **no** run in flight is not such a case: the log's last command event is an
 end, and the task continues by itself at the due time.
 
- Steps that run when the task ends (`x-ofs.finally`)
+### Steps that run when the task ends (`x-ofs.finally`)
 
 The blueprint can carry a list of steps the runtime runs once **each time the task
 reaches an end** — `completed`, `failed` or `cancelled`:
@@ -953,7 +953,7 @@ a `finally.started` and no `finally.ended`: that one is **not** run again, and
 
 **An end owes the steps of the factory the task ran under, and no others.** The steps are
 commands of the factory's files, so the rule of [the factory a task runs
-under](the-factory-a-task-runs-under) holds for them too. A process completes the steps of an
+under](#the-factory-a-task-runs-under) holds for them too. A process completes the steps of an
 end only when the factory's files are the ones the task ran under (the digest in its log). When
 they are not — a step was declared or changed after the task ended, the files were edited and
 not accepted, or the task is from before digests — nothing is run for that end and nothing is
@@ -962,14 +962,14 @@ finished. `ofs cancel` follows the same rule when it runs the steps itself: a ta
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).
 
- Gates
+### Gates
 
 In declaration order, after the stage's work passed its checks:
 
 | Gate | Decided by |
 | --- | --- |
 | no `when` (or an empty one) | opens |
-| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
+| `x-ofs.openIf: { run }` | the command: exit 0 opens. No model call. It is given the task's base ([above](#the-base-a-command-is-given)). **Choice:** takes precedence over `when`; a timeout counts as not open |
 | `when` | the scope worker, in a `gate` turn answering `{ "open": true \| false }` (re-asked like edges, bounded by the stage's `maxAttempts`) |
 
 An open gate is a row (and a `gate.opened` event with the prompt, the expected
@@ -979,10 +979,10 @@ again while the gate is open does nothing and writes nothing.
 
 One gate is the runtime's own and is declared by no factory: `visit-limit`, which
 opens when a stage reaches its limit
-([The gate at a visit limit](the-gate-at-a-visit-limit)).
+([The gate at a visit limit](#the-gate-at-a-visit-limit)).
 
 `x-ofs.answeredBy: person` on a gate says that **only a person** may answer it,
-never a delegate of one ([cli.md](cli.mdwho-can-answer-a-gate)). `person` is the
+never a delegate of one ([cli.md](cli.md#who-can-answer-a-gate)). `person` is the
 only value `ofs validate` accepts; left out, anyone the machine allows may
 answer. It is recorded on `gate.opened`, so the gate is answered under the rule
 it opened with whatever the factory's files say later (332).
@@ -1003,16 +1003,16 @@ not judge it.
 Gate answers join the context of the scope run, keyed by stage and gate; edges
 and later stages see the latest answer of each gate. An edge can also be decided
 by an answer in code, with no model call
-([above](edges-decided-by-a-stages-output-or-by-a-gates-answer)).
+([above](#edges-decided-by-a-stages-output-or-by-a-gates-answer)).
 
- Visits
+### Visits
 
 `visit.counted` increments a counter per (task, stage) when a stage is entered.
 Entering beyond `x-ofs.maxVisits` (default 5, factory default
 `x-ofs.defaults.maxVisits`) fails the task. Counters are per task, across scope
 runs, so they bound review loops even when a nested scope is entered again.
 
- The gate at a visit limit
+### The gate at a visit limit
 
 A stage can ask for a **person** at its limit instead of failing the task:
 
@@ -1039,7 +1039,7 @@ With `gate: true`, an edge that would enter the stage one more time than
 `edge.chosen` is written, and the runtime opens a gate named **`visit-limit`** on
 the stage the edge **leaves**, with the answers `accept`, `again` and `stop`. It
 is the runtime's own gate — `mode: limit`, a mode and a name no factory may
-declare ([events.md](events.mdgates), decision 341) — and **no turn of any
+declare ([events.md](events.md#gates), decision 341) — and **no turn of any
 agent is made to open it**: everything it shows comes from the task's log.
 
 What the person sees:
@@ -1056,7 +1056,7 @@ The three answers:
 | Answer | What the task does |
 | --- | --- |
 | `accept` | Goes on as if the stage the edge leaves had chosen the **forward edge** the limited stage names (`accept`). `edge.chosen` says `how: limit` |
-| `again` | Takes the edge that was held: the limited stage is entered **once more**, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement 5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
+| `again` | Takes the edge that was held: the limited stage is entered **once more**, `visit.counted` records that extra visit (`atLimitGate: true`), and `ofs log` shows *visit implement #5 of 4, allowed at the visit-limit gate*. The limit itself is unchanged, so reaching it again opens the gate again |
 | `stop` | The task fails with the reason it fails with today, plus *after the visit-limit gate*. `ofs retry` continues from the step the gate replaced: the edge is chosen again and, with the limit still reached, the gate opens again for a new decision |
 
 The edge taken after the answer carries `atVisitLimit` on its `edge.chosen`: the
@@ -1065,16 +1065,16 @@ answer is **not** a gate answer of the stage it was shown on: no edge condition
 reads it, and it does not make the edge a kickback (decision 339). The
 task leaves the gate on the event in the log like any other gate (decision 254),
 and a **delegate** may answer it when a rule of the machine's `delegates` covers
-the gate name `visit-limit` ([cli.md](cli.mdwho-can-answer-a-gate)).
+the gate name `visit-limit` ([cli.md](cli.md#who-can-answer-a-gate)).
 
 `x-ofs.maxVisits` is never changed by an answer, and no other limit is touched:
 `maxAttempts`, `x-ofs.run.retry.maxRuns` and the kickback count are what they
 were.
 
- Context of a stage turn
+### Context of a stage turn
 
 The prompt holds the task request, the documents attached to the task (see
-[Documents of a task](documents-of-a-task)), the stage description, its `inputs`,
+[Documents of a task](#documents-of-a-task)), the stage description, its `inputs`,
 the outputs of earlier stages and the gate answers, the stage prompt, its
 `outputs`, and the result protocol (with the output schema and the gates it may
 ask for). It never holds the worker's system prompt: the driver adds that.
@@ -1089,7 +1089,7 @@ conversation key, for a driver that cannot resume. It is absent for a new key.
 The result of a nested scope (and of the task) is
 `{ stages: { <stage>: <latest outputs> }, endedAt: <stage that took end> }`.
 
- Crashes, leases and errors
+## Crashes, leases and errors
 
 - Every step is committed before the next starts. `run` on a task left
   `running` by a dead process continues from the last checkpoint; a turn that
@@ -1126,7 +1126,7 @@ The result of a nested scope (and of the task) is
   `run` exit as a killed process would: nothing is written and the lease is
   kept.
 
- Options for measurement
+## Options for measurement
 
 - `ExecutorOptions.stopAfterStage`: the task completes as soon as that stage is done (after
   its checks and gates, before its edges), with `{ stages: { <stage>: <outputs> }, endedAt: <stage> }`
@@ -1135,7 +1135,7 @@ The result of a nested scope (and of the task) is
   `factories/<id>/bench/`, so benchmark trials never show in the factory's task list or gate
   inbox. See [`measure.md`](measure.md).
 
- Interventions
+## Interventions
 
 - `cancelTask(store, task, { by, channel, reason })`: any unfinished task. A
   runner working on it drops its current step at commit and stops.
@@ -1144,11 +1144,11 @@ The result of a nested scope (and of the task) is
   `maxAttempts + 1` more turns (the first carries the feedback it would have got
   next), and a stage that hit its visit limit may be
   entered once more. Status goes back to `queued`. A stage that asks for a person
-  at its limit ([above](the-gate-at-a-visit-limit)) rarely gets this far: such a
+  at its limit ([above](#the-gate-at-a-visit-limit)) rarely gets this far: such a
   task waits at the gate instead of failing.
 - `task.override` is a reserved event type; no function writes it yet.
 
- Workspaces
+## Workspaces
 
 `WorkspaceProvider.prepare({ paths, repositories, taskId, request, recorded? })` returns
 `{ cwd, git, baseCommit, repos? }` and must be idempotent (it is called on every `run`).
@@ -1191,7 +1191,7 @@ file. A logged worktree that is gone or has no HEAD is an error for the review d
 `commit` uses the worktrees `prepare` returned in the same process, and the manifest
 only when `prepare` was not called.
 
- Fake agent
+## Fake agent
 
 `new FakeAgent(script, { sessions?, crashOnCalls?, policy? })`. A script maps a
 `TurnRequest` to a reply (`result` rendered as the `ofs-result` block, or `raw`
@@ -1203,7 +1203,7 @@ attempt, worker and scope start; `reply.done / needsGate / edge / gate / raw`
 build replies. Replies should depend on the request only, never on call order,
 so a re-issued turn gets the same reply.
 
- Notes
+## Notes
 
 - `node:sqlite` on Node 24.18 prints no experimental warning; nothing is
   suppressed.
@@ -1215,7 +1215,7 @@ so a re-issued turn gets the same reply.
   `OFS_OUTPUTS_FILE` and its
   `x-ofs.run.env`) and the agent-session marker when the runtime carries one,
   which win. `OFS_TASK_BASE` is set, or taken away, last of all
-  ([above](the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
+  ([above](#the-base-a-command-is-given)). A check and an `openIf` command also get `ExecutorOptions.env`, an
   embedder's own extra (a benchmark trial passes the runtime's whole environment
   there); a **command stage does not** (decision 248). The list and the reason for each
   group are in `src/exec/command-env.ts`; what a command sees and why is in

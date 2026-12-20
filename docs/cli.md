@@ -68,7 +68,7 @@ It appends one event, `task.resolved` ([`events.md`](events.md)), and does nothi
 `failed` or `cancelled`, because the factory did indeed not finish it — the failure stays in the
 log and nothing earlier is rewritten. Every number that counts failed tasks goes on counting it,
 and a count of how many of them are resolved is a number of its own
-([`ui.md`](ui.md#numbers)).
+([`ui.md`](ui.md#the-numbers)).
 
 - `--note` says why it counts as done. It is **required** and may not be empty.
 - `--commit` is a full or abbreviated commit id of the work. It must resolve in one of the

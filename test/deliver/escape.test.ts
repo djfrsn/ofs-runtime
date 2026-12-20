@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   codeSpan,
   deliveryTitle,
+  escapeAsCutLine,
   escapeAsLine,
   escapeForDescription,
 } from "../../src/deliver/escape.js";
@@ -93,6 +94,18 @@ describe("text of an agent in a description", () => {
     expect(escapeAsLine("two\nlines\tand  spaces", 100)).toBe(
       "two lines and spaces",
     );
+  });
+
+  it("marks a line it cut, and only a line it cut", () => {
+    expect(escapeAsCutLine("two\nlines  of a finding", 100)).toBe(
+      "two lines of a finding",
+    );
+    expect(escapeAsCutLine("x".repeat(100), 100)).toBe("x".repeat(100));
+    expect(escapeAsCutLine(`${"x".repeat(100)} and more`, 100)).toBe(
+      `${"x".repeat(100)}…`,
+    );
+    // The limit counts what the agent wrote, not the entities the escaping writes for it.
+    expect(escapeAsCutLine("<<<<", 4)).toBe("&lt;&lt;&lt;&lt;");
   });
 });
 

@@ -27,6 +27,12 @@ const DELIVER_NAME_MAX = 120;
 export const DELIVER_WHY_MAX = 200;
 
 /**
+ * Most characters of a review finding's description on its one line of the description's Review
+ * section. A finding has no limit of its own, so a longer one is cut here and marked as cut.
+ */
+export const DELIVER_FINDING_MAX = 200;
+
+/**
  * The outputs of a delivering stage, set by the runtime as a review stage's are: the parts of the
  * description an agent supplies, each with its limit. A stage that declares `x-ofs.deliver`
  * cannot declare `x-ofs.outputSchema` beside it (`ofs validate` refuses it). Everything else in
