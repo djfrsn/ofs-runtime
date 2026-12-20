@@ -495,7 +495,7 @@ kept.** The values and several meanings change. The design's token file gives li
 | Radii | 5, 7, 9, 999 | 6, 8, 10, 12, 999 | Replace |
 | Shadows | One | Four (float, composer, toast, tour) | Add as component tokens |
 | Sizes | none fixed | Top bar 60, sidebar 272 (56 collapsed), row 36, inspector 439 | Component tokens. The design is drawn for a wide window; what happens under about 1,100px is not drawn (question 9) |
-| Dark | Every semantic token has a dark value | **No dark values** | The dark palette is derived (section 11.5), with lines a step stronger than a plain inversion gives, as the owner asked |
+| Dark | Every semantic token has a dark value | **No dark values** | The dark palette is derived (section 11.5) |
 
 Light and dark are done as today: `color-scheme` on the root, every semantic token a
 `light-dark()` pair, the choice (system, light, dark) kept in the browser.
@@ -525,9 +525,24 @@ How themes are tested, which is what makes them cheap:
   same check runs on a person's own file at start and prints what fails; it warns and does not
   refuse.
 - **The whole browser suite, once:** in the default theme, light.
-- **A smoke pass for every other theme and mode:** the development kit route (every component in
-  every state) and three real screens, with axe. axe measures contrast as drawn, so it catches a
-  pair missing from the list; the list is then extended.
+- **The workbench, for every theme and mode.** One page, built for tests and development and
+  not part of the app: a canonical style guide that draws every component in every state, on
+  each surface it may sit on, and a section of known hard cases. The hard cases start with
+  washes and overlays, text on each state background, every chart series together, highlighted
+  code, a diff, the diagram's nodes with their stage hues, focus rings, disabled and selected
+  marks, and a toast over content. The test loads this one page per theme and mode and runs axe
+  on it. axe measures contrast as drawn, so it catches a pair missing from the list; the list is
+  then extended. No real screen is loaded, so the cost is one page per theme and mode however
+  many screens the app has.
+- **A rule that keeps the workbench honest:** a colour defect found in the app is fixed together
+  with a new case on the workbench that would have caught it.
+- **A sweep of the real app, off the gate.** What components in isolation cannot show is a
+  combination nobody drew: a component on a surface the workbench never put it on. For that, a
+  scheduled job (nightly, and before a release) loads real screens in other themes and modes
+  with axe. Its coverage is a setting: the share of screens × themes × modes it visits, chosen
+  by a seed it prints, so a failure can be run again exactly. At 100% it is the full matrix.
+  The gate itself stays fixed and repeatable: nothing on it is sampled, so a change never passes
+  or fails by chance.
 
 What colour alone can still get wrong, and its guard: a state told by colour alone (the word is
 always there, asserted in the browser suite); chart series that a theme makes alike (series also
@@ -617,7 +632,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | # | Slice | Usable after | Depends on |
 | --- | --- | --- | --- |
 | 0 | **The proof.** New package; Hono server with every security rule of section 10 as middleware; the old API mounted unchanged; one empty page that loads each chosen library (Base UI dialog, popover, toast and select; cmdk; Recharts; Shiki; react-markdown; TanStack Virtual) and both fonts. Browser tests: no policy violation, no outside request, axe clean. The server's existing tests run against the new server too | A blank shell that proves the stack, or names the library to drop | none |
-| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the colour-only theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme` with the file checked) and the contrast test over the pair list; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The development kit route shows each in each state; axe in light and dark | The kit route | 0 |
+| 1 | **Tokens and primitives.** The three token layers with the design's values as the default theme, light and derived dark; the colour-only theme mechanism (`data-theme`, `/theme.css`, `ofs ui --theme` with the file checked), the contrast test over the pair list and the workbench page with its hard cases; button, field, select, switch, tabs, badge and state pill, table, card, dialog, popover, tooltip, toast, the "locked, here is the command" block (G2), empty and error states. The workbench shows each in each state; axe on it for every theme and mode | The kit route | 0 |
 | 2 | **Shell and data layer.** Sidebar with the factory switcher and counts, top bar with the runner state and live badge, the toast for a gate; router with history addresses and a redirect from old hash links; the query client and the one event source that marks queries stale | Navigation among empty pages, live counts | 1 |
 | 3 | **Dashboard.** Needs you, factory cards, problems, the runner line. Read-only: actions show their command | The first real page | 2; small additions to the overview (held, queued, readiness and diagnostics counts) |
 | 4 | **Runs list.** Tabs by state, filters, sort, search, empty state, the resolved mark | Find any run | 2 |
@@ -629,7 +644,7 @@ failed at its visit limit. The slices below are cut smaller than "a view" where 
 | 10 | **Metrics, Reliability.** The tab that today's Numbers fills, with 90 days and the previous-period values, and each number opening the runs behind it (the ids are already returned); Runs list "filtered from Metrics" | Numbers in the new design | 4 |
 | 11 | **Scorers and Benchmarks.** List, scorer detail, benchmark list and result, CSV export. Read-only | Measure in the new design | 2 |
 | 12 | **Self-improvement, as it is today.** Today's proposals and records in the new layout, read-only | Improve in the new design | 2 |
-| 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the smoke pass for each theme and mode | A second theme | 1 |
+| 13a | **Themes.** The Appearance setting (theme and colour mode); one more built-in colour theme to prove the mechanism; the scheduled sweep of real screens with its coverage setting | A second theme | 1 |
 | 13 | **Workers, Factory definition, Gate history, Runs board.** From the map, the file route, answered gates and positions | Every read-only page | 9 |
 | 14 | **The switch.** `ofs ui` starts the new page; `--classic` starts the old for one release; documents (`docs/ui.md`, `docs/cli.md`) rewritten. The following task deletes the old page, the old server shell and the old browser tests | One page | 3 to 13 |
 
@@ -872,5 +887,6 @@ Each with a recommendation. The first three are the ones that hold up the start.
     first?
 14. **Themes.** *Decided: theming stays, for colours only*, with `ofs ui --theme`. Still open:
     which colour themes ship beside the default (recommended: one, chosen in slice 13a), and
-    whether the test plan of section 7 (contrast for all, the full browser suite once, a smoke
-    pass for the rest) is accepted.
+    whether the test plan of section 7 (contrast for all, the full browser suite once, the
+    workbench for every theme and mode, a sampled sweep of real screens off the gate) is
+    accepted.
