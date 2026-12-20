@@ -66,7 +66,18 @@ not weaken a property to make a run pass.
 
 ## What was run
 
-On 2026-12-20, on one macOS machine (Apple silicon) with the installed Chrome. Not run on Linux.
+### Linux
+
+GitHub-hosted Ubuntu runner, full Chrome, 60 s limit without screenshots. Wall time covers
+`bombadil browser test` alone. States are the lines in `bombadil trace --json run.bin`.
+
+| Run | Wall time | States | Exit code |
+| --- | --- | --- | --- |
+| [Main with #29 and #30](https://github.com/djfrsn/ofs-runtime/actions/runs/50654587423) | 60 s | 2,124 | 0 |
+
+### macOS
+
+On 2026-12-20, on one macOS machine (Apple silicon) with the installed Chrome.
 
 | Run | Wall time | States | Result |
 | --- | --- | --- | --- |
