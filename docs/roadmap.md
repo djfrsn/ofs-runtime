@@ -692,8 +692,9 @@ Built beside it, on `main`, because real runs asked for them:
 
 After the tag, in work or saved on branches:
 
-- The test suite's wall time: a file takes about twenty times longer inside a whole run than
-  alone on a macOS machine, with most of the processor idle. The cause is being looked for.
+- **The test suite's wall time** (decision 380): on one macOS machine a whole run took 155 s and
+  takes 31 s, because the tests' fake `gh` was a fresh copy of `node` per test and the system
+  assesses every new program, one at a time. Not faster on CI's Linux job.
 - A queue for heavy checks; ticket keys wherever a task is shown; a note on a gate that it is
   being verified; the reasoning effort of every turn in the log, and an effort per run.
 
