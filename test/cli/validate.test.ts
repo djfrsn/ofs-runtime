@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -6,6 +8,12 @@ import { runCli } from "../../src/cli/program.js";
 import { Fixture } from "../helpers/fixture.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
+/**
+ * Where the built CLI of this file is made: inside node_modules, so its dependencies resolve, and
+ * not the repository's own `dist/`.
+ */
+const PKG = join(REPO, "node_modules", ".cache", "ofs-validate-test");
+const BUILT_MAIN = join(PKG, "dist", "cli", "main.js");
 
 /** What `ofs validate --json` prints, as far as the tests read it. */
 const ValidateJson = z.looseObject({
@@ -110,6 +118,17 @@ describe("ofs validate (in process)", () => {
 
 describe("ofs validate (built CLI, end to end)", () => {
   beforeAll(() => {
+    // A package folder of its own: no file of the suite writes the repository's `dist/`, which
+    // `test/cli/packed.test.ts` packs while this runs. `schemas/` as a junction and
+    // `package.json` as a copy, as `test/cli/startup.test.ts` does it (Windows).
+    rmSync(PKG, { recursive: true, force: true });
+    mkdirSync(PKG, { recursive: true });
+    symlinkSync(
+      join(REPO, "schemas"),
+      join(PKG, "schemas"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+    copyFileSync(join(REPO, "package.json"), join(PKG, "package.json"));
     execFileSync(
       process.execPath,
       [
@@ -118,20 +137,26 @@ describe("ofs validate (built CLI, end to end)", () => {
         ),
         "-p",
         "tsconfig.build.json",
+        "--outDir",
+        join(PKG, "dist"),
       ],
       { cwd: REPO, stdio: "pipe" },
     );
-    // The entry `bin` points at is the bundle (decision 372): build it too, so this
-    // file leaves `dist/` as `npm run build` leaves it.
+    // The entry `bin` points at is the bundle (decision 372): build it too, so this build is
+    // what `npm run build` makes.
     execFileSync(
       process.execPath,
-      [fileURLToPath(new URL("../../scripts/bundle-cli.mjs", import.meta.url))],
+      [
+        fileURLToPath(new URL("../../scripts/bundle-cli.mjs", import.meta.url)),
+        "--outfile",
+        BUILT_MAIN,
+      ],
       { cwd: REPO, stdio: "pipe" },
     );
   }, 120_000);
 
   function cli(args: string[]): CliRun {
-    const r = spawnSync(process.execPath, ["dist/cli/main.js", ...args], {
+    const r = spawnSync(process.execPath, [BUILT_MAIN, ...args], {
       cwd: REPO,
       encoding: "utf8",
     });
