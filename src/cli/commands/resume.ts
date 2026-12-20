@@ -33,7 +33,7 @@ export const resumeCommand: CliCommand = {
       .description(
         "Continue a task here: queued, after a gate answer, or left running by a process that stopped",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--json", "print the result as JSON")
       .action((taskId: string, opts: { json?: boolean }) =>
         withRuntime(context, async (runtime) => {

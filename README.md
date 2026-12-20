@@ -28,7 +28,8 @@ Codex or OpenCode. The process is enforced in code, not by asking a model to fol
 - **Permissions.** Agents ask the runtime before running a command or editing a file. One policy
   applies to every agent; `git push`, `gh pr merge`, `sudo`, the human-only `ofs` commands and
   anything that names the state folder outside the task's workspace are denied by default.
-- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>`. The files and
+- **Isolation.** Each task works in its own git worktree on a branch `ofs/<task>` — or
+  `ofs/<key>-<task>` when the task carries a ticket key (`ofs run --ticket`). The files and
   the branch you have checked out are not changed; your repository's `.git` gains the task branch
   and a worktree entry.
 - **A complete log.** Every decision, turn, check, gate answer and commit is an event in an

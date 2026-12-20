@@ -114,7 +114,10 @@ export const verifyCommand: CliCommand = {
       .description(
         "Compare a task's state rows with the state its own events lead to (reads only)",
       )
-      .argument("[task]", "task id (not needed with --all)")
+      .argument(
+        "[task]",
+        "task id, or a ticket key only one task carries (not needed with --all)",
+      )
       .option(
         "--all",
         "every task of the factory, or of every registered factory",

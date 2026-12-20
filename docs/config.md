@@ -162,7 +162,8 @@ delegates:
   refuses the factory rather than dropping a rule.
 - **Checkouts.** For each task, each non-deferred repository of the factory gets a git
   worktree of its checkout under `$OFS_HOME/factories/<id>/workspaces/<task>/<repo>`, on a new
-  branch `ofs/<task>` cut from the checkout's default branch tip (`origin/HEAD`, else `HEAD`), or
+  branch — `ofs/<task>`, or `ofs/<key>-<task>` when the task carries a ticket key (decision
+  D-key-3) — cut from the checkout's default branch tip (`origin/HEAD`, else `HEAD`), or
   from the branch of the task this one was started on top of (`ofs run --onto`,
   [`delivery.md`](delivery.md#a-task-on-top-of-another-task)).
   The checkout's working tree and current branch are never changed. The checkout key with a

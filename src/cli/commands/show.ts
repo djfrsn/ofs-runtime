@@ -49,6 +49,24 @@ function deliveryLine(t: TaskDetail): string {
   return `${onto}  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n${stack}`;
 }
 
+/**
+ * What the task is, under its id: its **ticket key** when it carries one (`ofs run --ticket`:
+ * which slice of the plan it is), its request, its status with the reason it failed, what a
+ * person recorded when they finished it by hand (335), and when a waiting command stage runs next.
+ */
+function whatItIs(t: TaskDetail): string {
+  const lines = [
+    ...(t.ticket === undefined ? [] : [`  ticket: ${t.ticket}`]),
+    `  request: ${t.request}`,
+    `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}`,
+    ...(t.resolved === undefined ? [] : [`  ${resolutionLine(t.resolved)}`]),
+    ...(t.retryDueAt === undefined
+      ? []
+      : [`  next run of its command stage: ${t.retryDueAt}`]),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
 export const showCommand: CliCommand = {
   register(program, context) {
     const { io } = context;
@@ -57,7 +75,7 @@ export const showCommand: CliCommand = {
       .description(
         "Show a task: status, position, branches and commits, open gates and outputs",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--json", "print as JSON")
       .action((taskId: string, opts: { json?: boolean }) =>
         withRuntime(context, (runtime) => {
@@ -67,15 +85,7 @@ export const showCommand: CliCommand = {
             return EXIT.ok;
           }
           io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
-          io.stdout(`  request: ${t.request}\n`);
-          io.stdout(
-            `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
-          );
-          // A person finished this task's work by hand: the status is unchanged (335).
-          if (t.resolved !== undefined)
-            io.stdout(`  ${resolutionLine(t.resolved)}\n`);
-          if (t.retryDueAt !== undefined)
-            io.stdout(`  next run of its command stage: ${t.retryDueAt}\n`);
+          io.stdout(whatItIs(t));
           // A failed cleanup is not silent: every `x-ofs.finally` step that did not succeed.
           for (const step of t.finallyProblems)
             io.stdout(

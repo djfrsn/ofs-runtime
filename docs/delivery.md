@@ -204,7 +204,12 @@ declares for it and whether that source answers, and prints no token
   on both sides, so neither git's push default nor a configured upstream can widen it. The
   target branch is never pushed, and no other ref is (decision 234).
 - **The branch name** comes from the task's log (`workspace.prepared`), never from a file an agent
-  can write (decision 235).
+  can write (decision 235) and never rebuilt from the task id. A task that carries a **ticket key**
+  is on `ofs/<key>-<task id>`, so the branch and the pull request on it say which slice of the plan
+  arrived; a task without one is on `ofs/<task id>`. The name is chosen **when the task is
+  created** and written into its `task.created`, so a task created before 0.2.5 is on
+  `ofs/<task id>` however long after the change it is first run, and a task whose workspace
+  already exists keeps the branch its commits are on (decision D-key-3).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
   the task's log names, and in it the remote `origin`; a checkout with no `origin` and exactly one
   remote uses that one, and a checkout with several remotes and no `origin` is refused. When the
@@ -298,11 +303,16 @@ Where each part comes from:
 | The footer | The runtime, with the task id |
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
-the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `-`, `_` and
-`#`, at most 64 characters; a key that does not fit is a usage error before the task exists
-(exit 2, an error result for `start_task`; decision 306), and it is percent-encoded
-where it goes into the tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)`
-with a tracker declared, and `Ticket: OFS-13` — text, with no link — without one.
+the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
+and `#`, at most 64 characters, with no leading `.` and no `..`, and never shaped like a task id
+(decision D-key-1); a key that does not fit is a usage error before the task exists (exit 2, an
+error result for `start_task`; decision 306), and it is percent-encoded where it goes into the
+tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)` with a tracker
+declared, and `Ticket: OFS-13` — text, with no link — without one.
+
+The key is not only the ticket line: it is shown wherever the task is, it **names the task**
+wherever a task id does ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)), and it is in the name
+of the task's branch, `ofs/<key>-<task id>` ([below](#the-push)).
 
 **Key functions.** The runtime checks each entry against the commit it delivers: the path is a
 file of that commit, and that file holds the name as a whole word. Each one becomes a link to

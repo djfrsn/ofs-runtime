@@ -20,7 +20,12 @@ import type {
 import { titleOf, type UiContext } from "../context.js";
 import type { Route } from "../routes.js";
 
-export function gateView(gate: GateSummary, request: string): GateView {
+export function gateView(
+  gate: GateSummary,
+  request: string,
+  /** The ticket key of the gate's task, when the caller read it (`GateSummary.ticket` else). */
+  ticket = gate.ticket,
+): GateView {
   const view: GateView = {
     factory: gate.factory,
     id: gate.id,
@@ -35,6 +40,7 @@ export function gateView(gate: GateSummary, request: string): GateView {
     openedAt: gate.openedAt,
     answerCommands: gate.answerCommands,
   };
+  if (ticket !== undefined) view.ticket = ticket;
   if (gate.answers !== undefined) view.answers = gate.answers;
   return view;
 }
@@ -63,17 +69,19 @@ function overview(ctx: UiContext): OverviewResponse {
         gateView(
           gateSummary(entry, g, now),
           store.getTask(g.taskId)?.request ?? "",
+          index.task(g.taskId).ticket,
         ),
       );
     for (const t of store.listTasks({ status: "failed" })) {
+      const facts = index.task(t.id);
       const item: FailedTaskView = {
         factory: { id: entry.id, name: entry.name },
         id: t.id,
         title: titleOf(t.request),
       };
+      if (facts.ticket !== undefined) item.ticket = facts.ticket;
       if (t.failureReason !== undefined) item.failureReason = t.failureReason;
-      const since = index.task(t.id).statusSince;
-      if (since !== undefined) item.since = since;
+      if (facts.statusSince !== undefined) item.since = facts.statusSince;
       failed.push(item);
     }
     const cost = (range: typeof ranges.today): CostView =>

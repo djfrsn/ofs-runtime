@@ -19,6 +19,7 @@ import {
   type ScoreTaskOptions,
 } from "../../measure/index.js";
 import { runtimeMeasureDeps } from "../../runtime/measure.js";
+import { taskNamed } from "../../runtime/records.js";
 
 const pct = (v: number | null): string =>
   v === null ? "n/a" : `${Math.round(v * 100)}%`;
@@ -90,7 +91,10 @@ export function createScoreCommand(
         .description(
           "Score a finished task with the factory's scorers (LLM judges; unvalidated until `ofs score agreement` validates them)",
         )
-        .argument("<task>", "task id, e.g. t-k3m9qa")
+        .argument(
+          "<task>",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries",
+        )
         .option(
           "--scorer <name>",
           "only this scorer (slug or name); a named scorer ignores samplingRate",
@@ -125,12 +129,14 @@ export function createScoreCommand(
               deps,
               opts.factory,
               async (f) => {
+                // A task id or a ticket key only one task of this factory carries (D-key-2).
+                const taskId = taskNamed(f.store, task, f.factory.name).id;
                 const driver = f.createDriver({ kind: "judge" });
                 try {
                   const scoring: ScoreTaskOptions = {
                     factory: f.factory,
                     store: f.store,
-                    taskId: task,
+                    taskId,
                     driver,
                   };
                   if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
@@ -142,7 +148,7 @@ export function createScoreCommand(
                   if (opts.json)
                     io.stdout(`${JSON.stringify(results, null, 2)}\n`);
                   else if (results.length === 0)
-                    io.stdout(`no scorer applies to task ${task}\n`);
+                    io.stdout(`no scorer applies to task ${taskId}\n`);
                   else for (const r of results) io.stdout(`${scoreLine(r)}\n`);
                   setExitCode(
                     results.some(

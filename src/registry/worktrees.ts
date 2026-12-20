@@ -1,9 +1,11 @@
 /**
  * Git worktree workspaces. Each non-deferred repository of the factory gets a worktree of its
- * mapped checkout under the task's workspace folder, on a new branch `ofs/<task>` cut from the
- * checkout's default branch tip (`origin/HEAD`, else `HEAD`), or from the branch of the task this
- * one is started on top of (`request.onto`, docs/delivery.md). The user's checkout keeps its
- * working tree and current branch: only a worktree and a branch are added to it.
+ * mapped checkout under the task's workspace folder, on a new branch — the one the task's
+ * `task.created` names (`src/exec/task-branch.ts`: `ofs/<key>-<task>` for a task with a ticket
+ * key, else `ofs/<task>`) — cut from the checkout's default branch tip (`origin/HEAD`, else
+ * `HEAD`), or from the branch of the task this one is started on top of (`request.onto`,
+ * docs/delivery.md). The user's checkout keeps its working tree and current branch: only a
+ * worktree and a branch are added to it.
  *
  * One repository: the agent works in that worktree. Several: in the workspace folder, with the
  * worktrees side by side. No repository: a plain folder.
@@ -20,6 +22,7 @@ import type {
   WorkspaceRequest,
 } from "../exec/workspace.js";
 import type { RepoRef } from "../model/types.js";
+import { taskBranchName } from "../exec/task-branch.js";
 import { git, gitOk, gitSync, realPath, workTreeRoot } from "./git.js";
 import { branchBase, startPoint } from "./start-point.js";
 import {
@@ -194,7 +197,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const logged = request.recorded ?? [];
     const manifest =
       logged.length > 0 ? checkManifest(dir, logged) : readManifest(dir);
-    const branch = `ofs/${request.taskId}`;
+    // The name the task's own `task.created` recorded when it was created; a task created before
+    // that was recorded is on the task id alone, key or no key (decision D-key-3).
+    const fresh = request.branch ?? taskBranchName(request.taskId);
     const prepared: ManifestEntry[] = [];
     for (const { repo, checkout, name } of named) {
       const label = repoLabel(repo);
@@ -202,7 +207,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       const made: NewWorktree = {
         checkout,
         path,
-        branch,
+        // A task whose workspace the log already records keeps that branch, whatever name its
+        // creation chose: a branch its commits are on is never swapped for another.
+        branch: logged.find((r) => r.repository === label)?.branch ?? fresh,
         label,
         dir,
         manifest,
@@ -227,7 +234,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         git: true,
         baseCommit: only.baseCommit,
         repos: preparedRepos,
-        branch,
+        branch: only.branch,
       };
     }
     // The branch is named only when a worktree of the task is on it; without one there is no
@@ -238,7 +245,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       baseCommit: null,
       repos: preparedRepos,
     };
-    if (prepared.length > 0) several.branch = branch;
+    if (only !== undefined) several.branch = only.branch;
     return several;
   }
 

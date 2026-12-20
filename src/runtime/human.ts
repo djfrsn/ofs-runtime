@@ -154,14 +154,15 @@ export function answerGate(
  */
 export async function cancelTask(
   runtime: Runtime,
-  taskId: string,
+  task: string,
   options: HumanActor & {
     reason?: string;
     onFinallyStep?: (step: FinallyStep) => void;
   } = {},
 ): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task: record } = locateTask(runtime, task);
+  const taskId = record.id;
   writeCancel(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -182,21 +183,18 @@ export async function cancelTask(
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
   }
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? record, store);
 }
 
 /** Makes a failed task runnable again from the step that failed. */
 export function retryTask(
   runtime: Runtime,
-  taskId: string,
+  task: string,
   options: HumanActor & { note?: string } = {},
 ): TaskSummary {
   assertHuman(runtime, "retry a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task: record } = locateTask(runtime, task);
+  const taskId = record.id;
   writeRetry(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -205,11 +203,7 @@ export function retryTask(
       : {}),
     ...(options.note !== undefined ? { note: options.note } : {}),
   });
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? record, store);
 }
 
 /**
@@ -265,16 +259,15 @@ function actorOf(actor: HumanActor): Who {
  */
 export async function acceptFactoryChange(
   runtime: Runtime,
-  taskId: string,
+  task: string,
   actor: HumanActor = {},
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task: record } = locateTask(runtime, task);
   const digest = await runtime.freshDigest(entry);
-  const accepted = acceptFactory(store, taskId, digest, actorOf(actor));
-  const task = locateTask(runtime, taskId).task;
+  const accepted = acceptFactory(store, record.id, digest, actorOf(actor));
   const out: AcceptedChange = {
-    task: taskSummary(entry, task, store),
+    task: taskSummary(entry, store.getTask(record.id) ?? record, store),
     digest: accepted.digest,
   };
   if (accepted.from !== undefined) out.from = accepted.from;

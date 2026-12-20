@@ -15,7 +15,10 @@ export const cleanCommand: CliCommand = {
       .description(
         "Remove the worktrees of finished tasks (branches, state and log are kept)",
       )
-      .argument("[task]", "a completed, failed or cancelled task")
+      .argument(
+        "[task]",
+        "a completed, failed or cancelled task: its id, or a ticket key only one task carries",
+      )
       .option(
         "--finished",
         "every completed, failed and cancelled task of every factory",

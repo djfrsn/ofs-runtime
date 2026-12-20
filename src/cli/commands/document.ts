@@ -23,7 +23,7 @@ export const documentCommand: CliCommand = {
       .description(
         "Write one document attached to a task to standard output, or to a file",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .argument(
         "<name>",
         "the document's name in the task (ofs show lists them)",
@@ -52,16 +52,16 @@ export const documentCommand: CliCommand = {
               );
               return EXIT.usage;
             }
-            const { store } = locateTask(runtime, taskId);
+            const { store, task } = locateTask(runtime, taskId);
             const version =
               opts.version === undefined ? undefined : Number(opts.version);
-            const found = storedDocument(store, taskId, name, version);
+            const found = storedDocument(store, task.id, name, version);
             if (!found) {
               const names = [
-                ...new Set(storedDocuments(store, taskId).map((d) => d.name)),
+                ...new Set(storedDocuments(store, task.id).map((d) => d.name)),
               ];
               io.stderr(
-                `error: task ${taskId} has no document ${JSON.stringify(name)}${version === undefined ? "" : ` with version ${version}`}; ${names.length === 0 ? "it has no documents" : `it has: ${names.join(", ")}`}\n`,
+                `error: task ${task.id} has no document ${JSON.stringify(name)}${version === undefined ? "" : ` with version ${version}`}; ${names.length === 0 ? "it has no documents" : `it has: ${names.join(", ")}`}\n`,
               );
               return EXIT.usage;
             }

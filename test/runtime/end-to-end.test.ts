@@ -212,7 +212,7 @@ describe("eval (a): one factory driving a repository elsewhere", () => {
     expect(list.out).toContain("widget-factory (");
     expect(list.out).toContain("open gates: 0");
     const tasks = await cli(["tasks"], { ...opts, cwd: repo });
-    expect(tasks.out).toContain(`${taskId}  completed`);
+    expect(tasks.out).toMatch(new RegExp(`${taskId} +completed`));
   });
 
   it("resumes in the same worktree with the same base commit", async () => {

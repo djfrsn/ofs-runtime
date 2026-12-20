@@ -14,7 +14,7 @@ export const retryCommand: CliCommand = {
       .description(
         "Retry a failed task from the step that failed, then continue it here (unless a runtime process runs it)",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--note <text>", "a note for the log")
       .option("--no-run", "only mark the task for retry")
       .option("--json", "print the result as JSON")

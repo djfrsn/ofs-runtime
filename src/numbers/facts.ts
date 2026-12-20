@@ -1,6 +1,6 @@
 /**
  * Per-task facts folded from a task's events in log order: status and since when, the current
- * stage, visits per stage, rework, and the reported cost.
+ * stage, visits per stage, rework, the reported cost, and the task's ticket key.
  */
 import { addTurnCost, emptyCost, type CostSum } from "./cost.js";
 import { fieldsOf, numberOf, textOf } from "./payload.js";
@@ -82,6 +82,12 @@ export interface OpenTurn {
 
 export interface TaskFacts {
   taskId: string;
+  /**
+   * The ticket key of the task, from `task.created` (`ofs run --ticket`): the slice of the plan
+   * it is. Absent for a task started without one. It is no number: it is folded here so every
+   * reader built on the index has it without a second read of the log.
+   */
+  ticket?: string;
   createdAt?: string;
   /** Latest status in the log (`queued` after `task.created`). */
   status?: TaskStatusName;
@@ -160,10 +166,13 @@ export function foldTaskFacts(
 ): TaskFacts {
   facts.lastEventAt = event.time;
   switch (event.type) {
-    case "task.created":
+    case "task.created": {
       facts.createdAt = event.time;
+      const ticket = textOf(fieldsOf(event.payload)["ticket"]);
+      if (ticket !== undefined) facts.ticket = ticket;
       setStatus(facts, "queued", event.time);
       break;
+    }
     case "step.committed": {
       const status = fieldsOf(event.payload)["status"];
       if (isStatus(status)) setStatus(facts, status, event.time);

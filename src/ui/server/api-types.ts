@@ -32,6 +32,8 @@ export interface GateView {
   factory: FactoryRefView;
   id: string;
   taskId: string;
+  /** The ticket key of the gate's task, beside its id; absent when it carries none. */
+  ticket?: string;
   /** First line of the task's request. */
   taskTitle: string;
   stage: string;
@@ -49,6 +51,8 @@ export interface GateView {
 export interface FailedTaskView {
   factory: FactoryRefView;
   id: string;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
   title: string;
   failureReason?: string;
   /** When the task entered `failed`. */
@@ -198,6 +202,11 @@ export interface TaskHoldView {
 export interface TaskRowView {
   factory: FactoryRefView;
   id: string;
+  /**
+   * The ticket key of the task (`ofs run --ticket`): the slice of the plan it is. The list shows
+   * it beside the id and its filter matches it; absent when the task carries none.
+   */
+  ticket?: string;
   /** First line of the request. */
   title: string;
   status: TaskStatus;

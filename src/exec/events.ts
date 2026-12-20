@@ -78,17 +78,17 @@ export interface DelegateRulePayload {
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
-  /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
+  /**
+   * `risk`: docs/review.md. `ticket` and `branch`: the task's key and the name of its branch,
+   * both decided when it is created (`task-branch.ts`, docs/delivery.md). `onto`: the task this
+   * one is on top of, with that task's branch from its own log. `factoryDigest`: decision 256, absent before 0.2.3.
+   */
   "task.created": {
     request: string;
     entryStage?: string;
     risk?: RiskTier;
-    /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
-    /**
-     * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
-     * that task's branch as its own log records it: docs/delivery.md.
-     */
+    branch?: string;
     onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;

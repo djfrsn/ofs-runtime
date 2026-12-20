@@ -64,8 +64,14 @@ function BoardCard(props: {
             retryDueAt={task.retryDueAt}
             wrap
           />
-          <span className="font-mono text-sm text-muted">
+          <span data-slot="board-task" className="font-mono text-sm text-muted">
             <Verbatim>{task.id}</Verbatim>
+            {task.ticket === undefined ? null : (
+              <span data-slot="task-ticket">
+                {" "}
+                <Verbatim>{task.ticket}</Verbatim>
+              </span>
+            )}
           </span>
         </span>
         <span data-slot="board-title" className="break-words">

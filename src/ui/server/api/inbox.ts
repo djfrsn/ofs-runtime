@@ -10,6 +10,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { taskTicket } from "../../../deliver/state.js";
 import { renderSheet } from "../../../proof/sheet.js";
 import { proofSummary } from "../../../proof/summary.js";
 import { answererText } from "../../../exec/answerer.js";
@@ -82,7 +83,7 @@ function openGateView(store: Store, gate: GateSummary): InboxGateView {
   const plan = proofSummary(events).plan;
   const accepted = store.outputs(gate.taskId)[gate.stage];
   return {
-    ...gateView(gate, request),
+    ...gateView(gate, request, taskTicket(events)),
     request,
     outputs: accepted
       ? { visit: accepted.visit, outputs: accepted.outputs }

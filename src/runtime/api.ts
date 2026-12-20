@@ -10,7 +10,7 @@
 import { deliveryEntryRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
-import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
+import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -25,6 +25,7 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  storedTicket,
   taskHolds,
   taskSummary,
   type FactoryRef,
@@ -57,11 +58,15 @@ export interface RunSummary {
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const now = runtime.store(out.factory).now();
+  // The gate a run stops at names the task's ticket key beside its id, as the inbox does.
+  const ticket = storedTicket(runtime.store(out.factory), out.taskId);
   const summary: RunSummary = {
     factory: factoryRef(out.factory),
     taskId: out.taskId,
     status: out.status,
-    openGates: out.openGates.map((g) => gateSummary(out.factory, g, now)),
+    openGates: out.openGates.map((g) =>
+      gateSummary(out.factory, g, now, ticket),
+    ),
     followed: out.followed,
     repositories: taskWorktrees(
       taskWorkspacePath(runtime.store(out.factory).paths, out.taskId),
@@ -174,7 +179,9 @@ function ontoFor(
     if (!(error instanceof LookupError)) throw error;
   }
   const ask: OntoAsk = {
-    parent,
+    // The parent is named by its task id, also when the person named it by ticket key: the
+    // record of this task says which task it is on top of, never the word that was typed.
+    parent: located?.task.id ?? parent,
     factory: { id: prepared.entry.id, name: prepared.entry.name },
   };
   if (options.entryStage !== undefined) ask.entryStage = options.entryStage;
@@ -183,7 +190,7 @@ function ontoFor(
     ask.status = located.task.status;
     if (located.entry.id === prepared.entry.id) {
       ask.repos = workspaceRecord(
-        prepared.store.eventsOf(parent, ["workspace.prepared"]),
+        prepared.store.eventsOf(located.task.id, ["workspace.prepared"]),
       )?.repos;
     }
   }
@@ -214,11 +221,14 @@ async function startOn(
     );
     if (refused !== undefined) throw new LookupError(refused);
   }
-  // A key is checked before it can reach an address of the tracker, and before the task exists:
-  // a task with a key nothing may link to would carry it to every later delivery.
-  if (options.ticket !== undefined && !isTicketKey(options.ticket)) {
+  // A key is checked before it can reach an address of the tracker, a branch name or a command
+  // that names a task, and before the task exists: a task with a key nothing may link to would
+  // carry it to every later delivery.
+  const keyProblem =
+    options.ticket === undefined ? undefined : ticketKeyProblem(options.ticket);
+  if (keyProblem !== undefined) {
     throw new LookupError(
-      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${TICKET_KEY_RULE}`,
+      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${keyProblem}`,
     );
   }
   const createOptions: NonNullable<
@@ -253,18 +263,18 @@ async function startOn(
  */
 export async function continueTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
   const use = await runtime.use(entry);
   try {
     const out = await runTask(
       runtime,
       use.build,
-      taskId,
+      task.id,
       hooks,
-      lastSeq(store, taskId),
+      lastSeq(store, task.id),
     );
     return runSummary(runtime, out);
   } finally {

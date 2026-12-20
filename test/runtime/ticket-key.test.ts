@@ -1,0 +1,287 @@
+/**
+ * A task's ticket key, shown wherever the task is and used to name it (decisions D-key-1 to
+ * D-key-3): the key in every reader (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the MCP
+ * record), `ofs tasks --ticket`, a command naming a task by its key, a key several tasks carry,
+ * a key shaped like a task id, and `ofs verify` clean.
+ *
+ * The task's branch is in `ticket-branch.test.ts`.
+ */
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { agentTask } from "../../src/mcp/records.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import { listTasks } from "../../src/runtime/api.js";
+import { openReadHome } from "../../src/runtime/read.js";
+import {
+  cli,
+  fakeDrivers,
+  gateIdFrom,
+  parseJson,
+  personEnv,
+  present,
+  sampleRules,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+  type CliRun,
+} from "./helpers.js";
+import { Verification } from "./verify-helpers.js";
+
+const temp = useTemp();
+
+const ListedTask = z.looseObject({
+  id: z.string(),
+  ticket: z.string().optional(),
+});
+const ShownTask = z.looseObject({
+  id: z.string(),
+  ticket: z.string().optional(),
+});
+/** One line of `ofs log --json`: the event as stored. */
+const LogLine = z.looseObject({
+  type: z.string(),
+  payload: z.looseObject({}),
+});
+const OpenGate = z.looseObject({
+  id: z.string(),
+  taskId: z.string(),
+  ticket: z.string().optional(),
+});
+
+/** The key the owner names a slice of the plan by. */
+const KEY = "0.2.5-2";
+
+interface Scratch {
+  home: string;
+  factory: string;
+  run: (args: string[]) => Promise<CliRun>;
+}
+
+/** A home with one registered factory whose tasks wait at the `ship` gate. */
+async function scratch(prefix: string): Promise<Scratch> {
+  const home = temp(`${prefix}-home`);
+  const name = `${prefix}-factory`;
+  await registerFactory(
+    writeFactory(temp(prefix), { name, repositories: [] }),
+    {
+      env: personEnv({ OFS_HOME: home }),
+    },
+  );
+  const drivers = fakeDrivers(sampleRules());
+  return {
+    home,
+    factory: name,
+    run: (args) =>
+      cli(args, { home, cwd: home, driverFactory: drivers.factory }),
+  };
+}
+
+/** Starts a task with `--ticket key` (or without one) and returns its id. */
+async function start(
+  s: Scratch,
+  request: string,
+  key?: string,
+): Promise<string> {
+  const args = ["run", request, "--factory", s.factory];
+  if (key !== undefined) args.push("--ticket", key);
+  const run = await s.run(args);
+  expect(run.code, run.err).toBe(0);
+  return taskIdFrom(run.out);
+}
+
+describe("the key in every reader", () => {
+  it("is a column of ofs tasks, a line of ofs show, the header of ofs log and the inbox line", async () => {
+    const s = await scratch("shown");
+    const withKey = await start(s, "the slice", KEY);
+    const without = await start(s, "no slice of its own");
+
+    // `ofs tasks`: its own column, between the id and the status, empty for a task with no key.
+    const listed = await s.run(["tasks", "--factory", s.factory]);
+    expect(listed.code, listed.err).toBe(0);
+    expect(listed.out).toContain(`${withKey}  ${KEY}`);
+    expect(listed.out).toMatch(new RegExp(`${without} +waiting_gate`));
+    expect(listed.out).not.toContain(`${without}  ${KEY}`);
+
+    // `--json` carries it as `ticket`, and leaves it out for a task without one.
+    const rows = parseJson(
+      z.array(ListedTask),
+      (await s.run(["tasks", "--factory", s.factory, "--json"])).out,
+    );
+    expect(rows.find((t) => t.id === withKey)?.ticket).toBe(KEY);
+    expect(rows.find((t) => t.id === without)?.ticket).toBeUndefined();
+
+    // `ofs show`: a line of its own, and the field in `--json`.
+    const shown = await s.run(["show", withKey]);
+    expect(shown.out).toContain(`  ticket: ${KEY}\n`);
+    expect((await s.run(["show", without])).out).not.toContain("  ticket:");
+    expect(
+      parseJson(ShownTask, (await s.run(["show", withKey, "--json"])).out)
+        .ticket,
+    ).toBe(KEY);
+
+    // `ofs log`: a header naming the task, the factory and the key.
+    const log = await s.run(["log", withKey]);
+    expect(log.out.split("\n")[0]).toBe(
+      `task ${withKey} in ${s.factory} (ticket ${KEY})`,
+    );
+    expect((await s.run(["log", without])).out.split("\n")[0]).toBe(
+      `task ${without} in ${s.factory}`,
+    );
+    // `--json` stays the events exactly as stored: no header, and the key is in `task.created`.
+    const jsonl = (await s.run(["log", withKey, "--json"])).out
+      .trim()
+      .split("\n")
+      .map((line) => parseJson(LogLine, line));
+    expect(jsonl[0]).toMatchObject({
+      type: "task.created",
+      payload: { ticket: KEY },
+    });
+
+    // `ofs inbox`: the key beside the task id.
+    const inbox = await s.run(["inbox"]);
+    expect(inbox.out).toContain(`task ${withKey} (ticket ${KEY}) / stage`);
+    expect(inbox.out).toContain(`task ${without} / stage`);
+    const gates = parseJson(
+      z.array(OpenGate),
+      (await s.run(["inbox", "--json"])).out,
+    );
+    expect(gates.find((g) => g.taskId === withKey)?.ticket).toBe(KEY);
+    expect(gates.find((g) => g.taskId === without)?.ticket).toBeUndefined();
+
+    // The MCP task record carries it, and leaves it out for a task without one.
+    const home = openReadHome({ env: personEnv({ OFS_HOME: s.home }) });
+    try {
+      const tasks = listTasks(home);
+      const record = (id: string) =>
+        agentTask(
+          present(
+            tasks.find((t) => t.id === id),
+            `task ${id}`,
+          ),
+        );
+      expect(record(withKey).ticket).toBe(KEY);
+      expect(record(without).ticket).toBeUndefined();
+    } finally {
+      home.close();
+    }
+
+    // The rows still agree with the log: a key is read from the log and cached nowhere.
+    const verified = parseJson(
+      Verification,
+      (await s.run(["verify", withKey, "--json"])).out,
+    );
+    expect(verified.differences).toEqual([]);
+  });
+
+  it("lists only the tasks of one key with --ticket, and says so when none has it", async () => {
+    const s = await scratch("filter");
+    const first = await start(s, "the slice", KEY);
+    const again = await start(s, "the slice, redone", KEY);
+    const other = await start(s, "another slice", "0.2.5-3");
+
+    const only = parseJson(
+      z.array(ListedTask),
+      (await s.run(["tasks", "--ticket", KEY, "--json"])).out,
+    );
+    // Several tasks may carry one key, and all of them are listed, oldest first.
+    expect(only.map((t) => t.id)).toEqual([first, again]);
+    expect(only.map((t) => t.ticket)).toEqual([KEY, KEY]);
+    expect(only.map((t) => t.id)).not.toContain(other);
+
+    const none = await s.run(["tasks", "--ticket", "0.9.9-9"]);
+    expect(none.code, none.err).toBe(0);
+    expect(none.out).toContain("no tasks");
+    expect(none.out).toContain("with the ticket key 0.9.9-9");
+  });
+});
+
+describe("naming a task by its ticket key", () => {
+  it("names the one task that carries it, wherever a task id is taken", async () => {
+    const s = await scratch("named");
+    const taskId = await start(s, "the slice", KEY);
+    const gateId = gateIdFrom((await s.run(["show", taskId])).out);
+
+    expect((await s.run(["show", KEY])).out).toContain(`task ${taskId} in`);
+    expect((await s.run(["log", KEY])).out.split("\n")[0]).toBe(
+      `task ${taskId} in ${s.factory} (ticket ${KEY})`,
+    );
+    expect(
+      parseJson(Verification, (await s.run(["verify", KEY, "--json"])).out)
+        .differences,
+    ).toEqual([]);
+    // One that changes the task: the key reaches the task, not a row named after the key.
+    const answered = await s.run(["answer", gateId, "approve", "--no-run"]);
+    expect(answered.code, answered.err).toBe(0);
+    const cancelled = await s.run(["cancel", KEY, "--reason", "by key"]);
+    expect(cancelled.code, cancelled.err).toBe(0);
+    expect(cancelled.out).toContain(taskId);
+    const after = parseJson(
+      ShownTask,
+      (await s.run(["show", KEY, "--json"])).out,
+    );
+    expect(after.id).toBe(taskId);
+    expect(
+      parseJson(Verification, (await s.run(["verify", taskId, "--json"])).out)
+        .differences,
+    ).toEqual([]);
+  });
+
+  it("refuses a key several tasks carry, and lists them", async () => {
+    const s = await scratch("several");
+    const first = await start(s, "the slice", KEY);
+    const again = await start(s, "the slice, redone", KEY);
+    const shown = await s.run(["show", KEY]);
+    expect(shown.code).toBe(2);
+    expect(shown.err).toContain(`2 tasks carry the ticket key "${KEY}"`);
+    expect(shown.err).toContain(first);
+    expect(shown.err).toContain(again);
+    expect(shown.err).toContain("Name the one you mean by its task id");
+    // Each of them is still reachable by its own id.
+    expect((await s.run(["show", first])).code).toBe(0);
+    expect((await s.run(["show", again])).code).toBe(0);
+  });
+
+  it("refuses a word that is neither a task id nor a key of any task", async () => {
+    const s = await scratch("neither");
+    await start(s, "the slice", KEY);
+    const shown = await s.run(["show", "nonsense"]);
+    expect(shown.code).toBe(2);
+    expect(shown.err).toContain("is not a task id");
+    expect(shown.err).toContain("ticket key");
+  });
+
+  it("refuses a key shaped like a task id at ofs run, before the task exists", async () => {
+    const s = await scratch("shaped");
+    const run = await s.run([
+      "run",
+      "a key that could never find its task",
+      "--factory",
+      s.factory,
+      "--ticket",
+      "t-k3m9qa",
+    ]);
+    expect(run.code).toBe(2);
+    expect(run.err).toContain("is not a ticket key");
+    expect(run.err).toContain("shaped like a task id");
+    expect((await s.run(["tasks", "--json"])).out.trim()).toBe("[]");
+  });
+
+  it("takes a key with dots at ofs run and refuses one with a separator", async () => {
+    const s = await scratch("dots");
+    const taskId = await start(s, "a slice of 0.2.5", KEY);
+    expect(
+      parseJson(ShownTask, (await s.run(["show", taskId, "--json"])).out)
+        .ticket,
+    ).toBe(KEY);
+    const refused = await s.run([
+      "run",
+      "a key with a separator",
+      "--factory",
+      s.factory,
+      "--ticket",
+      "0.2.5/2",
+    ]);
+    expect(refused.code).toBe(2);
+    expect(refused.err).toContain("is not a ticket key");
+  });
+});

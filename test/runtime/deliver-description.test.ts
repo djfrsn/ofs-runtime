@@ -199,6 +199,12 @@ describe("the description of a delivered pull request", () => {
     expect(body).toContain(
       "Jira: [OFS-13](https://example.atlassian.net/browse/OFS-13)",
     );
+    // The branch pushed carries the key, so it is recognised on the forge (decision D-key-3).
+    const pushed = refsOf(s.remote).filter((r) =>
+      r.startsWith("refs/heads/ofs/"),
+    );
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]).toContain(`refs/heads/ofs/OFS-13-${taskId} `);
     // The key function was found in the delivered commit; the remote is a local path, so the
     // entry is its place as text and no link is built from a host nobody checked.
     expect(body).toContain("- greet.js:1 — greet: returns the greeting");

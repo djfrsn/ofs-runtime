@@ -71,7 +71,12 @@ function repoText(r: RepoRef): string {
 // Schemas
 // ---------------------------------------------------------------------------
 
-const taskId = z.string().min(1).describe("Task id, e.g. t-k3m9qa");
+const taskId = z
+  .string()
+  .min(1)
+  .describe(
+    "Task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries, e.g. 0.2.5-2",
+  );
 
 export const schemas = {
   list_factories: {},
@@ -108,7 +113,7 @@ export const schemas = {
       .min(1)
       .optional()
       .describe(
-        "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker.",
+        "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., - , _ and #, at most 64 characters, and never shaped like a task id.",
       ),
     onto: z
       .string()
@@ -423,7 +428,9 @@ export function getTaskLogTool(
   ctx: ToolContext,
   args: Args<"get_task_log">,
 ): TaskLogResult {
-  const { factory, events } = readTaskLog(ctx.runtime, args.task);
+  // `task` may be a ticket key: the result names the task the key resolved to (D-key-2).
+  const log = readTaskLog(ctx.runtime, args.task);
+  const { factory, events } = log;
   const tail = args.tail ?? 40;
   const lines = renderLogText(events)
     .split("\n")
@@ -433,7 +440,7 @@ export function getTaskLogTool(
   while (shown.length > 1 && shown.join("\n").length > LOG_MAX_CHARS)
     shown = shown.slice(1);
   return {
-    taskId: args.task,
+    taskId: log.taskId,
     factory: factory.name,
     totalLines: lines.length,
     shownLines: shown.length,
