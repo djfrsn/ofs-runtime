@@ -929,6 +929,30 @@ said once in the documents. The page shows an event's kind as stored where it sh
 events. This is one task of its own, before the switch (slice 13b), since the page's words and
 the CLI's should change in the same release.
 
+### 11.12 Limits on what starts by itself
+
+Asked for by the owner: where work can start without a person (a scheduled improvement
+session; a run started by an automation), the person can turn that off, and when it is on can
+bound it. One control, the same wherever it appears:
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| Automatic starting | On or off. Off: nothing starts by itself; what would have started is listed, and a person may start it | off for improvement until the person turns it on |
+| At most at once | How many automatically started runs may be in progress together | 2 |
+| At most per period | How many may start in a period: a day, or a number of hours | 2 a day |
+
+- What a limit stops is not lost. It waits and starts when there is room; the page says what is
+  waiting and which limit holds it.
+- Runs a person starts are not counted and not limited by these settings. The machine's limit
+  on parallel runs applies to everything, as today.
+- The settings are per factory and per source (improvement; each automation), kept on the
+  machine. The self-improvement design already has "up to 2 runs a day"; this adds the limit at
+  once and the choice of period, and gives automations the same control.
+- Read as applying to every kind of automatic start; if the owner meant improvement only, the
+  automation rows drop out and nothing else changes.
+
+The page shows the settings read-only from slice 12 and changes them behind the PIN (slice 24).
+
 ## 12. Proposed changes to the roadmap
 
 Not made here. For the owner and the foreman:
