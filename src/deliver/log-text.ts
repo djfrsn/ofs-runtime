@@ -34,6 +34,10 @@ export function describeDeliverEvent(e: OfsEvent): string | undefined {
       return `no stack (on top of task ${e.payload.onto}): ${e.payload.reason}`;
     case "deliver.stack_failed":
       return `stack failed (${e.payload.cause}): ${e.payload.reason}`;
+    case "deliver.artifact_published":
+      return `artifact ${e.payload.name} ${e.payload.result === "unknown" ? "published" : e.payload.result} (${e.payload.type}, ${e.payload.bytes} bytes, commit ${e.payload.commit.slice(0, 12)})${as(e.payload)}`;
+    case "deliver.artifact_skipped":
+      return `artifact ${e.payload.name} not published (${e.payload.cause}): ${e.payload.reason}`;
     default:
       return undefined;
   }

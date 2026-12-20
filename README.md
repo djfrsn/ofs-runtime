@@ -271,7 +271,11 @@ factory's own review when it asks for one. The stage's agent supplies the words,
 box or a link; `git push` and every `gh` command that opens or changes a pull request stay denied
 to agents, and a delivering stage's turn may not change files. The stage can name the GitHub
 **identity** its `gh` commands act as (`x-ofs.deliver.as`) — a factory used by a team acts as a
-tool of the team — and the machine config says where that name's token comes from.
+tool of the team — and the machine config says where that name's token comes from. It can also
+publish the documents the runtime already makes **on the pull request**
+(`x-ofs.deliver.artifacts`, off by default): the evidence sheet, the reviews as one HTML document,
+and every document attached to the task, each under one fixed name per task, with a refused
+publish recorded and never failing the delivery.
 [`examples/deliver-factory`](examples/deliver-factory) implements, reviews and
 delivers. Details: [`docs/delivery.md`](docs/delivery.md).
 

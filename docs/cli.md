@@ -424,7 +424,11 @@ checkout; the **pull request** the runtime delivered, when it delivered one
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
 the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**
 (`on top of: task <id> (branch <branch>)`, field `onto`) and the **stack** its pull request is in,
-the URLs bottom to top or `stack: none` (field `stack`); then open gates, the **documents**
+the URLs bottom to top or `stack: none` (field `stack`); the **artifacts** the last delivery
+published on that pull request, one per line with the name, the kind, the type, the bytes and
+whether GitHub created or replaced it, and every document it did not publish with its cause and
+reason (field `artifacts`, see [`delivery.md`](delivery.md#pull-request-artifacts)); then open
+gates, the **documents**
 attached to the task (name, kind, size, version, who attached it and its title), accepted outputs
 and the cost the agents reported.
 

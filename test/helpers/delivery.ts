@@ -128,6 +128,13 @@ export function writeDeliverFactory(
     /** `x-ofs.deliver.as`: the identity the delivery's `gh` commands act as. */
     as?: string;
     /**
+     * `x-ofs.deliver.artifacts`: which documents of the task the delivery publishes on the pull
+     * request. Left out, the stage publishes none, which is the default (docs/delivery.md).
+     */
+    artifacts?:
+      | true
+      | { evidence?: boolean; review?: boolean; documents?: boolean };
+    /**
      * A check of the `implement` stage. How a test says what a command the runtime runs is given:
      * a delivery's token reaches the one `gh` process and nothing else (docs/delivery.md).
      */
@@ -139,6 +146,14 @@ export function writeDeliverFactory(
     writeFileSync(join(dir, rel), text);
   };
   mkdirSync(dir, { recursive: true });
+  const artifacts =
+    options.artifacts === undefined
+      ? ""
+      : options.artifacts === true
+        ? "          artifacts: true\n"
+        : `          artifacts:\n${Object.entries(options.artifacts)
+            .map(([kind, on]) => `            ${kind}: ${on}\n`)
+            .join("")}`;
   const tracker =
     options.tracker === undefined
       ? ""
@@ -184,7 +199,7 @@ ${options.reviewStage === true ? REVIEW_STAGE : ""}    deliver:
 ${options.maxAttempts === undefined ? "" : `        maxAttempts: ${options.maxAttempts}\n`}        deliver:
 ${options.noBase === true ? "" : "          base: main\n"}${options.as === undefined ? "" : `          as: ${options.as}\n`}          draft: ${options.draft === true ? "true" : "false"}
           review: ${options.deliverReview === true ? "true" : "false"}
-      to: verify
+${artifacts}      to: verify
     verify:
       worker: foreman
       prompt: Say whether the pull request has to be delivered again.

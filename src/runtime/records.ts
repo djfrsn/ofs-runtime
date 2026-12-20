@@ -4,10 +4,12 @@
  */
 import {
   DELIVER_LOG_TYPES,
+  taskArtifacts,
   taskDelivery,
   taskOnto,
   taskStack,
 } from "../deliver/state.js";
+import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { answererText } from "../exec/answerer.js";
@@ -90,6 +92,11 @@ export interface TaskSummary {
    * The stack the task's pull request is in, read from its log. Absent when it is in none.
    */
   stack?: TaskStack;
+  /**
+   * The documents the last delivery published on the pull request, and the ones it left out
+   * (docs/delivery.md). Absent for a task whose stage publishes none.
+   */
+  artifacts?: TaskArtifact[];
   createdAt: string;
   updatedAt: string;
 }
@@ -201,6 +208,8 @@ export function taskSummary(
   if (onto !== undefined) out.onto = onto;
   const stack = taskStack(events);
   if (stack !== undefined) out.stack = stack;
+  const artifacts = taskArtifacts(events);
+  if (artifacts.length > 0) out.artifacts = artifacts;
   return out;
 }
 

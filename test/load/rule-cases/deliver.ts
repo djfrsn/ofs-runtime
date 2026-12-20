@@ -44,6 +44,44 @@ export const DELIVER_CASES: Case[] = [
     expect: [["schema/unknown-property", F]],
   },
   {
+    name: "deliver: the kinds of artifacts it publishes are valid",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: {
+          artifacts: { evidence: true, review: true, documents: false },
+        },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: artifacts: true is every kind",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: true },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: an unknown kind of artifact",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: { review: true, proofs: true } },
+      }),
+    expect: [["schema/unknown-property", F]],
+  },
+  {
+    name: "deliver: artifacts that are neither a switch nor a mapping of kinds",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { artifacts: "all" },
+      }),
+    expect: [["schema/type", F]],
+  },
+  {
     name: "deliver: on a stage that holds nested stages",
     base: "full",
     mutate: (f) =>

@@ -30,6 +30,20 @@ function documentLines(documents: TaskDetail["documents"]): string {
 }
 
 /**
+ * The documents the last delivery published on the pull request, one per line, and the ones it
+ * left out with the reason (docs/delivery.md). Nothing when the stage publishes none.
+ */
+function artifactLines(artifacts: TaskDetail["artifacts"]): string {
+  if (artifacts === undefined || artifacts.length === 0) return "";
+  const lines = artifacts.map((a) =>
+    a.result === undefined
+      ? `    not published: ${a.name} (${a.kind}, ${a.bytes} bytes, ${a.cause}): ${a.reason}\n`
+      : `    ${a.name} (${a.kind}, ${a.type}, ${a.bytes} bytes, ${a.result})\n`,
+  );
+  return `  artifacts:\n${lines.join("")}`;
+}
+
+/**
  * The pull request the runtime delivered and the stack it is in, or nothing when it delivered
  * none. The task a task is on top of is its own line, whether it has delivered yet or not
  * (docs/delivery.md).
@@ -46,7 +60,7 @@ function deliveryLine(t: TaskDetail): string {
     t.stack === undefined
       ? "  stack: none\n"
       : `  stack: ${t.stack.urls.length} pull requests, bottom to top${t.stack.stack === undefined ? "" : ` (${t.stack.stack})`}\n${t.stack.urls.map((url) => `    ${url}\n`).join("")}`;
-  return `${onto}  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n${stack}`;
+  return `${onto}  pull request: ${d.url} (#${d.number}, ${d.head} into ${d.base}, ${draft}, ${d.action} at ${d.at})\n${stack}${artifactLines(t.artifacts)}`;
 }
 
 export const showCommand: CliCommand = {

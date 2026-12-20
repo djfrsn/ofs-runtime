@@ -279,10 +279,20 @@ Token first.
 | `deliver.stack_linked` | `visit`, `attempt`, `onto` (the task this one is on top of), `urls` (the pull requests of the stack, bottom to top; the last one is this task's), `result` (`created` or `added`), `stack?` (the stack's own URL or number, when `gh stack link` printed one) | `gh stack link` made the stack, or added this pull request to the one that exists |
 | `deliver.stack_skipped` | `visit`, `attempt`, `onto`, `base` (the target branch it was opened against instead), `reason` (the parent has not been delivered, or its pull request is merged or closed) | the task is on top of another one and was delivered as an ordinary pull request |
 | `deliver.stack_failed` | `visit`, `attempt`, `cause` (`stack-extension-missing`, `stack-failed`), `reason`, `urls` (what the command was given, bottom to top) | the stack could not be made; the attempt fails and the pull request stays open |
+| `deliver.artifact_published` | `visit`, `attempt`, `name` (its fixed name on the pull request), `kind` (`evidence`, `review` or `document`), `type` (`embedded_html` or `generic`), `bytes` (of the body, UTF-8), `commit` (the delivered commit the artifact is tied to), `result` (`created` for the first publish of that name, `replaced` for a later one, `unknown` when the answer carried no status line), `identity?` (as above) | one per document the delivery published on the pull request |
+| `deliver.artifact_skipped` | the same fields without `result`, plus `cause` (`too-large`, `publish-failed`, `content-missing`) and `reason` (one sentence for a person, with no credential) | one per document the delivery did not publish; the delivery and the task go on either way |
 
 The stack events come **after** `deliver.pull_request` and only for a task started on top of
 another one ([delivery.md](delivery.md#a-task-on-top-of-another-task)). A task's pull request is in
 a stack when the last of the three in its log is `deliver.stack_linked`.
+
+The artifact events come after `deliver.pull_request` too, and only for a stage that turned
+artifacts on ([delivery.md](delivery.md#pull-request-artifacts)): every document that was published
+first, then every one that was not. No body is in an event — a document's text stays in the
+factory's blobs or is rendered again from the log — and neither event ever fails the delivery or
+the task. Each delivery publishes the same names again, so **the round after the last
+`deliver.started` is what the pull request holds now**; what a reader is shown comes from that
+round alone.
 
 `deliver.started` is written before the push for the same reason as `command.started`: a log that
 holds it with no end says the runtime died mid-delivery. Unlike a command stage, the delivery
