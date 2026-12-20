@@ -68,6 +68,8 @@ After the first reading of this plan the owner decided:
   colour tokens other values, in a light and a dark form; it cannot change type, spacing,
   corners, lines or layout. `ofs ui --theme` remains. The old Terminal and Soft themes changed
   shape, so they do not carry over as they are (section 7, slices 1 and 13a).
+- **The order of 0.2.9** is as recommended: the rebuild starts now, and answering behind the PIN
+  is built in the new server after the switch (slice 15, question 11).
 - **A list across factories** has since been added to the design (gap G1 is closed).
 - **The new page is built with plugin slots**, and the Metrics page's Productivity tab is built
   as a plugin: the reference for others and the first real user of the plugin contract
@@ -881,7 +883,7 @@ Each with a recommendation. The first three are the ones that hold up the start.
    Recommended: the sidebar collapses under 1,100px and the inspector becomes a sheet over the
    content; no phone layout.
 10. **May the page start and stop the runner?** Recommended: not yet (11.4).
-11. **The order of 0.2.9.** The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
+11. **The order of 0.2.9.** *Decided: as recommended.* The rebuild does not wait for 0.2.9; it starts now. It is 0.2.9
     (answering behind the PIN) that moves: it is built in the new server, so it comes after the
     switch (slice 15) and not as the next 0.2.x item. Recommended: accept that order; the old
     page stays read-only to its end. If answering on the page is wanted sooner, slice 15 can
