@@ -735,7 +735,7 @@ test), that there is no CSP violation or console error, that an appended event s
 without a reload, that a gate's answer command can be reached and copied with the keyboard only
 (on the overview and in the inbox), that the inbox's evidence frame runs no script (a script put
 into it does not execute) and makes no request outside the origin, that "not live since" shows
-when the stream stops, and that no view scrolls sideways in a window from 1024 px down to 320 px
+when the stream stops, and that no view scrolls sideways in a window from 1360 px down to 320 px
 wide, under each built-in theme. For what the page says
 in words: that "Needs you" carries what it counts and the document title the same count, that a
 failed task shows its `ofs retry` command with the note that only a person runs it, that the
