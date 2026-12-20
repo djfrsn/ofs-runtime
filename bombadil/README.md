@@ -73,7 +73,14 @@ GitHub-hosted Ubuntu runner, full Chrome, 60 s limit without screenshots. Wall t
 
 | Run | Wall time | States | Exit code |
 | --- | --- | --- | --- |
-| [Main with #29 and #30](https://github.com/djfrsn/ofs-runtime/actions/runs/50654587423) | 60 s | 2,124 | 0 |
+| [Clean 1](https://github.com/djfrsn/ofs-runtime/actions/runs/50654587423) | 60 s | 2,124 | 0 |
+| [Clean 2](https://github.com/djfrsn/ofs-runtime/actions/runs/50654715239) | 60 s | 1,512 | 0 |
+| [Clean 3](https://github.com/djfrsn/ofs-runtime/actions/runs/50654819685) | 60 s | 1,990 | 0 |
+| [Pre-#29 header restored](https://github.com/djfrsn/ofs-runtime/actions/runs/50655005883) | 60 s | 1,563 | 2 |
+
+The three clean runs used the fixes from #29. With just the old header restored,
+`noSidewaysScroll` failed. Shrinking took 33 s and left one action, a resize to 761 × 768.
+The run summary showed that action and the artifact contained the log and both traces.
 
 ### macOS
 
@@ -91,7 +98,7 @@ On 2026-12-20, on one macOS machine (Apple silicon) with the installed Chrome.
 - The trace with screenshots was 61 MB for a minute, without them 4.6 MB.
 - One failing trace of 45 actions did not replay (0 of 3). Shrunk to one action in 9 s, it replayed
   3 of 3.
-- No property but `noSidewaysScroll` has fired, and none was tried against a planted defect.
+- Only `noSidewaysScroll` fired in these macOS runs.
 
 There is no option for a seed, so two runs of one commit explore differently. That is why this is not
 a check of a factory stage: a find need not come from the change under test.
