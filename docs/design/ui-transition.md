@@ -1062,3 +1062,37 @@ The plugin host, its store and the sync of outcomes are runtime work and run bes
 14 without touching them. The page side is slice 25 (the renderer and a fixture plugin), right
 after the switch, then 25a (Productivity). The slots themselves cost little and are in from
 slice 2.
+
+What must be done early, so that slices 25 and 25a add plugins without rework:
+
+| When | What | Why it cannot wait |
+| --- | --- | --- |
+| Before slice 1 | **The contribution contract, version 0:** the names of the slots, and the schema of each view component a plugin may describe. One short document agreed between this plan and the plugin design | Slice 1 builds the components to it; every later slice names its slots from it |
+| Slice 1 | The view components take data that can be written as JSON, checked by a zod schema; no function or element passed in | A component that needs code from its caller cannot be described by a plugin |
+| Slice 2 | Navigation is drawn from a list, not written out; the live feed marks queries stale by a general key, not only by task | A plugin adds an item and a second source of change |
+| Slices 5, 6 | The timeline takes rows from more than one source and orders them by time | Otherwise external rows need the timeline rewritten |
+| Slice 10 | Metrics is drawn from a registry of measures and from tabs held in a list | Otherwise the Productivity tab has nowhere to go but core code |
+| Server, slice 0 | Reads go through one place that knows the stores of a factory | The extension store becomes one more store, not a second path |
+
+### 14.7 What the page shows about plugins
+
+Agreed with the owner. Read-only from the first plugin release:
+
+- **A Plugins page for the machine:** each installed plugin with its name, id, version,
+  whether it is a released package or a linked development build (with its path), the
+  factories it is enabled on, the permissions granted in plain words, and whether it fits this
+  runtime.
+- **Health per factory**, in Factory settings: last success, last attempt, how far behind,
+  next retry; whether anything is syncing at all; why it is paused; coverage (linked,
+  unlinked, ambiguous).
+- **What a plugin adds:** the slots it fills, each a link to where it shows.
+- **A source mark** on every panel, card, chart, tab and timeline row that a plugin supplies.
+- **What only a person can settle:** observations that match several runs, as a list.
+- **A problem on the dashboard** when a plugin is paused or far behind.
+- **Commands to copy** for every lifecycle step.
+
+Later, behind the PIN: enable and disable per factory, sync now and start syncing, update
+with approval of new permissions, settle an ambiguous observation, uninstall and purge.
+
+Not in the page: installing a plugin (it brings code onto the machine; that stays in a
+terminal), credential values, and editing a mapping.
