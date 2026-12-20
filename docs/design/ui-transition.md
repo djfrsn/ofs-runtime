@@ -809,45 +809,6 @@ the runner. How, so that the page's server stays what it is:
 
 This is slice 16a, after the PIN.
 
-### 11.10 Writing into the factory's repository
-
-Decided by the owner: the page may create and change factory files (a scorer, an automation, a
-worker), as a draft that is published, not as a direct write. A person should not need the
-command line for it.
-
-- **Draft.** The form builds the file and shows it, with the diff against the factory as it is
-  and the result of validating the factory with the change. A draft lives in the app and
-  touches no checkout.
-- **Publish.** Behind the PIN. The runtime makes a branch from the factory repository's target
-  branch in a worktree of its own (never the person's working copy), commits the file, pushes
-  the branch and opens a pull request, the same way it delivers a run. Without a remote it
-  leaves the branch and says so. The runtime never merges.
-- **After the merge.** The factory changed, so runs that started before it are held until a
-  person moves them on, as today. The page already draws this (*RunHeld*).
-- **Limits.** Only files of the kinds the factory format defines, at the paths it defines.
-  What measures a change cannot be changed in the same pull request as the thing measured,
-  the rule the self-improvement design already has.
-
-This is slice 17a; it needs the PIN (slice 15) and the runtime's delivery code.
-
-### 11.11 One set of words
-
-Decided by the owner: align the words now, because two vocabularies confuse and the cost only
-grows. What is cheap to change now and what never is:
-
-| Where the word is | Change? | Why |
-| --- | --- | --- |
-| The page, the documents, messages the CLI prints | yes | Read by people; no script depends on them |
-| CLI commands and flags (`ofs tasks`, `--task`) | yes, with the old name kept as an alias for some releases | `ofs run` and `ofs start` already fit. Scripts keep working through the alias |
-| MCP tool names (`start_task`, `list_tasks`) | yes, with the old names kept as aliases | Agent prompts and the plugin's evals name them |
-| Field names in `--json` output and the API (`taskId`) | no | Every script and the page parse them; a rename breaks silently |
-| Event kinds in the log (`task.created`) and ids (`t-…`) | no | They are stored in every existing log. A rename means reading both forms for ever |
-
-So a person reads "run" everywhere, and "task" remains the name of the record underneath,
-said once in the documents. The page shows an event's kind as stored where it shows raw
-events. This is one task of its own, before the switch (slice 13b), since the page's words and
-the CLI's should change in the same release.
-
 ### 11.5 Dark mode with no dark design
 
 The token file has light values only, and two of its inks fail contrast in light. The dark
@@ -905,6 +866,45 @@ placement and the drawing are redone. Slice 8 is the likeliest to need a second 
 Between slice 0 and slice 14 the repository holds two pages. The rules that keep this cheap: the
 old page gets fixes only for what is wrong, not for looks; a handler change is an addition; the
 new package has its own coverage floor and source rules from slice 0, not added later.
+
+### 11.10 Writing into the factory's repository
+
+Decided by the owner: the page may create and change factory files (a scorer, an automation, a
+worker), as a draft that is published, not as a direct write. A person should not need the
+command line for it.
+
+- **Draft.** The form builds the file and shows it, with the diff against the factory as it is
+  and the result of validating the factory with the change. A draft lives in the app and
+  touches no checkout.
+- **Publish.** Behind the PIN. The runtime makes a branch from the factory repository's target
+  branch in a worktree of its own (never the person's working copy), commits the file, pushes
+  the branch and opens a pull request, the same way it delivers a run. Without a remote it
+  leaves the branch and says so. The runtime never merges.
+- **After the merge.** The factory changed, so runs that started before it are held until a
+  person moves them on, as today. The page already draws this (*RunHeld*).
+- **Limits.** Only files of the kinds the factory format defines, at the paths it defines.
+  What measures a change cannot be changed in the same pull request as the thing measured,
+  the rule the self-improvement design already has.
+
+This is slice 17a; it needs the PIN (slice 15) and the runtime's delivery code.
+
+### 11.11 One set of words
+
+Decided by the owner: align the words now, because two vocabularies confuse and the cost only
+grows. What is cheap to change now and what never is:
+
+| Where the word is | Change? | Why |
+| --- | --- | --- |
+| The page, the documents, messages the CLI prints | yes | Read by people; no script depends on them |
+| CLI commands and flags (`ofs tasks`, `--task`) | yes, with the old name kept as an alias for some releases | `ofs run` and `ofs start` already fit. Scripts keep working through the alias |
+| MCP tool names (`start_task`, `list_tasks`) | yes, with the old names kept as aliases | Agent prompts and the plugin's evals name them |
+| Field names in `--json` output and the API (`taskId`) | no | Every script and the page parse them; a rename breaks silently |
+| Event kinds in the log (`task.created`) and ids (`t-…`) | no | They are stored in every existing log. A rename means reading both forms for ever |
+
+So a person reads "run" everywhere, and "task" remains the name of the record underneath,
+said once in the documents. The page shows an event's kind as stored where it shows raw
+events. This is one task of its own, before the switch (slice 13b), since the page's words and
+the CLI's should change in the same release.
 
 ## 12. Proposed changes to the roadmap
 
