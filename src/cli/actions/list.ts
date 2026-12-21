@@ -1,6 +1,6 @@
 /** The work of `ofs list`; `src/cli/commands/list.ts` declares the command. */
 import { sourceSettingText } from "../../registry/config.js";
-import { listFactories } from "../../runtime/api.js";
+import { listFactories } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";

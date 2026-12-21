@@ -17,10 +17,11 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
   time the next run of a waiting command stage is due from its events alone.
   Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
-  `step.committed` checkpoint together, or nothing. The one exception is
+  `step.committed` checkpoint together, or nothing. The exceptions are
   `turn.started`, appended on its own before the turn the step waits for (see
-  below); the step's own events, `turn.completed` among them, still come
-  together at its end.
+  below), and `session.configured`, appended on its own as the turn's session
+  is opened, loaded or found with a changed level; the step's own events,
+  `turn.completed` among them, still come together at its end.
 - **No secrets.** The runtime never writes environment values or credentials.
   Check output and agent text are kept as produced: a command or agent that
   prints a secret puts it in a blob, and possibly in the event's excerpt.
@@ -57,6 +58,7 @@ Every event has these fields:
 | `worker` | The worker acting (the stage's worker, or the scope worker for edges and gate decisions) |
 | `adapter` | `worker.harness.type`, when a worker applies |
 | `model` | The model the adapter reported, else `worker.harness.model` |
+| `reasoning` | `{ level, source }`: the reasoning level the agent reported for the turn's session through the adapter's `reasoningVia` option, read when the session was opened or loaded, and replaced when the agent sends a `config_option_update` for a live session (during a turn or between turns); `source` is `selected` (the level is the one the worker carried as `reasoningLevel`: its own, its role's or the task's `--effort`) or `default` (any other level: the agent's own). On `session.configured`, written as the session opens, and on the events a turn writes when it returns (`session.started`, `session.resumed`, `turn.completed`, `permission.decided`, `turn.changes_undone`, `score.rejected`), never on `turn.started`. Absent for an agent that offers or reports no level, and on every event written before the runtime recorded it: both read "not reported", and nothing is guessed. Not the level the task asked for, which is `task.created`'s `effort` (decision 405) |
 | `type` | One of the types below |
 | `payload` | The type's payload |
 
@@ -177,6 +179,7 @@ edge the limited stage names, and `how` is `limit`.
 | --- | --- | --- |
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
+| `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns or during one), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it (before the prompt, or at once when the agent changes it during the turn); written in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision 405) |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason) | right before the runtime asks an agent for a turn |
 | `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
@@ -319,8 +322,9 @@ that command again by itself (the crash rule in
 `task.retried` after a dangling start lets the command run again. For the same
 reason `renderTrace` keeps it, unlike `turn.started`.
 
-`turn.started` is **the one event written before its step ends**, in a
-transaction of its own. Every other event of a step is written when the step
+`turn.started` is **written before its step ends**, in a transaction of its own,
+and so is `session.configured` (its row above), information only like it. Every
+other event of a step is written when the step
 ends, which is right for its result but leaves a turn of twenty minutes
 invisible: nothing in the log, the timeline or the live stream would say whether
 the task is working or stuck, or on which worker, adapter and model. Its
@@ -383,6 +387,7 @@ Token first.
 | `deliver.stack_failed` | `visit`, `attempt`, `cause` (`stack-extension-missing`, `stack-failed`), `reason`, `urls` (what the command was given, bottom to top) | the stack could not be made; the attempt fails and the pull request stays open |
 | `deliver.artifact_published` | `visit`, `attempt`, `name` (its fixed name on the pull request), `kind` (`evidence`, `review` or `document`), `type` (`embedded_html` or `generic`), `bytes` (of the body, UTF-8), `commit` (the delivered commit the artifact is tied to), `result` (`created` for the first publish of that name, `replaced` for a later one, `unknown` when the answer carried no status line), `identity?` (as above) | one per document the delivery published on the pull request |
 | `deliver.artifact_skipped` | the same fields without `result`, plus `cause` (`too-large`, `publish-failed`, `content-missing`) and `reason` (one sentence for a person, with no credential) | one per document the delivery did not publish; the delivery and the task go on either way |
+| `deliver.synced` | `visit`, `attempt`, `outcome` (`current`, `merged`, `conflict`, `refused`, `blocked` or `failed`), `base?` (the target branch), `remote?` (its name in the checkout), `head` (the commit before the sync: the one the review saw, or the merge checked last), `target?` (the target's head as fetched), `merged?` (the merge commit the runtime made, which the branch moves to before the checks: the commit they run on and the push is pinned to), `overlap?` (files both sides changed that git merged without a conflict, at most 50) and `overlapCount?` (when there were more), `overlapUnread?` (`true` when git could not list the files the two sides changed: unknown, not empty), `conflicts?` and `conflictCount?` (the files git could not merge), `reason?` (why the sync did not happen or was refused, in the runtime's words: no output of git, no URL), `fetchMs?`, `durationMs`, `recheck?` (`true` for the last look just before the push, on the base the delivery asks for; recorded unless it found in place the base and target the attempt's newest sync named) | a stage with `x-ofs.deliver.sync` brought the task's branch up to date with its target before its first check of an attempt, or looked at it again just before the push ([delivery.md](delivery.md#syncing-with-the-target-branch)); `conflict` and `refused` go back through `rework`, `blocked` (also a checkout configuration that declares a filter, and a last look whose target kept moving past three rounds of checks, recorded with no merge) rejects the attempt with nothing pushed, a `merged` or a recorded `current` last look runs the checks again, and a `failed` last look lets the push go on |
 
 The stack events come **after** `deliver.pull_request` and only for a task started on top of
 another one ([delivery.md](delivery.md#a-task-on-top-of-another-task)). A task's pull request is in

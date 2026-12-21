@@ -20,6 +20,8 @@
  * task. Judge turns and scores are written after a task's run and are left out.
  */
 import type { EventOf, OfsEvent } from "./events.js";
+import { taskSyncTimes } from "../deliver/state.js";
+import type { SyncTime } from "../deliver/sync-types.js";
 import {
   type RunningTurn,
   type RunningTurnTimes,
@@ -90,6 +92,8 @@ interface CheckTime {
 
 export interface TaskTimes {
   checks: CheckTime[];
+  /** The target syncs of delivering stages: runtime time, with the fetch's share (docs/delivery.md). */
+  syncs: SyncTime[];
   /** The times of the task's first and last event; absent for a task with no event. */
   startedAt?: string;
   endedAt?: string;
@@ -153,11 +157,15 @@ interface Fold {
   turnsWithoutTimes: number;
 }
 
-/** Events written after a task's run that are not its work: scores and judge turns. */
+/** Events written after a task's run that are not its work: scores, judge turns and their sessions. */
 function isTaskWork(event: OfsEvent): boolean {
   if (event.type.startsWith("score.") || event.type.startsWith("bench."))
     return false;
-  if (event.type === "turn.started" || event.type === "turn.completed")
+  if (
+    event.type === "turn.started" ||
+    event.type === "turn.completed" ||
+    event.type === "session.configured"
+  )
     return event.payload.kind !== "judge";
   return true;
 }
@@ -459,6 +467,7 @@ export function taskTimes(
     beforeFirstStage,
     visits,
     checks: checkTimes(work),
+    syncs: taskSyncTimes(work),
     commands: commandTimes(
       counted,
       options.now === undefined ? {} : { now: options.now },

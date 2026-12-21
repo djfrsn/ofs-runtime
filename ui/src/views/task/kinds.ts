@@ -96,8 +96,11 @@ const KIND_OF = new Map<string, Kind>([
   ["document.attached", "output"],
   ["document.not_found", "output"],
   ["workspace.committed", "commit"],
+  // A target sync can make a merge commit on the task's branch (docs/delivery.md).
+  ["deliver.synced", "commit"],
   ["session.started", "session"],
   ["session.resumed", "session"],
+  ["session.configured", "session"],
   ["error", "error"],
   ["task.failed", "error"],
   ["visit.limit", "error"],

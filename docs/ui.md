@@ -504,12 +504,16 @@ turns: an edge choice, a gate decision and a judge are counted on the task, not 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
 
-- Agent turns: worker, adapter, model, tokens and cost — *cost not reported* when neither the
+- Agent turns: worker, adapter, model, the reasoning effort the agent reported and who decided
+  it (*effort medium (default)*, *effort high (selected)*, or *effort not reported*; the event's
+  `reasoning`, [`events.md`](events.md)), tool calls, tokens and cost — *cost not reported* when neither the
   adapter nor a price gave one, and *~$0.0031 estimated* when the runtime worked it out — and the
   first line of the reply. The full
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A
   turn that was asked but has not answered yet shows as *Agent turn asked*, from its
-  `turn.started`.
+  `turn.started`. A session the driver opened or loaded shows as *Session opened* or *Session
+  loaded*, with the adapter, model and effort it was configured with (`session.configured`), and
+  a kept session whose level the agent changed between turns as *Session kept, level changed*.
 - Checks: the command, exit code and duration; the output on demand, or **no output** when the
   command printed nothing (never a button offering 0 B).
 - Permission decisions (allowed or denied, with the command), outputs accepted or rejected (with

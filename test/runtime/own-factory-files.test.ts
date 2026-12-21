@@ -59,6 +59,16 @@ describe("factory/", () => {
     expect(stages[accept]?.["x-ofs"]?.deliver).toBeDefined();
   });
 
+  // Other pull requests merge while a task runs: the delivery brings the branch up to date with
+  // main before its check, so the check runs on what will land (docs/delivery.md).
+  it("syncs the task's branch with main before the delivery check", () => {
+    expect(ownFactoryStages()["deliver"]?.["x-ofs"]?.deliver).toMatchObject({
+      rework: "implement",
+      sync: true,
+      base: "main",
+    });
+  });
+
   // What a person reads at the gate must not be built from a ref the task can move: a note or a
   // description computed from `git merge-base HEAD origin/HEAD` can describe a diff that is not
   // the change, as the gate's own condition once did (E6).

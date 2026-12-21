@@ -8,6 +8,7 @@ import { scorerValidation, type ValidationStatus } from "./agreement.js";
 import { buildEvidence, targetApplies } from "./evidence.js";
 import {
   judgePrompt,
+  noteJudgeSession,
   noteJudgeTurnStarted,
   recordJudgement,
   runJudge,
@@ -213,6 +214,8 @@ async function judgeTarget(input: {
     adapter: worker.harness.type,
     model: worker.harness.model,
   };
+  const id = { scorer: scorer.name, slug: scorer.slug };
+  const judged = { taskId, sessionKey, context, id, target };
   const outcome = await runJudge({
     driver: options.driver,
     worker,
@@ -228,17 +231,11 @@ async function judgeTarget(input: {
     maxAttempts: scorer.maxAttempts,
     scratchDir: join(store.paths.dir, "judge"),
     onTurnStarted: noteJudgeTurnStarted(store, { taskId, sessionKey, context }),
+    onSession: noteJudgeSession(store, { taskId, sessionKey, context }),
+    onLost: (lost) => recordJudgement(store, { ...judged, outcome: lost }),
   });
-  const id = { scorer: scorer.name, slug: scorer.slug };
   if (!outcome.ok) {
-    recordJudgement(store, {
-      taskId,
-      sessionKey,
-      context,
-      id,
-      target,
-      outcome,
-    });
+    recordJudgement(store, { ...judged, outcome });
     return { ...base, target, status: "failed", reason: outcome.reason };
   }
   const score = labelScore(scorer, outcome.verdict.label);

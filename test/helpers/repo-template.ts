@@ -92,12 +92,31 @@ export function copyRepo(dir: string, files: Record<string, string>): string {
 
 /** A copy of a bare repository holding the same, at `dir`: `main` with one commit. */
 export function copyRemote(dir: string, files: Record<string, string>): string {
-  const source = build(`remote\0${JSON.stringify(files)}`, (bare) => {
+  return copy(remote(files), dir);
+}
+
+function remote(files: Record<string, string>): string {
+  return build(`remote\0${JSON.stringify(files)}`, (bare) => {
     const work = checkout(files);
     git(bare, "init", "--bare", "-q", "-b", "main");
     git(work, "push", "-q", bare, "main");
   });
-  return copy(source, dir);
+}
+
+/** A copy of Git's initial clone of the matching bare fixture, bound to this test's remote. */
+export function copyCheckout(
+  dir: string,
+  files: Record<string, string>,
+  origin: string,
+): string {
+  const source = build(`clone\0${JSON.stringify(files)}`, (seed) => {
+    git(dirname(seed), "clone", "-q", "--no-hardlinks", remote(files), seed);
+    // Keep Git's branch tracking configuration and refs, without retaining a path to the seed.
+    git(seed, "config", "--local", "--remove-section", "remote.origin");
+  });
+  copy(source, dir);
+  addOrigin(dir, origin);
+  return dir;
 }
 
 /** A copy of a real repository for a named scenario whose setup takes more than a file map. */
@@ -116,6 +135,6 @@ export function addOrigin(repo: string, url: string): void {
   const text = readFileSync(config, "utf8");
   writeFileSync(
     config,
-    `${text.endsWith("\n") ? text : `${text}\n`}[remote "origin"]\n\turl = ${escaped}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
+    `${text.endsWith("\n") ? text : `${text}\n`}[remote "origin"]\n\turl = "${escaped}"\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`,
   );
 }

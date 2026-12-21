@@ -3,7 +3,8 @@
  *
  * Environment:
  *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
- *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load
+ *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load;
+ *                   `updates` to send a load's options as a `config_option_update` instead
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
  *   MOCK_MODEL      the model the session opens on; `<id>-alias` names `<id>` (as Claude's
@@ -12,6 +13,14 @@
  *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
  *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
+ *   MOCK_EFFORT     `0` for no reasoning level option at all
+ *   MOCK_SET_MODE   `<level>`: session modes in place of a `mode` option; switching mode also
+ *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`);
+ *                   `MOCK_SET_MODE_MODEL=<model>` makes it switch the model too
+ *   MOCK_AFTER_SET  `<level>`: as it answers a reasoning level change, the agent moves to
+ *                   `<level>` and announces it, the update sent just before the answer, which
+ *                   still holds the level it was asked for (`mock-config.ts`); MOCK_AFTER_NEW:
+ *                   the same as it answers `session/new`
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -26,6 +35,7 @@
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
+ *   @effort <level> [later|crash]  switch its own reasoning level and report it, `later` between turns, `crash` then die (`mock-effort.ts`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
@@ -56,7 +66,11 @@ import {
   mockCapabilities,
   openingConfig,
   resolveModel,
+  changeAfter,
+  sessionModes,
+  switchMode,
 } from "./mock-config.ts";
+import { changeEffort } from "./mock-effort.ts";
 import { ticks } from "./mock-ticks.ts";
 
 /** A session as the mock agent saves it in its state folder. */
@@ -229,7 +243,7 @@ const app = agent({ name: "mock-agent" })
     agentCapabilities: mockCapabilities(),
     authMethods: [],
   }))
-  .onRequest("session/new", ({ params }) => {
+  .onRequest("session/new", async ({ params, client }) => {
     if (process.env["MOCK_AUTH"] === "required")
       throw RequestError.authRequired();
     const session: MockSession = {
@@ -243,10 +257,21 @@ const app = agent({ name: "mock-agent" })
     };
     sessions.set(session.id, session);
     save(session);
-    return {
+    const answer = {
       sessionId: session.id,
       configOptions: configOptions(session.config),
+      ...sessionModes(),
     };
+    const after = changeAfter(session.config, "new");
+    if (after) await update(client, session.id, after);
+    return answer;
+  })
+  .onRequest("session/set_mode", async ({ params, client }) => {
+    const session = sessions.get(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const announced = switchMode(session.config, params.modeId);
+    if (announced) await update(client, session.id, announced);
+    return {};
   })
   .onRequest("session/load", async ({ params, client }) => {
     if (process.env["MOCK_LOAD"] === "0")
@@ -271,9 +296,18 @@ const app = agent({ name: "mock-agent" })
         `(replayed answer to: ${prompt.slice(0, 20)})`,
       );
     }
+    // `MOCK_LOAD=updates`: the options come as a `config_option_update` during the load, and the
+    // answer leaves its optional `configOptions` out.
+    if (process.env["MOCK_LOAD"] === "updates") {
+      await update(client, session.id, {
+        sessionUpdate: "config_option_update",
+        configOptions: configOptions(session.config),
+      });
+      return {};
+    }
     return { configOptions: configOptions(session.config) };
   })
-  .onRequest("session/set_config_option", ({ params }) => {
+  .onRequest("session/set_config_option", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     const option = configOptions(session.config).find(
@@ -294,7 +328,10 @@ const app = agent({ name: "mock-agent" })
     // `sticky`: answer a **model** change as if it was taken, and keep the value it had.
     if (!(keepsItsModel() && params.configId === "model"))
       session.config[params.configId] = value;
-    return { configOptions: configOptions(session.config) };
+    const answer = { configOptions: configOptions(session.config) };
+    const after = changeAfter(session.config, params.configId);
+    if (after) await update(client, session.id, after);
+    return answer;
   })
   .onNotification("session/cancel", ({ params }) => {
     cancels.get(params.sessionId)?.();
@@ -347,6 +384,9 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@config":
         await say(client, session.id, JSON.stringify(session.config));
+        break;
+      case "@effort":
+        await changeEffort(client, session, rest, () => save(session));
         break;
       case "@tool": {
         const [kind = "other", ...target] = rest;

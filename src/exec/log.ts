@@ -10,7 +10,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
-import { turnCostSuffix } from "./turn-cost.js";
+import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -47,6 +47,7 @@ const RUNTIME_ONLY = new Set([
   "step.committed",
   "visit.counted",
   "turn.started",
+  "session.configured",
 ]);
 
 /** The prefix of a session key that names its task (`<taskId>:`). */
@@ -67,8 +68,7 @@ export function renderLogText(
     const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
-    // A deterministic trace leaves the cost out (decision 363).
-    const cost = options.deterministic ? "" : turnCostSuffix(event);
+    const cost = options.deterministic ? "" : turnLineSuffix(event); // decision 363
     lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }
@@ -433,6 +433,7 @@ const DESCRIBERS = [
   describeReviewEvent,
   describePostReviewEvent,
   describeProofEvent,
+  describeSessionConfigured,
 ];
 
 const targetText = (t: { kind: string; name?: string }): string =>

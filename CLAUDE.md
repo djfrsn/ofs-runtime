@@ -1,7 +1,15 @@
 # Working in this repository
 
-Read `CONTRIBUTING.md` and `docs/quality.md` first. This file adds what a coding agent needs
+Read `CONTRIBUTING.md`, `docs/principles.md` and `docs/quality.md` first. This file adds what a coding agent needs
 beyond them.
+
+## Design
+
+`docs/principles.md` says what the project is trying to be. Before you design a feature, write a
+request for a task or review a change, hold it against that document: is it small, would another
+team want it as it is, does it belong in the core or around it, what does it record, what does it
+add to a task's time and to what an agent is sent. Say in the design or the request which of the
+principles it bears on. A design that gives one up says so, and the owner decides.
 
 ## Tests
 

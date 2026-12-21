@@ -27,15 +27,11 @@ import { deliverDir, describe, logEvents, writeBodyFile } from "./body.js";
 import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
+import { lookBeforePush, type BeforePush } from "./fresh.js";
 import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
 import { markReady } from "./ready.js";
-import {
-  linkStack,
-  planStack,
-  type StackOutcome,
-  type StackPlan,
-} from "./stack.js";
-import { PROGRAM_TIMEOUT_MS, programPath } from "./programs.js";
+import { linkStack, planStack, stackBase, type StackOutcome } from "./stack.js";
+import { PROGRAM_TIMEOUT_MS, programPath, TOOL_ENV } from "./programs.js";
 import { branchCommit, pushTaskBranch } from "./push.js";
 import { deliveryStartedWithoutEnd } from "./state.js";
 import type { Tracker } from "./tracker.js";
@@ -55,15 +51,6 @@ import type {
   DeliverRemote,
   DeliverStartedPayload,
 } from "./types.js";
-
-/** What the runtime sets for `git` and `gh` on top of the cleaned environment. */
-const TOOL_ENV: NodeJS.ProcessEnv = {
-  /** Never stop for a password prompt: a delivery runs with nobody at the terminal. */
-  GIT_TERMINAL_PROMPT: "0",
-  GH_PROMPT_DISABLED: "1",
-  GH_NO_UPDATE_NOTIFIER: "1",
-  NO_COLOR: "1",
-};
 
 export interface DeliveryOutcome {
   events: NewEvent[];
@@ -125,6 +112,8 @@ export interface DeliveryAsk {
    * started on top of another one are read from their own `deliver.pull_request` events.
    */
   logOf: (taskId: string) => readonly OfsEvent[];
+  /** The last look of a stage that syncs, just before anything is pushed (`fresh.ts`). */
+  beforePush?: BeforePush | undefined;
 }
 
 /** Opens the pull request of the task's branch, or updates the one that is open. */
@@ -186,20 +175,6 @@ async function pullRequest(input: {
   if (ready.readied) payload.readied = true;
   if (delivered.keptBase !== undefined) payload.keptBase = delivered.keptBase;
   return payload;
-}
-
-/**
- * The branch the pull request is opened against: the parent's branch while the parent's own pull
- * request is open, else the stage's `x-ofs.deliver.base` or the remote's default branch, which
- * `deliveryTarget` already chose. A declared base wins, and `planStack` has then left the chain
- * empty (decision 309).
- */
-function stackBase(
-  target: DeliveryTarget,
-  plan: StackPlan | undefined,
-): string {
-  if (plan === undefined || plan.open.length === 0) return target.base;
-  return plan.onto.branch;
 }
 
 /** The remote of a payload, as the log names it (never a URL). */
@@ -320,6 +295,15 @@ async function deliver(
     stackedOn: plan?.open.at(-1),
   });
   if (stopped(described)) return described;
+  // The last look of a stage that syncs, on the base the commit is published against, as late as
+  // it can be: after it come only the text (no git) and the push (docs/delivery.md).
+  const looked = await lookBeforePush({
+    beforePush: ask.beforePush,
+    base: target.base,
+    commit: head.commit,
+  });
+  if (stopped(looked)) return looked;
+  const bodyFile = writeBodyFile(ask, described.render(looked.events));
   const started: DeliverStartedPayload = {
     visit: ask.visit,
     attempt: ask.attempt,
@@ -337,7 +321,7 @@ async function deliver(
     target,
     ask,
     title: deliveryTitle(parsed.data.title, DELIVER_TITLE_MAX),
-    bodyFile: writeBodyFile(ask, described.body),
+    bodyFile,
     commit: pushed.commit,
     run: runGh,
     identity,

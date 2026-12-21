@@ -491,6 +491,11 @@ export interface EventView {
   worker?: string;
   adapter?: string;
   model?: string;
+  /**
+   * The reasoning level the agent reported for a turn's session and who decided it (`selected`
+   * or `default`), on the events a turn writes when it returns; absent: not reported (docs/events.md).
+   */
+  reasoning?: { level: string; source: string };
   type: string;
   payload?: unknown;
 }

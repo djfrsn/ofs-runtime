@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { factoryPaths } from "../../src/exec/home.js";
+import { startPoint } from "../../src/registry/start-point.js";
 import { GitWorktreeWorkspaces } from "../../src/registry/worktrees.js";
 import {
   cli,
@@ -30,6 +31,20 @@ const loggedEventSchema = z.looseObject({
 });
 
 describe("git worktree workspaces", () => {
+  it("reads the current default even when HEAD is unborn or origin/HEAD disappears", async () => {
+    const dir = makeRepo(
+      join(temp("tips"), "app"),
+      "https://github.com/example/app.git",
+    );
+    const main = gitIn(dir, "rev-parse", "HEAD");
+    expect(await startPoint(dir)).toBe(main);
+    gitIn(dir, "update-ref", "refs/remotes/origin/HEAD", main);
+    gitIn(dir, "symbolic-ref", "HEAD", "refs/heads/unborn");
+    expect(await startPoint(dir)).toBe(main);
+    gitIn(dir, "update-ref", "-d", "refs/remotes/origin/HEAD");
+    await expect(startPoint(dir)).rejects.toThrow("no commit to start");
+  });
+
   it("cuts the task branch from the default branch tip, not the checkout’s current branch", async () => {
     const home = temp("home");
     // An upstream repository and a clone of it (the clone has origin/HEAD -> origin/main).

@@ -11,6 +11,15 @@ import { execFile } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, win32 } from "node:path";
 
+/** What the runtime sets for `git` and `gh` on top of the cleaned environment. */
+export const TOOL_ENV: NodeJS.ProcessEnv = {
+  /** Never stop for a password prompt: a delivery runs with nobody at the terminal. */
+  GIT_TERMINAL_PROMPT: "0",
+  GH_PROMPT_DISABLED: "1",
+  GH_NO_UPDATE_NOTIFIER: "1",
+  NO_COLOR: "1",
+};
+
 /** What one run of `git` or `gh` ended as. Never throws for a non-zero exit. */
 export interface ProgramResult {
   /** Exit code, or null when the program could not be started or was killed. */

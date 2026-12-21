@@ -48,6 +48,44 @@ export const DELIVER_CASES: Case[] = [
     expect: [["x-ofs/deliver-rework", F]],
   },
   {
+    name: "deliver: a sync needs rework, where a conflict goes back to",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { sync: true },
+      }),
+    expect: [["x-ofs/deliver-sync", F]],
+  },
+  {
+    name: "deliver: a sync beside rework, with checks, is valid",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { rework: "triage", sync: true, base: "main" },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: sync off needs nothing",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { sync: false },
+      }),
+    expect: [],
+  },
+  {
+    name: "deliver: sync is true or false",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { sync: "yes" },
+      }),
+    expect: [["schema/type", F]],
+  },
+  {
     name: "deliver: a delivering leaf stage of a one-repository factory is valid",
     base: "full",
     mutate: (f) =>

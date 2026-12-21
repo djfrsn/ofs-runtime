@@ -375,6 +375,8 @@ export interface TurnRequest {
    * it ends.
    */
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
+  /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
+  onSession?: (opened: OpenedSession, configured: boolean) => void;
 }
 
 export interface ToolCallRecord {
@@ -447,7 +449,13 @@ export interface TurnResult {
   sessionId?: string;
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
+  reasoning?: { level: string; source: "selected" | "default" }; // absent: not reported
 }
+/** A session opened (`new`), loaded (`load`) or kept with a changed level (`reuse`) for a turn; `reasoning` as the agent reports it. */
+export type OpenedSession = Pick<TurnResult, "model" | "reasoning"> & {
+  sessionId: string;
+  action: "new" | "load" | "reuse";
+};
 
 /**
  * Runs agent turns. Implemented by the ACP harness layer for real agents and by the

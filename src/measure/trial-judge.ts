@@ -7,6 +7,7 @@ import { clip } from "./evidence.js";
 import {
   judgePrompt,
   judgeUsage,
+  noteJudgeSession,
   noteJudgeTurnStarted,
   recordJudgement,
   runJudge,
@@ -119,6 +120,9 @@ export async function judgeCorrectness(
     adapter: worker.harness.type,
     model,
   };
+  const id = { scorer: "correctness (built-in)", slug: "correctness" };
+  const target = { kind: "task" } as const;
+  const judged = { taskId, sessionKey, context, id, target };
   let outcome;
   try {
     outcome = await runJudge({
@@ -140,6 +144,9 @@ export async function judgeCorrectness(
         sessionKey,
         context,
       }),
+      onSession: noteJudgeSession(ctx.store, { taskId, sessionKey, context }),
+      onLost: (lost) =>
+        recordJudgement(ctx.store, { ...judged, outcome: lost }),
     });
   } catch (error) {
     out.notRun = `judge error: ${describeError(error)}`;
@@ -147,7 +154,6 @@ export async function judgeCorrectness(
     return out;
   }
   out.usage = judgeUsage(outcome);
-  const id = { scorer: "correctness (built-in)", slug: "correctness" };
   if (!outcome.ok) {
     recordJudgement(ctx.store, {
       taskId,
