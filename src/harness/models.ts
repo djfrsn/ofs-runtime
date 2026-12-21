@@ -229,7 +229,6 @@ async function selectedOptions(
     before,
     wanted: model,
     answered: updated,
-    offered: optionChoices(option).map((choice) => choice.value),
   });
   return updated;
 }

@@ -294,13 +294,11 @@ export class AcpAgentDriver implements AgentDriver {
         });
         return { live: session, resumed: true, fresh: false };
       } catch (error) {
+        // The handlers are dropped, and the session itself is left to the process: no tidying up
+        // is attempted here, because `session/close` can take the process with it and the turn
+        // this is recovering needs a live one (D-run-5).
         proc.detach(record.sessionId);
         if (!freshAnswers(error, proc)) throw error;
-        // Give the abandoned session up for good (`session/close` when the agent offers one), and
-        // report the configuration failure when that request is what took the process down: there
-        // is then nothing left to open a fresh session on (D-run-5).
-        await proc.closeSession(record.sessionId);
-        if (proc.exited) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,

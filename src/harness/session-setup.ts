@@ -259,27 +259,23 @@ export interface ModelSwitch {
   wanted: string;
   /** The config options the agent answered with. */
   answered: SessionConfigOption[];
-  /** The values the option listed before the request: the ids this agent says it has. */
-  offered: readonly string[];
 }
 
 /**
  * The model the session is on after a model request the agent **answered** (an id it refuses
  * comes back as a rejection, with the ids it offers, before this). The agent may resolve the id
  * to a name of its own (`claude-haiku-4-5` to `haiku`), so what it reports need not be the id
- * asked for: it is the model asked for when the agent reports that id, and also when it reports
- * another name than the option had — the agent moved the session, under a name of its own.
+ * asked for: it is the model asked for when the agent reports that id, and when it reports
+ * another name than the option held — the agent moved the session, under a name of its own.
  *
- * An answer that leaves the value the option already had is the one case the reply alone does not
- * settle, and the agent's **own list** settles it: an id it offers and did not switch to was not
- * applied, which is a `config` error, because the turn and the levels read after it would be
- * another model's; an id it does not offer and took without an error is one it resolved to a name
- * it does list, so that name is the model (decision D-run-4).
- *
- * Nothing outside the agent's own answer is read as evidence. In particular a model put in the
- * process environment is a request like any other and never proof: an agent that does not read
- * the variable, or cannot resolve what it holds, keeps the model it had, so the picker is asked
- * whenever the agent reports one, and an id it refuses fails with the ids it offers.
+ * An answer that leaves the value the option already had is a `config` error, always. Such an
+ * answer proves nothing was selected, and the turn and the reasoning levels read after it would
+ * be another model's. It is not read against the agent's own list of ids, nor against a model the
+ * adapter put in the process environment: an agent that ignores the request, one that cannot
+ * resolve what the variable holds, and one that resolved an id to the name it already reported
+ * all answer exactly alike, so there is nothing in the reply to tell them apart and the one
+ * reading that cannot run a turn on a model nobody asked for is the strict one (D-run-4). The
+ * message names the value the agent does report, which is the one to configure instead.
  *
  * The turn driver and `ofs models --model` decide this here, together: the command never reports
  * a model a turn would refuse, and never refuses one a turn would take.
@@ -287,8 +283,10 @@ export interface ModelSwitch {
 export function selectedModel(ask: ModelSwitch): string {
   const now = ask.answered.find((o) => o.id === ask.optionId)?.currentValue;
   const selected = now === undefined ? undefined : String(now);
-  const stood = selected === ask.before && selected !== ask.wanted;
-  if (selected === undefined || (stood && ask.offered.includes(ask.wanted))) {
+  if (
+    selected === undefined ||
+    (selected === ask.before && selected !== ask.wanted)
+  ) {
     throw new HarnessError(
       "config",
       ask.adapterName,
@@ -360,7 +358,6 @@ async function selectModel(
     before,
     wanted,
     answered: updated,
-    offered: optionValues(option),
   });
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
   ctx.emit?.({

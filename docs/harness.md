@@ -203,9 +203,9 @@ Per `sessionKey`, in order:
    report fewer config options than `session/new` did, so a model or a reasoning level the agent
    offered then may be unselectable now), the driver reports a `load-failed` event and goes on
    with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
-   new conversation rather than failed on being resumed (decision D-run-5). The loaded session is
-   closed (`session/close`, when the agent offers it) before the replacement is opened, so an
-   adapter that keeps a live query per session does not hold the abandoned one. Anything else —
+   new conversation rather than failed on being resumed (decision D-run-5). The abandoned session
+   is left to the process rather than closed: `session/close` is a tidy-up, and one whose timeout
+   takes the process down would cost the task the very recovery this is. Anything else —
    the agent exited, a timeout, nobody signed in — fails the turn, since another session would not
    answer it, and so does any failure on a process that has already exited: asking a dead process
    for a session would replace the real cause with a closed-connection error (D-run-6).
@@ -218,9 +218,11 @@ level the agent does not offer fails the turn with a `config` error that lists w
 offers — but only when the agent answered the request: one that exited, timed out or is not
 signed in while it was asked is reported as that, and not as a model to fix (D-run-6). When the
 agent resolves a model name itself (Claude turns `claude-haiku-4-5` into `haiku` through the
-config option) the event reports what it chose. An answer that leaves the option on a model the
-agent **does** list is a failure to select and fails the turn, so no turn is sent on a model
-nobody asked for; an answer on an id the agent does not list is one it resolved (D-run-4). For
+config option) the event reports what it chose: an option that moves to a name it did not hold is
+the agent saying it took the request. An answer that leaves the name the option already held
+fails the turn, whatever the agent lists and however the id reached it, because that reply is
+the same from an agent that resolved the id and from one that ignored it — and no turn may run
+on a model nobody asked for (D-run-4). For
 Claude the model is also passed as `ANTHROPIC_MODEL`, which selects the exact id — and that id is
 what the turn is recorded as running on, because a picker's name can stand for several versions
 of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the built-in table, the
@@ -231,8 +233,11 @@ decides, highest first: the level the task asked for for the worker's role
 (`ofs run --effort`,
 [`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)),
 the role's `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel`
-from the factory files, and last the level the agent uses by default. Nothing checks the word
-itself earlier: every agent has its own levels, so the check above is the only one.
+from the factory files, and last the level the agent uses by default. No list of levels is kept
+anywhere, because every agent has its own: whether the agent offers the word is settled here and
+only here. What is checked earlier is the **shape** of a level a person types — `ofs run
+--effort` and `start_task` refuse one that is empty or is not a plain word, before the task is
+created (decision D-run-2) — and nothing else about it.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
@@ -250,7 +255,7 @@ reports one — because an agent may offer its reasoning levels only for the mod
 decides the same way, with the same function (`selectedModel`) and the same messages, so the
 command neither reports a model a turn could not get nor refuses one a turn would take. The
 environment is a request and never proof: an agent that ignores the variable, or cannot resolve
-what it holds, keeps the model it had, so its picker is asked too and has to answer for the id.
+what it holds, keeps the model it had, so its picker is asked too and has to move for the id.
 Only an agent that reports no picker is taken at its word; the command then prints the id it was
 given beside the fact that the agent reports no model, never one for the other
 ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)).

@@ -382,14 +382,13 @@ describe("ofs models --model, the way the adapter selects one", () => {
 // An id given to an agent is a request; the model is what the agent itself reports. The two are
 // named apart, and the environment route is never read as proof that the request took.
 describe("ofs models --model, the id asked for and the model reported", () => {
-  // An agent with a picker *does* report its model, so an id given through the environment is
-  // reported beside the name the agent answers with. Claude takes `claude-sonnet-4-5` in
-  // `ANTHROPIC_MODEL` and its picker then reports `sonnet`: that name is the model in use.
+  // An agent that moves to a name of its own for the id it was given is on that model, and the
+  // command names the two apart: Claude takes `claude-sonnet-4-5` and its picker reports
+  // `sonnet`, so the levels are `sonnet`'s and the request is still named beside it.
   it("reports the name the agent gives the model it was passed", async () => {
-    const run = await cli(
-      ["models", "mock-env-option", "--model", "mock-large-alias"],
-      { home: home(temp("state")) },
-    );
+    const run = await cli(["models", "mock", "--model", "mock-large-alias"], {
+      home: home(temp("state")),
+    });
     expect(run.code, run.err).toBe(0);
     // The agent reports `mock-large` for the alias, and the levels are that model's.
     expect(run.out).toContain("mock-large  Mock Large  (selected)");
@@ -397,7 +396,7 @@ describe("ofs models --model, the id asked for and the model reported", () => {
       "for model mock-large, which the agent reports for the requested mock-large-alias): low, high, extra",
     );
     const asJson = await cli(
-      ["models", "mock-env-option", "--model", "mock-large-alias", "--json"],
+      ["models", "mock", "--model", "mock-large-alias", "--json"],
       { home: home(temp("state")) },
     );
     const record = parseJson(
@@ -411,6 +410,22 @@ describe("ofs models --model, the id asked for and the model reported", () => {
     expect(record.asked).toBe("mock-large-alias");
     expect(record.selected).toBe("mock-large");
     expect(record.default).toBeUndefined();
+  });
+
+  // The same id where the environment already put the session on the name it resolves to, so the
+  // answer leaves the option where it was. Nothing then tells a resolved alias from an agent that
+  // ignored the request, and the command says so instead of printing that model's levels for an
+  // id it cannot vouch for — a turn refuses the identical reply (D-run-4).
+  it("refuses an answer that leaves the name the option already held", async () => {
+    const run = await cli(
+      ["models", "mock-env-option", "--model", "mock-large-alias"],
+      { home: home(temp("state")) },
+    );
+    expect(run.code).toBe(1);
+    expect(run.err).toContain(
+      "did not switch to model `mock-large-alias` (it reports `mock-large`)",
+    );
+    expect(run.out).toBe("");
   });
 
   // The other side of the same adapter: the variable could not place the id, so the picker is

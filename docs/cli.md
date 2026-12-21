@@ -267,11 +267,13 @@ it had. Only an agent that reports no model option at all is taken at its word, 
 nothing else to ask.
 
 It is an error (exit 1) when the agent rejects the id — the message lists the ids it offers, which
-is what a mistyped one runs into — when it answers the request and the option still holds a model
-it does list, since nothing was selected, and when the adapter has neither an option nor a
-variable to select with. An agent that answers an id it does **not** list resolved it to a name of
-its own (`claude-sonnet-4-5` reported back as `sonnet`): that name is the model, and the command
-prints it.
+is what a mistyped one runs into — when the adapter has neither an option nor a variable to select
+with, and when the agent answers the request while its option still holds the name it already had,
+since nothing was selected. An agent that **moves** its option to a name of its own
+(`claude-sonnet-4-5` reported back as `sonnet`) took the id: that name is the model, and the
+command prints it. An agent whose option already reads the name it would resolve the id to cannot
+be told from one that ignored the request, so that is refused too, and the message names the value
+it reports — which is the one to ask for instead.
 
 **What is printed is what the agent reports**, never the id it was given. The two are named apart:
 the model is the value of the agent's own model option, and the id `--model` passed is named

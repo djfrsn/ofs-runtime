@@ -79,30 +79,15 @@ export function configOptions(config: MockConfig): SessionConfigOption[] {
   ].filter((option) => option.id !== hiddenOption(config));
 }
 
-/** What the agent advertises at `initialize`. */
-export interface MockCapabilities {
-  loadSession: boolean;
-  mcpCapabilities: { http: boolean; sse: boolean };
-  /** `session/close`, which a client may use to end one session without closing the process. */
-  sessionCapabilities?: { close: Record<string, never> };
-}
-
-/**
- * The capabilities this agent reports. `MOCK_CLOSE` adds `session/close` to them, so a client
- * that abandons a session asks the agent to drop it; `MOCK_CLOSE=hang` then never answers that
- * request, which is the shape that must not take a recovery down with it.
- */
-export function mockCapabilities(): MockCapabilities {
-  const caps: MockCapabilities = {
+/** What the agent advertises at `initialize`. It implements no `session/close`. */
+export function mockCapabilities() {
+  return {
     loadSession: process.env["MOCK_LOAD"] !== "0",
     mcpCapabilities: {
       http: process.env["MOCK_HTTP_MCP"] !== "0",
       sse: false,
     },
   };
-  if (process.env["MOCK_CLOSE"] !== undefined)
-    caps.sessionCapabilities = { close: {} };
-  return caps;
 }
 
 /**
