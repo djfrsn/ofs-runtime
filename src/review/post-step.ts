@@ -17,6 +17,8 @@ import {
 } from "../exec/events.js";
 import { slugify, taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
+import { ownChangeBase } from "../exec/task-base.js";
+import { publishedTarget } from "../deliver/state.js";
 import { DEFAULT_IDENTITY } from "../identity/config.js";
 import type { Identities } from "../identity/tokens.js";
 import { PROGRAM_TIMEOUT_MS, programPath } from "../deliver/programs.js";
@@ -159,7 +161,11 @@ async function post(
   }
   const tree = worktreeOf(ask);
   if ("problem" in tree) return tree;
-  const diff = await linesOf(tree.dir, tree.base, pr.commit);
+  // The pull request's diff starts where the forge's does: after a target sync, at the merge base
+  // of the target the published commit was synced with and that commit (decision 409).
+  const synced = publishedTarget(ask.events);
+  const base = await ownChangeBase(tree.dir, tree.base, synced, pr.commit);
+  const diff = await linesOf(tree.dir, base, pr.commit);
   if ("problem" in diff) return diff;
   const env = buildCommandEnv(ask.commands, GH_ENV);
   const gh = programPath("gh", env);

@@ -212,6 +212,24 @@ function checkLines(times: TaskTimes): string {
 }
 
 /**
+ * The target syncs of delivering stages (docs/delivery.md): runtime time, so the table already
+ * counts them in the runtime's column; this says which part was a sync and which part the fetch.
+ */
+function syncLines(times: TaskTimes): string {
+  if (times.syncs.length === 0) return "";
+  const lines = times.syncs.map((s) => {
+    const fetch =
+      s.fetchMs === undefined
+        ? ""
+        : `, ${durationText(s.fetchMs)} of it the fetch`;
+    const merged = s.merged === undefined ? "" : ` as ${s.merged.slice(0, 12)}`;
+    const target = s.target === undefined ? "" : ` (${s.target.slice(0, 12)})`;
+    return `    ${s.stage} #${s.visit} attempt ${s.attempt}: ${s.outcome} ${s.base ?? "the target"}${target}${merged}, ${durationText(s.durationMs)}${fetch}\n`;
+  });
+  return `  target syncs (runtime steps, in the runtime's time):\n${lines.join("")}`;
+}
+
+/**
  * The turn that was running when the report was made: since when, how long so far, and the tool
  * calls its runner had recorded by then (394). Everything that has ended is still
  * counted to the event that ended it (decision 384); this turn alone is counted to now.
@@ -292,5 +310,5 @@ export function renderTaskTimes(
     names,
     rows,
     columns(times.task),
-  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}${running}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${runningLine(times)}${notes(times)}${checkLines(times)}${commandLines(times.commands, wide)}`;
+  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}${running}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${runningLine(times)}${notes(times)}${checkLines(times)}${syncLines(times)}${commandLines(times.commands, wide)}`;
 }

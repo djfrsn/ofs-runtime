@@ -4,6 +4,7 @@
  * public, a remote's may carry a credential.
  */
 import type { OfsEvent } from "../exec/events.js";
+import { describeSync } from "./sync-log.js";
 
 /** The remote as a line names it: `owner/name` and, when it is known, its host. */
 function where(payload: { repository: string; host?: string }): string {
@@ -36,6 +37,8 @@ export function describeDeliverEvent(e: OfsEvent): string | undefined {
       return `stack failed (${e.payload.cause}): ${e.payload.reason}`;
     case "deliver.artifact_published":
       return `artifact ${e.payload.name} ${e.payload.result === "unknown" ? "published" : e.payload.result} (${e.payload.type}, ${e.payload.bytes} bytes, commit ${e.payload.commit.slice(0, 12)})${as(e.payload)}`;
+    case "deliver.synced":
+      return describeSync(e.payload);
     case "deliver.artifact_skipped":
       return `artifact ${e.payload.name} not published (${e.payload.cause}): ${e.payload.reason}`;
     default:

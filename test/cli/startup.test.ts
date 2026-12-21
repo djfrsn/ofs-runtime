@@ -185,7 +185,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [274, 232],
+        ceilings: [276, 234],
       },
       {
         args: ["evidence", task, "--no-open"],
@@ -210,7 +210,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [546, 505],
+        ceilings: [553, 512],
         statuses: [0, 1],
       },
     ] as const;

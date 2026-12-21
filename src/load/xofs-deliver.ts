@@ -151,6 +151,12 @@ function checkDeliveryRework(scope: Scope, at = "/blueprint"): Diagnostic[] {
     const settings = stage.ext[KEY];
     if (!isObject(settings)) continue;
     const delivery = settings["deliver"];
+    if (
+      isObject(delivery) &&
+      delivery["sync"] === true &&
+      !isString(delivery["rework"])
+    )
+      errors.push(syncWithoutRework(stage.name, here));
     if (!isObject(delivery) || !isString(delivery["rework"])) continue;
     const checks = settings["checks"];
     const name = delivery["rework"];
@@ -173,6 +179,15 @@ function checkDeliveryRework(scope: Scope, at = "/blueprint"): Diagnostic[] {
     }
   }
   return errors;
+}
+
+/** A sync's conflict goes back through rework, so a stage that syncs names where to. */
+function syncWithoutRework(stage: string, here: string): Diagnostic {
+  return diag(
+    "x-ofs/deliver-sync",
+    `stage ${stage}: x-ofs.deliver.sync needs x-ofs.deliver.rework, the stage a conflict of the merge goes back to`,
+    { file: "factory.yaml", pointer: pointer(here, KEY, "deliver", "sync") },
+  );
 }
 
 function writable(scope: Scope, name: string): boolean {

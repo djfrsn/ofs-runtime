@@ -762,6 +762,13 @@ time first. `--times --json` includes `checks[].runs[]` with the event id, visit
 exit code, timeout, duration and the checked commit when recorded. Follow the event id to the
 output. A later attempt in the same visit and a new visit have separate records.
 
+The **target syncs** of a delivering stage with `x-ofs.deliver.sync`
+([delivery.md](delivery.md#syncing-with-the-target-branch)) follow, one line each: the stage, the
+visit and attempt, the outcome, the target branch and its commit, the merge commit when there
+was one, how long the sync took and how much of it was the fetch. A sync is a step of the
+runtime's own, so its time is in the `runtime` column of the table; the line says how much of
+that column it was. `--times --json` has them as `syncs[]`, each with the event id.
+
 Next are the commands of the agents' tool calls that took the most time, at most ten, and beside
 them every command a turn that is running has not ended ("A turn that is running", below):
 the same command line is one entry with its runs counted, however many turns ran it, and blanks

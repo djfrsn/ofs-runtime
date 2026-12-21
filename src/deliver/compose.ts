@@ -2,7 +2,9 @@
  * Putting one description together: the stage's outputs, the key functions checked against the
  * delivered commit, the ticket line, the test plan read from the log and the review section
  * (docs/delivery.md). It runs before anything is pushed, so an entry that does not check out
- * still fails the stage's attempt and is asked again.
+ * still fails the stage's attempt and is asked again. The key functions are checked first, with
+ * git; the text is rendered from the log afterwards, with no git at all (`render`), so the
+ * delivery takes its last look at the target between the two and pushes right after it.
  */
 import { z } from "zod";
 import { deliveryBody, type DeliveryDescription } from "./description.js";
@@ -36,8 +38,6 @@ export interface ComposeInput {
   taskId: string;
   stage: string;
   outputs: DeliverOutputs;
-  /** The task's events in log order, the pending events of this step included. */
-  events: readonly LogEvent[];
   /** The ticket key of the task, from its log. */
   ticket?: string | undefined;
   /** The tracker the factory names, when it names one. */
@@ -55,12 +55,17 @@ export interface ComposeInput {
   commit: string;
   git: string;
   run: RunTool;
+  /** The runtime's merges the delivered commit holds, as git found them (`runtimeMerges`). */
+  heldMerges?: ReadonlySet<string> | undefined;
 }
 
-/** The description of one delivery, or the problem that fails the stage's attempt. */
+/**
+ * The description of one delivery, rendered from the task's events in log order (the pending
+ * events of the step included), or the problem that fails the stage's attempt.
+ */
 export async function composeDescription(
   input: ComposeInput,
-): Promise<Step<{ body: string }>> {
+): Promise<Step<{ render: (events: readonly LogEvent[]) => string }>> {
   const checked = await checkKeyFunctions({
     entries: input.outputs.keyFunctions,
     git: input.git,
@@ -76,13 +81,22 @@ export async function composeDescription(
       },
     };
   }
+  return { render: (events) => render(input, checked, events) };
+}
+
+/** The text of a description whose key functions are checked: no git, only the log. */
+function render(
+  input: ComposeInput,
+  keyFunctions: DeliveryDescription["keyFunctions"],
+  events: readonly LogEvent[],
+): string {
   const description: DeliveryDescription = {
     taskId: input.taskId,
     summary: input.outputs.summary,
     approach: input.outputs.approach,
-    keyFunctions: checked,
+    keyFunctions,
     commit: input.commit,
-    testPlan: testPlan(input.events, input.commit),
+    testPlan: testPlan(events, input.commit, input.heldMerges),
   };
   if (input.repo !== undefined) description.repo = input.repo;
   const ticket = ticketLine(input.ticket, input.tracker);
@@ -90,7 +104,7 @@ export async function composeDescription(
   // The runtime's own line, from the log: no agent supplies which pull request this one is on.
   if (input.stackedOn !== undefined)
     description.stackedOn = `Stacked on [#${input.stackedOn.number}](${input.stackedOn.url}).`;
-  const review = reviewSection(input.events, input.review);
+  const review = reviewSection(events, input.review);
   if (review !== undefined) description.review = review;
-  return { body: deliveryBody(description) };
+  return deliveryBody(description);
 }

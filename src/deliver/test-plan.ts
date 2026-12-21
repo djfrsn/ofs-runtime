@@ -11,6 +11,7 @@ import { z } from "zod";
 import { proofSummary, type CriterionSummary } from "../proof/summary.js";
 import { codeSpan, escapeAsLine } from "./escape.js";
 import { DELIVER_SUMMARY_MAX } from "./settings.js";
+import { syncPlanLines } from "./sync-log.js";
 
 /** The fields of an event this module reads; `OfsEvent` and a pending event both fit it. */
 export interface LogEvent {
@@ -171,9 +172,13 @@ function criterionLines(
 export function testPlan(
   events: readonly LogEvent[],
   deliveredCommit: string,
+  /** The runtime's merges the delivered commit holds, as git found them (`runtimeMerges`). */
+  held: ReadonlySet<string> = new Set(),
 ): PlanLine[] {
+  // The sync of the delivered commit with its target, when the stage syncs (docs/delivery.md).
   return [
     ...checkLines(events, deliveredCommit),
+    ...syncPlanLines(events, deliveredCommit, held),
     ...criterionLines(events, deliveredCommit),
   ];
 }
