@@ -205,7 +205,13 @@ not seen, and a copy of `node` made per test (the old fake `gh`) cost the machin
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
-Windows CI lists the ten slowest files in the job summary, including on passing runs.
+Windows CI splits the root suite across two fresh runners. Each installs both packages.
+Shard 1 also runs the other Windows checks. Both shards finish even if one fails, and
+`test-windows` requires the matrix to succeed. This trades a second install for less
+elapsed time. To reproduce either partition, run `npx vitest run --shard=1/2` or
+`npx vitest run --shard=2/2` from the root. Local `npm run check` runs the whole suite.
+
+Each shard lists its ten slowest files in the job summary, including on passing runs.
 The Vitest JSON report measures from the first test start through the last test finish.
 File spans overlap and omit setup before the first test. Use the job step duration for
 the total. To inspect a local report, run `node .github/windows-summary.mjs vitest-report.json`.

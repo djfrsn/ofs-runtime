@@ -6,7 +6,6 @@ import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
 import { z } from "zod";
 import { factoryId } from "../exec/home.js";
-import { readFactoryTree } from "../load/loader.js";
 import type { Diagnostic, Json, RepoRef } from "../model/types.js";
 import {
   componentSourceOptions,
@@ -15,7 +14,6 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "./config.js";
-import { roleDiagnostics } from "../review/machine.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
 import {
   checkoutFor,
@@ -98,6 +96,7 @@ const validator = () => import("../load/index.js");
 
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
 export async function declaredRepositories(root: string): Promise<RepoRef[]> {
+  const { readFactoryTree } = await import("../load/loader.js");
   const { loaded } = readFactoryTree(root);
   const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
@@ -304,6 +303,7 @@ export async function registerFactory(
       diagnostics,
     );
   // Every role a worker declares (`x-role`) must be mapped on this machine (docs/review.md).
+  const { roleDiagnostics } = await import("../review/machine.js");
   const roleErrors = roleDiagnostics(effective, config).filter(
     (d) => d.severity === "error",
   );

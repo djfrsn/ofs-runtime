@@ -2,10 +2,11 @@
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { costTotalsText } from "../../exec/turn-cost.js";
-import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
+import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/read.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
+import { resolutionLine } from "../resolution-line.js";
 import {
   formatGate,
   formatRepositories,
@@ -13,7 +14,6 @@ import {
   withRuntime,
 } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
-import { resolutionLine } from "./resolve-task.js";
 import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
 export interface ShowFlags {

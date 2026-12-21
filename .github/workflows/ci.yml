@@ -54,7 +54,11 @@ jobs:
   # The deterministic gate on Windows, each part as its own step so that one failure does not
   # hide the next. No browser tests. The tests run with the runner's TEMP, an 8.3 short name
   # (RUNNER~1): paths the runtime compares must come out in the long form git prints.
-  test-windows:
+  windows-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: windows-latest
     steps:
       - name: Keep line endings as committed
@@ -71,32 +75,44 @@ jobs:
       - run: npm ci
         working-directory: ui
       - run: npm ci
+      # Shard 1 has less root test work, so it also runs the other gates once.
       - name: Type check
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run typecheck
       - name: Format check
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run format:check
       - name: Lint pins
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run pins
       - name: Unit tests
         if: always()
-        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json
+        run: npx vitest run --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=default --reporter=json --outputFile.json=vitest-report.json
       - name: Summarize unit test results
         if: always()
-        run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows"
+        run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows (${{ matrix.shard }}/${{ strategy.job-total }})"
       - name: The gate rejects what it exists to reject
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run test:floor
       - name: Build
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run build
       - name: The ui package's check
         id: ui-check
-        if: always()
+        if: always() && matrix.shard == 1
         run: npm run check:ui
       # The check builds ui/dist on success. Keep the independent build as a fallback.
       - name: The ui package's build
-        if: always() && steps.ui-check.outcome != 'success'
+        if: always() && matrix.shard == 1 && steps.ui-check.outcome != 'success'
         run: npm --prefix ui run build
+
+  # Preserve the check name and reject a failed, skipped or cancelled matrix.
+  test-windows:
+    needs: windows-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both Windows shards
+        env:
+          WINDOWS_RESULT: ${{ needs.windows-tests.result }}
+        run: test "$WINDOWS_RESULT" = success

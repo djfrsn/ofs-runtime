@@ -4,20 +4,13 @@
  * machine; each factory keeps its own store, sessions and workspaces.
  */
 import type { CommandEnvRule } from "../exec/command-env.js";
-import { factoryDefaults } from "../exec/config.js";
 import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
 import { factoryDigest } from "../exec/factory-digest.js";
 import { ofsHome } from "../exec/home.js";
-import { checkRunShells } from "../exec/shells.js";
 import { Store, type StoreOptions } from "../exec/store.js";
 import { resolveAdapters, type AdapterConfig } from "../harness/adapters.js";
-import { checkCapabilities } from "../harness/capabilities.js";
-import {
-  AcpAgentDriver,
-  type AcpAgentDriverOptions,
-} from "../harness/driver.js";
+import type { AcpAgentDriverOptions } from "../harness/driver.js";
 import type { HarnessEventListener } from "../harness/events.js";
-import { factoryPermissionPolicy } from "../harness/factory-policy.js";
 import type { PermissionPolicy } from "../harness/permissions.js";
 import {
   turnLimits,
@@ -33,12 +26,11 @@ import {
   type RegisteredFactory,
 } from "../registry/config.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
-import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
+import type { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
-import { machineIdentities } from "../identity/machine.js";
 import type { Identities } from "../identity/tokens.js";
 import { MachineState, type MachineTiming } from "./machine.js";
-import { reviewPolicyFor, type ReviewPolicy } from "../review/policy.js";
+import type { ReviewPolicy } from "../review/policy.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 
 /** What a driver factory gets to build the agent driver of one factory. */
@@ -397,6 +389,7 @@ export class Runtime {
     entry: RegisteredFactory,
     { config, validated, diagnostics }: LoadedFactory,
   ): Promise<FactoryRuntime> {
+    const assembly = await import("./assembly.js");
     const problems: Diagnostic[] = [];
     const { adapters, diagnostics: adapterDiagnostics } = resolveAdapters(
       config.adapters,
@@ -407,16 +400,16 @@ export class Runtime {
     const effective = roles.effective;
     problems.push(
       ...roles.diagnostics,
-      ...checkCapabilities(effective, adapters, {
+      ...assembly.checkCapabilities(effective, adapters, {
         acknowledgeLocalRunner: config.acknowledgeLocalRunners,
         // A review picks one of the role's candidates per task: warn about all of their adapters.
         alsoRunsOn: workerRoleAdapters(effective, config.roles ?? {}),
       }),
       // A command stage whose shell this machine lacks fails every visit, and there is nobody to
       // ask again: the factory is refused before a task starts (docs/execution.md).
-      ...checkRunShells(effective, this.env),
+      ...assembly.checkRunShells(effective, this.env),
     );
-    const factoryPolicy = factoryPermissionPolicy({
+    const factoryPolicy = assembly.factoryPermissionPolicy({
       factory: effective,
       machine: config.permissions,
       env: this.env,
@@ -457,14 +450,14 @@ export class Runtime {
         env: this.env,
         // Turns that belong to no stage (a judge, an improvement proposal) carry no limits
         // of their own: the factory's defaults are the driver's (docs/harness.md).
-        turnLimits: turnLimits(factoryDefaults(effective).turn),
+        turnLimits: turnLimits(assembly.factoryDefaults(effective).turn),
         prices: config.prices,
       };
       if (context.onEvent) driverOptions.onEvent = context.onEvent;
-      return new AcpAgentDriver(driverOptions);
+      return new assembly.AcpAgentDriver(driverOptions);
     };
     const driver = createDriver(store.sessions);
-    const workspaces = new GitWorktreeWorkspaces({
+    const workspaces = new assembly.GitWorktreeWorkspaces({
       checkoutFor: (repo) => findCheckout(this.config(), repo),
     });
     const runtimeOptions: FactoryRuntimeOptions = {
@@ -472,11 +465,11 @@ export class Runtime {
       // The factory's own files, before this machine's roles: the machine config is not in it.
       digest: factoryDigest(validated),
       fresh: () => this.freshDigest(entry),
-      review: reviewPolicyFor(config.roles ?? {}, validated, adapters),
+      review: assembly.reviewPolicyFor(config.roles ?? {}, validated, adapters),
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },
-      identities: machineIdentities(config, this.env, this.forge),
+      identities: assembly.machineIdentities(config, this.env, this.forge),
       leaseTtlMs: this.options.leaseTtlMs,
       cancelPollMs: this.pollMs,
     };
