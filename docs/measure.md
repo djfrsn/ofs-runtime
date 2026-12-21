@@ -47,7 +47,10 @@ x-ofs:
 ### Scoring a task
 
 `scoreTask({ factory, store, taskId, driver, scorer?, ignoreSampling?, force? })`, or
-`ofs score <task> [--scorer <name>]`.
+`ofs score <task> [--scorer <name>]`. The task is named by its id or by a ticket key only one task
+of the factory carries ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)); `--task <task>` names
+it instead of the argument, for the one key this command reads as its own subcommand
+(`agreement`).
 
 - Only a task that has **completed or failed** is scored (**Choice:** a failed task can be
   judged too; a queued, running or waiting task cannot).

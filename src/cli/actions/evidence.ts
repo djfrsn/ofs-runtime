@@ -5,10 +5,11 @@ import { readBlob } from "../../proof/blobs.js";
 import { openFile } from "../../proof/open.js";
 import { renderSheet, renderTextSummary } from "../../proof/sheet.js";
 import { proofSummary } from "../../proof/summary.js";
-import { factoryRef, locateTask } from "../../runtime/records.js";
+import { factoryRef, locateTask, storedTicket } from "../../runtime/records.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface EvidenceFlags {
   out?: string;
@@ -16,25 +17,39 @@ export interface EvidenceFlags {
   json?: boolean;
 }
 
+/** What every result of this command names the task by (decision 403). */
+interface EvidenceTask {
+  task: string;
+  ticket?: string | undefined;
+}
+
 export function evidenceAction(
   context: CliContext,
-  taskId: string,
+  named: string,
   opts: EvidenceFlags,
 ): Promise<void> {
   const { io } = context;
-  return withRuntime(context, (runtime) => {
-    const { entry, store } = locateTask(runtime, taskId);
+  return withRuntime(context, async (runtime) => {
+    // A task id, or a ticket key of the factory the current directory chooses (403).
+    const { entry, store, task } = locateTask(
+      runtime,
+      await taskIdOf(runtime, named, runtime),
+    );
+    const taskId = task.id;
+    // The key beside the id, so a sheet asked for by key says which task it is of (403).
+    const ticket = storedTicket(store, taskId);
+    const whose: EvidenceTask = { task: taskId, ticket };
     const events = store.events(taskId);
     const summary = proofSummary(events);
     if (summary.plan === null) {
       if (opts.json)
         json(io, {
-          task: taskId,
+          ...whose,
           factory: factoryRef(entry),
           sheet: null,
           summary,
         });
-      else io.stdout(renderTextSummary(events));
+      else io.stdout(renderTextSummary(events, taskName(taskId, ticket)));
       return EXIT.ok;
     }
     const file =
@@ -51,16 +66,11 @@ export function evidenceAction(
     const opened =
       opts.open !== false && !opts.json ? openFile(file, runtime.env) : false;
     if (opts.json) {
-      json(io, {
-        task: taskId,
-        factory: factoryRef(entry),
-        sheet: file,
-        summary,
-      });
+      json(io, { ...whose, factory: factoryRef(entry), sheet: file, summary });
       return EXIT.ok;
     }
     const passed = summary.criteria.filter((c) => c.status === "passed").length;
-    io.stdout(`evidence sheet of task ${taskId}: ${file}\n`);
+    io.stdout(`evidence sheet of ${taskName(taskId, ticket)}: ${file}\n`);
     io.stdout(
       `  ${passed} of ${summary.criteria.length} criteria proven by the runtime${summary.plan.approved ? "" : " (the plan was not approved)"}\n`,
     );

@@ -11,7 +11,7 @@ import { answererText } from "../exec/answerer.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import type { GateSummary, RunSummary } from "../runtime/api.js";
 import { openRuntime, type Runtime } from "../runtime/runtime.js";
-import type { TaskWorktree } from "../registry/worktrees.js";
+import type { TaskWorktree } from "../registry/task-worktrees.js";
 import {
   invocationRuntimeOptions,
   type CliContext,
@@ -71,8 +71,14 @@ export function formatGate(
   gate: GateSummary,
   options: { presented?: boolean } = {},
 ): string {
+  // The task's ticket key is named beside its id, so a person reading the inbox can tell which
+  // slice of the plan each gate belongs to (decision 403).
+  const task =
+    gate.ticket === undefined
+      ? `task ${gate.taskId}`
+      : `task ${gate.taskId} (ticket ${gate.ticket})`;
   const out = [
-    `gate ${gate.id}  ${gate.factory.name} / task ${gate.taskId} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
+    `gate ${gate.id}  ${gate.factory.name} / ${task} / stage ${gate.stage} / gate ${gate.gate}  (open ${age(gate.ageSeconds)})`,
     `  question: ${gate.question.trim()}`,
   ];
   if (gate.note !== undefined) out.push(noteLine(gate.note));
@@ -112,33 +118,50 @@ function resultCommand(r: TaskWorktree): string {
   return `see the result: git -C ${where} log --oneline ${r.baseCommit.slice(0, 12)}..${r.branch}`;
 }
 
+/** A task as a confirmation names it: its id, and its ticket key when it carries one. */
+export interface NamedTask {
+  id: string;
+  ticket?: string | undefined;
+}
+
+/**
+ * How a reader names a task: its id, with its ticket key beside it when it carries one, so every
+ * confirmation says which slice of the plan the task is (decision 403).
+ */
+export function taskName(taskId: string, ticket: string | undefined): string {
+  return ticket === undefined
+    ? `task ${taskId}`
+    : `task ${taskId} (ticket ${ticket})`;
+}
+
 /** Prints how a run ended and returns the exit code. */
 export function reportOutcome(io: CliIO, outcome: RunSummary): number {
-  printHolds(io, outcome.taskId, outcome.holds);
+  const task = taskName(outcome.taskId, outcome.ticket);
+  printHolds(io, task, outcome.holds);
   switch (outcome.status) {
     case "completed":
-      io.stdout(`task ${outcome.taskId} completed\n`);
+      io.stdout(`${task} completed\n`);
       io.stdout(formatRepositories(outcome.repositories));
       return EXIT.ok;
     case "waiting_gate":
-      io.stdout(`task ${outcome.taskId} waits at a gate\n`);
+      io.stdout(`${task} waits at a gate\n`);
       for (const gate of outcome.openGates) io.stdout(formatGate(gate));
       return EXIT.ok;
     case "failed":
       io.stdout(
-        `task ${outcome.taskId} failed: ${outcome.failureReason ?? "unknown reason"}\n  retry with: ofs retry ${outcome.taskId}\n`,
+        `${task} failed: ${outcome.failureReason ?? "unknown reason"}\n  retry with: ofs retry ${outcome.taskId}\n`,
       );
       return EXIT.failed;
     case "cancelled":
-      io.stdout(`task ${outcome.taskId} was cancelled\n`);
+      io.stdout(`${task} was cancelled\n`);
       return EXIT.failed;
     case "waiting_retry":
       io.stdout(
-        `task ${outcome.taskId} waits to run its command again${outcome.retryDueAt === undefined ? "" : `, due at ${outcome.retryDueAt}`}\n  continue it here with: ofs resume ${outcome.taskId}\n`,
+        `${task} waits to run its command again${outcome.retryDueAt === undefined ? "" : `, due at ${outcome.retryDueAt}`}\n  continue it here with: ofs resume ${outcome.taskId}\n`,
       );
       return EXIT.ok;
     default:
-      io.stdout(`task ${outcome.taskId} is ${outcome.status}\n`);
+      io.stdout(`${task} is ${outcome.status}\n`);
       return EXIT.ok;
   }
 }
@@ -146,11 +169,11 @@ export function reportOutcome(io: CliIO, outcome: RunSummary): number {
 /** What keeps a task where it is until a person acts, one line each. */
 function printHolds(
   io: CliIO,
-  taskId: string,
+  task: string,
   holds: readonly TaskHold[] | undefined,
 ): void {
   for (const hold of holds ?? [])
-    io.stdout(`task ${taskId} is held: ${hold.message}\n`);
+    io.stdout(`${task} is held: ${hold.message}\n`);
 }
 
 export function json(io: CliIO, value: unknown): void {

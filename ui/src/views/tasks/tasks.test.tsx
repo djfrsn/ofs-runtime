@@ -140,6 +140,13 @@ function rowIds(): string[] {
   );
 }
 
+/** The ticket key shown on each row or card that has one (`ofs run --ticket`). */
+function ticketCells(): string[] {
+  return [...document.querySelectorAll('[data-slot="task-ticket"]')].map((e) =>
+    (e.textContent ?? "").trim(),
+  );
+}
+
 function valueOf(element: HTMLElement): string | null {
   if (element instanceof HTMLInputElement) return element.value;
   if (element instanceof HTMLSelectElement) return element.value;
@@ -159,6 +166,25 @@ test("the list shows every task, newest first, and says how many it shows of how
   expect(screen.getByText("5 tasks")).toBeTruthy();
   expect(screen.getByRole("search")).toBeTruthy();
   expect(screen.getByText("(empty request)")).toBeTruthy();
+});
+
+test("a ticket key is shown beside the id, in the list and on the board, and the filter matches it", async () => {
+  const keyed = task({ id: "t-6", ticket: "0.2.5-2", stage: "plan" });
+  const answer = json(response({ tasks: [...response().tasks, keyed] }));
+  const { rerender } = show("#/tasks", answer);
+  await screen.findByText("6 of 6 tasks");
+  // Exactly one row shows a key: the five tasks without one show none.
+  expect(ticketCells()).toEqual(["0.2.5-2"]);
+
+  // The free-text filter matches the key, so a person finds the slice by the name they chose.
+  const input = screen.getByRole("searchbox", { name: "Filter tasks by text" });
+  fireEvent.change(input, { target: { value: "0.2.5-2" } });
+  await waitFor(() => expect(rowIds()).toEqual(["t-6"]));
+
+  // A card of the board names it beside the id too.
+  rerender("#/tasks?view=board");
+  await screen.findByRole("list", { name: "Tasks by stage" });
+  expect(ticketCells()).toEqual(["0.2.5-2"]);
 });
 
 test("a status is never colour alone: a symbol, a word and what it means; a stale run says so", async () => {

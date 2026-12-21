@@ -10,6 +10,7 @@ import { locateTask } from "../../runtime/records.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface DocumentFlags {
   version?: string;
@@ -18,19 +19,24 @@ export interface DocumentFlags {
 
 export function documentAction(
   context: CliContext,
-  taskId: string,
+  named: string,
   name: string,
   opts: DocumentFlags,
 ): Promise<void> {
   const { io } = context;
-  return withRuntime(context, (runtime) => {
+  return withRuntime(context, async (runtime) => {
     if (opts.version !== undefined && !/^[1-9][0-9]{0,8}$/.test(opts.version)) {
       io.stderr(
         `error: --version must be a version number of 1 or more, not ${JSON.stringify(opts.version)}\n`,
       );
       return EXIT.usage;
     }
-    const { store } = locateTask(runtime, taskId);
+    // A task id, or a ticket key of the factory the current directory chooses (403).
+    const { store, task } = locateTask(
+      runtime,
+      await taskIdOf(runtime, named, runtime),
+    );
+    const taskId = task.id;
     const version =
       opts.version === undefined ? undefined : Number(opts.version);
     const found = storedDocument(store, taskId, name, version);

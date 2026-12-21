@@ -1,6 +1,7 @@
 /**
  * The filters of the task list, read from and written to the address: `factory`, `status`, `stage`, `q`, `ids` (comma-separated), `view=board` and
- * `sort=finished`. Pure, so the rules are tested on their own.
+ * `sort=finished`. Pure, so the rules are tested on their own. The free text `q` matches the
+ * task's ticket key as well as its id, request, factory, stage and status.
  */
 import type { TaskRowView } from "../../../../src/ui/server/api-types.ts";
 
@@ -48,8 +49,9 @@ export function tasksAddress(filters: Filters): string {
 
 function matchesText(task: TaskRowView, q: string): boolean {
   if (q === "") return true;
+  // The ticket key is matched too: a person filters by the slice of the plan (`0.2.5-2`).
   const haystack =
-    `${task.id} ${task.title} ${task.factory.name} ${task.stage ?? ""} ${task.status}`.toLowerCase();
+    `${task.id} ${task.ticket ?? ""} ${task.title} ${task.factory.name} ${task.stage ?? ""} ${task.status}`.toLowerCase();
   return haystack.includes(q.toLowerCase());
 }
 

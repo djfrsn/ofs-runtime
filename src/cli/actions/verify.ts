@@ -11,7 +11,8 @@ import {
 } from "../../runtime/read.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
-import { json } from "../shared.js";
+import { json, taskName } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface VerifyFlags {
   all?: boolean;
@@ -26,7 +27,7 @@ const differenceLine = (d: Difference): string =>
   `  [${d.kind}] ${d.message}\n`;
 
 function printTask(io: CliIO, result: TaskVerificationResult): void {
-  const where = `task ${result.taskId} in ${result.factory.name} (${result.factory.id})`;
+  const where = `${taskName(result.taskId, result.ticket)} in ${result.factory.name} (${result.factory.id})`;
   if (result.consistent) {
     io.stdout(`${where}: consistent (${result.events} events)\n`);
     return;
@@ -53,8 +54,11 @@ function printAll(
   const differing = results.filter((r) => !r.consistent);
   for (const r of differing) {
     const kinds = [...new Set(r.differences.map((d) => d.kind))].join(", ");
+    // The task's ticket key beside its id, so a row says which slice of the plan it is.
+    const named =
+      r.ticket === undefined ? r.taskId : `${r.taskId} (ticket ${r.ticket})`;
     io.stdout(
-      `  ${r.factory.name} ${r.taskId}: ${r.differences.length} difference${r.differences.length === 1 ? "" : "s"} (${kinds})\n`,
+      `  ${r.factory.name} ${named}: ${r.differences.length} difference${r.differences.length === 1 ? "" : "s"} (${kinds})\n`,
     );
   }
   if (differing.length === 0) {
@@ -135,12 +139,20 @@ export async function verifyAction(
       context.setExitCode(EXIT.usage);
       return;
     }
-    // Without `--factory` the task id is looked up in every registered factory.
+    // Without `--factory` a task id is looked up in every registered factory, and a ticket key in
+    // the factory the current directory chooses (`taskIdOf`, decision 403).
     const factory =
       opts.factory === undefined
         ? undefined
         : await selectFactory(selectOptions(context, opts.factory, env));
-    const result = verifyTask(home, taskId, factory ? { factory } : {});
+    const named =
+      factory === undefined
+        ? await taskIdOf(home, taskId, {
+            cwd: context.options.cwd,
+            env: context.options.env,
+          })
+        : taskId;
+    const result = verifyTask(home, named, factory ? { factory } : {});
     if (opts.json) json(io, result);
     else printTask(io, result);
     context.setExitCode(result.consistent ? EXIT.ok : EXIT.failed);

@@ -81,6 +81,14 @@ export interface PayloadMap extends ModulePayloads {
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
     /**
+     * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
+     * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
+     * by a version before the one that records it (the published 0.2.5 included), and
+     * such a task is on `ofs/<task id>` whenever its workspace is first
+     * prepared, key or no key (decision 404).
+     */
+    branch?: string;
+    /**
      * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
      * `effort`): it replaces the role's configured `reasoningLevel` for this task only
      * (docs/cli.md, `src/exec/effort.ts`).
