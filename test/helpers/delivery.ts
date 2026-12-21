@@ -44,6 +44,20 @@ export function makeRemote(
   return copyRemote(bare, files);
 }
 
+/**
+ * A clone of the remote as this machine's checkout. A clone is what a person has, and it is what
+ * sets `refs/remotes/origin/HEAD`, from which the runtime takes the default target branch.
+ */
+export function cloneCheckout(
+  dir: string,
+  remote: string,
+  name = "demo-app",
+): string {
+  const checkout = join(dir, name);
+  git(dir, "clone", "-q", remote, checkout);
+  return checkout;
+}
+
 /** Independent copies of a bare remote and its initial clone, with Git's branch tracking. */
 export function makeDeliveryRepos(
   remoteDir: string,
