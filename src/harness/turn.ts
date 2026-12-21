@@ -3,14 +3,244 @@
  * the agent's message text, its tool calls (with the policy's answers) and usage.
  */
 import type {
+  SessionConfigOption,
+  SessionModeState,
   SessionUpdate,
   ToolCall,
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
-import type { ToolCallRecord } from "../model/types.js";
+import type {
+  OpenedSession,
+  ToolCallRecord,
+  TurnRequest,
+  TurnResult,
+} from "../model/types.js";
+import type { AcpAgentProcess, SessionHandlers } from "./acp-client.js";
+import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
 import { commandPaths } from "./permissions.js";
+import type { LiveSession, SessionForTurn } from "./session-live.js";
+import {
+  configureSession,
+  currentValue,
+  findOption,
+  reportedReasoning,
+  type ConfigureContext,
+  type SessionSettings,
+} from "./session-setup.js";
+
+/** What configuring a session reads that does not depend on the session itself. */
+export type ConfigureBase = Omit<
+  ConfigureContext,
+  "process" | "sessionId" | "configOptions" | "modes" | "latest"
+>;
+
+/** The calls of the agent process a session's configuration makes. */
+type WatchedProcess = Pick<
+  AcpAgentProcess,
+  "setConfigOption" | "setMode" | "detach"
+>;
+
+/** The level of a live session as `LiveSession.recorded` keeps it. */
+export function levelKey(live: LiveSession): string {
+  return JSON.stringify(live.reasoning ?? null);
+}
+
+/**
+ * Tells the executor of a session the driver opened or loaded for the turn, before its prompt, so
+ * what the agent reported for it is recorded even when the turn fails (decision 405). A
+ * session the driver keeps is told again only when its level changed since it was last recorded
+ * (the agent changed it between turns).
+ */
+export function reportOpened(
+  request: TurnRequest,
+  opened: SessionForTurn,
+): void {
+  const { live } = opened;
+  if (request.onSession === undefined) return;
+  if (opened.action === "reuse" && live.recorded === levelKey(live)) return;
+  const report: OpenedSession = {
+    sessionId: live.sessionId,
+    action: opened.action,
+  };
+  if (live.model !== undefined) report.model = live.model;
+  if (live.reasoning !== undefined) report.reasoning = live.reasoning;
+  request.onSession(report, true);
+  live.recorded = levelKey(live);
+}
+
+/**
+ * The config options of a session as the agent last gave them while the driver loads and
+ * configures it, in the order they arrive: a `config_option_update` it sends (during
+ * `session/load`, or while it answers a selection, as `session/set_mode` answers with none) or
+ * the answer to `session/set_config_option`, whichever came last. The level and model the
+ * session is recorded with are read from these, so an update the agent sent while it was being
+ * configured is not lost (decision 405).
+ */
+export class ConfigWatch {
+  private latest: SessionConfigOption[] | undefined;
+  private readonly proc: WatchedProcess;
+  private readonly request: TurnRequest;
+  private readonly base: ConfigureBase;
+  private readonly adapter: AdapterConfig;
+
+  constructor(proc: WatchedProcess, request: TurnRequest, base: ConfigureBase) {
+    this.proc = proc;
+    this.request = request;
+    this.base = base;
+    this.adapter = base.adapter;
+  }
+
+  /**
+   * Selects the opened session's settings (`configureSession`) through this watch, and reads
+   * the level as the agent last gave it. When a selection fails, the session is reported as not
+   * configured and its handlers are dropped before the error goes on.
+   */
+  async configure(
+    opened: { sessionId: string; action: "new" | "load" },
+    answer: {
+      configOptions?: SessionConfigOption[] | null;
+      modes?: SessionModeState | null;
+    },
+  ): Promise<SessionSettings> {
+    const context: ConfigureContext = {
+      ...this.base,
+      process: this.process,
+      sessionId: opened.sessionId,
+      configOptions: this.start(answer.configOptions, opened.action),
+      modes: answer.modes ?? null,
+      // Every step sees what the agent last gave, so a level it announced while it switched
+      // mode is the one the selection compares with, and the model is read from the same.
+      latest: () => this.latest,
+    };
+    try {
+      return this.settle(await configureSession(context));
+    } catch (error) {
+      this.unconfigured(opened);
+      this.proc.detach(opened.sessionId);
+      throw error;
+    }
+  }
+
+  /** The session's handlers until its turn takes over: settings kept, history ignored, tools refused. */
+  readonly handlers: SessionHandlers = {
+    onUpdate: ({ update }) => {
+      if (update.sessionUpdate !== "config_option_update") return;
+      this.latest = update.configOptions;
+      this.updates += 1;
+    },
+    onPermission: () => ({ outcome: { outcome: "cancelled" } }),
+  };
+
+  /** How many `config_option_update`s the agent has sent so far. */
+  private updates = 0;
+
+  /**
+   * The calls the configuration makes. An answer's options are the latest unless an update came
+   * while it was awaited: that update is newer than the answer, so the answer must not undo it.
+   */
+  readonly process: ConfigureContext["process"] = {
+    setConfigOption: async (sessionId, configId, value) => {
+      const before = this.updates;
+      const options = await this.proc.setConfigOption(
+        sessionId,
+        configId,
+        value,
+      );
+      if (this.updates === before) this.latest = options;
+      return options;
+    },
+    setMode: (sessionId, modeId) => this.proc.setMode(sessionId, modeId),
+  };
+
+  /**
+   * The options configuration starts from. A load: those of its answer, else (an answer may
+   * leave its optional `configOptions` out) the last ones the agent sent meanwhile; the history
+   * it replays comes before its answer. A new session: the last ones the agent sent for it, else
+   * those of its answer; its id exists only once the agent answered, so an update for it comes
+   * with or after the answer (`AcpAgentProcess` keeps one that comes before the driver attaches).
+   */
+  private start(
+    given: SessionConfigOption[] | null | undefined,
+    action: "new" | "load",
+  ): SessionConfigOption[] {
+    const answered = given ?? undefined;
+    this.latest =
+      (action === "new"
+        ? (this.latest ?? answered)
+        : (answered ?? this.latest)) ?? [];
+    return this.latest;
+  }
+
+  /**
+   * The level the agent last gave for the session; `selected` only once configuration reached
+   * the end, where the worker's level was selected or already stood (`requested`).
+   */
+  private reasoning(requested: string | undefined): TurnResult["reasoning"] {
+    const option = findOption(this.latest ?? [], this.adapter.reasoningVia);
+    return reportedReasoning(option, requested);
+  }
+
+  /** The settings configuration read, with the level as the agent last gave it. */
+  private settle(settings: SessionSettings): SessionSettings {
+    const out: SessionSettings = { ...settings };
+    const reasoning = this.reasoning(
+      this.request.worker.harness.reasoningLevel,
+    );
+    if (reasoning === undefined) delete out.reasoning;
+    else out.reasoning = reasoning;
+    return out;
+  }
+
+  /**
+   * A session that opened but whose mode, model or reasoning level could not be selected: the
+   * model and level the agent last gave for it are told, marked not configured, before the error
+   * goes on, so the record keeps them (decision 405). The level is never `selected`: the
+   * reasoning level is selected last, so a failure means the runtime's selection did not stand,
+   * even when the agent's own level reads the same.
+   */
+  private unconfigured(opened: {
+    sessionId: string;
+    action: "new" | "load";
+  }): void {
+    if (this.request.onSession === undefined) return;
+    const report: OpenedSession = { ...opened };
+    const options = this.latest ?? [];
+    const model = currentValue(findOption(options, this.adapter.modelVia));
+    if (model !== undefined && model !== "") report.model = model;
+    const reasoning = this.reasoning(undefined);
+    if (reasoning !== undefined) report.reasoning = reasoning;
+    this.request.onSession(report, false);
+  }
+}
+
+/**
+ * A `config_option_update` the agent sends on a live session, during a turn or between turns:
+ * the model and reasoning level it reports now replace the ones read when the session opened,
+ * so the next turn records them as they are (decision 405). A level the agent moved to is
+ * its own (`default`), even when it has the name of the one the worker asked for: the runtime
+ * selected nothing; an unchanged level keeps who decided it. The model is left as it is when the
+ * adapter was started with it in its environment (`pinnedModel`), as `configureSession` does.
+ * True when the update was a config update; any other changes nothing.
+ */
+export function noteConfigUpdate(
+  live: SessionSettings,
+  update: SessionUpdate,
+  adapter: AdapterConfig,
+  pinnedModel: boolean,
+): boolean {
+  if (update.sessionUpdate !== "config_option_update") return false;
+  const options = update.configOptions;
+  const model = currentValue(findOption(options, adapter.modelVia));
+  if (!pinnedModel && model !== undefined && model !== "") live.model = model;
+  const option = findOption(options, adapter.reasoningVia);
+  const reasoning = reportedReasoning(option, undefined);
+  if (reasoning === undefined) delete live.reasoning;
+  else if (reasoning.level !== live.reasoning?.level)
+    live.reasoning = reasoning;
+  return true;
+}
 
 type ToolInfo = Partial<ToolCall> | ToolCallUpdate;
 

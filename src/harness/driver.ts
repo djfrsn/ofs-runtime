@@ -9,8 +9,7 @@
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionConfigOption,
-  SessionModeState,
+  SessionUpdate,
 } from "@agentclientprotocol/sdk";
 import {
   DEFAULT_TURN_SETTINGS,
@@ -42,17 +41,26 @@ import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
 import { freshAnswers } from "./session-retry.js";
+import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
-  configureSession,
-  type ConfigureContext,
   modelEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
 import { turnUsage, usageEvent } from "./turn-usage.js";
-import { toolCommand, toolName, toolPaths, TurnCollector } from "./turn.js";
+import {
+  ConfigWatch,
+  levelKey,
+  type ConfigureBase,
+  noteConfigUpdate,
+  reportOpened,
+  toolCommand,
+  toolName,
+  toolPaths,
+  TurnCollector,
+} from "./turn.js";
 
 export interface AcpAgentDriverOptions {
   /** Adapter table (see `resolveAdapters`). */
@@ -79,26 +87,6 @@ export interface AcpAgentDriverOptions {
    * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
    */
   prices?: PricesConfig | undefined;
-}
-
-interface LiveSession {
-  processKey: string;
-  process: AcpAgentProcess;
-  sessionId: string;
-  adapter: string;
-  cwd: string;
-  turns: number;
-  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
-  lastReportedCost?: number;
-  /** The model selected when the session was opened or loaded, when known. */
-  model?: string;
-}
-
-interface OpenedSession {
-  live: LiveSession;
-  resumed: boolean;
-  /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
-  fresh: boolean;
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -200,7 +188,7 @@ export class AcpAgentDriver implements AgentDriver {
     name: string,
     adapter: AdapterConfig,
     cwd: string,
-  ): Promise<OpenedSession> {
+  ): Promise<SessionForTurn> {
     const modelEnv = modelEnvOf(adapter, request.worker);
     const [processKey, proc] = await this.processFor(
       request,
@@ -224,31 +212,21 @@ export class AcpAgentDriver implements AgentDriver {
         sessionId: live.sessionId,
         action: "reuse",
       });
-      return { live, resumed: true, fresh: false };
+      return { live, action: "reuse", resumed: true, fresh: false };
     }
     this.live.delete(request.sessionKey);
 
     const meta = sessionMeta(adapter, request.worker);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
-    const configure = (
-      sessionId: string,
-      configOptions: SessionConfigOption[] | null | undefined,
-      modes: SessionModeState | null | undefined,
-    ) => {
-      const context: ConfigureContext = {
-        process: proc,
-        adapterName: name,
-        adapter,
-        worker: request.worker,
-        sessionId,
-        sessionKey: request.sessionKey,
-        configOptions: configOptions ?? [],
-        modes: modes ?? null,
-        modelInEnv: Object.keys(modelEnv).length > 0,
-      };
-      if (this.emit) context.emit = this.emit;
-      return configureSession(context);
+    // Configured through a watch that keeps the options the agent last gave (405).
+    const base: ConfigureBase = {
+      adapterName: name,
+      adapter,
+      worker: request.worker,
+      sessionKey: request.sessionKey,
+      modelInEnv: Object.keys(modelEnv).length > 0,
     };
+    if (this.emit) base.emit = this.emit;
 
     const record = this.table.get(request.sessionKey);
     if (
@@ -258,11 +236,9 @@ export class AcpAgentDriver implements AgentDriver {
       adapter.capabilities.loadSession &&
       proc.canLoad
     ) {
-      // History replayed during load is not part of this turn: ignore it, refuse tools.
-      proc.attach(record.sessionId, {
-        onUpdate: () => undefined,
-        onPermission: () => ({ outcome: { outcome: "cancelled" } }),
-      });
+      // History replayed during load is not part of this turn: ignore it (not its settings), refuse tools.
+      const watch = new ConfigWatch(proc, request, base);
+      proc.attach(record.sessionId, watch.handlers);
       try {
         const loaded = await proc.loadSession({
           sessionId: record.sessionId,
@@ -270,12 +246,12 @@ export class AcpAgentDriver implements AgentDriver {
           mcpServers,
           ...(meta ? { _meta: meta } : {}),
         });
-        const { model } = await configure(
-          record.sessionId,
-          loaded.configOptions,
-          loaded.modes,
+        const settings = await watch.configure(
+          { sessionId: record.sessionId, action: "load" },
+          loaded,
         );
         const session: LiveSession = {
+          ...settings,
           processKey,
           process: proc,
           sessionId: record.sessionId,
@@ -283,7 +259,6 @@ export class AcpAgentDriver implements AgentDriver {
           cwd,
           turns: record.turns,
         };
-        if (model !== undefined) session.model = model;
         this.live.set(request.sessionKey, session);
         this.emit?.({
           type: "session",
@@ -292,7 +267,7 @@ export class AcpAgentDriver implements AgentDriver {
           sessionId: record.sessionId,
           action: "load",
         });
-        return { live: session, resumed: true, fresh: false };
+        return { live: session, action: "load", resumed: true, fresh: false };
       } catch (error) {
         // The handlers are dropped, and the session itself is left to the process: no tidying up
         // is attempted here, because `session/close` can take the process with it and the turn
@@ -314,12 +289,14 @@ export class AcpAgentDriver implements AgentDriver {
       mcpServers,
       ...(meta ? { _meta: meta } : {}),
     });
-    const { model } = await configure(
-      created.sessionId,
-      created.configOptions,
-      created.modes,
+    const watch = new ConfigWatch(proc, request, base);
+    proc.attach(created.sessionId, watch.handlers);
+    const settings = await watch.configure(
+      { sessionId: created.sessionId, action: "new" },
+      created,
     );
     const session: LiveSession = {
+      ...settings,
       processKey,
       process: proc,
       sessionId: created.sessionId,
@@ -327,7 +304,6 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       turns: 0,
     };
-    if (model !== undefined) session.model = model;
     this.live.set(request.sessionKey, session);
     this.emit?.({
       type: "session",
@@ -336,7 +312,7 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: created.sessionId,
       action: "new",
     });
-    return { live: session, resumed: false, fresh: true };
+    return { live: session, action: "new", resumed: false, fresh: true };
   }
 
   private answerPermission(
@@ -408,6 +384,10 @@ export class AcpAgentDriver implements AgentDriver {
     const opened = await this.openSession(request, name, adapter, cwd);
     const { live } = opened;
     const proc = live.process;
+    reportOpened(request, opened);
+    const pinned = Object.keys(modelEnvOf(adapter, request.worker)).length > 0;
+    const noteConfig = (update: SessionUpdate) =>
+      noteConfigUpdate(live, update, adapter, pinned);
 
     const collector = new TurnCollector(
       request.sessionKey,
@@ -416,7 +396,12 @@ export class AcpAgentDriver implements AgentDriver {
       request.onToolCalls,
     );
     proc.attach(live.sessionId, {
-      onUpdate: (n) => collector.onUpdate(n.update),
+      onUpdate: (n) => {
+        // A level changed during the turn is told at once: the turn may yet fail (405).
+        if (noteConfig(n.update))
+          reportOpened(request, { ...opened, action: "reuse" });
+        collector.onUpdate(n.update);
+      },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
     });
 
@@ -443,8 +428,9 @@ export class AcpAgentDriver implements AgentDriver {
       if (proc.exited) this.live.delete(request.sessionKey);
       throw error;
     } finally {
+      // Between turns only a change of the session's settings is kept (the level the next turn reports).
       proc.attach(live.sessionId, {
-        onUpdate: () => undefined,
+        onUpdate: (n) => noteConfig(n.update),
         onPermission: () => ({ outcome: { outcome: "cancelled" } }),
       });
     }
@@ -470,6 +456,8 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: live.sessionId,
     };
     if (live.model !== undefined) result.model = live.model;
+    if (live.reasoning !== undefined) result.reasoning = live.reasoning;
+    live.recorded = levelKey(live); // the turn's result records it
     const usage = turnUsage({
       reported: response.usage,
       costUsd: collected.reportedCostUsd,

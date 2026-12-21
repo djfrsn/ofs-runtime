@@ -1,7 +1,15 @@
 # Working in this repository
 
-Read `CONTRIBUTING.md` and `docs/quality.md` first. This file adds what a coding agent needs
+Read `CONTRIBUTING.md`, `docs/principles.md` and `docs/quality.md` first. This file adds what a coding agent needs
 beyond them.
+
+## Design
+
+`docs/principles.md` says what the project is trying to be. Before you design a feature, write a
+request for a task or review a change, hold it against that document: is it small, would another
+team want it as it is, does it belong in the core or around it, what does it record, what does it
+add to a task's time and to what an agent is sent. Say in the design or the request which of the
+principles it bears on. A design that gives one up says so, and the owner decides.
 
 ## Tests
 
@@ -27,7 +35,13 @@ started them read only their stage times.
    current number held; the foreman does not. A batch that did not hold ends the trial: start
    no more, read one affected turn from start to end, fix that cause, and go back to the last
    number that held. Record every batch there. Give each task a ticket key, and tasks of one
-   batch different areas of the code. If a request is broad, split it.
+   batch different areas of the code. If a request is broad, split it. "Different areas" is
+   judged by files, not by features: before a batch, name the files each task will change, and
+   start two tasks side by side only when those lists do not meet, other than in files where each
+   only appends (the list of events, the table of decisions): say so in both requests. Tasks that each add a field
+   to the same records or a section to the same document go one after another. Four tasks that
+   met in the task records, the read path and `docs/cli.md` once took 50 minutes to merge, 32
+   conflicts in the last of them alone.
 2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
    every state it can stop in, the gate included. When a wait fires for one task, start it again
    for the others in the same step.

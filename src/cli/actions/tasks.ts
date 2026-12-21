@@ -3,7 +3,8 @@
  * task id, its ticket key (empty when it has none), the status, the factory, the time it was
  * created and the first line of the request.
  */
-import { chooseFactory, listTasks } from "../../runtime/api.js";
+import { chooseFactory } from "../../runtime/choose-factory.js";
+import { listTasks } from "../../runtime/read.js";
 import type { RegisteredFactory } from "../../registry/config.js";
 import { RegistryError } from "../../registry/registry.js";
 import type { CliContext } from "../context.js";

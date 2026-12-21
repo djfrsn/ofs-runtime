@@ -7,7 +7,12 @@ import type {
   SessionConfigOption,
   SessionModeState,
 } from "@agentclientprotocol/sdk";
-import type { EffectiveWorker, Json, JsonObject } from "../model/types.js";
+import type {
+  EffectiveWorker,
+  Json,
+  JsonObject,
+  TurnResult,
+} from "../model/types.js";
 import type { AcpAgentProcess } from "./acp-client.js";
 import type { AdapterConfig, SettingRoute } from "./adapters.js";
 import { mcpTransport } from "./capabilities.js";
@@ -149,11 +154,32 @@ export function findOption(
     : undefined;
 }
 
-function currentValue(
+export function currentValue(
   option: SessionConfigOption | undefined,
 ): string | undefined {
   if (!option) return undefined;
   return String(option.currentValue);
+}
+
+/**
+ * The level the agent reports on its `reasoningVia` option: `selected` when it is the
+ * `reasoningLevel` the worker carried (its own, its role's or `--effort`), else `default`, the
+ * agent's own. Undefined for no such option, no value or a non-select: nothing is guessed (405).
+ */
+export function reportedReasoning(
+  option: SessionConfigOption | undefined,
+  requested: string | undefined,
+): TurnResult["reasoning"] {
+  if (option?.type !== "select" || option.currentValue === "") return undefined;
+  const level = option.currentValue;
+  const asked = requested?.toLowerCase() === level.toLowerCase();
+  return { level, source: asked ? "selected" : "default" };
+}
+
+/** What the agent reports for a session once the runtime has configured it. */
+export interface SessionSettings {
+  model?: string;
+  reasoning?: TurnResult["reasoning"];
 }
 
 export interface ConfigureContext {
@@ -169,6 +195,8 @@ export interface ConfigureContext {
   /** True when the adapter process was started with the model in its environment. */
   modelInEnv: boolean;
   emit?: HarnessEventListener;
+  /** The options as the agent last gave them, by an update or an answer, when watched (405). */
+  latest?: () => SessionConfigOption[] | undefined;
 }
 
 async function selectMode(
@@ -451,11 +479,13 @@ async function selectReasoning(
  */
 export async function configureSession(
   ctx: ConfigureContext,
-): Promise<{ model?: string }> {
+): Promise<SessionSettings> {
+  // Each step reads the options as the agent last gave them, when they are watched (405).
+  const now = (given: SessionConfigOption[]) => ctx.latest?.() ?? given;
   let options = ctx.configOptions;
-  options = await selectMode(ctx, options);
-  options = await selectModel(ctx, options);
-  await selectReasoning(ctx, options);
+  options = now(await selectMode(ctx, options));
+  options = now(await selectModel(ctx, options));
+  options = now(await selectReasoning(ctx, options));
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model

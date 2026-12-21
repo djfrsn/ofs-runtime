@@ -100,6 +100,7 @@ const KIND_OF = new Map<string, Kind>([
   ["deliver.synced", "commit"],
   ["session.started", "session"],
   ["session.resumed", "session"],
+  ["session.configured", "session"],
   ["error", "error"],
   ["task.failed", "error"],
   ["visit.limit", "error"],

@@ -71,7 +71,10 @@ it instead of the argument, for the one key this command reads as its own subcom
   ````
   A missing block or a label the scorer does not define is rejected (`score.rejected`) and the
   judge is asked again in the same conversation, at most `maxAttempts` more times; then
-  `score.failed` and no score.
+  `score.failed` and no score. A judge turn that throws after earlier ones returned (the agent
+  exited on a re-ask) records those turns and `score.failed` before the error goes on, so their
+  replies, cost and reasoning effort stay in the log (decision 408). The judge's session
+  is recorded as it opens (`session.configured`), with the effort its agent reported.
 - The judge works in an empty scratch directory (it is a tool-using agent; it never gets a
   workspace it could change) and in a new conversation key per judgement, so a re-score never
   sees an earlier verdict.

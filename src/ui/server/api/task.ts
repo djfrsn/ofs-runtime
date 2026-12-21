@@ -72,7 +72,12 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   const { entry, store, task } = findTask(ctx, taskId);
   const now = ctx.now();
   // This server's clock, so a gate's note is as stale here as it is in the inbox and the overview.
-  const detail = getTask(ctx.home, taskId, { transcriptCost: false, now });
+  // The effort of each turn is on its event (the events endpoint), so the header reads none.
+  const detail = getTask(ctx.home, taskId, {
+    transcriptCost: false,
+    reportedEffort: false,
+    now,
+  });
   const facts = ctx.index(entry).task(taskId);
   const end =
     TERMINAL_STATUSES.some((status) => status === task.status) &&

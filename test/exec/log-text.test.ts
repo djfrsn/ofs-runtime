@@ -203,9 +203,10 @@ describe("turns, checks and gates with fields absent", () => {
     expect(lines).toEqual([
       "session t-x:builder resumed",
       "turn edge started by builder, attempt 1 (claude-code/?)",
-      // A turn with no usage at all reported no cost either; it is never shown as $0.00.
-      'turn gate ? by builder, attempt 2: "" · cost not reported',
-      'turn edge by builder, attempt 1 after gate ship: "{}" · cost not reported',
+      // A turn with no usage at all reported no cost either; it is never shown as $0.00. One with
+      // no reasoning level reported none, and none is guessed.
+      'turn gate ? by builder, attempt 2: "" · effort not reported · cost not reported',
+      'turn edge by builder, attempt 1 after gate ship: "{}" · effort not reported · cost not reported',
       "permission denied: fetch WebFetch",
       "check slow: timed out",
       "check odd: failed (exit none)",
