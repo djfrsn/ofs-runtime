@@ -12,6 +12,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
 import { factorySnapshotPath } from "../exec/home.js";
 import { BlobWriter } from "./blob-writer.js";
 import { git, gitStream, type GitResult } from "./git.js";
@@ -51,6 +52,33 @@ async function gitOrFail(
 /** git's one line of output without its line end; a folder name may begin or end with a space. */
 function lineOf(out: string): string {
   return out.replace(/\r?\n$/, "");
+}
+
+/**
+ * Where git finds the factory's folder: a folder of its repository to run git in (`repo`), and
+ * the folder's path from the top of the repository (`dir/`, or "" at the top). Found from the
+ * nearest folder there is, so a checkout of a branch that does not hold the factory's folder
+ * still reads it from the source branch (D-ref-4). Undefined outside a git work tree.
+ */
+export async function locateFactory(
+  path: string,
+): Promise<{ repo: string; prefix: string } | undefined> {
+  let repo = path;
+  while (!existsSync(repo)) {
+    const up = dirname(repo);
+    if (up === repo) return undefined;
+    repo = up;
+  }
+  const found = await git(repo, ["rev-parse", "--show-prefix"]).catch(
+    () => undefined,
+  );
+  if (found?.code !== 0) return undefined;
+  // The part of the path the checkout does not hold, as a path in the repository.
+  const missing = relative(repo, path)
+    .split(sep)
+    .filter((p) => p !== "");
+  const prefix = `${lineOf(found.stdout)}${missing.map((p) => `${p}/`).join("")}`;
+  return { repo, prefix };
 }
 
 /** One file of the factory's folder at a commit. */
@@ -107,6 +135,27 @@ function hostKey(path: string): string {
     .join("/");
 }
 
+/**
+ * Two names of the tree that one case-insensitive file system takes for one: the file's path
+ * itself or any folder on the way to it (`workers/author/a.md` beside `workers/Author/b.md`
+ * would merge two folders). `seen` holds every path and folder met so far, by its host key.
+ */
+function aliasProblem(
+  seen: Map<string, string>,
+  parts: readonly string[],
+): string | undefined {
+  for (let end = 1; end <= parts.length; end += 1) {
+    const path = parts.slice(0, end).join("/");
+    const key = hostKey(path);
+    const other = seen.get(key);
+    if (other !== undefined && other !== path)
+      return `${JSON.stringify(other)} and ${JSON.stringify(path)} would be one ${end === parts.length ? "file" : "folder"} on a case-insensitive file system`;
+    // A file's own path is unique in a tree; met again, it is a folder shared by two files.
+    if (other === undefined) seen.set(key, path);
+  }
+  return undefined;
+}
+
 /** Why the files cannot be copied as they are; undefined when they can. */
 function treeProblem(files: readonly TreeFile[]): string | undefined {
   const seen = new Map<string, string>();
@@ -118,11 +167,8 @@ function treeProblem(files: readonly TreeFile[]): string | undefined {
       parts.some((p) => p === "" || p === "." || p === ".." || BAD_PART.test(p))
     )
       return `${JSON.stringify(f.path)} is not a plain relative file name`;
-    const key = hostKey(f.path);
-    const other = seen.get(key);
-    if (other !== undefined)
-      return `${JSON.stringify(other)} and ${JSON.stringify(f.path)} would be one file on a case-insensitive file system`;
-    seen.set(key, f.path);
+    const alias = aliasProblem(seen, parts);
+    if (alias !== undefined) return alias;
   }
   return undefined;
 }
@@ -166,14 +212,13 @@ async function writeSnapshot(
   commit: string,
   dest: string,
 ): Promise<void> {
-  const prefix = lineOf(
-    await gitOrFail(
-      entry.path,
-      ["rev-parse", "--show-prefix"],
-      `factory ${entry.name}: cannot find its folder in its repository`,
-    ),
-  );
-  const files = await treeFiles(entry.path, commit, prefix);
+  const at = await locateFactory(entry.path);
+  if (at === undefined)
+    throw new FactorySourceError(
+      `factory ${entry.name}: cannot find its folder in a git repository`,
+    );
+  const { repo, prefix } = at;
+  const files = await treeFiles(repo, commit, prefix);
   const where = prefix === "" ? "the top folder" : prefix;
   if (!files.some((f) => f.path === "factory.yaml"))
     throw new FactorySourceError(
@@ -186,7 +231,7 @@ async function writeSnapshot(
     );
   const tmp = `${dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    await copyFiles(entry.path, tmp, files);
+    await copyFiles(repo, tmp, files);
     renameSync(tmp, dest);
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true });
@@ -195,13 +240,19 @@ async function writeSnapshot(
   }
 }
 
-/** The folder holding the factory's files at `commit`, copied out of git the first time. */
+/**
+ * The folder holding the factory's files at `commit`, copied out of git the first time. A copy
+ * that lost its `factory.yaml` (removed in part by hand) is removed and copied again: a copy is
+ * only a cache of git's objects.
+ */
 export async function snapshotRoot(
   entry: SourceEntry,
   commit: string,
   env: NodeJS.ProcessEnv,
 ): Promise<string> {
   const dest = factorySnapshotPath(entry.path, commit, env);
+  if (existsSync(dest) && !existsSync(join(dest, "factory.yaml")))
+    rmSync(dest, { recursive: true, force: true });
   if (!existsSync(dest)) await writeSnapshot(entry, commit, dest);
   return dest;
 }
@@ -211,13 +262,11 @@ export async function snapshotFactoryYaml(
   entry: SourceEntry,
   commit: string,
 ): Promise<string | undefined> {
-  const found = await git(entry.path, ["rev-parse", "--show-prefix"]).catch(
-    () => undefined,
-  );
-  if (found?.code !== 0) return undefined;
-  const prefix = lineOf(found.stdout);
+  const at = await locateFactory(entry.path);
+  if (at === undefined) return undefined;
+  const { repo, prefix } = at;
   const result = await git(
-    entry.path,
+    repo,
     ["cat-file", "blob", `${commit}:${prefix}factory.yaml`],
     60_000,
     NO_REPLACE,

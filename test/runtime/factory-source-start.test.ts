@@ -121,68 +121,74 @@ blueprint:
 }
 
 describe("ofs start and the end steps of a finished task on a commit", () => {
-  it("copies the commit again when its copy is gone, and runs the steps the end owes", async () => {
-    const repo = temp("owed-repo");
-    gitIn(repo, "init", "-q", "-b", "main");
-    writeFinallyFactory(join(repo, "factory"));
-    gitIn(repo, "add", ".");
-    gitIn(repo, "commit", "-q", "-m", "the factory");
-    const home = temp("owed-home");
-    const env = personEnv({ OFS_HOME: home });
-    await registerFactory(join(repo, "factory"), {
-      env,
-      source: { branch: "main" },
-    });
-    const entry = present(readConfig(env).factories[0], "the factory");
-
-    // The task ends with no step run, as if the process had died at its end.
-    const rt = openRuntime({ env, driverFactory: fakeDrivers().factory });
-    let taskId: string;
-    let workspace: string;
-    try {
-      const read = await rt.source(entry);
-      const prepared = await rt.prepare(entry, read);
-      const bare: EffectiveFactory = { ...prepared.effective };
-      if (bare.blueprint) bare.blueprint = { ...bare.blueprint, ext: {} };
-      const executor = new Executor({
-        factory: bare,
-        factoryDigest: prepared.executor.digest,
-        store: prepared.store,
-        driver: new FakeAgent(
-          scriptTable([
-            {
-              kind: "stage",
-              stage: "work",
-              reply: reply.done({ summary: "done" }),
-            },
-          ]),
-          { sessions: prepared.store.sessions },
-        ),
+  it.each([
+    ["the whole copy", ""],
+    ["the copy's factory.yaml", "factory.yaml"],
+  ])(
+    "copies the commit again when %s is gone, and runs the steps the end owes",
+    async (_what, removed) => {
+      const repo = temp("owed-repo");
+      gitIn(repo, "init", "-q", "-b", "main");
+      writeFinallyFactory(join(repo, "factory"));
+      gitIn(repo, "add", ".");
+      gitIn(repo, "commit", "-q", "-m", "the factory");
+      const home = temp("owed-home");
+      const env = personEnv({ OFS_HOME: home });
+      await registerFactory(join(repo, "factory"), {
+        env,
+        source: { branch: "main" },
       });
-      taskId = executor.createTask("Do it.", {
-        factorySource: read.record,
-      }).id;
-      expect((await executor.run(taskId)).status).toBe("completed");
-      workspace = taskWorkspacePath(prepared.store.paths, taskId);
-    } finally {
-      await rt.close();
-    }
-    const commit = gitIn(repo, "rev-parse", "main");
-    rmSync(factorySnapshotPath(entry.path, commit, env), {
-      recursive: true,
-      force: true,
-    });
+      const entry = present(readConfig(env).factories[0], "the factory");
 
-    const drained = await cli(["start", "--drain"], {
-      home,
-      cwd: home,
-      driverFactory: fakeDrivers().factory,
-      env: {},
-      interactive: true,
-    });
-    expect(drained.code, drained.err).toBe(0);
-    expect(readFileSync(join(workspace, "order"), "utf8")).toBe(
-      "first\nsecond\n",
-    );
-  });
+      // The task ends with no step run, as if the process had died at its end.
+      const rt = openRuntime({ env, driverFactory: fakeDrivers().factory });
+      let taskId: string;
+      let workspace: string;
+      try {
+        const read = await rt.source(entry);
+        const prepared = await rt.prepare(entry, read);
+        const bare: EffectiveFactory = { ...prepared.effective };
+        if (bare.blueprint) bare.blueprint = { ...bare.blueprint, ext: {} };
+        const executor = new Executor({
+          factory: bare,
+          factoryDigest: prepared.executor.digest,
+          store: prepared.store,
+          driver: new FakeAgent(
+            scriptTable([
+              {
+                kind: "stage",
+                stage: "work",
+                reply: reply.done({ summary: "done" }),
+              },
+            ]),
+            { sessions: prepared.store.sessions },
+          ),
+        });
+        taskId = executor.createTask("Do it.", {
+          factorySource: read.record,
+        }).id;
+        expect((await executor.run(taskId)).status).toBe("completed");
+        workspace = taskWorkspacePath(prepared.store.paths, taskId);
+      } finally {
+        await rt.close();
+      }
+      const commit = gitIn(repo, "rev-parse", "main");
+      rmSync(join(factorySnapshotPath(entry.path, commit, env), removed), {
+        recursive: true,
+        force: true,
+      });
+
+      const drained = await cli(["start", "--drain"], {
+        home,
+        cwd: home,
+        driverFactory: fakeDrivers().factory,
+        env: {},
+        interactive: true,
+      });
+      expect(drained.code, drained.err).toBe(0);
+      expect(readFileSync(join(workspace, "order"), "utf8")).toBe(
+        "first\nsecond\n",
+      );
+    },
+  );
 });

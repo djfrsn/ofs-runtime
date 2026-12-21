@@ -88,8 +88,11 @@ async function mapRoot(
   entry: RegisteredFactory,
   env: NodeJS.ProcessEnv,
 ): Promise<{ root: string } | { problem: DiagnosticView }> {
-  if (!existsSync(entry.path)) return { problem: missingRoot(entry) };
-  if (entry.source === undefined) return { root: entry.path };
+  // A branch is read from git, also when the checkout is on a branch without the folder.
+  if (entry.source === undefined)
+    return existsSync(entry.path)
+      ? { root: entry.path }
+      : { problem: missingRoot(entry) };
   const sources = await import("../../registry/factory-source.js");
   try {
     const read = await sources.readSource(entry, env, {

@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BlobWriter } from "../../src/registry/blob-writer.js";
+import { BlobWriter, writeAll } from "../../src/registry/blob-writer.js";
 import { BuildPool, type PooledBuild } from "../../src/runtime/build-pool.js";
 import { useTemp } from "./helpers.js";
 
@@ -27,6 +27,22 @@ function build(gate?: Promise<void>) {
 }
 
 describe("the build pool", () => {
+  it("closes every driver of a release when one of them fails to close", async () => {
+    const pool = new BuildPool<PooledBuild>();
+    const failing: PooledBuild = {
+      driver: {
+        close: () => Promise.reject(new Error("the agent did not stop")),
+      },
+    };
+    const after = build();
+    void pool.newest("f\nworktree", Promise.resolve(failing));
+    void pool.newest("f\ncommit-a", Promise.resolve(after.runtime));
+    await expect(pool.release("f", false)).rejects.toThrow(
+      "the agent did not stop",
+    );
+    expect(after.state.closed).toBe(true);
+  });
+
   it("releases the idle builds of a factory and keeps one a run holds", async () => {
     const pool = new BuildPool<PooledBuild>();
     const held = build();
@@ -87,6 +103,19 @@ function batch(blobs: readonly { id: string; data: Buffer }[]): Buffer {
 }
 
 describe("the writer of a commit's files", () => {
+  it("writes the rest after a short write, and stops at a write that takes nothing", () => {
+    const bytes = Buffer.from("several bytes");
+    const written: number[] = [];
+    writeAll(9, bytes, (_fd, data, offset) => {
+      written.push(data[offset] ?? -1);
+      return 1;
+    });
+    expect(Buffer.from(written).toString()).toBe("several bytes");
+    expect(() => writeAll(9, bytes, () => 0)).toThrow(
+      "could not be written whole",
+    );
+  });
+
   it("writes each file whole whatever the size of the pieces it is given", () => {
     const blobs = [
       { id: "a".repeat(40), data: Buffer.from("one\ntwo\n") },

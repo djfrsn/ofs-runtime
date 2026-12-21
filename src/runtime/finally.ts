@@ -27,9 +27,11 @@ const blueprintSchema = z.object({
 
 /**
  * The `x-ofs.finally` steps of the task's own factory (D-ref-2): the registered folder, or a
- * branch task's commit, whose copy is written again from git when it is gone (no git runs while
- * the copy is there). Undefined when that source cannot be read, which is not "no steps": the
- * caller runs the task, and the run says why it cannot.
+ * branch task's commit, whose copy is written again from git when it is gone or lost its
+ * `factory.yaml` (no git runs while the copy is whole). Undefined when that source cannot be
+ * read, or a commit's copy holds a `factory.yaml` that cannot be read: that is not "no steps",
+ * so the caller runs the task, and the run says why it cannot. A working tree that cannot be
+ * read has no steps, as before.
  */
 export async function taskFinallySteps(
   runtime: Runtime,
@@ -38,7 +40,8 @@ export async function taskFinallySteps(
 ): Promise<FinallyStep[] | undefined> {
   try {
     const read = await runtime.source(entry, taskId, { withState: false });
-    return readFinallySteps(read.root);
+    const steps = readFinallySteps(read.root);
+    return read.key === "worktree" ? (steps ?? []) : steps;
   } catch {
     return undefined;
   }
@@ -48,27 +51,31 @@ export async function taskFinallySteps(
 const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();
 
 /**
- * The `x-ofs.finally` steps declared in the factory at `path`, or an empty list when it declares
- * none, cannot be read, or holds something `ofs validate` refuses. Cached by the file's
- * modification time, as the control room caches the repositories it reads from the same file.
+ * The `x-ofs.finally` steps declared in the factory at `path`: an empty list when it declares
+ * none or holds something `ofs validate` refuses, undefined when its `factory.yaml` cannot be
+ * read or parsed. Cached by the file's modification time, as the control room caches the
+ * repositories it reads from the same file.
  */
-function readFinallySteps(path: string): FinallyStep[] {
+function readFinallySteps(path: string): FinallyStep[] | undefined {
   const file = join(path, "factory.yaml");
   let mtimeMs: number;
   try {
     mtimeMs = statSync(file).mtimeMs;
   } catch {
-    return [];
+    return undefined;
   }
   const cached = cache.get(path);
   if (cached && cached.mtimeMs === mtimeMs) return cached.steps;
-  let steps: FinallyStep[] = [];
+  let data: unknown;
   try {
-    const data = blueprintSchema.safeParse(parse(readFileSync(file, "utf8")));
-    if (data.success) steps = finallyStepsOf(data.data.blueprint);
+    data = parse(readFileSync(file, "utf8"));
   } catch {
-    steps = [];
+    return undefined;
   }
+  const blueprint = blueprintSchema.safeParse(data);
+  const steps = blueprint.success
+    ? finallyStepsOf(blueprint.data.blueprint)
+    : [];
   cache.set(path, { mtimeMs, steps });
   return steps;
 }
@@ -117,7 +124,7 @@ export async function runFinallyForTask(
   taskId: string,
   options: FinallyForOptions,
 ): Promise<FinallyRunResult> {
-  const steps = readFinallySteps(options.root ?? entry.path);
+  const steps = readFinallySteps(options.root ?? entry.path) ?? [];
   if (steps.length === 0) return { ran: [], dangling: [] };
   const run: Parameters<typeof runFinallySteps>[0] = {
     store,

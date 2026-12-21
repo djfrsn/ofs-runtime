@@ -69,14 +69,18 @@ export class BuildPool<B extends PooledBuild> {
       return;
     }
     this.users.delete(build);
-    if (this.retired.get(key)?.delete(build))
-      await build.driver.close().catch(() => undefined);
+    const set = this.retired.get(key);
+    if (set?.delete(build) !== true) return;
+    // A key whose replaced builds are all closed is forgotten, so a long run keeps no entry per commit.
+    if (set.size === 0) this.retired.delete(key);
+    await build.driver.close().catch(() => undefined);
   }
 
   /**
    * Takes the newest builds of factory `factoryId` out of the pool (with `idle`, only those no
    * run holds) and closes their drivers. They leave the pool before the first close is awaited,
-   * so a run that starts meanwhile gets a new build and not one being closed.
+   * so a run that starts meanwhile gets a new build and not one being closed. Every driver is
+   * closed even when one fails to; the first failure is thrown after the last close.
    */
   async release(factoryId: string, idle: boolean): Promise<void> {
     const taken: Promise<B>[] = [];
@@ -87,10 +91,14 @@ export class BuildPool<B extends PooledBuild> {
       // Deleting the entry a `Map` iteration is on is allowed; the rest are still visited.
       this.prepared.delete(key);
     }
+    const failures: unknown[] = [];
     for (const pending of taken) {
       const ready = await pending.catch(() => undefined);
-      await ready?.driver.close();
+      await ready?.driver.close().catch((error: unknown) => {
+        failures.push(error);
+      });
     }
+    if (failures.length > 0) throw failures[0];
   }
 
   /** Closes every build, newest and replaced. */

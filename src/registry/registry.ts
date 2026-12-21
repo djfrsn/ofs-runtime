@@ -15,6 +15,7 @@ import {
 } from "./config.js";
 import { factoryRepositories } from "./factory-repositories.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
+import type { BranchCommit } from "./factory-source.js";
 import type { SourceChoice } from "./register-source.js";
 import {
   checkoutFor,
@@ -401,10 +402,11 @@ export interface SelectOptions {
   env?: NodeJS.ProcessEnv;
   /**
    * A task is created on the choice: a factory read from a remote-tracking branch is fetched
-   * before its `repositories` are read, so the declaration that chooses is the one the task will
-   * run on. Else the branch is read as last fetched (D-ref-4).
+   * before its `repositories` are read, and the commit they were read at is put here by factory
+   * id, so the task is created on the commit whose declaration chose it. Absent, the branch is
+   * read as last fetched (D-ref-4).
    */
-  fetch?: boolean;
+  fetched?: Map<string, BranchCommit>;
 }
 
 /**
@@ -443,7 +445,7 @@ export async function selectFactory(
 
   const matches: RegisteredFactory[] = [];
   for (const f of factories) {
-    const repos = await factoryRepositories(f, options.fetch === true);
+    const repos = await factoryRepositories(f, options.fetched);
     const hit = repos.some(
       (r) =>
         found.some((x) => remoteMatches(r, x.repo)) ||

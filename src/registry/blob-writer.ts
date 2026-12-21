@@ -13,6 +13,29 @@ export interface BlobFile {
   path: string;
 }
 
+/**
+ * Writes all of `bytes` to `fd`: a write may take fewer bytes than it was given, and one that
+ * takes none (a full disk that reports no error) stops the copy rather than leave a short file.
+ */
+export function writeAll(
+  fd: number,
+  bytes: Uint8Array,
+  write: (
+    fd: number,
+    bytes: Uint8Array,
+    offset: number,
+    length: number,
+  ) => number = writeSync,
+): void {
+  let at = 0;
+  while (at < bytes.length) {
+    const wrote = write(fd, bytes, at, bytes.length - at);
+    if (wrote <= 0)
+      throw new Error("a file of the copy could not be written whole");
+    at += wrote;
+  }
+}
+
 /** The longest header line `cat-file --batch` writes: an id, a type and a size. */
 const HEADER_LIMIT = 256;
 
@@ -111,7 +134,7 @@ export class BlobWriter {
   private writeBody(chunk: Buffer, at: number): number {
     const left = this.left ?? 0;
     const take = Math.min(left, chunk.length - at);
-    if (this.fd !== undefined) writeSync(this.fd, chunk, at, take);
+    if (this.fd !== undefined) writeAll(this.fd, chunk.subarray(at, at + take));
     this.left = left - take;
     if (this.left === 0) this.endBlob();
     return at + take;

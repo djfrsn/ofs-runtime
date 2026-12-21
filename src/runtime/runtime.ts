@@ -30,7 +30,11 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../registry/config.js";
-import type { ReadOptions, SourceRead } from "../registry/factory-source.js";
+import type {
+  BranchCommit,
+  ReadOptions,
+  SourceRead,
+} from "../registry/factory-source.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
 import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
@@ -223,10 +227,14 @@ export class Runtime {
    * newest build when its digest is the files', else a new build, which becomes the newest. A
    * replaced build stays open while runs use it and is closed when the last one ends. With
    * `taskId` the files are read from that task's recorded source, else from the setting a new
-   * task would use (D-ref-1).
+   * task would use (D-ref-1), at the commit `at` when a selection already resolved the branch.
    */
-  async use(entry: RegisteredFactory, taskId?: string): Promise<BuildUse> {
-    const read = await this.source(entry, taskId);
+  async use(
+    entry: RegisteredFactory,
+    taskId?: string,
+    at?: BranchCommit,
+  ): Promise<BuildUse> {
+    const read = await this.source(entry, taskId, { at });
     const key = buildKey(entry, read);
     // Held until the run is done: releasing idle builds leaves this key's build alone.
     this.pool.hold(key);

@@ -211,8 +211,9 @@ Set it with `ofs register <path> --branch <name>`, and change it later with the 
 --worktree` goes back to the working tree. Registering again without either keeps the source the
 entry has. `ofs register` validates the factory from the source it sets, so a branch whose
 factory is not valid is refused, and so is a change of the source that would rename the factory
-(its id, and so its tasks, follow the name): change the source while the names agree.
-`ofs list` shows the source of each registered factory.
+(its id, and so its tasks, follow the name): change the source while the names agree. Registering
+a factory read from a branch again, after the branch moved to a commit that names it differently,
+is refused for the same reason. `ofs list` shows the source of each registered factory.
 
 With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
 first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, ignoring the
@@ -223,9 +224,10 @@ credential). The files of the factory's folder at that commit are copied out of 
 (no checkout, replace objects ignored) into `$OFS_HOME/factory-sources/<hash of the
 path>/<commit>/`, written once and never changed; the runtime runs the factory from that copy.
 The copy holds plain files only: a symbolic link, a file name that is not a plain relative name,
-or two names that would be one file on a case-insensitive file system refuse the task, and a
-submodule is left out. Your checkout, index and branch are never touched; the fetch updates only
-that remote-tracking branch. A branch that does not exist, or a folder
+or two names (of files, or of folders) that would be one on a case-insensitive file system refuse
+the task, and a submodule is left out. A copy that lost its `factory.yaml` is copied again. Your
+checkout, index and branch are never touched; the fetch updates only that remote-tracking branch,
+and your checkout may be on a branch that does not hold the factory's folder at all. A branch that does not exist, or a folder
 that is not in a git repository, refuses the task (and `ofs register`) with a message that names
 `source.branch` and how to change it.
 

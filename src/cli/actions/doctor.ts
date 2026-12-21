@@ -240,7 +240,8 @@ async function checkFactory(
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
-  if (!existsSync(entry.path)) {
+  // A factory read from a branch needs no folder in the checkout (D-ref-4).
+  if (entry.source === undefined && !existsSync(entry.path)) {
     add("fail", name, `the factory folder is gone: ${entry.path}`);
     return;
   }

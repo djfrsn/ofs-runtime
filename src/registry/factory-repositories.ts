@@ -5,12 +5,14 @@
  */
 
 import { existsSync } from "node:fs";
+import { dirname } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import { factorySnapshotPath } from "../exec/home.js";
 import { readFactoryTree } from "../load/loader.js";
 import type { RepoRef } from "../model/types.js";
 import type { RegisteredFactory } from "./config.js";
+import type { BranchCommit } from "./factory-source.js";
 import { gitSync } from "./git.js";
 
 /**
@@ -26,9 +28,12 @@ export function viewedSourceFolder(
 ): string | undefined {
   const branch = entry.source?.branch;
   if (branch === undefined) return entry.path;
+  // Run from the nearest folder there is: the checkout may not hold the factory's folder.
+  let cwd = entry.path;
+  while (!existsSync(cwd) && dirname(cwd) !== cwd) cwd = dirname(cwd);
   // A local branch of that name first, as git and the runtime resolve it (D-ref-4).
   const commitOf = (ref: string) =>
-    gitSync(entry.path, ["rev-parse", "--verify", "--quiet", ref]);
+    gitSync(cwd, ["rev-parse", "--verify", "--quiet", ref]);
   const commit =
     commitOf(`refs/heads/${branch}`) ?? commitOf(`refs/remotes/${branch}`);
   if (commit === undefined) return undefined;
@@ -88,18 +93,21 @@ function declaredRepositories(root: string): RepoRef[] {
 
 /**
  * The `repositories` a registered factory declares, read from its source (D-ref-1, D-ref-4): the
- * working tree, or `factory.yaml` on its branch, fetched first with `fetch` (a task is created on
- * the answer) and else as last fetched.
+ * working tree, or `factory.yaml` on its branch. With `fetched` (a task is created on the
+ * answer) the branch is fetched first and the commit it was read at is put in `fetched` by
+ * factory id, so the task is created on that same commit; else it is read as last fetched.
  */
 export async function factoryRepositories(
   f: RegisteredFactory,
-  fetch = false,
+  fetched?: Map<string, BranchCommit>,
 ): Promise<RepoRef[]> {
   if (f.source === undefined) return declaredRepositories(f.path);
   const { branchFactoryYaml } = await import("./factory-source.js");
-  const text = await branchFactoryYaml(f, fetch);
+  const read = await branchFactoryYaml(f, fetched !== undefined);
+  if (read === undefined) return [];
+  fetched?.set(f.id, read.at);
   try {
-    return repositoriesIn(text === undefined ? undefined : parse(text));
+    return repositoriesIn(parse(read.text));
   } catch {
     return [];
   }

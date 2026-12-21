@@ -27,6 +27,7 @@ import {
 import type { EffectiveFactory, Scope } from "../model/types.js";
 import { selectFactory, type SelectOptions } from "../registry/registry.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import type { BranchCommit } from "../registry/factory-source.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
   LookupError,
@@ -111,17 +112,17 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
 
 /**
  * The factory a command acts on (`factory`: name, id or path; else the runtime's current directory
- * decides). `fetch` is for a command that creates a task: a branch source is fetched before its
- * declarations choose (D-ref-4).
+ * decides). `fetched` is for a command that creates a task: a branch source is fetched before its
+ * declarations choose, and the commit they were read at is put there (D-ref-4).
  */
 export function chooseFactory(
   runtime: Runtime,
   factory?: string,
-  fetch = false,
+  fetched?: Map<string, BranchCommit>,
 ): Promise<RegisteredFactory> {
   const options: SelectOptions = { cwd: runtime.cwd, env: runtime.env };
   if (factory !== undefined) options.factory = factory;
-  if (fetch) options.fetch = true;
+  if (fetched !== undefined) options.fetched = fetched;
   return selectFactory(options);
 }
 
@@ -172,6 +173,12 @@ export interface StartOptions extends RunHooks {
    * A batch that breaks a rule of docs/execution.md throws before the task is created.
    */
   documents?: readonly DocumentCandidate[];
+  /**
+   * The commits a selection already read branch factories at, by factory id (the MCP
+   * `start_task` chooses the factory before it starts the task): the task is created on that
+   * commit and not on a second fetch (D-ref-4).
+   */
+  fetched?: Map<string, BranchCommit>;
 }
 
 export interface StartResult {
@@ -189,10 +196,12 @@ export async function startTask(
   runtime: Runtime,
   options: StartOptions,
 ): Promise<StartResult> {
-  const entry = await chooseFactory(runtime, options.factory, true);
+  const fetched = options.fetched ?? new Map<string, BranchCommit>();
+  const entry = await chooseFactory(runtime, options.factory, fetched);
   // The factory as its files are now, also in a process that built it before (260), read from
-  // the source the machine config names now; the task records it (D-ref-1).
-  const use = await runtime.use(entry);
+  // the source the machine config names now; the task records it (D-ref-1). A branch whose
+  // declarations chose the factory is not resolved again: the task is on that commit (D-ref-4).
+  const use = await runtime.use(entry, undefined, fetched.get(entry.id));
   try {
     return await startOn(runtime, use.build, options, use.source);
   } finally {

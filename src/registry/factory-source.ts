@@ -16,6 +16,7 @@ import { git } from "./git.js";
 import {
   FactorySourceError,
   NO_REPLACE,
+  locateFactory,
   snapshotFactoryYaml,
   snapshotRoot,
   type SourceEntry,
@@ -43,6 +44,12 @@ export interface ReadOptions {
    * writes nothing, so a commit not copied yet is a `FactorySourceError` for it.
    */
   copy?: boolean;
+  /**
+   * The commit the branch was already resolved to, with its fetch, when a new task's factory
+   * was chosen by the declarations of that commit: the task is created on it, not on a second
+   * resolution (D-ref-4).
+   */
+  at?: BranchCommit | undefined;
 }
 
 const FETCH_TIMEOUT_MS = 60_000;
@@ -77,10 +84,11 @@ async function commitOf(
  */
 async function refuseAlias(
   entry: SourceEntry,
-  branch: string,
+  at: { repo: string; branch: string },
   ref: string,
 ): Promise<void> {
-  const found = await git(entry.path, ["symbolic-ref", "--quiet", ref]);
+  const { repo, branch } = at;
+  const found = await git(repo, ["symbolic-ref", "--quiet", ref]);
   const target = found.stdout.trim();
   if (found.code !== 0 || target === "") return;
   const short = target.replace(/^refs\/(?:heads|remotes)\//, "");
@@ -140,25 +148,30 @@ async function fetchBranch(
   return `the fetch from ${remote} failed (git exit ${result.code})`;
 }
 
+/** The commit a branch names, and why its fetch failed when it did. */
+export interface BranchCommit {
+  commit: string;
+  fetchFailed?: string;
+}
+
 /** The commit a branch names now; a remote-tracking branch is fetched first when `fetch`. */
 async function resolveBranch(
   entry: SourceEntry,
   branch: string,
   fetch: boolean,
-): Promise<{ commit: string; fetchFailed?: string }> {
-  const repo = entry.path;
-  const inside = await git(repo, ["rev-parse", "--is-inside-work-tree"]).catch(
-    () => undefined,
-  );
-  if (inside?.code !== 0)
+): Promise<BranchCommit> {
+  // The checkout may be on a branch without the factory's folder: git runs from the nearest
+  // folder there is (D-ref-4).
+  const repo = (await locateFactory(entry.path))?.repo;
+  if (repo === undefined)
     throw new FactorySourceError(
-      `${settingText(entry, branch)}, but ${repo} is not in a git repository; ${changeHint(entry)}`,
+      `${settingText(entry, branch)}, but ${entry.path} is not in a git repository; ${changeHint(entry)}`,
     );
   // A local branch of that name wins, as it does for git itself.
-  await refuseAlias(entry, branch, `refs/heads/${branch}`);
+  await refuseAlias(entry, { repo, branch }, `refs/heads/${branch}`);
   const local = await commitOf(repo, `refs/heads/${branch}`);
   if (local !== undefined) return { commit: local };
-  await refuseAlias(entry, branch, `refs/remotes/${branch}`);
+  await refuseAlias(entry, { repo, branch }, `refs/remotes/${branch}`);
   const remote = await remoteOf(repo, branch);
   const fetchFailed =
     remote === undefined || !fetch
@@ -171,7 +184,7 @@ async function resolveBranch(
   if (commit === undefined) {
     const why = fetchFailed === undefined ? "" : ` (${fetchFailed})`;
     throw new FactorySourceError(
-      `${settingText(entry, branch)}, but the repository of ${repo} has no branch ${branch}${why}; ${changeHint(entry)}`,
+      `${settingText(entry, branch)}, but the repository of ${entry.path} has no branch ${branch}${why}; ${changeHint(entry)}`,
     );
   }
   return fetchFailed === undefined ? { commit } : { commit, fetchFailed };
@@ -197,11 +210,8 @@ export async function readSource(
           ? { source: "worktree" }
           : await worktreeRecord(entry.path),
     };
-  const { commit, fetchFailed } = await resolveBranch(
-    entry,
-    branch,
-    options.fetch !== false,
-  );
+  const { commit, fetchFailed } =
+    options.at ?? (await resolveBranch(entry, branch, options.fetch !== false));
   const record: FactorySourceRecord = { source: "branch", branch, commit };
   if (fetchFailed !== undefined) record.fetchFailed = fetchFailed;
   const root =
@@ -250,18 +260,19 @@ export async function readTaskSource(
 
 /**
  * The text of `factory.yaml` on the factory's source branch (no copy), for choosing a factory by
- * the repositories it declares: fetched first with `fetch`, else as last fetched; undefined when
- * it cannot be read.
+ * the repositories it declares, and the commit it was read at: fetched first with `fetch`, else
+ * as last fetched; undefined when it cannot be read.
  */
 export async function branchFactoryYaml(
   entry: SourceEntry,
   fetch = false,
-): Promise<string | undefined> {
+): Promise<{ text: string; at: BranchCommit } | undefined> {
   const branch = entry.source?.branch;
   if (branch === undefined) return undefined;
   try {
-    const { commit } = await resolveBranch(entry, branch, fetch);
-    return await snapshotFactoryYaml(entry, commit);
+    const at = await resolveBranch(entry, branch, fetch);
+    const text = await snapshotFactoryYaml(entry, at.commit);
+    return text === undefined ? undefined : { text, at };
   } catch {
     return undefined;
   }

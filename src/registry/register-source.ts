@@ -51,19 +51,28 @@ export async function registerSource(
 }
 
 /**
- * Why a change of the source is refused: the factory it reads is named differently from the
- * one registered. A new name is a new factory id, and the tasks of the old one would no longer
- * be found through the registry (D-ref-2). Undefined when the change keeps the name, and when
- * the source does not change (a rename then works as it always has).
+ * Why registering again is refused: the factory it reads is named differently from the one
+ * registered, and either the source changes or the factory is read from a branch. A new name is
+ * a new factory id, and the tasks of the old one would no longer be found through the registry
+ * (D-ref-4); a branch moves without anyone registering it, so a commit that renames the factory
+ * must not rename the entry silently. Undefined when the name is kept, and when a factory read
+ * from the working tree is registered again as it is (a rename then works as it always has).
  */
 export function renameProblem(
   existing: RegisteredFactory | undefined,
   choice: SourceChoice,
   name: string,
 ): string | undefined {
-  if (existing === undefined || choice === undefined || name === existing.name)
-    return undefined;
+  if (existing === undefined || name === existing.name) return undefined;
+  if (choice === undefined && existing.source === undefined) return undefined;
+  const branch = choice === undefined ? existing.source?.branch : undefined;
   const to =
-    choice === "worktree" ? "the working tree" : `branch ${choice.branch}`;
-  return `the factory read from ${to} is named ${name}, but ${existing.path} is registered as ${existing.name}; a change of the source keeps the factory and its tasks, so it cannot rename it. Change the source while the names agree, or unregister it first`;
+    choice === "worktree"
+      ? "the working tree"
+      : `branch ${branch ?? (choice === undefined ? "" : choice.branch)}`;
+  const why =
+    choice === undefined
+      ? "a factory read from a branch keeps its tasks when the branch moves"
+      : "a change of the source keeps the factory and its tasks";
+  return `the factory read from ${to} is named ${name}, but ${existing.path} is registered as ${existing.name}; ${why}, so it cannot rename it. Change the source while the names agree, or unregister it first`;
 }

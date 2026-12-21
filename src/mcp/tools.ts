@@ -361,12 +361,14 @@ export async function startTaskTool(
   const select: SelectOptions = {
     cwd: args.cwd ?? runtime.cwd,
     env: runtime.env,
-    // A task is created: a branch source is fetched before its declarations choose (D-ref-4).
-    fetch: true,
+    // A task is created: a branch source is fetched before its declarations choose, and the
+    // task is created on the commit they were read at (D-ref-4).
+    fetched: new Map(),
   };
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);
   const start = startOptionsOf(args, entry.id);
+  if (select.fetched !== undefined) start.fetched = select.fetched;
   let created;
   try {
     created = await startTask(runtime, start);

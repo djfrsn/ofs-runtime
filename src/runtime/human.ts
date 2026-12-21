@@ -313,16 +313,23 @@ export async function acceptFactoryChanges(
     const digest = await reading;
     if (current !== digest) changed.push({ task, current, digest });
   }
-  const out: AcceptedChange[] = [];
-  for (const { task, current, digest } of changed) {
-    acceptFactory(store, task.id, digest, actorOf(actor));
-    out.push({
-      task: taskSummary(entry, store.getTask(task.id) ?? task, store),
-      from: current,
-      digest,
-    });
-  }
-  return out;
+  // One transaction for the batch, each task checked again inside it: one that ended, or whose
+  // digest another process accepted meanwhile, is left as it now is, not refused half-way.
+  return store.transaction(() => {
+    const out: AcceptedChange[] = [];
+    for (const { task, current, digest } of changed) {
+      const now = store.getTask(task.id);
+      if (!now || TERMINAL_STATUSES.includes(now.status)) continue;
+      if (factoryState(store, task.id).digest !== current) continue;
+      acceptFactory(store, task.id, digest, actorOf(actor));
+      out.push({
+        task: taskSummary(entry, store.getTask(task.id) ?? task, store),
+        from: current,
+        digest,
+      });
+    }
+    return out;
+  });
 }
 
 /** The change in words: `abc123def456 -> 0f1e2d3c4b5a`. */
