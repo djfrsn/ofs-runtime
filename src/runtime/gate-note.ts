@@ -15,7 +15,7 @@
  */
 import { clearGateNote, writeGateNote } from "../exec/gate-note-write.js";
 import type { GateNoteInput } from "../exec/gate-note-write.js";
-import { gateNoteView } from "../exec/gate-note.js";
+import { noteView, type GateNote } from "../exec/gate-note.js";
 import {
   coveringRuleOf,
   placeOf,
@@ -44,17 +44,24 @@ export interface GateNoteActor {
 /** The gate a note is written on, looked up once. */
 type Found = ReturnType<typeof locateGate>;
 
-/** A note written or withdrawn: the gate as every reader now shows it. */
-function summaryOf(runtime: Runtime, found: Found): GateSummary {
+/**
+ * What the command reports: the gate and **the note this command wrote**, not whatever stands on
+ * the gate now. A note written and then replaced or withdrawn by someone else in the meantime is
+ * still what this command did; the readers show the newest. `written` is absent for `--clear`.
+ */
+function summaryOf(
+  runtime: Runtime,
+  found: Found,
+  written?: GateNote,
+): GateSummary {
   const { entry, gate, store } = found;
-  // The row is as it was: a note writes no row (D-note-1), so only the log is read again here.
+  // The row is as it was: a note writes no row (D-note-1), so nothing of the gate is read again.
   const now = store.now();
-  return gateSummary(
-    entry,
-    gate,
-    now,
-    gateNoteView(store, gate, now, () => noteStaleMinutes(runtime)),
-  );
+  const view =
+    written === undefined
+      ? undefined
+      : noteView(written, now, () => noteStaleMinutes(runtime));
+  return gateSummary(entry, gate, now, view);
 }
 
 /**
@@ -108,13 +115,13 @@ export function noteGate(
   const action = "note a gate";
   guardChannel(runtime, actor, action);
   const found = locateGate(runtime, gateId);
-  writeGateNote(
+  const written = writeGateNote(
     found.store,
     gateId,
     text,
     noteInput(runtime, found, actor, action),
   );
-  return summaryOf(runtime, found);
+  return summaryOf(runtime, found, written);
 }
 
 /** Withdraws the note of an open gate (`--clear`). Refuses a gate that carries none. */

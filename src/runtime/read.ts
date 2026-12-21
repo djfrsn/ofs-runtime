@@ -42,6 +42,7 @@ import {
   type GateSummary,
   type StoreSource,
   type TaskDetail,
+  type TaskDetailOptions,
   type TaskSummary,
 } from "./records.js";
 
@@ -105,7 +106,7 @@ export function listTasks(
 export function getTask(
   runtime: StoreSource,
   taskId: string,
-  options: { transcriptCost?: boolean } = {},
+  options: Omit<TaskDetailOptions, "noteStaleMinutes"> = {},
 ): TaskDetail {
   const { entry, store, task } = locateTask(runtime, taskId);
   return taskDetail(entry, store, task, {

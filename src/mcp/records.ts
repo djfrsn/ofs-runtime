@@ -54,14 +54,18 @@ export interface AgentGate {
   openedAt: string;
   /** The commands the human runs, one per allowed answer. */
   humanRunsOneOf: string[];
-  note: string;
   /**
-   * Who is looking at this gate and what they are doing, when someone said so
-   * (`ofs gate note`, docs/cli.md). `gateNote`, not `note`: `note` above is the standing
-   * statement that only the human answers (decision D-note-3). It is a record, not a claim on the
-   * gate: it neither answers it nor keeps anyone from answering, and this server cannot write one.
+   * The standing statement that only the human answers a gate. It was called `note` until the
+   * note of `ofs gate note` took that name (decision D-note-3): one record cannot have two fields
+   * called `note`, and the note is the one a reader looks for under that name.
    */
-  gateNote?: AgentGateNote;
+  humanAnswersOnly: string;
+  /**
+   * Who is looking at this gate and what they are doing, when someone said so (`ofs gate note`,
+   * docs/cli.md). It is a record, not a claim on the gate: it neither answers it nor keeps anyone
+   * from answering, and **this server cannot write one** — only the CLI does.
+   */
+  note?: AgentGateNote;
 }
 
 /** The note on a gate, as an agent-facing record carries it. */
@@ -90,7 +94,7 @@ function agentGateNote(gate: GateSummary): AgentGateNote | undefined {
 }
 
 export function agentGate(gate: GateSummary): AgentGate {
-  const gateNote = agentGateNote(gate);
+  const note = agentGateNote(gate);
   const out: AgentGate = {
     gateId: gate.id,
     factory: gate.factory.name,
@@ -106,9 +110,9 @@ export function agentGate(gate: GateSummary): AgentGate {
     ageSeconds: gate.ageSeconds,
     openedAt: gate.openedAt,
     humanRunsOneOf: gate.answerCommands,
-    note: HUMAN_ONLY_NOTE,
+    humanAnswersOnly: HUMAN_ONLY_NOTE,
   };
-  if (gateNote !== undefined) out.gateNote = gateNote;
+  if (note !== undefined) out.note = note;
   return out;
 }
 

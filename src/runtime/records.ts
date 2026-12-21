@@ -330,20 +330,33 @@ export function gateSummary(
   return out;
 }
 
+/** What a caller of `taskDetail` (and of `getTask`, which passes them on) may choose. */
+export interface TaskDetailOptions {
+  /** `false` skips the cost sum, which reads every turn's full transcript. */
+  transcriptCost?: boolean;
+  /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
+  noteStaleMinutes?: StaleMinutes;
+  /**
+   * The reader's clock in ms, for gate ages and the staleness of a gate's note. The store's own
+   * clock without it; a server that answers several endpoints from one clock passes that clock,
+   * so the note it shows on a task page is as stale as the one it shows in the inbox.
+   */
+  now?: number;
+}
+
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
- * transcript (the control room computes cost from the events instead). `noteStaleMinutes` is the
- * machine's limit for a gate's note; without it the default of `gate-note-types.ts` applies.
+ * transcript (the control room computes cost from the events instead).
  */
 export function taskDetail(
   entry: RegisteredFactory,
   store: Store,
   task: TaskRecord,
-  options: { transcriptCost?: boolean; noteStaleMinutes?: StaleMinutes } = {},
+  options: TaskDetailOptions = {},
 ): TaskDetail {
   const position = store.getPosition(task.id);
   const stale = options.noteStaleMinutes;
-  const now = store.now();
+  const now = options.now ?? store.now();
   // Only an open gate can carry a note (the answer ends it), so an answered one is not read for.
   const gates = store
     .listGates({ taskId: task.id })

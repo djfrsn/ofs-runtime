@@ -111,12 +111,13 @@ page of the control room shows them and every stage of the task is given their t
 **A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `stage`, `gate`,
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
-`ofs answer g-x7cw2p approve`) and `note`, which tells the agent that only the human runs them.
-When someone said they are looking at the gate, it also carries `gateNote` (`by`, `delegate?`,
-`text`, `at`, `stale`): the note of `ofs gate note` ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---clear---as-delegate---json)).
-It is called `gateNote` because `note` above is the standing statement about who answers (decision
-`D-note-3`). A note answers nothing and keeps nobody from answering, and **this server cannot write
-one**: only the CLI does, as for a delegate's answer.
+`ofs answer g-x7cw2p approve`) and `humanAnswersOnly`, which tells the agent that only the human
+runs them. When someone said they are looking at the gate, it also carries `note` (`by`,
+`delegate?`, `text`, `at`, `stale`): the note of `ofs gate note`. A note answers nothing and keeps
+nobody from answering, and **this server cannot write one**: only the CLI does, as for a delegate's
+answer. The standing statement was called `note` until the note took that name (decision
+`D-note-3`); `list_gates` still carries its own `note` beside `openGates`, which is that statement
+for the list as a whole.
 
 **Runtime process.** `start_task` only queues the task. If no `ofs start` process is alive it
 starts one in the background: the same Node binary running this package's CLI with

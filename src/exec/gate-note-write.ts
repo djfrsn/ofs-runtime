@@ -50,6 +50,24 @@ function openGate(store: Store, gateId: string, action: string): GateRecord {
   return gate;
 }
 
+/**
+ * What a note may not hold: anything that is not one line of plain text. Every control character
+ * (`\p{Cc}`: the line feed, the carriage return, the tab, the escape character and the next-line
+ * character), the Unicode line and paragraph separators (U+2028, U+2029), and the bidirectional
+ * overrides and isolates (U+202A to U+202E, U+2066 to U+2069).
+ *
+ * A note is printed as it was written, on the gate's own line in `ofs inbox` and `ofs show`: an
+ * escape sequence or a direction override there would rewrite the display around it, and a
+ * delegate's note must not be able to do that. Nothing else is taken out of the text.
+ *
+ * Built from a string, not written as a regular expression literal: U+2028 and U+2029 end a line
+ * of source, so a literal that holds them is not one expression.
+ */
+const NOT_ONE_LINE = new RegExp(
+  "[\\p{Cc}\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069]",
+  "u",
+);
+
 /** The text as it is kept: one line, not empty, no longer than `GATE_NOTE_TEXT_MAX`. */
 function validText(text: string, action: string): string {
   const one = text.trim();
@@ -57,9 +75,9 @@ function validText(text: string, action: string): string {
     throw new GateNoteError(
       `refusing to ${action}: --text is empty, and a note says what someone is doing.`,
     );
-  if (/[\n\r]/.test(one))
+  if (NOT_ONE_LINE.test(one))
     throw new GateNoteError(
-      `refusing to ${action}: a note is one line, and this --text holds a line break.`,
+      `refusing to ${action}: a note is one line of plain text, and this --text holds a line break or a control character.`,
     );
   if (one.length > GATE_NOTE_TEXT_MAX)
     throw new GateNoteError(
@@ -86,8 +104,9 @@ function writerFields(
 }
 
 /**
- * Writes a note on an open gate, replacing the note it had for every reader (the log keeps both).
- * One transaction: a gate answered in the meantime takes no note.
+ * Writes a note on an open gate, replacing the note it had for every reader (the log keeps both),
+ * and returns the note as it was written. One transaction: a gate answered in the meantime takes
+ * no note, and the note read back inside it is this write's own.
  */
 export function writeGateNote(
   store: Store,

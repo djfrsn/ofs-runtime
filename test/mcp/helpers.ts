@@ -86,7 +86,8 @@ const OpenGate = z.looseObject({
   ]),
   ageSeconds: z.number(),
   humanRunsOneOf: z.array(z.string()),
-  note: z.string(),
+  /** The standing statement that only the human answers; `note` is the gate's note (D-note-3). */
+  humanAnswersOnly: z.string(),
 });
 
 export const GateList = z.looseObject({

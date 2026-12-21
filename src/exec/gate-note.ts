@@ -87,6 +87,25 @@ export function gateNoteOf(
  */
 export type StaleMinutes = () => number;
 
+/**
+ * One note as a reader shows it: its age and staleness by that reader's clock (`now` in ms).
+ * Staleness is decided on the elapsed milliseconds, not on the rounded age a reader prints, so a
+ * note is stale only once it is **older** than the limit (at the limit exactly it is still fresh).
+ */
+export function noteView(
+  note: GateNote,
+  now: number,
+  staleMinutes?: StaleMinutes,
+): GateNoteView {
+  const elapsed = Math.max(0, now - Date.parse(note.at));
+  const limit = staleMinutes?.() ?? DEFAULT_NOTE_STALE_MINUTES;
+  return {
+    ...note,
+    ageSeconds: Math.round(elapsed / 1000),
+    stale: elapsed > limit * 60_000,
+  };
+}
+
 /** The note a reader shows for a gate: read from the log, aged by the reader's clock (`now` in ms). */
 export function gateNoteView(
   store: Store,
@@ -95,13 +114,7 @@ export function gateNoteView(
   staleMinutes?: StaleMinutes,
 ): GateNoteView | undefined {
   const note = gateNoteOf(store, gate);
-  if (note === undefined) return undefined;
-  const ageSeconds = Math.max(
-    0,
-    Math.round((now - Date.parse(note.at)) / 1000),
-  );
-  const limit = staleMinutes?.() ?? DEFAULT_NOTE_STALE_MINUTES;
-  return { ...note, ageSeconds, stale: ageSeconds >= limit * 60 };
+  return note === undefined ? undefined : noteView(note, now, staleMinutes);
 }
 
 /** The two note events as `ofs log` prints them. */

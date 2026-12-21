@@ -401,7 +401,12 @@ ended (`D-note-1`). A newer note replaces the older one for readers while the lo
 an answered gate shows none. Whether a note is **stale** is computed when it is read, from the
 event's time and the reader's clock against `gateNotes.staleMinutes`
 ([config.md](config.md#fields)), and is never written. The executor reads neither event: a note
-holds no task back. `ofs verify` replays both and has nothing of a note to compare.
+holds no task back.
+
+`ofs verify` reads both with the rest of the task's log — they are part of the events it counts —
+and the rebuild it compares the rows against takes no state from them, because there is no row and
+no column of a note to disagree with: a task whose gate was noted, noted again and cleared
+verifies clean, and nothing of a note can be repaired or reported (`D-note-1`).
 
 `mode: limit` is the gate the runtime opens itself when an edge would enter a
 stage past its `maxVisits` and the stage asks for a gate

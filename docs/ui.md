@@ -170,7 +170,7 @@ First the **open gates** of every factory, oldest first. Each one shows, for one
   button, and the note that **only a person answers, in their own terminal**: this page cannot;
 - when someone said they are looking at this gate, a line with who, how long ago and what they are
   doing, marked *stale* past the machine's limit (`ofs gate note`,
-  [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---clear---as-delegate---json)). It is a note,
+  [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). It is a note,
   not a claim: whoever may answer the gate still answers it, and this page writes no note. The
   overview's gates and the task page's open gates carry the same line (`note` in the API's gate
   record: `by`, `delegate?`, `text`, `at`, `stale`);

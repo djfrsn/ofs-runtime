@@ -60,7 +60,7 @@ describe("ofs gate note: a person's note", () => {
     expect(await payloads(g, "gate.noted")).toEqual([]);
   });
 
-  it("needs a text that is one line, not empty and not too long", async () => {
+  it("needs a text that is one line of plain text, not empty and not too long", async () => {
     const g = await atShipGate(temp, "text");
     const missing = await g.run(["gate", "note", g.gateId], { now: BASE });
     expect(missing.code).toBe(2);
@@ -70,9 +70,27 @@ describe("ofs gate note: a person's note", () => {
     expect(empty.code).toBe(2);
     expect(empty.err).toContain("--text is empty");
 
-    const lines = await note(g, "looking\nat the diff");
-    expect(lines.code).toBe(2);
-    expect(lines.err).toContain("a note is one line");
+    // Every way of ending a line, and the characters that rewrite a terminal's display: the note
+    // is printed on the gate's own line in `ofs inbox`, and nothing in it may move the rest.
+    for (const text of [
+      "looking\nat the diff",
+      "looking\rat the diff",
+      "looking\tat the diff",
+      // The Unicode line and paragraph separators, the next-line character, an escape
+      // sequence and a right-to-left override, each written as an escape so that this file
+      // holds no character that ends a line of source or moves a terminal's cursor.
+      "looking\u2028at the diff",
+      "looking\u2029at the diff",
+      "looking\u0085at the diff",
+      "looking\u001b[2K at the diff",
+      "looking \u202eat the diff",
+    ]) {
+      const refused = await note(g, text);
+      expect(refused.code, JSON.stringify(text)).toBe(2);
+      expect(refused.err, JSON.stringify(text)).toContain(
+        "a note is one line of plain text",
+      );
+    }
 
     const long = await note(g, "x".repeat(201));
     expect(long.code).toBe(2);
@@ -260,6 +278,28 @@ describe("the note of a gate over time", () => {
     const stale = await g.run(["inbox"], { now: BASE + 31 * MINUTE });
     expect(stale.out).toContain(
       "note: human, 31m ago (stale): verifying the branch",
+    );
+
+    // The edge: stale only once the note is *older* than the limit, by the elapsed time and not
+    // by the rounded age a reader prints (half a second before 30 minutes is not 30 minutes).
+    const atLimit = await g.run(["inbox", "--json"], {
+      now: BASE + 30 * MINUTE,
+    });
+    expect(parseJson(z.array(gateJson), atLimit.out)[0]?.note?.stale).toBe(
+      false,
+    );
+    const justUnder = await g.run(["inbox", "--json"], {
+      now: BASE + 30 * MINUTE - 500,
+    });
+    expect(parseJson(z.array(gateJson), justUnder.out)[0]?.note).toMatchObject({
+      ageSeconds: 30 * 60,
+      stale: false,
+    });
+    const justOver = await g.run(["inbox", "--json"], {
+      now: BASE + 30 * MINUTE + 1,
+    });
+    expect(parseJson(z.array(gateJson), justOver.out)[0]?.note?.stale).toBe(
+      true,
     );
 
     // Nothing of the staleness was written: the same event, read with another limit.

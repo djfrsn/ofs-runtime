@@ -96,17 +96,33 @@ describe("the readers of a gate's note", () => {
       `gate ship noted by foreman-bot (delegate) via cli: ${JSON.stringify(EXPECTED.text)}`,
     );
 
+    // The commands themselves, not the API they read: `ofs inbox --json` prints the gates, and
+    // `ofs show --json` the task with its gates, each carrying the note.
+    const aged = { ...EXPECTED, ageSeconds: 5 * 60 };
+    const [listed] = parseJson(
+      z.array(gateJson),
+      (await g.run(["inbox", "--json"], { now: at })).out,
+    );
+    expect(listed?.note).toEqual(aged);
+    const shownJson = parseJson(
+      z.looseObject({ openGates: z.array(gateJson) }),
+      (await g.run(["show", g.taskId, "--json"], { now: at })).out,
+    );
+    expect(shownJson.openGates[0]?.note).toEqual(aged);
+
     const env = personEnv({ OFS_HOME: g.home });
     const rt = openRuntime({ env, now: () => at });
     try {
-      // `--json` of ofs inbox and ofs show, through the API both read.
       const [open] = listOpenGates(rt);
-      expect(open?.note).toMatchObject({ ...EXPECTED, ageSeconds: 5 * 60 });
+      expect(open?.note).toMatchObject(aged);
       expect(getTask(rt, g.taskId).openGates[0]?.note?.by).toBe("delegate");
-      // The MCP gate record: `gateNote`, beside the standing `note` of that record (D-note-3).
+      // The MCP gate record: `note` is the note, and the standing statement about who answers a
+      // gate moved to `humanAnswersOnly` (D-note-3).
       const record = agentGate(present(open, "the open gate"));
-      expect(record.gateNote).toEqual(EXPECTED);
-      expect(record.note).toContain("Only the human answers a gate");
+      expect(record.note).toEqual(EXPECTED);
+      expect(record.humanAnswersOnly).toContain(
+        "Only the human answers a gate",
+      );
     } finally {
       await rt.close();
     }
@@ -137,6 +153,46 @@ describe("the readers of a gate's note", () => {
       home.close();
     }
   });
+
+  it("ages the note by the control room's own clock on every one of its endpoints", async () => {
+    const g = await atShipGate(temp, "clocks");
+    expect((await note(g, "verifying the branch")).code).toBe(0);
+
+    // The server's clock is past the limit, the stores' clock is not: every endpoint answers from
+    // the server's clock, so the task page cannot say fresh while the inbox says stale.
+    const env = personEnv({ OFS_HOME: g.home });
+    const home = new ReadHome({ env, now: () => BASE + MINUTE });
+    const server = await startUiServer({
+      home,
+      port: 0,
+      webRoot: PAGE_ROOT,
+      now: () => BASE + 31 * MINUTE,
+      offsetMinutes: () => 0,
+    });
+    try {
+      const inbox = await httpJson<InboxResponse>(server.port, "/api/inbox");
+      const overview = await httpJson<OverviewResponse>(
+        server.port,
+        "/api/overview",
+      );
+      const task = await httpJson<TaskResponse>(
+        server.port,
+        `/api/task/${g.taskId}`,
+      );
+      const seen = [
+        inbox.open[0]?.note,
+        overview.gates[0]?.note,
+        task.task.openGates[0]?.note,
+      ];
+      expect(seen.map((n) => n?.stale)).toEqual([true, true, true]);
+      expect(seen.map((n) => n?.text)).toEqual(
+        Array.from({ length: 3 }, () => "verifying the branch"),
+      );
+    } finally {
+      await server.close();
+      home.close();
+    }
+  });
 });
 
 describe("ofs verify and the note", () => {
@@ -152,12 +208,16 @@ describe("ofs verify and the note", () => {
       z.looseObject({
         consistent: z.boolean(),
         differences: z.array(z.unknown()),
+        events: z.number(),
       }),
       verified.out,
     );
     expect(report.consistent).toBe(true);
     expect(report.differences).toEqual([]);
-    // The three events are in the log the comparison read, and the note that stands is the last.
+    // The three events are in the log the comparison read: its event count is the task's whole
+    // log, and the rebuild it compares the rows against takes nothing from them (`D-note-1`).
+    const log = await g.run(["log", g.taskId, "--json"]);
+    expect(report.events).toBe(log.out.trim().split("\n").length);
     expect(await payloads(g, "gate.noted")).toHaveLength(2);
     expect(await payloads(g, "gate.note_cleared")).toHaveLength(1);
     const [open] = parseJson(
