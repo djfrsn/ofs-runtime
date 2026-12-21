@@ -245,7 +245,8 @@ for the models in its list, and a model published after the installed agent is n
 model answers, and no level can be selected for it. So the Claude adapter also starts the agent
 with the level in its environment (`reasoningVia.env`, as `modelVia.env` does for the model;
 decision 440). When the agent offers the option, nothing changes: the level is selected and
-checked as above, and a word the option does not list is still refused. When it offers none, the
+checked as above, and a word the option does not list is still refused. When it offers none, or refuses a level its own list still showed (it takes the option away a
+moment after the model changes), the
 turn runs with the level from the environment, the `config` event says `via: "env"`, and the
 turn reports no level, because the agent confirmed none: a mistyped level is not caught for such
 a model. An adapter without `reasoningVia.env` refuses the turn as before.

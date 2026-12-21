@@ -5,6 +5,7 @@
  * configured all the same (decision 440). No agent process: the two calls are scripted.
  */
 import { describe, expect, it } from "vitest";
+import { HarnessError } from "../../src/harness/errors.js";
 import type { HarnessEvent } from "../../src/harness/events.js";
 import {
   type ConfigureContext,
@@ -48,20 +49,19 @@ function context(
   };
 }
 
+const refused = () =>
+  Promise.reject(
+    new HarnessError("protocol", "mock", "Unknown config option: effort"),
+  );
+
 describe("a reasoning option the agent takes away after the list was read", () => {
   it("is not a failure when the level went in the environment", async () => {
     const events: HarnessEvent[] = [];
-    let asked = false;
     const ctx = context({ reasoningInEnv: true }, events);
     ctx.process = {
       setMode: () => Promise.resolve(),
-      setConfigOption: () => {
-        asked = true;
-        return Promise.reject(new Error("Unknown config option: effort"));
-      },
+      setConfigOption: refused,
     };
-    // Until the agent is asked, the newest list still holds the option; after, it does not.
-    ctx.latest = () => (asked ? [] : [EFFORT]);
     await expect(configureSession(ctx)).resolves.toEqual({});
     expect(events).toContainEqual(
       expect.objectContaining({
@@ -72,24 +72,23 @@ describe("a reasoning option the agent takes away after the list was read", () =
     );
   });
 
-  it("fails as before when the option is still offered", async () => {
-    const ctx = context({ reasoningInEnv: true, latest: () => [EFFORT] }, []);
-    await expect(configureSession(ctx)).rejects.toThrow(
-      "Unknown config option",
-    );
+  // An exit, a timeout or a missing sign-in is the agent's own state, not an answer (401).
+  it("fails as before when the agent did not answer the request", async () => {
+    const ctx = context({ reasoningInEnv: true }, []);
+    ctx.process = {
+      setMode: () => Promise.resolve(),
+      setConfigOption: () =>
+        Promise.reject(new HarnessError("timeout", "mock", "no answer")),
+    };
+    await expect(configureSession(ctx)).rejects.toThrow("no answer");
   });
 
   it("fails as before without the level in the environment", async () => {
-    let asked = false;
     const ctx = context({}, []);
     ctx.process = {
       setMode: () => Promise.resolve(),
-      setConfigOption: () => {
-        asked = true;
-        return Promise.reject(new Error("Unknown config option: effort"));
-      },
+      setConfigOption: refused,
     };
-    ctx.latest = () => (asked ? [] : [EFFORT]);
     await expect(configureSession(ctx)).rejects.toThrow(
       "Unknown config option",
     );

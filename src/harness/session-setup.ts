@@ -417,15 +417,11 @@ async function selectReasoning(
       value,
     );
   } catch (error) {
-    // The agent can take the option away when the model changes and say so a moment after it
-    // answered the model request: the list read above still held it, and the agent now refuses
-    // it. With the level in its environment that is the case above, not a failure (decision 440).
-    const latest = ctx.latest?.();
-    if (
-      ctx.reasoningInEnv &&
-      latest !== undefined &&
-      findOption(latest, ctx.adapter.reasoningVia) === undefined
-    ) {
+    // The agent can take the option away when the model changes and say so only after it
+    // answered the model request: the list read above still held the option, with this value,
+    // and the agent now refuses it. A refusal of a value its own list offered means the list
+    // was stale. With the level in its environment that is the case above (decision 440).
+    if (ctx.reasoningInEnv && aboutTheValue(error)) {
       ctx.emit?.({
         type: "config",
         sessionKey: ctx.sessionKey,
@@ -434,7 +430,7 @@ async function selectReasoning(
         selected: wanted,
         via: "env",
       });
-      return latest;
+      return options.filter((o) => o.id !== option.id);
     }
     throw error;
   }
