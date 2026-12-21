@@ -1,6 +1,6 @@
 # Working in this repository
 
-Read `CONTRIBUTING.md` and `docs/quality.md` first. This file adds what a coding agent needs
+Read `CONTRIBUTING.md`, `docs/principles.md` and `docs/quality.md` first. This file adds what a coding agent needs
 beyond them.
 
 ## Tests
