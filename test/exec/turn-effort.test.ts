@@ -19,6 +19,7 @@ import { Store } from "../../src/exec/store.js";
 import {
   reportedContext,
   sessionConfigured,
+  type TurnEffort,
   turnEffortLine,
   turnEfforts,
   turnEffortsText,
@@ -131,8 +132,53 @@ describe("the effort on a turn's line", () => {
   });
 });
 
+/** A gate turn deciding gate `name` at attempt 1 of visit 2 of stage `review`. */
+const gate = (name: string): TurnEffort => ({
+  event: name,
+  kind: "gate",
+  stage: "review",
+  visit: 2,
+  gate: name,
+  attempt: 1,
+  adapter: "x",
+  model: "m",
+  effort: "low (default)",
+});
+
+describe("one line per turn", () => {
+  // Two gates decided at attempt 1 on the same agent must not read as the same turn.
+  it("names the gate a gate turn decided and the visit of the turn", () => {
+    expect(turnEffortLine(gate("ship"))).toBe(
+      "gate ship at stage review, visit 2, attempt 1: x/m, effort low (default)",
+    );
+    expect(turnEffortLine(gate("merge"))).toBe(
+      "gate merge at stage review, visit 2, attempt 1: x/m, effort low (default)",
+    );
+    const stage: TurnEffort = {
+      event: "e",
+      kind: "stage",
+      stage: "build",
+      visit: 3,
+      attempt: 2,
+      effort: "not reported",
+    };
+    expect(turnEffortLine(stage)).toBe(
+      "stage build, visit 3, attempt 2: effort not reported",
+    );
+    const judge: TurnEffort = {
+      event: "j",
+      kind: "judge",
+      attempt: 1,
+      effort: "x",
+    };
+    expect(turnEffortLine(judge)).toBe("judge, attempt 1: effort x");
+  });
+});
+
 describe("a session configured as it opened", () => {
-  it("says how it opened, and what it ran on outside the deterministic trace", () => {
+  // Bookkeeping like `turn.started`: whether a session was opened or loaded, and a crash before a
+  // turn returned, depend on process restarts, so the deterministic trace leaves it out.
+  it("says how it opened and what it ran on, outside the deterministic trace", () => {
     n += 1;
     const taskId = `t-eff${String(n).padStart(3, "0")}`;
     const opened = { sessionId: "s-1", action: "new" as const };
@@ -141,6 +187,7 @@ describe("a session configured as it opened", () => {
       [
         sessionConfigured(`${taskId}:builder`, opened),
         sessionConfigured(`${taskId}:builder`, { ...opened, action: "load" }),
+        sessionConfigured(`${taskId}:builder`, opened, false),
       ],
       reportedContext(
         { runId: rootRunId(taskId), worker: "builder", adapter: "codex" },
@@ -150,11 +197,17 @@ describe("a session configured as it opened", () => {
     expect(lines(events, false)).toEqual([
       "session builder opened and configured · codex/gpt, effort high (selected)",
       "session builder loaded and configured · codex/gpt, effort high (selected)",
+      "session builder opened, configuring it failed · codex/gpt, effort high (selected)",
     ]);
-    expect(lines(events, true)).toEqual([
-      "session builder opened and configured",
-      "session builder loaded and configured",
-    ]);
+    expect(
+      events[2]?.type === "session.configured" && events[2].payload,
+    ).toEqual({
+      sessionKey: `${taskId}:builder`,
+      sessionId: "s-1",
+      action: "new",
+      configured: false,
+    });
+    expect(renderLogText(events, { deterministic: true })).toBe("");
     // Not a turn: it is not counted as one.
     expect(turnEfforts(events)).toEqual([]);
   });

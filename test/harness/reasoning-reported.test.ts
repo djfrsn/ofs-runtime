@@ -160,6 +160,61 @@ describe("the session the driver reports as it opens", () => {
       }),
     ]);
   });
+
+  // The session opened and the agent reported its level; selecting a level it does not offer
+  // then fails the turn. What it reported as it opened is still told, marked not configured.
+  it("is reported, not configured, when selecting its settings fails", async () => {
+    const seen: Array<[OpenedSession, boolean]> = [];
+    await expect(
+      makeDriver().runTurn(
+        turn(work.dir, "@config", {
+          worker: worker({}, { reasoningLevel: "ultra" }),
+          onSession: (o, configured) => seen.push([o, configured]),
+        }),
+      ),
+    ).rejects.toThrow(/does not offer reasoning level `ultra`/);
+    expect(seen).toEqual([
+      [
+        expect.objectContaining({
+          action: "new",
+          reasoning: { level: "low", source: "default" },
+        }),
+        false,
+      ],
+    ]);
+  });
+
+  // ACP makes `configOptions` of a `session/load` answer optional: an agent may announce them
+  // in a `config_option_update` while it loads, and that level is the one reported.
+  it("reads a loaded session's level from an update sent during the load", async () => {
+    const table = new MemorySessionTable();
+    const env = { MOCK_LOAD: "updates" };
+    const first = makeDriver({ sessions: table }, env);
+    await first.runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { reasoningLevel: "high" }),
+      }),
+    );
+    await first.close();
+    const seen: Array<[OpenedSession, boolean]> = [];
+    const after = await makeDriver({ sessions: table }, env).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { reasoningLevel: "high" }),
+        onSession: (o, configured) => seen.push([o, configured]),
+      }),
+    );
+    expect(after.resumed).toBe(true);
+    expect(after.reasoning).toEqual({ level: "high", source: "selected" });
+    expect(seen).toEqual([
+      [
+        expect.objectContaining({
+          action: "load",
+          reasoning: { level: "high", source: "selected" },
+        }),
+        true,
+      ],
+    ]);
+  });
 });
 
 /** A reasoning level option as an agent reports it, on `currentValue`. */

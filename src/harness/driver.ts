@@ -55,8 +55,10 @@ import {
 } from "./session-setup.js";
 import { turnUsage, usageEvent } from "./turn-usage.js";
 import {
+  loadUpdates,
   noteConfigUpdate,
   reportOpened,
+  reportUnconfigured,
   toolCommand,
   toolName,
   toolPaths,
@@ -219,11 +221,12 @@ export class AcpAgentDriver implements AgentDriver {
 
     const meta = sessionMeta(adapter, request.worker);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
-    const configure = (
-      sessionId: string,
+    const configure = async (
+      opened: { sessionId: string; action: "new" | "load" },
       configOptions: SessionConfigOption[] | null | undefined,
       modes: SessionModeState | null | undefined,
     ) => {
+      const { sessionId } = opened;
       const context: ConfigureContext = {
         process: proc,
         adapterName: name,
@@ -236,7 +239,12 @@ export class AcpAgentDriver implements AgentDriver {
         modelInEnv: Object.keys(modelEnv).length > 0,
       };
       if (this.emit) context.emit = this.emit;
-      return configureSession(context);
+      try {
+        return await configureSession(context);
+      } catch (error) {
+        reportUnconfigured(request, adapter, opened, context.configOptions);
+        throw error;
+      }
     };
 
     const record = this.table.get(request.sessionKey);
@@ -247,9 +255,10 @@ export class AcpAgentDriver implements AgentDriver {
       adapter.capabilities.loadSession &&
       proc.canLoad
     ) {
-      // History replayed during load is not part of this turn: ignore it, refuse tools.
+      // History replayed during load is not part of this turn: ignore it (not its settings), refuse tools.
+      const during = loadUpdates();
       proc.attach(record.sessionId, {
-        onUpdate: () => undefined,
+        onUpdate: during.onUpdate,
         onPermission: () => ({ outcome: { outcome: "cancelled" } }),
       });
       try {
@@ -260,8 +269,8 @@ export class AcpAgentDriver implements AgentDriver {
           ...(meta ? { _meta: meta } : {}),
         });
         const settings = await configure(
-          record.sessionId,
-          loaded.configOptions,
+          { sessionId: record.sessionId, action: "load" },
+          loaded.configOptions ?? during.options(),
           loaded.modes,
         );
         const session: LiveSession = {
@@ -304,7 +313,7 @@ export class AcpAgentDriver implements AgentDriver {
       ...(meta ? { _meta: meta } : {}),
     });
     const settings = await configure(
-      created.sessionId,
+      { sessionId: created.sessionId, action: "new" },
       created.configOptions,
       created.modes,
     );

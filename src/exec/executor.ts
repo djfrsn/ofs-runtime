@@ -2754,8 +2754,8 @@ export class Executor {
     request.onToolCalls = (calls) => live.update(calls);
     // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
     // turn that fails after that still leaves the level (D-effort-1).
-    request.onSession = (opened) => {
-      const event = sessionConfigured(sessionKey, opened);
+    request.onSession = (opened, configured) => {
+      const event = sessionConfigured(sessionKey, opened, configured);
       this.store.append(rs.task.id, [event], reportedContext(context, opened));
     };
     // Like a check's duration, read from the machine's clock: the store's may be a test's.

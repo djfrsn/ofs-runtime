@@ -16,7 +16,8 @@ import {
 } from "../exec/events.js";
 import { lastResultBlock, resultBlock, type Parsed } from "../exec/protocol.js";
 import type { NewTurn, Store } from "../exec/store.js";
-import { reportedContext } from "../exec/turn-cost.js";
+import { reportedContext, sessionConfigured } from "../exec/turn-cost.js";
+import { describeError } from "../harness/errors.js";
 import type { UsageTotals } from "./report.js";
 import type { ScorerLabel } from "./scorers.js";
 
@@ -118,6 +119,44 @@ export interface JudgeRequest {
   meta?: TurnRequest["meta"];
   /** Called right before each judge turn is asked (`noteJudgeTurnStarted` writes `turn.started`). */
   onTurnStarted?: (attempt: number) => void;
+  /** Called as the judge's session opens (`noteJudgeSession` writes `session.configured`). */
+  onSession?: TurnRequest["onSession"];
+  /**
+   * Called when a judge turn throws after earlier ones returned, before the error goes on, with
+   * those turns as a failed outcome: the caller records them, so what they said, cost and ran at
+   * is not lost with the error (decision D-effort-4).
+   */
+  onLost?: (outcome: Extract<JudgeOutcome, { ok: false }>) => void;
+}
+
+/** One judge turn; when it throws, the turns that returned before it are handed to `onLost`. */
+async function judgeTurn(
+  request: JudgeRequest,
+  turn: { attempt: number; prompt: string; cwd: string },
+  earlier: JudgeTurn[],
+): Promise<TurnResult> {
+  const { attempt, prompt, cwd } = turn;
+  const asked: TurnRequest = {
+    taskId: request.taskId,
+    kind: "judge",
+    worker: request.worker,
+    sessionKey: request.sessionKey,
+    cwd,
+    prompt,
+    meta: { ...request.meta, attempt },
+  };
+  if (request.onSession) asked.onSession = request.onSession;
+  try {
+    return await request.driver.runTurn(asked);
+  } catch (error) {
+    if (earlier.length > 0)
+      request.onLost?.({
+        ok: false,
+        reason: `judge turn ${attempt} failed: ${describeError(error)}`,
+        turns: earlier,
+      });
+    throw error;
+  }
 }
 
 /** Runs the judge until it returns a valid label, or gives up after `maxAttempts` re-asks. */
@@ -130,15 +169,7 @@ export async function runJudge(request: JudgeRequest): Promise<JudgeOutcome> {
     let prompt = request.prompt;
     for (let attempt = 1; attempt <= request.maxAttempts + 1; attempt += 1) {
       request.onTurnStarted?.(attempt);
-      const result = await request.driver.runTurn({
-        taskId: request.taskId,
-        kind: "judge",
-        worker: request.worker,
-        sessionKey: request.sessionKey,
-        cwd,
-        prompt,
-        meta: { ...request.meta, attempt },
-      });
+      const result = await judgeTurn(request, { attempt, prompt, cwd }, turns);
       const parsed = parseJudgeReply(result.text, request.labels);
       if (parsed.ok) {
         turns.push({ attempt, prompt, result });
@@ -184,6 +215,21 @@ export function noteJudgeTurnStarted(
       [newEvent("turn.started", started)],
       input.context,
     );
+  };
+}
+
+/**
+ * `session.configured` for the judge's session, appended on its own as the session opens, as the
+ * executor does for every other turn: what the judge's agent reported for it stays in the record
+ * when the judgement then fails (decision D-effort-1).
+ */
+export function noteJudgeSession(
+  store: Store,
+  input: { taskId: string; sessionKey: string; context: EventContext },
+): NonNullable<TurnRequest["onSession"]> {
+  return (opened, configured) => {
+    const event = sessionConfigured(input.sessionKey, opened, configured);
+    store.append(input.taskId, [event], reportedContext(input.context, opened));
   };
 }
 

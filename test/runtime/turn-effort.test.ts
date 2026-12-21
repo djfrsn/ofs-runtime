@@ -42,13 +42,17 @@ const temp = useTemp();
  * Fake agents that report each session they open, as the real driver does, at their own level
  * `reasoningDefault` (none: an agent without the option).
  */
-function drivers(rules: FakeRule[], reasoningDefault?: string): DriverFactory {
+function drivers(
+  rules: FakeRule[],
+  reasoningDefault?: string,
+  reportSessions = true,
+): DriverFactory {
   return (ctx) =>
     new FakeAgent(
       scriptTable(rules),
       reasoningDefault === undefined
-        ? { sessions: ctx.sessions, reportSessions: true }
-        : { sessions: ctx.sessions, reportSessions: true, reasoningDefault },
+        ? { sessions: ctx.sessions, reportSessions }
+        : { sessions: ctx.sessions, reportSessions, reasoningDefault },
     );
 }
 
@@ -146,7 +150,7 @@ describe("the effort a turn reports", () => {
     // Counted, then each turn in log order.
     const text = await cli(["show", taskId], { home });
     expect(text.out).toMatch(
-      /^ {2}reported effort: high \(selected\) on 1 turn, medium \(default\) on 1 turn\n {4}stage implement, attempt 1: [\w-]+\/test-model, effort high \(selected\)\n {4}stage report, attempt 1: [\w-]+\/test-model, effort medium \(default\)\n/m,
+      /^ {2}reported effort: high \(selected\) on 1 turn, medium \(default\) on 1 turn\n {4}stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)\n {4}stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)\n/m,
     );
     // What the task asked for is another line, and this task asked for nothing.
     expect(text.out).not.toMatch(/^ {2}effort:/m);
@@ -285,10 +289,10 @@ describe("where else the effort a turn reports is read", () => {
       // Each turn, in log order, however long the log.
       expect(record.turnEffort).toEqual([
         expect.stringMatching(
-          /^stage implement, attempt 1: [\w-]+\/test-model, effort high \(selected\)$/,
+          /^stage implement, visit 1, attempt 1: [\w-]+\/test-model, effort high \(selected\)$/,
         ),
         expect.stringMatching(
-          /^stage report, attempt 1: [\w-]+\/test-model, effort medium \(default\)$/,
+          /^stage report, visit 1, attempt 1: [\w-]+\/test-model, effort medium \(default\)$/,
         ),
       ]);
     } finally {
@@ -354,8 +358,10 @@ describe("where else the effort a turn reports is read", () => {
   });
 
   it("reads a log written before the runtime recorded it as not reported, and verifies clean", async () => {
-    const task = await finishedTask(drivers(sampleRules(), "medium"));
+    // No `session.configured`: the runtime before the change wrote none.
+    const task = await finishedTask(drivers(sampleRules(), "medium", false));
     const { home, taskId } = task;
+    expect(await reasoningOf(home, taskId, "session.configured")).toEqual([]);
     // Every event as this runtime wrote it before the change: without `reasoning`. The log is
     // append-only, so the fixture drops the trigger that says so and puts it back after.
     const db = factoryPaths(

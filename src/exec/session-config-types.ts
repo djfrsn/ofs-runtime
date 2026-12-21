@@ -13,5 +13,11 @@ export interface SessionConfigPayloadMap {
     sessionId: string;
     /** `new`: `session/new`; `load`: a session of an earlier process, continued by `session/load`. */
     action: "new" | "load";
+    /**
+     * `false`: the session opened, but selecting its mode, model or reasoning level failed and the
+     * turn fails with it; the envelope then carries what the agent reported as the session opened,
+     * before any selection. Absent: configured.
+     */
+    configured?: false;
   };
 }

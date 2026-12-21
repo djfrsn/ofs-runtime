@@ -3,6 +3,7 @@
  * the agent's message text, its tool calls (with the policy's answers) and usage.
  */
 import type {
+  SessionConfigOption,
   SessionUpdate,
   ToolCall,
   ToolCallUpdate,
@@ -36,7 +37,43 @@ export function reportOpened(
   };
   if (live.model !== undefined) report.model = live.model;
   if (live.reasoning !== undefined) report.reasoning = live.reasoning;
-  request.onSession(report);
+  request.onSession(report, true);
+}
+
+/**
+ * A session that opened but whose mode, model or reasoning level could not be selected: the turn
+ * fails, and the level the agent reported as the session opened, before any selection, is told
+ * first, so the record keeps it (decision D-effort-1).
+ */
+export function reportUnconfigured(
+  request: TurnRequest,
+  adapter: AdapterConfig,
+  opened: { sessionId: string; action: "new" | "load" },
+  configOptions: SessionConfigOption[],
+): void {
+  if (request.onSession === undefined) return;
+  const report: OpenedSession = { ...opened };
+  const option = findOption(configOptions, adapter.reasoningVia);
+  const wanted = request.worker.harness.reasoningLevel;
+  const reasoning = reportedReasoning(option, wanted);
+  if (reasoning !== undefined) report.reasoning = reasoning;
+  request.onSession(report, false);
+}
+
+/**
+ * The config options a session reported while it was being loaded, from its
+ * `config_option_update` notifications: an agent may send them there and leave them out of the
+ * `session/load` response (an optional field). The last one sent wins.
+ */
+export function loadUpdates() {
+  let seen: SessionConfigOption[] | undefined;
+  return {
+    onUpdate: ({ update }: { update: SessionUpdate }) => {
+      if (update.sessionUpdate === "config_option_update")
+        seen = update.configOptions;
+    },
+    options: () => seen,
+  };
 }
 
 /**

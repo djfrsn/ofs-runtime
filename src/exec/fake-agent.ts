@@ -172,7 +172,7 @@ export class FakeAgent implements AgentDriver {
     };
     const level = fakeReasoning({}, request, this.options.reasoningDefault);
     if (level !== undefined) opened.reasoning = level;
-    request.onSession?.(opened);
+    request.onSession?.(opened, true);
   }
 
   /** One asked tool call, decided as `AcpAgentDriver` decides a permission request. */

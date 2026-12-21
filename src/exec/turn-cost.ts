@@ -142,9 +142,16 @@ export function reportedContext(
 export function sessionConfigured(
   sessionKey: string,
   opened: OpenedSession,
+  configured = true,
 ): NewEvent {
   const { sessionId, action } = opened;
-  return newEvent("session.configured", { sessionKey, sessionId, action });
+  const payload: EventOf<"session.configured">["payload"] = {
+    sessionKey,
+    sessionId,
+    action,
+  };
+  if (!configured) payload.configured = false;
+  return newEvent("session.configured", payload);
 }
 
 /**
@@ -175,7 +182,11 @@ export function describeSessionConfigured(e: OfsEvent): string | undefined {
   if (e.type !== "session.configured") return undefined;
   const key = e.payload.sessionKey.replace(`${e.taskId}:`, "");
   const how = e.payload.action === "load" ? "loaded" : "opened";
-  return `session ${key} ${how} and configured`;
+  const done =
+    e.payload.configured === false
+      ? ", configuring it failed"
+      : " and configured";
+  return `session ${key} ${how}${done}`;
 }
 
 /**
@@ -194,6 +205,10 @@ export interface TurnEffort {
   kind: string;
   /** The stage of a stage turn; absent for an edge, gate or judge turn outside one. */
   stage?: string;
+  /** The stage visit the turn belongs to; absent for a turn outside one. */
+  visit?: number;
+  /** The gate a gate turn decided. */
+  gate?: string;
   attempt: number;
   adapter?: string;
   model?: string;
@@ -211,6 +226,8 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
     effort: reportedEffortText(e.reasoning),
   };
   if (e.stage !== undefined) out.stage = e.stage;
+  if (e.payload.visit !== undefined) out.visit = e.payload.visit;
+  if (e.payload.gate !== undefined) out.gate = e.payload.gate;
   if (e.adapter !== undefined) out.adapter = e.adapter;
   if (e.model !== undefined) out.model = e.model;
   if (e.reasoning !== undefined) out.reasoning = e.reasoning;
@@ -218,13 +235,25 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
 }
 
 /**
+ * Which turn it was: `stage implement, visit 2`, `gate ship at stage review, visit 1`,
+ * `edge at stage build, visit 1`, `judge`. The gate's name and the visit tell apart two turns
+ * that share a kind and an attempt.
+ */
+function turnWhat(t: TurnEffort): string {
+  const where = t.stage === undefined ? "" : `stage ${t.stage}`;
+  const visit = t.visit === undefined ? "" : `, visit ${t.visit}`;
+  if (t.kind === "stage") return `${where || "stage ?"}${visit}`;
+  const what = t.kind === "gate" ? `gate ${t.gate ?? "?"}` : t.kind;
+  return where === "" ? what : `${what} at ${where}${visit}`;
+}
+
+/**
  * One turn and its effort on one line, as `ofs show` lists each turn and the MCP task record
- * carries it: `stage implement, attempt 2: claude-code/opus, effort high (selected)`.
+ * carries it: `stage implement, visit 1, attempt 2: claude-code/opus, effort high (selected)`.
  */
 export function turnEffortLine(t: TurnEffort): string {
-  const what = t.kind === "stage" ? `stage ${t.stage ?? "?"}` : t.kind;
   const on = t.adapter === undefined ? "" : `${t.adapter}/${t.model ?? "?"}, `;
-  return `${what}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
+  return `${turnWhat(t)}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
 }
 
 /** Every completed agent turn of a task with the effort it ran at, in log order. */

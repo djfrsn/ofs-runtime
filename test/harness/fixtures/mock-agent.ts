@@ -3,7 +3,8 @@
  *
  * Environment:
  *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
- *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load
+ *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load;
+ *                   `updates` to send a load's options as a `config_option_update` instead
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
  *   MOCK_MODEL      the model the session opens on; `<id>-alias` names `<id>` (as Claude's
@@ -287,6 +288,15 @@ const app = agent({ name: "mock-agent" })
         session.id,
         `(replayed answer to: ${prompt.slice(0, 20)})`,
       );
+    }
+    // `MOCK_LOAD=updates`: the options come as a `config_option_update` during the load, and the
+    // answer leaves its optional `configOptions` out.
+    if (process.env["MOCK_LOAD"] === "updates") {
+      await update(client, session.id, {
+        sessionUpdate: "config_option_update",
+        configOptions: configOptions(session.config),
+      });
+      return {};
     }
     return { configOptions: configOptions(session.config) };
   })

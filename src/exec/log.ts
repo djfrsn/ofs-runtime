@@ -47,6 +47,7 @@ const RUNTIME_ONLY = new Set([
   "step.committed",
   "visit.counted",
   "turn.started",
+  "session.configured",
 ]);
 
 /** The prefix of a session key that names its task (`<taskId>:`). */
@@ -67,8 +68,7 @@ export function renderLogText(
     const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
-    // A deterministic trace leaves the cost out (decision 363).
-    const cost = options.deterministic ? "" : turnLineSuffix(event);
+    const cost = options.deterministic ? "" : turnLineSuffix(event); // decision 363
     lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }
