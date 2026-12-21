@@ -2,7 +2,13 @@
  * File access for factory trees. Nothing here follows a symlink below the factory root,
  * and no absolute path ever reaches a diagnostic.
  */
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
+import {
+  type Dirent,
+  type Stats,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import type { Diagnostic } from "../model/types.js";
 import { diag } from "./codes.js";
@@ -30,14 +36,19 @@ function errorCode(err: unknown): string {
     : "unknown error";
 }
 
+function fileKind(entry: Dirent | Stats): EntryKind {
+  if (entry.isSymbolicLink()) return "symlink";
+  if (entry.isFile()) return "file";
+  if (entry.isDirectory()) return "dir";
+  return "other";
+}
+
 /** Kind of one path below the root, without following a symlink at that path. */
 export function entryKind(root: string, rel: string): EntryKind {
   try {
-    const st = lstatSync(abs(root, rel));
-    if (st.isSymbolicLink()) return "symlink";
-    if (st.isFile()) return "file";
-    if (st.isDirectory()) return "dir";
-    return "other";
+    const st = lstatSync(abs(root, rel), { throwIfNoEntry: false });
+    if (!st) return "missing";
+    return fileKind(st);
   } catch (err) {
     const code = errorCode(err);
     return code === "ENOENT" || code === "ENOTDIR" ? "missing" : "unreadable";
@@ -74,9 +85,19 @@ export function listEntries(
   rel: string,
   diagnostics: Diagnostic[],
 ): Entry[] | undefined {
+  const path = abs(root, rel);
+  try {
+    return readdirSync(path, { withFileTypes: true })
+      .filter(({ name }) => !name.startsWith("."))
+      .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+      .map((entry) => ({ name: entry.name, kind: fileKind(entry) }));
+  } catch {
+    // On filesystems without directory entry types, Node may stat entries while reading
+    // them. Fall back to looking up each name so one inaccessible entry does not hide others.
+  }
   let names: string[];
   try {
-    names = readdirSync(abs(root, rel));
+    names = readdirSync(path);
   } catch (err) {
     diagnostics.push(
       diag("file/read-error", `cannot read directory (${errorCode(err)})`, {
@@ -86,7 +107,7 @@ export function listEntries(
     return undefined;
   }
   return names
-    .filter((n) => !n.startsWith("."))
+    .filter((name) => !name.startsWith("."))
     .toSorted()
     .map((name) => ({
       name,
