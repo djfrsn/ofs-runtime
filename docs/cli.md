@@ -221,7 +221,7 @@ With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, e
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
-### `ofs models <adapter> [--json]`
+### `ofs models <adapter> [--model <id>] [--json]`
 
 The models that adapter's agent offers **on this machine**, with the one it uses by default.
 Model ids differ per account and change over time, so this answers which ids a worker's
@@ -242,6 +242,66 @@ adapter <adapter>: 2 models (option `model`)
   fast-model     Fast model     (default)
   careful-model  Careful model
 use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+reasoning levels (option `effort`, for model fast-model): low, medium, high; now medium
+use one as a role's `reasoningLevel` in the machine config, or with `ofs run --effort`.
+```
+
+The **reasoning levels** are the ones the agent offers for that session's model, read the same
+way through the adapter's `reasoningVia` route; they are the words a role's `reasoningLevel` and
+`ofs run --effort` may use. Which they are depends on the agent and, for some agents, on the
+model, so the line names the model they came from; an agent that reports no such option says so.
+With `--json` they are the `levels` field (`option`, `values`, `current`), absent when there are
+none.
+
+**`--model <id>`** selects that model in the session before the lists are read, the way a run
+does (the driver selects the model first, because the reasoning levels can depend on it). Use it
+to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
+one the agent happens to start with.
+
+It is selected the way a run selects it, and by the same code, so what is printed is always for a
+model a turn could really get and never refused when a turn would take it. An adapter with a
+model environment variable (`ANTHROPIC_MODEL` for Claude) has the agent process **started** with
+the id, and the session's own model option is asked for it as well: the variable is a request and
+not proof, since an agent that does not read it, or cannot resolve what it holds, keeps the model
+it had. Only an agent that reports no model option at all is taken at its word, because there is
+nothing else to ask.
+
+It is an error (exit 1) when the agent rejects the id — the message lists the ids it offers, which
+is what a mistyped one runs into — when the adapter has neither an option nor a variable to select
+with, and when the agent answers the request while its option still holds the name it already had,
+since nothing was selected. An agent that **moves** its option to a name of its own
+(`claude-sonnet-4-5` reported back as `sonnet`) took the id: that name is the model, and the
+command prints it. An agent whose option already reads the name it would resolve the id to cannot
+be told from one that ignored the request, so that is refused too, and the message names the value
+it reports — which is the one to ask for instead.
+
+**What is printed is what the agent reports**, never the id it was given. The two are named apart:
+the model is the value of the agent's own model option, and the id `--model` passed is named
+beside it when the agent answers with another name. An agent that reports no model option confirms
+nothing, and the line then says only which id it was given and that it reports no model — a reader
+must be able to tell an id passed to an agent from a model the agent confirmed.
+
+With `--json` the id is the `asked` field and the agent's own answer is `selected` (absent when
+the agent reports no model option), with the `selected` flag on the entry of that model. A run
+with `--model` reports no top-level `default` field at all, since the model of such a session is
+not the one the agent would have used; every entry still carries `default: false`, so the flag is
+there to read on each one.
+
+```console
+$ ofs models <adapter> --model careful-model
+adapter <adapter>: 2 models (option `model`)
+  fast-model     Fast model
+  careful-model  Careful model  (selected)
+use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+reasoning levels (option `effort`, for model careful-model (selected)): low, medium, high; now medium
+```
+
+The agent above answered with the id it was given. One that answers with a name of its own, or
+keeps another model, says so:
+
+```console
+$ ofs models <adapter> --model careful-model-20260101
+reasoning levels (option `effort`, for model careful-model, which the agent reports for the requested careful-model-20260101): low, medium, high; now medium
 ```
 
 An agent that reports no model list says so and exits 0 (for such an adapter the model is
@@ -249,7 +309,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -261,6 +321,52 @@ asks for something this machine cannot enforce (for example hooks), or has a wor
 machine does not map. `--stage` is also refused (exit 2) when the stage delivers, or reaches a
 delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
+
+**`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
+config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
+have a high level without every task paying for it.
+
+`--effort high` is the level of the role **`worker`** — the one that does the work — and of that
+role only: the reviewer, the routing worker (the foreman) and the reporter keep their configured
+levels. `--effort <role>=<level>` names another role, and the option may be given more than once
+(the same role twice is a usage error, not a silent last word):
+
+```console
+$ ofs run "Rewrite the pricing rules" --effort high --effort reviewer=high
+```
+
+A worker that declares **no role** (`x-role`) is reached by no form of `--effort`, plain or named:
+a level is asked for by role, and a worker without one runs on what the factory files give it on
+every machine, the level included ([`review.md`](review.md#workers-without-a-role)).
+
+The level itself is **not** checked against a list: each agent offers its own words for it, and a
+new one must not need a new release of the runtime. `ofs run` refuses (exit 2), before the task
+exists, only a level that is empty or is not a plain word — a letter or digit first, then letters,
+digits, `-` and `_`, at most 32 characters in all — and a role name that is not one (the role
+names of [`review.md`](review.md#roles): a letter or digit, then letters, digits, `-` and `_`, of
+any length). A level the agent does not offer fails the first turn of that worker with the
+list the agent does offer, as a model it does not offer does
+([`harness.md`](harness.md#sessions)); `ofs models <adapter> --model <id>` prints that list, for
+the model the role runs on, before a task is started.
+
+The level holds for the whole task: every session of that role, a session resumed in a later run,
+a task continued with `ofs resume`, an `ofs retry` and every rework round. A session the runtime
+reopens that no longer offers the level is given up on and the work goes on in a new conversation
+with the earlier context replayed, rather than failing a task that only had to be resumed
+([`harness.md`](harness.md#sessions)). It is recorded on
+`task.created`, so it is in the task's log, in `ofs show` (`effort: worker=high`, field `effort`
+with `--json`), in the MCP task record and in the control room's API. A task started with
+`--onto` does **not** inherit the parent's level; give it its own. The runtime never sets a level
+itself: it is not computed from the risk tier, the files changed or anything else.
+
+Precedence, highest first: the task's level for that role (`--effort`), the role's
+`reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel` from the factory
+files, and last the level the agent uses by default. The same four steps hold for a **reviewer**,
+whose entry in the mapping (or its `escalation` at high risk) stands in for the role's own level:
+at high risk the escalation chooses the **model** and `--effort reviewer=<level>` still chooses
+the level it runs at ([`review.md`](review.md#the-most-independent-reviewer)). The level a review
+really runs at is in its `review.assigned` event, resolved when the visit started
+([`events.md`](events.md)).
 
 **`--ticket <key>`** records the ticket this task belongs to. The description of the pull request
 the runtime opens carries one line with it, as a link when the factory names its tracker
@@ -472,7 +578,8 @@ person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in t
 Status, position (scope and phase), the digest of the factory the task runs under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 what holds the task until a person acts (a line `held: ...` for each, field `holds` with
-`--json`), workspace, and for each repository the task
+`--json`), the reasoning level the task asked for when it asked for one
+(`effort: worker=high`, field `effort`), workspace, and for each repository the task
 branch, the worktree path, the base and head commits and a
 `git -C <checkout> log --oneline <base>..ofs/<task>` command to look at the result from your
 checkout; the **pull request** the runtime delivered, when it delivered one

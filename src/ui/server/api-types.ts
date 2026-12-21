@@ -396,6 +396,12 @@ export interface TaskDetailView extends TaskRowView {
    * for a task that stands on its own.
    */
   onto?: { task: string; branch: string };
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`): the level its
+   * workers of that role run at in place of the configured one. Absent for a task that asked
+   * for none (docs/cli.md).
+   */
+  effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
 }

@@ -1,5 +1,6 @@
 /** The work of `ofs run`; `src/cli/commands/run.ts` declares the command. */
 import { readAttachments } from "../../documents/files.js";
+import { parseEffort } from "../../exec/effort.js";
 import { isTier } from "../../review/risk.js";
 import {
   runtimeProcessAlive,
@@ -16,11 +17,26 @@ export interface RunOptions {
   factory?: string;
   stage?: string;
   risk?: string;
+  /** `<level>` (the role `worker`) or `<role>=<level>`, once per role. */
+  effort?: string[];
   ticket?: string;
   onto?: string;
   attach?: string[];
   detach?: boolean;
   json?: boolean;
+}
+
+/**
+ * The first problem of the options that is the person's to fix, as the message the command
+ * prints (`error: <problem>`); undefined when there is none. The documents `--attach` names are
+ * read separately: that needs the runtime's directory.
+ */
+function optionsProblem(opts: RunOptions): string | undefined {
+  if (opts.risk !== undefined && !isTier(opts.risk))
+    return `--risk must be low, medium or high, not ${JSON.stringify(opts.risk)}`;
+  const effort = parseEffort(opts.effort ?? []);
+  if ("problem" in effort) return `--effort ${effort.problem}`;
+  return undefined;
 }
 
 /** The options of one `ofs run`, apart from its hooks and the documents it attaches. */
@@ -32,6 +48,10 @@ function startOptions(request: string, opts: RunOptions): StartOptions {
   if (opts.ticket !== undefined) start.ticket = opts.ticket;
   if (opts.onto !== undefined) start.onto = opts.onto;
   if (opts.detach) start.detach = true;
+  // Checked by `optionsProblem` before this is called, so only a good effort reaches the task.
+  const effort = parseEffort(opts.effort ?? []);
+  if (!("problem" in effort) && Object.keys(effort.effort).length > 0)
+    start.effort = effort.effort;
   return start;
 }
 
@@ -43,10 +63,9 @@ export function runAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    if (opts.risk !== undefined && !isTier(opts.risk)) {
-      io.stderr(
-        `error: --risk must be low, medium or high, not ${JSON.stringify(opts.risk)}\n`,
-      );
+    const problem = optionsProblem(opts);
+    if (problem !== undefined) {
+      io.stderr(`error: ${problem}\n`);
       return EXIT.usage;
     }
     const attached = readAttachments(runtime.cwd, opts.attach ?? []);

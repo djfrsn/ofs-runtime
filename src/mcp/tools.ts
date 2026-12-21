@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { documentsProblem } from "../documents/attach.js";
+import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
 import {
@@ -102,6 +103,12 @@ export const schemas = {
       .optional()
       .describe(
         "Start at this stage of the blueprint instead of its start. Only when the user asks for it.",
+      ),
+    effort: z
+      .array(z.string().min(1))
+      .optional()
+      .describe(
+        "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
       ),
     ticket: z
       .string()
@@ -304,6 +311,38 @@ function nextStep(state: RuntimeProcessState): string {
   }
 }
 
+/**
+ * The options of one `start_task`, in the words of the runtime API. The fields the CLI also has
+ * follow the same rules; what breaks one is a tool error before the task exists.
+ */
+function startOptionsOf(
+  args: Args<"start_task">,
+  factory: string,
+): StartOptions {
+  const start: StartOptions = { request: args.request, factory, detach: true };
+  if (args.stage !== undefined) start.entryStage = args.stage;
+  if (args.ticket !== undefined) start.ticket = args.ticket;
+  if (args.onto !== undefined) start.onto = args.onto;
+  if (args.effort !== undefined && args.effort.length > 0) {
+    // The same forms and the same rules as `ofs run --effort`, with the rule in the message.
+    const effort = parseEffort(args.effort);
+    if ("problem" in effort) throw new Error(`effort: ${effort.problem}`);
+    start.effort = effort.effort;
+  }
+  if (args.documents !== undefined && args.documents.length > 0) {
+    const documents = args.documents.map((d) => ({
+      name: d.name,
+      content: d.content,
+      source: d.name,
+    }));
+    // The same rules as `ofs run --attach`: a batch that breaks one is refused with the rule.
+    const problem = documentsProblem(documents);
+    if (problem !== undefined) throw new Error(`documents: ${problem}`);
+    start.documents = documents;
+  }
+  return start;
+}
+
 export async function startTaskTool(
   ctx: ToolContext,
   args: Args<"start_task">,
@@ -316,25 +355,7 @@ export async function startTaskTool(
   };
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);
-  const start: StartOptions = {
-    request: args.request,
-    factory: entry.id,
-    detach: true,
-  };
-  if (args.stage !== undefined) start.entryStage = args.stage;
-  if (args.ticket !== undefined) start.ticket = args.ticket;
-  if (args.onto !== undefined) start.onto = args.onto;
-  if (args.documents !== undefined && args.documents.length > 0) {
-    const documents = args.documents.map((d) => ({
-      name: d.name,
-      content: d.content,
-      source: d.name,
-    }));
-    // The same rules as `ofs run --attach`: a batch that breaks one is refused with the rule.
-    const problem = documentsProblem(documents);
-    if (problem !== undefined) throw new Error(`documents: ${problem}`);
-    start.documents = documents;
-  }
+  const start = startOptionsOf(args, entry.id);
   let created;
   try {
     created = await startTask(runtime, start);

@@ -195,7 +195,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
 | `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
 | `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
-| `ofs models <adapter>` | The models that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
+| `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
 | `ofs inbox` | The open gates of every factory. |
