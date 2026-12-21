@@ -17,7 +17,7 @@ import { renderEffective, renderEffectiveText } from "../../resolve/render.js";
 import type { SourceOptions, SourceSpec } from "../../resolve/sources/index.js";
 import type { CliContext } from "../context.js";
 import { formatDiagnostic, formatSummary } from "../format.js";
-import { resolveTaskAction, type ResolveTaskFlags } from "./resolve-task.js";
+import type { ResolveTaskFlags } from "./resolve-task.js";
 
 function expandHome(path: string): string {
   return path === "~" || path.startsWith("~/")
@@ -135,12 +135,14 @@ async function resolveFactory(
  * can be told from, so `--note` — required for a task and meaningless for a factory — is what says
  * the argument is a task: `ofs resolve 0.2.5-2 --note "..."`.
  */
-export function resolveAction(
+export async function resolveAction(
   context: CliContext,
   target: string,
   opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
 ): Promise<void> {
-  return TASK_ID_PATTERN.test(target) || opts.note !== undefined
-    ? resolveTaskAction(context, target, opts)
-    : resolveFactory(context, target, opts);
+  if (TASK_ID_PATTERN.test(target) || opts.note !== undefined) {
+    const { resolveTaskAction } = await import("./resolve-task.js");
+    return resolveTaskAction(context, target, opts);
+  }
+  return resolveFactory(context, target, opts);
 }
