@@ -1,5 +1,5 @@
-Use the runtime's checkpoint evidence. Review the diff without rerunning the gate. The clean
-delivery check runs after approval. Check results from earlier visits are historical.
+Use the runtime's check results: the change passed the checkpoint and the whole gate before it
+reached you. Review the diff without rerunning the gate. The clean delivery check runs after approval. Check results from earlier visits are historical.
 
 This repository is a runtime that keeps people in control of coding agents. Look hardest at:
 anything that lets an agent answer a gate, cancel or retry a task; anything that weakens the

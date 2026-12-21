@@ -4,6 +4,14 @@ This repository requires a clean full gate on **each delivery candidate**, inclu
 visit-limit acceptance and updates to an open PR. A reviewer can reject a draft after a quick
 checkpoint. The factory never treats a checkpoint as a pass of the full gate.
 
+**Since decision 389 this repository's own factory also runs the whole gate after each
+implementation turn**, on the implementer's installed packages, right after the checkpoint
+(`npm run checkpoint && npm run check`). The gate takes about 45 s on the machine measured below.
+A failure it finds after review costs another implementation visit, another review and another
+delivery gate, and the old logs had 21 failed gates in 65. The rest of this page describes the
+checkpoint-only policy as it was studied: its counts of full runs are one lower per implementation
+submission than what this factory does now, and its delivery rules are unchanged.
+
 ## Adopting the policy
 
 A minimal example for the two relevant leaf stages follows. The review stage routes requests

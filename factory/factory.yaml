@@ -69,9 +69,12 @@ blueprint:
           gate: true
           accept: deliver
         checks:
+          # The quick scoped check first, then the whole gate on the implementer's own
+          # packages: a failure comes back in the same conversation, before a reviewer is
+          # asked (decision 389). The clean gate at delivery is still the one that counts.
           - name: checkpoint
-            run: npm run checkpoint
-            timeoutSeconds: 900
+            run: npm run checkpoint && npm run check
+            timeoutSeconds: 1800
       to: review
 
     review:
