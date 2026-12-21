@@ -13,9 +13,14 @@ import {
   type ScoreResult,
   type ScoreTaskOptions,
 } from "../../measure/index.js";
+import { LookupError, storedTicket, taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
+import { EXIT } from "../exit.js";
+import { taskName } from "../shared.js";
 
 export interface ScoreFlags {
+  /** The task, when it is given as a flag instead of the argument (`--task`). */
+  task?: string;
   scorer?: string;
   factory?: string;
   ignoreSampling?: boolean;
@@ -80,32 +85,56 @@ async function withFactory(
     await fn(opened);
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
-    setExitCode(1);
+    // A task this factory does not have, or a ticket key several of its tasks carry, is a usage
+    // error as it is everywhere else: exit 2 (docs/cli.md, decision 403).
+    setExitCode(error instanceof LookupError ? EXIT.usage : EXIT.failed);
   } finally {
     await opened?.close();
   }
 }
 
-/** Scores a finished task with the factory's scorers (LLM judges). */
+/**
+ * Scores a finished task with the factory's scorers (LLM judges). The task is the argument, or
+ * `--task` when it is given: a ticket key this command reads as a subcommand of its own
+ * (`agreement`) can only be passed as a flag.
+ */
 export async function scoreAction(
   context: CliContext,
   deps: MeasureDeps | undefined,
-  task: string,
+  task: string | undefined,
   opts: ScoreFlags,
 ): Promise<void> {
   const { io, setExitCode } = context;
+  const named = opts.task ?? task;
+  if (named === undefined) {
+    io.stderr("error: ofs score needs a task (an argument or --task)\n");
+    setExitCode(EXIT.usage);
+    return;
+  }
+  // Two names for one task would score whichever the command picked: say so instead.
+  if (task !== undefined && opts.task !== undefined) {
+    io.stderr(
+      `error: ofs score takes the task once, as the argument or as --task, not both (${task} and ${opts.task})\n`,
+    );
+    setExitCode(EXIT.usage);
+    return;
+  }
   await withFactory(
     io,
     setExitCode,
     deps ?? notWiredMeasureDeps,
     opts.factory,
     async (f) => {
+      // A task id, or a ticket key only one task of this factory carries (decision 403).
+      const taskId = taskNamed(f.store, named, f.factory.name).id;
+      // What the result calls the task: its id with its key beside it, as every reader does.
+      const label = taskName(taskId, storedTicket(f.store, taskId));
       const driver = f.createDriver({ kind: "judge" });
       try {
         const scoring: ScoreTaskOptions = {
           factory: f.factory,
           store: f.store,
-          taskId: task,
+          taskId,
           driver,
         };
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
@@ -116,8 +145,11 @@ export async function scoreAction(
         const results = await scoreTask(scoring);
         if (opts.json) io.stdout(`${JSON.stringify(results, null, 2)}\n`);
         else if (results.length === 0)
-          io.stdout(`no scorer applies to task ${task}\n`);
-        else for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+          io.stdout(`no scorer applies to ${label}\n`);
+        else {
+          io.stdout(`${label}:\n`);
+          for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+        }
         setExitCode(
           results.some((r) => r.status === "failed" || r.status === "no-model")
             ? 1

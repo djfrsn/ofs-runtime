@@ -9,7 +9,7 @@ export const showCommand: CliCommand = {
       .description(
         "Show a task: status, position, branches and commits, open gates and outputs",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--json", "print as JSON")
       .option(
         "--times",

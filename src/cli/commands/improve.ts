@@ -7,7 +7,7 @@ import type {
 import type { CliCommand } from "../context.js";
 
 /**
- * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <id>] [--since <time>] [--include-unvalidated] [--json]`,
+ * `ofs improve [--report] [--factory F] [--pattern <id>] [--task <task>] [--since <time>] [--include-unvalidated] [--json]`,
  * `ofs improve list [--factory F] [--json]`, `ofs improve dismiss <proposal-id> [--reason "..."] [--factory F] [--json]`.
  */
 export const improveCommand: CliCommand = {
@@ -30,8 +30,8 @@ export const improveCommand: CliCommand = {
         "propose for this candidate (default: the first candidate without an open proposal)",
       )
       .option(
-        "--task <id>",
-        "only this task's signals, each pattern a candidate without the thresholds",
+        "--task <task>",
+        "only this task's signals (task id, or a ticket key only one task of the factory carries), each pattern a candidate without the thresholds",
       )
       .option(
         "--since <time>",

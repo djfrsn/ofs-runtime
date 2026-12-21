@@ -1,5 +1,6 @@
 /** The work of `ofs improve`; `src/cli/commands/improve.ts` declares the command. */
 import { TASK_ID_PATTERN } from "../../exec/ids.js";
+import type { Store } from "../../exec/store.js";
 import { parseSince, type Pattern } from "../../improve/patterns.js";
 import {
   improveReport,
@@ -10,6 +11,7 @@ import {
 import type { ProposalRecord, ProposalView } from "../../improve/records.js";
 import { selectFactory, type SelectOptions } from "../../registry/registry.js";
 import { openReadHome } from "../../runtime/read.js";
+import { noTaskNamed, taskNamed } from "../../runtime/records.js";
 import { dismissImprovement, improveFactory } from "../../runtime/human.js";
 import { ImproveError } from "../../runtime/improve.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -226,7 +228,11 @@ async function printImproveReport(
 ): Promise<void> {
   await readOnly(context, opts.factory, async (entry, home, env) => {
     const s = since(opts.since);
-    const t = task(opts.task);
+    const t = task(
+      () => home.storeOrNone(entry),
+      `${entry.name} (${entry.id})`,
+      opts.task,
+    );
     const request: ReportRequest = {};
     if (s !== undefined) request.since = s;
     if (t !== undefined) request.task = t;
@@ -248,12 +254,22 @@ function since(text: string | undefined): number | undefined {
   return t;
 }
 
-function task(text: string | undefined): string | undefined {
-  if (text !== undefined && !TASK_ID_PATTERN.test(text))
-    throw new ImproveError(
-      `${JSON.stringify(text)} is not a task id (task ids look like t-k3m9qa)`,
-    );
-  return text;
+/**
+ * The task `--task` names, as the signals of the report are filtered by: a task id, or a ticket
+ * key only one task of this factory carries (decision 403). `store` is asked **only** for a
+ * key, and a factory registered and never run has none: a report of it by task id stays the empty
+ * report it has always been, and a key of it names no task — a usage error, not a missing store.
+ */
+function task(
+  store: () => Store | undefined,
+  where: string,
+  text: string | undefined,
+): string | undefined {
+  if (text === undefined) return undefined;
+  if (TASK_ID_PATTERN.test(text)) return text;
+  const open = store();
+  if (open === undefined) throw noTaskNamed(text, where);
+  return taskNamed(open, text, where).id;
 }
 
 /** `ofs improve`: the report, or a proposal session a person starts. */
@@ -273,7 +289,8 @@ export async function improveAction(
       "propose a factory change",
     );
     const s = since(opts.since);
-    const t = task(opts.task);
+    // A proposal chooses its factory inside `runImprove`, which resolves a ticket key there.
+    const t = opts.task;
     const request: ImproveRequest = {};
     if (opts.factory !== undefined) request.factory = opts.factory;
     if (opts.pattern !== undefined) request.pattern = opts.pattern;

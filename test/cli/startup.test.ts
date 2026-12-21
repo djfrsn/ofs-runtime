@@ -50,9 +50,9 @@ const CEILING = {
    */
   besidesCommands: 20,
   /** `ofs tasks` on the built modules: the machine config, the state stores, the read path. */
-  tasks: 330,
+  tasks: 333,
   /** `ofs tasks` on the bundle: the same, without the command files. */
-  bundleTasks: 290,
+  bundleTasks: 292,
   /** `ofs --version` and `ofs --help` on the bundle: the one file `bin` points at. */
   bundle: 2,
 } as const;

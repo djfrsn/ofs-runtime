@@ -130,13 +130,17 @@ async function resolveFactory(
 
 /**
  * A factory folder whose own name looks like a task id is named as a path (`./t-k3m9qa`).
+ *
+ * A task may also be named by its **ticket key** (decision 403), which is not a shape a folder
+ * can be told from, so `--note` — required for a task and meaningless for a factory — is what says
+ * the argument is a task: `ofs resolve 0.2.5-2 --note "..."`.
  */
 export function resolveAction(
   context: CliContext,
   target: string,
   opts: SourceFlags & ResolveTaskFlags & { json?: boolean },
 ): Promise<void> {
-  return TASK_ID_PATTERN.test(target)
+  return TASK_ID_PATTERN.test(target) || opts.note !== undefined
     ? resolveTaskAction(context, target, opts)
     : resolveFactory(context, target, opts);
 }

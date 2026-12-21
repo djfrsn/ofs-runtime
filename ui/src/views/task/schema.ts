@@ -104,6 +104,7 @@ const document: z.ZodType<TaskDocumentView> = z.object({
 const taskDetail: z.ZodType<TaskDetailView> = z.object({
   factory: factoryRefSchema,
   id: z.string(),
+  ticket: z.string().exactOptional(),
   title: z.string(),
   status: taskStatusSchema,
   stage: z.string().exactOptional(),

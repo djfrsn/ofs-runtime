@@ -4,6 +4,7 @@
  * only in the CLI (`src/runtime/human.ts`), which this module does not import.
  */
 import { z } from "zod";
+import { taskTicket } from "../deliver/state.js";
 import { documentsProblem } from "../documents/attach.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
@@ -72,7 +73,12 @@ function repoText(r: RepoRef): string {
 // Schemas
 // ---------------------------------------------------------------------------
 
-const taskId = z.string().min(1).describe("Task id, e.g. t-k3m9qa");
+const taskId = z
+  .string()
+  .min(1)
+  .describe(
+    "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)",
+  );
 
 export const schemas = {
   list_factories: {},
@@ -115,14 +121,14 @@ export const schemas = {
       .min(1)
       .optional()
       .describe(
-        "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker.",
+        "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, no leading . and no .., never the shape of a task id, and never a reserved Windows device name before a dot (CON., NUL., COM1., ...).",
       ),
     onto: z
       .string()
       .min(1)
       .optional()
       .describe(
-        "Task id of a task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet. Its workspace is prepared from that task's branch and its pull request is opened against it.",
+        "A task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet: its task id, or a ticket key only one task of that factory carries. Its workspace is prepared from that task's branch and its pull request is opened against it.",
       ),
     documents: z
       .array(
@@ -244,6 +250,8 @@ interface GateListResult {
 
 interface TaskLogResult {
   taskId: string;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
   factory: string;
   totalLines: number;
   shownLines: number;
@@ -444,7 +452,9 @@ export function getTaskLogTool(
   ctx: ToolContext,
   args: Args<"get_task_log">,
 ): TaskLogResult {
-  const { factory, events } = readTaskLog(ctx.runtime, args.task);
+  // `task` may be a ticket key: the result names the task the key resolved to (403).
+  const log = readTaskLog(ctx.runtime, args.task);
+  const { factory, events } = log;
   const tail = args.tail ?? 40;
   const lines = renderLogText(events)
     .split("\n")
@@ -453,13 +463,17 @@ export function getTaskLogTool(
   let shown = lines.slice(-tail);
   while (shown.length > 1 && shown.join("\n").length > LOG_MAX_CHARS)
     shown = shown.slice(1);
-  return {
-    taskId: args.task,
+  const out: TaskLogResult = {
+    taskId: log.taskId,
     factory: factory.name,
     totalLines: lines.length,
     shownLines: shown.length,
     log: shown.join("\n"),
   };
+  // The key beside the id, so the result names the task as every other reader does.
+  const ticket = taskTicket(events);
+  if (ticket !== undefined) out.ticket = ticket;
+  return out;
 }
 
 /** No factory is registered: `start_task` cannot choose one. */

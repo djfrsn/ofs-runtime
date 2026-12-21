@@ -397,11 +397,18 @@ ${planCommandsHtml(s)}
 `;
 }
 
-/** A short text summary for a task without a proof plan. */
-export function renderTextSummary(events: readonly LooseEvent[]): string {
+/**
+ * A short text summary for a task without a proof plan. `named` is how the caller names the task
+ * — its id with its ticket key beside it (`ofs evidence`, decision 403) — and defaults to the
+ * id the events hold.
+ */
+export function renderTextSummary(
+  events: readonly LooseEvent[],
+  named?: string,
+): string {
   const s = proofSummary(events);
   const lines = [
-    `task ${s.taskId ?? "?"}: no proof plan, so there is no evidence sheet`,
+    `${named ?? `task ${s.taskId ?? "?"}`}: no proof plan, so there is no evidence sheet`,
     `  request: ${(s.request ?? "").replace(/\s+/g, " ").trim()}`,
     `  status: ${s.status}`,
   ];

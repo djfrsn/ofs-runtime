@@ -27,6 +27,8 @@ const MIN_COMMAND = 24;
 export interface TimesTextOptions {
   /** `--wide`: print every command whole, however long (the table then wraps). */
   wide?: boolean;
+  /** The task's ticket key, so a reader who looked it up by key sees which task they got. */
+  ticket?: string;
 }
 
 /** A command as one line, and whether that line is the whole command or was cut. */
@@ -252,14 +254,17 @@ function notes(times: TaskTimes): string {
   return lines.map((line) => `  ${line}\n`).join("");
 }
 
-/** The head of the report: the task's wall time and the two moments it is measured between. */
-function headLine(taskId: string, times: TaskTimes): string {
+/**
+ * The head of the report: the task as it is named (its id, with its ticket key when it carries
+ * one), its wall time and the two moments it is measured between.
+ */
+function headLine(task: string, times: TaskTimes): string {
   const wall = durationText(times.task.wallMs);
   const span =
     times.running === undefined
       ? `${times.endedAt} (its first and last event)`
       : `${times.running.reportedAt} (its first event and the time of this report: a turn is running)`;
-  return `task ${taskId}: ${wall} from ${times.startedAt} to ${span}\n`;
+  return `${task}: ${wall} from ${times.startedAt} to ${span}\n`;
 }
 
 /** The report of `ofs show <task> --times`. */
@@ -268,8 +273,12 @@ export function renderTaskTimes(
   times: TaskTimes,
   options: TimesTextOptions = {},
 ): string {
+  const task =
+    options.ticket === undefined
+      ? `task ${taskId}`
+      : `task ${taskId} (ticket ${options.ticket})`;
   if (times.startedAt === undefined || times.endedAt === undefined)
-    return `task ${taskId}: no event yet\n`;
+    return `${task}: no event yet\n`;
   const wide = options.wide === true;
   const names = [
     "task",
@@ -279,7 +288,7 @@ export function renderTaskTimes(
   const rows = [times.task, times.beforeFirstStage, ...times.visits];
   const running =
     times.task.turnsRunning > 0 ? `, ${times.task.turnsRunning} running` : "";
-  return `${headLine(taskId, times)}${table(
+  return `${headLine(task, times)}${table(
     names,
     rows,
     columns(times.task),

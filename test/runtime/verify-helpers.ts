@@ -101,6 +101,8 @@ export function snapshot(dir: string): Map<string, string> {
 export const Verification = z.object({
   factory: z.object({ id: z.string(), name: z.string() }),
   taskId: z.string(),
+  /** The task's ticket key, when it carries one (`ofs run --ticket`). */
+  ticket: z.string().optional(),
   events: z.number(),
   consistent: z.boolean(),
   differences: z.array(

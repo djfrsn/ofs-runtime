@@ -10,7 +10,7 @@ import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
 
 /** Options of `ofs gate note`. */
 export interface NoteOptions {
@@ -50,7 +50,7 @@ function recordNote(
 
 /** What the command prints for a person: the gate, who noted it, and the text. */
 function noteText(gate: GateSummary, cleared: boolean): string {
-  const where = `gate ${gate.gate} (${gate.id}) of task ${gate.taskId} in ${gate.factory.name}`;
+  const where = `gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}`;
   if (cleared || gate.note === undefined)
     return `withdrew the note on ${where}\n`;
   return `noted ${where} as ${answererText(gate.note.by, gate.note.delegate)}: ${gate.note.text}\n`;

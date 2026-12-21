@@ -56,12 +56,12 @@
           "ticket": {
             "type": "string",
             "minLength": 1,
-            "description": "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker."
+            "description": "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, no leading . and no .., never the shape of a task id, and never a reserved Windows device name before a dot (CON., NUL., COM1., ...)."
           },
           "onto": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id of a task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet. Its workspace is prepared from that task's branch and its pull request is opened against it."
+            "description": "A task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet: its task id, or a ticket key only one task of that factory carries. Its workspace is prepared from that task's branch and its pull request is opened against it."
           },
           "documents": {
             "type": "array",
@@ -110,7 +110,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
           }
         },
         "required": [
@@ -195,7 +195,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)"
           },
           "tail": {
             "description": "How many of the last log lines to return (default 40, at most 200).",

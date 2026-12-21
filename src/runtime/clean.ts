@@ -6,9 +6,10 @@
 import { taskWorkspacePath } from "../exec/home.js";
 import { TERMINAL_STATUSES } from "../exec/store.js";
 import {
+  loggedWorktrees,
   removeTaskWorktrees,
   type RemovedWorktree,
-} from "../registry/worktrees.js";
+} from "../registry/task-worktrees.js";
 import {
   allStores,
   LookupError,
@@ -46,7 +47,7 @@ export async function cleanTasks(
         task: taskSummary(entry, task, store),
         worktrees: await removeTaskWorktrees(
           taskWorkspacePath(store.paths, task.id),
-          force,
+          { ...force, ...loggedWorktrees(store, task.id) },
         ),
       },
     ];
@@ -57,7 +58,7 @@ export async function cleanTasks(
       if (!TERMINAL_STATUSES.includes(task.status)) continue;
       const worktrees = await removeTaskWorktrees(
         taskWorkspacePath(store.paths, task.id),
-        force,
+        { ...force, ...loggedWorktrees(store, task.id) },
       );
       if (worktrees.some((w) => w.result !== "absent"))
         out.push({ task: taskSummary(entry, task, store), worktrees });
