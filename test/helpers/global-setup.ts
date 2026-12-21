@@ -19,7 +19,7 @@ function selectGit(path: string | undefined): void {
     entries.slice(0, index).some((dir) => existsSync(join(dir, "git")))
   )
     return;
-  const result = spawnSync("/usr/bin/xcrun", ["--find", "git"], {
+  const result = spawnSync("xcrun", ["--find", "git"], {
     encoding: "utf8",
   });
   if (result.status !== 0) return;
