@@ -518,6 +518,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
+| [`docs/design/plugins.md`](docs/design/plugins.md) | A proposal for runtime plugins, not built: an extension host fed by events, and outcomes that arrive after delivery |
 | [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |
 
 ## Development
