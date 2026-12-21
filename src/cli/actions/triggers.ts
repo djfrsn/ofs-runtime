@@ -22,6 +22,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json } from "../shared.js";
+import { cutToWidth } from "../text-width.js";
 
 export interface TriggersFlags {
   factory?: string;
@@ -64,17 +65,39 @@ function dueLine(trigger: TriggerView, polling: boolean, now: string): string {
   return `next due: ${trigger.nextDue}${trigger.nextDue <= now ? " (due now)" : ""}`;
 }
 
-function triggerLines(
+/** The longest a failed poll's reason is on the list's line; `--json` has the whole one. */
+const REASON_CELLS = 60;
+
+/** The last poll on the list's line: a failed one's reason on one line, cut with `…`. */
+function lastPollText(poll: PollRecord | undefined): string {
+  if (poll === undefined) return "never";
+  if (poll.result !== "failed") return pollSummary(poll);
+  const reason = (poll.reason ?? "").replace(/\s+/g, " ").trim();
+  return `${poll.at}  failed: ${cutToWidth(reason, REASON_CELLS)}; ${counts(poll)}`;
+}
+
+/** When the trigger is next due, short enough for the list's line. */
+function dueText(trigger: TriggerView, polling: boolean, now: string): string {
+  if (!polling) return "not polled (no ofs start process is running)";
+  if (trigger.nextDue === undefined) return "never";
+  return `${trigger.nextDue}${trigger.nextDue <= now ? " (due now)" : ""}`;
+}
+
+/** One trigger on one line, named `<factory>/<automation>` as `ofs triggers <automation>` heads it. */
+function triggerLine(
+  factory: string,
   trigger: TriggerView,
   polling: boolean,
   now: string,
-): string[] {
+): string {
   const stage = trigger.stage === undefined ? "" : `, stage ${trigger.stage}`;
   return [
-    `  ${trigger.automation}  schedule ${trigger.schedule.join(", ")}  (run: ${trigger.run}; maxItems ${trigger.maxItems}${stage})`,
-    `    last poll: ${trigger.lastPoll === undefined ? "never" : pollSummary(trigger.lastPoll)}`,
-    `    ${dueLine(trigger, polling, now)}`,
-  ];
+    `${factory}/${trigger.automation}`,
+    `schedule ${trigger.schedule.join(", ")}`,
+    `(run: ${trigger.run}; maxItems ${trigger.maxItems}${stage})`,
+    `last poll: ${lastPollText(trigger.lastPoll)}`,
+    `next due: ${dueText(trigger, polling, now)}`,
+  ].join("  ");
 }
 
 function printList(io: CliIO, view: TriggersView): void {
@@ -84,18 +107,17 @@ function printList(io: CliIO, view: TriggersView): void {
     );
     return;
   }
+  // On standard error, so that every line of standard output is one trigger (or a factory's note).
+  if (!view.polling) io.stderr(`${NOT_POLLED}\n`);
   const out: string[] = [];
-  if (!view.polling) out.push(NOT_POLLED);
   for (const f of view.factories) {
     if (f.problem !== undefined)
       out.push(`${f.factory.name}: triggers not read: ${f.problem}`);
     else if (f.triggers.length === 0)
       out.push(`${f.factory.name}: no poll triggers`);
-    else {
-      out.push(f.factory.name);
+    else
       for (const t of f.triggers)
-        out.push(...triggerLines(t, view.polling, view.now));
-    }
+        out.push(triggerLine(f.factory.name, t, view.polling, view.now));
   }
   io.stdout(`${out.join("\n")}\n`);
 }
