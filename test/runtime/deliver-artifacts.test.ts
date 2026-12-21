@@ -17,8 +17,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
   setupGh,
   writeDeliverFactory,
@@ -133,8 +132,9 @@ async function setup(options: SetupOptions) {
   };
   if (options.artifacts !== undefined) spec.artifacts = options.artifacts;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
-  const remote = makeRemote(temp("remote"), { "README.md": "# demo app\n" });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { checkout } = makeDeliveryRepos(temp("remote"), temp("checkout"), {
+    "README.md": "# demo app\n",
+  });
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],

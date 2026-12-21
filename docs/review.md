@@ -450,7 +450,9 @@ is where a teammate reads it. Only one longer than 4000 characters is cut, and i
 **A finding on a line the diff does not hold** goes into the review's **body**, under a heading
 that says so, and is never sent as a comment: GitHub refuses the whole review when one comment
 names such a line. Which lines the diff holds the runtime computes itself, from `git diff` of the
-delivered base and head in the task's worktree, and not from what a model said (decision 356).
+delivered base and head in the task's worktree, and not from what a model said (decision 356);
+after a target sync the base is the merge base of that target and the delivered head, the
+diff the pull request itself shows (decision 409).
 A line a hunk covers — added or shown as context — is one a comment can name; a file the change
 never touched holds none.
 

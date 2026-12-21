@@ -270,6 +270,8 @@ every spelling of the name whatever its case (Windows resolves a variable withou
 case) — so a machine that lists `OFS_TASK_BASE` in `commands.env.pass`, and a stage that names it
 in `x-ofs.run.env`, reach no command under it, and a condition over what a task changed cannot be
 steered by the task (decision 351). A `finally` step and a proof command are not given it.
+Once a delivery synced the task's branch with its target, the base is measured from that
+target ([delivery.md](delivery.md#syncing-with-the-target-branch), decision 409).
 
 `ofs doctor` prints the names — never the values — a command would be given on this machine,
 under a heading of its own, so a tool that cannot find a variable it needs is one list away
@@ -280,7 +282,8 @@ same rule (decision 293), with `GIT_TERMINAL_PROMPT=0` and `gh`'s own quiet sett
 top: a delivery runs with nobody at the terminal, and a credential of this machine reaches `gh`
 only through the fixed list (`HOME`, and `USERPROFILE` and `APPDATA` on Windows, where a
 `gh auth login` keeps its sign-in) or a name in `commands.env.pass` (`GH_TOKEN`). The runtime
-never reads, prints or logs a token.
+never reads, prints or logs a token. The fetch and the merge of a target sync
+(`x-ofs.deliver.sync`) run as that delivery's `git` does, with the same environment.
 
 **A delivery that acts as a named identity** (`identities` above, `x-ofs.deliver.as`) adds
 `GH_TOKEN` — and `GH_HOST` when the host is not `github.com` — to that same cleaned environment,

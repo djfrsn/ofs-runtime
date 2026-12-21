@@ -209,7 +209,8 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
   /**
    * Commits the uncommitted changes of each worktree of the task (`git add -A`, hooks off, no
    * signing prompt), as the checkout's git identity or, when it has none, as `ofs-runtime`.
-   * Worktrees without changes get no commit.
+   * Worktrees without changes get no commit, unless a merge is in progress there, which the commit
+   * concludes.
    */
   async commit(request: CommitRequest): Promise<WorkspaceCommit[]> {
     const dir = taskWorkspacePath(request.paths, request.taskId);
@@ -223,14 +224,19 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         "--porcelain",
         "--untracked-files=all",
       ]);
-      if (status.trim() === "") continue;
+      // A merge the agent resolved to the branch's own side changes no path, and is still to be
+      // concluded: without its commit the branch would not hold what it merged.
+      const merging =
+        (await git(path, ["rev-parse", "-q", "--verify", "MERGE_HEAD"]))
+          .code === 0;
+      if (status.trim() === "" && !merging) continue;
       await gitOk(path, ["add", "-A"]);
       const staged = (
         await gitOk(path, ["diff", "--cached", "--name-only", "-z"])
       )
         .split("\0")
         .filter((p) => p !== "");
-      if (staged.length === 0) continue;
+      if (staged.length === 0 && !merging) continue;
       const identity: string[] = [];
       if (!(await hasIdentity(path)))
         identity.push(

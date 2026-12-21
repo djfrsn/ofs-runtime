@@ -14,7 +14,7 @@ import { readTaskLog } from "../../src/exec/log.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { Store } from "../../src/exec/store.js";
 import type { Json } from "../../src/model/types.js";
-import { cloneCheckout, makeRemote, mapRoles, setupGh } from "./delivery.js";
+import { makeDeliveryRepos, mapRoles, setupGh } from "./delivery.js";
 import {
   createsPr,
   editsPr,
@@ -289,10 +289,13 @@ export async function setupPostReview(
     join(temp("factory"), options.name),
     options,
   );
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo app\nthe second line\nthe third line\n",
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    {
+      "README.md": "# demo app\nthe second line\nthe third line\n",
+    },
+  );
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },

@@ -13,9 +13,8 @@ import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
   git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
   refsOf,
   setupGh,
@@ -91,8 +90,11 @@ async function setup() {
   const factory = join(temp("factory"), "deliver-factory");
   cpSync(EXAMPLE, factory, { recursive: true });
   const remoteDir = temp("remote");
-  const remote = makeRemote(remoteDir, SEED);
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    remoteDir,
+    temp("checkout"),
+    SEED,
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],

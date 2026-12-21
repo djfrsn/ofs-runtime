@@ -40,6 +40,8 @@ blueprint:
           ready: false    # optional; default false: take an approved draft out of draft
           review: false   # optional; default false: close with the factory's own review
           as: team-bot    # optional; default: this machine's own gh sign-in
+          # rework: implement and sync: true (both optional): see "Delivery rework" and
+          # "Syncing with the target branch" below
           artifacts:      # optional; default: nothing is published on the pull request
             evidence: true
             review: true
@@ -347,7 +349,7 @@ Where each part comes from:
 | **The stacked-on line** | The pull request of the task this one is on top of, as a link built from that task's `deliver.pull_request`; absent when the pull request is in no stack |
 | **Approach** | The stage's `approach` output, escaped |
 | **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
-| **Test plan** | The runtime's log: the checks it ran on the delivered commit and the criteria of the approved proof plan |
+| **Test plan** | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan |
 | **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
 | The footer | The runtime, with the task id |
 
@@ -731,8 +733,10 @@ passes that gate, and what follows it is guarded.
 - `ofs log <task>` has one line per delivery event.
 - The events and their fields are in [`events.md`](events.md): `deliver.started`,
   `deliver.pushed`, `deliver.pull_request`, `deliver.failed`, `deliver.stack_linked`,
-  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published` and
-  `deliver.artifact_skipped`.
+  `deliver.stack_skipped`, `deliver.stack_failed`, `deliver.artifact_published`,
+  `deliver.artifact_skipped` and `deliver.synced`. The task's page knows `deliver.synced` by
+  type and shows it with the commits (the overlapping or conflicted files listed);
+  `ofs show <task> --times` lists each sync with its time and its fetch's.
 - There is no cache column for a delivery (decision 295), so `rebuildTaskState` and
   `ofs verify` have nothing new to compare: the log is the only place it is written.
 
@@ -756,3 +760,183 @@ Its ordinary outgoing edges apply. Route repairs through review. Missing prior w
 the task. Repair entry past the visit limit fails like direct entry, without offering an
 acceptance path around a failed check. A human retry can grant another visit. Rejected
 reporter output and forge errors still use normal attempt limits.
+
+When the delivering stage syncs with its target ([below](#syncing-with-the-target-branch)), the
+starting commit is followed by the merge the runtime made in that visit: the checks expect the
+newest merge commit a `deliver.synced` of the visit names, and the push is pinned to it.
+
+## Syncing with the target branch
+
+While a task runs, other pull requests merge into the branch its pull request targets. A clean
+check on the task's own commit then says nothing about what will land, and a pull request that
+conflicts with its target gets no CI from the forge. `x-ofs.deliver.sync: true` moves that to the
+left: the runtime brings the task's branch up to date with the target **before** the delivery
+checks run, so they run on what will land and the pull request never arrives conflicted.
+
+```yaml
+deliver:
+  worker: reporter
+  x-ofs:
+    checks:
+      - name: check
+        run: npm ci && npm run check
+    deliver:
+      rework: implement   # required beside sync: where a conflict goes
+      sync: true          # optional; default false
+      base: main
+```
+
+Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync` at
+`ofs validate`). [`factory/`](../factory/factory.yaml) turns it on.
+
+**What happens**, before the first check of each attempt of the stage, in a step of its own:
+
+1. The candidate is checked first, as without the setting: the worktree must be clean and at the
+   commit the stage started at. A worktree with a change or an unexpected commit is refused and
+   sent through `rework` as before; the sync never runs on it and never touches it.
+2. The runtime fetches the target branch from the delivery's remote with the delivery's `git`
+   environment, hooks off. The target is the branch the pull request will go against, by the
+   delivery's own rule ([The push](#the-push)): the stage's `base` or the remote's default
+   branch, and for a task on top of another task ([below](#a-task-on-top-of-another-task)) the
+   parent's branch while the parent's pull request is open (read with `gh`, as the delivery reads
+   it). The base an open pull request has now is not read: the update after the push gives it the
+   delivery's base ([The pull request](#the-pull-request)), and that is the one synced with. A
+   base that is not a branch name git accepts (`git check-ref-format`) is never fetched. The fetch
+   updates no remote-tracking branch of the checkout (the worktrees share them); the target's head
+   is read from the worktree's own `FETCH_HEAD`.
+3. When the candidate already holds that commit, nothing is merged (`current`).
+4. Otherwise the runtime makes the merge itself, **without the worktree**: `git merge-tree
+   --write-tree` merges the candidate and the target into a tree, and `git commit-tree` writes a
+   merge commit of it with the identity the runtime commits a stage's work with (the checkout's,
+   else `ofs-runtime`). Never a rebase: the commits a review has seen keep their ids, and the
+   reviewed commit is the merge's first parent (`merged`). Nothing of the branch, the index or the
+   files changes while the sync runs, so a cancel or a crash in the middle leaves at most a commit
+   no ref names. Every git command of the sync and of the move below runs with hooks, the
+   file-system monitor and signing off. A merge driver the checkout's own git configuration
+   declares (`local` or `worktree` scope, or a `-c` of the environment) — a program, and that
+   configuration is writable by an agent — is switched off: a file with such a driver is a
+   conflict, which goes through `rework`. A filter declared there cannot be switched off without
+   changing the files git writes, so the sync does not run beside one (`blocked`); a driver or a
+   filter of the user's or the machine's configuration (`global`, `system`), such as Git LFS's,
+   runs as it does in every checkout. A configuration that cannot be read, or names a driver no
+   `-c` can name, is `blocked` too: a cause an agent can make never lets the delivery go on
+   without the look. Git's own drivers (`text`, `union`, `binary`) are unaffected.
+5. The event naming the merge is committed with the step. Only then is the branch moved to the
+   merge, and only when the worktree is on the task's branch, at the merge's first parent, with
+   no change to a tracked file, for a run that was not cancelled; anything else is left exactly
+   as it is and refused by the candidate check. Nothing is ever reset or aborted. The move touches
+   no other branch: the files move by `git checkout --detach --no-overwrite-ignore` of the merge
+   (git itself refuses to overwrite an ignored or untracked file at a path the target starts to
+   track), the task's branch by `git update-ref` only while it is still at the merge's parent,
+   and HEAD is then attached to it again; a branch someone switched to meanwhile is left where it
+   was. Files in the way send the work through `rework` with their paths, listed as untrusted
+   text; any other failure (a locked index, a branch that moved) rejects the attempt with git's
+   exit code, and the next attempt moves it again. A run cancelled while the files move checks the
+   branch out again. A move a stop interrupted is taken up where it stopped: with HEAD detached at
+   the merge, the branch is moved if it is still at the merge's parent and HEAD attached to it.
+   The event names a merge *made*; the branch holds it only once the move succeeded, and a move
+   that did not is recorded by the rework or the rejection that follows.
+6. The checks run on that merge, and the push is pinned to it (decision 387).
+7. **The last look, just before the push**: after the checks, the evidence, the documents of the
+   step and the description's git reads (its key functions), the delivery fetches the target once
+   more (`recheck: true`) on the base the delivery asks for, the one the update after the push
+   gives the pull request. Nothing of the pull request changes before the push, so a look that
+   sends the work elsewhere leaves it as it was. After the look come only the text of the
+   description (no git) and the push. When the target moved meanwhile, its head is merged on top
+   of the checked merge in the same way and the checks run again from the first; a conflict goes
+   through `rework`. A target in place whose base and commit the attempt's newest sync already
+   named is not recorded again; any other (the newest sync's fetch failed, or it named another
+   base or commit) is recorded and the checks run again from the first, since they ran with
+   `OFS_TASK_BASE` measured from another target. A target that kept moving is bounded: a look that
+   would send the checks round a fourth time in one attempt (three merges or new targets already)
+   is recorded as `blocked`, with no merge in it, the attempt is rejected — nothing is pushed —
+   and the next attempt syncs and checks again. A fetch that fails is recorded and the delivery
+   goes on (decision 413). So the newest sync in the log always names the base and target
+   the delivered commit was last looked at and checked with.
+
+**A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
+it — and the work goes back through `rework` exactly as a failed delivery check does: a new,
+counted visit of the repair stage whose repair text names the target's commit and asks for `git
+merge <commit>` — the commit is fetched already — with the conflicts resolved; the runtime's
+commit of the stage's work concludes the merge, even when the resolution keeps the branch's own
+files and so changes none (a merge in progress is always committed). A factory that turns that
+commit off (`x-ofs.defaults.commit: off`) is asked in the repair to conclude the merge itself
+(`git commit --no-edit`). Every conflicted file is listed, one per line as a JSON string, in the part of
+the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
+edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
+410). A target that shares no history with the branch (it was replaced) cannot be merged at
+all, and is sent through `rework` the same way with the reason (`refused`): delivering a branch
+known not to hold its target is what the setting is there to prevent.
+
+**A sync that cannot happen does not stop the delivery**: a fetch that fails (no network, no
+remote, no such branch), no `gh` to read a parent's pull request, a task with no single worktree.
+The event says the sync did not happen and why (`failed`), in the runtime's words only — neither
+git's nor gh's output is kept, since an error of a fetch can quote the remote's address and an
+address can carry a credential; where the delivery's own message would quote it, the event names
+its cause only — and the delivery goes on as it would without the setting. Once the target
+is fetched and the branch is known not to hold it, though, a merge git cannot make (a `git`
+older than 2.38, which cannot merge without a worktree, or a commit it could not write) rejects
+the attempt and nothing is pushed (`blocked`): a commit known to lack its target is not published.
+
+**A stack.** The sync merges the base the delivery asks for, the parent's branch while the
+parent's pull request is open. A pull request already in a stack keeps its base: GitHub does not
+let it be changed, and the update keeps the one it has (decision 320) and records it
+(`deliver.pull_request.base`); that kept base was not looked at by the sync. When a parent is
+merged while its child's checks run, the child's last look merges the default branch on top of
+a branch that holds the parent's commits already — it was started on them — so its history keeps
+them, as it would without the sync; what the forge shows as the child's change is measured from
+the merge base, which the merge moves to the default branch's head.
+
+**What a reviewer, the risk rules and a check read** keeps its meaning: after a sync, the task's
+change is measured from the target the log says it last synced with, as the forge measures a
+pull request — not from the commit the task was prepared at. The diff the review stage gives a
+reviewer (`src/review/diff.ts`), the risk tier computed from it, the lines a posted review may
+comment on, and `OFS_TASK_BASE` all take that base, so the target's commits a merge brought in are
+never read as the task's change. The base is the merge base of the target and the head: once the
+branch holds the target, the target itself. It never moves back: a merge base the recorded base
+already holds gives the recorded base (after a first conflict not merged yet, the merge base is
+the recorded base itself), while one that is not in the recorded base's history is taken, whether
+it descends from it or shares no line with it — as for a task started on top of a parent that was
+squash-merged into the target, whose recorded base (the parent's tip) is no ancestor of the
+target. After a conflict with a target that moved again it is the earlier target the branch
+already holds. For a task that never synced it is the recorded base (decision 409). The
+lines a posted review may comment on belong to the published commit, so they are measured from
+the target synced before the last `deliver.pull_request`: a later delivery that fetched another
+target and then went to rework, or failed, published nothing.
+
+**When a new review is needed.** A merge that brought in nothing the reviewed change touches
+needs none. A conflict went through `rework` and is reviewed as any repair is. Between the two is
+a clean merge that changed files the task also changed — git merged both sides without a
+conflict. Such a merge is checked and delivered without another review: the clean check runs on
+the merged result. The files are recorded in the event (`overlap`), and the pull request's test
+plan leaves its box empty for a person: "left for a person: git merged files both sides changed
+without a conflict, read them in the merge", with the files (decision 411).
+
+**The record.** One `deliver.synced` per sync before the checks, whatever came of it, and one per
+last look that did not find in place the base and target the attempt's newest sync named
+([`events.md`](events.md)): the target branch and
+commit, the commit before, the merge commit, the overlapping files or the conflicts (at most 50
+names, with the count) — or that git could not list the files the two sides changed
+(`overlapUnread`), which is left for a person like an overlap — or why it did not happen, with how
+long the fetch and the whole sync took. `ofs log` has a line for it (file names quoted),
+`ofs show <task> --times` lists it as runtime time with the fetch's share, the task's page shows
+it, and the test plan has a line for the runtime's merges the delivered commit holds — every merge
+the log names that git finds in the delivered commit's history (`git merge-base --is-ancestor`),
+however many commits of the task came after; an overlap in any of them stays left for a person
+whatever a later merge or attempt found — and, for each base the commit was looked at with, one
+for the newest sync of that commit: ticked when it held the target, unticked when the sync did
+not happen.
+
+**A restart.** The sync's event is committed with the step, before the branch moves and before the
+first check runs. A restart before the event repeats the fetch and the merge, which had changed
+nothing yet. A restart after it repeats the move of the branch to the merge the event names (or
+nothing when the branch is there already) and the check, and does not sync again
+in that attempt. A later attempt or visit of the stage syncs again, on top of the merge before it,
+so a pull request updated after the target moved again is merged once more and never rewritten.
+
+**A table every change adds to.** `docs/decisions.md` merges by union (`.gitattributes`), so two
+branches that each added rows merge without a conflict and a sync of such a branch goes through.
+Union merging does not number the rows: each arrives with the placeholder id its branch gave it,
+two branches can still carry the same placeholder, and the numbers are given at merge
+(`node scripts/number-decisions.mjs`). It keeps both sides of any other edit to the same lines,
+too — a reworded row is kept twice — so only appending rows is safe there.

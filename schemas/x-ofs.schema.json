@@ -150,6 +150,10 @@
               "$ref": "#/$defs/nonEmptyString",
               "description": "On a failed stage check, revisit this previously completed writable sibling stage with the failure output. The delivery is rejected before any push."
             },
+            "sync": {
+              "type": "boolean",
+              "description": "Before the stage's checks run, fetch the pull request's target branch and, when the task's branch does not hold its head, merge it into the task's branch (a merge commit, never a rebase), so the checks run on what will land and the push is pinned to that merge. The merge is made without the worktree, with no hook and no merge driver of the checkout's own configuration (a filter there stops the delivery), and the branch is moved to it, never over a file git does not track; just before the push the target is looked at again, on the base the delivery asks for, and when it moved it is merged and checked again first. A conflict changes nothing and is sent back through `rework` with the conflicted files; a fetch that fails is recorded and the delivery goes on. Only beside `rework` (default false; docs/delivery.md)."
+            },
             "draft": {
               "type": "boolean",
               "description": "Open the pull request as a draft (default false). An update never changes the draft state of a pull request that exists."

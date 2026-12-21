@@ -116,6 +116,10 @@ blueprint:
             timeoutSeconds: 2700
         deliver:
           rework: implement
+          # Before the check, main is merged into the task's branch, so the gate runs on what
+          # will land and the pull request never arrives conflicted; a conflict goes back to
+          # `implement` like a failed check (docs/delivery.md, decision 412).
+          sync: true
           base: main
           draft: false
           # The description ends with what the reviews found and what was fixed.

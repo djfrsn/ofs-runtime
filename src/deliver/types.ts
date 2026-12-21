@@ -6,6 +6,7 @@
  * Nothing here holds a remote URL: a URL can carry a credential, so a remote is named by its
  * repository (`owner/name`), its remote name in the checkout and its host.
  */
+import type { SyncPayloadMap } from "./sync-types.js";
 
 /** Why a delivery did not finish, as a reader can match on it (docs/delivery.md). */
 export type DeliverCause =
@@ -35,7 +36,9 @@ export type DeliverCause =
   /** The stage names an identity this machine does not declare (docs/config.md). */
   | "unknown-identity"
   /** The identity is declared and its source did not give a token. */
-  | "identity-failed";
+  | "identity-failed"
+  /** The last look before the push found the target moved, or not mergeable: nothing is pushed. */
+  | "target-moved";
 
 /** The stage visit and attempt a delivery belongs to. */
 interface DeliverAt {
@@ -109,7 +112,7 @@ interface DeliverFailedPayload extends DeliverAt {
 }
 
 /** The payloads of the events of this module, by type (part of `PayloadMap`). */
-export interface DeliverPayloadMap {
+export interface DeliverPayloadMap extends SyncPayloadMap {
   "deliver.started": DeliverStartedPayload;
   "deliver.pushed": DeliverPushedPayload;
   "deliver.pull_request": DeliverPullRequestPayload;

@@ -19,7 +19,7 @@ import { isObject } from "../../src/load/json.js";
 import type { JsonObject, TurnRequest } from "../../src/model/types.js";
 import { cli, fakeDrivers } from "../runtime/helpers.js";
 import type { useTemp } from "../runtime/helpers.js";
-import { cloneCheckout, makeRemote, setupGh } from "./delivery.js";
+import { makeDeliveryRepos, setupGh } from "./delivery.js";
 import { createsPr, editsPr, noPrThen, type GhReply } from "./fake-gh.js";
 
 export const EXAMPLE = fileURLToPath(
@@ -282,8 +282,11 @@ export async function setupLoop(
       text.replace("maxVisits: 3", `maxVisits: ${options.maxVisits}`),
     );
   }
-  const remote = makeRemote(temp("remote"), SEED);
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    SEED,
+  );
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },

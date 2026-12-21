@@ -19,6 +19,7 @@ import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
+import { syncedTarget } from "../deliver/state.js";
 import type {
   EffectiveFactory,
   EffectiveWorker,
@@ -267,6 +268,7 @@ export class ReviewPolicy {
       store.paths,
       taskId,
       workspaceRecord(events),
+      syncedTarget(events),
     );
     const risk = computeRisk({
       config: riskConfig(factory),
