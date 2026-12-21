@@ -116,7 +116,13 @@ export function builtinAdapters(): Record<string, AdapterConfig> {
         category: "model",
         env: "ANTHROPIC_MODEL",
       },
-      reasoningVia: { configOptions: ["effort"], category: "thought_level" },
+      // Also in the environment: the agent offers its option only for the models its own list
+      // knows, and a model newer than that list still takes the level this way (decision 440).
+      reasoningVia: {
+        configOptions: ["effort"],
+        category: "thought_level",
+        env: "CLAUDE_CODE_EFFORT_LEVEL",
+      },
       systemPrompt: "meta",
       sessionMeta: {
         claudeCode: {

@@ -44,6 +44,16 @@ export function modelEnvOf(
   return variable && model ? { [variable]: model } : {};
 }
 
+/** The environment variable that carries the worker's reasoning level, for adapters that take it that way too. */
+export function reasoningEnvOf(
+  adapter: AdapterConfig,
+  worker: EffectiveWorker,
+): Record<string, string> {
+  const variable = adapter.reasoningVia.env;
+  const level = worker.harness.reasoningLevel;
+  return variable && level ? { [variable]: level } : {};
+}
+
 /** `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's system prompt for `meta` adapters. */
 export function sessionMeta(
   adapter: AdapterConfig,
@@ -194,6 +204,8 @@ export interface ConfigureContext {
   modes?: SessionModeState | null;
   /** True when the adapter process was started with the model in its environment. */
   modelInEnv: boolean;
+  /** True when the adapter process was started with the reasoning level in its environment. */
+  reasoningInEnv?: boolean;
   emit?: HarnessEventListener;
   /** The options as the agent last gave them, by an update or an answer, when watched (405). */
   latest?: () => SessionConfigOption[] | undefined;
@@ -429,6 +441,20 @@ async function selectReasoning(
   if (!wanted) return options;
   const option = findOption(options, ctx.adapter.reasoningVia);
   if (!option) {
+    if (ctx.reasoningInEnv) {
+      // The agent offers the option only for models its own list knows. The level went to it
+      // in its environment before the session opened; the agent does not confirm it, and the
+      // record says which way it went (decision 440).
+      ctx.emit?.({
+        type: "config",
+        sessionKey: ctx.sessionKey,
+        setting: "reasoningLevel",
+        requested: wanted,
+        selected: wanted,
+        via: "env",
+      });
+      return options;
+    }
     throw new HarnessError(
       "config",
       ctx.adapterName,

@@ -106,7 +106,7 @@ Presets:
 
 | Type | Command | Strips | Notes |
 | --- | --- | --- | --- |
-| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through `effort`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
+| `claude-code` | this Node binary + `@agentclientprotocol/claude-agent-acp/dist/index.js` from this package's `node_modules` (never `PATH`) | `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` | model through `ANTHROPIC_MODEL` and the `model` option, reasoning through the `effort` option and `CLAUDE_CODE_EFFORT_LEVEL`, system prompt through `_meta`, mode `default`, isolation `_meta` (below). |
 | `codex` | `codex-acp` | `OPENAI_API_KEY` | model through `model`, reasoning through `reasoning_effort` (offered after a model is chosen). `permissionRequests: false`: it runs in its own default mode and asks the runtime nothing ([below](#what-each-adapter-asks-about)). |
 | `opencode` | `opencode acp` | all default billing keys | model through `model`, reasoning through `effort`. |
 
@@ -238,6 +238,16 @@ anywhere, because every agent has its own: whether the agent offers the word is 
 only here. What is checked earlier is the **shape** of a level a person types — `ofs run
 --effort` and `start_task` refuse one that is empty or is not a plain word, before the task is
 created (decision 397) — and nothing else about it.
+
+**A model the agent's own list does not know yet.** Claude Code offers its `effort` option only
+for the models in its list, and a model published after the installed agent is not in it: the
+model answers, and no level can be selected for it. So the Claude adapter also starts the agent
+with the level in its environment (`reasoningVia.env`, as `modelVia.env` does for the model;
+decision 440). When the agent offers the option, nothing changes: the level is selected and
+checked as above, and a word the option does not list is still refused. When it offers none, the
+turn runs with the level from the environment, the `config` event says `via: "env"`, and the
+turn reports no level, because the agent confirmed none: a mistyped level is not caught for such
+a model. An adapter without `reasoningVia.env` refuses the turn as before.
 
 Once the session is configured, the driver **reads the level back** from the same option the
 selection uses (`reasoningVia`, for every adapter that has one, `reportedReasoning` in `session-setup.ts`),
