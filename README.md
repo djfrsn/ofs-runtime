@@ -514,7 +514,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 | [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
 | [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
 | [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
-| [`docs/principles.md`](docs/principles.md) | The six properties every feature is designed and reviewed against |
+| [`docs/principles.md`](docs/principles.md) | The ten properties every feature is designed and reviewed against |
 | [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
 | [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
 | [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |

@@ -69,8 +69,10 @@ A plugin has to feel like a part of the application. What that asks of the host:
 - **An open panel updates without a reload** when the plugin's data changes.
 - **It is measured.** The host records the time from an event's commit to the plugin having
   processed it, the time a plugin's panel takes to render, and a plugin's start-up time, and
-  `ofs plugin doctor` shows them. Targets are the user's to set; the starting ones are under one
-  second from commit to processed, and no measurable change in page load with a plugin enabled.
+  `ofs plugin doctor` shows them. These are budgets of the host, not targets of the user's
+  factory: they say when a plugin is too slow or the host has degraded, and the host warns when
+  one is passed. They ship with defaults a user may change; the starting ones are under one second
+  from commit to processed, and no measurable change in page load with a plugin enabled.
 - Plugins stay separate processes. Loading the project's own plugins into the runtime's process
   is considered only if measurement shows the process boundary is what a user feels, because it
   gives up containment of a crash or a hang.
