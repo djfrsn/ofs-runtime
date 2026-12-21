@@ -67,9 +67,6 @@ agent act outside that by default, and it never widens it by itself.
 - A step the factory takes that is hard or impossible to reverse waits for a person by default:
   what leaves the machine or cannot be taken back, such as a push, a merge or a release. This is
   about the steps a factory declares, between an agent's turns. A factory may say otherwise.
-- The runtime does not watch what an agent does inside a turn and judge each action. That is the
-  work of the agent harness and its permission policy, which the runtime passes the declared
-  limits to. The runtime does not build a second monitor beside it.
 - A gate is answered by a person, or by a delegate a person declared
   ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
 - A user may give agents more, up to running with permissions bypassed. The runtime does not
@@ -102,9 +99,9 @@ The factory's health can be judged at any time from that data: how long tasks ta
 time goes, how often checks fail, how many review rounds a change needs, what it costs. The
 targets those numbers are held to are the user's to define.
 
-The runtime ships no fixed numbers for its own speed, because the right number depends on the
-machine. It measures, keeps what it measured, and reports against its own recent history: what
-is slower than it was, and what stands out from the rest.
+The runtime measures its own speed on the machine it runs on, keeps what it measured, and
+reports against its own recent history: what is slower than it was, and what stands out from
+the rest.
 
 Ask of a change: what does it record, and can a person see from the record alone that it worked?
 
