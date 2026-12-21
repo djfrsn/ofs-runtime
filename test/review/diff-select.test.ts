@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factoryPaths, taskWorkspacePath } from "../../src/exec/home.js";
+import { gitOk } from "../../src/registry/git.js";
 import { gitDiff, renderDiff, taskDiff } from "../../src/review/diff.js";
 import { chooseReviewer, reviewerCandidates } from "../../src/review/select.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
@@ -121,6 +122,31 @@ describe("the task's diff", () => {
     await expect(
       taskDiff(ws, paths, "t-diff02", record(empty)),
     ).rejects.toThrow("the worktree of example-org/empty");
+  });
+
+  it("keeps the exact patch and counts for empty, text and binary changes", async () => {
+    const dir = temp("repo");
+    const { head } = repoWithChange(dir);
+    expect(await gitDiff(dir, head, head)).toEqual({ text: "", files: [] });
+    writeFileSync(join(dir, "a file.bin"), Buffer.from([0, 1, 2]));
+    writeFileSync(join(dir, "greet.js"), "one\n\nthree\n");
+    gitIn(dir, "add", ".");
+    gitIn(dir, "commit", "-q", "-m", "mixed");
+    const diff = await gitDiff(dir, head, "HEAD");
+    expect(diff.text).toBe(
+      await gitOk(dir, [
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-renames",
+        head,
+        "HEAD",
+      ]),
+    );
+    expect(diff.files).toEqual([
+      { path: "a file.bin", added: 0, removed: 0 },
+      { path: "greet.js", added: 3, removed: 1 },
+    ]);
   });
 
   it("a diff git cannot compute is an error that names the commits", async () => {
