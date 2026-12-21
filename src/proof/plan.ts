@@ -2,7 +2,6 @@
  * The proof plan: validation of the `x-proof` record a plan stage returns, its digest, the
  * text a person approves, and the plan state read back from a task's events.
  */
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Ajv2020, type ValidateFunction } from "ajv/dist/2020.js";
 import type { OfsEvent } from "../exec/events.js";
@@ -12,6 +11,7 @@ import {
   evaluatePermission,
 } from "../harness/permissions.js";
 import type { Json, JsonObject } from "../model/types.js";
+import { sha256 } from "./hash.js";
 import type {
   PlanCriterion,
   Proof,
@@ -58,10 +58,6 @@ function canonicalJson(value: Json): string {
       .join(",")}}`;
   }
   return JSON.stringify(value);
-}
-
-export function sha256(data: string | Buffer): string {
-  return createHash("sha256").update(data).digest("hex");
 }
 
 export function planDigest(plan: ProofPlan): string {
