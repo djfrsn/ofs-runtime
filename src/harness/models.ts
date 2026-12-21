@@ -174,10 +174,14 @@ async function selectedOptions(
 ): Promise<SessionConfigOption[]> {
   const { model } = ask;
   if (model === undefined) return ask.options;
+  // An adapter with a model environment variable was started with it, so the session already
+  // opened on that model and there is nothing left to select. Its picker may well report a name
+  // of its own for it (Claude reports `sonnet` for `claude-sonnet-4-5`), and asking it to select
+  // the alias again would answer with that same name — which is the model asked for, not a
+  // failure to switch, and not an id to refuse (decision D-run-4).
+  if (ask.adapter.modelVia.env) return ask.options;
   const option = findOption(ask.options, ask.adapter.modelVia);
   if (!option) {
-    // The process was started with the model in its environment, so the session has it already.
-    if (ask.adapter.modelVia.env) return ask.options;
     throw new HarnessError(
       "config",
       ask.name,

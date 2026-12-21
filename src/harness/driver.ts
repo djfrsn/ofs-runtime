@@ -1,9 +1,10 @@
 /**
  * `AcpAgentDriver`: the `AgentDriver` the executor uses for real agents. It maps the
  * executor's `sessionKey` to an ACP session: a live session is reused; otherwise a recorded
- * session is loaded (`session/load`) when the agent can; otherwise a new session is opened
- * with the worker's system prompt and the executor's `replayContext`. One agent process
- * serves every session of the same adapter and workspace.
+ * session is loaded (`session/load`) when the agent can; otherwise — and when the loaded
+ * session is gone or cannot be configured as the turn asks — a new session is opened with the
+ * worker's system prompt and the executor's `replayContext`. One agent process serves every
+ * session of the same adapter and workspace.
  */
 import type {
   RequestPermissionRequest,
@@ -97,6 +98,22 @@ interface OpenedSession {
   resumed: boolean;
   /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
   fresh: boolean;
+}
+
+/**
+ * Whether a failure of `session/load` (or of configuring the loaded session) is one a **new**
+ * session may answer. A `protocol` error means the recorded session is not there any more. A
+ * `config` error means the loaded session does not offer a setting the turn asks for: ACP lets
+ * `session/load` report fewer config options than `session/new` did, so a model or a reasoning
+ * level this agent cannot select here may still be selectable on a fresh session, and a task
+ * that asked for a level (`ofs run --effort`) must not fail on being resumed when it can be
+ * continued in a new conversation (decision D-run-5). A fresh session that cannot be configured
+ * either fails the turn there, with the list the agent offers. Anything else — the agent exited,
+ * a timeout, nobody signed in — is not answered by opening another session.
+ */
+function freshAnswers(error: unknown): boolean {
+  if (!(error instanceof HarnessError)) return true;
+  return error.code === "protocol" || error.code === "config";
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -293,8 +310,7 @@ export class AcpAgentDriver implements AgentDriver {
         return { live: session, resumed: true, fresh: false };
       } catch (error) {
         proc.detach(record.sessionId);
-        if (error instanceof HarnessError && error.code !== "protocol")
-          throw error;
+        if (!freshAnswers(error)) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,

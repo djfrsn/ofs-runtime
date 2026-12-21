@@ -31,9 +31,10 @@ afterEach(async () => {
 
 function makeDriver(
   options: Partial<AcpAgentDriverOptions> = {},
+  agentEnv: Record<string, string> = {},
 ): AcpAgentDriver {
   const driver = new AcpAgentDriver({
-    adapters: { mock: mockAdapter(state.dir) },
+    adapters: { mock: mockAdapter(state.dir, {}, agentEnv) },
     env: {
       PATH: process.env["PATH"] ?? "",
       HOME: process.env["HOME"] ?? "",
@@ -90,6 +91,53 @@ describe("the reasoning level of a session", () => {
     expect(JSON.parse(result.text)).toMatchObject({
       model: "mock-large",
       effort: "high",
+    });
+  });
+
+  // ACP lets `session/load` report fewer config options than `session/new` did. A loaded session
+  // that cannot be put on the level the task asks for is not one to run the turn on: the driver
+  // opens a fresh conversation instead (with the replay context), rather than failing a task that
+  // started fine and is only being continued (decision D-run-5).
+  it("opens a fresh session when a loaded one no longer offers the option", async () => {
+    const table = new MemorySessionTable();
+    const events: HarnessEvent[] = [];
+    const asked = worker({}, { model: "mock-large", reasoningLevel: "extra" });
+    // The first session reports every option, so the task starts at the level it asked for.
+    const first = makeDriver({ sessions: table });
+    const started = await first.runTurn(
+      turn(work.dir, "@config", { worker: asked }),
+    );
+    expect(JSON.parse(started.text)).toMatchObject({
+      model: "mock-large",
+      effort: "extra",
+    });
+    const sessionId = table.get("task-1:coder")?.sessionId;
+    await first.close();
+
+    // The same agent, now answering `session/load` without the reasoning option.
+    const second = makeDriver(
+      { sessions: table, onEvent: (event) => events.push(event) },
+      { MOCK_LOAD: "no-effort" },
+    );
+    const result = await second.runTurn(
+      turn(work.dir, "@config", {
+        worker: asked,
+        replayContext: "earlier: chose plan B",
+      }),
+    );
+    // The load was given up on, and the new session took the level and the replay context.
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "load-failed",
+        sessionId,
+        message: expect.stringContaining("offers no reasoning level option"),
+      }),
+    );
+    expect(result.resumed).toBe(false);
+    expect(table.get("task-1:coder")?.sessionId).not.toBe(sessionId);
+    expect(JSON.parse(result.text)).toMatchObject({
+      model: "mock-large",
+      effort: "extra",
     });
   });
 

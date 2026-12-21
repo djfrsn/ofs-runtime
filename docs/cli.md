@@ -256,14 +256,23 @@ none.
 **`--model <id>`** selects that model in the session before the lists are read, the way a run
 does (the driver selects the model first, because the reasoning levels can depend on it). Use it
 to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
-one the agent happens to start with. The model goes into the agent's environment when the adapter
-takes it that way (`ANTHROPIC_MODEL` for Claude) and then through the model config option; what is
-printed is always for a model a turn could really get, so it is an error (exit 1) when the adapter
-offers no way to select one, when the agent rejects the id — the message lists the ids it offers —
-and when the agent answers but still reports the model it had. The model it selected is marked
-`(selected)` instead of `(default)`, and with `--json` it is the `selected` field and the
-`selected` flag of its entry: a run with `--model` reports no `default` at all, since a model
-this command chose is not the one the agent would have used.
+one the agent happens to start with.
+
+How it is selected follows the adapter. When the adapter passes the model in an environment
+variable (`ANTHROPIC_MODEL` for Claude) the agent process is **started** with it, so the session
+opens on that model and nothing more is asked of the agent: an id that agent resolves to a name
+of its own (`claude-sonnet-4-5` to `sonnet`) is printed under the name it reports, and is not
+refused for being reported under another name. An adapter without such a variable selects the
+model through the model config option instead, and then what is printed is always for a model a
+turn could really get: it is an error (exit 1) when the agent offers no model option to select
+one with, when it rejects the id — the message lists the ids it offers — and when it answers the
+request but still reports the model it had.
+
+The model the session ended up on is marked `(selected)` instead of `(default)`, and with
+`--json` it is the `selected` field and the `selected` flag of its entry. A run with `--model`
+reports no top-level `default` field at all, since a model this command chose is not the one the
+agent would have used; every entry still carries `default: false`, so the flag is there to read
+on each one.
 
 ```console
 $ ofs models <adapter> --model careful-model
@@ -320,7 +329,10 @@ list the agent does offer, as a model it does not offer does
 the model the role runs on, before a task is started.
 
 The level holds for the whole task: every session of that role, a session resumed in a later run,
-a task continued with `ofs resume`, an `ofs retry` and every rework round. It is recorded on
+a task continued with `ofs resume`, an `ofs retry` and every rework round. A session the runtime
+reopens that no longer offers the level is given up on and the work goes on in a new conversation
+with the earlier context replayed, rather than failing a task that only had to be resumed
+([`harness.md`](harness.md#sessions)). It is recorded on
 `task.created`, so it is in the task's log, in `ofs show` (`effort: worker=high`, field `effort`
 with `--json`), in the MCP task record and in the control room's API. A task started with
 `--onto` does **not** inherit the parent's level; give it its own. The runtime never sets a level

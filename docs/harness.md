@@ -198,8 +198,14 @@ Per `sessionKey`, in order:
 2. A `SessionTable` record for the same adapter and workspace, and the adapter declares and
    the agent reports `loadSession`: `session/load` with the same `_meta` and MCP servers as
    `session/new`, `resumed: true`. History the agent replays during the load is ignored.
-   If the load fails with a protocol error (for example the session is gone) the driver
-   reports a `load-failed` event and goes on with step 3.
+   If the load fails with a protocol error (for example the session is gone), or the loaded
+   session cannot be configured as the turn asks (a `config` error: ACP lets `session/load`
+   report fewer config options than `session/new` did, so a model or a reasoning level the agent
+   offered then may be unselectable now), the driver reports a `load-failed` event and goes on
+   with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
+   new conversation rather than failed on being resumed (decision D-run-5). Anything else — the
+   agent exited, a timeout, nobody signed in — fails the turn, since another session would not
+   answer it.
 3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
    executor's `replayContext`. `resumed: false`.
 
@@ -230,7 +236,10 @@ read in the same pass, so the command also prints the reasoning levels the agent
 session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
 `ofs models <adapter> --model <id>` the model is selected first — in the process environment when
 the adapter has one, then through the model config option — because an agent may offer its
-reasoning levels only for the model in use; a model it rejects fails with the ids it offers.
+reasoning levels only for the model in use. For an adapter with a model environment variable the
+process is started with the model and nothing more is selected, so an id the agent reports under
+a name of its own is printed under that name; an adapter that selects through the config option
+fails on a model it rejects, with the ids it offers.
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each

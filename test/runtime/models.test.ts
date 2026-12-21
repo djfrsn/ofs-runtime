@@ -36,8 +36,6 @@ function home(stateDir: string): string {
     },
     // An agent that answers `session/set_config_option` and keeps the model it had.
     "mock-sticky": mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "sticky" }),
-    // An agent that takes the change and reports a name of its own for the model.
-    "mock-alias": mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "alias" }),
     // An adapter that takes the model in the environment and whose agent reports no option.
     "mock-env-model": {
       ...mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "0" }),
@@ -46,6 +44,27 @@ function home(stateDir: string): string {
         category: "no-such-category",
         env: "MOCK_MODEL",
       },
+    },
+    // An adapter like Claude's: the model goes in the environment *and* the agent reports a
+    // model option, whose value is the name the agent itself uses for that model.
+    "mock-env-option": {
+      ...mock({ MOCK_STATE_DIR: stateDir }),
+      modelVia: {
+        configOptions: ["model"],
+        category: "model",
+        env: "MOCK_MODEL",
+      },
+    },
+    // The model in the environment, and an agent that reports neither a model list nor levels:
+    // nothing but the lines of this command can say which model the session is on.
+    "mock-env-bare": {
+      ...mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "0" }),
+      modelVia: {
+        configOptions: [],
+        category: "no-such-category",
+        env: "MOCK_MODEL",
+      },
+      reasoningVia: { configOptions: [], category: "no-such-category" },
     },
     "mock-exits": mock({ MOCK_EXIT: "7" }),
     "mock-signed-out": mock({ MOCK_AUTH: "required" }),
@@ -236,7 +255,11 @@ describe("ofs models --model", () => {
     expect(run.out).toContain("for model mock-small): low, high;");
     expect(run.out).not.toContain("(selected)");
   });
+});
 
+// How the model gets selected follows the adapter: through its environment variable when it has
+// one (the agent process is started with it), else through the model config option.
+describe("ofs models --model, the way the adapter selects one", () => {
   // An agent that answers the request and still reports the model it had selected nothing: the
   // levels read after that answer would be another model's, so the command fails as a turn does.
   it("refuses an agent that answers the request without switching", async () => {
@@ -251,29 +274,12 @@ describe("ofs models --model", () => {
     expect(run.out).toBe("");
   });
 
-  // The other side of the same check, through the command too: an agent that resolves the id to
-  // a name of its own did switch, and what it reports is the model the levels are printed for.
-  it("takes a model the agent resolved to a name of its own as selected", async () => {
-    const run = await cli(["models", "mock-alias", "--model", "mock-large"], {
-      home: home(temp("state")),
-    });
-    expect(run.code, run.err).toBe(0);
-    expect(run.out).toContain("for model mock-large-alias (selected)");
-    const asJson = await cli(
-      ["models", "mock-alias", "--model", "mock-large", "--json"],
-      { home: home(temp("state")) },
-    );
-    const record = parseJson(
-      z.looseObject({ selected: z.string(), default: z.string().optional() }),
-      asJson.out,
-    );
-    expect(record.selected).toBe("mock-large-alias");
-    expect(record.default).toBeUndefined();
-  });
-
   // An adapter that passes the model in the environment has it from the moment the process
   // starts, so there is nothing to select and nothing to refuse — but the lines must still name
-  // the model they are about, and not call it "the agent's own".
+  // the model they are about, and not call it "the agent's own". The levels prove the agent
+  // really got the variable: the scripted agent opens the session on `MOCK_MODEL`, and only
+  // `mock-large` offers `extra`, so a command that printed the id without setting the variable
+  // would list the levels of the model the agent starts with instead.
   it("names the model it was given when the adapter takes it in the environment", async () => {
     const run = await cli(
       ["models", "mock-env-model", "--model", "mock-large"],
@@ -281,10 +287,54 @@ describe("ofs models --model", () => {
     );
     expect(run.code, run.err).toBe(0);
     expect(run.out).toContain("it takes the model from MOCK_MODEL");
-    expect(run.out).toContain("for model mock-large (selected)");
+    expect(run.out).toContain(
+      "for model mock-large (selected)): low, high, extra",
+    );
     expect(run.out).not.toContain("the agent's own");
     const asJson = await cli(
       ["models", "mock-env-model", "--model", "mock-large", "--json"],
+      { home: home(temp("state")) },
+    );
+    const record = parseJson(
+      z.looseObject({ selected: z.string(), default: z.string().optional() }),
+      asJson.out,
+    );
+    expect(record.selected).toBe("mock-large");
+    expect(record.default).toBeUndefined();
+  });
+
+  // The same adapter with an agent that reports no levels either: the only line it prints must
+  // still name the model, or nothing says which model the command was asked about.
+  it("names it even when the agent reports neither a model list nor levels", async () => {
+    const run = await cli(
+      ["models", "mock-env-bare", "--model", "mock-large"],
+      {
+        home: home(temp("state")),
+      },
+    );
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain(
+      "no reasoning level option for model mock-large (selected)",
+    );
+    expect(run.out).not.toContain("the agent's own");
+  });
+
+  // An alias of a model is a model: Claude takes `claude-sonnet-4-5` in `ANTHROPIC_MODEL` and
+  // its picker then reports `sonnet`. The session is already on the model asked for, so asking
+  // the picker again (and reading the same name back) must not read as a failure to switch.
+  it("accepts an alias the agent reports under a name of its own", async () => {
+    const run = await cli(
+      ["models", "mock-env-option", "--model", "mock-large-alias"],
+      { home: home(temp("state")) },
+    );
+    expect(run.code, run.err).toBe(0);
+    // The agent reports `mock-large` for the alias, and the levels are that model's.
+    expect(run.out).toContain("mock-large  Mock Large  (selected)");
+    expect(run.out).toContain(
+      "for model mock-large (selected)): low, high, extra",
+    );
+    const asJson = await cli(
+      ["models", "mock-env-option", "--model", "mock-large-alias", "--json"],
       { home: home(temp("state")) },
     );
     const record = parseJson(

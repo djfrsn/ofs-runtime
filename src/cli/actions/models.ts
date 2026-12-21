@@ -21,19 +21,21 @@ export interface ModelsFlags {
  * line says which model these came from, and whether `--model` chose it.
  */
 function printLevels(io: CliIO, found: AdapterModels): void {
-  const levels = found.levels;
-  if (levels === undefined) {
-    io.stdout(
-      "it reports no reasoning level option for this session, so a level cannot be selected for it.\n",
-    );
-    return;
-  }
   // Whichever of the two the session is on; `selected` also names the model of an adapter that
-  // takes it in the environment and reports no option of its own.
+  // takes it in the environment and reports no option of its own. It is named by both lines
+  // below: an agent that reports no model list and no levels would otherwise say nothing at all
+  // about the model `--model` gave it.
   const model =
     found.selected === undefined
       ? (found.default ?? "the agent's own")
       : `${found.selected} (selected)`;
+  const levels = found.levels;
+  if (levels === undefined) {
+    io.stdout(
+      `it reports no reasoning level option for model ${model}, so a level cannot be selected for it.\n`,
+    );
+    return;
+  }
   io.stdout(
     `reasoning levels (option \`${levels.option}\`, for model ${model}): ${levels.values.join(", ")}; now ${levels.current}\n`,
   );
