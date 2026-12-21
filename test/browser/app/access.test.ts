@@ -11,10 +11,10 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DOC_SHOTS, SHOTS, watchedPage, type Setup } from "../helpers.js";
-import { expectClean, open, setupApp } from "./support.js";
+import { expectClean, setupApp } from "./support.js";
 import {
   WAIT,
   factoryId,
@@ -41,6 +41,7 @@ interface View {
   readonly name: string;
   readonly route: () => string;
   readonly ready: string;
+  readonly scope?: (page: Page) => Locator;
   readonly settle?: (page: Page) => Promise<void>;
 }
 
@@ -68,6 +69,8 @@ const VIEWS: readonly View[] = [
     name: "board",
     route: () => "#/tasks?view=board",
     ready: "Translate the footer into German",
+    // The list contains the same task title while the hash change is taking effect.
+    scope: (page) => page.getByRole("list", { name: "Tasks by stage" }),
   },
   {
     name: "inbox",
@@ -144,28 +147,23 @@ interface Violation {
   readonly nodes: readonly string[];
 }
 
+async function rendered(page: Page, view: View): Promise<void> {
+  const scope = view.scope?.(page) ?? page;
+  await scope.getByText(view.ready).first().waitFor({ timeout: 20_000 });
+}
+
 /** Waits until the view has rendered and nothing on it still says it is loading. */
-async function settled(
-  page: Page,
-  view: View,
-  check: typeof expect,
-): Promise<void> {
-  await page.getByText(view.ready).first().waitFor({ timeout: 20_000 });
-  await check
-    .poll(
-      () =>
-        page
-          .locator("main")
-          .getByText(/^Loading/)
-          .count(),
-      WAIT,
-    )
-    .toBe(0);
+async function settled(page: Page, view: View): Promise<void> {
+  await rendered(page, view);
+  await page
+    .locator("main")
+    .getByText(/^Loading/)
+    .first()
+    .waitFor({ state: "detached", timeout: WAIT.timeout });
   await view.settle?.(page);
 }
 
 async function axeViolations(page: Page): Promise<Violation[]> {
-  await page.addScriptTag({ content: AXE });
   return page.evaluate<Violation[]>(
     "axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' ' + (n.failureSummary || '').split('\\n').slice(0, 2).join(' ')) })))",
   );
@@ -178,11 +176,6 @@ async function screenshot(
   scheme: string,
 ): Promise<void> {
   const name = `${view}-${scheme}`;
-  // Off-screen timeline groups skip rendering (content-visibility: auto); a full-page capture
-  // would show them blank.
-  await page.addStyleTag({
-    content: '[data-slot="event-group"] { content-visibility: visible; }',
-  });
   await page.screenshot({
     path: join(SHOTS, "app", theme, `${name}.png`),
     fullPage: true,
@@ -215,14 +208,23 @@ async function axeEveryView(
     const page = await context.newPage();
     const problems: string[] = [];
     for (const view of VIEWS) {
-      await page.goto(`${s.base}/?theme=${theme}${view.route()}`);
-      await settled(page, view, check);
+      // A new document needs axe and the screenshot style. Hash navigation keeps both.
+      const response = await page.goto(
+        `${s.base}/?theme=${theme}${view.route()}`,
+      );
+      await settled(page, view);
       check(await page.locator("html").getAttribute("data-theme")).toBe(theme);
+      if (response !== null) await page.addScriptTag({ content: AXE });
       for (const v of await axeViolations(page))
         if (v.impact === "serious" || v.impact === "critical")
           problems.push(
             `${view.name}: ${v.id} (${v.impact}) ${v.nodes.join(" | ")}`,
           );
+      // Force off-screen timeline groups to render for the full-page capture.
+      if (response !== null)
+        await page.addStyleTag({
+          content: '[data-slot="event-group"] { content-visibility: visible; }',
+        });
       await screenshot(page, theme, view.name, scheme);
     }
     check(problems).toEqual([]);
@@ -250,7 +252,8 @@ async function narrowWindow(theme: (typeof THEMES)[number]): Promise<void> {
     for (const width of NARROW_WIDTHS) {
       await w.page.setViewportSize({ width, height: 800 });
       for (const view of VIEWS) {
-        await open(s, w, `?theme=${theme}${view.route()}`, view.ready);
+        await w.page.goto(`${s.base}/?theme=${theme}${view.route()}`);
+        await rendered(w.page, view);
         const overflow = await sidewaysScroll(w.page);
         if (overflow > 1)
           wide.push(`${view.name} at ${width}px: ${overflow}px too wide`);
