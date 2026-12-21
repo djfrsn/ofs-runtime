@@ -31,8 +31,13 @@ import {
   type TaskStatus,
 } from "../exec/store.js";
 import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
+import {
+  gateNoteView,
+  type GateNoteView,
+  type StaleMinutes,
+} from "../exec/gate-note.js";
 import type { Json } from "../model/types.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 
 /**
@@ -42,6 +47,13 @@ import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 export interface StoreSource {
   factories(): RegisteredFactory[];
   store(entry: RegisteredFactory): Store;
+  /** The machine config; a reader takes the staleness limit of gate notes from it. */
+  config(): MachineConfig;
+}
+
+/** How old a gate's note may be on this machine before every reader shows it as stale. */
+export function noteStaleMinutes(source: StoreSource): number {
+  return source.config().gateNotes.staleMinutes;
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */
@@ -142,6 +154,13 @@ export interface GateSummary {
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
   answeredAt?: string;
+  /**
+   * The note that stands on the gate: who is looking at it, what they are doing, when they said
+   * so and whether that is stale by this reader's clock (`ofs gate note`, docs/cli.md). Absent
+   * for a gate nobody noted, for one whose note was withdrawn, and for an answered gate: the
+   * answer ends the note. A note is not an answer and holds nobody back from answering.
+   */
+  note?: GateNoteView;
 }
 
 interface TaskPosition {
@@ -281,6 +300,7 @@ export function gateSummary(
   entry: RegisteredFactory,
   gate: GateRecord,
   now: number,
+  note?: GateNoteView,
 ): GateSummary {
   const out: GateSummary = {
     factory: factoryRef(entry),
@@ -306,7 +326,22 @@ export function gateSummary(
   }
   if (gate.delegate !== undefined) out.delegate = gate.delegate;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
+  if (note !== undefined) out.note = note;
   return out;
+}
+
+/** What a caller of `taskDetail` (and of `getTask`, which passes them on) may choose. */
+export interface TaskDetailOptions {
+  /** `false` skips the cost sum, which reads every turn's full transcript. */
+  transcriptCost?: boolean;
+  /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
+  noteStaleMinutes?: StaleMinutes;
+  /**
+   * The reader's clock in ms, for gate ages and the staleness of a gate's note. The store's own
+   * clock without it; a server that answers several endpoints from one clock passes that clock,
+   * so the note it shows on a task page is as stale as the one it shows in the inbox.
+   */
+  now?: number;
 }
 
 /**
@@ -317,12 +352,22 @@ export function taskDetail(
   entry: RegisteredFactory,
   store: Store,
   task: TaskRecord,
-  options: { transcriptCost?: boolean } = {},
+  options: TaskDetailOptions = {},
 ): TaskDetail {
   const position = store.getPosition(task.id);
+  const stale = options.noteStaleMinutes;
+  const now = options.now ?? store.now();
+  // Only an open gate can carry a note (the answer ends it), so an answered one is not read for.
   const gates = store
     .listGates({ taskId: task.id })
-    .map((g) => gateSummary(entry, g, store.now()));
+    .map((g) =>
+      gateSummary(
+        entry,
+        g,
+        now,
+        g.status === "open" ? gateNoteView(store, g, now, stale) : undefined,
+      ),
+    );
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
+import { gateNoteView } from "../exec/gate-note.js";
 import { taskTimes, type TaskTimes } from "../exec/times.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
@@ -34,12 +35,14 @@ import {
   gateSummary,
   locateTask,
   LookupError,
+  noteStaleMinutes,
   taskDetail,
   taskSummary,
   type FactoryRef,
   type GateSummary,
   type StoreSource,
   type TaskDetail,
+  type TaskDetailOptions,
   type TaskSummary,
 } from "./records.js";
 
@@ -103,18 +106,26 @@ export function listTasks(
 export function getTask(
   runtime: StoreSource,
   taskId: string,
-  options: { transcriptCost?: boolean } = {},
+  options: Omit<TaskDetailOptions, "noteStaleMinutes"> = {},
 ): TaskDetail {
   const { entry, store, task } = locateTask(runtime, taskId);
-  return taskDetail(entry, store, task, options);
+  return taskDetail(entry, store, task, {
+    ...options,
+    noteStaleMinutes: () => noteStaleMinutes(runtime),
+  });
 }
 
-/** Open gates of every registered factory, oldest first. */
+/** Open gates of every registered factory, oldest first, each with the note that stands on it. */
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
+  const stale = () => noteStaleMinutes(runtime);
   for (const { entry, store } of allStores(runtime)) {
-    for (const gate of answerableGates(store))
-      out.push(gateSummary(entry, gate, store.now()));
+    for (const gate of answerableGates(store)) {
+      const now = store.now();
+      out.push(
+        gateSummary(entry, gate, now, gateNoteView(store, gate, now, stale)),
+      );
+    }
   }
   return out.toSorted((a, b) => a.openedAt.localeCompare(b.openedAt));
 }

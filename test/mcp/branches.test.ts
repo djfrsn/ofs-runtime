@@ -127,9 +127,9 @@ describe("a task as the agent sees it", () => {
       expect(view.meaning).toBe(statusMeaning("failed"));
       expect(view.failureReason).toBe(cut(long, 2000));
       expect(view.failureReason).toHaveLength(2000);
-      expect(view.openGate?.note).toBe(HUMAN_ONLY_NOTE);
+      expect(view.openGate?.humanAnswersOnly).toBe(HUMAN_ONLY_NOTE);
       expect(
-        view.moreOpenGates?.map((g) => [g.allowedAnswers, g.note]),
+        view.moreOpenGates?.map((g) => [g.allowedAnswers, g.humanAnswersOnly]),
       ).toEqual([[{ freeText: "Say why." }, HUMAN_ONLY_NOTE]]);
       expect(view.outputs["implement"]?.outputs).toEqual({
         list: [...Array.from({ length: 50 }, (_, i) => i), "… 2 more items"],

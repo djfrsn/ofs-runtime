@@ -200,6 +200,7 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
 | `ofs inbox` | The open gates of every factory. |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |

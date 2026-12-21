@@ -385,7 +385,9 @@ runtime stopped: 1 run, 0 with errors
 ### `ofs inbox [--json]`
 
 The open gates of every factory, each labelled with its factory, task, stage, gate name,
-question, allowed answers and age.
+question, allowed answers and age. A gate someone said they are looking at carries a
+`note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
+machine's limit (`ofs gate note`); it says nothing about who may answer.
 
 ### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
 
@@ -409,6 +411,53 @@ answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (de
   gate ship resumed
   ...
 task t-k3m9qa completed
+```
+
+### `ofs gate note <gate-id> --text "<text>" [--as <delegate>] [--json]`, `ofs gate note <gate-id> --clear [--as <delegate>] [--json]`
+
+Says on an **open** gate that you are looking at it and what you are doing, so a gate someone is
+already checking does not look like a gate nobody has seen. It **answers nothing** and **stops
+nobody**: `ofs answer` behaves on a noted gate exactly as it does on any other, for anyone who may
+answer it.
+
+The two forms are alternatives and exactly one of them is given: `--text` writes a note, `--clear`
+withdraws the one the gate carries now. Neither, or both, is a usage error. The text is one line of
+plain text, not empty, at most 200 characters: a line break of any kind, a control character, and a
+character that changes the direction of what follows are refused **as given**, and not trimmed away
+(the spaces around the text are). A newer
+note replaces the older one in what readers show, and the log keeps every one; the command reports
+the note it wrote, whatever someone else does to the gate next. Answering the gate ends its note: an
+answered gate shows none. A gate that was already answered, or whose task has finished, takes no
+note (exit 2).
+
+Who may write one follows [Who can answer a gate](#who-can-answer-a-gate), with two differences a
+note earns by not being an answer (decision `392`): a delegate needs a rule that covers the
+gate, but the rule's `answers` are not looked at, and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note. Without `--as` the command goes through
+the human channel, as `ofs answer` does; with `--as` it does not, and it is refused inside an agent
+session the runtime itself started. The MCP server and every other agent-facing interface can
+**read** a note and cannot write one: only this command does.
+
+A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
+shown as stale by every reader. Staleness is computed when the note is read, from the event's time
+and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
+written to the log or the store (`391`). A reader that keeps an answer and shows it for a
+while reads again rather than ageing it itself: the control room's gate views re-read every minute
+([`ui.md`](ui.md)), because a gate nobody touches sends no event while its note goes stale.
+
+```console
+$ ofs gate note g-x7cw2p --text "verifying the branch, checks running"
+noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as human: verifying the branch, checks running
+
+$ ofs inbox
+gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 42m)
+  question: Ship the change?
+  note: human, 5m ago: verifying the branch, checks running
+  answers: approve, reject
+  answer with: ofs answer g-x7cw2p approve   or   ofs answer g-x7cw2p reject
+
+$ ofs gate note g-x7cw2p --clear
+withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 ```
 
 ### `ofs tasks [--factory F] [--json]`
@@ -988,6 +1037,17 @@ delegates:
 What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
 What it is **not**: proof of identity. A process running as you can claim any name, as it can
 remove the markers of the person's path.
+
+### Saying you are looking at a gate: `ofs gate note`
+
+A **note** is not an answer: it records who is looking at an open gate and what they are doing, and
+it holds nobody back from answering ([`ofs gate note`](#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)).
+Who may write one follows the two paths above — a person through the human channel, a delegate
+under a rule of its own — with two differences, because a note answers nothing (decision
+`392`): the rule's `answers` are not looked at, and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note, since only answering it is a person's.
+Like an answer, a note is refused inside an agent session the runtime started, and only the CLI
+writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 
