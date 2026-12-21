@@ -64,9 +64,12 @@ agent act outside that by default, and it never widens it by itself.
 
 - What an agent may do is declared: its permissions, its environment, the folders it works in.
   What is not declared is refused.
-- Anything destructive or hard to undo waits for a person by default: a stage, an edge or a
-  command that deletes, publishes, pushes or spends. (A goal: gates and declared permissions
-  exist; the runtime has no general notion of a destructive step yet.)
+- A step the factory takes that is hard or impossible to reverse waits for a person by default:
+  what leaves the machine or cannot be taken back, such as a push, a merge or a release. This is
+  about the steps a factory declares, between an agent's turns. A factory may say otherwise.
+- The runtime does not watch what an agent does inside a turn and judge each action. That is the
+  work of the agent harness and its permission policy, which the runtime passes the declared
+  limits to. The runtime does not build a second monitor beside it.
 - A gate is answered by a person, or by a delegate a person declared
   ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
 - A user may give agents more, up to running with permissions bypassed. The runtime does not
