@@ -666,3 +666,20 @@ write upgrade code for a format nobody had; the brief now says when a regression
 **Still by hand at every merge:** numbering the decisions a task added, and merging the main
 branch into the next pull request after one merged, because the forge does not apply the union
 merge to the table of decisions.
+
+## Work that arrives by itself: issues labelled `factory`
+
+This factory has one poll trigger (`factory/automations/issues`, decisions 428 to 436). Every ten
+minutes `ofs start` lists the open issues of this repository that carry the label `factory` and
+were written by an owner, a member or a collaborator, and starts one task for each new one, once.
+
+- **Why both conditions.** The repository is public, and an issue's text becomes the request of
+  an agent on the maintainer's machine. Only someone with write access can set the label, and
+  the author check keeps a labelled issue of a stranger, or one a stranger edits after it was
+  labelled, from starting anything.
+- **What an issue needs.** A numbered list under a heading "Acceptance criteria". The request is
+  the title and the text before that heading. An issue without the list is refused by the
+  factory, and `ofs triggers issues` shows the refusal.
+- **Limits.** At most one task per poll. The task's ticket key is `I-` and the issue's number.
+  The command needs `gh` signed in on the machine. To stop it, set `enabled: false` in the
+  automation's frontmatter.
