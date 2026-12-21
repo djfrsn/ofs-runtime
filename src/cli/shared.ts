@@ -107,6 +107,12 @@ function resultCommand(r: TaskWorktree): string {
   return `see the result: git -C ${where} log --oneline ${r.baseCommit.slice(0, 12)}..${r.branch}`;
 }
 
+/** A task as a confirmation names it: its id, and its ticket key when it carries one. */
+export interface NamedTask {
+  id: string;
+  ticket?: string | undefined;
+}
+
 /**
  * How a reader names a task: its id, with its ticket key beside it when it carries one, so every
  * confirmation says which slice of the plan the task is (decision D-key-2).

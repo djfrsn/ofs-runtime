@@ -64,7 +64,11 @@ function BoardCard(props: {
             retryDueAt={task.retryDueAt}
             wrap
           />
-          <span data-slot="board-task" className="font-mono text-sm text-muted">
+          {/* `break-all`: a key of 64 letters has nothing to wrap at, and a card is narrow. */}
+          <span
+            data-slot="board-task"
+            className="font-mono text-sm text-muted break-all"
+          >
             <Verbatim>{task.id}</Verbatim>
             {task.ticket === undefined ? null : (
               <span data-slot="task-ticket">

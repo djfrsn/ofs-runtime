@@ -4,9 +4,9 @@
  * touched.
  */
 import { taskWorkspacePath } from "../exec/home.js";
-import { TERMINAL_STATUSES, type Store } from "../exec/store.js";
-import { workspaceRecord } from "../exec/workspace-record.js";
+import { TERMINAL_STATUSES } from "../exec/store.js";
 import {
+  loggedWorktrees,
   removeTaskWorktrees,
   type RemovedWorktree,
 } from "../registry/task-worktrees.js";
@@ -22,17 +22,6 @@ import type { Runtime } from "./runtime.js";
 export interface CleanedTask {
   task: TaskSummary;
   worktrees: RemovedWorktree[];
-}
-
-/**
- * The repositories of the task's `workspace.prepared`, so each line of the result names the
- * branch the task's log holds rather than the one its manifest file does (decision D-key-3).
- */
-function loggedRepos(store: Store, taskId: string) {
-  const repos = workspaceRecord(
-    store.eventsOf(taskId, ["workspace.prepared"]),
-  )?.repos;
-  return repos === undefined ? {} : { logged: repos };
 }
 
 /** Removes the worktrees of one finished task, or of every finished task (`finished`). */
@@ -58,7 +47,7 @@ export async function cleanTasks(
         task: taskSummary(entry, task, store),
         worktrees: await removeTaskWorktrees(
           taskWorkspacePath(store.paths, task.id),
-          { ...force, ...loggedRepos(store, task.id) },
+          { ...force, ...loggedWorktrees(store, task.id) },
         ),
       },
     ];
@@ -69,7 +58,7 @@ export async function cleanTasks(
       if (!TERMINAL_STATUSES.includes(task.status)) continue;
       const worktrees = await removeTaskWorktrees(
         taskWorkspacePath(store.paths, task.id),
-        { ...force, ...loggedRepos(store, task.id) },
+        { ...force, ...loggedWorktrees(store, task.id) },
       );
       if (worktrees.some((w) => w.result !== "absent"))
         out.push({ task: taskSummary(entry, task, store), worktrees });

@@ -31,12 +31,9 @@ export function retryAction(
       context.io.stdout(
         `${taskName(task.id, task.ticket)} in ${task.factory.name} will be retried\n`,
       );
-    return continueAfter(
-      runtime,
-      context.io,
-      task.id,
-      opts.run,
-      opts.json === true,
-    );
+    return continueAfter(runtime, context.io, task, {
+      run: opts.run,
+      json: opts.json === true,
+    });
   });
 }

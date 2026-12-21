@@ -30,7 +30,12 @@ import {
   type DelegateRule,
   type GatePlace,
 } from "../registry/delegates.js";
-import { gateSummary, locateGate, type GateSummary } from "./records.js";
+import {
+  gateSummary,
+  locateGate,
+  storedTicket,
+  type GateSummary,
+} from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 /** A delegate's answer that is refused, with the one sentence that says why. Exit code 2. */
@@ -161,5 +166,11 @@ export function answerGateAsDelegate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const answered = writeAnswer(store, gateId, input, DELEGATE_BY);
-  return gateSummary(entry, answered, store.now());
+  // The answer names the task's ticket key beside its id, as every other reader does (D-key-2).
+  return gateSummary(
+    entry,
+    answered,
+    store.now(),
+    storedTicket(store, answered.taskId),
+  );
 }

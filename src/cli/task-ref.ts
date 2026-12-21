@@ -25,7 +25,11 @@ export interface TaskRefWhere {
   env?: NodeJS.ProcessEnv | undefined;
 }
 
-/** The factory the current directory identifies, or undefined when it identifies none. */
+/**
+ * The factory the current directory identifies, or undefined when it identifies none. A directory
+ * that identifies **several** is not one of them: the error is passed on, so the command refuses
+ * (exit 2) and asks for `--factory` instead of looking the key up somewhere else.
+ */
 async function factoryHere(
   where: TaskRefWhere,
 ): Promise<RegisteredFactory | undefined> {
@@ -36,7 +40,7 @@ async function factoryHere(
     return await selectFactory(options);
   } catch (error) {
     // Neither inside a registered factory nor in a checkout one drives: no factory is chosen.
-    if (error instanceof RegistryError) return undefined;
+    if (error instanceof RegistryError && !error.ambiguous) return undefined;
     throw error;
   }
 }

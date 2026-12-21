@@ -166,7 +166,9 @@ under (decisions 256 to 260, roadmap E7):
 - A person accepts with `ofs accept <task>` or `ofs accept --all`
   ([`cli.md`](cli.md)), a human-only command: it reads and validates the factory's
   files as they are now and logs `factory.accepted` with that digest, who and the channel. The
-  task's next run continues under the new files.
+  task's next run continues under the new files. The task is named by its id or by a ticket key of
+  the factory the current directory chooses; `--factory` belongs to `--all`, so giving it together
+  with a task is a usage error ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key)).
 - A task created before 0.2.3 has no digest. Its first run records the digest it
   sees in `factory.digest_recorded` (`late: true`) and continues.
 

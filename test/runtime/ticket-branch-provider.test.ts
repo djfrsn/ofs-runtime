@@ -85,7 +85,7 @@ describe("what a reader of a task's worktrees reports", () => {
     ]);
     // With the log, every worktree is the log's: its repositories, folders and branches. The
     // rewritten manifest changes nothing a reader shows (decision D-key-3).
-    expect(taskWorktrees(dir, logged)).toMatchObject([
+    expect(taskWorktrees(dir, { logged })).toMatchObject([
       { repository: "acme-test/reader", branch: `ofs/${KEY}-${taskId}` },
     ]);
 
@@ -101,12 +101,45 @@ describe("what a reader of a task's worktrees reports", () => {
         },
       ],
     });
-    const read = taskWorktrees(dir, logged);
+    const read = taskWorktrees(dir, { logged });
     expect(read.map((w) => w.repository)).toEqual(["acme-test/reader"]);
     expect(read[0]?.branch).toBe(`ofs/${KEY}-${taskId}`);
     expect(taskWorktrees(dir).map((w) => w.repository)).toEqual([
       "acme-test/elsewhere",
     ]);
+  });
+
+  it("reports the branch the task's creation recorded when its workspace is not logged yet", async () => {
+    const home = temp("cutshort-home");
+    const checkout = makeRepo(
+      join(temp("cutshort-repo"), "cutshort"),
+      "git@github.com:acme-test/cutshort.git",
+    );
+    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => checkout });
+    const paths = factoryPaths(
+      { name: "cutshort-factory", root: join(home, "f") },
+      { OFS_HOME: home },
+    );
+    const taskId = "t-cutsh1";
+    const branch = `ofs/${KEY}-${taskId}`;
+    await provider.prepare({
+      paths,
+      repositories: [{ owner: "acme-test", name: "cutshort" }],
+      taskId,
+      request: "x",
+      branch,
+    });
+    // The worktree is made and the manifest written, and then the process dies before
+    // `workspace.prepared`: the log records no workspace, and the manifest is all there is. The
+    // name the task's **creation** recorded is still better than the file's (decision D-key-3).
+    const dir = taskWorkspacePath(paths, taskId);
+    setManifestBranch(dir, "ofs/written-by-an-agent");
+    expect(taskWorktrees(dir).map((w) => w.branch)).toEqual([
+      "ofs/written-by-an-agent",
+    ]);
+    expect(
+      taskWorktrees(dir, { created: branch }).map((w) => w.branch),
+    ).toEqual([branch]);
   });
 
   it("reports no worktree for a task whose log records none, and takes no checkout of another folder", async () => {
@@ -132,8 +165,8 @@ describe("what a reader of a task's worktrees reports", () => {
 
     // A log that records **no** worktree (a plain folder) says the task has none, however many
     // the manifest claims: an empty record is a record, not a missing one (decision 235).
-    expect(taskWorktrees(dir, [])).toEqual([]);
-    expect(taskWorktrees(dir, logged)).toHaveLength(1);
+    expect(taskWorktrees(dir, { logged: [] })).toEqual([]);
+    expect(taskWorktrees(dir, { logged })).toHaveLength(1);
 
     // A manifest entry of the right repository but another folder may not say which checkout the
     // logged worktree belongs to: `ofs show` reads the branch's head there and `ofs clean`
@@ -149,7 +182,7 @@ describe("what a reader of a task's worktrees reports", () => {
         },
       ],
     });
-    const read = taskWorktrees(dir, logged);
+    const read = taskWorktrees(dir, { logged });
     expect(read).toHaveLength(1);
     expect(read[0]?.checkout).not.toBe(join(home, "not-the-checkout"));
     // The worktree folder is still the log's, so the checkout it finds is the real one.

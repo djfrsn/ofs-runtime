@@ -17,6 +17,7 @@ import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import {
+  loggedWorktrees,
   taskWorktrees,
   type TaskWorktree,
 } from "../registry/task-worktrees.js";
@@ -82,8 +83,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
     // Where the result is, with each branch as the task's log records it (decision D-key-3).
     repositories: taskWorktrees(
       taskWorkspacePath(store.paths, out.taskId),
-      workspaceRecord(store.eventsOf(out.taskId, ["workspace.prepared"]))
-        ?.repos,
+      loggedWorktrees(store, out.taskId),
     ),
   };
   if (ticket !== undefined) summary.ticket = ticket;

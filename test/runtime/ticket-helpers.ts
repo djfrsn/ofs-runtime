@@ -5,11 +5,63 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { expect } from "vitest";
 import { z } from "zod";
-import { tamper } from "./verify-helpers.js";
+import { registerFactory } from "../../src/registry/registry.js";
+import {
+  cli,
+  fakeDrivers,
+  personEnv,
+  sampleRules,
+  taskIdFrom,
+  writeFactory,
+  type CliRun,
+} from "./helpers.js";
+import { tamper, type Temp } from "./verify-helpers.js";
 
 /** The key the owner names a slice of the plan by. */
 export const KEY = "0.2.5-2";
+
+/** A scratch home with one factory whose tasks wait at the `ship` gate. */
+export interface Scratch {
+  home: string;
+  factory: string;
+  /** The factory's folder, to change its files (what `ofs accept` accepts). */
+  dir: string;
+  run: (args: string[]) => Promise<CliRun>;
+}
+
+/** Registers that factory on a home of its own. The current directory is the home itself. */
+export async function scratchHome(
+  temp: Temp,
+  prefix: string,
+): Promise<Scratch> {
+  const home = temp(`${prefix}-home`);
+  const name = `${prefix}-factory`;
+  const dir = writeFactory(temp(prefix), { name, repositories: [] });
+  await registerFactory(dir, { env: personEnv({ OFS_HOME: home }) });
+  const drivers = fakeDrivers(sampleRules());
+  return {
+    home,
+    factory: name,
+    dir,
+    run: (args) =>
+      cli(args, { home, cwd: home, driverFactory: drivers.factory }),
+  };
+}
+
+/** Starts a task with `--ticket key` (or without one) and returns its id. */
+export async function startKeyed(
+  s: Scratch,
+  request: string,
+  key?: string,
+): Promise<string> {
+  const args = ["run", request, "--factory", s.factory];
+  if (key !== undefined) args.push("--ticket", key);
+  const run = await s.run(args);
+  expect(run.code, run.err).toBe(0);
+  return taskIdFrom(run.out);
+}
 
 /**
  * The workspace manifest as `src/registry/manifest.ts` writes it. Loose, so every other field of

@@ -475,7 +475,10 @@ A key is looked up **in the factory the current directory chooses** — the one 
 `ofs run` would act on, inside its folder or in a checkout it drives — because a key is the name a
 person gave a slice of *that* factory's plan and two factories may use the same key. A command run
 outside every factory and every mapped checkout looks the key up across all registered factories
-instead. A command that is given a factory of its own (`--factory`) uses that one.
+instead. In a checkout **several** factories drive, a key names no task: the command refuses
+(exit 2) with the same message as `ofs run` there and asks for `--factory`. A command that is given
+a factory of its own (`--factory`) uses that one; `ofs accept` is not one of them — there
+`--factory` belongs to `--all`, and giving both a task and `--factory` is a usage error.
 
 A key exactly one task of the factory carries names that task. A key **several** tasks carry names
 none of them: the command refuses (exit 2) and lists each task, so the task id says which one is

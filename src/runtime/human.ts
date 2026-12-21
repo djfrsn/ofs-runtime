@@ -37,6 +37,7 @@ import {
   gateSummary,
   locateGate,
   locateTask,
+  storedTicket,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -144,7 +145,13 @@ export function answerGate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
-  return gateSummary(entry, gate, store.now());
+  // The answer names the task's ticket key beside its id, as every other reader does (D-key-2).
+  return gateSummary(
+    entry,
+    gate,
+    store.now(),
+    storedTicket(store, gate.taskId),
+  );
 }
 
 /**

@@ -128,9 +128,10 @@ function columns(props: {
             <Verbatim>{task.id}</Verbatim>
           </a>
           {task.ticket === undefined ? null : (
+            // `break-all`: a key of 64 letters has nothing to wrap at, and the column is narrow.
             <span
               data-slot="task-ticket"
-              className="block font-mono text-sm text-muted"
+              className="block font-mono text-sm text-muted break-all"
             >
               <Verbatim>{task.ticket}</Verbatim>
             </span>

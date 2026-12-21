@@ -262,11 +262,12 @@ export function TaskHeader(props: {
         <ViewTitle verbatim>
           <span className="font-mono">{task.id}</span>
         </ViewTitle>
-        {/* The ticket key beside the id: which slice of the plan this task is. */}
+        {/* The ticket key beside the id: which slice of the plan this task is. `break-all`
+            because a key of 64 letters has nothing to wrap at. */}
         {task.ticket === undefined ? null : (
           <span
             data-slot="task-ticket"
-            className="font-mono text-md text-ink-2"
+            className="font-mono text-md text-ink-2 break-all"
           >
             {task.ticket}
           </span>

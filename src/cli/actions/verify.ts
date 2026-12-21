@@ -11,7 +11,7 @@ import {
 } from "../../runtime/read.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
-import { json } from "../shared.js";
+import { json, taskName } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 
 export interface VerifyFlags {
@@ -27,7 +27,7 @@ const differenceLine = (d: Difference): string =>
   `  [${d.kind}] ${d.message}\n`;
 
 function printTask(io: CliIO, result: TaskVerificationResult): void {
-  const where = `task ${result.taskId} in ${result.factory.name} (${result.factory.id})`;
+  const where = `${taskName(result.taskId, result.ticket)} in ${result.factory.name} (${result.factory.id})`;
   if (result.consistent) {
     io.stdout(`${where}: consistent (${result.events} events)\n`);
     return;

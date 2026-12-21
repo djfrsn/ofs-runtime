@@ -296,6 +296,37 @@ describe("the branch of a task with a ticket key", () => {
   });
 });
 
+describe("a checkout several factories drive", () => {
+  it("refuses a ticket key there instead of looking it up somewhere else", async () => {
+    const s = await homeWithCheckout("shared");
+    const started = await s.run(["run", "the slice", "--ticket", KEY]);
+    expect(started.code, started.err).toBe(0);
+    const taskId = taskIdFrom(started.out);
+    // A second factory drives the same checkout, so the current directory names two factories.
+    const second = writeFactory(temp("shared-second"), {
+      name: "shared-second-factory",
+      repositories: [{ owner: "acme-test", name: "shared" }],
+    });
+    const drivers = fakeDrivers(sampleRules());
+    expect(
+      (
+        await cli(
+          ["register", second, "--checkout", `acme-test/shared=${s.checkout}`],
+          { home: s.home, cwd: s.home, driverFactory: drivers.factory },
+        )
+      ).code,
+    ).toBe(0);
+
+    // A key cannot be looked up: the command says which factories drive the checkout and asks
+    // for `--factory`, rather than reaching into a factory that drives none of it (D-key-2).
+    const byKey = await s.run(["show", KEY]);
+    expect(byKey.code).toBe(2);
+    expect(byKey.err).toContain("several registered factories drive");
+    // The task id still names the task, wherever the command runs.
+    expect((await s.run(["show", taskId])).code).toBe(0);
+  });
+});
+
 describe("a task created before the rule", () => {
   it("is put on ofs/<task id> by the run that first prepares its workspace", async () => {
     const s = await homeWithCheckout("legacy");

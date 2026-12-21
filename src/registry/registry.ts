@@ -31,10 +31,22 @@ import {
 /** A usage or configuration problem in choosing or registering a factory. */
 export class RegistryError extends Error {
   readonly diagnostics: Diagnostic[];
+  /**
+   * True when the current directory identifies **several** factories rather than none. A caller
+   * that would otherwise go on without a factory — the ticket key lookup of the CLI
+   * (`src/cli/task-ref.ts`, decision D-key-2) — must refuse instead: a name of one of several
+   * factories may not be guessed.
+   */
+  readonly ambiguous: boolean;
 
-  constructor(message: string, diagnostics: Diagnostic[] = []) {
+  constructor(
+    message: string,
+    diagnostics: Diagnostic[] = [],
+    options: { ambiguous?: boolean } = {},
+  ) {
     super(message);
     this.diagnostics = diagnostics;
+    this.ambiguous = options.ambiguous === true;
   }
 }
 
@@ -463,5 +475,7 @@ export async function selectFactory(
   }
   throw new RegistryError(
     `several registered factories drive ${what}; pass --factory <name | id | path>.\n${candidatesText(matches)}`,
+    [],
+    { ambiguous: true },
   );
 }

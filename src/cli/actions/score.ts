@@ -13,9 +13,10 @@ import {
   type ScoreResult,
   type ScoreTaskOptions,
 } from "../../measure/index.js";
-import { LookupError, taskNamed } from "../../runtime/records.js";
+import { LookupError, storedTicket, taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
+import { taskName } from "../shared.js";
 
 export interface ScoreFlags {
   /** The task, when it is given as a flag instead of the argument (`--task`). */
@@ -126,6 +127,8 @@ export async function scoreAction(
     async (f) => {
       // A task id, or a ticket key only one task of this factory carries (decision D-key-2).
       const taskId = taskNamed(f.store, named, f.factory.name).id;
+      // What the result calls the task: its id with its key beside it, as every reader does.
+      const label = taskName(taskId, storedTicket(f.store, taskId));
       const driver = f.createDriver({ kind: "judge" });
       try {
         const scoring: ScoreTaskOptions = {
@@ -142,8 +145,11 @@ export async function scoreAction(
         const results = await scoreTask(scoring);
         if (opts.json) io.stdout(`${JSON.stringify(results, null, 2)}\n`);
         else if (results.length === 0)
-          io.stdout(`no scorer applies to task ${taskId}\n`);
-        else for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+          io.stdout(`no scorer applies to ${label}\n`);
+        else {
+          io.stdout(`${label}:\n`);
+          for (const r of results) io.stdout(`${scoreLine(r)}\n`);
+        }
         setExitCode(
           results.some((r) => r.status === "failed" || r.status === "no-model")
             ? 1

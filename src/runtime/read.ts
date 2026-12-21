@@ -32,7 +32,9 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  noTaskNamed,
   storedTicket,
+  storeOf,
   taskNamed,
   taskSummary,
   type FactoryRef,
@@ -198,9 +200,26 @@ export function readTaskEventsPage(
 // Verifying the tables against the log
 // ---------------------------------------------------------------------------
 
-/** One task's tables compared with its log, with the factory it belongs to. */
+/** One task's tables compared with its log, with the factory it belongs to and its ticket key. */
 export interface TaskVerificationResult extends TaskVerification {
   factory: FactoryRef;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
+}
+
+/** The result for one task of one store, with its ticket key (`ofs run --ticket`). */
+function verified(
+  entry: RegisteredFactory,
+  store: Store,
+  taskId: string,
+): TaskVerificationResult {
+  const out: TaskVerificationResult = {
+    factory: factoryRef(entry),
+    ...verifyTaskState(store, taskId),
+  };
+  const ticket = storedTicket(store, taskId);
+  if (ticket !== undefined) out.ticket = ticket;
+  return out;
 }
 
 /**
@@ -215,16 +234,15 @@ export function verifyTask(
 ): TaskVerificationResult {
   const entry = options.factory;
   if (entry !== undefined) {
-    // One factory was chosen: the name is resolved in its store alone, and a refusal says so.
-    const store = runtime.store(entry);
-    const found = taskNamed(store, named, `${entry.name} (${entry.id})`);
-    return { factory: factoryRef(entry), ...verifyTaskState(store, found.id) };
+    // One factory was chosen: the name is resolved in its store alone, and a refusal says so. A
+    // factory registered and never run has no store, so it holds no task of any name.
+    const store = storeOf(runtime, entry);
+    const where = `${entry.name} (${entry.id})`;
+    if (store === undefined) throw noTaskNamed(named, where);
+    return verified(entry, store, taskNamed(store, named, where).id);
   }
   const hit = locateTask(runtime, named);
-  return {
-    factory: factoryRef(hit.entry),
-    ...verifyTaskState(hit.store, hit.task.id),
-  };
+  return verified(hit.entry, hit.store, hit.task.id);
 }
 
 /** Every task of one factory, or of every registered factory, in creation order. Reads only. */

@@ -6,11 +6,12 @@
  *
  * The task's branch is in `ticket-branch.test.ts`.
  */
+import { appendFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { reply } from "../../src/exec/fake-agent.js";
 import { agentTask } from "../../src/mcp/records.js";
-import { registerFactory } from "../../src/registry/registry.js";
 import { listTasks } from "../../src/runtime/api.js";
 import { openReadHome } from "../../src/runtime/read.js";
 import {
@@ -23,9 +24,8 @@ import {
   sampleRules,
   taskIdFrom,
   useTemp,
-  writeFactory,
-  type CliRun,
 } from "./helpers.js";
+import { KEY, scratchHome, startKeyed } from "./ticket-helpers.js";
 import { Verification } from "./verify-helpers.js";
 
 const temp = useTemp();
@@ -48,58 +48,20 @@ const OpenGate = z.looseObject({
   taskId: z.string(),
   ticket: z.string().optional(),
 });
-/** `ofs improve --report --json`: the signals it counted, the task it is of, and its patterns. */
-const Report = z.looseObject({
-  task: z.string().optional(),
-  signals: z.number(),
-  excluded: z.looseObject({ otherTasks: z.number() }),
-  patterns: z.array(z.looseObject({ id: z.string(), candidate: z.boolean() })),
-});
 /** How a run ended, as `ofs resume --json` prints it (`RunSummary`). */
 const Outcome = z.looseObject({
   taskId: z.string(),
   ticket: z.string().optional(),
   status: z.string(),
 });
+/** `ofs evidence --json`: the task the sheet or the summary is of. */
+const Evidence = z.looseObject({
+  task: z.string(),
+  ticket: z.string().optional(),
+});
 
-/** The key the owner names a slice of the plan by. */
-const KEY = "0.2.5-2";
-
-interface Scratch {
-  home: string;
-  factory: string;
-  run: (args: string[]) => Promise<CliRun>;
-}
-
-/** A home with one registered factory whose tasks wait at the `ship` gate. */
-async function scratch(prefix: string): Promise<Scratch> {
-  const home = temp(`${prefix}-home`);
-  const name = `${prefix}-factory`;
-  await registerFactory(
-    writeFactory(temp(prefix), { name, repositories: [] }),
-    { env: personEnv({ OFS_HOME: home }) },
-  );
-  const drivers = fakeDrivers(sampleRules());
-  return {
-    home,
-    factory: name,
-    run: (args) =>
-      cli(args, { home, cwd: home, driverFactory: drivers.factory }),
-  };
-}
-
-/** Starts a task with `--ticket key` (or without one) and returns its id. */
-async function start(
-  s: Scratch,
-  request: string,
-  key?: string,
-): Promise<string> {
-  const args = ["run", request, "--factory", s.factory];
-  if (key !== undefined) args.push("--ticket", key);
-  const run = await s.run(args);
-  expect(run.code, run.err).toBe(0);
-  return taskIdFrom(run.out);
-}
+const scratch = (prefix: string) => scratchHome(temp, prefix);
+const start = startKeyed;
 
 describe("the key in every reader", () => {
   it("is a column of ofs tasks, a line of ofs show, the header of ofs log and the inbox line", async () => {
@@ -333,6 +295,53 @@ describe("naming a task by its ticket key", () => {
     ).toEqual([]);
   });
 
+  it("names the task of ofs document, ofs evidence and ofs accept by its key", async () => {
+    const s = await scratch("each");
+    const attached = join(temp("each-doc"), "spec.md");
+    writeFileSync(attached, "# the slice\n");
+    const run = await s.run([
+      "run",
+      "the slice",
+      "--factory",
+      s.factory,
+      "--ticket",
+      KEY,
+      "--attach",
+      attached,
+    ]);
+    expect(run.code, run.err).toBe(0);
+    const taskId = taskIdFrom(run.out);
+
+    // `ofs document <key> <name>` writes the document of the task the key names.
+    const document = await s.run(["document", KEY, "spec.md"]);
+    expect(document.code, document.err).toBe(0);
+    expect(document.out).toBe("# the slice\n");
+
+    // `ofs evidence <key>` names the task it is of; this factory proves no criterion, so the
+    // command prints the text summary of its log.
+    const evidence = await s.run(["evidence", KEY, "--json"]);
+    expect(evidence.code, evidence.err).toBe(0);
+    expect(parseJson(Evidence, evidence.out)).toMatchObject({
+      task: taskId,
+      ticket: KEY,
+    });
+
+    // `ofs accept <key>`: the factory's files changed since the task started (a worker's prompt).
+    appendFileSync(
+      join(s.dir, "workers", "foreman", "worker.md"),
+      "\nYou also say what changed.\n",
+    );
+    const accepted = await s.run(["accept", KEY, "--no-run"]);
+    expect(accepted.code, accepted.err).toBe(0);
+    expect(accepted.out).toContain(
+      `task ${taskId} (ticket ${KEY}) in ${s.factory} runs under the factory's files`,
+    );
+    // `--factory` belongs to `--all`: with a task it would name a second factory.
+    const both = await s.run(["accept", KEY, "--factory", s.factory]);
+    expect(both.code).toBe(2);
+    expect(both.err).toContain("only with --all");
+  });
+
   it("refuses a key several tasks carry, and lists them", async () => {
     const s = await scratch("several");
     const first = await start(s, "the slice", KEY);
@@ -371,123 +380,5 @@ describe("naming a task by its ticket key", () => {
     expect(run.err).toContain("is not a ticket key");
     expect(run.err).toContain("shaped like a task id");
     expect((await s.run(["tasks", "--json"])).out.trim()).toBe("[]");
-  });
-});
-
-describe("the commands that narrow by a task", () => {
-  it("names the key in the header of ofs show --times, in text and in JSON", async () => {
-    const s = await scratch("times");
-    const taskId = await start(s, "the slice", KEY);
-    const times = await s.run(["show", KEY, "--times"]);
-    expect(times.code, times.err).toBe(0);
-    expect(times.out).toContain(`task ${taskId} (ticket ${KEY}):`);
-    const asJson = parseJson(
-      z.looseObject({ taskId: z.string(), ticket: z.string().optional() }),
-      (await s.run(["show", KEY, "--times", "--json"])).out,
-    );
-    expect(asJson).toMatchObject({ taskId, ticket: KEY });
-    // A task without a key keeps the plain header.
-    const plain = await start(s, "no slice of its own");
-    expect((await s.run(["show", plain, "--times"])).out).toContain(
-      `task ${plain}:`,
-    );
-  });
-
-  it("narrows ofs improve --report to one task named by its key", async () => {
-    const s = await scratch("improve");
-    // Two tasks with a signal each (a person cancelled them), so the report counts one and
-    // leaves the other out: an answer that ignored `--task` would count both.
-    const keyed = await start(s, "the slice", KEY);
-    const other = await start(s, "another slice", "0.2.5-3");
-    for (const task of [keyed, other])
-      expect((await s.run(["cancel", task, "--reason", "by hand"])).code).toBe(
-        0,
-      );
-
-    const base = ["improve", "--report", "--factory", s.factory, "--json"];
-    const all = parseJson(Report, (await s.run(base)).out);
-    expect(all.signals).toBe(2);
-    expect(all.task).toBeUndefined();
-
-    const byKey = parseJson(
-      Report,
-      (await s.run([...base, "--task", KEY])).out,
-    );
-    // The report says which task it is of — the id the key resolved to — and counts its signal
-    // alone, with the other task's left out.
-    expect(byKey.task).toBe(keyed);
-    expect(byKey.signals).toBe(1);
-    expect(byKey.excluded.otherTasks).toBe(1);
-    // The task id gives the same report as its key.
-    expect(
-      parseJson(Report, (await s.run([...base, "--task", keyed])).out),
-    ).toEqual(byKey);
-    // Another task's key gives a different one, of that task.
-    const byOther = parseJson(
-      Report,
-      (await s.run([...base, "--task", "0.2.5-3"])).out,
-    );
-    expect(byOther.task).toBe(other);
-
-    // A key no task of the factory carries is a usage error that says both halves of the rule.
-    const unknown = await s.run([...base, "--task", "0.9.9-9"]);
-    expect(unknown.code).not.toBe(0);
-    expect(`${unknown.err}${unknown.out}`).toContain("ticket key");
-
-    // A proposal (no --report) resolves the key too, in the factory it chooses: it counts the
-    // signals of that task alone, which it could not do with the key unresolved or ignored.
-    const pattern = present(
-      byKey.patterns.find((p) => p.candidate)?.id,
-      "a candidate of the keyed task",
-    );
-    const proposal = await s.run([
-      "improve",
-      "--factory",
-      s.factory,
-      "--task",
-      KEY,
-      "--pattern",
-      pattern,
-    ]);
-    const said = `${proposal.out}${proposal.err}`;
-    expect(said).toContain(`${pattern}  1 signals, 1 tasks`);
-    expect(said).not.toContain("is not a candidate");
-  });
-
-  it("refuses a key of a factory that has never run, instead of failing on its missing store", async () => {
-    const s = await scratch("unrun");
-    const fresh = "never-run-factory";
-    await registerFactory(
-      writeFactory(temp("never-run"), { name: fresh, repositories: [] }),
-      { env: personEnv({ OFS_HOME: s.home }) },
-    );
-    const base = ["improve", "--report", "--factory", fresh];
-    // A task id needs no store: the report of a factory never run is the empty one it always was.
-    const byId = await s.run([...base, "--task", "t-zzzzzz", "--json"]);
-    expect(byId.code, byId.err).toBe(0);
-    expect(parseJson(Report, byId.out).signals).toBe(0);
-    // A key needs one, and a factory without a store carries no key: a usage error (exit 2).
-    const byKey = await s.run([...base, "--task", KEY]);
-    expect(byKey.code).toBe(2);
-    expect(byKey.err).toContain(`names no task of ${fresh}`);
-  });
-
-  it("takes a key with dots at ofs run and refuses one with a separator", async () => {
-    const s = await scratch("dots");
-    const taskId = await start(s, "a slice of 0.2.5", KEY);
-    expect(
-      parseJson(ShownTask, (await s.run(["show", taskId, "--json"])).out)
-        .ticket,
-    ).toBe(KEY);
-    const refused = await s.run([
-      "run",
-      "a key with a separator",
-      "--factory",
-      s.factory,
-      "--ticket",
-      "0.2.5/2",
-    ]);
-    expect(refused.code).toBe(2);
-    expect(refused.err).toContain("is not a ticket key");
   });
 });

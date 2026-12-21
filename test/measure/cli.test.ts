@@ -176,8 +176,9 @@ describe("ofs score", () => {
       "bench-fixture-factory",
     ]);
     expect(scored).toMatchObject({ code: 0, stderr: "" });
+    // The results are under the task they are of, named as every other reader names it.
     expect(scored.stdout).toBe(
-      "Change quality on worker implementer: solid (score 1, pass, passing score 0.75) [unvalidated]\n  reason: scripted\n",
+      `task ${task.id}:\nChange quality on worker implementer: solid (score 1, pass, passing score 0.75) [unvalidated]\n  reason: scripted\n`,
     );
     expect(d.selectors).toEqual(["bench-fixture-factory"]);
     expect(d.purposes).toEqual(["judge"]);
