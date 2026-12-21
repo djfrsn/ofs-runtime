@@ -85,7 +85,8 @@ export interface RunningTurnTimes {
 
 /**
  * The intervals of the calls, one that is still running counted to `now`. A call the policy
- * refused is in none, however the adapter left it: it never ran (`isRefusedCall`).
+ * refused is in none, however the adapter left it (`isRefusedCall`), and neither is one the agent
+ * reported and left waiting: it never ran.
  */
 function intervals(
   calls: readonly ToolCallRecord[],
@@ -95,6 +96,9 @@ function intervals(
   const out: Interval[] = [];
   for (const call of calls) {
     if (call.startedAt === undefined || isRefusedCall(call)) continue;
+    // A call that has not ended is counted only while it is running: one the agent left waiting
+    // (`pending`) has begun nothing, and may yet be refused.
+    if (call.endedAt === undefined && !isOpenCall(call)) continue;
     const start = Date.parse(call.startedAt);
     const end = call.endedAt === undefined ? now : Date.parse(call.endedAt);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)

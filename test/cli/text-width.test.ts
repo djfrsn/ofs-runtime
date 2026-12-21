@@ -40,8 +40,19 @@ describe("displayWidth", () => {
     expect(displayWidth("❤")).toBe(1);
     expect(displayWidth("❤️")).toBe(2);
     expect(displayWidth("❤️❤️❤️")).toBe(6);
-    // Characters joined into one picture are one picture: not three.
+    // Pictures joined into one picture are one picture: not three.
     expect(displayWidth("👨‍👩‍👦")).toBe(2);
+  });
+
+  it("counts letters a joiner stands between as the letters they are", () => {
+    const joiner = "‍";
+    // A terminal draws these as two glyphs, whatever the joiner between them asks for.
+    expect(displayWidth(`a${joiner}b`)).toBe(2);
+    expect(displayWidth([..."0123456789"].join(joiner))).toBe(10);
+    // Which is what keeps a command of joined letters from being left uncut.
+    const joined = `echo ${[..."abcdefghij".repeat(8)].join(joiner)}`;
+    expect(displayWidth(joined)).toBe(85);
+    expect(displayWidth(cutToWidth(joined, 60))).toBeLessThanOrEqual(60);
   });
 
   it("counts no cell for a combining mark or a zero-width character", () => {

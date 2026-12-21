@@ -37,15 +37,20 @@ export function isRefusedCall(call: ToolCallRecord): boolean {
   return call.permission === "denied";
 }
 
+/** The status of a call the agent has reported but not begun: it waits, often for permission. */
+const NOT_STARTED = "pending";
+
 /**
- * A call that is still running at the moment a report is made: it has a start, has not reached a
- * final status, and was not refused. A report of a turn in flight counts it among the calls that
- * have not ended and counts its seconds so far; a refused one is in neither.
+ * A call that is **running** at the moment a report is made: it has a start, has not reached a
+ * final status, was not refused, and the agent has not left it waiting (`pending`). A report of a
+ * turn in flight counts such a call among the ones that have not ended and counts its seconds so
+ * far; a refused call and one that is still waiting are in neither.
  */
 export function isOpenCall(call: ToolCallRecord): boolean {
   return (
     call.startedAt !== undefined &&
     call.endedAt === undefined &&
+    call.status !== NOT_STARTED &&
     !isRefusedCall(call)
   );
 }
@@ -79,6 +84,10 @@ export interface ToolTime {
  * The tool time of a turn. A turn without tool calls spent none. A turn whose calls carry no
  * start at all came from a driver that records no times (the scripted agent, unless its script
  * gives them): nothing is known, which is not zero, so the result is undefined.
+ *
+ * A call the policy **refused** is in no time, even when the agent's adapter closed it as failed
+ * of its own accord: nothing of it ran, and the log must not say the tools took time the report
+ * of the same task gives to nobody (`isRefusedCall`, D-live-turn-1).
  */
 export function toolTime(
   calls: readonly ToolCallRecord[],
@@ -86,6 +95,7 @@ export function toolTime(
   if (calls.length === 0) return { toolMs: 0, toolCallsTimed: 0 };
   if (calls.every((call) => call.startedAt === undefined)) return undefined;
   const timed = calls.flatMap((call) => {
+    if (isRefusedCall(call)) return [];
     const interval = intervalOf(call.startedAt, call.endedAt);
     return interval === undefined ? [] : [interval];
   });

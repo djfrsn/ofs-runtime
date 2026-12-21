@@ -96,6 +96,8 @@ export class TurnCollector {
   private current = "";
   private lastMessageId: string | undefined;
   private readonly calls = new Map<string, ToolCallRecord>();
+  /** Calls whose command came from the call itself (`rawInput.command`), not from a title. */
+  private readonly statedCommands = new Set<string>();
   private reportedCost: number | undefined;
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
@@ -141,19 +143,19 @@ export class TurnCollector {
   }
 
   /** What this report says, onto the record of the call. */
-  private apply(record: ToolCallRecord, tool: ToolInfo): void {
+  private apply(id: string, record: ToolCallRecord, tool: ToolInfo): void {
     if (tool.kind) record.kind = tool.kind;
     if (tool.title) record.title = tool.title;
     if (tool.status) record.status = tool.status;
     // The first final status is the end: a later update of a finished call does not move it.
     if (FINAL_STATUS.has(tool.status ?? "") && record.endedAt === undefined)
       record.endedAt = this.time();
-    // What the call states itself always wins; the tool's title is taken only while nothing else
-    // is known, so an update that carries no `rawInput` cannot put `Bash` in place of the
-    // command a reader of the running turn is watching.
+    // What the call states itself (`rawInput.command`) wins and holds: an update that carries no
+    // raw input cannot put `Bash` in place of the command a reader of the running turn watches.
+    // A title stands in until then, and a later title replaces an earlier one.
     const stated = statedCommand(tool);
-    const command =
-      stated ?? (record.command === undefined ? toolCommand(tool) : undefined);
+    if (stated !== undefined) this.statedCommands.add(id);
+    const command = this.statedCommands.has(id) ? stated : toolCommand(tool);
     if (
       command !== undefined &&
       (record.kind === "execute" || tool.kind === "execute")
@@ -177,7 +179,7 @@ export class TurnCollector {
       title: "",
       startedAt: this.time(),
     };
-    this.apply(record, tool);
+    this.apply(id, record, tool);
     this.calls.set(id, record);
     const news =
       known === undefined ||

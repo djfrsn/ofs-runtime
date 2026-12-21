@@ -196,7 +196,13 @@ describe("TurnCollector with a clock of its own", () => {
       [undefined],
       ["2026-01-01T00:00:05.000Z"],
     ]);
-    expect(reports[0]?.[0]?.startedAt).toBe("2026-01-01T00:00:00.000Z");
+    const first = reports[0]?.[0];
+    if (first === undefined) throw new Error("no call was published");
+    expect(first.startedAt).toBe("2026-01-01T00:00:00.000Z");
+    // That first report says `pending`: the agent has begun nothing, so no reader of the running
+    // turn counts the call as one that is running (`isOpenCall`).
+    expect(first.status).toBe("pending");
+    expect(isOpenCall(first)).toBe(false);
   });
 
   it("reports a call whose permission was asked before it was reported", () => {
@@ -259,6 +265,35 @@ describe("what the collector tells a reader of the running turn", () => {
       "Bash",
       "npm run check",
     ]);
+  });
+
+  it("replaces a title that stood in for a command with a later one, until the call states its own", () => {
+    const { clock, turn: t } = collector();
+    const report = (title: string, status: "pending" | "in_progress") =>
+      t.onUpdate({
+        sessionUpdate: title === "Bash" ? "tool_call" : "tool_call_update",
+        toolCallId: "c",
+        title,
+        kind: "execute",
+        status,
+      });
+    // Nothing but the tool's name at first; the command arrives in the title of a later update.
+    report("Bash", "pending");
+    expect(t.result().toolCalls[0]?.command).toBe("Bash");
+    clock.at += 100;
+    report("npm run check", "in_progress");
+    expect(t.result().toolCalls[0]?.command).toBe("npm run check");
+    // Once the call states its command, no title replaces it again.
+    clock.at += 100;
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "in_progress",
+      rawInput: { command: "npm run check --silent" },
+    });
+    clock.at += 100;
+    report("Bash", "in_progress");
+    expect(t.result().toolCalls[0]?.command).toBe("npm run check --silent");
   });
 
   it("never puts the tool's name in place of the command the call stated", () => {

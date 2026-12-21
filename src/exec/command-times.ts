@@ -53,8 +53,8 @@ function runOf(
   if (interval !== undefined)
     return { ms: interval.end - interval.start, running: false };
   // A call of the turn running now that has not ended is counted to the moment of the report:
-  // the command is still running, and that is the one the report exists to show. One the
-  // permission policy refused is in no time at all: it never ran (`isOpenCall`).
+  // the command is still running, and that is the one the report exists to show. One the agent
+  // reported and left waiting has begun nothing, so it is a run with no time (`isOpenCall`).
   if (now === undefined || call.startedAt === undefined || !isOpenCall(call))
     return undefined;
   const start = Date.parse(call.startedAt);

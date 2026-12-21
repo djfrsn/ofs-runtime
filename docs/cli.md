@@ -513,9 +513,12 @@ the escape character) instead of being sent to the terminal: a command is text a
 the report prints it before anything has run it, so an escape sequence in it must not move the
 cursor or colour the table. The grouping is by the whole command, so two commands that differ only
 after the cut are two entries with the same visible text; a note says the lines are cut. `--wide`
-prints every command whole, however long, and `--times --json` always carries the command as it
-was, control characters and all. A runtime check's command is not cut: it is written in the
-factory file by a person, not by an agent in the middle of a turn.
+prints every command whole, however long. `--times --json` never cuts: its `command` is the whole
+command line **as the grouping holds it** — its runs of blanks made one, and every other character
+as the agent wrote it, control characters included (JSON writes those escaped (`\u001b`), so
+printing the JSON sends nothing to the terminal). The original line breaks and runs of spaces are
+in the stored turn, not here. A runtime check's command is not cut: it is written in the factory
+file by a person, not by an agent in the middle of a turn.
 
 #### A turn that is running
 
@@ -539,7 +542,10 @@ moment the report was made, and split by the calls the runner has recorded: a ca
 ended is counted to that same moment, since it is still running and no end is invented for it
 (381), unless the permission policy **refused** it: a refused call never ran, so none of its time
 is counted and it is among no call that has not ended, however the agent's adapter left it — open,
-or closed as failed after the refusal.
+or closed as failed after the refusal. A call the agent reported and left **waiting** (`pending`,
+which is what an agent sends before it asks for permission) is counted the same way: it has begun
+nothing, so it is a run with no time and is not among the calls that are running. Both are in the
+count of the calls recorded so far.
 
 **Its commands are in the table** beside those of the turns that returned: a run of the command
 the turn is in the middle of is counted to the moment of the report and says `1 still running`, so

@@ -254,9 +254,10 @@ they are when the agent **reported** a call and its end, and an adapter that rep
 when it has finished gives that call no duration. Not verified against a real agent yet: the
 tests use the mock ACP agent (`@calls`) and the scripted agent.
 
-What a call says its command is (`rawInput.command`) always wins over the tool's title: the title
-is taken only while nothing else is known, so an update that carries no raw input cannot put
-`Bash` in place of the command a reader of the running turn is watching.
+What a call says its command is (`rawInput.command`) wins and holds: the title stands in only
+until the call states its own, so an update that carries no raw input cannot put `Bash` in place
+of the command a reader of the running turn is watching. While no raw input has arrived, a later
+title does replace an earlier one, since the title is all there is.
 
 A turn request may carry `onToolCalls`. The collector calls it with every call of the turn so far
 when a call is first reported, when its command turns out to be another one than it first said (an

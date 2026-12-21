@@ -43,9 +43,12 @@ interface Cluster {
 }
 
 /**
- * The text as the things a terminal draws, one by one. A character followed by the
- * emoji-presentation selector is one picture of **two** cells, and characters joined by the
- * zero-width joiner are one picture too; a combining mark belongs to the character before it.
+ * The text as the things a terminal draws, one by one. A combining mark belongs to the character
+ * before it; a character followed by the emoji-presentation selector is one picture of **two**
+ * cells; and a joiner folds the character after it into the cluster **only between pictures**
+ * (`👨‍👩‍👦` is one picture of two cells). Letters a joiner stands between stay the letters they
+ * are: a terminal draws `a<joiner>b` as two glyphs, so the cluster ends at the joiner, which
+ * itself draws nothing.
  */
 function* clusters(text: string): Generator<Cluster> {
   const characters = [...text];
@@ -57,10 +60,21 @@ function* clusters(text: string): Generator<Cluster> {
     index += 1;
     for (; index < characters.length; index += 1) {
       const next = characters[index] ?? "";
-      const joined = taken.endsWith(JOINER) || next === JOINER;
-      if (next === EMOJI_PRESENTATION) width = 2;
-      else if (!joined && cells(next) !== 0) break;
-      else if (joined) width = Math.max(width, cells(next));
+      if (next === EMOJI_PRESENTATION) {
+        width = 2;
+        taken += next;
+        continue;
+      }
+      if (next === JOINER) {
+        // Only a picture joined to a picture is one thing; the joiner is taken either way.
+        const after = characters[index + 1] ?? "";
+        taken += next;
+        if (width !== 2 || cells(after) !== 2) break;
+        taken += after;
+        index += 1;
+        continue;
+      }
+      if (cells(next) !== 0) break;
       taken += next;
     }
     yield { text: taken, width };
