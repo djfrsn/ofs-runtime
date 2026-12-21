@@ -30,29 +30,29 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 
 ## Where things are
 
-| Folder                        | What                                                                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `src/load`, `src/resolve`     | Reading a factory folder, validation, `extends`                                                                             |
-| `src/exec`                    | The executor, the state store and event log, gates, the fake agent                                                          |
-| `src/harness`                 | The ACP client, adapters, the agent environment, the permission policy                                                      |
-| `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as                                                   |
-| `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly                                                                 |
-| `src/cli`, `src/mcp`          | The `ofs` command and the MCP server                                                                                        |
-| `src/measure`                 | Scorers and benchmarks                                                                                                      |
-| `src/documents`               | Documents attached to a task: the rules, the events, the prompt section, HTML to text                                       |
-| `schemas/`                    | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs`                                                    |
-| `plugin/`                     | The Claude Code plugin and its eval suite                                                                                   |
-| `src/ui`, `ui/`               | The control room: its server (`src/ui`) and its page's package (`ui/`)                                                      |
-| `bombadil/`                   | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
-| `quality/`, `tools/oxlint/`   | The quality gate: pins, fixtures, and the vendored lint plugin                                                              |
+| Folder | What |
+| --- | --- |
+| `src/load`, `src/resolve` | Reading a factory folder, validation, `extends` |
+| `src/exec` | The executor, the state store and event log, gates, the fake agent |
+| `src/harness` | The ACP client, adapters, the agent environment, the permission policy |
+| `src/deliver`, `src/identity` | The push and the pull request, and the GitHub identity a delivery acts as |
+| `src/registry`, `src/runtime` | The machine config, factory selection, the runtime assembly |
+| `src/cli`, `src/mcp` | The `ofs` command and the MCP server |
+| `src/measure` | Scorers and benchmarks |
+| `src/documents` | Documents attached to a task: the rules, the events, the prompt section, HTML to text |
+| `schemas/` | The spec's JSON Schemas (vendored, unmodified) and the schema of `x-ofs` |
+| `plugin/` | The Claude Code plugin and its eval suite |
+| `src/ui`, `ui/` | The control room: its server (`src/ui`) and its page's package (`ui/`) |
+| `bombadil/` | Random exploration of the control room's page, run nightly when main changes or by hand ([`README.md`](bombadil/README.md)) |
+| `quality/`, `tools/oxlint/` | The quality gate: pins, fixtures, and the vendored lint plugin |
 
 [`docs/architecture.md`](docs/architecture.md) explains how the layers fit.
 
 ## Rules of the project
 
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) names the six
-  properties of the project: generalizable, extensible, robust, observable, built for
-  developers and agents, scoped work. A change that gives one up says so in `docs/decisions.md`.
+  properties of the project: generalizable, extensible, robust, observable, built for developers
+  and agents, scoped work. A change that gives one up says so in `docs/decisions.md`.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
   leaves a choice open, take the simplest one and add a row to `docs/decisions.md`.
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
