@@ -145,9 +145,13 @@ interface Violation {
 }
 
 /** Waits until the view has rendered and nothing on it still says it is loading. */
-async function settled(page: Page, view: View): Promise<void> {
+async function settled(
+  page: Page,
+  view: View,
+  check: typeof expect,
+): Promise<void> {
   await page.getByText(view.ready).first().waitFor({ timeout: 20_000 });
-  await expect
+  await check
     .poll(
       () =>
         page
@@ -195,6 +199,7 @@ async function screenshot(
 async function axeEveryView(
   theme: (typeof THEMES)[number],
   scheme: (typeof SCHEMES)[number],
+  check: typeof expect,
 ): Promise<void> {
   const context = await s.browser.newContext({
     viewport: { width: 1360, height: 900 },
@@ -211,8 +216,8 @@ async function axeEveryView(
     const problems: string[] = [];
     for (const view of VIEWS) {
       await page.goto(`${s.base}/?theme=${theme}${view.route()}`);
-      await settled(page, view);
-      expect(await page.locator("html").getAttribute("data-theme")).toBe(theme);
+      await settled(page, view, check);
+      check(await page.locator("html").getAttribute("data-theme")).toBe(theme);
       for (const v of await axeViolations(page))
         if (v.impact === "serious" || v.impact === "critical")
           problems.push(
@@ -220,7 +225,7 @@ async function axeEveryView(
           );
       await screenshot(page, theme, view.name, scheme);
     }
-    expect(problems).toEqual([]);
+    check(problems).toEqual([]);
   } finally {
     await context.close();
   }
@@ -263,7 +268,7 @@ describe("accessibility and screenshots", () => {
     for (const scheme of SCHEMES)
       it.concurrent(
         `axe finds no serious or critical violation on any view (${theme}, ${scheme}); screenshots`,
-        () => axeEveryView(theme, scheme),
+        ({ expect: check }) => axeEveryView(theme, scheme, check),
         240_000,
       );
 
