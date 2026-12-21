@@ -4,7 +4,8 @@
  * `exec/resolve-task.ts`, directly or through another module. Also: the real detached spawn
  * leaves nothing attached.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -92,11 +93,18 @@ describe("import graph of the MCP server", () => {
 });
 
 describe("spawnDetached", () => {
-  it("starts a detached process with no stdio that runs on its own", async () => {
+  it("starts a detached process with no stdio that runs on its own", async ({
+    onTestFinished,
+  }) => {
+    const cwd = mkdtempSync(join(tmpdir(), "ofs-detached-"));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
     const started = spawnDetached({
       command: process.execPath,
-      args: ["-e", "setTimeout(() => {}, 200)"],
-      cwd: process.cwd(),
+      args: [
+        "-e",
+        "setImmediate(() => require('node:fs').writeFileSync('done', String(process.pid)))",
+      ],
+      cwd,
       env: process.env,
     });
     expect(started.pid).toBeGreaterThan(0);
@@ -106,5 +114,6 @@ describe("spawnDetached", () => {
     while (pidAlive(pid) && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 50));
     expect(pidAlive(pid)).toBe(false);
+    expect(readFileSync(join(cwd, "done"), "utf8")).toBe(String(pid));
   });
 });
