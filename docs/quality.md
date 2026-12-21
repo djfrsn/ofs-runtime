@@ -184,9 +184,14 @@ set the speed. So:
   (several commits, branches, a merge). For repeated setup with the same history, use
   `copyGitFixture` with a unique scenario name that includes every option affecting setup.
   The commits and refs are real. Each test may change its own copy.
+- Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
+  Each suite copies the whole repository before checking out a commit or creating worktrees.
+  A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.
 - The control room's tests get a fixture home from `makeFixture()` (`test/ui/helpers.ts`), which
   copies one built per run (`test/ui/fixture-template.ts`, made ready by
-  `test/helpers/global-setup.ts`). The copy's paths and factory ids are rewritten to its own.
+  `test/helpers/global-setup.ts`). The template records which files contain its
+  paths or factory ids after the databases are checkpointed. Each copy rewrites those files
+  before renaming the factory folders.
   For the large case, the fixture builder adds the bulk factory and 5,000-event task only
   to the private copy. The standard histories are built once across sizes.
 

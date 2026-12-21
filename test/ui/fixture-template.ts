@@ -32,7 +32,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse } from "yaml";
 import { factoryId } from "../../src/exec/home.js";
@@ -96,6 +96,7 @@ async function templateOf(run: string, layout: Layout): Promise<string> {
       const root = join(dir, layout.folder);
       await makeFixtureHome(root);
       settleDatabases(root);
+      indexPaths(dir, root);
       const pending = join(run, "small.pending");
       writeFileSync(pending, dir);
       renameSync(pending, ready);
@@ -124,10 +125,29 @@ function* files(dir: string): Generator<string> {
   }
 }
 
-/** Swaps each `[from, to]` (the same length) in every file that holds it. */
-function repath(root: string, swaps: Array<[string, string]>): void {
-  const pairs = swaps.map(([from, to]) => [Buffer.from(from), Buffer.from(to)]);
+/** Scan the settled template once. Keep the index outside the copied tree. */
+function indexPaths(dir: string, root: string): void {
+  const ids = registryOf(join(root, "home")).map((entry) => entry.id);
+  const needles = [basename(dir), ...ids].map((value) => Buffer.from(value));
+  const paths: string[] = [];
   for (const path of files(root)) {
+    const bytes = readFileSync(path);
+    if (needles.some((needle) => bytes.includes(needle)))
+      paths.push(relative(root, path));
+  }
+  writeFileSync(join(dir, "paths"), paths.join("\0"));
+}
+
+/** Swaps each `[from, to]` (the same length) in every file that holds it. */
+function repath(
+  template: string,
+  root: string,
+  swaps: Array<[string, string]>,
+): void {
+  const pairs = swaps.map(([from, to]) => [Buffer.from(from), Buffer.from(to)]);
+  const paths = readFileSync(join(template, "paths"), "utf8").split("\0");
+  for (const name of paths) {
+    const path = join(root, name);
     const bytes = readFileSync(path);
     let changed = false;
     for (const [needle, swap] of pairs) {
@@ -188,9 +208,11 @@ function movePaths(template: string, dir: string, layout: Layout): void {
       root: entry.path.replace(from, to),
     });
     swaps.push([entry.id, id]);
-    renameSync(join(home, "factories", entry.id), join(home, "factories", id));
   }
-  repath(root, swaps);
+  // Indexed paths still name the original factory folders until this pass is complete.
+  repath(template, root, swaps);
+  for (const [oldId, id] of swaps.slice(1))
+    renameSync(join(home, "factories", oldId), join(home, "factories", id));
 }
 
 /** A fixture home of its own, made by copying the run's template. */
