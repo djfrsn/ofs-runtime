@@ -127,12 +127,17 @@ making them wait for it.
 What the runtime sends to an agent is what the agent must have for its step, and no more. Every
 token of a prompt, a document or a record handed to an agent is the user's budget being spent.
 
-Both are measured, not assumed. The runtime's own share of a task's time and the tokens of each
+The runtime is as light on the machine as it is on time: processor, memory and disk. It takes
+what running a robust and observable factory needs and no more, so the machine's capacity goes
+to the agents and their checks. What it keeps on disk (logs, worktrees, caches) has a known size
+and a way to be cleaned.
+
+All of it is measured, not assumed. The runtime's own share of a task's time and the tokens of each
 turn are recorded and shown, and a change that makes a common path slower or a prompt larger
 says by how much.
 
-Ask of a change: what does this add to the time of a task, a command or a page, and to what an
-agent is sent? Was it measured?
+Ask of a change: what does this add to the time of a task, a command or a page, to what an agent
+is sent, and to the memory and disk the runtime holds? Was it measured?
 
 ## 3. Who it is for, and how work is done
 
