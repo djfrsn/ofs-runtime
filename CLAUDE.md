@@ -22,8 +22,12 @@ hours rerunning the whole suite against each other, 140 runs in all, while the s
 started them read only their stage times.
 
 1. **Before starting tasks.** Start no more tasks at once than the machine has been shown to
-   carry (`docs/dogfood.md` records the number). Give each task a ticket key. If a request is
-   broad, split it.
+   carry. The number is in `docs/dogfood.md` under "How many tasks at once": **3 shown, 4 on
+   trial** since 2026-12-21. The owner raises it, one step at a time, after a batch at the
+   current number held; the foreman does not. A batch that did not hold ends the trial: start
+   no more, read one affected turn from start to end, fix that cause, and go back to the last
+   number that held. Record every batch there. Give each task a ticket key, and tasks of one
+   batch different areas of the code. If a request is broad, split it.
 2. **A watch is always running.** Every task that is not ended is covered by a running wait, for
    every state it can stop in, the gate included. When a wait fires for one task, start it again
    for the others in the same step.
