@@ -139,8 +139,8 @@ worker must have a role. The runtime then:
     enter the stage (`x-ofs.maxVisits`) and which entry this is, and the verdict and findings of
     each earlier review by this stage, read from the log (`output.accepted`). A reviewer starts
     every visit in a new session, so the log is its only memory of the task: without this it
-    cannot tell a first review from a fourth, and a factory's rule such as "from the third
-    review on, ask for changes only for a high finding" is one it cannot follow. Earlier
+    cannot tell a first review from a fourth, nor which findings a repair was meant to
+    fix. Earlier
     findings are given as claims to check against the change as it is now, each on one line, at
     most 500 characters and 30 per review; an entry skipped for low risk is not counted as a
     review (decision 272). The last entry the limit allows is named as the last review the task

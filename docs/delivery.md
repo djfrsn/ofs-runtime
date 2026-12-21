@@ -295,7 +295,7 @@ fails the stage's attempt, like a failing `gh pr edit`: the pull request is open
 attempt finds it.
 
 `examples/post-review-factory` is the whole shape: `implement` → `deliver` (a draft) → `review`
-(which the runtime posts) → `publish` (`ready: true`), with the review's own verdict deciding
+(which the runtime posts) → `publish` (`ready: true`), with the review's verdict deciding
 between `implement` and `publish`.
 
 ### The description

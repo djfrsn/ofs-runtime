@@ -35,7 +35,7 @@ export interface ReviewResult {
 
 /** The fixed system prompt of a reviewer that is not a factory worker (`ofs bench reviewers`). */
 export const REVIEWER_SYSTEM_PROMPT =
-  "You review code changes for defects. You read, you do not edit. You answer in the format the prompt asks for.";
+  "You review code changes against their acceptance criteria. You read, you do not edit. You answer in the format the prompt asks for.";
 
 export interface ReviewPromptInput {
   /** Shown in the title, e.g. the stage name. */
