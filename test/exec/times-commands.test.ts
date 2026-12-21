@@ -121,6 +121,55 @@ describe("a long command in the table of commands", () => {
     expect([...cut].join("")).toBe(cut);
     expect(cut.codePointAt(cut.length - 2)).toBe("🧪".codePointAt(0));
   });
+});
+
+describe("the table of commands of a task that is running", () => {
+  it("fits a terminal when the command is written in symbols it draws two cells wide", async () => {
+    const run = await runTimesSample(ctx.home);
+    // 50 check marks are 50 characters and 100 cells.
+    const command = `echo ${"✅".repeat(50)}`;
+    const times = {
+      ...taskTimes(retimed(run.events), run.turns),
+      commands: [{ command, runs: 1, timedRuns: 1, ms: 1000 }],
+    };
+    const line = renderTaskTimes("t-marks", times)
+      .split("\n")
+      .find((l) => l.includes("echo ✅"));
+    expect(line).toBeDefined();
+    expect(line).toContain("…");
+    expect(displayWidth(line ?? "")).toBeLessThanOrEqual(80);
+  });
+
+  it("lists the commands the running turn has not ended, however many finished ones took longer", async () => {
+    const run = await runTimesSample(ctx.home);
+    // Eleven finished commands, each of them slower than the one that is still running.
+    const finished: CommandTime[] = Array.from({ length: 11 }, (_, i) => ({
+      command: `npm run step-${i}`,
+      runs: 1,
+      timedRuns: 1,
+      ms: 600_000 - i,
+    }));
+    const times = {
+      ...taskTimes(retimed(run.events), run.turns),
+      commands: [
+        ...finished,
+        {
+          command: "npx vitest run test",
+          runs: 1,
+          timedRuns: 0,
+          runningRuns: 1,
+          ms: 60_000,
+        },
+      ],
+    };
+    const text = renderTaskTimes("t-busy", times);
+    // The ten slowest, then the one that is running, and a count of what is left out.
+    expect(text).toContain(
+      "    npx vitest run test: 1 run, 1 min 0 s, 1 still running\n",
+    );
+    expect(text).toContain("    (1 more: --json lists them all)\n");
+    expect(text).not.toContain("npm run step-10:");
+  });
 
   it("says the lines are cut only when one was, not when a command holds the mark itself", async () => {
     const run = await runTimesSample(ctx.home);

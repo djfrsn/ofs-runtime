@@ -496,10 +496,12 @@ time first. `--times --json` includes `checks[].runs[]` with the event id, visit
 exit code, timeout, duration and the checked commit when recorded. Follow the event id to the
 output. A later attempt in the same visit and a new visit have separate records.
 
-Next are the commands of the agents' tool calls that took the most time, at most ten:
+Next are the commands of the agents' tool calls that took the most time, at most ten, and beside
+them every command a turn that is running has not ended ("A turn that is running", below):
 the same command line is one entry with its runs counted, however many turns ran it, and blanks
 are not told apart. The time of an entry is the sum of its runs. These are read from the turns
-stored with the task (the transcript), not from the event log.
+stored with the task (the transcript) and from the record of the turn running now, not from the
+event log.
 
 A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
 are for the grouping, and the line is cut with `…` so that the whole line, the runs and the time
@@ -532,10 +534,14 @@ task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000
 Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
 moment the report was made, and split by the calls the runner has recorded: a call that has not
 ended is counted to that same moment, since it is still running and no end is invented for it
-(381). **Its commands are in the table** beside those of the turns that returned: a run of the
-command the turn is in the middle of is counted to the moment of the report and says
-`1 still running`, so the command that is taking the time is named, which is what the report is
-for. A turn that did not return has no such record and no commands in the table (below).
+(381), unless the permission policy refused it: a refused call never ran, so it is in no time and
+among no call that has not ended.
+
+**Its commands are in the table** beside those of the turns that returned: a run of the command
+the turn is in the middle of is counted to the moment of the report and says `1 still running`, so
+the command that is taking the time is named, which is what the report is for. Those commands are
+always listed, even when ten finished commands each took longer than the one that started a minute
+ago. A turn that did not return has no such record and no commands in the table (below).
 
 What a report says about everything else does not depend on when it is made (384): only this one
 turn and the task's own `wall` are counted to the moment of the report, which is printed in the

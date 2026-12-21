@@ -87,11 +87,19 @@ export class LiveTurnWriter {
     this.pending.unref?.();
   }
 
+  /**
+   * Stops writing and leaves the record where it is: the runner is going down in the middle of
+   * the turn (a crash), which is the case the record exists for. The report tells such a record
+   * from a running turn by the task's lease, which a dead runner stops renewing.
+   */
+  detach(): void {
+    this.done = true;
+    this.cancelPending();
+  }
+
   /** Forgets the record: the turn has returned, however it ended. */
   finish(): void {
-    this.done = true;
-    if (this.pending !== undefined) clearTimeout(this.pending);
-    this.pending = undefined;
+    this.detach();
     try {
       this.sink.clearLiveTurn(
         this.id.taskId,
@@ -103,13 +111,20 @@ export class LiveTurnWriter {
     }
   }
 
+  private cancelPending(): void {
+    if (this.pending !== undefined) clearTimeout(this.pending);
+    this.pending = undefined;
+  }
+
   /**
-   * One write. Recording where the time goes never fails a turn: a store that refuses the write
-   * (a read-only area, a closed database, another runner holding the task) costs the report its
-   * split and nothing else.
+   * One write. A flush that was due is cancelled by it, so two writes never follow each other
+   * inside the interval. Recording where the time goes never fails a turn: a store that refuses
+   * the write (a read-only area, a closed database, another runner holding the task, or another
+   * process writing at that moment) costs the report its split and nothing else.
    */
   private write(): void {
     if (this.done || this.stopped()) return;
+    this.cancelPending();
     this.writtenAt = this.now();
     try {
       this.sink.putLiveTurn({

@@ -255,7 +255,10 @@ when it has finished gives that call no duration. Not verified against a real ag
 tests use the mock ACP agent (`@calls`) and the scripted agent.
 
 A turn request may carry `onToolCalls`. The collector calls it with every call of the turn so far
-when a call is first reported and when it reaches a final status, and on no other update. The
+when a call is first reported, when its command turns out to be another one than it first said (an
+adapter may report the tool's name first and the command it runs in an update), when the policy
+answered its permission request — the answer is on the record before the call is published, so a
+refused call is never published as one that is running — and when it reaches a final status. The
 executor uses it to record the turn while it runs, so that a report of where the task's time went
 can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), D-live-turn-1). The
 listener keeps the calls in memory and writes them to the store at most once every two seconds,

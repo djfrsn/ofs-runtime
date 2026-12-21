@@ -72,6 +72,12 @@ export function toolPaths(tool: ToolInfo): string[] {
 /** The statuses of a tool call that end it (ACP `ToolCallStatus`). */
 const FINAL_STATUS: ReadonlySet<string> = new Set(["completed", "failed"]);
 
+/** A tool call after one report of it, and whether a reader of the running turn is told. */
+interface Touched {
+  record: ToolCallRecord;
+  news: boolean;
+}
+
 export interface CollectedTurn {
   text: string;
   toolCalls: ToolCallRecord[];
@@ -128,15 +134,8 @@ export class TurnCollector {
     }
   }
 
-  private upsert(id: string, tool: ToolInfo): ToolCallRecord {
-    const known = this.calls.get(id);
-    const endedBefore = known?.endedAt;
-    // The first report of a call is its start, whatever it was: a call, an update or a request.
-    const record: ToolCallRecord = known ?? {
-      kind: "other",
-      title: "",
-      startedAt: this.time(),
-    };
+  /** What this report says, onto the record of the call. */
+  private apply(record: ToolCallRecord, tool: ToolInfo): void {
     if (tool.kind) record.kind = tool.kind;
     if (tool.title) record.title = tool.title;
     if (tool.status) record.status = tool.status;
@@ -149,11 +148,38 @@ export class TurnCollector {
       (record.kind === "execute" || tool.kind === "execute")
     )
       record.command = command;
+  }
+
+  /**
+   * The call as this report leaves it, and whether anything a reader of the turn while it runs
+   * needs changed: the call is new, it has just ended, or its command is another one than before —
+   * an adapter may report the call under its tool's name and the command it runs only in a later
+   * update, and the report of a turn in flight is about that command.
+   */
+  private touch(id: string, tool: ToolInfo): Touched {
+    const known = this.calls.get(id);
+    const endedBefore = known?.endedAt;
+    const commandBefore = known?.command;
+    // The first report of a call is its start, whatever it was: a call, an update or a request.
+    const record: ToolCallRecord = known ?? {
+      kind: "other",
+      title: "",
+      startedAt: this.time(),
+    };
+    this.apply(record, tool);
     this.calls.set(id, record);
-    // A call that has just started and one that has just ended move the times of the turn: a
-    // reader of it while it runs is told of those two, and of no other update.
-    if (known === undefined || (endedBefore === undefined && record.endedAt))
-      this.report();
+    const news =
+      known === undefined ||
+      (endedBefore === undefined && record.endedAt !== undefined) ||
+      commandBefore !== record.command;
+    return { record, news };
+  }
+
+  private upsert(id: string, tool: ToolInfo): ToolCallRecord {
+    const { record, news } = this.touch(id, tool);
+    // A call that has just started, one that has just ended and one whose command is known at
+    // last move what a reader of the running turn sees; no other update does.
+    if (news) this.report();
     return record;
   }
 
@@ -198,14 +224,20 @@ export class TurnCollector {
     }
   }
 
-  /** Records the policy's answer to a permission request, creating the tool call record if no `tool_call` came first. */
+  /**
+   * Records the policy's answer to a permission request, creating the tool call record if no
+   * `tool_call` came first. The answer is on the record **before** a reader of the running turn is
+   * told of the call, so a call the policy refused is never published as one that is running
+   * (`times-running.ts`).
+   */
   recordPermission(
     tool: ToolCallUpdate,
     decision: "allowed" | "denied",
   ): ToolCallRecord {
-    const record = this.upsert(tool.toolCallId, tool);
+    const { record } = this.touch(tool.toolCallId, tool);
     record.permission = decision;
     record.permissionAt = this.time();
+    this.report();
     return record;
   }
 

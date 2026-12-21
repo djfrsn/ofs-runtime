@@ -223,6 +223,14 @@ only lets a report made in another process say what a turn that has not ended is
 ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)). A task whose log an older
 runtime wrote has no such row, and its report is the one the log alone gives.
 
+**It is not a migration either**, and `SCHEMA_VERSION` is unchanged by it: the table is created
+(`CREATE TABLE IF NOT EXISTS`) when a writable command opens the store. A migration would leave
+every store on the machine a version behind until something wrote to it, and a store of an older
+version is **rejected** when opened read-only — which is how the control room and the MCP server
+open them, so the whole task list would be empty in the meantime. A read-only open of a store
+this runtime has never written finds no table and reports no running turn, and a runtime without
+this feature reads a store that has the table exactly as before.
+
 #### What a turn cost
 
 The `usage` of `turn.completed` (the same shape in the transcript and in

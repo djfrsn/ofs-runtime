@@ -28,6 +28,20 @@ export function intervalOf(
   return { start, end };
 }
 
+/**
+ * A call that is still running at the moment a report is made: it has a start, has not reached a
+ * final status, and the permission policy did not refuse it. A refused call never ran — the
+ * runtime stopped it itself — so its time is nobody's, and a report of a turn in flight counts
+ * neither its seconds nor it among the calls that have not ended (D-live-turn-1).
+ */
+export function isOpenCall(call: ToolCallRecord): boolean {
+  return (
+    call.startedAt !== undefined &&
+    call.endedAt === undefined &&
+    call.permission !== "denied"
+  );
+}
+
 /** The intervals merged where they touch or overlap, in order of their start. */
 export function mergeIntervals(intervals: readonly Interval[]): Interval[] {
   const merged: Interval[] = [];

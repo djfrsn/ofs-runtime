@@ -290,33 +290,30 @@ describe("ofs show --times while a runner works", () => {
     ]);
     await run(["run", "make a change", "--factory", "timed"]);
     const taskId = store(home, dir, (s) => s.listTasks()[0]?.id ?? "");
-    const { sessionKey, startedEvent, runner } = store(home, dir, (s) => {
+    // The crash left the runner's own record behind, naming its `turn.started`: nothing in the
+    // test writes it, which is how a killed runner leaves one.
+    const { record, runner } = store(home, dir, (s) => {
       const turn = s.events(taskId).findLast((e) => e.type === "turn.started");
-      if (turn?.type !== "turn.started")
-        throw new Error("the task has no turn.started");
       const lease = s.leaseOwner(taskId);
-      if (lease === undefined) throw new Error("the task has no lease");
-      return {
-        sessionKey: turn.payload.sessionKey,
-        startedEvent: turn.id,
-        runner: lease.owner,
-      };
+      const live = s.liveTurns(taskId)[0];
+      if (turn?.type !== "turn.started" || lease === undefined)
+        throw new Error("the task has no turn.started or no lease");
+      if (live === undefined) throw new Error("the crash left no record");
+      expect(live.startedEvent).toBe(turn.id);
+      expect(live.runner).toBe(lease.owner);
+      return { record: live, runner: lease.owner };
     });
-    const recordedAt = Date.now();
+    // The agent had reported a command before it died; the fake agent of this test reports none,
+    // so the command goes onto the record the crash left.
     store(home, dir, (s) =>
       s.putLiveTurn({
-        taskId,
-        sessionKey,
-        startedEvent,
-        runner,
-        startedAt: recordedAt,
-        updatedAt: recordedAt,
+        ...record,
         toolCalls: [
           {
             kind: "execute",
             title: "npm run check",
             command: "npm run check",
-            startedAt: new Date(recordedAt).toISOString(),
+            startedAt: new Date(record.startedAt).toISOString(),
           },
         ],
       }),

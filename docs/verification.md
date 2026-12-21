@@ -111,11 +111,13 @@ separately. With `--json`, follow `checks[].runs[].eventId` to the log and outpu
 visit and attempt with the preceding review, rejection, gate answer or runner restart.
 The timeline shows the checked commit for guarded delivery checks. Compare the full id to
 `deliver.pushed.commit`. The PR test plan uses the runtime's evidence. The delivery check
-includes installation time. Agent commands can overlap and are absent for unfinished turns.
-Do not add their durations to task wall time. A turn running while the report is made is named as
-running, with its time so far; its commands are in the table, the ones it has not ended counted
-to the moment of the report and marked `still running`. A turn that did not return has none. A
-long command is cut to one line, so quote it from `--json` or `--times --wide`.
+includes installation time. Agent commands can overlap. A turn that **did not return** — cut,
+failed, stopped, or dead with its runner — contributes none: it has no stored transcript. A turn
+that is **still running** does: it is named as running with its time so far, and the commands its
+runner has recorded are in the table, the ones it has not ended counted to the moment of the
+report and marked `still running`. A command the permission policy refused is in no time at all.
+Do not add their durations to task wall time. A long command is cut to one line, so quote it from
+`--json` or `--times --wide`.
 See [CLI timing](cli.md#where-a-tasks-time-went-ofs-show-task---times).
 
 ## Performance study

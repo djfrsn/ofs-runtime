@@ -3,6 +3,7 @@
  * (`src/exec/times-running.ts`, D-live-turn-1): the record the runner writes while its turn runs,
  * and what tells that record from one a runner left behind when it was killed — the task's lease.
  */
+import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
@@ -10,13 +11,21 @@ import { factoryPaths } from "../../src/exec/home.js";
 import { LiveTurnWriter } from "../../src/exec/live-turn.js";
 import { Store, type LiveTurnRecord } from "../../src/exec/store.js";
 import { runningTurnOf } from "../../src/exec/times-running.js";
-import type { TurnRequest } from "../../src/model/types.js";
+import type { ToolCallRecord, TurnRequest } from "../../src/model/types.js";
 import { drive, useTempHome } from "./helpers.js";
 import { call, timesFactory } from "./times-sample.js";
 
 const ctx = useTempHome();
 
 const NOW = Date.parse("2026-03-01T10:00:00.000Z");
+
+/** An `execute` call that started and has not ended: one the agent is running now. */
+const running = (command: string): ToolCallRecord => ({
+  kind: "execute",
+  title: command,
+  command,
+  startedAt: new Date(NOW).toISOString(),
+});
 
 /** The record a runner leaves: one turn of one conversation, with the calls it has reported. */
 const record = (runner: string): LiveTurnRecord => ({
@@ -114,6 +123,34 @@ describe("the record a runner writes while its turn runs", () => {
     expect(store.liveTurns(task.id)).toEqual([]);
   });
 
+  it("survives the runner being killed in the middle of the turn, and is then no running turn", async () => {
+    const factory = timesFactory(ctx.home, "killed");
+    const store = Store.open(factory);
+    const driver = new FakeAgent(
+      (request: TurnRequest) => {
+        // The agent reports a command and the process dies while it runs: nothing of the turn
+        // is in the log, and nothing runs on the way out, as after a real kill.
+        request.onToolCalls?.([running("npm run check")]);
+        return { crash: true };
+      },
+      { sessions: store.sessions },
+    );
+    const executor = new Executor({ factory, store, driver, liveTurnMs: 0 });
+    const task = executor.createTask("Do the work.");
+    await expect(executor.run(task.id)).rejects.toThrow(/crash/);
+    // The record is still there: it is what says what the dead runner was doing.
+    const left = store.liveTurns(task.id);
+    expect(left).toMatchObject([{ toolCalls: [{ command: "npm run check" }] }]);
+    const lease = store.leaseOwner(task.id);
+    expect(left[0]?.runner).toBe(lease?.owner);
+    // While its lease has not expired it still reads as running; once it has, it does not.
+    const until = lease?.expiresAt ?? 0;
+    expect(runningTurnOf(lease, left, until - 1)).toMatchObject({
+      toolCalls: [{ command: "npm run check" }],
+    });
+    expect(runningTurnOf(lease, left, until)).toBeUndefined();
+  });
+
   it("is written and deleted by the runner that holds the task, never by one that lost it", () => {
     const store = Store.open(timesFactory(ctx.home, "takeover"));
     const taskId = "t-takeover";
@@ -142,6 +179,27 @@ describe("the record a runner writes while its turn runs", () => {
     expect(store.liveTurns(taskId)).toHaveLength(1);
     store.clearLiveTurn(taskId, session, "runner-b.1");
     expect(store.liveTurns(taskId)).toEqual([]);
+  });
+
+  it("is no part of the schema version: a store without the table opens read-only and has no running turn", () => {
+    const factory = timesFactory(ctx.home, "older");
+    const store = Store.open(factory);
+    const taskId = "t-older";
+    store.acquireLease(taskId, "runner-a.1", 60_000);
+    store.close();
+    // A store an older runtime wrote has every table but this one. It is read-only to the
+    // control room, which cannot create it, and must still read the task.
+    const paths = factoryPaths(factory);
+    const writable = new DatabaseSync(paths.stateDb);
+    writable.exec("DROP TABLE live_turns");
+    writable.close();
+    const reader = Store.openReadOnly(paths);
+    expect(reader.liveTurns(taskId)).toEqual([]);
+    expect(
+      runningTurnOf(reader.leaseOwner(taskId), reader.liveTurns(taskId), NOW),
+    ).toBeUndefined();
+    // The store reads as before: the schema version did not move, so nothing was rejected.
+    expect(reader.readOnly).toBe(true);
   });
 
   it("is read with the lease and the log in one snapshot, on a store opened read-only too", () => {

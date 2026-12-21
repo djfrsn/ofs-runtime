@@ -5,7 +5,7 @@
  * time is under a bound: a loaded machine is slow, and order and relations hold on it all the same.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { toolTime } from "../../src/exec/turn-times.js";
+import { isOpenCall, toolTime } from "../../src/exec/turn-times.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { TurnCollector } from "../../src/harness/turn.js";
 import type { ToolCallRecord } from "../../src/model/types.js";
@@ -207,6 +207,56 @@ describe("TurnCollector with a clock of its own", () => {
       "allowed",
     );
     expect(reports).toEqual([1]);
+  });
+
+  it("publishes a refused call with the refusal on it, so no reader reads it as running", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { turn: t } = collector((calls) => reports.push([...calls]));
+    t.recordPermission(
+      {
+        toolCallId: "p",
+        title: "rm -rf /",
+        kind: "execute",
+        rawInput: { command: "rm -rf /" },
+      },
+      "denied",
+    );
+    // The first thing a reader of the running turn is told of this call already says `denied`:
+    // it is not an open call whose seconds are the tools' (`isOpenCall`).
+    expect(reports).toHaveLength(1);
+    const refused = reports[0]?.[0];
+    if (refused === undefined) throw new Error("no call was published");
+    expect(refused).toMatchObject({
+      command: "rm -rf /",
+      permission: "denied",
+    });
+    expect(refused.endedAt).toBeUndefined();
+    expect(isOpenCall(refused)).toBe(false);
+  });
+
+  it("publishes a call again when an update brings the command the first report had not", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "pending",
+    });
+    clock.at += 500;
+    // The adapter reports the command itself only in an update: without a second report the
+    // running turn would show no command at all until the call ended.
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "in_progress",
+      rawInput: { command: "npm run check" },
+    });
+    expect(reports.map((calls) => calls[0]?.command)).toEqual([
+      "Bash",
+      "npm run check",
+    ]);
   });
 
   it("starts a call at its permission request when no tool_call came first", () => {

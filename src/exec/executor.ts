@@ -2742,8 +2742,8 @@ export class Executor {
     try {
       result = await this.driver.runTurn(request);
     } catch (error) {
-      // The turn has returned, however it ended (see below).
-      live.finish();
+      // The turn has returned, however it ended (see below), unless its runner died with it.
+      this.endLiveTurn(live, error);
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
@@ -2818,6 +2818,17 @@ export class Executor {
         stopped: () => rs.signal.aborted || startedEvent === undefined,
       }),
     );
+  }
+
+  /**
+   * What becomes of the record of a turn that threw: a turn that failed has returned and its
+   * record goes, but a runner whose process died with the turn leaves it, because a real kill
+   * runs nothing at all — and the lease it stops renewing is what tells that record from a turn
+   * that is running (`times-running.ts`).
+   */
+  private endLiveTurn(live: LiveTurnWriter, error: unknown): void {
+    if (isSimulatedCrash(error)) live.detach();
+    else live.finish();
   }
 
   /** What the guard of a turn that may not change files needs for this task. */

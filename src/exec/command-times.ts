@@ -8,7 +8,7 @@
  * whose calls that have not ended are counted to the moment of the report (D-live-turn-1).
  */
 import type { ToolCallRecord, TurnKind } from "../model/types.js";
-import { intervalOf } from "./turn-times.js";
+import { intervalOf, isOpenCall } from "./turn-times.js";
 
 /** One command line agents ran in the task, with every run of it counted. */
 export interface CommandTime {
@@ -50,9 +50,10 @@ function runOf(
   if (interval !== undefined)
     return { ms: interval.end - interval.start, running: false };
   // A call of the turn running now that has not ended is counted to the moment of the report:
-  // the command is still running, and that is the one the report exists to show.
-  if (now === undefined || call.startedAt === undefined) return undefined;
-  if (call.endedAt !== undefined) return undefined;
+  // the command is still running, and that is the one the report exists to show. One the
+  // permission policy refused is in no time at all: it never ran (`isOpenCall`).
+  if (now === undefined || call.startedAt === undefined || !isOpenCall(call))
+    return undefined;
   const start = Date.parse(call.startedAt);
   if (!Number.isFinite(start)) return undefined;
   return { ms: Math.max(0, now - start), running: true };

@@ -14,6 +14,26 @@ describe("displayWidth", () => {
     expect(displayWidth("")).toBe(0);
   });
 
+  it("counts the symbols a terminal draws wide, not only the letters of East Asia", () => {
+    // Characters of Unicode's wide class that are neither letters nor emoji of the astral planes.
+    for (const symbol of [
+      "✅",
+      "⭐",
+      "☕",
+      "⌚",
+      "❓",
+      "⬛",
+      "➕",
+      "⛽",
+      "♿",
+      "⚡",
+    ])
+      expect([symbol, displayWidth(symbol)]).toEqual([symbol, 2]);
+    // And the narrow symbols beside them stay one cell.
+    for (const symbol of ["→", "✔", "✗", "·", "±", "§"])
+      expect([symbol, displayWidth(symbol)]).toEqual([symbol, 1]);
+  });
+
   it("counts no cell for a combining mark or a zero-width character", () => {
     expect(displayWidth("é")).toBe(1);
     expect(displayWidth("a​")).toBe(1);

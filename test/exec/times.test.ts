@@ -366,6 +366,36 @@ describe("taskTimes and the turn that is running now", () => {
       "0 tool calls recorded so far, no tool call of it carries times",
     );
   });
+});
+
+describe("taskTimes and a record that is not the turn running now", () => {
+  it("counts a call the permission policy refused as neither running nor tool time", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, startedEvent, at } = openTurnOf(events);
+    const refused: ToolCallRecord = {
+      kind: "execute",
+      title: "rm -rf /",
+      command: "rm -rf /",
+      startedAt: iso(at + 60_000),
+      permission: "denied",
+      permissionAt: iso(at + 60_000),
+    };
+    const times = taskTimes(events, [], {
+      now: at + 600_000,
+      running: { sessionKey, startedEvent, toolCalls: [refused] },
+    });
+    // The call never ran: it is in the count of recorded calls, in no open call and in no time.
+    expect(times.running).toMatchObject({ toolCalls: 1, openToolCalls: 0 });
+    expect(times.running?.toolMs).toBe(0);
+    expect(times.task).toMatchObject({ toolMs: 0, modelMs: 600_000 });
+    expect(times.commands).toEqual([
+      { command: "rm -rf /", runs: 1, timedRuns: 0, ms: 0 },
+    ]);
+    expect(renderTaskTimes("t-denied", times)).toContain(
+      "    rm -rf /: 1 run, time not recorded\n",
+    );
+  });
 
   it("takes no record of another turn of the same conversation for the turn that is open", async () => {
     const run = await runTimesSample(ctx.home);

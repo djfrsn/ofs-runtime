@@ -144,16 +144,27 @@ function commandLine(c: CommandTime, wide: boolean): OneLine {
   return { text: `    ${command.text}: ${rest}\n`, cut: command.cut };
 }
 
+/**
+ * The commands the text lists: the `TOP_COMMANDS` that took the most time, and **every command
+ * the running turn has not ended**, however little time it has taken so far. A person looking at
+ * a task that is running came for exactly those, and ten finished commands can each have taken
+ * longer than the one that has been going for a minute (D-live-turn-1).
+ */
+function listed(commands: readonly CommandTime[]): CommandTime[] {
+  const top = commands.slice(0, TOP_COMMANDS);
+  const running = commands
+    .slice(TOP_COMMANDS)
+    .filter((command) => command.runningRuns !== undefined);
+  return [...top, ...running];
+}
+
 function commandLines(commands: readonly CommandTime[], wide: boolean): string {
   if (commands.length === 0)
     return "  commands of the agents' tool calls: none recorded\n";
-  const more =
-    commands.length > TOP_COMMANDS
-      ? `    (${commands.length - TOP_COMMANDS} more: --json lists them all)\n`
-      : "";
-  const lines = commands
-    .slice(0, TOP_COMMANDS)
-    .map((command) => commandLine(command, wide));
+  const shown = listed(commands);
+  const left = commands.length - shown.length;
+  const more = left > 0 ? `    (${left} more: --json lists them all)\n` : "";
+  const lines = shown.map((command) => commandLine(command, wide));
   const cut = lines.some((line) => line.cut)
     ? " (a long command is cut to one line: --wide or --json prints it whole)"
     : "";
