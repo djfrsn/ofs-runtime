@@ -58,7 +58,41 @@ export async function gitDiff(
   base: string,
   head: string,
 ): Promise<{ text: string; files: ChangedFile[] }> {
-  const patch = await git(cwd, [...CONFIG, "diff", ...DIFF_FLAGS, base, head]);
+  // Git prints numstat, one blank line, then the patch. Paths containing newlines
+  // are quoted by Git, so the first blank line cannot be inside a numstat row.
+  const args = [...CONFIG, "diff", ...DIFF_FLAGS];
+  try {
+    const combined = await git(cwd, [
+      ...args,
+      "--numstat",
+      "--patch",
+      base,
+      head,
+    ]);
+    if (combined.code !== 0)
+      throw new Error(
+        `git diff ${base.slice(0, 12)} ${head.slice(0, 12)} failed: ${combined.stderr.trim()}`,
+      );
+    const out = combined.stdout;
+    if (out === "") return { text: "", files: [] };
+    const end = out.indexOf("\n\n");
+    if (end >= 0)
+      return {
+        text: out.slice(end + 2),
+        files: parseNumstat(out.slice(0, end)),
+      };
+  } catch (error) {
+    // Each output previously had its own buffer. Preserve those limits for large diffs.
+    if (
+      !(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
+      )
+    )
+      throw error;
+  }
+  const patch = await git(cwd, [...args, base, head]);
   if (patch.code !== 0)
     throw new Error(
       `git diff ${base.slice(0, 12)} ${head.slice(0, 12)} failed: ${patch.stderr.trim()}`,
