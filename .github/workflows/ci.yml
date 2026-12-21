@@ -17,15 +17,17 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - run: npm ci
+      # Root prepare builds the page and would install ui again on a fresh checkout.
       - run: npm ci
         working-directory: ui
+      - run: npm ci
       # The whole gate, the same command a person and the factory run (docs/quality.md).
       - run: npm run check
       # The control room in a real browser: Playwright's own Chromium on CI (a developer's
       # machine uses its installed Chrome; see docs/ui.md).
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      # Root prepare already built dist/ui/app on this checkout.
+      - run: npx vitest run --config vitest.browser.config.ts
         env:
           OFS_UI_BROWSER: chromium
 
@@ -45,9 +47,10 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             ui/package-lock.json
-      - run: npm ci
+      # Root prepare builds the page and would install ui again on a fresh checkout.
       - run: npm ci
         working-directory: ui
+      - run: npm ci
       - name: Type check
         if: always()
         run: npm run typecheck

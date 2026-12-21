@@ -221,9 +221,10 @@ declares for it and whether that source answers, and prints no token
 
 ## The push
 
-- **What is pushed:** exactly `refs/heads/<the task's branch>`, as one refspec with the same ref
-  on both sides, so neither git's push default nor a configured upstream can widen it. The
-  target branch is never pushed, and no other ref is (decision 234).
+- **What is pushed:** exactly `refs/heads/<the task's branch>`, as one refspec. Ordinarily the source is
+  the same branch (decision 234). With delivery rework the branch must match this attempt’s
+  successful final check. The source is pinned to that commit so a later branch move cannot
+  change what reaches the remote (decision D-verify-1). The target branch is never pushed.
 - **The branch name** comes from the task's log (`workspace.prepared`), never from a file an agent
   can write (decision 235).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
@@ -720,3 +721,24 @@ passes that gate, and what follows it is guarded.
   `deliver.artifact_skipped`.
 - There is no cache column for a delivery (decision 295), so `rebuildTaskState` and
   `ofs verify` have nothing new to compare: the log is the only place it is written.
+
+## Delivery rework
+
+Set `x-ofs.deliver.rework` to the name of a writable sibling agent stage to send a failed
+delivery check back to someone who can fix it (decision D-verify-1). Put the commands in
+the delivering stage's `x-ofs.checks`. See [the policy and example](verification.md).
+Omitting the option keeps the same-stage retry behaviour.
+
+The target must already have completed in the current scope. The runtime requires a workspace
+provider with snapshots of one Git worktree. Before and after each command the worktree must
+be clean and at the delivering stage's starting commit. A mismatch before execution produces
+a rejection without a check event. A mismatch afterwards fails the check even on exit zero.
+The PR test plan uses the candidate recorded in `check.ran.checkedCommit` when present.
+Generated files should be ignored. Git cleanliness does not certify installed dependencies.
+
+The rejected delivery neither pushes nor closes the stage as successful. The repair stage
+gets the failure and command output with its usual instructions on a new, counted visit.
+Its ordinary outgoing edges apply. Route repairs through review. Missing prior work fails
+the task. Repair entry past the visit limit fails like direct entry, without offering an
+acceptance path around a failed check. A human retry can grant another visit. Rejected
+reporter output and forge errors still use normal attempt limits.

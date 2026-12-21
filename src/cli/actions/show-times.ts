@@ -101,6 +101,19 @@ function commandLines(commands: readonly CommandTime[]): string {
     .join("")}${more}`;
 }
 
+function checkLines(times: TaskTimes): string {
+  if (!times.checks.length) return "";
+  return (
+    "  runtime checks, by time:\n" +
+    times.checks
+      .map(({ stage, name, runs, ms, command }) => {
+        const failures = runs.filter((run) => !run.passed).length;
+        return `    ${stage}/${name}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${failures} failed, ${durationText(ms)} (${command.replaceAll(/\s+/g, " ")})\n`;
+      })
+      .join("")
+  );
+}
+
 /** What the table cannot say for this task, in words. */
 function notes(times: TaskTimes): string {
   const { task, turnsWithoutTimes } = times;
@@ -134,5 +147,5 @@ export function renderTaskTimes(taskId: string, times: TaskTimes): string {
     names,
     rows,
     columns(times.task),
-  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${notes(times)}${commandLines(times.commands)}`;
+  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${notes(times)}${checkLines(times)}${commandLines(times.commands)}`;
 }

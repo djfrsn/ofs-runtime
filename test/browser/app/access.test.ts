@@ -261,7 +261,7 @@ async function narrowWindow(theme: (typeof THEMES)[number]): Promise<void> {
 describe("accessibility and screenshots", () => {
   for (const theme of THEMES)
     for (const scheme of SCHEMES)
-      it(
+      it.concurrent(
         `axe finds no serious or critical violation on any view (${theme}, ${scheme}); screenshots`,
         () => axeEveryView(theme, scheme),
         240_000,

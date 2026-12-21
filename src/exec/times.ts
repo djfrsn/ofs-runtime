@@ -63,7 +63,26 @@ export interface CommandTime {
   ms: number;
 }
 
+/** Runtime checks are separate from worker tool calls, even for identical commands. */
+interface CheckTime {
+  stage: string;
+  name: string;
+  command: string;
+  ms: number;
+  runs: Array<{
+    eventId: string;
+    checkedCommit?: string | undefined;
+    visit: number;
+    attempt: number;
+    durationMs: number;
+    passed: boolean;
+    timedOut: boolean;
+    exitCode: number | null;
+  }>;
+}
+
 export interface TaskTimes {
+  checks: CheckTime[];
   /** The times of the task's first and last event; absent for a task with no event. */
   startedAt?: string;
   endedAt?: string;
@@ -335,6 +354,46 @@ export function commandTimes(turns: readonly TimedTurn[]): CommandTime[] {
   );
 }
 
+/** Preserve exact arguments and the original events. A later run never replaces a failure. */
+function checkTimes(events: readonly OfsEvent[]): CheckTime[] {
+  const groups = new Map<string, CheckTime>();
+  for (const event of events) {
+    if (event.type !== "check.ran") continue;
+    const stage = event.stage ?? "?";
+    const {
+      name,
+      command,
+      visit,
+      attempt,
+      durationMs,
+      passed,
+      timedOut,
+      exitCode,
+    } = event.payload;
+    const key = JSON.stringify([stage, name, command]);
+    const group: CheckTime = groups.get(key) ?? {
+      stage,
+      name,
+      command,
+      ms: 0,
+      runs: [],
+    };
+    group.ms += durationMs;
+    group.runs.push({
+      eventId: event.id,
+      checkedCommit: event.payload.checkedCommit,
+      visit,
+      attempt,
+      durationMs,
+      passed,
+      timedOut,
+      exitCode,
+    });
+    groups.set(key, group);
+  }
+  return [...groups.values()].toSorted((a, b) => b.ms - a.ms);
+}
+
 /** The times of one task from its events, in log order, and its stored turns. */
 export function taskTimes(
   events: readonly OfsEvent[],
@@ -365,6 +424,7 @@ export function taskTimes(
     task: sumRows([beforeFirstStage, ...visits]),
     beforeFirstStage,
     visits,
+    checks: checkTimes(work),
     commands: commandTimes(turns),
   };
   const first = work[0];

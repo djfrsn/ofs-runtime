@@ -505,7 +505,8 @@ After the stage turn, in this order:
    `ofs validate` (`x-ofs/checks-on-scope-stage`) rather than skipped in
    silence.
 
-A rejection sends the reason (and check output) to the same conversation and
+With [delivery rework](delivery.md#delivery-rework), a failed check rejects the delivery
+and starts a repair visit. Otherwise a rejection sends the reason (and check output) to the same conversation and
 asks again. The follow-up message is stored by digest (a blob when long), so
 check output never sits inline in a logged position. `x-ofs.maxAttempts` (default 3, factory default
 `x-ofs.defaults.maxAttempts`) is the number of **re-asks** per visit: a stage

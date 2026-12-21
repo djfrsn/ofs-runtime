@@ -6,9 +6,11 @@ One command is the bar for every change:
 npm run check
 ```
 
-A person runs it, CI runs it on every push, and the repository's own factory runs it after each
-`implement` stage. It needs no model, no network and no sign-in. The control room in a real
-browser is a second command, `npm run test:browser`; CI runs both.
+A person runs it locally. This factory runs it on each delivery candidate after clean installs.
+Linux CI runs it on pull requests and pushes to main. During implementation, use focused tests
+and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
+measurements and adoption guide. Once dependencies are installed, the gate needs no model,
+network or sign-in. Linux CI also runs the browser suite. Locally use `npm run test:browser`.
 
 ## What it checks
 
@@ -97,14 +99,19 @@ library, which is a change of its own and not one this change made.
 `npm run task-overhead` (`scripts/task-overhead.mjs`, after `npm run build`) runs one task of
 this repository's own factory with the scripted agent, whose turns take no time, and prints the
 time between the task's events grouped by the step that committed them, and the total with and
-without the stand-in check. The setup is the one of `test/runtime/own-factory.test.ts`, made
-from `dist/`: a copy of `factory/` whose two checks of `implement` are one command that only
-starts `node`, a local bare repository as the remote, a fake `gh`, a scratch home. The task
+without the stand-in checks. The setup is the one of `test/runtime/own-factory.test.ts`, made
+from `dist/`: a copy of `factory/` whose checkpoint and delivery check each only
+start `node`, a local bare repository as the remote, a fake `gh`, a scratch home. The task
 changes one document, so the `ship` gate stays shut and the task ends by itself. **It fails
 nothing**, and no test asserts a time (385). It does not run on Windows (its fake `gh` is a
 shell script).
 
-Measured with it on macOS (Node 24.18.1), 3 runs, load average about 1.4:
+For a real verification [measurement](verification.md#cost-of-seven-changes), build a trusted
+committed checkout and run `npm run task-overhead -- --verify`. It clones HEAD, uses the real
+factory checks and two scripted review kickbacks, and can contact the npm registry. The forge
+and agent stay local. A failed check or an unexpected sequence fails the benchmark.
+
+Historical measurement before moving the gate, with one stand-in check on macOS (Node 24.18.1), 3 runs, load average about 1.4:
 
 ```text
   step                           times  median of the time before its commit

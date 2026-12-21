@@ -10,7 +10,7 @@
  * as before.
  *
  * A copy holds the absolute paths of the folder it was built in (the registry, the state
- * databases, the worktrees' `gitdir` files). The folders are named `ofs-ui-fixture-` and six
+ * databases, the worktrees' `gitdir` files). The folders have a fixed prefix per suite and six
  * random characters, so a copy has the same length of path as its template, and its paths are
  * made right by swapping that one folder name for the copy's, byte for byte. That also holds for
  * a database, whose pages have no checksum of their own paths; git's object files are skipped
@@ -30,7 +30,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse } from "yaml";
 import { factoryId } from "../../src/exec/home.js";
@@ -40,7 +40,17 @@ import {
   type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
 
-const PREFIX = "ofs-ui-fixture-";
+interface Layout {
+  base: string;
+  prefix: string;
+  folder: string;
+}
+
+const serverLayout: Layout = {
+  base: tmpdir(),
+  prefix: "ofs-ui-fixture-",
+  folder: "fx",
+};
 
 /** What a caller gets: a folder of its own, and the manifest with this folder's paths. */
 export interface FixtureCopy {
@@ -72,6 +82,7 @@ async function templateOf(
   run: string,
   key: string,
   options: FixtureOptions,
+  layout: Layout,
 ): Promise<string> {
   const ready = join(run, `${key}.ready`);
   const failed = join(run, `${key}.failed`);
@@ -84,10 +95,13 @@ async function templateOf(
   }
   if (mine) {
     try {
-      const dir = mkdtempSync(join(tmpdir(), PREFIX));
-      await makeFixtureHome(join(dir, "fx"), options);
-      settleDatabases(join(dir, "fx"));
-      writeFileSync(ready, dir);
+      const dir = mkdtempSync(join(layout.base, layout.prefix));
+      const root = join(dir, layout.folder);
+      await makeFixtureHome(root, options);
+      settleDatabases(root);
+      const pending = join(run, `${key}.pending`);
+      writeFileSync(pending, dir);
+      renameSync(pending, ready);
     } catch (error) {
       writeFileSync(failed, String(error));
       throw error;
@@ -163,29 +177,28 @@ function registryOf(
   return config.factories ?? [];
 }
 
-function basenameOf(dir: string): string {
-  return dir.slice(dir.length - PREFIX.length - 6);
-}
-
 /** A fixture home of its own, made by copying the run's template. */
 export async function copyFixture(
   options: FixtureOptions,
+  layout: Layout = serverLayout,
 ): Promise<FixtureCopy> {
   const run = process.env["OFS_FIXTURE_RUN"];
   if (run === undefined || run === "") {
-    const dir = mkdtempSync(join(tmpdir(), PREFIX));
-    const manifest = await makeFixtureHome(join(dir, "fx"), options);
+    const dir = mkdtempSync(join(layout.base, layout.prefix));
+    const manifest = await makeFixtureHome(join(dir, layout.folder), options);
     return { dir, manifest };
   }
   const key = options.large === true ? "large" : "small";
-  const template = await templateOf(run, key, options);
-  const dir = mkdtempSync(join(tmpdir(), PREFIX));
-  cpSync(join(template, "fx"), join(dir, "fx"), { recursive: true });
+  const template = await templateOf(run, key, options, layout);
+  const dir = mkdtempSync(join(layout.base, layout.prefix));
+  cpSync(join(template, layout.folder), join(dir, layout.folder), {
+    recursive: true,
+  });
   // A factory's id holds a hash of its path, and its state lives in a folder of that name.
-  const from = basenameOf(template);
-  const to = basenameOf(dir);
+  const from = basename(template);
+  const to = basename(dir);
   const swaps: Array<[string, string]> = [[from, to]];
-  const home = join(dir, "fx", "home");
+  const home = join(dir, layout.folder, "home");
   for (const entry of registryOf(home)) {
     const id = factoryId({
       name: entry.name,
@@ -194,9 +207,9 @@ export async function copyFixture(
     swaps.push([entry.id, id]);
     renameSync(join(home, "factories", entry.id), join(home, "factories", id));
   }
-  repath(join(dir, "fx"), swaps);
+  repath(join(dir, layout.folder), swaps);
   const manifest: FixtureManifest = JSON.parse(
-    readFileSync(join(dir, "fx", "fixture.json"), "utf8"),
+    readFileSync(join(dir, layout.folder, "fixture.json"), "utf8"),
   );
   return { dir, manifest };
 }

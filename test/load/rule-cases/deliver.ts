@@ -17,6 +17,37 @@ function oneRepository(f: Fixture): Fixture {
 
 export const DELIVER_CASES: Case[] = [
   {
+    name: "deliver: rework requires an actual delivery check",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        deliver: { rework: "triage" },
+      }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
+    name: "deliver: a read-only sibling cannot repair the failed change",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f)
+        .set(F, [...STAGES, "triage", "x-ofs"], { readOnly: true })
+        .set(F, [...STAGES, "wrapup", "x-ofs"], {
+          checks: [{ name: "gate", run: "npm test" }],
+          deliver: { rework: "triage" },
+        }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
+    name: "deliver: rework cannot jump into another scope",
+    base: "full",
+    mutate: (f) =>
+      oneRepository(f).set(F, [...STAGES, "wrapup", "x-ofs"], {
+        checks: [{ name: "gate", run: "npm test" }],
+        deliver: { rework: "code" },
+      }),
+    expect: [["x-ofs/deliver-rework", F]],
+  },
+  {
     name: "deliver: a delivering leaf stage of a one-repository factory is valid",
     base: "full",
     mutate: (f) =>

@@ -40,6 +40,13 @@ export const DELIVER_CODES = {
     summary:
       "`x-ofs.tracker.url` cannot hold a ticket key: it is not an https address, or it does not hold `{key}` exactly once.",
   },
+  "x-ofs/deliver-rework": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary: "Delivery rework needs checks and a writable sibling agent stage.",
+    postExpansion: true,
+  },
   "x-ofs/deliver-several-repositories": {
     section: "x-ofs",
     by: "code",

@@ -2,10 +2,10 @@ schemaVersion: "0.2.0"
 name: ofs-runtime
 description: >-
   The factory this repository uses for its own changes. An implementer makes the change, the
-  runtime runs the hard checks itself (the install and `npm run check`), a reviewer on another
-  model reviews the diff in a new session, the runtime opens the pull request, and a person
+  runtime checks the change, and another model reviews the diff in a new session. The runtime
+  runs a clean quality gate before opening or updating the pull request. A person
   decides at the `ship` gate whether to merge it. Changes that touch only the control room and
-  the documents skip the gate (see docs/dogfood.md).
+  the documents skip the human question (see docs/dogfood.md).
 
 codeForges:
   - github
@@ -38,6 +38,9 @@ x-ofs:
           - "factory/**"
           # The quality gate itself: a change here can weaken every check (docs/quality.md).
           - "quality/**"
+          - "**/package.json"
+          - "**/package-lock.json"
+          - "scripts/**"
           - "ui/quality/**"
           - "tools/oxlint/**"
           - "**/.oxlintrc*.json"
@@ -66,13 +69,9 @@ blueprint:
           gate: true
           accept: deliver
         checks:
-          - name: install
-            run: npm ci --no-audit --no-fund && npm ci --no-audit --no-fund --prefix ui
+          - name: checkpoint
+            run: npm run checkpoint
             timeoutSeconds: 900
-          # The whole gate, the same command a person and CI run (docs/quality.md).
-          - name: check
-            run: npm run check
-            timeoutSeconds: 1800
       to: review
 
     review:
@@ -103,7 +102,17 @@ blueprint:
         file: stages/deliver.md
       outputs: The title, the summary, the approach and the key functions of the change.
       x-ofs:
+        # One durable step. A restart before the push repeats preparation and the gate.
+        # Installing ui first prevents prepare from installing it a second time.
+        checks:
+          - name: check
+            run: >-
+              npm ci --no-audit --no-fund --prefix ui &&
+              npm ci --no-audit --no-fund &&
+              npm run check
+            timeoutSeconds: 2700
         deliver:
+          rework: implement
           base: main
           draft: false
           # The description ends with what the reviews found and what was fixed.

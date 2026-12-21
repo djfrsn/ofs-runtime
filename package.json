@@ -36,6 +36,7 @@
     "test:real": "vitest run --config vitest.real.config.ts",
     "test:browser": "npm run build && vitest run --config vitest.browser.config.ts",
     "ui:fixture": "node dist/ui/fixture/make-fixture-home.js",
+    "checkpoint": "node quality/checkpoint.ts",
     "check:ui": "npm --prefix ui run check",
     "check": "npm run typecheck && npm run format:check && npm run pins && npm run test:coverage && npm run test:floor && npm run check:ui"
   },

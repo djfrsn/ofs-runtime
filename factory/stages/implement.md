@@ -1,7 +1,10 @@
 Make the change the request describes, in this repository.
 
 Before you write code, read `CONTRIBUTING.md`, the part of `docs/` that covers the area, and the
-code and tests next to what you will change. Run `npm ci` once if `node_modules` is missing.
+code and tests next to what you will change. For a fresh workspace run `npm ci --prefix ui --no-audit --no-fund` then
+`npm ci --no-audit --no-fund`. On later visits keep the installed packages. Repeat the affected
+install if a manifest, lockfile, toolchain or npm configuration changes, or packages are missing,
+stale or damaged. A root install runs the build. Prepare both packages for the checkpoint.
 
 Rules of this repository:
 
@@ -21,14 +24,15 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
-Test your change with the quick commands, as often as you like: `npx tsc --noEmit -p .`,
-`npm run format`, `npm run pins`, and `npx vitest run <the test files or folders of the area you
-changed>`.
+Run focused tests for each behaviour you change. Use `npx vitest run <path>` for the runtime
+or `npm --prefix ui test -- <path>` for the page. Check adjacent consumers of shared code.
+For a review correction test the fix and its callers. For broad changes exercise every affected
+area. Use `npm run pins` for changes to the controls. Report the commands and results.
 
-Do **not** run the whole gate (`npm run check`) or the whole suite (`npm test`, `npx vitest run`
-with no path) yourself. The runtime runs the install and `npm run check` when you end your turn.
-If that run fails, you get its output in this same conversation and fix what it names; nothing
-is lost by letting the runtime find it, and a run of your own only repeats it.
+Leave the implementation checkpoint and the full gate to the runtime. This overrides any
+end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
+After review, delivery runs clean installs and the full gate. A failed delivery check starts
+a new implementation visit with the output. Fix the failure and expect a fresh review.
 
 If the runtime's run failed in a test your change cannot have touched, run that test file alone.
 If it passes alone, say so in your summary and name the test; do not raise a timeout, add a retry
