@@ -2,69 +2,25 @@ import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   symlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
+import { buildOnce, BUILD_TIMEOUT } from "./build-once.js";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, inject } from "vitest";
-
-declare module "vitest" {
-  interface ProvidedContext {
-    cliBuildRoot: string | undefined;
-  }
-}
 
 type Variant = "modules" | "bundle";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
 const CACHE = join(REPO, "node_modules", ".cache");
-const BUILD_TIMEOUT = 120_000;
 
 // Node resolves the package's dependencies from the checkout's node_modules.
 export function newCliBuildRoot(): string {
   mkdirSync(CACHE, { recursive: true });
   return mkdtempSync(join(CACHE, "ofs-cli-test-"));
-}
-
-function claimBuild(dir: string): boolean {
-  try {
-    mkdirSync(dir);
-    return true;
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST")
-      return false;
-    throw error;
-  }
-}
-
-/** Only the worker that creates the directory writes it. Publish success after every write. */
-async function buildOnce(dir: string, build: () => void): Promise<void> {
-  const ready = `${dir}.ready`;
-  const failed = `${dir}.failed`;
-  if (claimBuild(dir)) {
-    try {
-      build();
-      writeFileSync(ready, "");
-    } catch (error) {
-      writeFileSync(failed, String(error));
-      throw error;
-    }
-    return;
-  }
-  const deadline = Date.now() + BUILD_TIMEOUT;
-  while (!existsSync(ready)) {
-    if (existsSync(failed))
-      throw new Error(`CLI build failed: ${readFileSync(failed, "utf8")}`);
-    if (Date.now() >= deadline) throw new Error(`CLI build timed out: ${dir}`);
-    await setTimeout(50);
-  }
 }
 
 function packageFiles(dir: string): void {
@@ -117,7 +73,7 @@ export function useBuiltCli(variant: Variant, timeout = BUILD_TIMEOUT) {
   let own: string | undefined;
   let root: string;
   beforeAll(async () => {
-    const shared = inject("cliBuildRoot");
+    const shared = inject("testBuildRoot");
     root = shared ?? (own = newCliBuildRoot());
     await buildCli(root, variant);
   }, timeout);

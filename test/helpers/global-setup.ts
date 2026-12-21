@@ -1,5 +1,5 @@
 /**
- * Sets up run-scoped scratch folders for shared fixtures and the CLI build. Workers create the
+ * Sets up run-scoped scratch folders for shared fixtures and the CLI and benchmark builds. Workers create the
  * fixtures and build the CLI on demand. Teardown removes the generated files.
  */
 import { spawnSync } from "node:child_process";
@@ -33,7 +33,7 @@ function selectGit(path: string | undefined): void {
 export default function setup(project: TestProject): () => void {
   const builds = newCliBuildRoot();
   const newBuild = () => {
-    project.provide("cliBuildRoot", mkdtempSync(join(builds, "run-")));
+    project.provide("testBuildRoot", mkdtempSync(join(builds, "run-")));
   };
   newBuild();
   // A watch rerun must rebuild from current sources and preserve any in-flight build.
