@@ -12,12 +12,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
-import {
-  cloneCheckout,
-  makeRemote,
-  setupGh,
-  writeDeliverFactory,
-} from "./delivery.js";
+import { makeDeliveryRepos, setupGh, writeDeliverFactory } from "./delivery.js";
 import type { FakeGh, GhReply } from "./fake-gh.js";
 import { cli, fakeDrivers, type CliRun } from "../runtime/helpers.js";
 
@@ -108,8 +103,9 @@ export async function setupStack(
     spec,
   );
   const remoteDir = temp("remote");
-  const remote = makeRemote(remoteDir, { "README.md": "# demo app\n" });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(remoteDir, temp("checkout"), {
+    "README.md": "# demo app\n",
+  });
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },

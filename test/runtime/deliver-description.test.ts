@@ -13,9 +13,8 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
-  cloneCheckout,
   git,
-  makeRemote,
+  makeDeliveryRepos,
   mapRoles,
   refsOf,
   setupGh,
@@ -101,8 +100,11 @@ async function setup(options: SetupOptions) {
   };
   if (options.tracker !== false) spec.tracker = TRACKER;
   const factory = writeDeliverFactory(join(temp("factory"), FACTORY), spec);
-  const remote = makeRemote(temp("remote"), { "README.md": "# demo app\n" });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    { "README.md": "# demo app\n" },
+  );
   mapRoles(home);
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
