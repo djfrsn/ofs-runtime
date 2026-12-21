@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { reply } from "../../src/exec/fake-agent.js";
 import { agentTask } from "../../src/mcp/records.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { listTasks } from "../../src/runtime/api.js";
@@ -47,11 +48,12 @@ const OpenGate = z.looseObject({
   taskId: z.string(),
   ticket: z.string().optional(),
 });
-/** `ofs improve --report --json`: the signals it counted and the task it is of. */
+/** `ofs improve --report --json`: the signals it counted, the task it is of, and its patterns. */
 const Report = z.looseObject({
   task: z.string().optional(),
   signals: z.number(),
   excluded: z.looseObject({ otherTasks: z.number() }),
+  patterns: z.array(z.looseObject({ id: z.string(), candidate: z.boolean() })),
 });
 /** How a run ended, as `ofs resume --json` prints it (`RunSummary`). */
 const Outcome = z.looseObject({
@@ -224,6 +226,48 @@ describe("the key beside the id in what a run reports", () => {
     );
   });
 
+  it("names it in what resume, clean, resolve and retry report of a task found by key", async () => {
+    const s = await scratch("said");
+    const done = await start(s, "the slice", KEY);
+    const gateId = gateIdFrom((await s.run(["show", done])).out);
+    expect((await s.run(["answer", gateId, "approve"])).code).toBe(0);
+    const named = `task ${done} (ticket ${KEY})`;
+
+    // `ofs resume` of a finished task answers from its own text, not from a run.
+    const resumed = await s.run(["resume", KEY]);
+    expect(resumed.out).toContain(`${named} is completed`);
+    // `ofs clean` names the task it cleaned.
+    const cleaned = await s.run(["clean", KEY]);
+    expect(cleaned.code, cleaned.err).toBe(0);
+    expect(cleaned.out).toContain(`${named} in ${s.factory} (completed)`);
+
+    // A failed task, resolved by hand and then retried, says the same.
+    const failing = fakeDrivers(
+      sampleRules([
+        {
+          kind: "stage",
+          stage: "implement",
+          reply: reply.done({ summary: "nothing" }),
+        },
+      ]),
+    );
+    const broke = await cli(
+      ["run", "the slice that failed", "--factory", s.factory, "--ticket", KEY],
+      { home: s.home, cwd: s.home, driverFactory: failing.factory },
+    );
+    expect(broke.code).toBe(1);
+    const failed = taskIdFrom(broke.out);
+    const brokeName = `task ${failed} (ticket ${KEY})`;
+    expect(broke.out).toContain(`${brokeName} failed:`);
+    // Two tasks now carry the key, so these name the task by its id; the key is still printed.
+    const resolved = await s.run(["resolve", failed, "--note", "done by hand"]);
+    expect(resolved.code, resolved.err).toBe(0);
+    expect(resolved.out).toContain(`${brokeName} in ${s.factory} is failed`);
+    const retried = await s.run(["retry", failed, "--no-run"]);
+    expect(retried.code, retried.err).toBe(0);
+    expect(retried.out).toContain(`${brokeName} in ${s.factory} will be`);
+  });
+
   it("shows a long key in full, so the column can always be typed back", async () => {
     const s = await scratch("long");
     // Longer than the column is wide: a cut key could stand for two keys and could name no task.
@@ -390,27 +434,12 @@ describe("the commands that narrow by a task", () => {
     expect(unknown.code).not.toBe(0);
     expect(`${unknown.err}${unknown.out}`).toContain("ticket key");
 
-    // A task id needs no store: a factory registered and never run has none, and its report by
-    // task id is the empty report it has always been.
-    const fresh = "fresh-factory";
-    await registerFactory(
-      writeFactory(temp("fresh"), { name: fresh, repositories: [] }),
-      { env: personEnv({ OFS_HOME: s.home }) },
+    // A proposal (no --report) resolves the key too, in the factory it chooses: it counts the
+    // signals of that task alone, which it could not do with the key unresolved or ignored.
+    const pattern = present(
+      byKey.patterns.find((p) => p.candidate)?.id,
+      "a candidate of the keyed task",
     );
-    const empty = await s.run([
-      "improve",
-      "--report",
-      "--factory",
-      fresh,
-      "--task",
-      "t-zzzzzz",
-      "--json",
-    ]);
-    expect(empty.code, empty.err).toBe(0);
-    expect(parseJson(Report, empty.out).signals).toBe(0);
-
-    // A proposal (no --report) resolves the key too, in the factory it chooses: the refusal is
-    // about the pattern named, so the key reached a task before any model would be asked.
     const proposal = await s.run([
       "improve",
       "--factory",
@@ -418,10 +447,29 @@ describe("the commands that narrow by a task", () => {
       "--task",
       KEY,
       "--pattern",
-      "p-00000000-1",
+      pattern,
     ]);
-    expect(`${proposal.err}${proposal.out}`).toContain("p-00000000-1");
-    expect(`${proposal.err}${proposal.out}`).not.toContain("ticket key");
+    const said = `${proposal.out}${proposal.err}`;
+    expect(said).toContain(`${pattern}  1 signals, 1 tasks`);
+    expect(said).not.toContain("is not a candidate");
+  });
+
+  it("refuses a key of a factory that has never run, instead of failing on its missing store", async () => {
+    const s = await scratch("unrun");
+    const fresh = "never-run-factory";
+    await registerFactory(
+      writeFactory(temp("never-run"), { name: fresh, repositories: [] }),
+      { env: personEnv({ OFS_HOME: s.home }) },
+    );
+    const base = ["improve", "--report", "--factory", fresh];
+    // A task id needs no store: the report of a factory never run is the empty one it always was.
+    const byId = await s.run([...base, "--task", "t-zzzzzz", "--json"]);
+    expect(byId.code, byId.err).toBe(0);
+    expect(parseJson(Report, byId.out).signals).toBe(0);
+    // A key needs one, and a factory without a store carries no key: a usage error (exit 2).
+    const byKey = await s.run([...base, "--task", KEY]);
+    expect(byKey.code).toBe(2);
+    expect(byKey.err).toContain(`names no task of ${fresh}`);
   });
 
   it("takes a key with dots at ofs run and refuses one with a separator", async () => {

@@ -53,7 +53,9 @@ describe("the branch the workspace provider is given", () => {
       gitIn(checkout, "branch", "--list", "ofs/*", "--format=%(refname:short)"),
     ).toBe(old);
   });
+});
 
+describe("what a reader of a task's worktrees reports", () => {
   it("reports the logged repositories and their branches, whatever the manifest holds", async () => {
     const home = temp("reader-home");
     const checkout = makeRepo(
@@ -107,7 +109,56 @@ describe("the branch the workspace provider is given", () => {
     ]);
   });
 
-  it("names no task branch for several worktrees whose logged branches differ", async () => {
+  it("reports no worktree for a task whose log records none, and takes no checkout of another folder", async () => {
+    const home = temp("empty-home");
+    const checkout = makeRepo(
+      join(temp("empty-repo"), "empty"),
+      "git@github.com:acme-test/empty.git",
+    );
+    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => checkout });
+    const paths = factoryPaths(
+      { name: "empty-factory", root: join(home, "f") },
+      { OFS_HOME: home },
+    );
+    const taskId = "t-empty1";
+    const made = await provider.prepare({
+      paths,
+      repositories: [{ owner: "acme-test", name: "empty" }],
+      taskId,
+      request: "x",
+    });
+    const dir = taskWorkspacePath(paths, taskId);
+    const logged = present(made.repos, "the prepared repositories");
+
+    // A log that records **no** worktree (a plain folder) says the task has none, however many
+    // the manifest claims: an empty record is a record, not a missing one (decision 235).
+    expect(taskWorktrees(dir, [])).toEqual([]);
+    expect(taskWorktrees(dir, logged)).toHaveLength(1);
+
+    // A manifest entry of the right repository but another folder may not say which checkout the
+    // logged worktree belongs to: `ofs show` reads the branch's head there and `ofs clean`
+    // removes the worktree there.
+    writeManifest(dir, {
+      repos: [
+        {
+          repo: "acme-test/empty",
+          dir: "somewhere-else",
+          branch: `ofs/${taskId}`,
+          baseCommit: "0".repeat(40),
+          checkout: join(home, "not-the-checkout"),
+        },
+      ],
+    });
+    const read = taskWorktrees(dir, logged);
+    expect(read).toHaveLength(1);
+    expect(read[0]?.checkout).not.toBe(join(home, "not-the-checkout"));
+    // The worktree folder is still the log's, so the checkout it finds is the real one.
+    expect(read[0]?.checkout).toBe(checkout);
+  });
+});
+
+describe("the task branch of a workspace of several worktrees", () => {
+  it("names none when the logged branches differ", async () => {
     const home = temp("several-home");
     const first = makeRepo(
       join(temp("several-a"), "alpha"),

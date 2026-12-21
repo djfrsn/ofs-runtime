@@ -37,6 +37,25 @@ import type { RegisteredFactory } from "../registry/config.js";
 export interface StoreSource {
   factories(): RegisteredFactory[];
   store(entry: RegisteredFactory): Store;
+  /**
+   * The store of one factory, or undefined when it cannot be read — a factory registered and
+   * never run has none (`ReadHome.tryStore`). A source that creates the store it is asked for
+   * (the `Runtime`) leaves this out.
+   */
+  tryStore?(entry: RegisteredFactory): Store | undefined;
+}
+
+/**
+ * The store of `entry` for a lookup, or undefined when the factory has no state yet: a task of it
+ * can then be named by nothing, and the caller refuses rather than failing on the missing store.
+ */
+export function storeOf(
+  source: StoreSource,
+  entry: RegisteredFactory,
+): Store | undefined {
+  return source.tryStore === undefined
+    ? source.store(entry)
+    : source.tryStore(entry);
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */
@@ -262,11 +281,19 @@ function taskList(found: readonly (Located & { task: TaskRecord })[]): string {
     .join(", ");
 }
 
+/** The refusal for a name no task of `where` carries, also when that factory has no state yet. */
+export function noTaskNamed(named: string, where: string): LookupError {
+  return new LookupError(
+    `${JSON.stringify(named)} names no task of ${where}: it is not a task id (task ids look like t-k3m9qa) and no task of that factory carries it as a ticket key`,
+  );
+}
+
 /**
  * The task of **one** factory's store that `named` names: a task id, or a ticket key exactly one
  * of its tasks carries (decision D-key-2). `where` names the factory in the refusals. For the
- * commands that act on one chosen factory (`ofs verify --factory`, `ofs score`); the ones that
- * search every registered factory use `locateTask`.
+ * commands that act on one chosen factory (`ofs verify --factory`, `ofs score`, `ofs improve
+ * --task`, `ofs run --onto`) and for every CLI command whose current directory chooses one; the
+ * readers that take no factory at all (the MCP tools, the control room) use `locateTask`.
  */
 export function taskNamed(
   store: Store,
@@ -283,11 +310,7 @@ export function taskNamed(
     .listTasks()
     .filter((t) => storedTicket(store, t.id) === named);
   const [hit, ...others] = found;
-  if (hit === undefined) {
-    throw new LookupError(
-      `${JSON.stringify(named)} names no task of ${where}: it is not a task id (task ids look like t-k3m9qa) and no task of that factory carries it as a ticket key`,
-    );
-  }
+  if (hit === undefined) throw noTaskNamed(named, where);
   if (others.length > 0) {
     throw new LookupError(
       `${found.length} tasks of ${where} carry the ticket key ${JSON.stringify(named)}, so it names none of them: ${found.map((t) => t.id).join(", ")}. Name the one you mean by its task id`,

@@ -9,6 +9,7 @@ import { factoryRef, locateTask } from "../../runtime/records.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface EvidenceFlags {
   out?: string;
@@ -22,9 +23,12 @@ export function evidenceAction(
   opts: EvidenceFlags,
 ): Promise<void> {
   const { io } = context;
-  return withRuntime(context, (runtime) => {
-    // A task id, or a ticket key only one task carries (decision D-key-2).
-    const { entry, store, task } = locateTask(runtime, named);
+  return withRuntime(context, async (runtime) => {
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const { entry, store, task } = locateTask(
+      runtime,
+      await taskIdOf(runtime, named, runtime),
+    );
     const taskId = task.id;
     const events = store.events(taskId);
     const summary = proofSummary(events);

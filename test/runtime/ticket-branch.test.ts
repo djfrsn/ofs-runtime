@@ -120,27 +120,35 @@ async function homeWithCheckout(prefix: string): Promise<Checkout> {
 }
 
 /**
- * Registers a second factory on the same home (no repositories) and gives it a task carrying
- * `key`, so a key of the first factory is a key two factories use.
+ * Registers a second factory on the same home (no repositories) and gives it one task per key, so
+ * a key of the first factory can be a key two factories use and a key of the second is one the
+ * first does not have.
  */
-async function otherFactoryWith(s: Checkout, key: string): Promise<string> {
+async function otherFactoryWith(
+  s: Checkout,
+  keys: readonly string[],
+): Promise<string[]> {
   const name = "other-factory";
   const drivers = fakeDrivers(sampleRules());
   const dir = writeFactory(temp("other"), { name, repositories: [] });
   const run = (args: string[]) =>
     cli(args, { home: s.home, cwd: s.home, driverFactory: drivers.factory });
   expect((await run(["register", dir])).code).toBe(0);
-  const started = await run([
-    "run",
-    "another factory's slice of the same name",
-    "--factory",
-    name,
-    "--ticket",
-    key,
-    "--detach",
-  ]);
-  expect(started.code, started.err).toBe(0);
-  return taskIdFrom(started.out);
+  const ids: string[] = [];
+  for (const key of keys) {
+    const started = await run([
+      "run",
+      `another factory's slice ${key}`,
+      "--factory",
+      name,
+      "--ticket",
+      key,
+      "--detach",
+    ]);
+    expect(started.code, started.err).toBe(0);
+    ids.push(taskIdFrom(started.out));
+  }
+  return ids;
 }
 
 describe("the branch of a task with a ticket key", () => {
@@ -221,7 +229,7 @@ describe("the branch of a task with a ticket key", () => {
     expect(gitIn(s.checkout, "branch", "--list", branch)).toContain(branch);
   });
 
-  it("names the parent of --onto by a ticket key of its own factory, and refuses a shared one", async () => {
+  it("names a task and the parent of --onto by a key of its own factory, and refuses a shared one", async () => {
     const s = await homeWithCheckout("ontokey");
     const parent = await s.run(["run", "the slice", "--ticket", KEY]);
     expect(parent.code, parent.err).toBe(0);
@@ -230,7 +238,22 @@ describe("the branch of a task with a ticket key", () => {
     expect(answered.code, answered.err).toBe(0);
     // Another registered factory carries the same key: the lookup is of the factory this task
     // starts in, so that task must not make the key ambiguous (decision D-key-2).
-    const elsewhere = await otherFactoryWith(s, KEY);
+    const [elsewhere, onlyElsewhere] = await otherFactoryWith(s, [
+      KEY,
+      "0.9.9-9",
+    ]);
+
+    // Every command run in this factory's checkout names this factory's task by the key, and the
+    // other factory's task neither answers for it nor makes it ambiguous.
+    const shown = await s.run(["show", KEY]);
+    expect(shown.code, shown.err).toBe(0);
+    expect(shown.out).toContain(`task ${parentId} in`);
+    // A key only the other factory carries names no task here: a command of this factory never
+    // reaches into another one.
+    const foreign = await s.run(["show", "0.9.9-9"]);
+    expect(foreign.code).toBe(2);
+    expect(foreign.err).toContain("names no task of ontokey-factory");
+    expect(foreign.err).not.toContain(String(onlyElsewhere));
 
     // The parent is named by its key: the record says which task it is, by task id.
     const child = await s.run([

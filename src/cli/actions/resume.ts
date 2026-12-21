@@ -7,7 +7,13 @@ import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueHere } from "../continue.js";
-import { formatGate, formatRepositories, withRuntime } from "../shared.js";
+import {
+  formatGate,
+  formatRepositories,
+  taskName,
+  withRuntime,
+} from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface ResumeFlags {
   json?: boolean;
@@ -32,21 +38,24 @@ export function resumeAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    const task = getTask(runtime, taskId);
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const task = getTask(runtime, await taskIdOf(runtime, taskId, runtime));
+    // Every line names the task as a run does: its id with its ticket key beside it.
+    const named = taskName(task.id, task.ticket);
     if (
       !opts.json &&
       ["completed", "failed", "cancelled"].includes(task.status) &&
       !owesFinally(runtime, task.id)
     ) {
       io.stdout(
-        `task ${task.id} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,
+        `${named} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,
       );
       if (task.status === "completed")
         io.stdout(formatRepositories(task.repositories));
       return task.status === "completed" ? EXIT.ok : EXIT.failed;
     }
     if (!opts.json && task.openGates.length > 0) {
-      io.stdout(`task ${task.id} waits at a gate; answer it first\n`);
+      io.stdout(`${named} waits at a gate; answer it first\n`);
       for (const gate of task.openGates) io.stdout(formatGate(gate));
       return EXIT.ok;
     }

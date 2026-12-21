@@ -11,6 +11,7 @@ import { readTaskLog } from "../../runtime/api.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface LogFlags {
   json?: boolean;
@@ -21,8 +22,9 @@ export function logAction(
   taskId: string,
   opts: LogFlags,
 ): Promise<void> {
-  return withRuntime(context, (runtime) => {
-    const log = readTaskLog(runtime, taskId);
+  return withRuntime(context, async (runtime) => {
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const log = readTaskLog(runtime, await taskIdOf(runtime, taskId, runtime));
     const { events } = log;
     if (opts.json) {
       context.io.stdout(renderLogJsonl(events));

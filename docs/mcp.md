@@ -93,8 +93,9 @@ the task belongs to. It is in the task record of every tool that returns one (fi
 `ofs/<key>-<task id>`. The description of the pull request the runtime opens carries one line with
 it, as a link when the factory names its tracker
 ([`delivery.md`](delivery.md#the-description)). A key is letters, digits, `.`, `-`, `_` and `#`, at
-most 64 characters, with no leading `.` and no `..`, and never shaped like a task id (decision
-D-key-1); anything else is a tool error before the task is created.
+most 64 characters, with no leading `.`, no `..`, no reserved Windows device name before a dot
+(`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision D-key-1); anything else is a
+tool error before the task is created.
 
 **Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
 the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **ticket key** otherwise.

@@ -114,7 +114,7 @@ export const schemas = {
       .min(1)
       .optional()
       .describe(
-        "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, and never shaped like a task id.",
+        "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, no leading . and no .., never the shape of a task id, and never a reserved Windows device name before a dot (CON., NUL., COM1., ...).",
       ),
     onto: z
       .string()

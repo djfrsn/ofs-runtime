@@ -471,12 +471,16 @@ The two are told apart by the task id pattern alone: an argument of the shape `t
 (decision D-key-2) — so `t-ABCD`, which the pattern does not match, is a key. A key of the task id
 shape is refused at `ofs run --ticket` and at `start_task`, before the task exists.
 
-A key exactly one task carries names that task. A key **several** tasks carry names none of them:
-the command refuses (exit 2) and lists each task with its factory, so the task id says which one
-is meant. A command that already acts on one factory (`ofs verify --factory`, `ofs score`,
-`ofs improve --task`, `ofs run --onto`) looks the key up in that factory alone, because the task it
-can name belongs to it; the others search every registered factory. A word that is neither is
-refused with both halves of the rule:
+A key is looked up **in the factory the current directory chooses** — the one `ofs tasks` and
+`ofs run` would act on, inside its folder or in a checkout it drives — because a key is the name a
+person gave a slice of *that* factory's plan and two factories may use the same key. A command run
+outside every factory and every mapped checkout looks the key up across all registered factories
+instead. A command that is given a factory of its own (`--factory`) uses that one.
+
+A key exactly one task of the factory carries names that task. A key **several** tasks carry names
+none of them: the command refuses (exit 2) and lists each task, so the task id says which one is
+meant. A task **id** is still looked up across every registered factory, wherever the command runs.
+A word that is neither is refused with both halves of the rule:
 
 ```console
 $ ofs show 0.2.5-2
@@ -485,7 +489,7 @@ task t-k3m9qa in web-factory (3f9a1c2e)
   ...
 
 $ ofs show 0.2.5-1
-error: 2 tasks carry the ticket key "0.2.5-1", so it names none of them: t-a1b2c3 in web-factory (3f9a1c2e), t-d4e5f6 in web-factory (3f9a1c2e). Name the one you mean by its task id
+error: 2 tasks of web-factory (3f9a1c2e) carry the ticket key "0.2.5-1", so it names none of them: t-a1b2c3, t-d4e5f6. Name the one you mean by its task id
 ```
 
 Two commands need a word about it. **`ofs resolve`** carries two things in one argument (decision

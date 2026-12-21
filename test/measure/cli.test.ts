@@ -283,6 +283,16 @@ describe("ofs score: naming the task", () => {
     const none = await cli(d.deps, ["score"]);
     expect(none.code).toBe(2);
     expect(none.stderr).toContain("needs a task");
+
+    // Two names for one task would score whichever the command picked: it refuses instead, and
+    // scores nothing (the judge is never asked).
+    const purposes = d.purposes.length;
+    const both = await cli(d.deps, ["score", keyed.id, "--task", collides.id]);
+    expect(both.code).toBe(2);
+    expect(both.stderr).toContain("not both");
+    expect(both.stderr).toContain(keyed.id);
+    expect(both.stderr).toContain(collides.id);
+    expect(d.purposes).toHaveLength(purposes);
   });
 });
 

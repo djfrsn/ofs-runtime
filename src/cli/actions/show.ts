@@ -11,6 +11,7 @@ import {
   json,
   withRuntime,
 } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 import { resolutionLine } from "./resolve-task.js";
 import { renderTaskTimes } from "./show-times.js";
 
@@ -101,11 +102,13 @@ export function showAction(
   opts: ShowFlags,
 ): Promise<void> {
   const { io } = context;
-  return withRuntime(context, (runtime) =>
-    opts.times
-      ? printTimes(io, readTaskTimes(runtime, taskId), opts.json === true)
-      : printTask(io, getTask(runtime, taskId), opts.json === true),
-  );
+  return withRuntime(context, async (runtime) => {
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const named = await taskIdOf(runtime, taskId, runtime);
+    return opts.times
+      ? printTimes(io, readTaskTimes(runtime, named), opts.json === true)
+      : printTask(io, getTask(runtime, named), opts.json === true);
+  });
 }
 
 /** The task as `ofs show` prints it. */

@@ -9,7 +9,8 @@ import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueAfter } from "./answer.js";
 import { humanTerminal } from "../human-terminal.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface AcceptFlags {
   all?: boolean;
@@ -47,16 +48,18 @@ export function acceptAction(
       }
       return EXIT.ok;
     }
-    const accepted = await acceptFactoryChange(runtime, taskId, terminal);
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const named = await taskIdOf(runtime, taskId, runtime);
+    const accepted = await acceptFactoryChange(runtime, named, terminal);
     if (opts.json && !opts.run) {
       json(io, { accepted });
       return EXIT.ok;
     }
-    // The task's own id, also when a person named it by its ticket key (decision D-key-2).
+    // The task's own id, with its key beside it, also when a person named it by that key.
     const id = accepted.task.id;
     if (!opts.json)
       io.stdout(
-        `task ${id} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
+        `${taskName(id, accepted.task.ticket)} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
       );
     return continueAfter(runtime, io, id, opts.run, opts.json === true);
   });

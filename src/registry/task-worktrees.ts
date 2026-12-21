@@ -40,16 +40,21 @@ type WorktreeFact = Pick<
 > & { dir: string; checkout?: string | undefined };
 
 /**
- * What a task's worktrees are: the repositories of its `workspace.prepared` when the caller read
- * them, else the manifest's. With the log, an entry of a repository the log does not name is left
- * out, and a repository the manifest has lost is still reported.
+ * What a task's worktrees are: the repositories its `workspace.prepared` records when the caller
+ * read that event, else the manifest's. A task whose log records **no worktree at all**
+ * (`repos: []`, a plain folder) therefore has none, however many the manifest claims — a record
+ * that is there and empty says as much as one with entries (decision 235).
+ *
+ * With the log, an entry of a repository the log does not name is left out, a repository the
+ * manifest has lost is still reported, and the manifest decides nothing but the checkout a
+ * worktree belongs to — and only when it agrees with the log about the worktree's folder.
  */
 function worktreeFacts(
   taskDir: string,
-  logged: readonly PreparedRepo[],
+  logged: readonly PreparedRepo[] | undefined,
 ): WorktreeFact[] {
   const manifest = readManifest(taskDir).repos;
-  if (logged.length === 0)
+  if (logged === undefined)
     return manifest.map((e) => ({
       repository: e.repo,
       dir: e.dir,
@@ -58,15 +63,18 @@ function worktreeFacts(
       checkout: e.checkout,
     }));
   return logged.map((r) => {
-    const entry = manifest.find((e) => e.repo === r.repository);
+    const entry = manifest.find(
+      (e) => e.repo === r.repository && e.dir === r.dir,
+    );
     const fact: WorktreeFact = {
       repository: r.repository,
       dir: r.dir,
       branch: r.branch,
       baseCommit: r.baseCommit,
     };
-    // The folder the manifest gives is used only to find the checkout; `prepareWorkspace` refuses
-    // a workspace whose folders disagree with the log, so the two agree wherever a task runs.
+    // Only the entry of this very worktree may say which checkout it belongs to: `ofs show` reads
+    // the branch's head there and `ofs clean` removes the worktree there, and neither runs the
+    // check of `prepareWorkspace` that holds the manifest to the log.
     if (entry?.checkout !== undefined) fact.checkout = entry.checkout;
     return fact;
   });
@@ -74,12 +82,13 @@ function worktreeFacts(
 
 /**
  * The worktrees recorded for a task (empty for a plain folder or a task never run). `logged` are
- * the repositories of the task's `workspace.prepared`, when the caller read them: the task's
- * repositories, folders, branches and bases are then the log's and not the manifest file's.
+ * the repositories of the task's `workspace.prepared`, when the caller read that event: the
+ * task's repositories, folders, branches and bases are then the log's and not the manifest
+ * file's. Leave it out — not empty — for a reader that has not read the log.
  */
 export function taskWorktrees(
   taskDir: string,
-  logged: readonly PreparedRepo[] = [],
+  logged?: readonly PreparedRepo[],
 ): TaskWorktree[] {
   return worktreeFacts(taskDir, logged).map((e) => {
     const path = join(taskDir, e.dir);
@@ -133,9 +142,9 @@ export async function removeTaskWorktrees(
   options: { force?: boolean; logged?: readonly PreparedRepo[] } = {},
 ): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
-  // The branch each line reports is the one the task's log records (`options.logged`), so
-  // cleaning names the same branch as the delivery and `ofs show` (decision D-key-3).
-  for (const wt of taskWorktrees(taskDir, options.logged ?? [])) {
+  // The worktrees and the branch of each are the ones the task's log records (`options.logged`),
+  // so cleaning acts on the same worktrees the delivery and `ofs show` name (decision D-key-3).
+  for (const wt of taskWorktrees(taskDir, options.logged)) {
     const base = {
       repository: wt.repository,
       path: wt.path,

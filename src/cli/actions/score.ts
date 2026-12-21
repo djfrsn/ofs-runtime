@@ -110,6 +110,14 @@ export async function scoreAction(
     setExitCode(EXIT.usage);
     return;
   }
+  // Two names for one task would score whichever the command picked: say so instead.
+  if (task !== undefined && opts.task !== undefined) {
+    io.stderr(
+      `error: ofs score takes the task once, as the argument or as --task, not both (${task} and ${opts.task})\n`,
+    );
+    setExitCode(EXIT.usage);
+    return;
+  }
   await withFactory(
     io,
     setExitCode,

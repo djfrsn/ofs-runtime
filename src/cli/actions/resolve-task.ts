@@ -9,7 +9,8 @@ import { resolveTask, type ResolveOptions } from "../../runtime/resolve.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 /** The flags of the task form, as commander hands them over. */
 export interface ResolveTaskFlags {
@@ -37,13 +38,15 @@ export function resolveTaskAction(
     const terminal = humanTerminal(context, runtime, "resolve a task");
     const options: ResolveOptions = { ...terminal, note: flags.note ?? "" };
     if (flags.commit !== undefined) options.commit = flags.commit;
-    const task = await resolveTask(runtime, taskId, options);
+    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    const named = await taskIdOf(runtime, taskId, runtime);
+    const task = await resolveTask(runtime, named, options);
     if (flags.json) {
       json(context.io, task);
       return EXIT.ok;
     }
     context.io.stdout(
-      `task ${task.id} in ${task.factory.name} is ${task.status} and marked resolved\n`,
+      `${taskName(task.id, task.ticket)} in ${task.factory.name} is ${task.status} and marked resolved\n`,
     );
     if (task.resolved !== undefined)
       context.io.stdout(`  ${resolutionLine(task.resolved)}\n`);

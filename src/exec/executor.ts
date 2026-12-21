@@ -687,7 +687,7 @@ export class Executor {
     };
     // One read of `task.created` answers both: the task this one is started on top of, whose
     // branch its workspace is prepared from (docs/delivery.md), and the name of its own branch,
-    // decided when it was created. A task created before 0.2.5 has no name there and is prepared
+    // decided when it was created. A task created before this was recorded has no name there and is prepared
     // on `ofs/<task id>` (decision D-key-3).
     const created = this.store.eventsOf(taskId, ["task.created"]);
     const onto = taskOnto(created);

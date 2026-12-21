@@ -229,7 +229,8 @@ declares for it and whether that source answers, and prints no token
   can write (decision 235) and never rebuilt from the task id. A task that carries a **ticket key**
   is on `ofs/<key>-<task id>`, so the branch and the pull request on it say which slice of the plan
   arrived; a task without one is on `ofs/<task id>`. The name is chosen **when the task is
-  created** and written into its `task.created`, so a task created before 0.2.5 is on
+  created** and written into its `task.created`, so a task whose `task.created` holds no branch name
+  — one created by any version before the one that ships this, the published 0.2.5 included — is on
   `ofs/<task id>` however long after the change it is first run, and a task whose workspace already
   exists keeps the branch its commits are on (decision D-key-3).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
@@ -351,8 +352,8 @@ Where each part comes from:
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
 the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
-and `#`, at most 64 characters, with no leading `.` and no `..`, and never shaped like a task id
-(decision D-key-1); a key that does not fit is a usage error before the task exists (exit 2, an
+and `#`, at most 64 characters, with no leading `.`, no `..`, no reserved Windows device name
+before a dot (`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision D-key-1); a key that does not fit is a usage error before the task exists (exit 2, an
 error result for `start_task`; decision 306), and it is percent-encoded where it goes into the
 tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)` with a tracker
 declared, and `Ticket: OFS-13` — text, with no link — without one.

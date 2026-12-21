@@ -12,6 +12,7 @@ import {
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface VerifyFlags {
   all?: boolean;
@@ -135,12 +136,20 @@ export async function verifyAction(
       context.setExitCode(EXIT.usage);
       return;
     }
-    // Without `--factory` the task id is looked up in every registered factory.
+    // Without `--factory` a task id is looked up in every registered factory, and a ticket key in
+    // the factory the current directory chooses (`taskIdOf`, decision D-key-2).
     const factory =
       opts.factory === undefined
         ? undefined
         : await selectFactory(selectOptions(context, opts.factory, env));
-    const result = verifyTask(home, taskId, factory ? { factory } : {});
+    const named =
+      factory === undefined
+        ? await taskIdOf(home, taskId, {
+            cwd: context.options.cwd,
+            env: context.options.env,
+          })
+        : taskId;
+    const result = verifyTask(home, named, factory ? { factory } : {});
     if (opts.json) json(io, result);
     else printTask(io, result);
     context.setExitCode(result.consistent ? EXIT.ok : EXIT.failed);

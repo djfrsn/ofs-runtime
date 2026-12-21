@@ -11,7 +11,7 @@ import {
 import type { ProposalRecord, ProposalView } from "../../improve/records.js";
 import { selectFactory, type SelectOptions } from "../../registry/registry.js";
 import { openReadHome } from "../../runtime/read.js";
-import { taskNamed } from "../../runtime/records.js";
+import { noTaskNamed, taskNamed } from "../../runtime/records.js";
 import { dismissImprovement, improveFactory } from "../../runtime/human.js";
 import { ImproveError } from "../../runtime/improve.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -229,7 +229,7 @@ async function printImproveReport(
   await readOnly(context, opts.factory, async (entry, home, env) => {
     const s = since(opts.since);
     const t = task(
-      () => home.store(entry),
+      () => home.tryStore(entry),
       `${entry.name} (${entry.id})`,
       opts.task,
     );
@@ -256,18 +256,20 @@ function since(text: string | undefined): number | undefined {
 
 /**
  * The task `--task` names, as the signals of the report are filtered by: a task id, or a ticket
- * key only one task of this factory carries (decision D-key-2). `store` is opened **only** for a
- * key: a factory that was registered and never run has no store, and a report of it by task id
- * stays the empty report it has always been.
+ * key only one task of this factory carries (decision D-key-2). `store` is asked **only** for a
+ * key, and a factory registered and never run has none: a report of it by task id stays the empty
+ * report it has always been, and a key of it names no task — a usage error, not a missing store.
  */
 function task(
-  store: () => Store,
+  store: () => Store | undefined,
   where: string,
   text: string | undefined,
 ): string | undefined {
   if (text === undefined) return undefined;
   if (TASK_ID_PATTERN.test(text)) return text;
-  return taskNamed(store(), text, where).id;
+  const open = store();
+  if (open === undefined) throw noTaskNamed(text, where);
+  return taskNamed(open, text, where).id;
 }
 
 /** `ofs improve`: the report, or a proposal session a person starts. */
