@@ -322,11 +322,12 @@ describe("poll triggers: the lifetime of a poll's record", () => {
       [],
     );
     expect(await t.pollAfterDays(2)).not.toContain("refused a");
-    // A listing that leaves it out for a poll does not make it new again.
+    // Listings that leave it out for longer than the kept days do not make it new again.
     t.items(item("b", { criteria: ["b is done"] }));
-    expect(await t.poll()).toContain("started t-");
+    expect(await t.pollAfterDays(2)).toContain("started t-");
+    expect(await t.pollAfterDays(2)).toContain("1 item, 0 new");
     t.items(item("a"));
-    expect(await t.poll()).not.toContain("refused a");
+    expect(await t.pollAfterDays(2)).not.toContain("refused a");
     t.items(item("a", { ticket: "../up" }));
     expect(await t.pollAfterDays(2)).toContain(
       'refused a: ticket "../up" is not',
@@ -336,12 +337,13 @@ describe("poll triggers: the lifetime of a poll's record", () => {
     expect(t.read((s) => s.listTasks())).toHaveLength(1);
   });
 
-  it("reads the refusals at a process's first poll without reading the poll records", async () => {
+  it("reads the refusals at a process's first poll for the listed keys only, not the poll records", async () => {
     const t = await setup();
-    // Three thousand polls behind it, each refusing an item.
+    // Three thousand polls behind it, each refusing another item, all still refused.
     t.read((s) =>
       s.transaction(() => {
-        for (let i = 0; i < 3000; i += 1)
+        for (let i = 0; i < 3000; i += 1) {
+          const key = `old-${i}`;
           s.recordPoll(
             {
               automation: "inbox",
@@ -354,20 +356,27 @@ describe("poll triggers: the lifetime of a poll's record", () => {
               new: 1,
               started: [],
               held: [],
-              refused: [{ key: `old-${i}`, reason: "no" }],
+              refused: [{ key, reason: "no" }],
             },
-            { keep: { days: 10_000, polls: 10_000 } },
+            {
+              keep: { days: 10_000, polls: 10_000 },
+              refusals: new Map([[key, "no"]]),
+            },
           );
+        }
       }),
     );
     const polls = vi.spyOn(Store.prototype, "polls");
     const refusals = vi.spyOn(Store.prototype, "pollRefusals");
     try {
-      t.items(item("a"));
-      expect(await t.poll()).toContain("1 item, 1 new; started t-");
+      t.items(item("a"), item("old-7"));
+      expect(await t.poll()).toContain("2 items, 2 new; started t-");
       expect(polls).not.toHaveBeenCalled();
-      expect(refusals).toHaveBeenCalledTimes(1);
-      expect(refusals.mock.results[0]?.value).toEqual(new Map());
+      // One lookup per listed key, whatever is behind it.
+      expect(refusals.mock.calls).toEqual([["inbox", ["a", "old-7"]]]);
+      expect(refusals.mock.results[0]?.value).toEqual(
+        new Map([["old-7", "no"]]),
+      );
     } finally {
       polls.mockRestore();
       refusals.mockRestore();

@@ -289,10 +289,9 @@ export class PollScheduler {
 
   /**
    * Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. Returns
-   * the items this poll listed that are still refused, with the reason last logged for each: a
-   * held item keeps the reason it had. The reasons already logged are read from the store
-   * (`Store.pollRefusals`, one row per refused item), never from the poll records, whose old ones
-   * are removed.
+   * the items this poll refused, with the reason now in force for each. The reasons already
+   * logged are read from the store for the listed keys only (`Store.pollRefusals`), never from
+   * the poll records, whose old ones are removed.
    */
   private async start(
     entry: RegisteredFactory,
@@ -301,13 +300,15 @@ export class PollScheduler {
     poll: Polled,
   ): Promise<Map<string, string>> {
     const { trigger, record } = poll;
-    const said = store.pollRefusals(trigger.automation);
+    const said = store.pollRefusals(
+      trigger.automation,
+      fresh.map((item) => item.key),
+    );
     const still = new Map<string, string>();
     for (const item of fresh) {
       const before = said.get(item.key);
       if (record.started.length >= trigger.maxItems) {
         record.held.push(item.key);
-        if (before !== undefined) still.set(item.key, before);
         continue;
       }
       try {

@@ -349,7 +349,6 @@ const POLL_TABLES = `
     automation TEXT NOT NULL,
     key TEXT NOT NULL,
     reason TEXT NOT NULL,
-    at INTEGER NOT NULL,
     PRIMARY KEY (automation, key)
   );
 `;
@@ -1175,10 +1174,10 @@ export class Store {
    * automation that are older than `keep.days` on the store's clock and not among its last
    * `keep.polls`. Nothing else is removed: no task, no event, no key.
    *
-   * `refusals`, given for a poll that did not fail, are the items it listed that are still
-   * refused, with the reason last logged for each (`pollRefusals`): their rows are written with
-   * the poll's time, the rows of the keys it started are removed, and a row no poll has listed for
-   * `keep.days` is removed. An item a listing leaves out for a while keeps its reason.
+   * `refusals`, given for a poll that did not fail, are the items it refused, with the reason
+   * last logged for each (`pollRefusals`): their rows are written, and the rows of the keys it
+   * started are removed. A refusal's row does not share the records' lifetime: it stays until its
+   * key starts a task, also while listings leave the item out.
    */
   recordPoll(
     poll: PollRecord,
@@ -1204,29 +1203,23 @@ export class Store {
       if (options.refusals === undefined) return;
       this.writeRefusals(
         automation,
-        at,
         options.refusals,
         poll.started.map((s) => s.key),
       );
-      this.db
-        .prepare("DELETE FROM trigger_refusals WHERE automation = ? AND at < ?")
-        .run(automation, before);
     });
   }
 
-  /** Writes the reasons of the items still refused at `at`, and removes those of `started`. */
+  /** Writes the reasons of the items refused, and removes those of the keys `started`. */
   private writeRefusals(
     automation: string,
-    at: number,
     refusals: ReadonlyMap<string, string>,
     started: readonly string[],
   ): void {
     const write = this.db.prepare(
-      `INSERT INTO trigger_refusals (automation, key, reason, at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (automation, key) DO UPDATE SET reason = excluded.reason, at = excluded.at`,
+      `INSERT INTO trigger_refusals (automation, key, reason) VALUES (?, ?, ?)
+         ON CONFLICT (automation, key) DO UPDATE SET reason = excluded.reason`,
     );
-    for (const [key, reason] of refusals)
-      write.run(automation, key, reason, at);
+    for (const [key, reason] of refusals) write.run(automation, key, reason);
     const remove = this.db.prepare(
       "DELETE FROM trigger_refusals WHERE automation = ? AND key = ?",
     );
@@ -1236,9 +1229,7 @@ export class Store {
   /**
    * Fills the refusals table the first time it is made, in a store whose poll records were
    * written before it: each item's last logged reason, unless a later poll started it. Read once,
-   * when the store is upgraded; afterwards the reasons are read from the table alone. A reason is
-   * logged once and not again while it holds, so its record says nothing of when the item was
-   * last listed: each row counts its lifetime from the upgrade.
+   * when the store is upgraded; afterwards the reasons are read from the table alone.
    */
   private seedRefusals(): void {
     const last = new Map<string, Map<string, string>>();
@@ -1253,26 +1244,29 @@ export class Store {
       for (const r of poll.refused) said.set(r.key, r.reason);
       for (const s of poll.started) said.delete(s.key);
     }
-    const now = this.now();
     this.transaction(() => {
       for (const [automation, said] of last)
-        this.writeRefusals(automation, now, said, []);
+        this.writeRefusals(automation, said, []);
     });
   }
 
   /**
-   * The reason each item of `automation` still refused was last logged with, by key: one row per
-   * item, whatever the number of polls behind it.
+   * The reason each of `keys` of `automation` still refused was last logged with, by key: one row
+   * looked up per key a poll lists, whatever the number of polls or refused keys behind it.
    */
-  pollRefusals(automation: string): Map<string, string> {
+  pollRefusals(
+    automation: string,
+    keys: readonly string[],
+  ): Map<string, string> {
     const said = new Map<string, string>();
     if (!this.hasPollTable("trigger_refusals")) return said;
-    const rows = this.db
-      .prepare(
-        "SELECT key, reason FROM trigger_refusals WHERE automation = ? ORDER BY key",
-      )
-      .all(automation);
-    for (const row of rows) said.set(str(row["key"]), str(row["reason"]));
+    const read = this.db.prepare(
+      "SELECT reason FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of keys) {
+      const row = read.get(automation, key);
+      if (row !== undefined) said.set(key, str(row["reason"]));
+    }
     return said;
   }
 

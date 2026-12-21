@@ -88,7 +88,7 @@ describe("poll log: what recording a poll removes", () => {
     }
   });
 
-  it("keeps the refusals of an automation apart from its records", () => {
+  it("keeps the refusals of an automation apart from its records, until the key starts", () => {
     let clock = NOW;
     const store = open(() => clock);
     try {
@@ -97,33 +97,41 @@ describe("poll log: what recording a poll removes", () => {
         ["x", "r1"],
         ["y", "r1"],
       ]);
+      const keys = ["x", "y"];
       store.recordPoll(
         {
           ...poll("a", NOW),
-          refused: [...both].map(([key, reason]) => ({ key, reason })),
+          refused: [...both].map(([key, reason]) => refused(key, reason)),
         },
         { keep, refusals: both },
       );
       // A failed poll gives none: the refusals stay as they were.
       store.recordPoll({ ...poll("a", NOW), result: "failed" }, { keep });
-      expect(store.pollRefusals("a")).toEqual(both);
-      // A listing that leaves `x` out for a while does not forget its reason.
-      store.recordPoll(poll("a", NOW), {
+      expect(store.pollRefusals("a", keys)).toEqual(both);
+      // Only the keys asked for are read; another automation has none.
+      expect(store.pollRefusals("a", ["y", "w"])).toEqual(
+        new Map([["y", "r1"]]),
+      );
+      expect(store.pollRefusals("b", keys)).toEqual(new Map());
+      // Left out of the listings for longer than the kept days, `x` keeps its reason.
+      clock = NOW + 10 * DAY;
+      store.recordPoll(poll("a", clock), {
         keep,
-        refusals: new Map([["y", "r1"]]),
+        refusals: new Map([["y", "r2"]]),
       });
-      expect(store.pollRefusals("a")).toEqual(both);
-      expect(store.pollRefusals("b")).toEqual(new Map());
+      expect(store.polls("a")).toHaveLength(1);
+      expect(store.pollRefusals("a", keys)).toEqual(
+        new Map([
+          ["x", "r1"],
+          ["y", "r2"],
+        ]),
+      );
       // A key that starts is no longer refused.
       store.recordPoll(
-        { ...poll("a", NOW), started: [{ key: "y", taskId: "t-1" }] },
+        { ...poll("a", clock), started: [{ key: "y", taskId: "t-1" }] },
         { keep, refusals: new Map() },
       );
-      expect(store.pollRefusals("a")).toEqual(new Map([["x", "r1"]]));
-      // Not listed for longer than the kept days, `x` is forgotten.
-      clock = NOW + 2 * DAY;
-      store.recordPoll(poll("a", clock), { keep, refusals: new Map() });
-      expect(store.pollRefusals("a")).toEqual(new Map());
+      expect(store.pollRefusals("a", keys)).toEqual(new Map([["x", "r1"]]));
     } finally {
       store.close();
     }
@@ -160,7 +168,9 @@ describe("poll log: what recording a poll removes", () => {
     db.close();
     const again = open(() => NOW, dir);
     try {
-      expect(again.pollRefusals("a")).toEqual(new Map([["x", "r2"]]));
+      expect(again.pollRefusals("a", ["x", "z"])).toEqual(
+        new Map([["x", "r2"]]),
+      );
     } finally {
       again.close();
     }
