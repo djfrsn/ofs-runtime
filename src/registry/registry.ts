@@ -240,7 +240,7 @@ export interface RegisterResult {
 }
 
 /**
- * Validates the factory at `path`, from the source it will be read from (D-ref-1), and records
+ * Validates the factory at `path`, from the source it will be read from (414), and records
  * it. `checkouts` maps `owner/name` keys to directories; `source` sets or resets the source.
  */
 export async function registerFactory(
@@ -257,7 +257,7 @@ export async function registerFactory(
   // Loaded here: selecting a factory reads no git source (373).
   const sources = await import("./register-source.js");
   const config = readConfig(env);
-  // A factory read from a branch needs no folder in the checkout (D-ref-4).
+  // A factory read from a branch needs no folder in the checkout (417).
   const at = sources.registeredFolder(path, config.factories, options.source);
   if ("refused" in at) throw new RegistryError(at.refused);
   const { root, existing, source } = at;
@@ -304,7 +304,7 @@ export async function registerFactory(
   let created = true;
   updateConfig(env, (c) => {
     const same = c.factories.find((f) => f.path === root);
-    // The entry checked and validated against must still be the one replaced (D-ref-1).
+    // The entry checked and validated against must still be the one replaced (414).
     const changed = sources.replacedProblem(same, existing);
     if (changed !== undefined) throw new RegistryError(changed);
     if (same) {
@@ -406,7 +406,7 @@ export interface SelectOptions {
    * A task is created on the choice: a factory read from a remote-tracking branch is fetched
    * before its `repositories` are read, and the commit they were read at is put here by factory
    * id, so the task is created on the commit whose declaration chose it. Absent, the branch is
-   * read as last fetched (D-ref-4).
+   * read as last fetched (417).
    */
   fetched?: Map<string, BranchCommit>;
 }
@@ -463,7 +463,7 @@ export async function selectFactory(
       ? found.map((r) => describeRemote(r.repo)).join(", ")
       : `the checkout at ${top}`;
   if (matches.length === 0) {
-    // A factory whose source branch could not be read may be the one: say why (D-ref-4).
+    // A factory whose source branch could not be read may be the one: say why (417).
     const unread = problems.map((p) => `\nnot read: ${p}`).join("");
     throw new RegistryError(
       `no registered factory drives ${what}; pass --factory <name | id | path>.${unread}\n${candidatesText(factories)}`,

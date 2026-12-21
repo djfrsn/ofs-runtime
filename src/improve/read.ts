@@ -89,7 +89,7 @@ export interface ReportRequest {
   includeUnvalidated?: boolean;
   /**
    * The folder the factory's settings and scorers are read from: the source a proposal is made
-   * from. Default: the folder a viewer reads (`viewedSourceFolder`, D-ref-4), never the working
+   * from. Default: the folder a viewer reads (`viewedSourceFolder`, 417), never the working
    * tree of a factory read from a branch.
    */
   root?: string;

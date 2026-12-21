@@ -1,5 +1,5 @@
 /**
- * The source `ofs register` records for a factory (docs/config.md, D-ref-1): `--branch <name>`
+ * The source `ofs register` records for a factory (docs/config.md, 414): `--branch <name>`
  * sets it, `--worktree` sets it back to the working tree, and neither keeps what the entry has.
  */
 import { join, relative, resolve } from "node:path";
@@ -21,7 +21,7 @@ export type RegisteredSource =
 
 /**
  * The path `ofs register` records for `path`: its real path, or, when the checkout does not hold
- * the folder (a factory read from a branch, D-ref-4), the real path of the nearest folder above
+ * the folder (a factory read from a branch, 417), the real path of the nearest folder above
  * it with the rest of the path. Undefined when no folder above it is there either.
  */
 function registeredRoot(path: string): string | undefined {
@@ -35,7 +35,7 @@ function registeredRoot(path: string): string | undefined {
 /**
  * The folder `ofs register` records, the entry it has already, and its source after the command;
  * refused when the folder is not there and the factory is read from the working tree (one read
- * from a branch needs no folder in the checkout, D-ref-4).
+ * from a branch needs no folder in the checkout, 417).
  */
 export function registeredFolder(
   path: string,
@@ -69,7 +69,7 @@ function sourceAfter(
 
 /**
  * Whether `ofs register` changes where a factory registered already is read from: only a person
- * does that (D-ref-1), as only a person accepts a changed factory, since every new task then runs
+ * does that (414), as only a person accepts a changed factory, since every new task then runs
  * other files.
  */
 export function changesSource(
@@ -132,7 +132,7 @@ export async function registerSource(
  * Why registering again is refused: the factory it reads is named differently from the one
  * registered, and either the source changes or the factory is read from a branch. A new name is
  * a new factory id, and the tasks of the old one would no longer be found through the registry
- * (D-ref-4); a branch moves without anyone registering it, so a commit that renames the factory
+ * (417); a branch moves without anyone registering it, so a commit that renames the factory
  * must not rename the entry silently. Undefined when the name is kept, and when a factory read
  * from the working tree is registered again as it is (a rename then works as it always has).
  */

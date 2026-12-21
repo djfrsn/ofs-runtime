@@ -180,7 +180,7 @@ under (decisions 256 to 260, roadmap E7):
 ### Where the files come from
 
 A registered factory is read from its **working tree** or from a **branch**
-([`config.md`](config.md#where-a-factory-is-read-from), decisions D-ref-1 to D-ref-4).
+([`config.md`](config.md#where-a-factory-is-read-from), decisions 414 to 417).
 `task.created` records which in `factorySource`: the source (`worktree` or `branch`), the
 commit, and
 

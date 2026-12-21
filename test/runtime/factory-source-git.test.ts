@@ -1,5 +1,5 @@
 /**
- * A factory read from a branch, the cases of git itself (docs/config.md, D-ref-1 to D-ref-4):
+ * A factory read from a branch, the cases of git itself (docs/config.md, 414 to 417):
  * what a commit may hold, replacement objects, a local branch named like a remote one, the
  * one ref a fetch may write, a change of source that would rename the factory, choosing a factory
  * by the repositories its branch declares, aliases, commands that stay offline, `ofs accept

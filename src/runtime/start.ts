@@ -75,7 +75,7 @@ async function runnableTasks(
       if (runnable(store, task.id)) out.push(task);
       continue;
     }
-    // The end steps of the task's own source (D-ref-2). A source that cannot be read is not
+    // The end steps of the task's own source (415). A source that cannot be read is not
     // "nothing owed": a task that recorded a digest is run, and the run says why it cannot.
     const steps = await taskFinallySteps(runtime, entry, task.id);
     const owes =
@@ -91,7 +91,7 @@ const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
   `${entry.name} ${task.id}`;
 
 /**
- * The source of the files a task runs on, as a build key (D-ref-1): the commit of a branch task,
+ * The source of the files a task runs on, as a build key (414): the commit of a branch task,
  * else `worktree`.
  */
 function sourceKeyOf(
@@ -123,7 +123,7 @@ function scopeText(source: string | undefined): string {
 
 /**
  * What `ofs start` cannot use now: a whole factory (a store that does not open), or the tasks of
- * one source of its files (files that do not validate, on the working tree or one commit; D-ref-3).
+ * one source of its files (files that do not validate, on the working tree or one commit; 416).
  * Each is left alone for `delayMs` and then looked at again: a factory's files are read at every
  * run, so a file caught half-way through an edit must not stop the factory for good. The reason
  * is logged once, and again only when it changes.
@@ -178,7 +178,7 @@ function reportFailure(
   } else if (error instanceof FactoryNotRunnableError) {
     // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
     const said = `${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`;
-    // Only the tasks on the same files wait: the working tree's, or one commit's (D-ref-3).
+    // Only the tasks on the same files wait: the working tree's, or one commit's (416).
     ctx.broken.skip(entry, said, sourceKeyOf(ctx.runtime, entry, task.id));
   } else {
     ctx.result.errors += 1;
@@ -226,7 +226,7 @@ export async function runStartLoop(
     const run = (async () => {
       try {
         // A build of the files as they are now; a task still running on an older one keeps it.
-        // Read from the task's own source: a branch task stays on its commit (D-ref-2).
+        // Read from the task's own source: a branch task stays on its commit (415).
         const use = await runtime.use(entry, task.id);
         let outcome: RunOutcome;
         try {

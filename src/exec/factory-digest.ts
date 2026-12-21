@@ -135,7 +135,7 @@ export function factoryState(store: Store, taskId: string): FactoryState {
 }
 
 /**
- * Where the task's factory was read from, from its `task.created` (D-ref-1); undefined for a
+ * Where the task's factory was read from, from its `task.created` (414); undefined for a
  * task created before the source was recorded.
  */
 export function factorySource(

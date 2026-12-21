@@ -26,7 +26,7 @@ export interface ResumeFlags {
  */
 async function owesFinally(runtime: Runtime, taskId: string): Promise<boolean> {
   const { entry, store } = locateTask(runtime, taskId);
-  // The steps of the task's own source, a branch task's commit (D-ref-2). A source that cannot
+  // The steps of the task's own source, a branch task's commit (415). A source that cannot
   // be read is not taken for "nothing owed": the run goes ahead and says why it cannot.
   const steps = await taskFinallySteps(runtime, entry, taskId);
   if (steps === undefined) return true;

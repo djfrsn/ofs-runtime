@@ -1,5 +1,5 @@
 /**
- * The state of the working tree a factory is read from, as a task records it (D-ref-1): the
+ * The state of the working tree a factory is read from, as a task records it (414): the
  * commit and branch checked out, how far behind its upstream it is as last fetched, and whether
  * the factory's folder has uncommitted changes. Reads only; no optional lock is taken, so the
  * user's index is not written.

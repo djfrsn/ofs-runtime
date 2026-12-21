@@ -6,7 +6,7 @@ import type { Runtime } from "./runtime.js";
 /**
  * The factory a command acts on (`factory`: name, id or path; else the runtime's current directory
  * decides). `fetched` is for a command that creates a task: a branch source is fetched before its
- * declarations choose, and the commit they were read at is put there (D-ref-4).
+ * declarations choose, and the commit they were read at is put there (417).
  */
 export function chooseFactory(
   runtime: Runtime,

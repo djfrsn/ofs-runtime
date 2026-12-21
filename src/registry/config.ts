@@ -56,7 +56,7 @@ const NOT_A_NAME =
 const HEAD_PART = /(?:^|\/)HEAD$/;
 
 /**
- * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, D-ref-1);
+ * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, 414);
  * undefined when it can. A short branch name, local (`main`) or remote-tracking (`origin/main`).
  * A commit id is refused: the source is a name that moves.
  */
@@ -93,7 +93,7 @@ const factoryEntrySchema = z
     /** Absolute (real) path of the factory root. */
     path: absolutePath,
     /**
-     * Where the factory's files are read from (docs/config.md, D-ref-1): absent, the working
+     * Where the factory's files are read from (docs/config.md, 414): absent, the working
      * tree of `path`; `branch`, the commit that branch of `path`'s repository names.
      */
     source: z

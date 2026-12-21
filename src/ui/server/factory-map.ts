@@ -81,7 +81,7 @@ function missingRoot(entry: RegisteredFactory): DiagnosticView {
 /**
  * The folder the map reads the factory from: its working tree, or the commit its source branch
  * names as last fetched, from the copy a task or `ofs register` wrote (a viewer neither fetches
- * nor writes a copy; D-ref-4). A source that cannot be read, or a commit not copied yet, is a
+ * nor writes a copy; 417). A source that cannot be read, or a commit not copied yet, is a
  * diagnostic that names the setting.
  */
 async function mapRoot(

@@ -191,7 +191,7 @@ export async function cancelTask(
     const config = runtime.config();
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
-      // The steps of the task's own source: a branch task's commit (D-ref-2).
+      // The steps of the task's own source: a branch task's commit (415).
       root: (await runtime.source(entry, taskId, { withState: false })).root,
     };
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
@@ -278,7 +278,7 @@ export async function acceptFactoryChange(
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
   const { entry, store, task } = locateTask(runtime, named);
-  // From the task's own source: the working tree as it is now, or the task's commit (D-ref-2).
+  // From the task's own source: the working tree as it is now, or the task's commit (415).
   const digest = await runtime.freshDigest(entry, task.id);
   const accepted = acceptFactory(store, task.id, digest, actorOf(actor));
   const out: AcceptedChange = {
@@ -301,7 +301,7 @@ export async function acceptFactoryChanges(
 ): Promise<AcceptedChange[]> {
   assertHuman(runtime, "accept a factory change");
   const store = runtime.store(entry);
-  // Each task from its own source (D-ref-2), one read per source, and every source read and
+  // Each task from its own source (415), one read per source, and every source read and
   // validated before the first acceptance is written: a source that fails accepts nothing.
   const digests = new Map<string, Promise<string>>();
   const changed: { task: TaskRecord; current: string; digest: string }[] = [];

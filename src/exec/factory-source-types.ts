@@ -1,6 +1,6 @@
 /**
  * Where a task's factory was read from (`task.created`'s `factorySource`, docs/config.md and
- * docs/execution.md, D-ref-1). Types and the one-line text every reader shows; no reading of git.
+ * docs/execution.md, 414). Types and the one-line text every reader shows; no reading of git.
  */
 
 /** The record of the source a task's factory was read from, as `task.created` holds it. */

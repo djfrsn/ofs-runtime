@@ -384,7 +384,7 @@ export interface TaskDeliveryView {
 
 /**
  * Where a task's factory was read from, as its `task.created` records it (docs/execution.md,
- * D-ref-1): the working tree of the registered folder, or the commit a branch named.
+ * 414): the working tree of the registered folder, or the commit a branch named.
  */
 export interface FactorySourceView {
   source: "worktree" | "branch";

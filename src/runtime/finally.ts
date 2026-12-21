@@ -27,7 +27,7 @@ const blueprintSchema = z.object({
 });
 
 /**
- * The `x-ofs.finally` steps of the task's own factory (D-ref-2): the registered folder, or a
+ * The `x-ofs.finally` steps of the task's own factory (415): the registered folder, or a
  * branch task's commit, whose copy is written again from git when it is gone or lost its
  * `factory.yaml` (no git runs while the copy is whole). Undefined when that source cannot be
  * read, or a commit's copy holds a `factory.yaml` that cannot be read: that is not "no steps",
@@ -114,7 +114,7 @@ export async function underOwnFactory(
 export interface FinallyForOptions {
   /** The machine's rule for the environment of commands the runtime runs (docs/config.md). */
   commands: CommandEnvRule;
-  /** The folder the task's factory is read from (D-ref-1). Default: the registered folder. */
+  /** The folder the task's factory is read from (414). Default: the registered folder. */
   root?: string;
   /** Called before each step runs, so a command can print it. */
   onStep?: (step: FinallyStep) => void;

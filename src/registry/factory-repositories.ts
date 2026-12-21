@@ -15,7 +15,7 @@ import { gitSync, unlinkedFolder } from "./git.js";
 
 /**
  * The folder a viewer reads a registered factory's files from, synchronously and without
- * writing (the control room's overview; D-ref-4): the registered folder for the working tree,
+ * writing (the control room's overview; 417): the registered folder for the working tree,
  * else the copy of the commit the source branch names as last fetched. Nothing is fetched and
  * nothing is copied: undefined when the branch names no commit or no task or `ofs register`
  * wrote the copy of its commit yet.
@@ -31,7 +31,7 @@ export function viewedSourceFolder(
   const cwd = unlinkedFolder(entry.path);
   if (cwd === undefined) return undefined;
   // A local branch of that name first, as git and the runtime resolve it, and an alias of a
-  // branch (a symbolic ref) is no source at all, as the runtime refuses it (D-ref-4).
+  // branch (a symbolic ref) is no source at all, as the runtime refuses it (417).
   const commitOf = (ref: string) =>
     gitSync(cwd, ["symbolic-ref", "--quiet", ref]) === undefined
       ? gitSync(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])
@@ -94,7 +94,7 @@ function declaredRepositories(root: string): RepoRef[] {
 }
 
 /**
- * The `repositories` a registered factory declares, read from its source (D-ref-1, D-ref-4): the
+ * The `repositories` a registered factory declares, read from its source (414, 417): the
  * working tree, or `factory.yaml` on its branch. With `fetched` (a task is created on the
  * answer) the branch is fetched first and the commit it was read at is put in `fetched` by
  * factory id, so the task is created on that same commit; else it is read as last fetched.

@@ -1,6 +1,6 @@
 /**
  * A factory read from a branch, and what the person's checkout and registry do around it
- * (docs/config.md, D-ref-4): a checkout without the factory's folder, a branch that renames the
+ * (docs/config.md, 417): a checkout without the factory's folder, a branch that renames the
  * factory, the commit a selection read, two folders one file system takes for one, and
  * `ofs accept --all` beside another process.
  */

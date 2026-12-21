@@ -104,7 +104,7 @@ export interface PayloadMap extends ModulePayloads {
     onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;
-    /** Where the factory was read from (docs/execution.md, D-ref-1); absent before it was recorded. */
+    /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
     factorySource?: FactorySourceRecord;
   };
   "task.completed": { result: Json };

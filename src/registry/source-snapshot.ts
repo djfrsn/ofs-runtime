@@ -1,6 +1,6 @@
 /**
  * The files of a registered factory's folder at one commit, copied out of git's objects into
- * `$OFS_HOME/factory-sources/<hash>/<commit>` (docs/config.md, D-ref-1, D-ref-4). Nothing is
+ * `$OFS_HOME/factory-sources/<hash>/<commit>` (docs/config.md, 414, 417). Nothing is
  * checked out: `ls-tree` lists the files and `cat-file --batch` reads them, with git's object
  * replacement turned off so the recorded commit is the files that run. The copy is written whole
  * into a temporary folder and renamed into place, once per commit.
@@ -44,7 +44,7 @@ export interface SourceEntry {
   source?: { branch: string } | undefined;
 }
 
-/** Git reads that ignore `refs/replace`: the commit id names the files it holds (D-ref-4). */
+/** Git reads that ignore `refs/replace`: the commit id names the files it holds (417). */
 export const NO_REPLACE = { GIT_NO_REPLACE_OBJECTS: "1" } as const;
 
 /**
@@ -64,7 +64,7 @@ function lineOf(out: string): string {
  * Where git finds the factory's folder: a folder of its repository to run git in (`repo`), and
  * the folder's path from the top of the repository (`dir/`, or "" at the top). Found from the
  * nearest folder there is, so a checkout of a branch that does not hold the factory's folder
- * still reads it from the source branch (D-ref-4). A symbolic link the checkout put on the way
+ * still reads it from the source branch (417). A symbolic link the checkout put on the way
  * is not followed: the path in the repository is the registered one, whatever a link points
  * to. Undefined outside a git work tree.
  */

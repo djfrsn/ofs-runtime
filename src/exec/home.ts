@@ -42,7 +42,7 @@ export function factoryId(factory: FactoryIdentity): string {
 
 /**
  * `$OFS_HOME/factory-sources/<hash of the folder>/<commit>`: the files of a registered factory's
- * folder at one commit of its source branch, copied out of git once (docs/config.md, D-ref-1).
+ * folder at one commit of its source branch, copied out of git once (docs/config.md, 414).
  */
 export function factorySnapshotPath(
   folder: string,
@@ -56,7 +56,7 @@ export function factorySnapshotPath(
 /**
  * The factory's folder inside the copy at `copy` (a `factorySnapshotPath`): the copy holds the
  * repository's paths under `tree/`, and `factory-path` names the factory's folder among them
- * (D-ref-4). Undefined when the copy is not whole: a file `SNAPSHOT_FILES` lists is gone or not
+ * (417). Undefined when the copy is not whole: a file `SNAPSHOT_FILES` lists is gone or not
  * of its size, or the factory's `factory.yaml` is not there.
  */
 export function snapshotFactoryRoot(copy: string): string | undefined {
@@ -75,7 +75,7 @@ export function snapshotFactoryRoot(copy: string): string | undefined {
   return existsSync(join(root, "factory.yaml")) ? root : undefined;
 }
 
-/** The list of a copy's files, each with its size, written when the copy is (D-ref-4). */
+/** The list of a copy's files, each with its size, written when the copy is (417). */
 export const SNAPSHOT_FILES = "files.json";
 
 const snapshotFilesSchema = z.array(z.tuple([z.string(), z.number()]));

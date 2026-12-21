@@ -16,7 +16,7 @@ type RegisterOptions = NonNullable<Parameters<typeof registerFactory>[1]>;
 
 export interface RegisterFlags {
   checkout: string[];
-  /** Read the factory from this branch (D-ref-1). */
+  /** Read the factory from this branch (414). */
   branch?: string;
   /** Read the factory from the working tree again. */
   worktree?: boolean;
@@ -54,7 +54,7 @@ export async function registerAction(
     const registerOptions: RegisterOptions = {
       checkouts,
       env,
-      // Only a person changes where a registered factory is read from (D-ref-1).
+      // Only a person changes where a registered factory is read from (414).
       confirmSourceChange: async () => {
         const { humanTerminal } = await import("../human-terminal.js");
         humanTerminal(

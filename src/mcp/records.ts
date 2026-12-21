@@ -167,7 +167,7 @@ export interface AgentTask {
   /**
    * Where the task's factory was read from (the working tree or a branch, the commit, and for
    * the working tree its state), from its `task.created`; absent for a task created before it
-   * was recorded (D-ref-1).
+   * was recorded (414).
    */
   factorySource?: FactorySourceRecord;
 }

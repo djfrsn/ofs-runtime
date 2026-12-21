@@ -162,7 +162,7 @@ export interface StartOptions extends RunHooks {
    * The factory a caller already chose (the MCP `start_task` chooses it before it starts the
    * task), with the commit its branch was read at when its declarations chose it: the task is
    * created from that entry, with its source setting as read then, on that commit, and nothing
-   * is chosen or fetched again (D-ref-4). `factory` is not read when this is given.
+   * is chosen or fetched again (417). `factory` is not read when this is given.
    */
   chosen?: { entry: RegisteredFactory; at?: BranchCommit | undefined };
 }
@@ -195,8 +195,8 @@ export async function startTask(
   const { entry, at } =
     options.chosen ?? (await chooseForTask(runtime, options.factory));
   // The factory as its files are now, also in a process that built it before (260), read from
-  // the source the chosen entry names; the task records it (D-ref-1). A branch whose
-  // declarations chose the factory is not resolved again: the task is on that commit (D-ref-4).
+  // the source the chosen entry names; the task records it (414). A branch whose
+  // declarations chose the factory is not resolved again: the task is on that commit (417).
   const use = await runtime.use(entry, undefined, at);
   try {
     return await startOn(runtime, use.build, options, use.source);
@@ -346,7 +346,7 @@ export async function continueTask(
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
   const { entry, store, task } = locateTask(runtime, named);
-  // The task's own source: a branch task stays on its commit (D-ref-2).
+  // The task's own source: a branch task stays on its commit (415).
   const use = await runtime.use(entry, task.id);
   try {
     const out = await runTask(

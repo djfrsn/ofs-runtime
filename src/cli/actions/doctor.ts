@@ -240,13 +240,13 @@ async function checkFactory(
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
-  // A factory read from a branch needs no folder in the checkout (D-ref-4).
+  // A factory read from a branch needs no folder in the checkout (417).
   if (entry.source === undefined && !existsSync(entry.path)) {
     add("fail", name, `the factory folder is gone: ${entry.path}`);
     return;
   }
   try {
-    // `--offline` reaches no remote: a branch source is read as it was last fetched (D-ref-4).
+    // `--offline` reaches no remote: a branch source is read as it was last fetched (417).
     const prepared = await runtime.prepare(
       entry,
       state.offline

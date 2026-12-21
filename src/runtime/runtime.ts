@@ -106,7 +106,7 @@ export class Runtime {
   readonly machine: MachineState;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
-  /** The builds of each factory and source of its files, by `buildKey` (D-ref-1, decision 260). */
+  /** The builds of each factory and source of its files, by `buildKey` (414, decision 260). */
   private readonly pool = new BuildPool<FactoryRuntime>();
   /** The last `use` of each build key: one at a time reads the files and rebuilds. */
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
@@ -160,7 +160,7 @@ export class Runtime {
   }
 
   /**
-   * Where the factory's files are read from (D-ref-1): for an existing task (`taskId`) the source
+   * Where the factory's files are read from (414): for an existing task (`taskId`) the source
    * its log records, for a new task the setting as it is now (`read`: a remote-tracking branch is
    * fetched unless `fetch: false`; `withState: false` leaves out the working tree's git state). A
    * source that cannot be read refuses the factory.
@@ -218,7 +218,7 @@ export class Runtime {
    * newest build when its digest is the files', else a new build, which becomes the newest. A
    * replaced build stays open while runs use it and is closed when the last one ends. With
    * `taskId` the files are read from that task's recorded source, else from the setting a new
-   * task would use (D-ref-1), at the commit `at` when a selection already resolved the branch.
+   * task would use (414), at the commit `at` when a selection already resolved the branch.
    */
   async use(
     entry: RegisteredFactory,
@@ -413,7 +413,7 @@ export class Runtime {
       executorClass: (await import("../exec/executor.js")).Executor,
       // The factory's own files, before this machine's roles: the machine config is not in it.
       digest: factoryDigest(validated),
-      // Read again from the same source: the working tree, or the same commit (D-ref-1).
+      // Read again from the same source: the working tree, or the same commit (414).
       fresh: async () =>
         factoryDigest((await this.load(entry, read)).validated),
       review: assembly.reviewPolicyFor(config.roles ?? {}, validated, adapters),
@@ -434,7 +434,7 @@ export class Runtime {
   }
 }
 
-/** The key of a build: the factory and the source of its files, `worktree` or a commit (D-ref-1). */
+/** The key of a build: the factory and the source of its files, `worktree` or a commit (414). */
 function buildKey(entry: RegisteredFactory, read: SourceRead): string {
   // A build validated offline is not one a run may use.
   return `${entry.id}\n${read.key}${read.offline ? "\noffline" : ""}`;

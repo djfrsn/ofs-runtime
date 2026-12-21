@@ -1,5 +1,5 @@
 /**
- * The builds a `Runtime` keeps (decision 260, D-ref-1): the newest build of each factory and
+ * The builds a `Runtime` keeps (decision 260, 414): the newest build of each factory and
  * source of its files, the replaced builds runs still use, and which runs hold which. A build is
  * closed when nothing can reach it any more: replaced and no run on it, or released.
  */

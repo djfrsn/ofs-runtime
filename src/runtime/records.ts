@@ -107,7 +107,7 @@ export interface TaskSummary {
    */
   factoryDigest?: string;
   /**
-   * Where the task's factory was read from, from its `task.created` (D-ref-1): the source, the
+   * Where the task's factory was read from, from its `task.created` (414): the source, the
    * commit, and for the working tree its branch, how far behind and whether it had uncommitted
    * changes. Absent for a task created before it was recorded.
    */
@@ -237,7 +237,7 @@ export function taskSummary(
   return out;
 }
 
-/** Where the task's factory was read from, from its `task.created` among `events` (D-ref-1). */
+/** Where the task's factory was read from, from its `task.created` among `events` (414). */
 function recordedSource(
   events: readonly OfsEvent[],
 ): FactorySourceRecord | undefined {

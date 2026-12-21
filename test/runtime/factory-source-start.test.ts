@@ -1,5 +1,5 @@
 /**
- * `ofs start` with factories read from a branch (D-ref-2, D-ref-3): files that cannot run set
+ * `ofs start` with factories read from a branch (415, 416): files that cannot run set
  * aside only the tasks on those files, and a finished task on a commit still gets the end steps
  * it owes when the copy of its commit is gone.
  */

@@ -60,7 +60,7 @@ export interface FactorySummary {
   name: string;
   path: string;
   /**
-   * Where new tasks read the factory from, when it is a branch (`source.branch`, D-ref-1);
+   * Where new tasks read the factory from, when it is a branch (`source.branch`, 414);
    * absent for the working tree.
    */
   source?: { branch: string };
@@ -441,7 +441,7 @@ export class ReadHome implements StoreSource {
 
   /**
    * `owner/name` of each repository the factory's factory.yaml declares, from its source: the
-   * working tree, or a branch's commit as last fetched (D-ref-4). Read, not validated; empty when
+   * working tree, or a branch's commit as last fetched (417). Read, not validated; empty when
    * unreadable or when that commit is not copied yet.
    */
   repositories(entry: RegisteredFactory): string[] {

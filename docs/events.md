@@ -101,8 +101,8 @@ cache table; the task's digest and a change waiting are read from the log.
 
 `task.created` also holds `factorySource?`: where the task's factory was read from —
 `{ source: "worktree" | "branch", branch?, commit?, fetchFailed?, checkedOut?, upstream?,
-behind?, dirty? }` ([`execution.md`](execution.md#where-the-files-come-from), decisions D-ref-1
-to D-ref-4). Every later run of the task reads the factory from that source: a branch task from
+behind?, dirty? }` ([`execution.md`](execution.md#where-the-files-come-from), decisions 414
+to 417). Every later run of the task reads the factory from that source: a branch task from
 its `commit`. Absent in a log written before the field was added; such a task reads the working
 tree, and its record reads "not recorded".
 

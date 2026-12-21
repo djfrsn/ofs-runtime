@@ -1,5 +1,5 @@
 /**
- * Where a registered factory is read from (docs/config.md, D-ref-1 to D-ref-4): its working tree,
+ * Where a registered factory is read from (docs/config.md, 414 to 417): its working tree,
  * or the commit a branch of its folder's repository names, and the record every task keeps of
  * it. Real git repositories in temporary folders; every `ofs` call opens its own runtime, as a
  * process that resumes a task does. `factory-source-git.test.ts` has the cases of git itself.

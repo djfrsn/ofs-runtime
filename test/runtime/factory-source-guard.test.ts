@@ -1,6 +1,6 @@
 /**
  * A factory read from a branch against what the checkout and the machine do meanwhile
- * (docs/config.md, D-ref-1, D-ref-4): a symbolic link where the factory's folder was, a copy
+ * (docs/config.md, 414, 417): a symbolic link where the factory's folder was, a copy
  * that lost a file, a registry entry changed during `ofs register`, `ofs doctor --offline` and
  * git components, names git holds as they are, the control room and an alias, and the improve
  * report.

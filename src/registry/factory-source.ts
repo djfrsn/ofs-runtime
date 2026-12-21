@@ -1,5 +1,5 @@
 /**
- * Reading a registered factory from its source (docs/config.md, D-ref-1 to D-ref-4): the
+ * Reading a registered factory from its source (docs/config.md, 414 to 417): the
  * working tree of its folder, or the commit a branch of that folder's repository names.
  *
  * A branch name is resolved as git resolves a short name: a local branch of that name first
@@ -48,7 +48,7 @@ export interface ReadOptions {
   /**
    * The commit the branch was already resolved to, with its fetch, when a new task's factory
    * was chosen by the declarations of that commit: the task is created on it, not on a second
-   * resolution (D-ref-4).
+   * resolution (417).
    */
   at?: BranchCommit | undefined;
 }
@@ -162,7 +162,7 @@ async function resolveBranch(
   fetch: boolean,
 ): Promise<BranchCommit> {
   // The checkout may be on a branch without the factory's folder: git runs from the nearest
-  // folder there is (D-ref-4).
+  // folder there is (417).
   const repo = (await locateFactory(entry.path))?.repo;
   if (repo === undefined)
     throw new FactorySourceError(
@@ -233,7 +233,7 @@ async function sourceNow(
   return { key: commit, root, record };
 }
 
-/** The copy of `commit` when it was written already; a viewer writes none (D-ref-4). */
+/** The copy of `commit` when it was written already; a viewer writes none (417). */
 function copiedRoot(
   entry: SourceEntry,
   branch: string,
@@ -252,7 +252,7 @@ function copiedRoot(
 /**
  * The source an existing task reads the factory from: the commit its log records for a branch,
  * else the working tree (also for a task created before the source was recorded). A change of
- * the setting does not move a task (D-ref-2).
+ * the setting does not move a task (415).
  */
 export async function readTaskSource(
   entry: SourceEntry,

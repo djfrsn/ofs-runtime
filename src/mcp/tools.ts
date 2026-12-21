@@ -282,7 +282,7 @@ export async function listFactoriesTool(
       const entry = config.factories.find((e) => e.id === f.id);
       const head: FactoryHead = { name: f.name, id: f.id, path: f.path };
       try {
-        // From the factory's source: a branch's factory.yaml as last fetched (D-ref-1).
+        // From the factory's source: a branch's factory.yaml as last fetched (414).
         const repos = entry ? await factoryRepositories(entry) : [];
         head.repositories = repos.map((r) => ({
           repository: repoText(r),
@@ -362,7 +362,7 @@ export async function startTaskTool(
     cwd: args.cwd ?? runtime.cwd,
     env: runtime.env,
     // A task is created: a branch source is fetched before its declarations choose, and the
-    // task is created on the commit they were read at (D-ref-4).
+    // task is created on the commit they were read at (417).
     fetched: new Map(),
   };
   if (args.factory !== undefined) select.factory = args.factory;

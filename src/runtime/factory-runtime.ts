@@ -2,7 +2,7 @@
  * A build of a registered factory: its validated definition, state store, agent driver and
  * executor (`Runtime` in `runtime.ts` makes and keeps them, and loads this module when it builds
  * one). One build is of one source of the factory's files: its working tree, or one commit of a
- * branch (D-ref-1).
+ * branch (414).
  */
 import type { CommandEnvRule } from "../exec/command-env.js";
 import type { Executor, ExecutorOptions, StepInfo } from "../exec/executor.js";
@@ -45,7 +45,7 @@ export interface BuildUse {
   build: FactoryRuntime;
   done: () => Promise<void>;
   /**
-   * Where the build's files were read from, as a task created on it records it (D-ref-1): for a
+   * Where the build's files were read from, as a task created on it records it (414): for a
    * new task the setting as it is now, for an existing task what its log records.
    */
   source: FactorySourceRecord;
@@ -56,7 +56,7 @@ export interface LoadedFactory {
   config: MachineConfig;
   validated: EffectiveFactory;
   diagnostics: Diagnostic[];
-  /** Where the files were read from (D-ref-1). */
+  /** Where the files were read from (414). */
   read: SourceRead;
 }
 

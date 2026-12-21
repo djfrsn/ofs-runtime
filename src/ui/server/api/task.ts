@@ -122,7 +122,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (detail.onto !== undefined)
     view.onto = { task: detail.onto.task, branch: detail.onto.branch };
   if (detail.effort !== undefined) view.effort = { ...detail.effort };
-  // Where the task's factory was read from (D-ref-1); absent for a task from before the record.
+  // Where the task's factory was read from (414); absent for a task from before the record.
   if (detail.factorySource !== undefined)
     view.factorySource = { ...detail.factorySource };
   if (detail.delivery !== undefined) {

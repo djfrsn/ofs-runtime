@@ -1,6 +1,6 @@
 /**
  * Writes the output of one `git cat-file --batch` into the files it holds as it arrives, so no
- * file of a factory read from a branch is held whole in memory (D-ref-4). The output is, for each
+ * file of a factory read from a branch is held whole in memory (417). The output is, for each
  * requested blob, a header line `<id> blob <size>`, the blob's bytes, and a line end.
  */
 import { chmodSync, closeSync, mkdirSync, openSync, writeSync } from "node:fs";

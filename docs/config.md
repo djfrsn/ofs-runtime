@@ -193,7 +193,7 @@ prices:
 ## Where a factory is read from
 
 A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
-other file of its folder — is read from one of two sources (decisions D-ref-1 to D-ref-4):
+other file of its folder — is read from one of two sources (decisions 414 to 417):
 
 - **The working tree** (the default, no `source`): the files in the registered folder as they
   are, whatever branch is checked out and whatever is not committed. This is the way to try a

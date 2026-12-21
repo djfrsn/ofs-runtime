@@ -1,5 +1,5 @@
 /**
- * A factory read from a branch and the rest of its repository (docs/config.md, D-ref-1, D-ref-4):
+ * A factory read from a branch and the rest of its repository (docs/config.md, 414, 417):
  * the component folders it names beside it, a checkout that does not hold its folder, a partial
  * clone read offline, names that are not UTF-8, why a branch could not be read when a factory is
  * chosen, and who may change where a factory is read from.
