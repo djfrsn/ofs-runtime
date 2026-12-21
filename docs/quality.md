@@ -8,10 +8,12 @@ npm run check
 
 A person runs it locally. This factory runs it after each implementation turn, and again on
 each delivery candidate after clean installs (389).
-Linux CI runs it on pull requests and pushes to main. During implementation, use focused tests
+Linux CI runs it on pull requests, merge groups and pushes to main. During implementation, use focused tests
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,
-network or sign-in. Linux CI also runs the browser suite. Locally use `npm run test:browser`.
+network or sign-in. Linux CI runs the Chromium suite in parallel on a second runner.
+Both runners install both packages and build the app from the same commit. The required
+`test` check depends on both suites. Locally use `npm run test:browser` for the browser suite.
 
 ## What it checks
 
