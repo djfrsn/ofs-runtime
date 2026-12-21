@@ -503,6 +503,9 @@ answer and is not built.
 | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-12-21 | 4 | 48 | After implementing: 26 runs, 5 to 72 s, mean 52 s; 23 passed, and the 3 that failed were the change's own. At delivery: 8 runs, 51 to 98 s, all passed. No step was killed. | yes |
 | 2 | 2026-12-21 | 3 (two, then a third 50 minutes later) | 41, with the foreman's own test runs and a subagent's beside the tasks | After implementing: 21 runs, 2 to 69 s, mean 46 s; 18 passed, and the 3 that failed were the change's own. At delivery: 2 runs, 54 and 109 s, both passed. No step was killed. | yes |
+| 3 | 2026-12-21 | 2 | 12 | After implementing: 6 runs, 45 to 55 s, mean 52 s; 5 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
+| 4 | 2026-12-21 | 2 | 14 | After implementing: 5 runs, 47 to 56 s, mean 52 s; 4 passed, and the one that failed was the change's own. At delivery: 2 runs, 61 and 62 s, both passed. | yes |
+| 5 | 2026-12-21 | 1, then 1 | 9 | After implementing: 5 runs, 4 to 56 s; 4 passed, and the one that failed was the change's own. At delivery: 3 runs, 62 s each, all passed. | yes |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -612,3 +615,54 @@ number of rounds is set by the review, not by the implementer.
   of the three then went over it at merge. The caps were raised to what the features load.
 - `test/review/with-proof.test.ts` failed once on Linux CI with a missing temporary folder and
   passed on the next run of the same code.
+
+### Batches 3 to 5: six tasks under the review against criteria, 2026-12-21
+
+The review stage was changed between batch 2 and these (decisions 418 to 423 and 437): a request
+carries acceptance criteria, the reviewer answers each one, and beyond them only a security hole,
+lost data or a regression blocks. This factory requires criteria with every task. The
+implementer stayed `claude-opus-5-5`; the reviewer was `gpt-6.3-astra`.
+
+| Task | Key | Implementer visits | Reviews | Start to the ship gate | Reported cost |
+| --- | --- | --- | --- | --- | --- |
+| `t-khhqx9` | `X-factory-ref-guard` | 2 | 2, approved | 19 min | $6.85 |
+| `t-ehdeg9` | `0.2.7-1` | 3 | 3, approved | 32 min | $16.49 |
+| `t-mq8vb8` | `0.2.7-2` | 1 | 1, approved | 14 min | $6.34 |
+| `t-7bb5pz` | `X-poll-log-keep` | 3 | 3, approved | 18 min | $5.78 |
+| `t-mchxps` | `X-triggers-oneline` | 2 | 2, approved | 7 min | $1.76 |
+| `t-rwwt78` | `X-triggers-failed` | 1, and 1 more after `rework` at the ship gate | 1, approved; 1 more, approved | 7 min, then 14 min | $4.90 |
+
+All six were approved by the reviewer and merged; together they cost $42.12. In batches 1 and
+2, with the same implementer prompts and the adversarial review, seven tasks cost $35 to $261
+each, five of them reached the limit of six visits, and two were approved. The six tasks here
+are smaller than those seven on average, so the figures are not a like-for-like rate; what
+changed in kind is that no task looped.
+
+**What the reviews did.** Two first reviews found a real security hole (a snapshot check that a
+symbolic link got around; a poll command that ran in the working tree of a factory read from a
+branch), and each was fixed in one visit. Two findings on `t-7bb5pz` blocked as regressions
+although the behaviour had been on the main branch for an hour, and one made the implementer
+write upgrade code for a format nobody had; the brief now says when a regression blocks
+(decision 437), measured on that review replayed three times: sent back 3 of 3 before, approved
+3 of 3 after.
+
+**Two tasks that met on the same files (0.2.6).** `t-rwwt78` was delivered twice.
+
+- At its first delivery the target had moved (another pull request had merged, touching
+  `docs/decisions.md` as the task did). The runtime fetched the target, made the merge itself,
+  ran the checks on the merge and pushed it.
+- `t-mchxps` then merged, and the task's pull request conflicted with the target in three files.
+  The foreman answered the ship gate with `rework` and the note that the target had moved. The
+  implementer merged the target and resolved the conflicts in its visit, the reviewer was shown
+  the resolution and approved it, and the second delivery found the branch current and pushed a
+  fast-forward. Nothing was force-pushed.
+- **Not shown by a real run:** the runtime's own conflict path, where the sync meets a conflict
+  and sends the task back with the files named. The implementer had merged before the delivery
+  could. That path has its tests with a scripted agent only.
+- The foreman twice tried to make two tasks meet by starting the second when the first reached
+  its gate; both times the second finished before the first one's CI did. A task now takes 7 to
+  30 minutes, and CI on a pull request takes about 7.
+
+**Still by hand at every merge:** numbering the decisions a task added, and merging the main
+branch into the next pull request after one merged, because the forge does not apply the union
+merge to the table of decisions.
