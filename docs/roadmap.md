@@ -821,8 +821,9 @@ is shown the repair without the target's files (decision 423). O13 and O14 are d
 rejects its pull request. There is no queue to build it against until the repository is owned by
 an organization, so it moved to
 [that section](#with-the-new-control-room-and-the-plugin-work-the-repository-moves-to-an-organization).
-The one real run with two tasks that meet is recorded in [`dogfood.md`](dogfood.md) when a batch
-shows it.
+The real run with two tasks that met is in [`dogfood.md`](dogfood.md), batches 3 to 5: a clean
+merge by the runtime and a conflict resolved after a `rework`; the runtime's own conflict path
+has had no real run.
 
 This patch is not part of issue 1. It is the owner's design for item D1.
 
@@ -874,6 +875,14 @@ This patch is not part of issue 1. It is the owner's design for item D1.
     and nothing in the machine config.
 
 #### 0.2.7: poll triggers
+
+**Built, 2026-12-21** (keys `0.2.7-1` and `0.2.7-2`, decisions 428 to 436, 438 and 439;
+[`execution.md`](execution.md)). O2 is decided: a poll trigger is an automation with a schedule
+trigger and `x-ofs.poll`. `ofs start` runs each one when its cron is due; every new item starts
+one queued task, once ever by its key; a failed poll starts nothing. `ofs triggers` and the
+control room's factory page list them; `ofs triggers --failed` exits with 1 for a monitor; a
+poll's record is kept 30 days and at least the last 50 per automation. C1 was not pulled
+forward. **Not run:** no trigger has polled for real on this repository's factory.
 
 - **Changes.** `ofs start` runs each trigger on its schedule; each new item (by its key, once
   ever) starts a task; every poll and every start is in the log; a failed poll starts nothing. The

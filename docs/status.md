@@ -1,6 +1,6 @@
 # Status
 
-The current version is 0.2.5. This page says, for each published tag, what that version holds
+The current version is 0.2.7. This page says, for each published tag, what that version holds
 and what was run for it. What is still missing, weak or unverified, and a proposed order for the
 next versions, is in [`roadmap.md`](roadmap.md).
 
@@ -333,6 +333,33 @@ scratch home with the implementer on `gpt-6.1-terra` and the reviewer on Sonnet.
 - A delivery from this repository's own factory: its `ship` gate still leaves the merge to a
   person, and the gate does not yet decide against the base from the log (the open half of E6).
 - Any forge but GitHub, any real-model run on Windows or Linux, a person at any gate.
+
+## v0.2.7: tasks that meet, poll triggers, and a review against criteria
+
+Two patches of the roadmap in one tag; 0.2.6 has no tag of its own.
+
+- **0.2.6, tasks that meet on the same files.** Before the delivery checks the runtime fetches
+  the target branch and merges it into the task's branch (`x-ofs.deliver.sync`); a conflict goes
+  back to the implementer and is reviewed again; nothing is force-pushed. Not built: sending a
+  task back when the forge's merge queue rejects its pull request, which waits for a repository
+  that has a queue.
+- **0.2.7, poll triggers.** An automation with a schedule and `x-ofs.poll` is polled by
+  `ofs start`, and each new item starts one task, once. `ofs triggers` and the control room list
+  them.
+- **The review.** One behaviour replaces the adversarial review: a request carries acceptance
+  criteria, the reviewer answers each, and beyond them only a security hole, lost data or a
+  regression blocks. `ofs bench reviewers` replays a recorded review against any model.
+- **Beside them:** a factory read from a named branch, with its guard; the reasoning effort of
+  every turn in the record; a faster CI in four jobs; `docs/principles.md`.
+
+**Real runs.** Six tasks went through this repository's factory under the new review and were
+approved and merged ([`dogfood.md`](dogfood.md), batches 3 to 5), one of them after its target
+moved twice.
+
+**Not run for 0.2.7:** no poll trigger has polled for real; the runtime's own conflict path in
+the delivery sync has run only with a scripted agent; a factory read from a branch has not been
+used for real tasks; the review against criteria was replayed on four recorded tasks and used
+on six, all of this repository.
 
 ## v0.2.5: the review loop, identities, and what a pull request carries
 
