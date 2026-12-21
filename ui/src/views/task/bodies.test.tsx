@@ -91,6 +91,23 @@ test("a turn with no reported cost says so, never $0.00", () => {
   expect(text).toContain("stage plan");
 });
 
+test("a turn names the reasoning effort its agent reported, or that none was", () => {
+  const at = shown(
+    ev(
+      "turn.completed",
+      { kind: "stage", attempt: 1 },
+      { reasoning: { level: "medium", source: "default" } },
+    ),
+  );
+  expect(at).toContain(
+    "planner · claude-code / fixture-model · effort medium (default)",
+  );
+  // An agent that reports none, and a turn logged before the runtime recorded it.
+  expect(shown(ev("turn.completed", { kind: "stage", attempt: 1 }))).toContain(
+    "effort not reported",
+  );
+});
+
 test("a turn whose cost the runtime estimated says it is an estimate", () => {
   const text = shown(
     ev("turn.completed", {

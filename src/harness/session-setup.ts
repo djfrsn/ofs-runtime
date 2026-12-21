@@ -7,7 +7,12 @@ import type {
   SessionConfigOption,
   SessionModeState,
 } from "@agentclientprotocol/sdk";
-import type { EffectiveWorker, Json, JsonObject } from "../model/types.js";
+import type {
+  EffectiveWorker,
+  Json,
+  JsonObject,
+  TurnResult,
+} from "../model/types.js";
 import type { AcpAgentProcess } from "./acp-client.js";
 import type { AdapterConfig, SettingRoute } from "./adapters.js";
 import { mcpTransport } from "./capabilities.js";
@@ -154,6 +159,28 @@ function currentValue(
 ): string | undefined {
   if (!option) return undefined;
   return String(option.currentValue);
+}
+
+/**
+ * The reasoning level the agent reports on its `reasoningVia` option once the session is
+ * configured: `selected` when the worker carried a `reasoningLevel` (its own, its role's or
+ * `ofs run --effort`), else `default`. Undefined for no such option, no value or an option that
+ * is not a select: nothing is guessed (decision D-effort-1).
+ */
+export function reportedReasoning(
+  option: SessionConfigOption | undefined,
+  requested: string | undefined,
+): TurnResult["reasoning"] {
+  if (option === undefined || option.type !== "select") return undefined;
+  const level = option.currentValue;
+  if (level === "") return undefined;
+  return { level, source: requested ? "selected" : "default" };
+}
+
+/** What the agent reports for a session once the runtime has configured it. */
+export interface SessionSettings {
+  model?: string;
+  reasoning?: TurnResult["reasoning"];
 }
 
 export interface ConfigureContext {
@@ -443,7 +470,7 @@ async function selectReasoning(
 
 /**
  * Selects the adapter's permission mode, then the worker's model, then its reasoning level (which can depend on the model).
- * Returns the model in use. `selectModel` has confirmed it by then, or thrown, so this is the id
+ * Returns the reasoning level the agent reports (`reportedReasoning`) and the model in use. `selectModel` has confirmed it by then, or thrown, so this is the id
  * the turn really ran on: the exact one when the adapter passed it in the environment, which
  * selects a version a picker's name can stand for several of (`claude-haiku-4-5`, which the
  * built-in prices have an entry for, against the `haiku` the option reports); else the value the
@@ -451,14 +478,23 @@ async function selectReasoning(
  */
 export async function configureSession(
   ctx: ConfigureContext,
-): Promise<{ model?: string }> {
+): Promise<SessionSettings> {
   let options = ctx.configOptions;
   options = await selectMode(ctx, options);
   options = await selectModel(ctx, options);
-  await selectReasoning(ctx, options);
+  options = await selectReasoning(ctx, options);
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model
       : currentValue(findOption(options, ctx.adapter.modelVia));
-  return model !== undefined ? { model } : {};
+  const settings: SessionSettings = {};
+  if (model !== undefined) settings.model = model;
+  // Read back from the option the selection uses, whether or not anything was selected: when
+  // the worker sets no level, the agent's own default is what the turn runs at (D-effort-1).
+  const reasoning = reportedReasoning(
+    findOption(options, ctx.adapter.reasoningVia),
+    ctx.worker.harness.reasoningLevel,
+  );
+  if (reasoning !== undefined) settings.reasoning = reasoning;
+  return settings;
 }

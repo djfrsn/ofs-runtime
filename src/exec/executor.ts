@@ -154,6 +154,7 @@ import {
   unlessUndone,
   type TurnGuardContext,
 } from "./turn-guard.js";
+import { reportedContext } from "./turn-cost.js";
 import { toolTime } from "./turn-times.js";
 import {
   checkStageOutputs,
@@ -2773,10 +2774,8 @@ export class Executor {
     // is killed before this leaves its record, and the lease it stops renewing is what tells that
     // record from a turn that is running (`times-running.ts`).
     live.finish();
-    const ctx: EventContext =
-      result.model !== undefined
-        ? { ...context, model: result.model }
-        : context;
+    // The model and the reasoning level the agent reported, over what the factory asked for.
+    const ctx = reportedContext(context, result);
     const undone = trees
       ? await guardAfter(guard, guarded, trees, ctx)
       : undefined;

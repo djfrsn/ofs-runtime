@@ -16,6 +16,7 @@ import {
 } from "../exec/events.js";
 import { lastResultBlock, resultBlock, type Parsed } from "../exec/protocol.js";
 import type { NewTurn, Store } from "../exec/store.js";
+import { reportedContext } from "../exec/turn-cost.js";
 import type { UsageTotals } from "./report.js";
 import type { ScorerLabel } from "./scorers.js";
 
@@ -210,10 +211,7 @@ export function recordJudgement(
   const events: NewEvent[] = [];
   store.transaction(() => {
     for (const turn of outcome.turns) {
-      const ctx: EventContext =
-        turn.result.model !== undefined
-          ? { ...input.context, model: turn.result.model }
-          : input.context;
+      const ctx = reportedContext(input.context, turn.result);
       const row: NewTurn = {
         taskId: input.taskId,
         sessionKey: input.sessionKey,

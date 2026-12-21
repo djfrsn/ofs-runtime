@@ -10,7 +10,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
-import { turnCostSuffix } from "./turn-cost.js";
+import { turnLineSuffix } from "./turn-cost.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -68,7 +68,7 @@ export function renderLogText(
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
     // A deterministic trace leaves the cost out (decision 363).
-    const cost = options.deterministic ? "" : turnCostSuffix(event);
+    const cost = options.deterministic ? "" : turnLineSuffix(event);
     lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }

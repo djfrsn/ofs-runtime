@@ -44,6 +44,11 @@ export interface FakeReply {
    */
   asks?: FakeAsk[];
   usage?: TurnResult["usage"];
+  /**
+   * The reasoning level the agent reports for this turn's session, over the one
+   * `FakeAgentOptions.reasoningDefault` gives: a level that changed between two turns.
+   */
+  reasoning?: TurnResult["reasoning"];
   /** The stop reason the adapter reports. Default `end_turn`. */
   stopReason?: string;
   /** Throw `SimulatedCrash` after applying `files`, as if the process died mid-turn. */
@@ -70,6 +75,26 @@ export interface FakeAgentOptions {
   crashOnCalls?: number[];
   /** The policy `FakeReply.asks` are decided by. Default: `defaultPermissionPolicy()`. */
   policy?: PermissionPolicy;
+  /**
+   * The agent's own reasoning level, as a real adapter reports it from its `reasoningVia`
+   * option: a turn whose worker sets `harness.reasoningLevel` reports that level as `selected`,
+   * any other this one as `default`. Absent: an agent that offers no such option and reports none.
+   */
+  reasoningDefault?: string;
+}
+
+/** The reasoning level the fake agent reports for a turn, like `reportedReasoning` in `src/harness/session-setup.ts`. */
+function fakeReasoning(
+  reply: FakeReply,
+  request: TurnRequest,
+  fallback: string | undefined,
+): TurnResult["reasoning"] {
+  if (reply.reasoning !== undefined) return reply.reasoning;
+  if (fallback === undefined) return undefined;
+  const selected = request.worker.harness.reasoningLevel;
+  return selected
+    ? { level: selected, source: "selected" }
+    : { level: fallback, source: "default" };
 }
 
 export class FakeAgent implements AgentDriver {
@@ -112,6 +137,12 @@ export class FakeAgent implements AgentDriver {
       stopReason: reply.stopReason ?? "end_turn",
     };
     if (reply.usage) result.usage = reply.usage;
+    const reasoning = fakeReasoning(
+      reply,
+      request,
+      this.options.reasoningDefault,
+    );
+    if (reasoning !== undefined) result.reasoning = reasoning;
     return result;
   }
 

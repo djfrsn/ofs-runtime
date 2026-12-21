@@ -47,6 +47,7 @@ import {
   composeFirstPrompt,
   configureSession,
   type ConfigureContext,
+  type SessionSettings,
   modelEnvOf,
   sessionMeta,
   toAcpMcpServers,
@@ -81,7 +82,11 @@ export interface AcpAgentDriverOptions {
   prices?: PricesConfig | undefined;
 }
 
-interface LiveSession {
+/**
+ * `model` and `reasoning` are what the agent reported when the session was opened or loaded
+ * (a loaded session reports them again), when known.
+ */
+interface LiveSession extends SessionSettings {
   processKey: string;
   process: AcpAgentProcess;
   sessionId: string;
@@ -90,8 +95,6 @@ interface LiveSession {
   turns: number;
   /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
   lastReportedCost?: number;
-  /** The model selected when the session was opened or loaded, when known. */
-  model?: string;
 }
 
 interface OpenedSession {
@@ -270,12 +273,13 @@ export class AcpAgentDriver implements AgentDriver {
           mcpServers,
           ...(meta ? { _meta: meta } : {}),
         });
-        const { model } = await configure(
+        const settings = await configure(
           record.sessionId,
           loaded.configOptions,
           loaded.modes,
         );
         const session: LiveSession = {
+          ...settings,
           processKey,
           process: proc,
           sessionId: record.sessionId,
@@ -283,7 +287,6 @@ export class AcpAgentDriver implements AgentDriver {
           cwd,
           turns: record.turns,
         };
-        if (model !== undefined) session.model = model;
         this.live.set(request.sessionKey, session);
         this.emit?.({
           type: "session",
@@ -314,12 +317,13 @@ export class AcpAgentDriver implements AgentDriver {
       mcpServers,
       ...(meta ? { _meta: meta } : {}),
     });
-    const { model } = await configure(
+    const settings = await configure(
       created.sessionId,
       created.configOptions,
       created.modes,
     );
     const session: LiveSession = {
+      ...settings,
       processKey,
       process: proc,
       sessionId: created.sessionId,
@@ -327,7 +331,6 @@ export class AcpAgentDriver implements AgentDriver {
       cwd,
       turns: 0,
     };
-    if (model !== undefined) session.model = model;
     this.live.set(request.sessionKey, session);
     this.emit?.({
       type: "session",
@@ -470,6 +473,7 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: live.sessionId,
     };
     if (live.model !== undefined) result.model = live.model;
+    if (live.reasoning !== undefined) result.reasoning = live.reasoning;
     const usage = turnUsage({
       reported: response.usage,
       costUsd: collected.reportedCostUsd,

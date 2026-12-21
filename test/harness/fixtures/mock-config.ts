@@ -30,6 +30,8 @@ export function resolveModel(value: string): string {
  * so selecting the mode or the model does not quietly bring it back.
  */
 function hiddenOption(config: MockConfig): string {
+  // `MOCK_EFFORT=0`: an agent that offers no reasoning option at all.
+  if (process.env["MOCK_EFFORT"] === "0") return "effort";
   const loaded = config[LOADED_KEY] === "1";
   return loaded && process.env["MOCK_LOAD"] === "no-effort" ? "effort" : "";
 }

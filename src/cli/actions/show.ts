@@ -1,7 +1,7 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
-import { costTotalsText } from "../../exec/turn-cost.js";
+import { costTotalsText, turnEffortsText } from "../../exec/turn-cost.js";
 import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -127,6 +127,16 @@ function effortLine(t: TaskDetail): string {
   return t.effort === undefined ? "" : `  effort: ${effortText(t.effort)}\n`;
 }
 
+/**
+ * The reasoning levels the agents reported for the task's turns, counted (`turn-cost.ts`):
+ * what the turns ran at, beside the `effort` line of what the task asked for. Each turn's own
+ * is on its line in `ofs log` and in `reportedEffort` with `--json`. Nothing before a turn ends.
+ */
+function reportedEffortLine(t: TaskDetail): string {
+  const text = turnEffortsText(t.reportedEffort);
+  return text === "" ? "" : `  reported effort: ${text}\n`;
+}
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   if (asJson) {
@@ -160,6 +170,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   if (t.repositories.length > 0)
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
   io.stdout(costLine(t));
+  io.stdout(reportedEffortLine(t));
   io.stdout(documentLines(t.documents));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));

@@ -447,6 +447,11 @@ export interface TurnResult {
   sessionId?: string;
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
+  /**
+   * The reasoning level the agent reports for the turn's session, and whether the runtime
+   * `selected` it or the agent's `default` stands; absent: not reported (docs/harness.md).
+   */
+  reasoning?: { level: string; source: "selected" | "default" };
 }
 
 /**

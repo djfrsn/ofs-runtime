@@ -504,7 +504,9 @@ turns: an edge choice, a gate decision and a judge are counted on the task, not 
 Below is the **timeline**, grouped by stage visit (a stage entered twice has two groups, and the
 second is marked *rework*). A rail on the left marks each event by kind:
 
-- Agent turns: worker, adapter, model, tokens and cost — *cost not reported* when neither the
+- Agent turns: worker, adapter, model, the reasoning effort the agent reported and who decided
+  it (*effort medium (default)*, *effort high (selected)*, or *effort not reported*; the event's
+  `reasoning`, [`events.md`](events.md)), tool calls, tokens and cost — *cost not reported* when neither the
   adapter nor a price gave one, and *~$0.0031 estimated* when the runtime worked it out — and the
   first line of the reply. The full
   prompt and reply unfold in place, loaded only when you open them, in pages for large ones. A

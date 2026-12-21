@@ -57,6 +57,7 @@ Every event has these fields:
 | `worker` | The worker acting (the stage's worker, or the scope worker for edges and gate decisions) |
 | `adapter` | `worker.harness.type`, when a worker applies |
 | `model` | The model the adapter reported, else `worker.harness.model` |
+| `reasoning` | `{ level, source }`: the reasoning level the agent reported for the turn's session through the adapter's `reasoningVia` option, read when the session was opened or loaded; `source` is `selected` (the worker carried a `reasoningLevel`: its own, its role's or the task's `--effort`) or `default` (the agent's own level). On the events a turn writes when it returns (`session.started`, `session.resumed`, `turn.completed`, `permission.decided`, `turn.changes_undone`), never on `turn.started`. Absent for an agent that offers or reports no level, and on every event written before the runtime recorded it: both read "not reported", and nothing is guessed. Not the level the task asked for, which is `task.created`'s `effort` (decision D-effort-1) |
 | `type` | One of the types below |
 | `payload` | The type's payload |
 

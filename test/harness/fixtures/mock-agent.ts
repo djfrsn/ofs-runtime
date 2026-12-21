@@ -12,6 +12,7 @@
  *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
  *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
+ *   MOCK_EFFORT     `0` for no reasoning level option at all
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled

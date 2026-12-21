@@ -455,6 +455,8 @@ export interface EventContext {
   /** `worker.harness.type` */
   adapter?: string;
   model?: string;
+  /** The reasoning level the agent reported for a turn's session; absent: not reported (`turn-cost.ts`). */
+  reasoning?: { level: string; source: "selected" | "default" };
 }
 
 interface Envelope<T extends EventType> extends EventContext {

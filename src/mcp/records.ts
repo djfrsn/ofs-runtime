@@ -4,7 +4,7 @@
  * must not run it.
  */
 import type { TaskResolution } from "../exec/resolution.js";
-import { costTotalsText } from "../exec/turn-cost.js";
+import { costTotalsText, turnEffortsText } from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
 import type { Json } from "../model/types.js";
 
@@ -250,6 +250,12 @@ interface AgentTaskProgress extends AgentTaskState {
   estimatedCostUsd?: number;
   /** What the turns cost, in words: what was reported, what was estimated, what was neither. */
   cost?: string;
+  /**
+   * The reasoning levels the agents reported for the task's turns, counted, in words
+   * (`medium (default) on 3 turns`); each turn's own is on its line of `get_task_log`. Absent
+   * before a turn ends. Not the level the task asked for, which is `effort`.
+   */
+  reportedEffort?: string;
 }
 
 /** What `get_task` returns. */
@@ -295,5 +301,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
       progress.estimatedCostUsd = task.cost.estimatedUsd;
     progress.cost = costTotalsText(task.cost);
   }
+  const reported = turnEffortsText(task.reportedEffort);
+  if (reported !== "") progress.reportedEffort = reported;
   return { ...progress, workspace: task.workspace };
 }
