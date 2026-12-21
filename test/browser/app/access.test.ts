@@ -153,13 +153,22 @@ async function rendered(page: Page, view: View): Promise<void> {
 }
 
 /** Waits until the view has rendered and nothing on it still says it is loading. */
-async function settled(page: Page, view: View): Promise<void> {
+async function settled(
+  page: Page,
+  view: View,
+  check: typeof expect,
+): Promise<void> {
   await rendered(page, view);
-  await page
-    .locator("main")
-    .getByText(/^Loading/)
-    .first()
-    .waitFor({ state: "detached", timeout: WAIT.timeout });
+  await check
+    .poll(
+      () =>
+        page
+          .locator("main")
+          .getByText(/^Loading/)
+          .count(),
+      WAIT,
+    )
+    .toBe(0);
   await view.settle?.(page);
 }
 
@@ -212,7 +221,7 @@ async function axeEveryView(
       const response = await page.goto(
         `${s.base}/?theme=${theme}${view.route()}`,
       );
-      await settled(page, view);
+      await settled(page, view, check);
       check(await page.locator("html").getAttribute("data-theme")).toBe(theme);
       if (response !== null) await page.addScriptTag({ content: AXE });
       for (const v of await axeViolations(page))
