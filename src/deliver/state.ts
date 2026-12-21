@@ -163,6 +163,20 @@ export function syncedTarget(events: readonly OfsEvent[]): string | undefined {
   return target;
 }
 
+/**
+ * The target the last published commit was synced with: `syncedTarget` of the log up to the last
+ * `deliver.pull_request`. A later delivery that synced with another target and then went to
+ * rework, or failed, published nothing, so its target is not the published commit's.
+ */
+export function publishedTarget(
+  events: readonly OfsEvent[],
+): string | undefined {
+  const published = events.findLastIndex(
+    (e) => e.type === "deliver.pull_request",
+  );
+  return syncedTarget(events.slice(0, published + 1));
+}
+
 /** Every target sync of the log, in log order, for `ofs show <task> --times`. */
 export function taskSyncTimes(events: readonly OfsEvent[]): SyncTime[] {
   return events.flatMap((e) =>

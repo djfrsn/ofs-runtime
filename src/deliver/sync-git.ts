@@ -1,9 +1,9 @@
 /**
  * `git` as the target sync runs it (`x-ofs.deliver.sync`, docs/delivery.md): with the delivery's
  * environment and no prompt, never running the user's hooks or a file-system monitor, never
- * signing, and with every merge driver and filter of the checkout's configuration switched off —
- * that configuration is writable by an agent, and each of those names a program git would start
- * with the runtime's environment.
+ * signing, and with every merge driver of the checkout's own configuration switched off — that
+ * configuration is writable by an agent, and a driver names a program git would start with the
+ * runtime's environment. A filter there stops the sync instead (`safeGitIn`).
  */
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import type { OfsEvent } from "../exec/events.js";
@@ -15,7 +15,7 @@ import type { DeliverSpec } from "./settings.js";
 import { toolRunner, type RunTool } from "./target.js";
 
 /** Never run the user's hooks or a file-system monitor, never sign. */
-export const QUIET = [
+const QUIET = [
   "-c",
   "core.hooksPath=/dev/null",
   "-c",
@@ -70,58 +70,72 @@ function gitIn(
   return (args) => run(gitPath, ["-C", dir, ...settings, ...args], dir);
 }
 
+/** The scopes of the configuration an agent cannot write: the user's and the machine's. */
+const TRUSTED_SCOPES: ReadonlySet<string> = new Set(["global", "system"]);
+
+/** What `safeGitIn` gives: `git` to run, or why the sync does not run, in the runtime's words. */
+export type SafeGit = { git: Git } | { refused: string };
+
 /**
- * `-c` settings that switch off every merge driver and filter the checkout's configuration
- * declares. A driver's merge then fails as a conflict (the shell's own `exit 1`), and a filter
- * does nothing; git's own drivers (`text`, `union`, `binary`) are not touched. Undefined when the
- * configuration cannot be read, or names a driver no `-c` can name: the caller merges nothing then.
+ * The `-c` settings `safeGitIn` runs with, or why the sync does not run. A driver or a filter of
+ * the user's or the machine's own configuration is theirs, and runs as it does in every checkout
+ * (a filter like Git LFS's is needed to write the files right). One the checkout's own
+ * configuration declares (`local`, `worktree`, or a `-c` of the environment) can be an agent's:
+ * its merge driver is switched off — the shell's own `exit 1`, so its merge is a conflict — and
+ * the sync refuses to run beside its filter, which no setting can switch off without changing
+ * the files git writes.
  */
-async function withoutDrivers(git: Git): Promise<string[] | undefined> {
+async function settingsFor(
+  git: Git,
+): Promise<{ settings: string[] } | { refused: string }> {
   const r = await git([
     "config",
     "--null",
+    "--show-scope",
     "--name-only",
     "--get-regexp",
     DRIVERS,
   ]);
   // `git config --get-regexp` exits 1 when nothing matches: no driver, nothing to switch off.
-  if (r.code === 1 && r.stdout === "") return [];
-  if (r.code !== 0) return undefined;
-  const sections = new Set(
-    r.stdout
-      .split("\0")
-      .filter((n) => n !== "")
-      .map((n) => n.slice(0, n.lastIndexOf("."))),
-  );
-  const out: string[] = [];
-  for (const section of sections) {
-    if (/[=\n\r]/.test(section)) return undefined;
-    // A driver's `recursive` names another driver, which is switched off in its own right.
-    if (section.startsWith("merge."))
-      out.push("-c", `${section}.driver=exit 1`);
-    else
-      for (const key of ["process", "clean", "smudge"])
-        out.push("-c", `${section}.${key}=`);
+  if (r.code === 1 && r.stdout === "") return { settings: QUIET };
+  if (r.code !== 0) return { refused: CONFIG_UNREAD };
+  const fields = r.stdout.split("\0");
+  const merges = new Set<string>();
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const scope = fields[i] ?? "";
+    const name = fields[i + 1] ?? "";
+    if (TRUSTED_SCOPES.has(scope)) continue;
+    const section = name.slice(0, name.lastIndexOf("."));
     if (section.startsWith("filter."))
-      out.push("-c", `${section}.required=false`);
+      return {
+        refused: `the checkout's own git configuration (${scope}) declares the filter ${JSON.stringify(section.slice("filter.".length))}, which the runtime does not run, so the sync merges nothing`,
+      };
+    if (/[=\n\r]/.test(section)) return { refused: CONFIG_UNREAD };
+    merges.add(section);
   }
-  return out;
+  // A driver's `recursive` names another driver, which is switched off in its own right.
+  const off = [...merges].flatMap((m) => ["-c", `${m}.driver=exit 1`]);
+  return { settings: [...QUIET, ...off] };
 }
 
-/** `git` in `dir` with every driver of its configuration switched off, or undefined. */
+const CONFIG_UNREAD =
+  "the checkout's git configuration could not be read, or names a merge driver the runtime cannot switch off, so the sync merges nothing";
+
+/**
+ * `git` in `dir` with hooks, the file-system monitor and signing off (`QUIET`) and every merge
+ * driver of the checkout's own configuration switched off, for every command it runs; or why the
+ * sync does not run (`refused`). A refusal stops the delivery: the target is then not known, and
+ * the commit is never pushed unlooked-at for a cause an agent can make.
+ */
 export async function safeGitIn(
   tool: { gitPath: string; run: RunTool },
   dir: string,
-): Promise<Git | undefined> {
-  const settings = await withoutDrivers(gitIn(tool.gitPath, tool.run, dir));
-  return settings === undefined
-    ? undefined
-    : gitIn(tool.gitPath, tool.run, dir, settings);
+): Promise<SafeGit> {
+  const found = await settingsFor(gitIn(tool.gitPath, tool.run, dir, QUIET));
+  return "refused" in found
+    ? found
+    : { git: gitIn(tool.gitPath, tool.run, dir, found.settings) };
 }
-
-/** What `safeGitIn` cannot run with, in the runtime's words. */
-export const DRIVERS_UNREAD =
-  "the checkout's git configuration could not be read, or names a merge driver or a filter the runtime cannot switch off";
 
 export async function revParse(
   git: Git,

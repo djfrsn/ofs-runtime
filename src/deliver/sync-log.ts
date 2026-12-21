@@ -120,7 +120,7 @@ export function describeSync(p: DeliverSyncedPayload): string {
     case "current":
       return `target synced${when}: ${short(p.head)} already holds ${target}; nothing merged${fetch}`;
     case "merged":
-      return `target synced${when}: merged ${target} into ${short(p.head)} as ${short(p.merged)}; ${overlapText(p)}${fetch}`;
+      return `target merge made${when}: ${target} and ${short(p.head)} merged as ${short(p.merged)}, which the branch moves to before the checks; ${overlapText(p)}${fetch}`;
     case "conflict":
       return `target sync conflicts${when}: merging ${target} into ${short(p.head)} conflicts in ${quotedFiles(p.conflicts, p.conflictCount)}; nothing was changed and the work goes back through rework${fetch}`;
     case "refused":
@@ -153,33 +153,23 @@ type Plan = z.infer<typeof SyncedPlan>;
 const named = (p: Plan) =>
   `${p.base ?? "the target branch"} (${short(p.target)})`;
 
-/** The commits a check ran on: the commits the task's branch was at, from the log. */
-const CheckedOn = z.object({ checkedCommit: z.string() });
-
-/**
- * The runtime's merges the delivered commit holds, oldest first: the merge that made it, the one
- * that made that merge's first parent and so on, and every other merge the task's branch was
- * moved to — a check ran on it — however many commits of the task came after it. The branch is
- * never rewritten (no rebase), so each of those is still in the delivered commit's history. A
- * merge the branch was never moved to is not.
- */
-function heldMerges(
+/** Every merge commit the runtime made, as the log names them: the test plan asks git about each. */
+export function runtimeMerges(
   events: readonly { type: string; payload: unknown }[],
-  recorded: readonly Plan[],
-  delivered: string,
-): Plan[] {
-  const held = new Set([delivered]);
-  for (const e of events) {
-    if (e.type !== "check.ran") continue;
-    const ran = CheckedOn.safeParse(e.payload);
-    if (ran.success) held.add(ran.data.checkedCommit);
-  }
-  for (const p of recorded.toReversed())
-    if (p.merged !== undefined && held.has(p.merged)) held.add(p.head);
-  return recorded.filter(
-    (p) =>
-      p.outcome === "merged" && p.merged !== undefined && held.has(p.merged),
-  );
+): string[] {
+  return [
+    ...new Set(
+      plans(events).flatMap((p) => (p.merged === undefined ? [] : [p.merged])),
+    ),
+  ];
+}
+
+function plans(events: readonly { type: string; payload: unknown }[]): Plan[] {
+  return events.flatMap((e) => {
+    if (e.type !== "deliver.synced") return [];
+    const parsed = SyncedPlan.safeParse(e.payload);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 /**
@@ -224,23 +214,24 @@ function newestPerBase(on: readonly Plan[]): Plan[] {
 }
 
 /**
- * The test plan's lines for the syncs of the delivered commit: the runtime's merges it holds, when
- * there are any (ticked when none changed a file the task changed, left for a person when git
- * merged files both sides changed in any of them — whatever later attempts found, since the
- * delivered commit still holds them all), and, for each base the commit was looked at with, the
- * newest sync run on it: ticked when the branch held the target's head, unticked when the sync did
- * not happen — a failed look is never hidden by a successful one of another base.
+ * The test plan's lines for the syncs of the delivered commit: the runtime's merges it holds
+ * (`held`: the ones git finds in its history, `runtimeMerges`), when there are any — ticked when
+ * none changed a file the task changed, left for a person when git merged files both sides
+ * changed in any of them, whatever later attempts found, since the delivered commit still holds
+ * them all — and, for each base the commit was looked at with, the newest sync run on it: ticked
+ * when the branch held the target's head, unticked when the sync did not happen — a failed look
+ * is never hidden by a successful one of another base.
  */
 export function syncPlanLines(
   events: readonly { type: string; payload: unknown }[],
   deliveredCommit: string,
+  held: ReadonlySet<string> = new Set(),
 ): { done: boolean; text: string }[] {
-  const recorded = events.flatMap((e) => {
-    if (e.type !== "deliver.synced") return [];
-    const parsed = SyncedPlan.safeParse(e.payload);
-    return parsed.success ? [parsed.data] : [];
-  });
-  const merges = heldMerges(events, recorded, deliveredCommit);
+  const recorded = plans(events);
+  const merges = recorded.filter(
+    (p) =>
+      p.outcome === "merged" && p.merged !== undefined && held.has(p.merged),
+  );
   const lines = merges.length === 0 ? [] : [mergeLine(merges)];
   const on = recorded.filter((p) => p.head === deliveredCommit);
   for (const p of newestPerBase(on)) {

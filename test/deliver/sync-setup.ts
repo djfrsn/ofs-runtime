@@ -46,7 +46,7 @@ interface Envelope {
   taskId: string;
 }
 
-function envelope(taskId: string, seq: number): Envelope {
+export function envelope(taskId: string, seq: number): Envelope {
   return {
     schemaVersion: EVENT_SCHEMA_VERSION,
     id: `e-00000000${seq}`,

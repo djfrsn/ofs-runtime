@@ -8,8 +8,6 @@ import { join } from "node:path";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import {
-  DRIVERS_UNREAD,
-  QUIET,
   revParse,
   safeGitIn,
   tools,
@@ -25,19 +23,31 @@ export interface Advance {
   failed?: string;
 }
 
+/** A move as `advanceToMerge` makes it: the merge, its first parent, and the task's branch. */
+interface Move {
+  from: string;
+  to: string;
+  ref: string;
+  branch: string;
+  signal?: AbortSignal | undefined;
+}
+
 /**
  * Moves the task's branch to a merge the log names (`from` is its first parent), and only when the
  * worktree is on the task's branch, at `from`, with no change to a tracked file. Three steps, none
  * of which can touch another branch: the files move by a checkout of the merge with HEAD detached
  * (`--no-overwrite-ignore`, so git itself refuses to overwrite a file it does not track there,
  * ignored ones included); the task's branch moves by `update-ref` only while it is still at `from`;
- * HEAD is then attached to it again. A branch switched to in the meantime is left where it was.
+ * HEAD is then attached to it again.
+ *
+ * Safe to repeat, from wherever a stop left it: at `to` already and on the branch, nothing is
+ * done; with HEAD detached at the merge — a stop after the checkout — the branch is moved if it is
+ * still at `from`, and HEAD attached to it again. A branch switched to in the meantime, or HEAD
+ * anywhere else, is left where it is, and the delivery's candidate check refuses what it finds.
  *
  * A refusal over files in the way is `blocked`, with those files, for `rework`; any other failure
  * (a locked index, a branch that moved meanwhile) is `failed`, with git's exit code and none of
- * its words. Anything else is left exactly as it is, and the delivery's candidate check refuses it
- * as it refuses any other change; nothing is reset. A cancelled run moves nothing. Safe to repeat:
- * at `to` already, nothing is done.
+ * its words. Nothing is reset. A run cancelled before the branch moves goes back to the branch.
  */
 export async function advanceToMerge(
   ask: GitAsk & { from: string; to: string; signal?: AbortSignal | undefined },
@@ -46,28 +56,38 @@ export async function advanceToMerge(
   const [repo, ...more] = workspaceRecord(ask.events)?.repos ?? [];
   if (tool === undefined || repo === undefined || more.length > 0) return {};
   const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
-  const git = await safeGitIn(tool, dir);
-  if (git === undefined) return { failed: DRIVERS_UNREAD };
-  if ((await revParse(git, "HEAD")) !== ask.from) return {};
-  const ref = `refs/heads/${repo.branch}`;
+  const safe = await safeGitIn(tool, dir);
+  if ("refused" in safe) return { failed: safe.refused };
+  const { git } = safe;
+  const move: Move = {
+    from: ask.from,
+    to: ask.to,
+    ref: `refs/heads/${repo.branch}`,
+    branch: repo.branch,
+    signal: ask.signal,
+  };
+  const head = await revParse(git, "HEAD");
   const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if (on.code !== 0 || on.stdout.trim() !== ref) return {};
-  const status = await git(["status", "--porcelain", "--untracked-files=no"]);
-  if (status.code !== 0 || status.stdout.trim() !== "") return {};
-  if (ask.signal?.aborted) return {};
-  return moveTo(git, dir, { ...ask, ref, branch: repo.branch });
+  if (on.code === 0)
+    return on.stdout.trim() === move.ref && head === move.from
+      ? begin(git, dir, move)
+      : {};
+  // HEAD is detached: only the state a stopped move left is taken up again.
+  if (head !== move.to) return {};
+  const branchAt = await revParse(git, move.ref);
+  if (branchAt === move.from) return finish(git, move);
+  return branchAt === move.to ? attach(git, move) : {};
 }
 
-/** A checkout that never overwrites a file git does not track, hooks off. */
+/** A checkout that never overwrites a file git does not track. */
 const checkout = (git: Git, what: string[]) =>
-  git([...QUIET, "checkout", "--quiet", "--no-overwrite-ignore", ...what]);
+  git(["checkout", "--quiet", "--no-overwrite-ignore", ...what]);
 
-/** The three steps of `advanceToMerge`, once every condition held. */
-async function moveTo(
-  git: Git,
-  dir: string,
-  at: { from: string; to: string; ref: string; branch: string },
-): Promise<Advance> {
+/** The move from its first step, once the worktree is clean, on the branch, at `from`. */
+async function begin(git: Git, dir: string, at: Move): Promise<Advance> {
+  const status = await git(["status", "--porcelain", "--untracked-files=no"]);
+  if (status.code !== 0 || status.stdout.trim() !== "") return {};
+  if (at.signal?.aborted) return {};
   const files = await checkout(git, ["--detach", at.to]);
   if (files.code !== 0) {
     const blocked = await inTheWay(git, dir, at);
@@ -77,6 +97,17 @@ async function moveTo(
           failed: `git could not put the merge in the worktree (git exited with ${files.code ?? "no code"})`,
         };
   }
+  // Cancelled while the files moved: back to the branch, which is still at `from`. A restart
+  // takes the move up again from the start, or from the detached state if this checkout fails.
+  if (at.signal?.aborted) {
+    await checkout(git, [at.branch]);
+    return {};
+  }
+  return finish(git, at);
+}
+
+/** The branch to the merge while it is still at `from`, then HEAD attached to it. */
+async function finish(git: Git, at: Move): Promise<Advance> {
   const moved = await git(["update-ref", at.ref, at.to, at.from]);
   if (moved.code !== 0) {
     // The branch moved meanwhile: the worktree goes back to it as it now is, and the candidate
@@ -86,6 +117,11 @@ async function moveTo(
       failed: "the task's branch moved while the runtime moved it to the merge",
     };
   }
+  return attach(git, at);
+}
+
+/** HEAD attached to the task's branch again, which is at the merge now. */
+async function attach(git: Git, at: Move): Promise<Advance> {
   const attached = await git(["symbolic-ref", "HEAD", at.ref]);
   return attached.code === 0
     ? {}

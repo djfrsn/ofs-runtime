@@ -16,8 +16,8 @@
  * A fetch that fails is no failure of the delivery: the event says the sync did not happen. Where
  * the branch, the remote and the target come from is the delivery's own rule (`deliveryTarget`,
  * `syncBranch`): the task's log and the forge, never a file an agent can write. `git` runs with
- * the delivery's environment, hooks, file-system monitor and every configured merge driver and
- * filter off (`sync-git.ts`), and no prompt; no URL of a remote and no output of git or gh is
+ * the delivery's environment, hooks, file-system monitor and the checkout's own merge drivers
+ * off (`sync-git.ts`), and no prompt; no URL of a remote and no output of git or gh is
  * recorded.
  */
 import type { OfsEvent } from "../exec/events.js";
@@ -27,8 +27,6 @@ import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
 import { syncBranch } from "./sync-base.js";
 import {
-  DRIVERS_UNREAD,
-  QUIET,
   revParse,
   safeGitIn,
   SHA,
@@ -124,7 +122,6 @@ async function fetchTarget(
       reason: `the target branch ${JSON.stringify(base)} is not a branch name git accepts, so it is not fetched`,
     };
   const fetched = await git([
-    ...QUIET,
     "fetch",
     // No remote-tracking branch of the checkout is updated: the worktrees share them, and
     // the sync reads the target from this worktree's own FETCH_HEAD alone.
@@ -170,7 +167,6 @@ async function commitMerge(
         `user.email=${FALLBACK_IDENTITY.email}`,
       ];
   const made = await git([
-    ...QUIET,
     ...identity,
     "commit-tree",
     at.tree,
@@ -280,11 +276,12 @@ async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
     return failed(unread("the pull request's target", branch.problem), {
       remote,
     });
-  if ("skip" in branch) return failed(branch.skip, { remote });
   const { base } = branch;
-  const git = await safeGitIn(tool, dir);
-  if (git === undefined)
-    return failed(`${DRIVERS_UNREAD}, so nothing is merged`, { base, remote });
+  const safe = await safeGitIn(tool, dir);
+  // Not a failed fetch: a cause an agent can make never lets the delivery go on unlooked-at.
+  if ("refused" in safe)
+    return { outcome: "blocked", head, base, remote, reason: safe.refused };
+  const { git } = safe;
   const began = Date.now();
   const fetched = await fetchTarget(git, remote, base);
   const at: Partial<Found> = { base, remote, fetchMs: Date.now() - began };

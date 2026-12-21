@@ -225,16 +225,78 @@ describe("moving the branch to a merge the log names", () => {
     expect(git(s.dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/ofs/${TASK}`);
   });
 
-  it("starts no filter program of the checkout's configuration while it moves the files", async () => {
+  it("moves the branch back when the run is cancelled while the files move", async () => {
+    const { s, to } = await synced();
+    // Not cancelled when the move starts, cancelled once git has put the merge in the worktree.
+    let asked = 0;
+    const { signal } = new AbortController();
+    Object.defineProperty(signal, "aborted", {
+      get: () => {
+        asked += 1;
+        return asked > 1;
+      },
+    });
+    expect(await advanceToMerge({ ...to, signal })).toEqual({});
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
+    expect(git(s.dir, "rev-parse", `refs/heads/ofs/${TASK}`)).toBe(s.head);
+    expect(git(s.dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/ofs/${TASK}`);
+    expect(existsSync(join(s.dir, "other.txt"))).toBe(false);
+  });
+
+  it("takes up a move that stopped after the files moved, and one that stopped after the branch moved", async () => {
+    const branch = `refs/heads/ofs/${TASK}`;
+    // Stopped after the checkout: HEAD detached at the merge, the branch at its parent.
+    const first = await synced();
+    git(first.s.dir, "checkout", "-q", "--detach", first.to.to);
+    expect(await advanceToMerge(first.to)).toEqual({});
+    expect(git(first.s.dir, "rev-parse", branch)).toBe(first.to.to);
+    expect(git(first.s.dir, "symbolic-ref", "HEAD")).toBe(branch);
+    // Stopped after the branch moved: only HEAD is attached again.
+    const second = await synced();
+    git(second.s.dir, "checkout", "-q", "--detach", second.to.to);
+    git(second.s.dir, "update-ref", branch, second.to.to);
+    expect(await advanceToMerge(second.to)).toEqual({});
+    expect(git(second.s.dir, "symbolic-ref", "HEAD")).toBe(branch);
+    expect(git(second.s.dir, "rev-parse", "HEAD")).toBe(second.to.to);
+    // HEAD detached anywhere else is left alone.
+    git(second.s.dir, "checkout", "-q", "--detach", second.s.head);
+    expect(await advanceToMerge(second.to)).toEqual({});
+    expect(git(second.s.dir, "rev-parse", "HEAD")).toBe(second.s.head);
+  });
+
+  it("moves nothing beside a filter of the checkout's own configuration, and runs none", async () => {
     const { s, to } = await synced();
     const marker = join(temp("marker"), "ran");
     driver(s.dir, "filter=evil", [
       ["filter.evil.smudge", `touch '${marker}'; cat`],
       ["filter.evil.required", "true"],
     ]);
-    expect(await advanceToMerge(to)).toEqual({});
-    expect(git(s.dir, "rev-parse", "HEAD")).toBe(to.to);
+    const moved = await advanceToMerge(to);
+    expect(moved.failed).toContain('declares the filter "evil"');
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
     expect(existsSync(marker)).toBe(false);
+    // The sync itself stops the delivery: a cause an agent can make never lets it go on.
+    const { payload } = await syncTarget(s.ask);
+    expect(payload).toMatchObject({ outcome: "blocked" });
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it("runs a filter of the user's own configuration, as every checkout of theirs does", async () => {
+    const { s, to } = await synced();
+    const marker = join(temp("marker"), "ran");
+    const global = join(temp("global"), "gitconfig");
+    writeFileSync(
+      global,
+      `[filter "theirs"]\n\tsmudge = touch '${marker}'; cat\n\tclean = cat\n`,
+    );
+    driver(s.dir, "filter=theirs", []);
+    const commands = {
+      parent: { ...process.env, GIT_CONFIG_GLOBAL: global },
+      pass: ["GIT_CONFIG_GLOBAL"],
+    };
+    expect(await advanceToMerge({ ...to, commands })).toEqual({});
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(to.to);
+    expect(existsSync(marker)).toBe(true);
   });
 });
 

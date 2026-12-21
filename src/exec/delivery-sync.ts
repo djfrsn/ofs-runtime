@@ -27,9 +27,10 @@ export const SYNC_ROUNDS_MAX = 3;
  *
  * - `on`: nothing to record; the delivery goes on (a last look that found in place the base and
  *   target the attempt's newest sync named);
- * - `record`: record the event and go on in the same step (any other last look that lets the
- *   delivery go on: a target in place that no event of the attempt names yet, or a failed fetch);
- * - `checks`: record the event in a step of its own and run the checks from the first;
+ * - `record`: record the event and go on in the same step (a last look whose fetch failed);
+ * - `checks`: record the event in a step of its own and run the checks from the first (a merge,
+ *   a sync before the checks, a last look that found in place a base or target the attempt's
+ *   newest sync did not name);
  * - `rework`: the branch cannot land as it is (`conflict`, `refused`);
  * - `reject`: the attempt is rejected and nothing is pushed (`blocked`), with the reason.
  */
@@ -49,8 +50,9 @@ export function syncRoute(
   const last = p.recheck === true;
   switch (p.outcome) {
     case "current":
-      if (!last) return { to: "checks" };
-      return { to: confirmed(p, earlier) ? "on" : "record" };
+      // A last look that names a base or target no sync of the attempt named reruns the checks:
+      // they ran with a base of the task's own change (`OFS_TASK_BASE`) measured from another one.
+      return { to: last && confirmed(p, earlier) ? "on" : "checks" };
     case "failed":
       return { to: last ? "record" : "checks" };
     case "conflict":
@@ -84,22 +86,34 @@ function confirmed(
   );
 }
 
+/** Whether a sync sends the checks round: a merge, or a last look the attempt had not named. */
+function rerun(
+  p: DeliverSyncedPayload,
+  earlier: readonly DeliverSyncedPayload[],
+): boolean {
+  if (p.outcome === "merged") return true;
+  return (
+    p.outcome === "current" && p.recheck === true && !confirmed(p, earlier)
+  );
+}
+
 /**
- * A merge past the bound is not made: a last look that would make merge number
- * `SYNC_ROUNDS_MAX + 1` of the attempt is recorded as `blocked`, with no merge commit in it, so
- * nothing later moves the branch to it; the attempt is rejected and the next one syncs again.
+ * A round of checks past the bound is not run: a last look that would send the checks round for
+ * the `SYNC_ROUNDS_MAX + 1`th time in the attempt (a merge, or a base or target in place that the
+ * attempt had not named) is recorded as `blocked`, with no merge commit in it, so nothing later
+ * moves the branch to it; the attempt is rejected and the next one syncs again.
  */
 export function capped(
   p: DeliverSyncedPayload,
   earlier: readonly DeliverSyncedPayload[],
 ): DeliverSyncedPayload {
-  const made = earlier.filter((e) => e.merged !== undefined).length;
-  if (p.outcome !== "merged" || p.recheck !== true || made < SYNC_ROUNDS_MAX)
+  const rounds = earlier.filter((e, i) => rerun(e, earlier.slice(0, i))).length;
+  if (p.recheck !== true || !rerun(p, earlier) || rounds < SYNC_ROUNDS_MAX)
     return p;
   const blocked: DeliverSyncedPayload = {
     ...p,
     outcome: "blocked",
-    reason: `the target moved again while the delivery checks ran, and the runtime made ${made} merges in this attempt already, the most it makes; the next attempt merges the target and checks again`,
+    reason: `the target moved again while the delivery checks ran, and the runtime ran the checks for ${rounds} syncs in this attempt already, the most it runs them; the next attempt syncs and checks again`,
   };
   delete blocked.merged;
   delete blocked.overlap;

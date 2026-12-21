@@ -286,8 +286,6 @@ describe("a task of factory/", () => {
     expect(prCalls(s.gh.calls())).toEqual([
       "pr list",
       "pr create",
-      // The sync before the second delivery's checks asks which base the open pull request has.
-      "pr list",
       "pr list",
       "pr edit",
     ]);

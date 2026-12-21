@@ -4,6 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import type { DeliverSpec } from "../../src/deliver/settings.js";
+import { publishedTarget, syncedTarget } from "../../src/deliver/state.js";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { delivered as pullRequest, envelope, TASK } from "./sync-setup.js";
 import { describeSync, syncPlanLines } from "../../src/deliver/sync-log.js";
 import type { DeliverSyncedPayload } from "../../src/deliver/sync-types.js";
 import {
@@ -31,8 +34,18 @@ const event = (p: DeliverSyncedPayload) => ({
   payload: p,
 });
 
+/** The merge the tests make, as git finds it in the delivered commit's history. */
+const HELD = new Set([MERGED]);
+
+/** A sync as the log holds it, for the readers of whole events. */
+const logged = (p: DeliverSyncedPayload, seq: number): OfsEvent => ({
+  ...envelope(TASK, seq),
+  type: "deliver.synced",
+  payload: p,
+});
+
 const plan = (p: DeliverSyncedPayload, delivered: string) =>
-  syncPlanLines([event(p)], delivered);
+  syncPlanLines([event(p)], delivered, HELD);
 
 describe("the log line of a sync", () => {
   it("says what came of it, for every outcome", () => {
@@ -52,7 +65,7 @@ describe("the log line of a sync", () => {
           recheck: true,
         }),
       ),
-    ).toContain("target synced (the last look before the push): merged main");
+    ).toContain("target merge made (the last look before the push): main");
     expect(
       describeSync(sync({ outcome: "conflict", conflicts: ["a.ts", "b.ts"] })),
     ).toBe(
@@ -106,14 +119,16 @@ describe("the test plan's lines of a sync", () => {
       overlap: ["a.ts"],
     });
     const later = sync({ attempt: 2, head: MERGED });
-    const lines = syncPlanLines([event(merged), event(later)], MERGED);
+    const lines = syncPlanLines([event(merged), event(later)], MERGED, HELD);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.done).toBe(false);
     expect(lines[0]?.text).toContain("a.ts");
     // A later sync that did not happen is said as well, beside the warning.
     const failed = sync({ attempt: 2, head: MERGED, outcome: "failed" });
     expect(
-      syncPlanLines([event(merged), event(failed)], MERGED).map((l) => l.done),
+      syncPlanLines([event(merged), event(failed)], MERGED, HELD).map(
+        (l) => l.done,
+      ),
     ).toEqual([false, false]);
   });
 
@@ -131,14 +146,18 @@ describe("the test plan's lines of a sync", () => {
       overlap: [],
       recheck: true,
     });
-    const lines = syncPlanLines([event(first), event(second)], top);
+    const lines = syncPlanLines(
+      [event(first), event(second)],
+      top,
+      new Set([MERGED, top]),
+    );
     expect(lines).toHaveLength(1);
     expect(lines[0]?.done).toBe(false);
     expect(lines[0]?.text).toContain("in 2 merges");
     expect(lines[0]?.text).toContain("a.ts");
   });
 
-  it("keeps the overlap warning of a merge the branch held, with commits of the task after it", () => {
+  it("keeps the overlap warning of a merge the delivered commit holds, with commits of the task after it", () => {
     const merged = sync({
       outcome: "merged",
       merged: MERGED,
@@ -148,17 +167,22 @@ describe("the test plan's lines of a sync", () => {
       type: "check.ran",
       payload: { checkedCommit: MERGED, passed: true },
     };
-    // A repair commit on top of the merge, delivered in a later visit.
+    // A repair commit on top of the merge, delivered in a later visit: git finds the merge in it.
     const later = "5".repeat(40);
-    const lines = syncPlanLines(
-      [event(merged), checked, event(sync({ head: later, visit: 2 }))],
-      later,
-    );
+    const events = [
+      event(merged),
+      checked,
+      event(sync({ head: later, visit: 2 })),
+    ];
+    const lines = syncPlanLines(events, later, HELD);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatchObject({ done: false });
     expect(lines[0]?.text).toContain("a.ts");
-    // A merge the branch was never moved to is not in the delivered commit.
-    expect(syncPlanLines([event(merged)], later)).toEqual([]);
+    // A merge the delivered commit does not hold is left out, even one a check once ran on.
+    expect(syncPlanLines(events, later, new Set())).toHaveLength(1);
+    expect(syncPlanLines(events, later, new Set())[0]?.text).not.toContain(
+      "merged by the runtime",
+    );
   });
 
   it("leaves for a person a merge whose files git could not list", () => {
@@ -211,6 +235,18 @@ describe("the test plan's lines of a sync", () => {
   });
 });
 
+describe("the target the published commit was synced with", () => {
+  it("is the one synced before the last pull request, not one a later delivery fetched", () => {
+    const first = logged(sync({}), 5);
+    const later = sync({ base: "release", target: MERGED, attempt: 2 });
+    const log = [first, pullRequest(TASK, 7), logged(later, 6)];
+    expect(publishedTarget(log)).toBe(TARGET);
+    expect(syncedTarget(log)).toBe(MERGED);
+    // Nothing published yet: no target.
+    expect(publishedTarget([first])).toBeUndefined();
+  });
+});
+
 describe("the executor's side of a sync", () => {
   const off: DeliverSpec = {
     rework: "implement",
@@ -250,22 +286,38 @@ describe("the executor's side of a sync", () => {
     expect(route({ outcome: "merged", ...last })).toBe("checks");
   });
 
-  it("records a last look that found a target no earlier sync of its base confirmed", () => {
+  it("runs the checks again after a last look that found a target the attempt had not named", () => {
     const look = sync({ recheck: true });
-    // The earlier fetch failed: the look that read the target is what the log must say.
-    expect(syncRoute(look, [sync({ outcome: "failed" })]).to).toBe("record");
+    // The earlier fetch failed: the checks ran with the task's base measured from no target.
+    expect(syncRoute(look, [sync({ outcome: "failed" })]).to).toBe("checks");
     // The earlier sync named another target, or another base, or there was none.
-    expect(syncRoute(look, [sync({ target: MERGED })]).to).toBe("record");
-    expect(syncRoute(look, [sync({ base: "release" })]).to).toBe("record");
-    expect(syncRoute(look, []).to).toBe("record");
+    expect(syncRoute(look, [sync({ target: MERGED })]).to).toBe("checks");
+    expect(syncRoute(look, [sync({ base: "release" })]).to).toBe("checks");
+    expect(syncRoute(look, []).to).toBe("checks");
     // A merge of that very target is confirmed by the look.
     const merge = sync({ outcome: "merged", merged: MERGED });
     expect(syncRoute(look, [merge]).to).toBe("on");
-    // The newest sync named another base: the look is recorded, so the newest sync in the log
+    // The newest sync named another base: the checks run again, and the newest sync in the log
     // always names the base the commit was last looked at with.
     expect(syncRoute(look, [merge, sync({ base: "release" })]).to).toBe(
-      "record",
+      "checks",
     );
+  });
+
+  it("counts a last look that sends the checks round without a merge against the bound", () => {
+    const merge = sync({ outcome: "merged", merged: MERGED });
+    const moved = sync({ recheck: true, target: "6".repeat(40) });
+    const look = sync({ recheck: true });
+    // Each look names a target its predecessor did not: each sends the checks round.
+    const rounds = [merge, moved, sync({ recheck: true })];
+    expect(capped(look, rounds.slice(0, 2))).toBe(look);
+    const over = capped(
+      sync({ recheck: true, target: "7".repeat(40) }),
+      rounds,
+    );
+    expect(over.outcome).toBe("blocked");
+    // A look that the newest sync confirms is never capped: it sends nothing round.
+    expect(capped(look, [...rounds, merge]).outcome).toBe("current");
   });
 
   it("makes no merge past the bound: it is recorded as blocked, and the attempt is rejected", () => {
@@ -281,7 +333,7 @@ describe("the executor's side of a sync", () => {
     expect(over.outcome).toBe("blocked");
     expect(over.merged).toBeUndefined();
     expect(over.overlap).toBeUndefined();
-    expect(over.reason).toContain(`${SYNC_ROUNDS_MAX} merges`);
+    expect(over.reason).toContain(`for ${SYNC_ROUNDS_MAX} syncs`);
     const moved = syncRoute(over, [merge]);
     expect(moved).toMatchObject({ to: "reject" });
     expect(JSON.stringify(moved)).toContain("not pushed");

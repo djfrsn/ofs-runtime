@@ -28,12 +28,7 @@ import { actingIdentity, gitEnvironment, unknownIdentity } from "./identity.js";
 import { DeliverOutputs } from "./compose.js";
 import { deliveryTitle } from "./escape.js";
 import { lookBeforePush, type BeforePush } from "./fresh.js";
-import {
-  createPullRequest,
-  editPullRequest,
-  findPullRequest,
-  type OpenPullRequest,
-} from "./pr.js";
+import { createPullRequest, editPullRequest, findPullRequest } from "./pr.js";
 import { markReady } from "./ready.js";
 import { linkStack, planStack, stackBase, type StackOutcome } from "./stack.js";
 import { PROGRAM_TIMEOUT_MS, programPath, TOOL_ENV } from "./programs.js";
@@ -133,11 +128,9 @@ async function pullRequest(input: {
   run: RunTool;
   /** The identity the `gh` commands act as, when it is not `default` (docs/events.md). */
   identity: { identity?: string };
-  /** The open pull request the last look before the push read already, its base checked. */
-  known?: { found?: OpenPullRequest } | undefined;
 }): Promise<Step<DeliverPullRequestPayload & { keptBase?: string }>> {
   const { gh, target, ask, title, bodyFile, run } = input;
-  const open = input.known ?? (await findPullRequest(gh, target, run));
+  const open = await findPullRequest(gh, target, run);
   if (stopped(open)) return open;
   const { found } = open;
   const delivered =
@@ -306,9 +299,7 @@ async function deliver(
   // it can be: after it come only the text (no git) and the push (docs/delivery.md).
   const looked = await lookBeforePush({
     beforePush: ask.beforePush,
-    gh: tools.gh,
-    target,
-    run: runGh,
+    base: target.base,
     commit: head.commit,
   });
   if (stopped(looked)) return looked;
@@ -334,7 +325,6 @@ async function deliver(
     commit: pushed.commit,
     run: runGh,
     identity,
-    known: looked.open,
   });
   if (stopped(opened)) return opened;
   const { keptBase, ...pr } = opened;

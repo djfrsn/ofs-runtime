@@ -55,6 +55,8 @@ export interface ComposeInput {
   commit: string;
   git: string;
   run: RunTool;
+  /** The runtime's merges the delivered commit holds, as git found them (`runtimeMerges`). */
+  heldMerges?: ReadonlySet<string> | undefined;
 }
 
 /**
@@ -94,7 +96,7 @@ function render(
     approach: input.outputs.approach,
     keyFunctions,
     commit: input.commit,
-    testPlan: testPlan(events, input.commit),
+    testPlan: testPlan(events, input.commit, input.heldMerges),
   };
   if (input.repo !== undefined) description.repo = input.repo;
   const ticket = ticketLine(input.ticket, input.tracker);

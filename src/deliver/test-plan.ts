@@ -172,11 +172,13 @@ function criterionLines(
 export function testPlan(
   events: readonly LogEvent[],
   deliveredCommit: string,
+  /** The runtime's merges the delivered commit holds, as git found them (`runtimeMerges`). */
+  held: ReadonlySet<string> = new Set(),
 ): PlanLine[] {
   // The sync of the delivered commit with its target, when the stage syncs (docs/delivery.md).
   return [
     ...checkLines(events, deliveredCommit),
-    ...syncPlanLines(events, deliveredCommit),
+    ...syncPlanLines(events, deliveredCommit, held),
     ...criterionLines(events, deliveredCommit),
   ];
 }

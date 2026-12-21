@@ -15,6 +15,7 @@ import { composeDescription, type DeliverOutputs } from "./compose.js";
 import type { DeliverSpec } from "./settings.js";
 import type { StackPullRequest } from "./stack.js";
 import { taskTicket } from "./state.js";
+import { runtimeMerges } from "./sync-log.js";
 import {
   stopped,
   type DeliveryTarget,
@@ -65,6 +66,28 @@ export function logEvents(ask: BodyAsk): LogEvent[] {
 }
 
 /**
+ * The runtime's merges the delivered commit holds: each one git finds in its history. A merge the
+ * branch was never moved to, or that a later change of the branch left out, is not one of them,
+ * and neither is one git could not answer for.
+ */
+async function mergesIn(
+  merges: readonly string[],
+  commit: string,
+  tool: { git: string; dir: string; run: RunTool },
+): Promise<Set<string>> {
+  const held = new Set<string>();
+  for (const merge of merges) {
+    const r = await tool.run(
+      tool.git,
+      ["-C", tool.dir, "merge-base", "--is-ancestor", merge, commit],
+      tool.dir,
+    );
+    if (r.code === 0) held.add(merge);
+  }
+  return held;
+}
+
+/**
  * The whole description of this delivery, or the problem that fails the stage's attempt: its key
  * functions checked now, its text rendered later from the log, this step's events and any `more`
  * the step adds after the check (the last look before the push), with no git in between.
@@ -82,7 +105,13 @@ export async function describe(
   },
 ): Promise<Step<{ render: (more: readonly NewEvent[]) => string }>> {
   const on = input.stackedOn;
+  const heldMerges = await mergesIn(
+    runtimeMerges(logEvents(ask)),
+    input.commit,
+    { git: input.git, dir: target.dir, run: input.run },
+  );
   const composed = await composeDescription({
+    heldMerges,
     stackedOn:
       on === undefined ? undefined : { url: on.url, number: on.number },
     taskId: ask.taskId,

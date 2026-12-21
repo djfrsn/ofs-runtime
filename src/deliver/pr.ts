@@ -262,36 +262,3 @@ export async function editPullRequest(input: {
   }
   return updated;
 }
-
-/**
- * Moves the open pull request to the delivery's base before anything is pushed, so the last look
- * at the target (`fresh.ts`) looks at the one base the pull request will have: the delivery's,
- * or — when GitHub refuses to retarget a pull request in a stack — the one it keeps (decision
- * 320). Only `--base` is given here; the update after the push sets the title and the text.
- */
-export async function retargetPullRequest(input: {
-  gh: string;
-  target: DeliveryTarget;
-  found: OpenPullRequest;
-  run: RunTool;
-}): Promise<Step<{ base: string }>> {
-  const { gh, target, found, run } = input;
-  if (found.base === undefined || found.base === target.base)
-    return { base: target.base };
-  const result = await run(
-    gh,
-    [
-      "pr",
-      "edit",
-      ...repoArgs(target),
-      String(found.number),
-      "--base",
-      target.base,
-    ],
-    target.dir,
-  );
-  const output = `${result.stdout}\n${result.stderr}`;
-  if (result.code === 0) return { base: target.base };
-  if (STACKED_BASE.test(output)) return { base: found.base };
-  return ghProblem(`gh pr edit ${found.number}`, output, target.host);
-}

@@ -180,7 +180,7 @@ test("a target sync says what came of it: a conflict, a fetch that failed, nothi
     }),
   );
   expect(overlap).toContain(
-    "Merged main (2222222222) into 1111111111 as 3333333333",
+    "Merge made: main (2222222222) and 1111111111 as 3333333333, which the branch moves to before the checks",
   );
   expect(overlap).toContain("fetch 420 ms");
   expect(overlap).toContain("1 file both sides changed");

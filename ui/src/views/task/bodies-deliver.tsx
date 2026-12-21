@@ -42,7 +42,7 @@ function title(p: Synced): string {
     case "current":
       return `Up to date with ${target}: nothing merged`;
     case "merged":
-      return `Merged ${target} into ${shortSha(p.head)} as ${shortSha(p.merged)}`;
+      return `Merge made: ${target} and ${shortSha(p.head)} as ${shortSha(p.merged)}, which the branch moves to before the checks`;
     case "conflict":
       return `Merging ${target} conflicts: sent back through rework`;
     case "refused":
