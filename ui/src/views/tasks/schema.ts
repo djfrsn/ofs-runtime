@@ -17,6 +17,7 @@ import {
 const taskRow: z.ZodType<TaskRowView> = z.object({
   factory: factoryRefSchema,
   id: z.string(),
+  ticket: z.string().exactOptional(),
   title: z.string(),
   status: taskStatusSchema,
   stage: z.string().exactOptional(),

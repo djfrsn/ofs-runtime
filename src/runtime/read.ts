@@ -15,7 +15,6 @@ import { gateNoteView } from "../exec/gate-note.js";
 import { taskTimes, type TaskTimes, type TimesOptions } from "../exec/times.js";
 import { runningTurnOf } from "../exec/times-running.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
-import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
   Store,
   StoreSchemaError,
@@ -35,24 +34,25 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
-  LookupError,
   noteStaleMinutes,
-  taskDetail,
+  noTaskNamed,
+  storedTicket,
+  storeOf,
+  taskNamed,
   taskSummary,
   type FactoryRef,
   type GateSummary,
   type StoreSource,
-  type TaskDetail,
-  type TaskDetailOptions,
   type TaskSummary,
 } from "./records.js";
+import {
+  taskDetail,
+  type TaskDetail,
+  type TaskDetailOptions,
+} from "./task-detail.js";
 
-export type {
-  GateSummary,
-  StoreSource,
-  TaskDetail,
-  TaskSummary,
-} from "./records.js";
+export type { GateSummary, StoreSource, TaskSummary } from "./records.js";
+export type { TaskDetail } from "./task-detail.js";
 
 export interface FactorySummary {
   id: string;
@@ -86,10 +86,18 @@ export function listFactories(runtime: StoreSource): FactorySummary[] {
   });
 }
 
-/** Tasks of one factory (when `factory` is given) or of every factory, oldest first. */
+/**
+ * Tasks of one factory (when `factory` is given) or of every factory, oldest first. `ticket`
+ * keeps only the tasks that carry exactly that ticket key (`ofs tasks --ticket`); several tasks
+ * may carry one key, and all of them are listed.
+ */
 export function listTasks(
   runtime: StoreSource,
-  filter: { factory?: RegisteredFactory; status?: TaskSummary["status"] } = {},
+  filter: {
+    factory?: RegisteredFactory;
+    status?: TaskSummary["status"];
+    ticket?: string;
+  } = {},
 ): TaskSummary[] {
   const out: TaskSummary[] = [];
   for (const { entry, store } of allStores(runtime)) {
@@ -100,23 +108,33 @@ export function listTasks(
         : store.listTasks();
     out.push(...tasks.map((t) => taskSummary(entry, t, store)));
   }
-  return out.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const listed =
+    filter.ticket === undefined
+      ? out
+      : out.filter((t) => t.ticket === filter.ticket);
+  return listed.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-/** One task, looked up across every registered factory. `transcriptCost: false` leaves out the transcript-based cost. */
+/**
+ * One task, looked up across every registered factory by its id or its ticket key (decision
+ * 403). `transcriptCost: false` leaves out the transcript-based cost.
+ */
 export function getTask(
   runtime: StoreSource,
-  taskId: string,
+  named: string,
   options: Omit<TaskDetailOptions, "noteStaleMinutes"> = {},
 ): TaskDetail {
-  const { entry, store, task } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
   return taskDetail(entry, store, task, {
     ...options,
     noteStaleMinutes: () => noteStaleMinutes(runtime),
   });
 }
 
-/** Open gates of every registered factory, oldest first, each with the note that stands on it. */
+/**
+ * Open gates of every registered factory, oldest first, each with its task's ticket key and the
+ * note that stands on it.
+ */
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
   const stale = () => noteStaleMinutes(runtime);
@@ -124,16 +142,23 @@ export function listOpenGates(runtime: StoreSource): GateSummary[] {
     for (const gate of answerableGates(store)) {
       const now = store.now();
       out.push(
-        gateSummary(entry, gate, now, gateNoteView(store, gate, now, stale)),
+        gateSummary(
+          entry,
+          gate,
+          now,
+          storedTicket(store, gate.taskId),
+          gateNoteView(store, gate, now, stale),
+        ),
       );
     }
   }
   return out.toSorted((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
 
-/** A task's event log and the factory it belongs to. */
+/** A task's event log, its id (a reader may have named it by ticket key) and its factory. */
 interface TaskLog {
   factory: FactoryRef;
+  taskId: string;
   events: OfsEvent[];
 }
 
@@ -150,49 +175,61 @@ const repositoriesSchema = z.object({ repositories: z.array(z.unknown()) });
 /** A `repositories` entry with an owner and a name. */
 const repoNameSchema = z.object({ owner: z.string(), name: z.string() });
 
-/** The task's event log, in order. */
-export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
-  const { entry, store } = locateTask(runtime, taskId);
-  return { factory: factoryRef(entry), events: store.events(taskId) };
+/** The task's event log, in order. The task is named by its id or by its ticket key. */
+export function readTaskLog(runtime: StoreSource, named: string): TaskLog {
+  const { entry, store, task } = locateTask(runtime, named);
+  return {
+    factory: factoryRef(entry),
+    taskId: task.id,
+    events: store.events(task.id),
+  };
 }
 
 /**
  * Where the task's time went, from its log, its stored turns and the turn a runner is running at
- * this moment (docs/cli.md, `ofs show --times`). A turn is running only while the runner that
- * recorded it still holds the task's lease: a record left by a runner that died is not one
- * (`times-running.ts`, 394).
+ * this moment (docs/cli.md, `ofs show --times`), with the task's own id and its ticket key: the
+ * caller may have named it by that key, and the report says which task it got (decision
+ * 403). A turn is running only while the runner that recorded it still holds the task's
+ * lease: a record left by a runner that died is not one (`times-running.ts`, 394).
  *
  * The lease, the record and the log are read in one snapshot of the store, so a task that is
  * running cannot be read as one turn's tool calls beside the next turn's start. The clock is read
  * inside that snapshot, after its first read has fixed it, so the moment of the report is never
  * before the state the report describes.
  */
-export function readTaskTimes(runtime: StoreSource, taskId: string): TaskTimes {
-  const { store } = locateTask(runtime, taskId);
+export function readTaskTimes(
+  runtime: StoreSource,
+  named: string,
+): TaskTimes & { taskId: string; ticket?: string } {
+  // The store is read by the task's own id: `named` may be its ticket key.
+  const { store, task } = locateTask(runtime, named);
   return store.snapshot(() => {
-    const events = store.events(taskId);
-    const turns = store.turns(taskId);
-    const lease = store.leaseOwner(taskId);
-    const live = store.liveTurns(taskId);
+    const events = store.events(task.id);
+    const turns = store.turns(task.id);
+    const lease = store.leaseOwner(task.id);
+    const live = store.liveTurns(task.id);
     const now = store.now();
     const options: TimesOptions = { now };
     const running = runningTurnOf(lease, live, now);
     if (running !== undefined) options.running = running;
-    return taskTimes(events, turns, options);
+    const out = { taskId: task.id, ...taskTimes(events, turns, options) };
+    const ticket = storedTicket(store, task.id);
+    if (ticket === undefined) return out;
+    return { ...out, ticket };
   });
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */
 export function readTaskEventsPage(
   runtime: StoreSource,
-  taskId: string,
+  named: string,
   options: { afterSeq?: number; limit?: number } = {},
 ): TaskEventsPage {
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
   return {
     factory: factoryRef(entry),
-    rows: store.rawTaskEvents(taskId, options),
-    total: store.countTaskEvents(taskId),
+    rows: store.rawTaskEvents(task.id, options),
+    total: store.countTaskEvents(task.id),
   };
 }
 
@@ -200,44 +237,49 @@ export function readTaskEventsPage(
 // Verifying the tables against the log
 // ---------------------------------------------------------------------------
 
-/** One task's tables compared with its log, with the factory it belongs to. */
+/** One task's tables compared with its log, with the factory it belongs to and its ticket key. */
 export interface TaskVerificationResult extends TaskVerification {
   factory: FactoryRef;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
 }
 
-/** The task in `entry`, or a `LookupError` naming that factory. */
-function taskOfFactory(
-  runtime: StoreSource,
+/** The result for one task of one store, with its ticket key (`ofs run --ticket`). */
+function verified(
   entry: RegisteredFactory,
+  store: Store,
   taskId: string,
-): Store {
-  if (!TASK_ID_PATTERN.test(taskId))
-    throw new LookupError(
-      `${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`,
-    );
-  const store = runtime.store(entry);
-  if (store.getTask(taskId) === undefined)
-    throw new LookupError(`no task ${taskId} in ${entry.name} (${entry.id})`);
-  return store;
+): TaskVerificationResult {
+  const out: TaskVerificationResult = {
+    factory: factoryRef(entry),
+    ...verifyTaskState(store, taskId),
+  };
+  const ticket = storedTicket(store, taskId);
+  if (ticket !== undefined) out.ticket = ticket;
+  return out;
 }
 
 /**
  * One task's cache tables compared with the state its events lead to. Looked up across every
- * registered factory, or in `factory` when one is given. Reads only.
+ * registered factory, or in `factory` when one is given. The task is named by its id or by a
+ * ticket key only one task carries (decision 403). Reads only.
  */
 export function verifyTask(
   runtime: StoreSource,
-  taskId: string,
+  named: string,
   options: { factory?: RegisteredFactory } = {},
 ): TaskVerificationResult {
   const entry = options.factory;
-  const located = entry
-    ? { entry, store: taskOfFactory(runtime, entry, taskId) }
-    : locateTask(runtime, taskId);
-  return {
-    factory: factoryRef(located.entry),
-    ...verifyTaskState(located.store, taskId),
-  };
+  if (entry !== undefined) {
+    // One factory was chosen: the name is resolved in its store alone, and a refusal says so. A
+    // factory registered and never run has no store, so it holds no task of any name.
+    const store = storeOf(runtime, entry);
+    const where = `${entry.name} (${entry.id})`;
+    if (store === undefined) throw noTaskNamed(named, where);
+    return verified(entry, store, taskNamed(store, named, where).id);
+  }
+  const hit = locateTask(runtime, named);
+  return verified(hit.entry, hit.store, hit.task.id);
 }
 
 /** Every task of one factory, or of every registered factory, in creation order. Reads only. */
@@ -248,11 +290,9 @@ export function verifyTasks(
   const out: TaskVerificationResult[] = [];
   for (const { entry, store } of allStores(runtime)) {
     if (filter.factory && filter.factory.id !== entry.id) continue;
+    // Each result names the task as `ofs verify <task>` does: its id with its ticket key.
     for (const task of store.listTasks())
-      out.push({
-        factory: factoryRef(entry),
-        ...verifyTaskState(store, task.id),
-      });
+      out.push(verified(entry, store, task.id));
   }
   return out;
 }
@@ -339,6 +379,19 @@ export class ReadHome implements StoreSource {
           `the state store of ${entry.name} cannot be read`,
       );
     return store;
+  }
+
+  /**
+   * The store for a lookup of a task of this factory: **undefined** when the factory has no state
+   * yet (no task was ever created in it, so it holds no task of any name), and a throw when it
+   * has state that cannot be read — another version's schema, an entry that does not match its
+   * state, an I/O error. A reader must not turn those into "no such task" (`storeOf`).
+   */
+  storeOrNone(entry: RegisteredFactory): Store | undefined {
+    const store = this.tryStore(entry);
+    if (store !== undefined) return store;
+    if (this.failed.get(entry.id)?.kind === "missing") return undefined;
+    return this.store(entry);
   }
 
   /** The store, or undefined (the reason is kept for `problems()`). A missing store is tried again on the next call. */

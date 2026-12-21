@@ -33,6 +33,7 @@ export function taskRow(
     cost: { ...facts.cost },
     rework: reworkCount(facts),
   };
+  if (facts.ticket !== undefined) row.ticket = facts.ticket;
   if (facts.stage !== undefined) row.stage = facts.stage;
   if (facts.statusSince !== undefined) row.statusSince = facts.statusSince;
   if (task.retryDueAt !== undefined)

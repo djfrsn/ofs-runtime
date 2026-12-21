@@ -2,7 +2,8 @@
 import { cleanTasks } from "../../runtime/clean.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 /** Which tasks to clean, as `cleanTasks` takes it. */
 type CleanSelection = Parameters<typeof cleanTasks>[1];
@@ -21,7 +22,9 @@ export function cleanAction(
   const { io } = context;
   return withRuntime(context, async (runtime) => {
     const selection: CleanSelection = {};
-    if (taskId !== undefined) selection.taskId = taskId;
+    // A task id, or a ticket key of the factory the current directory chooses (403).
+    if (taskId !== undefined)
+      selection.taskId = await taskIdOf(runtime, taskId, runtime);
     if (opts.finished) selection.finished = true;
     if (opts.force) selection.force = true;
     const cleaned = await cleanTasks(runtime, selection);
@@ -34,7 +37,9 @@ export function cleanAction(
     }
     if (cleaned.length === 0) io.stdout("nothing to clean\n");
     for (const { task, worktrees } of cleaned) {
-      io.stdout(`task ${task.id} in ${task.factory.name} (${task.status})\n`);
+      io.stdout(
+        `${taskName(task.id, task.ticket)} in ${task.factory.name} (${task.status})\n`,
+      );
       if (worktrees.length === 0) io.stdout("  no worktrees\n");
       for (const w of worktrees) {
         const what =

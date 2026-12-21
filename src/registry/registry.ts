@@ -6,7 +6,6 @@ import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
 import { z } from "zod";
 import { factoryId } from "../exec/home.js";
-import { readFactoryTree } from "../load/loader.js";
 import type { Diagnostic, Json, RepoRef } from "../model/types.js";
 import {
   componentSourceOptions,
@@ -15,7 +14,6 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "./config.js";
-import { roleDiagnostics } from "../review/machine.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
 import {
   checkoutFor,
@@ -31,10 +29,22 @@ import {
 /** A usage or configuration problem in choosing or registering a factory. */
 export class RegistryError extends Error {
   readonly diagnostics: Diagnostic[];
+  /**
+   * The factories the current directory identifies, when it identifies **several** rather than
+   * none. A caller that would otherwise go on without a factory — the ticket key lookup of the
+   * CLI (`src/cli/task-ref.ts`, decision 403) — must refuse instead, and says which ones
+   * these are: a name of one of several factories may not be guessed.
+   */
+  readonly ambiguous?: readonly RegisteredFactory[];
 
-  constructor(message: string, diagnostics: Diagnostic[] = []) {
+  constructor(
+    message: string,
+    diagnostics: Diagnostic[] = [],
+    options: { ambiguous?: readonly RegisteredFactory[] } = {},
+  ) {
     super(message);
     this.diagnostics = diagnostics;
+    if (options.ambiguous !== undefined) this.ambiguous = options.ambiguous;
   }
 }
 
@@ -86,6 +96,7 @@ const validator = () => import("../load/index.js");
 
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
 export async function declaredRepositories(root: string): Promise<RepoRef[]> {
+  const { readFactoryTree } = await import("../load/loader.js");
   const { loaded } = readFactoryTree(root);
   const list = loaded?.factory.data["repositories"];
   if (!Array.isArray(list)) return [];
@@ -292,6 +303,7 @@ export async function registerFactory(
       diagnostics,
     );
   // Every role a worker declares (`x-role`) must be mapped on this machine (docs/review.md).
+  const { roleDiagnostics } = await import("../review/machine.js");
   const roleErrors = roleDiagnostics(effective, config).filter(
     (d) => d.severity === "error",
   );
@@ -463,5 +475,7 @@ export async function selectFactory(
   }
   throw new RegistryError(
     `several registered factories drive ${what}; pass --factory <name | id | path>.\n${candidatesText(matches)}`,
+    [],
+    { ambiguous: matches },
   );
 }

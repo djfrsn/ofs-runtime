@@ -13,7 +13,10 @@ export const acceptCommand: CliCommand = {
       .description(
         "Accept a change of a factory's files for a task, then continue it here (unless a runtime process runs it)",
       )
-      .argument("[task]", "task id (not with --all)")
+      .argument(
+        "[task]",
+        "task id, or a ticket key only one task carries (not with --all)",
+      )
       .option(
         "--all",
         "every unfinished task of the factory that runs under other files",

@@ -9,7 +9,8 @@ import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueAfter } from "./answer.js";
 import { humanTerminal } from "../human-terminal.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 export interface AcceptFlags {
   all?: boolean;
@@ -29,6 +30,14 @@ export function acceptAction(
       io.stderr("error: ofs accept needs a task id or --all, not both\n");
       return EXIT.usage;
     }
+    // `--factory` belongs to `--all`: with a task it would name a factory the task need not be
+    // of, and a ticket key would then be looked up in two places at once (decision 403).
+    if (taskId !== undefined && opts.factory !== undefined) {
+      io.stderr(
+        "error: ofs accept takes --factory only with --all; a task is named by its id, or by a ticket key of the factory the current directory chooses\n",
+      );
+      return EXIT.usage;
+    }
     const terminal = humanTerminal(context, runtime, "accept a factory change");
     if (taskId === undefined) {
       const factory = await chooseFactory(runtime, opts.factory);
@@ -39,7 +48,9 @@ export function acceptAction(
           `${accepted.length} task${accepted.length === 1 ? "" : "s"} of ${factory.name} now run${accepted.length === 1 ? "s" : ""} under its files as they are\n`,
         );
         for (const a of accepted)
-          io.stdout(`  ${a.task.id}  ${a.task.status}  ${changeText(a)}\n`);
+          io.stdout(
+            `  ${a.task.id}${a.task.ticket === undefined ? "" : ` (ticket ${a.task.ticket})`}  ${a.task.status}  ${changeText(a)}\n`,
+          );
         if (accepted.length > 0)
           io.stdout(
             "they continue on their next run (ofs resume <task>, or a runtime process)\n",
@@ -47,15 +58,22 @@ export function acceptAction(
       }
       return EXIT.ok;
     }
-    const accepted = await acceptFactoryChange(runtime, taskId, terminal);
+    // A task id, or a ticket key of the factory the current directory chooses (403).
+    const named = await taskIdOf(runtime, taskId, runtime);
+    const accepted = await acceptFactoryChange(runtime, named, terminal);
     if (opts.json && !opts.run) {
       json(io, { accepted });
       return EXIT.ok;
     }
+    // The task's own id, with its key beside it, also when a person named it by that key.
+    const id = accepted.task.id;
     if (!opts.json)
       io.stdout(
-        `task ${taskId} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
+        `${taskName(id, accepted.task.ticket)} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
       );
-    return continueAfter(runtime, io, taskId, opts.run, opts.json === true);
+    return continueAfter(runtime, io, accepted.task, {
+      run: opts.run,
+      json: opts.json === true,
+    });
   });
 }

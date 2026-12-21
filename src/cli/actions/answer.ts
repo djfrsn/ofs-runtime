@@ -9,7 +9,7 @@ import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { continueHere } from "../continue.js";
 import { humanTerminal } from "../human-terminal.js";
-import { json, withRuntime } from "../shared.js";
+import { json, taskName, withRuntime, type NamedTask } from "../shared.js";
 
 /** The choice and the text of an answer, as `answerGate` takes them. */
 type GateAnswer = Parameters<typeof answerGate>[2];
@@ -21,22 +21,23 @@ type GateAnswer = Parameters<typeof answerGate>[2];
 export async function continueAfter(
   runtime: Runtime,
   io: CliIO,
-  taskId: string,
-  run: boolean,
-  asJson: boolean,
+  /** The task: its id, and its ticket key when it carries one, as every line names it (403). */
+  task: NamedTask,
+  how: { run: boolean; json: boolean },
 ): Promise<number> {
-  if (!run) {
-    if (!asJson)
+  const named = taskName(task.id, task.ticket);
+  if (!how.run) {
+    if (!how.json)
       io.stdout(
-        `task ${taskId} continues on its next run (ofs resume ${taskId}, or a runtime process)\n`,
+        `${named} continues on its next run (ofs resume ${task.id}, or a runtime process)\n`,
       );
     return EXIT.ok;
   }
   if (runtimeProcessAlive(runtime)) {
-    if (!asJson) io.stdout(`the runtime process picks task ${taskId} up\n`);
+    if (!how.json) io.stdout(`the runtime process picks ${named} up\n`);
     return EXIT.ok;
   }
-  return continueHere(runtime, io, taskId, asJson);
+  return continueHere(runtime, io, task.id, how.json);
 }
 
 /** Options of `ofs answer` that decide who the answer is recorded as. */
@@ -89,14 +90,13 @@ export function answerAction(
     }
     if (!opts.json)
       io.stdout(
-        `answered gate ${gate.gate} (${gate.id}) of task ${gate.taskId} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}\n`,
+        `answered gate ${gate.gate} (${gate.id}) of ${taskName(gate.taskId, gate.ticket)} in ${gate.factory.name}${gate.delegate === undefined ? "" : ` as ${answererText(gate.answeredBy ?? "", gate.delegate)}`}\n`,
       );
     return continueAfter(
       runtime,
       io,
-      gate.taskId,
-      opts.run,
-      opts.json === true,
+      { id: gate.taskId, ticket: gate.ticket },
+      { run: opts.run, json: opts.json === true },
     );
   });
 }

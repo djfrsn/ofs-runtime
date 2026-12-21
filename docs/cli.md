@@ -2,7 +2,8 @@
 
 `ofs` runs the factories registered on this machine. Its own state is under
 `$OFS_HOME` (default `~/.ofs`); see [`config.md`](config.md). Outside it, a task adds a branch
-`ofs/<task>` and a worktree entry to your repository's `.git`, and each agent's own program keeps
+(`ofs/<task>`, or `ofs/<key>-<task>` when it carries a ticket key) and a worktree entry to your
+repository's `.git`, and each agent's own program keeps
 its transcripts where it keeps them. Output is plain text, stable
 and without colour; commands that a script or an agent reads also take `--json`.
 
@@ -368,14 +369,40 @@ the level it runs at ([`review.md`](review.md#the-most-independent-reviewer)). T
 really runs at is in its `review.assigned` event, resolved when the visit started
 ([`events.md`](events.md)).
 
-**`--ticket <key>`** records the ticket this task belongs to. The description of the pull request
-the runtime opens carries one line with it, as a link when the factory names its tracker
-(`x-ofs.tracker`) and as text when it does not ([`delivery.md`](delivery.md#the-description)). A
-key is letters, digits, `-`, `_` and `#`, at most 64 characters; anything else is a usage error
-(exit 2) before the task is created.
+**`--ticket <key>`** records the ticket — or the slice of the plan — this task belongs to. The key
+is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the line a run
+ends with — `task t-k3m9qa (ticket 0.2.5-2) completed` — and the field `ticket` of the outcome
+`--json` prints, the MCP task record and the control room), **names the task** wherever a task id
+does
+([below](#naming-a-task-by-its-ticket-key)), and is in the name of the task's branch
+(`ofs/<key>-<task>`, decision 404). The description of the pull request the runtime opens
+carries one line with it, as a link when the factory names its tracker (`x-ofs.tracker`) and as
+text when it does not ([`delivery.md`](delivery.md#the-description)).
 
-**`--onto <task>`** starts the task **on top of** another task of the same factory, named by task
-id: its workspace is prepared from that task's branch instead of the default branch, that branch's
+A key is letters, digits, `.`, `-`, `_` and `#`, at most 64 characters, with no leading `.` and no
+`..`; `/` is not a key character (decision 402). A key **shaped like a task id** (`t-` and 4 to
+16 **lower-case** letters or digits) is refused too: that shape is how a key is told from a task
+id, so such a key could never name its own task — `t-ABCD` is not that shape and is a key. A key
+whose first dot-separated word is a reserved device name of Windows (`CON.`, `NUL.`, `COM1.`, …) is
+refused as well: the branch of such a key is a file Windows reserves, so git could not make the ref
+there. Anything else is a usage error (exit 2) before the task is created.
+
+The dot is new. Every key that was valid before stays valid, except one: a key shaped like a task
+id, which was accepted and is now refused, for the reason above. (The device-name rule only bites
+a key that holds a dot, so it refuses no key that was valid before: `CON` alone is still a key.) A
+log written before the change that holds a task-id-shaped key keeps it, and its ticket line still
+reads.
+Several tasks may carry one key — a slice redone, a rework started as a new task — and all of them
+are listed by `ofs tasks --ticket <key>`.
+
+```console
+$ ofs run "Show a task's ticket key everywhere" --ticket 0.2.5-2
+```
+
+**`--onto <task>`** starts the task **on top of** another task of the same factory, named by its
+task id or by a ticket key only one task of that factory carries
+([below](#naming-a-task-by-its-ticket-key)): its workspace is prepared from that task's branch
+instead of the default branch, that branch's
 tip is its base, and its pull request is opened against that branch and put into a stack with its
 parents' ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not
 exist, one of another factory, one with no single git worktree, one that failed or was cancelled,
@@ -432,7 +459,8 @@ Ctrl-C (or `--detach` from the start) leaves the task where it is: `ofs start` o
 `ofs resume t-k3m9qa` picks the wait up at the recorded time.
 
 **Results are commits.** When a stage ends with uncommitted changes in a worktree of the task,
-the runtime commits them on the task branch `ofs/<task>` (`ofs: <stage> (task <id>)`; turn it
+the runtime commits them on the task branch — `ofs/<task>`, or `ofs/<key>-<task>` when the task
+carries a ticket key (decision 404) — (`ofs: <stage> (task <id>)`; turn it
 off with `x-ofs.defaults.commit: off`). A completed task ends with where to find them:
 
 ```console
@@ -491,7 +519,9 @@ runtime stopped: 1 run, 0 with errors
 ### `ofs inbox [--json]`
 
 The open gates of every factory, each labelled with its factory, task, stage, gate name,
-question, allowed answers and age. A gate someone said they are looking at carries a
+question, allowed answers and age. The task's **ticket key** is named beside its id when it carries
+one (`web-factory / task t-k3m9qa (ticket 0.2.5-2) / stage implement / gate ship`; field `ticket`
+with `--json`), so a person can tell which slice of the plan each gate belongs to. A gate someone said they are looking at carries a
 `note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
 machine's limit (`ofs gate note`); it says nothing about who may answer.
 
@@ -566,23 +596,83 @@ $ ofs gate note g-x7cw2p --clear
 withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 ```
 
-### `ofs tasks [--factory F] [--json]`
+### `ofs tasks [--factory F] [--ticket K] [--json]`
 
 Tasks of the chosen factory; of every factory when neither `--factory` nor the current
-directory chooses one. A held task has a `held: ...` line under it (see `ofs show`). A task a
-person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
+directory chooses one. The columns are the task id, its **ticket key** (empty when it has none),
+the status, the factory, the time it was created and the first line of the request; with `--json`
+the key is the field `ticket`. A held task has a `held: ...` line under it (see `ofs show`). A task
+a person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
 (`ofs resolve <task>`).
+
+**`--ticket <key>`** lists only the tasks that carry exactly that key. Several tasks may carry one,
+and all of them are listed.
+
+```console
+$ ofs tasks --ticket 0.2.5-2
+t-k3m9qa  0.2.5-2       completed     web-factory  2026-03-08T10:00:00.000Z  Show a task's ticket…
+t-p7w2dn  0.2.5-2       waiting_gate  web-factory  2026-03-09T09:12:00.000Z  Rework of 0.2.5-2: …
+```
+
+### Naming a task by its ticket key
+
+Wherever a command takes a task (`ofs show`, `ofs log`, `ofs cancel`, `ofs retry`, `ofs resume`,
+`ofs accept`, `ofs verify`, `ofs document`, `ofs evidence`, `ofs clean <task>`,
+`ofs resolve <task>`, `ofs score`, `ofs improve --task`, `ofs run --onto`, and the task of an MCP
+tool), a **ticket key** is accepted in its place.
+
+The two are told apart by the task id pattern alone: an argument of the shape `t-` followed by 4 to
+16 **lower-case** letters or digits is a **task id**, and anything else is a **ticket key**
+(decision 403) — so `t-ABCD`, which the pattern does not match, is a key. A key of the task id
+shape is refused at `ofs run --ticket` and at `start_task`, before the task exists.
+
+A key is looked up **in the factory the current directory chooses** — the one `ofs tasks` and
+`ofs run` would act on, inside its folder or in a checkout it drives — because a key is the name a
+person gave a slice of *that* factory's plan and two factories may use the same key. A command run
+outside every factory and every mapped checkout looks the key up across all registered factories
+instead. In a directory **several** factories drive, a key names no task: the command refuses
+(exit 2), names those factories, and says to use the task id or to run inside the folder of the
+factory you mean — most commands that take a task take no `--factory`. A command that is given a
+factory of its own (`--factory`) uses that one; `ofs accept` is not one of them — there
+`--factory` belongs to `--all`, and giving both a task and `--factory` is a usage error.
+
+A key exactly one task of the factory carries names that task. A key **several** tasks carry names
+none of them: the command refuses (exit 2) and lists each task, so the task id says which one is
+meant. A task **id** is still looked up across every registered factory, wherever the command runs.
+A word that is neither is refused with both halves of the rule:
+
+```console
+$ ofs show 0.2.5-2
+task t-k3m9qa in web-factory (3f9a1c2e)
+  ticket: 0.2.5-2
+  ...
+
+$ ofs show 0.2.5-1
+error: 2 tasks of web-factory (3f9a1c2e) carry the ticket key "0.2.5-1", so it names none of them: t-a1b2c3, t-d4e5f6. Name the one you mean by its task id
+```
+
+Two commands need a word about it. **`ofs resolve`** carries two things in one argument (decision
+336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
+task and meaningless for a factory — is what says the argument is a task:
+`ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has a subcommand called
+`agreement`, which the argument parser reads first, so that one key names its task through the
+flag instead: `ofs score --task agreement`.
 
 ### `ofs show <task> [--json] [--times] [--wide]`
 
-Status, position (scope and phase), the digest of the factory the task runs under (short; field
+The **ticket key** of the task on a line of its own when it carries one (`ticket: 0.2.5-2`, field
+`ticket` with `--json`, and the same field in `ofs tasks --json`, the MCP task record and the
+control room's API); status, position (scope and phase), the digest of the factory the task runs
+under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
 (`effort: worker=high`, field `effort`), workspace, and for each repository the task
-branch, the worktree path, the base and head commits and a
-`git -C <checkout> log --oneline <base>..ofs/<task>` command to look at the result from your
-checkout; the **pull request** the runtime delivered, when it delivered one
+branch **as the task's own log records it** (never rebuilt from the id, and never read from the
+workspace manifest, which an agent can write), the worktree path, the
+base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
+the result from your checkout — the checkout a worktree that is still there names itself, so a
+rewritten manifest cannot send that command to another repository; the **pull request** the runtime delivered, when it delivered one
 (`pull request: <url> (#<number>, <head> into <base>, draft|ready, opened|updated at <time>)`;
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
 the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**
@@ -791,8 +881,11 @@ died in) and where its output is, so a failed cleanup is not silent
 
 ### `ofs log <task> [--json]`
 
-The task's event log: one line per event with time and sequence number, or with `--json` one
-JSON event per line as stored. See [`events.md`](events.md).
+A header naming the task, its factory and its **ticket key** when it carries one
+(`task t-k3m9qa in web-factory (ticket 0.2.5-2)`), then the task's event log: one line per event
+with time and sequence number. With `--json` there is no header: its lines are one JSON event per
+line exactly as stored, and the key is in the `task.created` event among them. See
+[`events.md`](events.md).
 
 Each agent turn's line ends with what the turn cost: `$0.0124` when the adapter reported it,
 `~$0.0031 estimated` when the runtime worked it out from the turn's tokens and the model's price,
@@ -975,7 +1068,7 @@ start tasks and read factories, tasks, gates and logs; none answers a gate, canc
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 
-### `ofs score <task> [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
+### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
 log. Every score is marked `unvalidated` until the scorer has an agreement record. See
@@ -983,6 +1076,12 @@ log. Every score is marked `unvalidated` until the scorer has an agreement recor
 
 `ofs score agreement <scorer> --labels <file>` compares the judge's labels with labels a person
 wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.
+
+The task is named by its id or by a ticket key only one task of the factory carries
+([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
+`agreement` — is passed as **`--task`**, which names the task instead of the argument:
+`ofs score --task agreement`. A key several of the factory's tasks carry is a usage error (exit 2)
+that lists them, as it is everywhere else.
 
 ### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
 

@@ -26,6 +26,7 @@ import { useBuiltCli } from "../helpers/built-cli.js";
 import {
   makeRepo,
   personEnv,
+  taskIdFrom,
   useTemp,
   writeFactory,
 } from "../runtime/helpers.js";
@@ -49,10 +50,6 @@ const CEILING = {
    * declaration reads. A command added by another change raises both sides by one.
    */
   besidesCommands: 20,
-  /** `ofs tasks` on the built modules: the machine config, the state stores, the read path. */
-  tasks: 330,
-  /** `ofs tasks` on the bundle: the same, without the command files. */
-  bundleTasks: 290,
   /** `ofs --version` and `ofs --help` on the bundle: the one file `bin` points at. */
   bundle: 2,
 } as const;
@@ -112,6 +109,8 @@ function run(entry: string, args: string[], home: string, cwd = REPO): Run {
 interface TaskHome {
   home: string;
   repo: string;
+  factory: string;
+  task: string;
 }
 
 /** A home with one registered factory, its checkout and two queued tasks. */
@@ -130,9 +129,11 @@ function homeWithTasks(): TaskHome {
     spawnNode([bundle(), ...args], { cwd, env });
   expect(ofs(["register", factory]).status).toBe(0);
   expect(ofs(["checkout", "acme-test/startup", repo]).status).toBe(0);
-  for (const n of [1, 2])
-    expect(ofs(["run", `startup task ${n}`, "--detach"], repo).status).toBe(0);
-  return { home, repo };
+  const first = ofs(["run", "startup task 1", "--detach"], repo);
+  expect(first.status).toBe(0);
+  const task = taskIdFrom(first.stdout);
+  expect(ofs(["run", "startup task 2", "--detach"], repo).status).toBe(0);
+  return { home, repo, factory, task };
 }
 
 describe("startup: the modules a command loads", () => {
@@ -169,21 +170,67 @@ import ${JSON.stringify(base.href)};
     );
   });
 
-  it("a read command loads the read path and not the rest", () => {
-    const { home, repo } = homeWithTasks();
-    const tasks = run(unbundled(), ["tasks"], home, repo);
-    expect(tasks.status).toBe(0);
-    expect(tasks.stdout).toContain("startup task 1");
-    expect(
-      tasks.modules,
-      `ofs tasks loaded ${tasks.modules} modules, over ${CEILING.tasks}`,
-    ).toBeLessThanOrEqual(CEILING.tasks);
-    const bundled = run(bundle(), ["tasks"], home, repo);
-    expect(bundled.stdout).toBe(tasks.stdout);
-    expect(
-      bundled.modules,
-      `the bundled ofs tasks loaded ${bundled.modules} modules, over ${CEILING.bundleTasks}`,
-    ).toBeLessThanOrEqual(CEILING.bundleTasks);
+  it("read commands load their own dependencies within the module ceilings", () => {
+    const { home, repo, factory, task } = homeWithTasks();
+    // Each pair pins the built modules and the bundle respectively.
+    const commands = [
+      {
+        args: ["verify", task],
+        output: ": consistent (2 events)",
+        ceilings: [269, 227],
+      },
+      { args: ["list"], output: "2 queued", ceilings: [268, 226] },
+      { args: ["inbox"], output: "no open gates", ceilings: [268, 226] },
+      { args: ["tasks"], output: "startup task 1", ceilings: [281, 240] },
+      {
+        args: ["log", task],
+        output: "task created",
+        ceilings: [274, 232],
+      },
+      {
+        args: ["evidence", task, "--no-open"],
+        output: "no proof plan, so there is no evidence sheet",
+        ceilings: [259, 217],
+      },
+      {
+        args: ["show", task],
+        output: "startup task 1",
+        ceilings: [272, 230],
+      },
+      {
+        args: ["validate", factory, "--json"],
+        output: '"valid": true',
+        ceilings: [423, 380],
+      },
+      {
+        args: ["resolve", factory],
+        output: "startup-factory",
+        ceilings: [419, 376],
+      },
+      {
+        args: ["doctor", "--offline"],
+        output: "not checked (--offline)",
+        ceilings: [546, 505],
+        statuses: [0, 1],
+      },
+    ] as const;
+    for (const { args, output, ceilings, ...command } of commands) {
+      const [modulesCeiling, bundleCeiling] = ceilings;
+      const label = `ofs ${args.join(" ")}`;
+      const built = run(unbundled(), [...args], home, repo);
+      const bundled = run(bundle(), [...args], home, repo);
+      // Offline doctor checks whether the adapters are installed, which varies by machine.
+      expect("statuses" in command ? command.statuses : [0], label).toContain(
+        built.status,
+      );
+      expect(bundled.status, `bundled ${label}`).toBe(built.status);
+      expect(built.stdout, label).toContain(output);
+      expect(bundled.stdout, `bundled ${label}`).toBe(built.stdout);
+      expect(built.modules, label).toBeLessThanOrEqual(modulesCeiling);
+      expect(bundled.modules, `bundled ${label}`).toBeLessThanOrEqual(
+        bundleCeiling,
+      );
+    }
   });
 
   it("the bundle is one file and prints the same version and help", () => {

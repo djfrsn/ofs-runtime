@@ -176,8 +176,9 @@ describe("ofs score", () => {
       "bench-fixture-factory",
     ]);
     expect(scored).toMatchObject({ code: 0, stderr: "" });
+    // The results are under the task they are of, named as every other reader names it.
     expect(scored.stdout).toBe(
-      "Change quality on worker implementer: solid (score 1, pass, passing score 0.75) [unvalidated]\n  reason: scripted\n",
+      `task ${task.id}:\nChange quality on worker implementer: solid (score 1, pass, passing score 0.75) [unvalidated]\n  reason: scripted\n`,
     );
     expect(d.selectors).toEqual(["bench-fixture-factory"]);
     expect(d.purposes).toEqual(["judge"]);
@@ -231,6 +232,68 @@ describe("ofs score", () => {
     ]);
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain('no scorer "nope"');
+  });
+});
+
+describe("ofs score: naming the task", () => {
+  // A scratch `$OFS_HOME` per test, as every other group here has; this group writes no file of
+  // its own, so it only needs the hooks.
+  useTempHome();
+  const repo = useFixtureRepo();
+  const deps = (factory: EffectiveFactory): CliDeps =>
+    cliDeps(repo.dir, factory, "solid", []);
+
+  it("takes a ticket key, takes --task for the key of its own subcommand, and refuses a shared key", async () => {
+    const factory = await loadBenchFactory();
+    const store = Store.open(factory);
+    const executor = new Executor({
+      factory,
+      store,
+      driver: new FakeAgent(() => reply.done({ summary: "fixed" })),
+    });
+    // `agreement` is a valid ticket key and is also this command's subcommand, so only `--task`
+    // can name that task (decision 403).
+    const collides = executor.createTask("Fix tasks/fix-median/.", {
+      ticket: "agreement",
+    });
+    await executor.run(collides.id);
+    const keyed = executor.createTask("Fix tasks/fix-median/.", {
+      ticket: "0.2.5-2",
+    });
+    await executor.run(keyed.id);
+    // Two tasks of this factory carry one key: it names neither.
+    const shared = executor.createTask("Fix tasks/fix-median/.", {
+      ticket: "0.2.5-2",
+    });
+    store.close();
+    const d = deps(factory);
+
+    // A plain key names its task, exactly as the task id does.
+    const byKey = await cli(d.deps, ["score", "0.2.5-2"]);
+    expect(byKey.code, byKey.stderr).toBe(2);
+    expect(byKey.stderr).toContain('carry the ticket key "0.2.5-2"');
+    expect(byKey.stderr).toContain(keyed.id);
+    expect(byKey.stderr).toContain(shared.id);
+
+    // The key of the subcommand, through the flag: the task is scored.
+    const flagged = await cli(d.deps, ["score", "--task", "agreement"]);
+    expect(flagged.code, flagged.stderr).toBe(0);
+    expect(flagged.stdout).toContain("Change quality on worker implementer");
+
+    // No task at all is a usage error, not a crash.
+    const none = await cli(d.deps, ["score"]);
+    expect(none.code).toBe(2);
+    expect(none.stderr).toContain("needs a task");
+
+    // Two names for one task would score whichever the command picked: it refuses instead, and
+    // scores nothing (the judge is never asked).
+    const purposes = d.purposes.length;
+    const both = await cli(d.deps, ["score", keyed.id, "--task", collides.id]);
+    expect(both.code).toBe(2);
+    expect(both.stderr).toContain("not both");
+    expect(both.stderr).toContain(keyed.id);
+    expect(both.stderr).toContain(collides.id);
+    expect(d.purposes).toHaveLength(purposes);
   });
 });
 

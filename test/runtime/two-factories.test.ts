@@ -217,8 +217,13 @@ describe("eval (b): two factories, one blueprint, two repositories", () => {
     );
     // From neither checkout nor factory, `tasks` lists both factories.
     const all = await cli(["tasks"], { ...opts, cwd: home });
-    expect(all.out).toContain(`${alphaTask}  completed     alpha-factory`);
-    expect(all.out).toContain(`${betaTask}  waiting_gate  beta-factory`);
+    // The ticket column is between the id and the status, and both tasks have no key.
+    expect(all.out).toMatch(
+      new RegExp(`${alphaTask} +completed {5}alpha-factory`),
+    );
+    expect(all.out).toMatch(
+      new RegExp(`${betaTask} +waiting_gate {2}beta-factory`),
+    );
     // --factory narrows it.
     const onlyBeta = await cli(
       ["tasks", "--factory", "beta-factory", "--json"],

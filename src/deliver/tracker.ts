@@ -7,20 +7,56 @@
  * ever put into an address, and is percent-encoded there.
  */
 import { z } from "zod";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import type { EffectiveFactory, Json, JsonObject } from "../model/types.js";
 
 /** Longest ticket key, in characters. */
 const TICKET_KEY_MAX = 64;
 
-/** What a ticket key may be: letters, digits, `-`, `_` and `#`. */
-const TICKET_KEY = /^[A-Za-z0-9_#-]+$/;
+/**
+ * What a ticket key may be: letters, digits, `.`, `-`, `_` and `#`. The dot was added so a key
+ * can name a slice of a plan (`0.2.5-2`, decision 402); it may not start the key and may not
+ * be doubled, because the key is part of the task's branch name (`src/exec/task-branch.ts`) and
+ * git refuses a ref whose component starts with a dot or holds `..`.
+ */
+const TICKET_KEY = /^[A-Za-z0-9_#.-]+$/;
+
+/**
+ * A key whose first dot-separated word is one of Windows' reserved device names. The branch of
+ * such a key would be a loose ref whose file name starts with `CON.`, `NUL.` and so on, which
+ * Windows reserves with any extension, so git cannot make the ref there (decision 402). Only a
+ * key that holds a dot can run into it: `CON` alone gives the file `CON-t-k3m9qa`, which is a name
+ * like any other, and keys without a dot were already valid before the dot was allowed.
+ */
+const DEVICE_PREFIX = /^(?:CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])\./i;
 
 /** The rule a key that does not fit is refused with, in one sentence for a person. */
-export const TICKET_KEY_RULE = `a ticket key is letters, digits, -, _ and #, at most ${TICKET_KEY_MAX} characters`;
+export const TICKET_KEY_RULE = `a ticket key is letters, digits, ., -, _ and # (not a leading . and no ..), at most ${TICKET_KEY_MAX} characters, is not shaped like a task id, and does not start with a reserved device name and a dot (CON., NUL., COM1., ...)`;
 
-/** Whether `key` may be used as a task's ticket (and put into a tracker's address). */
+/** Whether `key` may be used as a task's ticket (and put into a tracker's address or a ref). */
 export function isTicketKey(key: string): boolean {
-  return key.length <= TICKET_KEY_MAX && TICKET_KEY.test(key);
+  return (
+    key.length <= TICKET_KEY_MAX &&
+    TICKET_KEY.test(key) &&
+    !key.startsWith(".") &&
+    !key.includes("..") &&
+    !DEVICE_PREFIX.test(key)
+  );
+}
+
+/**
+ * Why `key` cannot be the ticket key of a new task, or undefined when it can. Checked at
+ * `ofs run` and at `start_task`, before the task exists.
+ *
+ * A key shaped like a task id is refused outright: a key names a task wherever a task id does,
+ * and the two are told apart by the task id pattern alone (decision 403), so such a key could
+ * never name its own task.
+ */
+export function ticketKeyProblem(key: string): string | undefined {
+  if (!isTicketKey(key)) return TICKET_KEY_RULE;
+  if (TASK_ID_PATTERN.test(key))
+    return `it is shaped like a task id (t- and 4 to 16 lower-case letters or digits), which is how a key is told apart from a task id wherever a task is named; ${TICKET_KEY_RULE}`;
+  return undefined;
 }
 
 /** The tracker a factory names: how a ticket line reads and where its key points. */

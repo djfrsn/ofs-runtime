@@ -19,7 +19,14 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
         .description(
           "Score a finished task with the factory's scorers (LLM judges; unvalidated until `ofs score agreement` validates them)",
         )
-        .argument("<task>", "task id, e.g. t-k3m9qa")
+        .argument(
+          "[task]",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries (--task for a key this command reads as a subcommand, such as agreement)",
+        )
+        .option(
+          "--task <task>",
+          "the task to score, instead of the argument: the way to name a task whose ticket key is a subcommand of this command (agreement)",
+        )
         .option(
           "--scorer <name>",
           "only this scorer (slug or name); a named scorer ignores samplingRate",
@@ -37,7 +44,7 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
           "score again targets already scored under the current rubric",
         )
         .option("--json", "print the results as JSON")
-        .action(async (task: string, opts: ScoreFlags) => {
+        .action(async (task: string | undefined, opts: ScoreFlags) => {
           const { scoreAction } = await import("../actions/score.js");
           await scoreAction(context, deps, task, opts);
         });

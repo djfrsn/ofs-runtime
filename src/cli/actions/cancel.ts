@@ -4,7 +4,8 @@ import { cancelTask } from "../../runtime/human.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
-import { withRuntime } from "../shared.js";
+import { taskName, withRuntime } from "../shared.js";
+import { taskIdOf } from "../task-ref.js";
 
 /** Who cancels and why, as `cancelTask` takes it. */
 type Cancellation = NonNullable<Parameters<typeof cancelTask>[2]>;
@@ -26,9 +27,11 @@ export function cancelAction(
     // holds the task, so the command can take as long as they do (docs/cli.md).
     cancellation.onFinallyStep = (step) =>
       context.io.stdout(`  finally ${step.name}: ${step.command}\n`);
-    const task = await cancelTask(runtime, taskId, cancellation);
+    // A task id, or a ticket key of the factory the current directory chooses (403).
+    const named = await taskIdOf(runtime, taskId, runtime);
+    const task = await cancelTask(runtime, named, cancellation);
     context.io.stdout(
-      `task ${task.id} in ${task.factory.name} is ${task.status}\n`,
+      `${taskName(task.id, task.ticket)} in ${task.factory.name} is ${task.status}\n`,
     );
     if (getTask(runtime, task.id).repositories.some((w) => w.present)) {
       context.io.stdout(

@@ -16,10 +16,40 @@ import {
   TaskDetail,
   TaskLog,
   twoFactories,
+  type Connected,
   type ToolArguments,
 } from "./helpers.js";
 
 const temp = useTemp();
+
+/** The ticket key the task of this test carries (`start_task`'s `ticket`). */
+const TICKET = "0.2.5-2";
+
+/**
+ * `list_gates` holds exactly this gate, with the ticket key of its task beside the task id
+ * (decision 403), and holds nothing for the factory the task is not of.
+ */
+async function expectOneOpenGate(
+  mcp: Connected,
+  gate: { gateId: string; taskId: string },
+): Promise<void> {
+  const gates = GateList.parse((await mcp.call("list_gates")).json);
+  expect(gates.openGates).toHaveLength(1);
+  expect(gates.openGates[0]).toMatchObject({
+    gateId: gate.gateId,
+    factory: "web-factory",
+    taskId: gate.taskId,
+    ticket: TICKET,
+    stage: "implement",
+    gate: "ship",
+  });
+  expect(gates.note).toContain("Only the human answers a gate");
+  expect(
+    GateList.parse(
+      (await mcp.call("list_gates", { factory: "docs-factory" })).json,
+    ).openGates,
+  ).toEqual([]);
+}
 
 describe("ofs MCP server: a task started through MCP reaches a gate only the human answers", () => {
   it("reads the gate, cannot answer it through any tool, and continues after answerGate (human.ts)", async () => {
@@ -36,6 +66,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
           await mcp.call("start_task", {
             request: "make the change",
             cwd: f.webRepo,
+            ticket: TICKET,
           })
         ).json,
       );
@@ -74,21 +105,8 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
       ]);
       expect(gate.humanAnswersOnly).toContain("Do not run it yourself");
 
-      const gates = GateList.parse((await mcp.call("list_gates")).json);
-      expect(gates.openGates).toHaveLength(1);
-      expect(gates.openGates[0]).toMatchObject({
-        gateId: gate.gateId,
-        factory: "web-factory",
-        taskId,
-        stage: "implement",
-        gate: "ship",
-      });
-      expect(gates.note).toContain("Only the human answers a gate");
-      expect(
-        GateList.parse(
-          (await mcp.call("list_gates", { factory: "docs-factory" })).json,
-        ).openGates,
-      ).toEqual([]);
+      expect(gate.ticket).toBe(TICKET);
+      await expectOneOpenGate(mcp, { gateId: gate.gateId, taskId });
       const listed = FactoryList.parse((await mcp.call("list_factories")).json);
       expect(
         listed.factories.find((x) => x.name === "web-factory"),

@@ -10,7 +10,7 @@
 import { deliveryEntryRefusal } from "../deliver/entry.js";
 import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
-import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
+import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import type { RiskTier } from "../exec/events.js";
@@ -18,25 +18,32 @@ import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
-import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
+import {
+  loggedWorktrees,
+  taskWorktrees,
+  type TaskWorktree,
+} from "../registry/task-worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
-import { selectFactory, type SelectOptions } from "../registry/registry.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
   LookupError,
   factoryRef,
   gateSummary,
   locateTask,
   noteStaleMinutes,
+  storedTicket,
   taskHolds,
+  taskNamed,
   taskSummary,
   type FactoryRef,
   type GateSummary,
   type TaskSummary,
 } from "./records.js";
+import { chooseFactory } from "./choose-factory.js";
 import { lastSeq, runTask, type RunHooks, type TaskOutcome } from "./run.js";
 import type { FactoryRuntime, Runtime } from "./runtime.js";
 
+export { chooseFactory };
 export type { RunHooks } from "./run.js";
 // The read functions (list factories, tasks and gates, read a task and its log) live in a module
 // with no write path, so a read-only interface can import them without this module's run paths.
@@ -45,6 +52,11 @@ export * from "./read.js";
 export interface RunSummary {
   factory: FactoryRef;
   taskId: string;
+  /**
+   * The ticket key of the task, beside its id: which slice of the plan the run was of
+   * (`ofs run --ticket`, decision 403). Absent when the task carries none.
+   */
+  ticket?: string;
   status: TaskSummary["status"];
   failureReason?: string;
   openGates: GateSummary[];
@@ -59,8 +71,10 @@ export interface RunSummary {
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
-  const gateStore = runtime.store(out.factory);
-  const now = gateStore.now();
+  const store = runtime.store(out.factory);
+  const now = store.now();
+  // The gate a run stops at names the task's ticket key beside its id, as the inbox does.
+  const ticket = storedTicket(store, out.taskId);
   // Asked for only when a gate carries a note: the machine config is read from disk each time.
   const stale = () => noteStaleMinutes(runtime);
   const summary: RunSummary = {
@@ -68,32 +82,30 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
     taskId: out.taskId,
     status: out.status,
     openGates: out.openGates.map((g) =>
-      gateSummary(out.factory, g, now, gateNoteView(gateStore, g, now, stale)),
+      gateSummary(
+        out.factory,
+        g,
+        now,
+        ticket,
+        gateNoteView(store, g, now, stale),
+      ),
     ),
     followed: out.followed,
+    // Where the result is, with each branch as the task's log records it (decision 404).
     repositories: taskWorktrees(
-      taskWorkspacePath(runtime.store(out.factory).paths, out.taskId),
+      taskWorkspacePath(store.paths, out.taskId),
+      loggedWorktrees(store, out.taskId),
     ),
   };
+  if (ticket !== undefined) summary.ticket = ticket;
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
-  const store = runtime.store(out.factory);
   const task = store.getTask(out.taskId);
   const holds = task === undefined ? [] : taskHolds(store, task);
   if (holds.length > 0) summary.holds = holds;
   const due = task?.retryDueAt;
   if (due !== undefined) summary.retryDueAt = new Date(due).toISOString();
   return summary;
-}
-
-/** The factory a command acts on (`factory`: name, id or path; else the runtime's current directory decides). */
-export function chooseFactory(
-  runtime: Runtime,
-  factory?: string,
-): Promise<RegisteredFactory> {
-  const options: SelectOptions = { cwd: runtime.cwd, env: runtime.env };
-  if (factory !== undefined) options.factory = factory;
-  return selectFactory(options);
 }
 
 /** Every stage name of the blueprint, nested scopes included, in declaration order. */
@@ -134,7 +146,8 @@ export interface StartOptions extends RunHooks {
   /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
-   * request is opened against it (docs/delivery.md). The parent is named by task id.
+   * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
+   * ticket key only one task of that factory carries (decision 403).
    */
   onto?: string;
   /**
@@ -170,6 +183,31 @@ export async function startTask(
 }
 
 /**
+ * The parent task `--onto` names: a **task id**, looked up across every registered factory so
+ * that one of another factory is refused in those words, or a **ticket key**, which is resolved
+ * in the factory this task starts in — the only factory a parent may belong to (decision 403).
+ * A key several of its tasks carry refuses here and lists them.
+ */
+function ontoTask(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  parent: string,
+): ReturnType<typeof locateTask> | undefined {
+  const { entry, store } = prepared;
+  if (!TASK_ID_PATTERN.test(parent)) {
+    const task = taskNamed(store, parent, `${entry.name} (${entry.id})`);
+    return { entry, store, task };
+  }
+  try {
+    return locateTask(runtime, parent);
+  } catch (error) {
+    // An unknown id is "no such task": `resolveOnto` says it in the words of `--onto`.
+    if (!(error instanceof LookupError)) throw error;
+    return undefined;
+  }
+}
+
+/**
  * The task `--onto` names, as the runtime records it, or a usage error that says why it cannot be
  * started on top of that one (docs/delivery.md). The parent's branch comes from the parent's own
  * `workspace.prepared`, never from a caller.
@@ -180,15 +218,11 @@ function ontoFor(
   options: StartOptions,
   parent: string,
 ): TaskOnto {
-  let located: ReturnType<typeof locateTask> | undefined;
-  try {
-    located = locateTask(runtime, parent);
-  } catch (error) {
-    // An unknown or malformed id is "no such task": `resolveOnto` says it in the words of `--onto`.
-    if (!(error instanceof LookupError)) throw error;
-  }
+  const located = ontoTask(runtime, prepared, parent);
   const ask: OntoAsk = {
-    parent,
+    // The parent is named by its task id, also when the person named it by ticket key: the
+    // record of this task says which task it is on top of, never the word that was typed.
+    parent: located?.task.id ?? parent,
     factory: { id: prepared.entry.id, name: prepared.entry.name },
   };
   if (options.entryStage !== undefined) ask.entryStage = options.entryStage;
@@ -197,7 +231,7 @@ function ontoFor(
     ask.status = located.task.status;
     if (located.entry.id === prepared.entry.id) {
       ask.repos = workspaceRecord(
-        prepared.store.eventsOf(parent, ["workspace.prepared"]),
+        prepared.store.eventsOf(located.task.id, ["workspace.prepared"]),
       )?.repos;
     }
   }
@@ -226,11 +260,14 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
     );
     if (refused !== undefined) throw new LookupError(refused);
   }
-  // A key is checked before it can reach an address of the tracker, and before the task exists:
-  // a task with a key nothing may link to would carry it to every later delivery.
-  if (options.ticket !== undefined && !isTicketKey(options.ticket)) {
+  // A key is checked before it can reach an address of the tracker, a branch name or a command
+  // that names a task, and before the task exists: a task with a key nothing may link to would
+  // carry it to every later delivery.
+  const keyProblem =
+    options.ticket === undefined ? undefined : ticketKeyProblem(options.ticket);
+  if (keyProblem !== undefined) {
     throw new LookupError(
-      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${TICKET_KEY_RULE}`,
+      `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${keyProblem}`,
     );
   }
   // A level is checked here too: one recorded on `task.created` is used by every session of the
@@ -281,18 +318,18 @@ async function startOn(
  */
 export async function continueTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
   const use = await runtime.use(entry);
   try {
     const out = await runTask(
       runtime,
       use.build,
-      taskId,
+      task.id,
       hooks,
-      lastSeq(store, taskId),
+      lastSeq(store, task.id),
     );
     return runSummary(runtime, out);
   } finally {

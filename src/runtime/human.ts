@@ -37,6 +37,7 @@ import {
   gateSummary,
   locateGate,
   locateTask,
+  storedTicket,
   taskSummary,
   type GateSummary,
   type TaskSummary,
@@ -144,7 +145,13 @@ export function answerGate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
-  return gateSummary(entry, gate, store.now());
+  // The answer names the task's ticket key beside its id, as every other reader does (403).
+  return gateSummary(
+    entry,
+    gate,
+    store.now(),
+    storedTicket(store, gate.taskId),
+  );
 }
 
 /**
@@ -154,14 +161,17 @@ export function answerGate(
  */
 export async function cancelTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   options: HumanActor & {
     reason?: string;
     onFinallyStep?: (step: FinallyStep) => void;
   } = {},
 ): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  // The task is named by its id or by a ticket key only one task carries (decision 403);
+  // everything after this point uses the task's own id.
+  const { entry, store, task } = locateTask(runtime, named);
+  const taskId = task.id;
   writeCancel(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -182,21 +192,18 @@ export async function cancelTask(
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
   }
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
 /** Makes a failed task runnable again from the step that failed. */
 export function retryTask(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   options: HumanActor & { note?: string } = {},
 ): TaskSummary {
   assertHuman(runtime, "retry a task");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
+  const taskId = task.id;
   writeRetry(store, taskId, {
     by: options.by ?? "human",
     channel: options.channel ?? "cli",
@@ -205,11 +212,7 @@ export function retryTask(
       : {}),
     ...(options.note !== undefined ? { note: options.note } : {}),
   });
-  return taskSummary(
-    entry,
-    store.getTask(taskId) ?? locateTask(runtime, taskId).task,
-    store,
-  );
+  return taskSummary(entry, store.getTask(taskId) ?? task, store);
 }
 
 /**
@@ -265,16 +268,15 @@ function actorOf(actor: HumanActor): Who {
  */
 export async function acceptFactoryChange(
   runtime: Runtime,
-  taskId: string,
+  named: string,
   actor: HumanActor = {},
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
-  const { entry, store } = locateTask(runtime, taskId);
+  const { entry, store, task } = locateTask(runtime, named);
   const digest = await runtime.freshDigest(entry);
-  const accepted = acceptFactory(store, taskId, digest, actorOf(actor));
-  const task = locateTask(runtime, taskId).task;
+  const accepted = acceptFactory(store, task.id, digest, actorOf(actor));
   const out: AcceptedChange = {
-    task: taskSummary(entry, task, store),
+    task: taskSummary(entry, store.getTask(task.id) ?? task, store),
     digest: accepted.digest,
   };
   if (accepted.from !== undefined) out.from = accepted.from;

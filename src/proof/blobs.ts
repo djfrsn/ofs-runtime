@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { extname, join } from "node:path";
-import { sha256 } from "./plan.js";
+import { sha256 } from "./hash.js";
 
 /** Files over this size are hashed but not stored. */
 const MAX_STORED_BYTES = 50 * 1024 * 1024;

@@ -2,11 +2,17 @@
  * Version selection (§4.1): the selector is an exact version, a semver range, or `latest`
  * (the highest stable release). The highest version admitted by the selector wins.
  */
-import semver from "semver";
+import eq from "semver/functions/eq.js";
+import prerelease from "semver/functions/prerelease.js";
+import rcompare from "semver/functions/rcompare.js";
+import satisfies from "semver/functions/satisfies.js";
+import valid from "semver/functions/valid.js";
+import maxSatisfying from "semver/ranges/max-satisfying.js";
+import validRange from "semver/ranges/valid.js";
 import { ResolveError } from "./errors.js";
 
 function sortDesc(versions: readonly string[]): string[] {
-  return versions.toSorted((a, b) => semver.rcompare(a, b));
+  return versions.toSorted((a, b) => rcompare(a, b));
 }
 
 function listing(versions: readonly string[]): string {
@@ -17,8 +23,8 @@ function listing(versions: readonly string[]): string {
 function checkSelector(selector: string, ref: string): void {
   if (
     selector === "latest" ||
-    semver.valid(selector) !== null ||
-    semver.validRange(selector) !== null
+    valid(selector) !== null ||
+    validRange(selector) !== null
   )
     return;
   throw new ResolveError(
@@ -34,14 +40,12 @@ export function admits(
   available: readonly string[],
 ): boolean {
   if (selector === "latest") return latest(available) === version;
-  if (semver.valid(selector) !== null) return semver.eq(selector, version);
-  return (
-    semver.validRange(selector) !== null && semver.satisfies(version, selector)
-  );
+  if (valid(selector) !== null) return eq(selector, version);
+  return validRange(selector) !== null && satisfies(version, selector);
 }
 
 function latest(available: readonly string[]): string | undefined {
-  return sortDesc(available.filter((v) => semver.prerelease(v) === null))[0];
+  return sortDesc(available.filter((v) => prerelease(v) === null))[0];
 }
 
 /**
@@ -56,9 +60,9 @@ export function selectVersion(
   checkSelector(selector, ref);
   let chosen: string | undefined;
   if (selector === "latest") chosen = latest(available);
-  else if (semver.valid(selector) !== null)
-    chosen = available.find((v) => semver.eq(v, selector));
-  else chosen = semver.maxSatisfying([...available], selector) ?? undefined;
+  else if (valid(selector) !== null)
+    chosen = available.find((v) => eq(v, selector));
+  else chosen = maxSatisfying([...available], selector) ?? undefined;
   if (chosen === undefined) {
     throw new ResolveError(
       "extends/no-matching-version",

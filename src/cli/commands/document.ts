@@ -13,7 +13,7 @@ export const documentCommand: CliCommand = {
       .description(
         "Write one document attached to a task to standard output, or to a file",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .argument(
         "<name>",
         "the document's name in the task (ofs show lists them)",
