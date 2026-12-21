@@ -116,17 +116,19 @@ function pathOf(args: unknown[]): string {
 
 /** The same launcher, noting each launch first. */
 function counted(logFile: string, original: Launch): Launch {
-  const launch: Launch = (...a) => {
-    const path = pathOf(a);
-    record(logFile, a[0], a[1], path);
-    return original(...a);
-  };
+  const wrap =
+    (fn: Launch): Launch =>
+    (...a) => {
+      record(logFile, a[0], a[1], pathOf(a));
+      return fn(...a);
+    };
+  const launch = wrap(original);
   // Node's custom exec/execFile promises return { stdout, stderr } and expose the
   // child. Without the hook, promisify would resolve to stdout alone.
   const custom = original[promisify.custom];
   if (custom) {
     Object.defineProperty(launch, promisify.custom, {
-      value: counted(logFile, custom),
+      value: wrap(custom),
     });
   }
   return launch;

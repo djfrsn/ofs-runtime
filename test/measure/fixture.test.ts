@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
@@ -143,5 +143,23 @@ describe("examples/bench fixture", () => {
       type: "claude-code",
       model: "claude-haiku-4-5",
     });
+  });
+});
+
+describe("benchmark checkout isolation", () => {
+  const first = useFixtureRepo();
+  const second = useFixtureRepo();
+
+  it("keeps working files and local refs private to each copy", () => {
+    expect(first.shas).toEqual(second.shas);
+    writeFileSync(join(first.dir, "marker"), "changed");
+    execFileSync("git", ["branch", "private"], { cwd: first.dir });
+    expect(existsSync(join(second.dir, "marker"))).toBe(false);
+    expect(
+      execFileSync("git", ["branch", "--list", "private"], {
+        cwd: second.dir,
+        encoding: "utf8",
+      }),
+    ).toBe("");
   });
 });
