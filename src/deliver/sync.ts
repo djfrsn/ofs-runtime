@@ -10,45 +10,36 @@
  * its index or its files changes while the sync runs. A conflict therefore leaves the worktree as
  * the candidate was by construction, a cancel or a crash in the middle leaves at most an object no
  * ref names, and nothing is ever reset or aborted. The branch is moved to the merge only after the
- * event naming it is in the log, by a fast-forward (`advanceToMerge`) that runs only when the
- * worktree is clean, on the task's branch, at the merge's first parent.
+ * event naming it is in the log (`advanceToMerge`), and only when the worktree is clean, on the
+ * task's branch, at the merge's first parent.
  *
  * A fetch that fails is no failure of the delivery: the event says the sync did not happen. Where
  * the branch, the remote and the target come from is the delivery's own rule (`deliveryTarget`,
- * `syncBranch`): the task's log, never a file an agent can write. `git` runs with the delivery's
- * environment, hooks off and no prompt; no URL of a remote and no output of git is recorded.
+ * `syncBranch`): the task's log and the forge, never a file an agent can write. `git` runs with
+ * the delivery's environment, hooks, file-system monitor and every configured merge driver and
+ * filter off (`sync-git.ts`), and no prompt; no URL of a remote and no output of git or gh is
+ * recorded.
  */
-import { lstatSync } from "node:fs";
-import { join } from "node:path";
-import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import type { OfsEvent } from "../exec/events.js";
-import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
+import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
-import type { Identities } from "../identity/tokens.js";
 import { hasIdentity } from "../registry/git.js";
 import { FALLBACK_IDENTITY } from "../registry/worktrees.js";
-import { gitEnvironment } from "./identity.js";
-import { programPath, TOOL_ENV, type ProgramResult } from "./programs.js";
-import type { DeliverSpec } from "./settings.js";
 import { syncBranch } from "./sync-base.js";
+import {
+  DRIVERS_UNREAD,
+  QUIET,
+  revParse,
+  safeGitIn,
+  SHA,
+  tools,
+  type Git,
+  type GitAsk,
+  type SyncTools,
+} from "./sync-git.js";
 import { SYNC_FILES_MAX, type DeliverSyncedPayload } from "./sync-types.js";
-import { deliveryTarget, stopped, toolRunner, type RunTool } from "./target.js";
-
-/** Never run the user's hooks, never sign. */
-const QUIET = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
-
-const SHA = /^[0-9a-f]{40,64}$/;
-
-/** What every use of `git` here needs from the executor. */
-interface GitAsk {
-  paths: FactoryPaths;
-  taskId: string;
-  spec: DeliverSpec;
-  /** Every event of the task: the workspace record, the parent of a stacked task. */
-  events: readonly OfsEvent[];
-  commands?: CommandEnvRule | undefined;
-  identities?: Identities | undefined;
-}
+import type { DeliverCause } from "./types.js";
+import { deliveryTarget, stopped, type DeliverProblem } from "./target.js";
 
 /** What one sync needs from the executor. */
 export interface SyncAsk extends GitAsk {
@@ -61,8 +52,8 @@ export interface SyncAsk extends GitAsk {
   /** Set for the last look before the push. */
   recheck?: boolean;
   /**
-   * The branch to sync with, when the delivery names it: the last look is taken on each base the
-   * delivery publishes against. Absent: the branch the pull request will go against (`syncBranch`).
+   * The branch to sync with, when the delivery names it: the last look is taken on the base the
+   * pull request will have. Absent: the branch the pull request will go against (`syncBranch`).
    */
   base?: string | undefined;
   /** The run's cancel: after the fetch, a cancelled run merges nothing. */
@@ -75,45 +66,37 @@ export interface SyncResult {
   conflicts: string[];
 }
 
-/** `git` in the task's worktree. */
-type Git = (args: readonly string[]) => Promise<ProgramResult>;
-
 /** The payload without its timing, which `syncTarget` adds, and the full conflict list. */
 type Found = Omit<DeliverSyncedPayload, "durationMs" | "visit" | "attempt"> & {
   all?: string[];
 };
 
-/** The tools of one sync: the environment, `git`'s path and its runner. */
-function tools(ask: GitAsk):
-  | {
-      env: NodeJS.ProcessEnv;
-      gitPath: string;
-      run: RunTool;
-    }
-  | undefined {
-  const env = buildCommandEnv(ask.commands, TOOL_ENV);
-  const gitPath = programPath("git", env);
-  if (gitPath === undefined) return undefined;
-  const run = toolRunner(
-    gitEnvironment({ env, as: ask.spec.as, identities: ask.identities }),
-  );
-  return { env, gitPath, run };
-}
-
-function gitIn(gitPath: string, run: RunTool, dir: string): Git {
-  return (args) => run(gitPath, ["-C", dir, ...args], dir);
-}
-
-async function revParse(git: Git, rev: string): Promise<string | undefined> {
-  const r = await git(["rev-parse", "--verify", "--quiet", rev]);
-  const sha = r.stdout.trim();
-  return r.code === 0 && SHA.test(sha) ? sha : undefined;
-}
-
-/** The names of the files that differ between two commits. */
-async function changed(git: Git, from: string, to: string): Promise<string[]> {
+/** The names of the files that differ between two commits; undefined when git could not say. */
+async function changed(
+  git: Git,
+  from: string,
+  to: string,
+): Promise<string[] | undefined> {
   const r = await git(["diff", "--name-only", "--no-renames", "-z", from, to]);
-  return r.code === 0 ? r.stdout.split("\0").filter((p) => p !== "") : [];
+  return r.code === 0
+    ? r.stdout.split("\0").filter((p) => p !== "")
+    : undefined;
+}
+
+/** The files both sides changed since they parted, or that git could not list them. */
+async function overlapOf(
+  git: Git,
+  at: { parted: string; head: string; target: string },
+): Promise<Partial<Found>> {
+  const ours = await changed(git, at.parted, at.head);
+  const theirs = await changed(git, at.parted, at.target);
+  if (ours === undefined || theirs === undefined)
+    return { overlap: [], overlapUnread: true };
+  const both = new Set(theirs);
+  return listed(
+    ours.filter((f) => both.has(f)),
+    "overlap",
+  );
 }
 
 /** A list of file names as the event holds it: at most `SYNC_FILES_MAX`, and the count beyond. */
@@ -133,6 +116,13 @@ async function fetchTarget(
   remote: string,
   base: string,
 ): Promise<{ target: string } | { reason: string }> {
+  // A base is given to git as a refspec: one that is no branch name (a `:` would name a local ref
+  // for the fetch to write, for one) is never fetched. Its text is quoted, as it may be the forge's.
+  const valid = await git(["check-ref-format", `refs/heads/${base}`]);
+  if (valid.code !== 0 || base.startsWith("-"))
+    return {
+      reason: `the target branch ${JSON.stringify(base)} is not a branch name git accepts, so it is not fetched`,
+    };
   const fetched = await git([
     ...QUIET,
     "fetch",
@@ -211,9 +201,6 @@ async function mergeTarget(
       outcome: "refused",
       reason: `${target} and the task's branch share no history, so git will not merge them`,
     };
-  // What each side changed since they parted: a file in both is an overlap git merged.
-  const ours = await changed(git, parted, at.head);
-  const theirs = new Set(await changed(git, parted, at.target));
   const merged = await git([
     "merge-tree",
     "--write-tree",
@@ -243,22 +230,32 @@ async function mergeTarget(
       outcome: "blocked",
       reason: `git could not write the merge commit of ${target}`,
     };
-  return {
-    ...found,
-    outcome: "merged",
-    merged: commit,
-    ...listed(
-      ours.filter((f) => theirs.has(f)),
-      "overlap",
-    ),
-  };
+  // What each side changed since they parted: a file in both is an overlap git merged.
+  const overlap = await overlapOf(git, { ...at, parted });
+  return { ...found, outcome: "merged", merged: commit, ...overlap };
 }
 
+/**
+ * Why a step the sync shares with the delivery did not give an answer, in the runtime's words: the
+ * delivery's own message can quote the output of git or gh, which the event never keeps. The
+ * delivery itself says the whole of it when it runs into the same problem.
+ */
+function unread(what: string, problem: DeliverProblem): string {
+  if (OWN_WORDS.has(problem.cause)) return problem.reason;
+  return `${what} could not be read (${problem.cause}); the delivery says why when it meets the same problem`;
+}
+
+/** The causes whose reasons the runtime writes whole, quoting no output of git or gh. */
+const OWN_WORDS: ReadonlySet<DeliverCause> = new Set<DeliverCause>([
+  "no-worktree",
+  "no-base",
+  "git-missing",
+  "gh-missing",
+  "unknown-identity",
+]);
+
 /** The sync up to its outcome; the timing is added by `syncTarget`. */
-async function sync(
-  ask: SyncAsk,
-  tool: { env: NodeJS.ProcessEnv; gitPath: string; run: RunTool },
-): Promise<Found> {
+async function sync(ask: SyncAsk, tool: SyncTools): Promise<Found> {
   const { head } = ask;
   const failed = (reason: string, more: Partial<Found> = {}): Found => ({
     ...more,
@@ -273,15 +270,21 @@ async function sync(
     git: tool.gitPath,
     run: tool.run,
   });
-  if (stopped(found)) return failed(found.problem.reason);
+  if (stopped(found)) return failed(unread("the task's remote", found.problem));
   const { dir, remote } = found;
   const branch =
     ask.base === undefined
       ? await syncBranch({ ...ask, target: found, env: tool.env })
       : { base: ask.base };
-  if (stopped(branch)) return failed(branch.problem.reason, { remote });
+  if (stopped(branch))
+    return failed(unread("the pull request's target", branch.problem), {
+      remote,
+    });
+  if ("skip" in branch) return failed(branch.skip, { remote });
   const { base } = branch;
-  const git = gitIn(tool.gitPath, tool.run, dir);
+  const git = await safeGitIn(tool, dir);
+  if (git === undefined)
+    return failed(`${DRIVERS_UNREAD}, so nothing is merged`, { base, remote });
   const began = Date.now();
   const fetched = await fetchTarget(git, remote, base);
   const at: Partial<Found> = { base, remote, fetchMs: Date.now() - began };
@@ -324,71 +327,4 @@ export async function syncTarget(ask: SyncAsk): Promise<SyncResult> {
   };
   if (ask.recheck) payload.recheck = true;
   return { payload, conflicts: all };
-}
-
-/** The paths `to` adds over `from` that are on disk already: files git does not track there. */
-async function inTheWay(
-  git: Git,
-  dir: string,
-  at: { from: string; to: string },
-): Promise<string[]> {
-  const added = await git([
-    "diff",
-    "--name-only",
-    "--no-renames",
-    "-z",
-    "--diff-filter=A",
-    at.from,
-    at.to,
-  ]);
-  if (added.code !== 0) return [];
-  return added.stdout
-    .split("\0")
-    .filter((p) => p !== "" && onDisk(join(dir, p)));
-}
-
-function onDisk(path: string): boolean {
-  try {
-    lstatSync(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Moves the task's branch to a merge the log names (`from` is its first parent), and only when the
- * worktree is on the task's branch, at `from`, with no change to a tracked file. The move is a
- * fast-forward with `--no-overwrite-ignore`, so git itself refuses to overwrite any file it does
- * not track there, ignored ones included, at the moment it writes the worktree. A refusal is
- * returned as `blocked`, with the paths of the merge that are on disk already (possibly none it
- * can name); the caller sends it through `rework`. Anything else is left exactly as it is, and the
- * delivery's candidate check refuses it as it refuses any other change; nothing is reset. A
- * cancelled run moves nothing. Safe to repeat: at `to` already, nothing is done.
- */
-export async function advanceToMerge(
-  ask: GitAsk & { from: string; to: string; signal?: AbortSignal | undefined },
-): Promise<{ blocked?: string[] }> {
-  const tool = tools(ask);
-  const [repo, ...more] = workspaceRecord(ask.events)?.repos ?? [];
-  if (tool === undefined || repo === undefined || more.length > 0) return {};
-  const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
-  const git = gitIn(tool.gitPath, tool.run, dir);
-  if ((await revParse(git, "HEAD")) !== ask.from) return {};
-  const ref = `refs/heads/${repo.branch}`;
-  const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if (on.code !== 0 || on.stdout.trim() !== ref) return {};
-  const status = await git(["status", "--porcelain", "--untracked-files=no"]);
-  if (status.code !== 0 || status.stdout.trim() !== "") return {};
-  if (ask.signal?.aborted) return {};
-  const moved = await git([
-    ...QUIET,
-    "merge",
-    "--ff-only",
-    "--no-overwrite-ignore",
-    "--quiet",
-    ask.to,
-  ]);
-  if (moved.code === 0 || (await revParse(git, "HEAD")) !== ask.from) return {};
-  return { blocked: await inTheWay(git, dir, ask) };
 }

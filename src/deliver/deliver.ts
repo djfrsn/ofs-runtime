@@ -295,7 +295,15 @@ async function deliver(
     ask.spec.rework ? ask.pending : undefined,
   );
   if (stopped(head)) return head;
-  // The last look of a stage that syncs, on every base the commit is published against.
+  const described = await describe(ask, parsed.data, target, {
+    commit: head.commit,
+    git: tools.git,
+    run: tools.run,
+    stackedOn: plan?.open.at(-1),
+  });
+  if (stopped(described)) return described;
+  // The last look of a stage that syncs, on the base the commit is published against, as late as
+  // it can be: after it come only the text (no git) and the push (docs/delivery.md).
   const looked = await lookBeforePush({
     beforePush: ask.beforePush,
     gh: tools.gh,
@@ -304,14 +312,7 @@ async function deliver(
     commit: head.commit,
   });
   if (stopped(looked)) return looked;
-  const pending = [...ask.pending, ...looked.events];
-  const described = await describe({ ...ask, pending }, parsed.data, target, {
-    commit: head.commit,
-    git: tools.git,
-    run: tools.run,
-    stackedOn: plan?.open.at(-1),
-  });
-  if (stopped(described)) return described;
+  const bodyFile = writeBodyFile(ask, described.render(looked.events));
   const started: DeliverStartedPayload = {
     visit: ask.visit,
     attempt: ask.attempt,
@@ -329,7 +330,7 @@ async function deliver(
     target,
     ask,
     title: deliveryTitle(parsed.data.title, DELIVER_TITLE_MAX),
-    bodyFile: writeBodyFile(ask, described.body),
+    bodyFile,
     commit: pushed.commit,
     run: runGh,
     identity,

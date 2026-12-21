@@ -6,7 +6,7 @@
  * A sync is a step of its own: its event is committed with the position, and only then is the
  * branch moved to the merge it names (`advanceToMerge`), before the first check. A restart before
  * the event repeats the fetch and the merge, which changed nothing yet; a restart after it repeats
- * the move, which is a fast-forward or nothing, and the checks.
+ * the move, which is done again or is nothing, and the checks.
  */
 import type { DeliverSpec } from "../deliver/settings.js";
 import type { DeliverProblem } from "../deliver/target.js";
@@ -25,8 +25,8 @@ export const SYNC_ROUNDS_MAX = 3;
 /**
  * Where a sync sends the work:
  *
- * - `on`: nothing to record; the delivery goes on (a last look that found the target the attempt
- *   recorded last for that base, in place);
+ * - `on`: nothing to record; the delivery goes on (a last look that found in place the base and
+ *   target the attempt's newest sync named);
  * - `record`: record the event and go on in the same step (any other last look that lets the
  *   delivery go on: a target in place that no event of the attempt names yet, or a failed fetch);
  * - `checks`: record the event in a step of its own and run the checks from the first;
@@ -40,7 +40,7 @@ type SyncRoute =
 /**
  * The route of a sync, from its outcome, whether it is the last look, and the syncs the attempt
  * recorded before it (`earlier`, oldest first). A last look that found its target in place goes
- * on without an event only when the newest earlier sync of the same base names that very target.
+ * on without an event only when the newest earlier sync names that very base and target.
  */
 export function syncRoute(
   p: DeliverSyncedPayload,
@@ -66,14 +66,20 @@ export function syncRoute(
   }
 }
 
-/** Whether the attempt's newest earlier sync of the same base found the same target in place. */
+/**
+ * Whether the attempt's newest earlier sync, whatever its base, found this very base and target
+ * in place. Only then is the look left out of the log: the newest sync in the log always names the
+ * base and the target the delivered commit was last looked at with, which is what the task's own
+ * change is measured from (`syncedTarget`).
+ */
 function confirmed(
   p: DeliverSyncedPayload,
   earlier: readonly DeliverSyncedPayload[],
 ): boolean {
-  const before = earlier.findLast((e) => e.base === p.base);
+  const before = earlier.at(-1);
   return (
     (before?.outcome === "current" || before?.outcome === "merged") &&
+    before.base === p.base &&
     before.target === p.target
   );
 }
@@ -147,16 +153,13 @@ export function lastLookDue(spec: DeliverSpec | undefined): boolean {
 /**
  * The repair when git refused to put the merge in the worktree, as it does when the merge would
  * overwrite a file git does not track there (an ignored or untracked file the target starts to
- * track): the branch is not moved, and the names of such files, when the runtime can name them,
- * go, quoted, into the untrusted part of the repair.
+ * track): the branch is not moved, and the names of those files go, quoted, into the untrusted
+ * part of the repair. A refusal for any other reason is no matter for the implementer: the
+ * attempt is rejected instead (`advanceToMerge`).
  */
 export function inTheWayRepair(paths: readonly string[]): SyncRepair {
-  const which =
-    paths.length > 0
-      ? "files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings"
-      : "files in the task's worktree that git does not track (ignored or untracked files); `git merge --ff-only --no-overwrite-ignore <merge>` names them";
   return {
-    reason: `Merging the target branch would overwrite ${which}. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are`,
+    reason: `Merging the target branch would overwrite files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are`,
     details: paths.map((f) => JSON.stringify(f)).join("\n"),
   };
 }
@@ -191,9 +194,14 @@ interface SyncRepair {
  * The repair of a sync that cannot be merged, for the rework visit: the target's commit and how
  * to merge it in the instruction, and the file names — text of the repository, which can hold any
  * character — one per line, quoted, in the part of the repair that is the untrusted output. Every
- * conflicted file is listed there, not only the ones the event holds.
+ * conflicted file is listed there, not only the ones the event holds. Who concludes the merge
+ * follows the factory: the runtime's commit of the stage's work, or — with `x-ofs.defaults.commit:
+ * off` — the stage itself, or the merge would stay in progress and the target would never land.
  */
-export function syncRepair(result: SyncResult): SyncRepair {
+export function syncRepair(
+  result: SyncResult,
+  runtimeCommits: boolean,
+): SyncRepair {
   const p = result.payload;
   const target = p.target ?? "?";
   const base = p.base ?? "the target branch";
@@ -206,8 +214,11 @@ export function syncRepair(result: SyncResult): SyncRepair {
       details: "",
     };
   const n = result.conflicts.length;
+  const conclude = runtimeCommits
+    ? "the runtime's commit of the stage's work concludes the merge"
+    : "then conclude the merge yourself (`git commit --no-edit`): this factory does not commit a stage's work";
   return {
-    reason: `The target branch ${base} is at ${target}, and merging it into the task's branch conflicts in ${n} ${n === 1 ? "file" : "files"}, listed below as JSON strings. ${how} and resolve the conflicts; the stage's commit concludes the merge. ${keep}`,
+    reason: `The target branch ${base} is at ${target}, and merging it into the task's branch conflicts in ${n} ${n === 1 ? "file" : "files"}, listed below as JSON strings. ${how} and resolve the conflicts; ${conclude}. ${keep}`,
     details: result.conflicts.map((f) => JSON.stringify(f)).join("\n"),
   };
 }

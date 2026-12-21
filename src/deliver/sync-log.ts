@@ -104,6 +104,8 @@ function quotedFiles(names: readonly string[] = [], count?: number): string {
 
 /** What a merge's log line says of the files both sides changed. */
 function overlapText(p: DeliverSyncedPayload): string {
+  if (p.overlapUnread)
+    return "git could not list the files both sides changed: read the merge";
   return (p.overlap ?? []).length === 0
     ? "the merge brought in no file the task changed"
     : `files both sides changed, merged by git without a conflict: ${quotedFiles(p.overlap, p.overlapCount)}`;
@@ -142,6 +144,7 @@ const SyncedPlan = z.object({
   merged: z.string().optional(),
   overlap: z.array(z.string()).optional(),
   overlapCount: z.number().optional(),
+  overlapUnread: z.boolean().optional(),
   reason: z.string().optional(),
 });
 
@@ -150,52 +153,83 @@ type Plan = z.infer<typeof SyncedPlan>;
 const named = (p: Plan) =>
   `${p.base ?? "the target branch"} (${short(p.target)})`;
 
+/** The commits a check ran on: the commits the task's branch was at, from the log. */
+const CheckedOn = z.object({ checkedCommit: z.string() });
+
 /**
- * The runtime's merges the delivered commit is made of, newest first: the merge that made it, the
- * one that made that merge's first parent, and so on back to the reviewed commit.
+ * The runtime's merges the delivered commit holds, oldest first: the merge that made it, the one
+ * that made that merge's first parent and so on, and every other merge the task's branch was
+ * moved to — a check ran on it — however many commits of the task came after it. The branch is
+ * never rewritten (no rebase), so each of those is still in the delivered commit's history. A
+ * merge the branch was never moved to is not.
  */
-function mergeChain(recorded: readonly Plan[], delivered: string): Plan[] {
-  const chain: Plan[] = [];
-  let at: string | undefined = delivered;
-  while (at !== undefined && chain.length < recorded.length) {
-    const sha: string = at;
-    const made = recorded.findLast(
-      (p) => p.outcome === "merged" && p.merged === sha,
-    );
-    if (made === undefined) break;
-    chain.push(made);
-    at = made.head;
+function heldMerges(
+  events: readonly { type: string; payload: unknown }[],
+  recorded: readonly Plan[],
+  delivered: string,
+): Plan[] {
+  const held = new Set([delivered]);
+  for (const e of events) {
+    if (e.type !== "check.ran") continue;
+    const ran = CheckedOn.safeParse(e.payload);
+    if (ran.success) held.add(ran.data.checkedCommit);
   }
-  return chain;
+  for (const p of recorded.toReversed())
+    if (p.merged !== undefined && held.has(p.merged)) held.add(p.head);
+  return recorded.filter(
+    (p) =>
+      p.outcome === "merged" && p.merged !== undefined && held.has(p.merged),
+  );
 }
 
 /**
- * The line of the merges that made the delivered commit: an overlap of any of them stays left for
- * a person, since the delivered commit still holds every one.
+ * The line of the runtime's merges the delivered commit holds: an overlap of any of them stays
+ * left for a person, since the delivered commit still holds every one, and so does a merge whose
+ * files git could not list.
  */
-function mergeLine(chain: readonly Plan[]): { done: boolean; text: string } {
-  const newest = chain[0];
-  const oldest = chain.at(-1);
-  const names = [...new Set(chain.flatMap((p) => p.overlap ?? []))];
-  const counted = chain.some((p) => p.overlapCount !== undefined)
-    ? chain.reduce((n, p) => n + (p.overlapCount ?? p.overlap?.length ?? 0), 0)
+function mergeLine(merges: readonly Plan[]): { done: boolean; text: string } {
+  const newest = merges.at(-1);
+  const names = [...new Set(merges.flatMap((p) => p.overlap ?? []))];
+  const counted = merges.some((p) => p.overlapCount !== undefined)
+    ? merges.reduce((n, p) => n + (p.overlapCount ?? p.overlap?.length ?? 0), 0)
     : names.length;
-  const merges = chain.length > 1 ? ` in ${chain.length} merges` : "";
-  const what = `${newest === undefined ? "the target branch" : named(newest)} merged by the runtime into ${short(oldest?.head)}${merges}; the checks ran on the merge`;
-  return names.length === 0
+  const many = merges.length > 1 ? ` in ${merges.length} merges` : "";
+  const what = `${newest === undefined ? "the target branch" : named(newest)} merged by the runtime into ${short(merges[0]?.head)}${many}; the checks ran on the merge`;
+  const parts: string[] = [];
+  if (names.length > 0)
+    parts.push(
+      `git merged files both sides changed without a conflict, read them in the merge: ${line(files(names.slice(0, SYNC_FILES_MAX), counted))}`,
+    );
+  if (merges.some((p) => p.overlapUnread === true))
+    parts.push(
+      "git could not list the files both sides changed in a merge, read it",
+    );
+  return parts.length === 0
     ? { done: true, text: `${what}, which changed no file the task changed` }
-    : {
-        done: false,
-        text: `${what} — left for a person: git merged files both sides changed without a conflict, read them in the merge: ${line(files(names.slice(0, SYNC_FILES_MAX), counted))}`,
-      };
+    : { done: false, text: `${what} — left for a person: ${parts.join("; ")}` };
 }
 
 /**
- * The test plan's lines for the syncs of the delivered commit: the runtime's merges it is made of,
- * when there are any (ticked when none changed a file the task changed, left for a person when git
+ * The newest sync of the delivered commit for each base it was looked at with. A sync that never
+ * learned its base (its target could not be read) counts until one that knew its base came after.
+ */
+function newestPerBase(on: readonly Plan[]): Plan[] {
+  const last = new Map<string, Plan>();
+  for (const p of on) {
+    if (p.base !== undefined) last.delete("");
+    last.delete(p.base ?? "");
+    last.set(p.base ?? "", p);
+  }
+  return [...last.values()];
+}
+
+/**
+ * The test plan's lines for the syncs of the delivered commit: the runtime's merges it holds, when
+ * there are any (ticked when none changed a file the task changed, left for a person when git
  * merged files both sides changed in any of them — whatever later attempts found, since the
- * delivered commit still holds them all), and the last sync run on it: ticked when the branch held
- * the target's head, unticked when the sync did not happen.
+ * delivered commit still holds them all), and, for each base the commit was looked at with, the
+ * newest sync run on it: ticked when the branch held the target's head, unticked when the sync did
+ * not happen — a failed look is never hidden by a successful one of another base.
  */
 export function syncPlanLines(
   events: readonly { type: string; payload: unknown }[],
@@ -206,18 +240,20 @@ export function syncPlanLines(
     const parsed = SyncedPlan.safeParse(e.payload);
     return parsed.success ? [parsed.data] : [];
   });
-  const chain = mergeChain(recorded, deliveredCommit);
-  const on = recorded.findLast((p) => p.head === deliveredCommit);
-  const lines = chain.length === 0 ? [] : [mergeLine(chain)];
-  if (on?.outcome === "current" && chain.length === 0)
-    lines.push({
-      done: true,
-      text: `up to date with ${named(on)}: nothing to merge`,
-    });
-  if (on?.outcome === "failed")
-    lines.push({
-      done: false,
-      text: `not brought up to date with its target branch: ${line(on.reason ?? "no reason recorded")}`,
-    });
+  const merges = heldMerges(events, recorded, deliveredCommit);
+  const lines = merges.length === 0 ? [] : [mergeLine(merges)];
+  const on = recorded.filter((p) => p.head === deliveredCommit);
+  for (const p of newestPerBase(on)) {
+    if (p.outcome === "current" && merges.length === 0)
+      lines.push({
+        done: true,
+        text: `up to date with ${named(p)}: nothing to merge`,
+      });
+    if (p.outcome === "failed")
+      lines.push({
+        done: false,
+        text: `not brought up to date with its target branch: ${line(p.reason ?? "no reason recorded")}`,
+      });
+  }
   return lines;
 }

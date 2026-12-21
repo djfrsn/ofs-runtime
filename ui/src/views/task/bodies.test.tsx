@@ -155,6 +155,19 @@ test("a target sync says what came of it: a conflict, a fetch that failed, nothi
     }),
   );
   expect(clean).toContain("The merge brought in no file the task changed.");
+  const unread = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "merged",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      merged: "3333333333cccc",
+      overlap: [],
+      overlapUnread: true,
+    }),
+  );
+  expect(unread).toContain("could not list the files both sides changed");
+  expect(unread).not.toContain("brought in no file");
   const overlap = shown(
     ev("deliver.synced", {
       ...base,

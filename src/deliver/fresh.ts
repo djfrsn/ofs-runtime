@@ -1,14 +1,20 @@
 /**
  * The last look at the target before the push of a stage that syncs (`x-ofs.deliver.sync`,
  * docs/delivery.md, decision D-sync-5), bound to the delivery itself: it is taken after the
- * delivery has chosen the base it publishes against, and on the base the open pull request has
- * when that is another one (a pull request GitHub would not retarget keeps its own, decision 320),
- * so the commit is never pushed against a target it was not looked at with. The look itself is the
- * executor's (`BeforePush`): it syncs, records, and holds the push back when the work has to go
- * elsewhere.
+ * description's key functions are checked and right before the push, on the one base the pull
+ * request will have. An open pull request on another base is retargeted first (`gh pr edit
+ * --base`, nothing else); when GitHub refuses that for a pull request in a stack, it keeps its
+ * own base (decision 320), and that is the base looked at. The commit is never pushed against a
+ * target it was not looked at with, and never merged with a branch it will not land on. The look
+ * itself is the executor's (`BeforePush`): it syncs, records, and holds the push back when the
+ * work has to go elsewhere.
  */
 import type { NewEvent } from "../exec/events.js";
-import { findPullRequest, type OpenPullRequest } from "./pr.js";
+import {
+  findPullRequest,
+  retargetPullRequest,
+  type OpenPullRequest,
+} from "./pr.js";
 import {
   stopped,
   type DeliverProblem,
@@ -17,9 +23,9 @@ import {
   type Step,
 } from "./target.js";
 
-/** What the last look is asked about: the bases of the publication, and the commit to push. */
+/** What the last look is asked about: the base of the publication, and the commit to push. */
 export interface PushLook {
-  bases: string[];
+  base: string;
   commit: string;
 }
 
@@ -32,9 +38,9 @@ export type BeforePush = (
 ) => Promise<{ events: NewEvent[]; problem?: DeliverProblem }>;
 
 /**
- * Takes the last look, when the stage asks for one, on every base the commit will be published
- * against: the delivery's base, and the open pull request's when it differs. The pull request it
- * read is returned (`open`), so the update edits the very one whose base was looked at.
+ * Takes the last look, when the stage asks for one, on the base the commit will be published
+ * against. The pull request it read is returned (`open`), with the base it has now, so the update
+ * edits the very one whose base was looked at.
  */
 export async function lookBeforePush(input: {
   beforePush: BeforePush | undefined;
@@ -43,17 +49,20 @@ export async function lookBeforePush(input: {
   run: RunTool;
   commit: string;
 }): Promise<Step<{ events: NewEvent[]; open?: { found?: OpenPullRequest } }>> {
-  const { beforePush, target } = input;
+  const { beforePush, target, gh, run } = input;
   if (beforePush === undefined) return { events: [] };
-  const open = await findPullRequest(input.gh, target, input.run);
+  const open = await findPullRequest(gh, target, run);
   if (stopped(open)) return open;
-  const kept = open.found?.base;
-  const bases =
-    kept === undefined || kept === target.base
-      ? [target.base]
-      : [target.base, kept];
-  const looked = await beforePush({ bases, commit: input.commit });
-  return looked.problem === undefined
-    ? { events: looked.events, open }
-    : { problem: looked.problem };
+  const { found } = open;
+  const moved =
+    found === undefined
+      ? { base: target.base }
+      : await retargetPullRequest({ gh, target, found, run });
+  if (stopped(moved)) return moved;
+  const looked = await beforePush({ base: moved.base, commit: input.commit });
+  if (looked.problem !== undefined) return { problem: looked.problem };
+  return {
+    events: looked.events,
+    open: found === undefined ? {} : { found: { ...found, base: moved.base } },
+  };
 }

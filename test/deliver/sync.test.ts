@@ -3,10 +3,11 @@
  * repositories (`sync-setup.ts`). The sync makes its merge without the worktree; the branch moves
  * to it only by `advanceToMerge`, and only from the merge's parent on a clean worktree.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { advanceToMerge, syncTarget } from "../../src/deliver/sync.js";
+import { syncTarget } from "../../src/deliver/sync.js";
+import { advanceToMerge } from "../../src/deliver/sync-advance.js";
 import { git } from "../helpers/delivery.js";
 import { useTemp } from "../runtime/helpers.js";
 import { moveMain, SHARED, setup, TASK } from "./sync-setup.js";
@@ -194,7 +195,7 @@ describe("moving the branch to a merge the log names", () => {
     writeFileSync(join(s.dir, ".gitignore"), "other.txt\n.gitignore\n");
     writeFileSync(join(s.dir, "other.txt"), "the person's own copy\n");
     expect(clean(s.dir)).toBe("");
-    // git itself refuses (read-tree without --exclude-per-directory); the scan only names the file.
+    // git itself refuses (`--no-overwrite-ignore`); the scan only names the file.
     expect(await advanceToMerge(to)).toEqual({ blocked: ["other.txt"] });
     expect(git(s.dir, "status", "--porcelain")).toBe("");
     expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
@@ -207,5 +208,78 @@ describe("moving the branch to a merge the log names", () => {
     const { s, to } = await synced();
     await advanceToMerge({ ...to, signal: AbortSignal.abort() });
     expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
+  });
+
+  it("rejects, rather than blame files, when git fails for another reason", async () => {
+    const { s, to } = await synced();
+    // Another git process holds the worktree's index.
+    const lock = join(
+      git(s.dir, "rev-parse", "--absolute-git-dir"),
+      "index.lock",
+    );
+    writeFileSync(lock, "");
+    const moved = await advanceToMerge(to);
+    expect(moved.blocked).toBeUndefined();
+    expect(moved.failed).toContain("could not put the merge in the worktree");
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
+    expect(git(s.dir, "symbolic-ref", "HEAD")).toBe(`refs/heads/ofs/${TASK}`);
+  });
+
+  it("starts no filter program of the checkout's configuration while it moves the files", async () => {
+    const { s, to } = await synced();
+    const marker = join(temp("marker"), "ran");
+    driver(s.dir, "filter=evil", [
+      ["filter.evil.smudge", `touch '${marker}'; cat`],
+      ["filter.evil.required", "true"],
+    ]);
+    expect(await advanceToMerge(to)).toEqual({});
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(to.to);
+    expect(existsSync(marker)).toBe(false);
+  });
+});
+
+/** Configuration an agent could write: a driver for every path of the checkout. */
+function driver(dir: string, attribute: string, config: [string, string][]) {
+  const common = git(
+    dir,
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+  );
+  mkdirSync(join(common, "info"), { recursive: true });
+  writeFileSync(join(common, "info", "attributes"), `* ${attribute}\n`);
+  for (const [key, value] of config) git(dir, "config", key, value);
+}
+
+describe("what the sync never does", () => {
+  it("starts no merge driver of the checkout's configuration: the file is a conflict instead", async () => {
+    const lines = SHARED.split("\n");
+    const ours = [`ours ${lines[0]}`, ...lines.slice(1)].join("\n");
+    const theirs = [...lines.slice(0, 9), `theirs ${lines[9]}`].join("\n");
+    const s = setup(temp, { "shared.txt": `${ours}\n` });
+    moveMain(temp, s.remote, { "shared.txt": `${theirs}\n` });
+    const marker = join(temp("marker"), "ran");
+    driver(s.dir, "merge=evil", [
+      ["merge.evil.driver", `touch '${marker}'; exit 0`],
+    ]);
+    const { payload } = await syncTarget(s.ask);
+    expect(existsSync(marker)).toBe(false);
+    expect(payload).toMatchObject({
+      outcome: "conflict",
+      conflicts: ["shared.txt"],
+    });
+  });
+
+  it("fetches no base that is not a branch name, and writes no ref for one", async () => {
+    const s = setup(temp, { "feature.txt": "new\n" });
+    const { payload } = await syncTarget({
+      ...s.ask,
+      base: "main:refs/heads/planted",
+    });
+    expect(payload).toMatchObject({ outcome: "failed" });
+    expect(payload.reason).toContain("is not a branch name git accepts");
+    expect(() =>
+      git(s.dir, "rev-parse", "--verify", "-q", "refs/heads/planted"),
+    ).toThrow();
   });
 });

@@ -15,7 +15,12 @@ import { composeDescription, type DeliverOutputs } from "./compose.js";
 import type { DeliverSpec } from "./settings.js";
 import type { StackPullRequest } from "./stack.js";
 import { taskTicket } from "./state.js";
-import type { DeliveryTarget, RunTool, Step } from "./target.js";
+import {
+  stopped,
+  type DeliveryTarget,
+  type RunTool,
+  type Step,
+} from "./target.js";
 import type { LogEvent } from "./test-plan.js";
 import type { Tracker } from "./tracker.js";
 
@@ -59,7 +64,11 @@ export function logEvents(ask: BodyAsk): LogEvent[] {
   return [...ask.events, ...pending];
 }
 
-/** The whole description of this delivery, or the problem that fails the stage's attempt. */
+/**
+ * The whole description of this delivery, or the problem that fails the stage's attempt: its key
+ * functions checked now, its text rendered later from the log, this step's events and any `more`
+ * the step adds after the check (the last look before the push), with no git in between.
+ */
 export async function describe(
   ask: BodyAsk,
   outputs: DeliverOutputs,
@@ -71,15 +80,14 @@ export async function describe(
     /** The pull request this one is stacked on, when it is stacked on one. */
     stackedOn: StackPullRequest | undefined;
   },
-): Promise<Step<{ body: string }>> {
+): Promise<Step<{ render: (more: readonly NewEvent[]) => string }>> {
   const on = input.stackedOn;
-  return composeDescription({
+  const composed = await composeDescription({
     stackedOn:
       on === undefined ? undefined : { url: on.url, number: on.number },
     taskId: ask.taskId,
     stage: ask.stage.name,
     outputs,
-    events: logEvents(ask),
     ticket: taskTicket(ask.events),
     tracker: ask.tracker,
     review: ask.spec.review,
@@ -89,4 +97,11 @@ export async function describe(
     git: input.git,
     run: input.run,
   });
+  if (stopped(composed)) return composed;
+  return {
+    render: (more) =>
+      composed.render(
+        logEvents({ ...ask, pending: [...ask.pending, ...more] }),
+      ),
+  };
 }

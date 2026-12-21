@@ -53,6 +53,11 @@ export interface DeliverSyncedPayload {
   overlap?: string[];
   /** How many files overlapped, when more than the list holds. */
   overlapCount?: number;
+  /**
+   * `true` when git could not list the files one side or the other changed (`merged`): the
+   * overlap is unknown, not empty, and the test plan leaves the merge for a person.
+   */
+  overlapUnread?: true;
   /** The files git could not merge (`conflict`). The repair lists every one of them. */
   conflicts?: string[];
   conflictCount?: number;

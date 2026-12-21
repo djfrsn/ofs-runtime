@@ -24,6 +24,7 @@ const synced = lenient(
     merged: text,
     overlap: strings,
     overlapCount: count,
+    overlapUnread: yes,
     conflicts: strings,
     conflictCount: count,
     reason: text,
@@ -91,7 +92,12 @@ function DeliverSynced(props: BodyProps) {
         {title(p)}
         <Aside>{`${fetch}${when}`}</Aside>
       </Title>
-      {p.outcome === "merged" && p.overlap.length === 0 ? (
+      {p.outcome === "merged" && p.overlapUnread ? (
+        <Reason>
+          git could not list the files both sides changed: read the merge.
+        </Reason>
+      ) : null}
+      {p.outcome === "merged" && !p.overlapUnread && p.overlap.length === 0 ? (
         <Reason>The merge brought in no file the task changed.</Reason>
       ) : null}
       <Files

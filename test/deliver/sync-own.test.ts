@@ -7,12 +7,13 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { advanceToMerge, syncTarget } from "../../src/deliver/sync.js";
+import { syncTarget } from "../../src/deliver/sync.js";
+import { advanceToMerge } from "../../src/deliver/sync-advance.js";
 import { ownChangeBase } from "../../src/exec/task-base.js";
 import { diffStats, renderDiff, taskDiff } from "../../src/review/diff.js";
 import { computeRisk } from "../../src/review/risk.js";
 import { git } from "../helpers/delivery.js";
-import { fakeGh, viewsPr } from "../helpers/fake-gh.js";
+import { fakeGh, viewsPr, type GhReply } from "../helpers/fake-gh.js";
 import { useTemp } from "../runtime/helpers.js";
 import {
   created,
@@ -109,7 +110,7 @@ describe("a task on top of another task", () => {
   const PARENT_BRANCH = `ofs/${PARENT}`;
 
   /** The parent's branch on the remote, and the task's events naming it as the parent. */
-  function stacked(state: "OPEN" | "MERGED") {
+  function stacked(state: "OPEN" | "MERGED", more: readonly GhReply[] = []) {
     const s = setup(temp, { "feature.txt": "new\n" });
     const work = join(temp("parent"), "work");
     git(temp("clone"), "clone", "-q", s.remote, work);
@@ -119,7 +120,7 @@ describe("a task on top of another task", () => {
     git(work, "commit", "-q", "-m", "the parent's change");
     git(work, "push", "-q", "origin", PARENT_BRANCH);
     const parentHead = git(work, "rev-parse", "HEAD");
-    const gh = fakeGh(temp("gh"), [viewsPr(state)]);
+    const gh = fakeGh(temp("gh"), [viewsPr(state), ...more]);
     const { base: _declared, ...spec } = SPEC;
     const [, ...rest] = s.ask.events;
     const ask = {
@@ -150,17 +151,25 @@ describe("a task on top of another task", () => {
     expect(payload).toMatchObject({ outcome: "merged", base: "main", target });
   });
 
-  it("guesses no kept base from the log, and syncs with the base the delivery reads from the forge", async () => {
-    const { s, ask, parentHead } = stacked("MERGED");
-    const target = moveMain(temp, s.remote, { "other.txt": "theirs\n" });
-    // The log says the task's pull request was once in a stack on the parent's branch.
+  it("merges no base before the checks while the open pull request is on another one", async () => {
+    // The forge says the task's own pull request is on the parent's branch; the delivery asks
+    // for main. Which it lands on is known once the last look moves it: nothing is merged now.
+    const onParent: GhReply = {
+      match: ["pr", "list"],
+      stdout: `${JSON.stringify([{ number: 2, url: "https://github.com/example/demo-app/pull/2", isDraft: false, baseRefName: PARENT_BRANCH }])}\n`,
+    };
+    const { s, ask, parentHead } = stacked("MERGED", [onParent]);
+    moveMain(temp, s.remote, { "other.txt": "theirs\n" });
     const own = [
       ...ask.events,
       delivered(TASK, 2, PARENT_BRANCH),
       stackLinked(TASK, PARENT),
     ];
-    const guessed = await syncTarget({ ...ask, events: own });
-    expect(guessed.payload).toMatchObject({ base: "main", target });
+    const skipped = await syncTarget({ ...ask, events: own });
+    expect(skipped.payload).toMatchObject({ outcome: "failed" });
+    expect(skipped.payload.reason).toContain(
+      `the pull request is on ${PARENT_BRANCH} and the delivery asks for main`,
+    );
     // The last look names the base the open pull request really has (`fresh.ts`).
     const named = await syncTarget({
       ...ask,
