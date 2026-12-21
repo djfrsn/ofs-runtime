@@ -78,7 +78,7 @@ describe("a delivery that syncs with its target branch", () => {
     );
     expect(body).toContain("- [x] check check: `node ");
     expect(body).toContain(
-      `- [x] main (${target.slice(0, 12)}) merged by the runtime into the reviewed commit ${present(sync?.head, "head").slice(0, 12)}; the checks ran on the merge, which changed no file the task changed`,
+      `- [x] main (${target.slice(0, 12)}) merged by the runtime into ${present(sync?.head, "head").slice(0, 12)}; the checks ran on the merge, which changed no file the task changed`,
     );
     const show = await cli(["show", id, "--times"], s.opts);
     expect(show.out).toContain(
@@ -120,7 +120,8 @@ describe("a delivery that syncs with its target branch", () => {
     const repair = s.drivers
       .calls()
       .find((c) => c.meta.stage === "implement" && c.meta.visit === 2);
-    expect(repair?.prompt).toContain("conflicts in shared.txt");
+    expect(repair?.prompt).toContain("conflicts in 1 file, listed below");
+    expect(repair?.prompt).toContain('"shared.txt"');
     expect(repair?.prompt).toContain(target);
     expect(events.some((e) => e.type === "task.failed")).toBe(false);
     // A second review read the task's own change: the merge's resolution, not the target's
@@ -139,5 +140,27 @@ describe("a delivery that syncs with its target branch", () => {
     expect(git(s.checkout, "merge-base", "--is-ancestor", target, commit)).toBe(
       "",
     );
+  });
+
+  it("merges and checks again when the target moved while the checks ran, before anything is pushed", async () => {
+    let target = "";
+    const s = await setup(temp, {
+      files: FEATURE,
+      implement: { 1: () => (target = s.moveDuringCheck({ "o.txt": "o\n" })) },
+    });
+    const id = await runTask(s);
+    const events = logOf(s, id);
+    const all = syncs(events);
+    expect(all.map((p) => [p.outcome, p.recheck])).toEqual([
+      ["current", undefined],
+      ["merged", true],
+    ]);
+    expect(all[1]).toMatchObject({ head: all[0]?.head, target });
+    const merged = present(all[1]?.merged, "the merge after the checks");
+    // The first check ran on the reviewed commit, the second on the merge, which is delivered.
+    expect(checked(events)).toEqual([all[0]?.head, merged]);
+    expect(pushed(events)).toEqual([merged]);
+    const log = await cli(["log", id], s.opts);
+    expect(log.out).toContain("the target moved while the checks ran");
   });
 });

@@ -152,7 +152,7 @@
             },
             "sync": {
               "type": "boolean",
-              "description": "Before the stage's checks run, fetch the pull request's target branch and, when the task's branch does not hold its head, merge it into the task's branch (a merge commit, never a rebase), so the checks run on what will land and the push is pinned to that merge. A conflict is abandoned and sent back through `rework` with the conflicted files; a fetch that fails is recorded and the delivery goes on. Only beside `rework` (default false; docs/delivery.md)."
+              "description": "Before the stage's checks run, fetch the pull request's target branch and, when the task's branch does not hold its head, merge it into the task's branch (a merge commit, never a rebase), so the checks run on what will land and the push is pinned to that merge. The merge is made without the worktree and the branch is fast-forwarded to it; when the target moved while the checks ran, it is merged and checked again before the push. A conflict changes nothing and is sent back through `rework` with the conflicted files; a fetch that fails is recorded and the delivery goes on. Only beside `rework` (default false; docs/delivery.md)."
             },
             "draft": {
               "type": "boolean",

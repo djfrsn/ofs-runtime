@@ -170,15 +170,24 @@ function rules(script: Script): FakeRule[] {
   ];
 }
 
-/** The check: one line per run, with the commit it ran on and `OFS_TASK_BASE`. */
-function checkScript(dir: string, log: string): string {
+/**
+ * The check: one line per run, with the commit it ran on and `OFS_TASK_BASE`. When `move` names
+ * a clone, the run pushes that clone's `main` once: another pull request merging while the
+ * checks run.
+ */
+function checkScript(dir: string, log: string, move: string): string {
   const file = join(dir, "check.mjs");
   write(
     file,
-    `import { appendFileSync } from "node:fs";
+    `import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
 appendFileSync(${JSON.stringify(log)}, JSON.stringify({ head, base: process.env.OFS_TASK_BASE ?? null }) + "\\n");
+if (existsSync(${JSON.stringify(move)})) {
+  const work = readFileSync(${JSON.stringify(move)}, "utf8");
+  rmSync(${JSON.stringify(move)});
+  execFileSync("git", ["-C", work, "push", "-q", "origin", "main"]);
+}
 `,
   );
   return file;
@@ -212,6 +221,8 @@ export interface Setup {
   drivers: Drivers;
   /** Another person's pull request merging into `main` of the remote. */
   moveMain: (files: Record<string, string>) => string;
+  /** The same, merged while the next delivery check runs; the commit it will be. */
+  moveDuringCheck: (files: Record<string, string>) => string;
   /** What the delivery check recorded, one entry per run. */
   checks: () => z.infer<typeof CheckLine>[];
   opts: {
@@ -222,6 +233,21 @@ export interface Setup {
   };
 }
 
+/** Another person's change to `main`, committed in a clone of the remote and not pushed yet. */
+function otherChange(
+  temp: (prefix: string) => string,
+  remote: string,
+  files: Record<string, string>,
+): string {
+  const work = join(temp("other"), "work");
+  git(temp("clone"), "clone", "-q", remote, work);
+  for (const [path, text] of Object.entries(files))
+    write(join(work, path), text);
+  git(work, "add", ".");
+  git(work, "commit", "-q", "-m", "somebody else's change");
+  return work;
+}
+
 export async function setup(
   temp: (prefix: string) => string,
   script: Script,
@@ -229,8 +255,9 @@ export async function setup(
   const home = temp("home");
   const log = join(temp("checks"), "checks.jsonl");
   writeFileSync(log, "");
+  const move = join(temp("move"), "clone.txt");
   const factory = temp("factory");
-  writeFactory(factory, checkScript(temp("script"), log));
+  writeFactory(factory, checkScript(temp("script"), log, move));
   const remote = makeRemote(temp("remote"), {
     "README.md": "# demo\n",
     "shared.txt": "base\n",
@@ -256,13 +283,13 @@ export async function setup(
     gh,
     drivers,
     moveMain: (files) => {
-      const work = join(temp("other"), "work");
-      git(temp("clone"), "clone", "-q", remote, work);
-      for (const [path, text] of Object.entries(files))
-        write(join(work, path), text);
-      git(work, "add", ".");
-      git(work, "commit", "-q", "-m", "somebody else's change");
+      const work = otherChange(temp, remote, files);
       git(work, "push", "-q", "origin", "main");
+      return git(work, "rev-parse", "HEAD");
+    },
+    moveDuringCheck: (files) => {
+      const work = otherChange(temp, remote, files);
+      writeFileSync(move, work);
       return git(work, "rev-parse", "HEAD");
     },
     checks: () =>

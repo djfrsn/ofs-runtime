@@ -30,6 +30,40 @@ export function syncRecorded(
   );
 }
 
+/** How many syncs this attempt of the stage's visit has in the log. */
+export function syncCount(
+  events: readonly OfsEvent[],
+  at: { stage: string; visit: number; attempt: number },
+): number {
+  return syncs(events).filter(
+    (e) =>
+      e.stage === at.stage &&
+      e.payload.visit === at.visit &&
+      e.payload.attempt === at.attempt,
+  ).length;
+}
+
+/**
+ * The newest merge the runtime made in a stage's visit: its first parent (`from`, the commit it
+ * was made on) and the merge itself (`to`). The branch is moved from one to the other once the
+ * event is in the log (`advanceToMerge`).
+ */
+export function newestMerge(
+  events: readonly OfsEvent[],
+  at: { stage: string; visit: number },
+): { from: string; to: string } | undefined {
+  const made = syncs(events).findLast(
+    (e) =>
+      e.stage === at.stage &&
+      e.payload.visit === at.visit &&
+      e.payload.merged !== undefined,
+  );
+  const to = made?.payload.merged;
+  return made === undefined || to === undefined
+    ? undefined
+    : { from: made.payload.head, to };
+}
+
 /**
  * The commit the delivery checks of a stage's visit expect: the newest merge the runtime made in
  * that visit, else the commit the stage started at.
@@ -39,13 +73,7 @@ export function expectedCandidate(
   at: { stage: string; visit: number },
   started: string,
 ): string {
-  const merged = syncs(events).findLast(
-    (e) =>
-      e.stage === at.stage &&
-      e.payload.visit === at.visit &&
-      e.payload.merged !== undefined,
-  );
-  return merged?.payload.merged ?? started;
+  return newestMerge(events, at)?.to ?? started;
 }
 
 const short = (sha: string | undefined) => (sha ?? "?").slice(0, 12);
@@ -59,26 +87,24 @@ function files(names: readonly string[] = [], count?: number): string {
 /** The line of one sync in `ofs log`. */
 export function describeSync(p: DeliverSyncedPayload): string {
   const fetch = p.fetchMs === undefined ? "" : `, fetch ${p.fetchMs} ms`;
-  const again = p.again
-    ? "; a merge an earlier process left unrecorded was set aside first"
-    : "";
+  const when = p.recheck ? " (the target moved while the checks ran)" : "";
   const target = `${p.base ?? "the target"} (${short(p.target)})`;
   switch (p.outcome) {
     case "current":
-      return `target synced: ${short(p.head)} already holds ${target}; nothing merged${fetch}${again}`;
+      return `target synced: ${short(p.head)} already holds ${target}; nothing merged${fetch}`;
     case "merged": {
       const overlap =
         (p.overlap ?? []).length === 0
           ? "the merge brought in no file the task changed"
           : `files both sides changed, merged by git without a conflict: ${files(p.overlap, p.overlapCount)}`;
-      return `target synced: merged ${target} into ${short(p.head)} as ${short(p.merged)}; ${overlap}${fetch}${again}`;
+      return `target synced${when}: merged ${target} into ${short(p.head)} as ${short(p.merged)}; ${overlap}${fetch}`;
     }
     case "conflict":
-      return `target sync conflicts: merging ${target} into ${short(p.head)} conflicts in ${files(p.conflicts, p.conflictCount)}; the merge was abandoned and the work goes back through rework${fetch}${again}`;
+      return `target sync conflicts${when}: merging ${target} into ${short(p.head)} conflicts in ${files(p.conflicts, p.conflictCount)}; nothing was changed and the work goes back through rework${fetch}`;
+    case "refused":
+      return `target sync refused${when}: ${p.reason ?? "no reason recorded"}; the work goes back through rework${fetch}`;
     case "failed":
-      return `target not synced: ${p.reason ?? "no reason recorded"}; the delivery goes on without it${fetch}${again}`;
-    case "skipped":
-      return `target not synced: ${p.reason ?? "no reason recorded"}`;
+      return `target not synced: ${p.reason ?? "no reason recorded"}; the delivery goes on without it${fetch}`;
   }
 }
 
@@ -97,35 +123,52 @@ const SyncedPlan = z.object({
   reason: z.string().optional(),
 });
 
+type Plan = z.infer<typeof SyncedPlan>;
+
+const named = (p: Plan) =>
+  `${p.base ?? "the target branch"} (${short(p.target)})`;
+
+/** The line of the merge that made the delivered commit; an overlap stays left for a person. */
+function mergeLine(p: Plan): { done: boolean; text: string } {
+  const what = `${named(p)} merged by the runtime into ${short(p.head)}; the checks ran on the merge`;
+  return (p.overlap ?? []).length === 0
+    ? { done: true, text: `${what}, which changed no file the task changed` }
+    : {
+        done: false,
+        text: `${what} — left for a person: git merged files both sides changed without a conflict, read them in the merge: ${line(files(p.overlap, p.overlapCount))}`,
+      };
+}
+
 /**
- * The test plan's line for the sync of the delivered commit: ticked when the branch held the
- * target's head or the runtime merged it without touching a file the task changed, left for a
- * person when git merged files both sides changed, and unticked when the sync did not happen.
+ * The test plan's lines for the syncs of the delivered commit: the merge that made it, when the
+ * runtime made it (ticked when it changed no file the task changed, left for a person when git
+ * merged files both sides changed — whatever later attempts found, since the delivered commit
+ * still holds that merge), and the last sync run on it: ticked when the branch held the target's
+ * head, unticked when the sync did not happen.
  */
-export function syncPlanLine(
+export function syncPlanLines(
   events: readonly { type: string; payload: unknown }[],
   deliveredCommit: string,
-): { done: boolean; text: string } | undefined {
-  const last = events.findLast((e) => e.type === "deliver.synced");
-  const parsed = SyncedPlan.safeParse(last?.payload);
-  if (!parsed.success) return undefined;
-  const p = parsed.data;
-  const target = `${p.base ?? "the target branch"} (${short(p.target)})`;
-  if (p.outcome === "current" && p.head === deliveredCommit)
-    return { done: true, text: `up to date with ${target}: nothing to merge` };
-  if (p.outcome === "merged" && p.merged === deliveredCommit) {
-    const what = `${target} merged by the runtime into the reviewed commit ${short(p.head)}; the checks ran on the merge`;
-    return (p.overlap ?? []).length === 0
-      ? { done: true, text: `${what}, which changed no file the task changed` }
-      : {
-          done: false,
-          text: `${what} — left for a person: git merged files both sides changed without a conflict, read them in the merge: ${line(files(p.overlap, p.overlapCount))}`,
-        };
-  }
-  if (p.outcome === "failed" && p.head === deliveredCommit)
-    return {
+): { done: boolean; text: string }[] {
+  const recorded = events.flatMap((e) => {
+    if (e.type !== "deliver.synced") return [];
+    const parsed = SyncedPlan.safeParse(e.payload);
+    return parsed.success ? [parsed.data] : [];
+  });
+  const made = recorded.findLast(
+    (p) => p.outcome === "merged" && p.merged === deliveredCommit,
+  );
+  const on = recorded.findLast((p) => p.head === deliveredCommit);
+  const lines = made === undefined ? [] : [mergeLine(made)];
+  if (on?.outcome === "current" && made === undefined)
+    lines.push({
+      done: true,
+      text: `up to date with ${named(on)}: nothing to merge`,
+    });
+  if (on?.outcome === "failed")
+    lines.push({
       done: false,
-      text: `not brought up to date with its target branch: ${line(p.reason ?? "no reason recorded")}`,
-    };
-  return undefined;
+      text: `not brought up to date with its target branch: ${line(on.reason ?? "no reason recorded")}`,
+    });
+  return lines;
 }

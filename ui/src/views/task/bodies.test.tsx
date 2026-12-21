@@ -99,15 +99,28 @@ test("a target sync says what came of it: a conflict, a fetch that failed, nothi
       ...base,
       outcome: "failed",
       head: "1111111111aaaa",
-      reason: "the fetch of main from origin failed (no network)",
-      again: true,
+      reason: "the fetch of main from the remote origin failed",
     }),
   );
   expect(failed).toContain(
     "Target branch not synced: the delivery goes on without it",
   );
-  expect(failed).toContain("the fetch of main from origin failed");
-  expect(failed).toContain("an unrecorded merge was set aside first");
+  expect(failed).toContain("the fetch of main from the remote origin failed");
+  const refused = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "refused",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      reason: "main and the task's branch share no history",
+      recheck: true,
+    }),
+  );
+  expect(refused).toContain(
+    "Merging main (2222222222) refused: sent back through rework",
+  );
+  expect(refused).toContain("the target moved while the checks ran");
+  expect(refused).toContain("share no history");
   const current = shown(
     ev("deliver.synced", {
       ...base,

@@ -1,21 +1,25 @@
 /**
  * The record of a target sync (`x-ofs.deliver.sync`, docs/delivery.md): before a delivering
- * stage's checks run, the runtime brings the task's branch up to date with the branch the pull
- * request targets. One `deliver.synced` event per sync, whatever came of it.
+ * stage's checks run, and again after they passed, the runtime brings the task's branch up to date
+ * with the branch the pull request targets. One `deliver.synced` event per sync that merged,
+ * conflicted or was refused, and for the first sync of an attempt whatever came of it.
  */
 
 /**
  * What came of a sync:
  *
  * - `current`: the task's branch already holds the target's head; nothing was merged;
- * - `merged`: the runtime merged the target into the task's branch, and the checks run on that
- *   merge commit;
- * - `conflict`: the merge conflicts; it was abandoned and the work goes back through `rework`;
- * - `failed`: the sync did not happen (no network, no remote, no target branch, a merge git
- *   refused for another reason); the delivery goes on as it would without the setting;
- * - `skipped`: the task is on top of another task, whose branch its pull request targets.
+ * - `merged`: the runtime made a merge commit of the reviewed commit and the target; the branch is
+ *   moved to it before the checks, which run on it;
+ * - `conflict`: git cannot merge the two without a person; nothing was changed, and the work goes
+ *   back through `rework`;
+ * - `refused`: git will not merge the two at all (they share no history); back through `rework`
+ *   too, with the reason;
+ * - `failed`: the sync did not happen (no network, no remote, no gh to read a parent's pull
+ *   request, a git too old to merge without a worktree); the delivery goes on as it would without
+ *   the setting.
  */
-type SyncOutcome = "current" | "merged" | "conflict" | "failed" | "skipped";
+type SyncOutcome = "current" | "merged" | "conflict" | "refused" | "failed";
 
 /** Most file names an event lists; the count beside the list says how many there were. */
 export const SYNC_FILES_MAX = 50;
@@ -28,9 +32,9 @@ export interface DeliverSyncedPayload {
   base?: string;
   /** The remote's name in the checkout. */
   remote?: string;
-  /** The task's commit before the sync: the commit the review saw. */
+  /** The task's commit before the sync: the commit the review saw, or the last merge checked. */
   head: string;
-  /** The target's head, as fetched (`current`, `merged`, `conflict`). */
+  /** The target's head, as fetched (`current`, `merged`, `conflict`, `refused`). */
   target?: string;
   /** The merge commit the runtime made (`merged`): the commit the checks run on and the push is pinned to. */
   merged?: string;
@@ -41,20 +45,20 @@ export interface DeliverSyncedPayload {
   overlap?: string[];
   /** How many files overlapped, when more than the list holds. */
   overlapCount?: number;
-  /** The files git could not merge (`conflict`). */
+  /** The files git could not merge (`conflict`). The repair lists every one of them. */
   conflicts?: string[];
   conflictCount?: number;
-  /** Why the sync did not happen (`failed`, `skipped`): one sentence, no credential, no URL. */
+  /**
+   * Why the sync did not happen or was refused (`failed`, `refused`): written by the runtime, never
+   * git's own output, which can quote a remote's address.
+   */
   reason?: string;
   /** How long the fetch took. */
   fetchMs?: number;
   /** How long the whole sync took: the fetch, the merge and the reads around them. */
   durationMs: number;
-  /**
-   * `true` when an earlier process had made a merge commit and died before recording it: that
-   * commit was set aside and the fetch and the merge were done again.
-   */
-  again?: true;
+  /** `true` for a sync after the checks passed: the target moved while they ran. */
+  recheck?: true;
 }
 
 /**

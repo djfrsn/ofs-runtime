@@ -28,7 +28,7 @@ const synced = lenient(
     conflictCount: count,
     reason: text,
     fetchMs: count,
-    again: yes,
+    recheck: yes,
   }),
 );
 
@@ -44,8 +44,8 @@ function title(p: Synced): string {
       return `Merged ${target} into ${shortSha(p.head)} as ${shortSha(p.merged)}`;
     case "conflict":
       return `Merging ${target} conflicts: sent back through rework`;
-    case "skipped":
-      return "Target branch not synced";
+    case "refused":
+      return `Merging ${target} refused: sent back through rework`;
     default:
       return "Target branch not synced: the delivery goes on without it";
   }
@@ -82,12 +82,12 @@ function Files(props: {
 function DeliverSynced(props: BodyProps) {
   const p = synced.parse(props.event.payload);
   const fetch = p.fetchMs === undefined ? "" : ` · fetch ${p.fetchMs} ms`;
-  const again = p.again ? " · an unrecorded merge was set aside first" : "";
+  const when = p.recheck ? " · the target moved while the checks ran" : "";
   return (
     <>
       <Title>
         {title(p)}
-        <Aside>{`${fetch}${again}`}</Aside>
+        <Aside>{`${fetch}${when}`}</Aside>
       </Title>
       {p.outcome === "merged" && p.overlap.length === 0 ? (
         <Reason>The merge brought in no file the task changed.</Reason>

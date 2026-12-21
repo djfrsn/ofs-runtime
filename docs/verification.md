@@ -44,10 +44,11 @@ deliver:
 **The final check runs on what will land.** This repository's factory also sets
 `x-ofs.deliver.sync: true` beside `rework` (decision D-sync-4): before the delivery check of each
 attempt the runtime merges `main` into the task's branch, and the check, the clean worktree rule
-and the pinned push all apply to that merge commit, not to the reviewed commit alone. A conflict
-is no failed check of the code: it is abandoned and goes back to `implement` with the files and
-the commit to merge, and a review follows. A merge that changed files the task also changed is
-checked and delivered, and the pull request's test plan leaves those files for a person. A fetch
+and the pinned push all apply to that merge commit, not to the reviewed commit alone; when `main`
+moved while the check ran, it is merged and checked again before the push (decision D-sync-5). A
+conflict is no failed check of the code: nothing is changed, and it goes back to `implement` with
+the files and the commit to merge, and a review follows. A merge that changed files the task also
+changed is checked and delivered, and the pull request's test plan leaves those files for a person. A fetch
 that fails leaves the check on the reviewed commit, as before, and says so in the log. The
 checkpoint after implementation keeps comparing against `OFS_TASK_BASE`, which after a sync is
 the merge base with `main`, so the scope it picks is still the task's own change

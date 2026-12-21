@@ -64,7 +64,10 @@ describe("a delivery that syncs, again", () => {
     const events = logOf(s, id);
     const [sync] = syncs(events);
     expect(sync?.outcome).toBe("failed");
-    expect(sync?.reason).toContain("the fetch of main from origin failed");
+    expect(sync?.reason).toContain(
+      "the fetch of main from the remote origin failed",
+    );
+    expect(sync?.reason).not.toContain("nowhere");
     expect(pushed(events)).toEqual([sync?.head]);
     expect(checked(events)).toEqual([sync?.head]);
     const log = await cli(["log", id], s.opts);
@@ -95,14 +98,19 @@ describe("a delivery that syncs, again", () => {
     } finally {
       await runtime.close();
     }
-    // The merge is made and recorded; no check has run yet.
+    // The merge is made and recorded; the branch is not moved to it yet and no check has run.
+    const [made] = syncs(logOf(s, id));
+    expect(made).toMatchObject({ outcome: "merged", target });
+    expect(git(s.checkout, "rev-parse", `refs/heads/ofs/${id}`)).toBe(
+      made?.head,
+    );
     expect(s.checks()).toEqual([]);
+    // What is repeated: the move of the branch to the merge the event names, and the check.
     const resumed = await cli(["resume", id], s.opts);
     expect(resumed.code, resumed.err).toBe(0);
     const events = logOf(s, id);
     const all = syncs(events);
-    expect(all).toHaveLength(1);
-    expect(all[0]).toMatchObject({ outcome: "merged", target });
+    expect(all).toEqual([made]);
     expect(checked(events)).toEqual([all[0]?.merged]);
     expect(pushed(events)).toEqual([all[0]?.merged]);
   });
