@@ -46,6 +46,7 @@ import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
   modelEnvOf,
+  reasoningEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
@@ -190,12 +191,11 @@ export class AcpAgentDriver implements AgentDriver {
     cwd: string,
   ): Promise<SessionForTurn> {
     const modelEnv = modelEnvOf(adapter, request.worker);
-    const [processKey, proc] = await this.processFor(
-      request,
-      adapter,
-      cwd,
-      modelEnv,
-    );
+    const reasoningEnv = reasoningEnvOf(adapter, request.worker);
+    const [processKey, proc] = await this.processFor(request, adapter, cwd, {
+      ...modelEnv,
+      ...reasoningEnv,
+    });
 
     const live = this.live.get(request.sessionKey);
     if (
@@ -225,6 +225,7 @@ export class AcpAgentDriver implements AgentDriver {
       worker: request.worker,
       sessionKey: request.sessionKey,
       modelInEnv: Object.keys(modelEnv).length > 0,
+      reasoningInEnv: Object.keys(reasoningEnv).length > 0,
     };
     if (this.emit) base.emit = this.emit;
 

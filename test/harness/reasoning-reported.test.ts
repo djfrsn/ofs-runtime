@@ -12,7 +12,7 @@ import {
   AcpAgentDriver,
   type AcpAgentDriverOptions,
 } from "../../src/harness/driver.js";
-import { reportedReasoning } from "../../src/harness/session-setup.js";
+import { reportedReasoning } from "../../src/harness/options.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
 import type { OpenedSession } from "../../src/model/types.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";

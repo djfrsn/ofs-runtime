@@ -14,10 +14,11 @@ import type {
   TurnResult,
 } from "../model/types.js";
 import type { AcpAgentProcess } from "./acp-client.js";
-import type { AdapterConfig, SettingRoute } from "./adapters.js";
+import type { AdapterConfig } from "./adapters.js";
 import { mcpTransport } from "./capabilities.js";
 import { HarnessError } from "./errors.js";
 import type { HarnessEventListener } from "./events.js";
+import { currentValue, findOption, optionValues } from "./options.js";
 
 function isObject(value: Json | undefined): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,6 +43,16 @@ export function modelEnvOf(
   const variable = adapter.modelVia.env;
   const model = worker.harness.model;
   return variable && model ? { [variable]: model } : {};
+}
+
+/** The environment variable that carries the worker's reasoning level, for adapters that take it that way too. */
+export function reasoningEnvOf(
+  adapter: AdapterConfig,
+  worker: EffectiveWorker,
+): Record<string, string> {
+  const variable = adapter.reasoningVia.env;
+  const level = worker.harness.reasoningLevel;
+  return variable && level ? { [variable]: level } : {};
 }
 
 /** `_meta` for `session/new` and `session/load`: the adapter's `sessionMeta`, plus the worker's system prompt for `meta` adapters. */
@@ -113,69 +124,6 @@ export function composeFirstPrompt(
   return `${parts.join("\n\n")}\n\n${prompt}`;
 }
 
-/** One selectable value of a select option, with its label and the group it was listed under. */
-export interface OptionChoice {
-  value: string;
-  name: string;
-  group?: string;
-}
-
-/** All selectable values of a select option, with their labels (groups flattened). */
-export function optionChoices(option: SessionConfigOption): OptionChoice[] {
-  if (option.type !== "select") return [];
-  const choices: OptionChoice[] = [];
-  for (const entry of option.options) {
-    if ("options" in entry && Array.isArray(entry.options)) {
-      for (const o of entry.options)
-        choices.push({ value: o.value, name: o.name, group: entry.name });
-    } else if ("value" in entry) {
-      choices.push({ value: entry.value, name: entry.name });
-    }
-  }
-  return choices;
-}
-
-/** All selectable values of a select option (flattening groups). */
-function optionValues(option: SessionConfigOption): string[] {
-  return optionChoices(option).map((c) => c.value);
-}
-
-/** The config option a setting route points at: the first id it lists, else the first of its category. */
-export function findOption(
-  options: SessionConfigOption[],
-  route: SettingRoute,
-): SessionConfigOption | undefined {
-  for (const id of route.configOptions) {
-    const found = options.find((o) => o.id === id);
-    if (found) return found;
-  }
-  return route.category
-    ? options.find((o) => o.category === route.category)
-    : undefined;
-}
-
-export function currentValue(
-  option: SessionConfigOption | undefined,
-): string | undefined {
-  if (!option) return undefined;
-  return String(option.currentValue);
-}
-
-/**
- * The level the agent reports on its `reasoningVia` option: `selected` when it is the
- * `reasoningLevel` the worker carried (its own, its role's or `--effort`), else `default`, the
- * agent's own. Undefined for no such option, no value or a non-select: nothing is guessed (405).
- */
-export function reportedReasoning(
-  option: SessionConfigOption | undefined,
-  requested: string | undefined,
-): TurnResult["reasoning"] {
-  if (option?.type !== "select" || option.currentValue === "") return undefined;
-  const level = option.currentValue;
-  const asked = requested?.toLowerCase() === level.toLowerCase();
-  return { level, source: asked ? "selected" : "default" };
-}
-
 /** What the agent reports for a session once the runtime has configured it. */
 export interface SessionSettings {
   model?: string;
@@ -194,6 +142,8 @@ export interface ConfigureContext {
   modes?: SessionModeState | null;
   /** True when the adapter process was started with the model in its environment. */
   modelInEnv: boolean;
+  /** True when the adapter process was started with the reasoning level in its environment. */
+  reasoningInEnv?: boolean;
   emit?: HarnessEventListener;
   /** The options as the agent last gave them, by an update or an answer, when watched (405). */
   latest?: () => SessionConfigOption[] | undefined;
@@ -429,6 +379,20 @@ async function selectReasoning(
   if (!wanted) return options;
   const option = findOption(options, ctx.adapter.reasoningVia);
   if (!option) {
+    if (ctx.reasoningInEnv) {
+      // The agent offers the option only for models its own list knows. The level went to it
+      // in its environment before the session opened; the agent does not confirm it, and the
+      // record says which way it went (decision 440).
+      ctx.emit?.({
+        type: "config",
+        sessionKey: ctx.sessionKey,
+        setting: "reasoningLevel",
+        requested: wanted,
+        selected: wanted,
+        via: "env",
+      });
+      return options;
+    }
     throw new HarnessError(
       "config",
       ctx.adapterName,
@@ -445,11 +409,31 @@ async function selectReasoning(
     );
   }
   if (currentValue(option) === value) return options;
-  const updated = await ctx.process.setConfigOption(
-    ctx.sessionId,
-    option.id,
-    value,
-  );
+  let updated: SessionConfigOption[];
+  try {
+    updated = await ctx.process.setConfigOption(
+      ctx.sessionId,
+      option.id,
+      value,
+    );
+  } catch (error) {
+    // The agent can take the option away when the model changes and say so only after it
+    // answered the model request: the list read above still held the option, with this value,
+    // and the agent now refuses it. A refusal of a value its own list offered means the list
+    // was stale. With the level in its environment that is the case above (decision 440).
+    if (ctx.reasoningInEnv && aboutTheValue(error)) {
+      ctx.emit?.({
+        type: "config",
+        sessionKey: ctx.sessionKey,
+        setting: "reasoningLevel",
+        requested: wanted,
+        selected: wanted,
+        via: "env",
+      });
+      return options.filter((o) => o.id !== option.id);
+    }
+    throw error;
+  }
   const selected = currentValue(updated.find((o) => o.id === option.id));
   if (selected !== value) {
     throw new HarnessError(
