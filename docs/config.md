@@ -248,8 +248,10 @@ added or removed) is not used: it is copied again from git and the rebuild is wr
 `$OFS_HOME/factory-sources/rebuilt.log`, so a resumed task runs its committed definition. A process
 verifies a copy the first time it uses it and again only when the state of the copy's folder
 changed (a file's size, inode, mode or times, or an entry added or removed); a task start or a
-poll of `ofs start` otherwise stats the copy's entries and reads no file. A copy whose commit
-git can no longer read cannot be verified, and refuses the task. Your checkout, index and branch
+poll of `ofs start` otherwise reads the copy's two small records (`factory-path` and the list of
+its files) and lists and stats its entries, and reads no file of the factory and runs no git. A
+copy whose folder, `tree/` or `factory-path` is a symbolic link is not used either: it is
+copied again. A copy whose commit git can no longer read cannot be verified, and refuses the task. Your checkout, index and branch
 are never touched; the fetch updates only that remote-tracking branch, and your checkout may be on
 a branch that does not hold the factory's folder at all, or holds a file or a symbolic link in its
 place (a link is not followed: the folder is the registered path in the repository). A branch that does not exist, or a folder that is not in a git repository,

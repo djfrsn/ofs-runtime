@@ -126,6 +126,30 @@ function entryProblem(
 }
 
 /**
+ * Why the copy's own folder, its `tree/` or its `factory-path` is not a plain folder or file (a
+ * symbolic link, or gone); undefined when each is.
+ */
+function linkedPart(dest: string): string | undefined {
+  const parts: Array<[string, string, "dir" | "file"]> = [
+    ["the copy's folder", dest, "dir"],
+    ["tree/", join(dest, "tree"), "dir"],
+    ["factory-path", join(dest, "factory-path"), "file"],
+  ];
+  for (const [what, path, kind] of parts) {
+    let plain: boolean;
+    try {
+      const stat = lstatSync(path);
+      plain = kind === "dir" ? stat.isDirectory() : stat.isFile();
+    } catch {
+      return `${what} is gone`;
+    }
+    if (!plain)
+      return `${what} is not a plain ${kind === "dir" ? "folder" : "file"}`;
+  }
+  return undefined;
+}
+
+/**
  * Why the copy at `dest` is not the commit's files `files` of the factory's folder `prefix`;
  * undefined when it is. Reads every file of the copy.
  */
@@ -134,6 +158,10 @@ export function snapshotDifference(
   prefix: string,
   files: readonly CommittedFile[],
 ): string | undefined {
+  // A link is not followed: the folder's state (`folderStamp`) would be the link's, not what it
+  // points to, and an edit behind it would never be verified.
+  const linked = linkedPart(dest);
+  if (linked !== undefined) return linked;
   let recorded: string;
   try {
     recorded = readFileSync(join(dest, "factory-path"), "utf8");

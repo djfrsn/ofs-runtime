@@ -4,12 +4,21 @@
  * and the rebuild logged; a resumed task runs its committed definition; one process verifies an
  * unchanged copy once; a factory read from its working tree has no copy at all.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factorySnapshotPath, factorySourcesLog } from "../../src/exec/home.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
+import { runStartLoop } from "../../src/runtime/start.js";
 import {
   REPORT,
   editKeepingSize,
@@ -20,7 +29,14 @@ import {
   started,
   type Machine,
 } from "./factory-source-helpers.js";
-import { fakeDrivers, gitIn, personEnv, present, useTemp } from "./helpers.js";
+import {
+  fakeDrivers,
+  gitIn,
+  personEnv,
+  present,
+  taskIdFrom,
+  useTemp,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -148,6 +164,66 @@ describe("one process and an unchanged copy", () => {
       await other.close();
     }
   });
+
+  it("verifies it once across the polls and task runs of ofs start", async () => {
+    const { repo, m } = await onMain("polls", "polls");
+    const ids: string[] = [];
+    for (const request of ["first", "second"]) {
+      const out = await m.run([
+        "run",
+        request,
+        "--factory",
+        "polls",
+        "--detach",
+      ]);
+      expect(out.code, out.err).toBe(0);
+      ids.push(taskIdFrom(out.out));
+    }
+    const { env, entry } = copyOf(m, repo);
+    const rt = openRuntime({ env, driverFactory: fakeDrivers().factory });
+    try {
+      // The first read of a recorded task's source in this process verifies the copy.
+      await rt.source(entry, present(ids[0], "a task"));
+      loseCommittedFactoryYaml(repo);
+      // A verification now would fail and set the tasks aside: they run, so none is made.
+      const result = await runStartLoop(rt, { drain: true, retryDelayMs: 0 });
+      expect(result.errors).toBe(0);
+      const store = rt.store(entry);
+      for (const id of ids)
+        expect(store.getTask(id)?.status).toBe("waiting_gate");
+    } finally {
+      await rt.close();
+    }
+    expect(rebuilds(m)).toEqual([]);
+  });
+});
+
+describe("a copy whose tree/ is a symbolic link", () => {
+  it.skipIf(process.platform === "win32")(
+    "is not used: it is rebuilt from git, so an edit behind the link is never run",
+    async () => {
+      const { repo, m } = await onMain("linked", "linked");
+      const { copy, yaml } = copyOf(m, repo);
+      // An identical folder elsewhere, put in place of tree/ by a link.
+      const elsewhere = join(temp("linked-elsewhere"), "tree");
+      cpSync(join(copy, "tree"), elsewhere, { recursive: true });
+      rmSync(join(copy, "tree"), { recursive: true });
+      symlinkSync(elsewhere, join(copy, "tree"));
+
+      const task = await started(m);
+      expect(lstatSync(join(copy, "tree")).isDirectory()).toBe(true);
+      expect(rebuilds(m)[0]).toContain("tree/ is not a plain folder");
+      // An edit of the folder the link pointed to reaches no task.
+      editPrompt(
+        elsewhere.replace(/tree$/, ""),
+        join(elsewhere, "factory", "factory.yaml"),
+      );
+      const done = await m.run(["answer", task.gateId, "approve"]);
+      expect(done.code, done.err).toBe(0);
+      expect(m.reportPrompts()[0]).toContain(REPORT);
+      expect(readFileSync(yaml, "utf8")).toContain(REPORT);
+    },
+  );
 });
 
 describe("a factory read from its working tree", () => {
