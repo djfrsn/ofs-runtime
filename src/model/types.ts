@@ -375,6 +375,8 @@ export interface TurnRequest {
    * it ends.
    */
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
+  /** Called when the driver opens or loads the turn's session, before the prompt (D-effort-1). */
+  onSession?: (opened: OpenedSession) => void;
 }
 
 export interface ToolCallRecord {
@@ -447,12 +449,13 @@ export interface TurnResult {
   sessionId?: string;
   /** The model that answered, when the adapter reports it (else `worker.harness.model` is logged). */
   model?: string;
-  /**
-   * The reasoning level the agent reports for the turn's session, and whether the runtime
-   * `selected` it or the agent's `default` stands; absent: not reported (docs/harness.md).
-   */
-  reasoning?: { level: string; source: "selected" | "default" };
+  reasoning?: { level: string; source: "selected" | "default" }; // absent: not reported
 }
+/** A session opened (`new`) or loaded (`load`) for a turn; `reasoning` as the agent reports it. */
+export type OpenedSession = Pick<TurnResult, "model" | "reasoning"> & {
+  sessionId: string;
+  action: "new" | "load";
+};
 
 /**
  * Runs agent turns. Implemented by the ACP harness layer for real agents and by the

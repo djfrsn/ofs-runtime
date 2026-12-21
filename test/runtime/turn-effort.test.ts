@@ -38,14 +38,17 @@ import { registerFactory } from "../../src/registry/registry.js";
 
 const temp = useTemp();
 
-/** Fake agents whose own level is `reasoningDefault` (none: an agent without the option). */
+/**
+ * Fake agents that report each session they open, as the real driver does, at their own level
+ * `reasoningDefault` (none: an agent without the option).
+ */
 function drivers(rules: FakeRule[], reasoningDefault?: string): DriverFactory {
   return (ctx) =>
     new FakeAgent(
       scriptTable(rules),
       reasoningDefault === undefined
-        ? { sessions: ctx.sessions }
-        : { sessions: ctx.sessions, reasoningDefault },
+        ? { sessions: ctx.sessions, reportSessions: true }
+        : { sessions: ctx.sessions, reportSessions: true, reasoningDefault },
     );
 }
 
@@ -118,6 +121,11 @@ describe("the effort a turn reports", () => {
       { level: "high", source: "selected" },
       { level: "medium", source: "default" },
     ]);
+    // And as it opened, before the turn's prompt, in an event of its own.
+    expect(await reasoningOf(home, taskId, "session.configured")).toEqual([
+      { level: "high", source: "selected" },
+      { level: "medium", source: "default" },
+    ]);
     // `turn.started` is written before the session answers: it carries no level.
     expect(await reasoningOf(home, taskId, "turn.started")).toEqual([
       null,
@@ -126,15 +134,19 @@ describe("the effort a turn reports", () => {
 
     const log = await cli(["log", taskId], { home });
     expect(log.out).toMatch(
+      /session implementer opened and configured · [\w-]+\/test-model, effort high \(selected\)\n/,
+    );
+    expect(log.out).toMatch(
       /turn stage implement by implementer, attempt 1: .* · [\w-]+\/test-model, effort high \(selected\) · cost not reported\n/,
     );
     expect(log.out).toMatch(
       /turn stage report by foreman, attempt 1: .* · [\w-]+\/test-model, effort medium \(default\) · cost not reported\n/,
     );
 
+    // Counted, then each turn in log order.
     const text = await cli(["show", taskId], { home });
-    expect(text.out).toContain(
-      "  reported effort: high (selected) on 1 turn, medium (default) on 1 turn\n",
+    expect(text.out).toMatch(
+      /^ {2}reported effort: high \(selected\) on 1 turn, medium \(default\) on 1 turn\n {4}stage implement, attempt 1: [\w-]+\/test-model, effort high \(selected\)\n {4}stage report, attempt 1: [\w-]+\/test-model, effort medium \(default\)\n/m,
     );
     // What the task asked for is another line, and this task asked for nothing.
     expect(text.out).not.toMatch(/^ {2}effort:/m);
@@ -222,6 +234,43 @@ describe("the effort a turn reports", () => {
   });
 });
 
+describe("the effort of a session whose turn failed", () => {
+  // The session opened and its agent reported its level; then the turn failed. No turn returned,
+  // and the level is in the log all the same, on the session's own event.
+  it("is recorded as the session opened", async () => {
+    const rules: FakeRule[] = [
+      {
+        kind: "stage",
+        stage: "implement",
+        reply: () => {
+          throw new Error("the agent went away");
+        },
+      },
+    ];
+    const home = temp("home");
+    const dir = writeFactory(temp("factory"), {
+      name: "failing-factory",
+      repositories: [],
+    });
+    await registerFactory(dir, { env: personEnv({ OFS_HOME: home }) });
+    const run = await cli(
+      ["run", "Write change.txt.", "--factory", "failing-factory"],
+      { home, cwd: home, driverFactory: drivers(rules, "medium") },
+    );
+    expect(run.code).not.toBe(0);
+    const taskId = taskIdFrom(run.out + run.err);
+    expect(await reasoningOf(home, taskId, "turn.completed")).toEqual([]);
+    expect(await reasoningOf(home, taskId, "session.configured")).toEqual([
+      { level: "medium", source: "default" },
+    ]);
+    const log = await cli(["log", taskId], { home });
+    expect(log.out).toMatch(
+      /session implementer opened and configured · [\w-]+\/test-model, effort medium \(default\)\n/,
+    );
+    await verifyClean(home, taskId);
+  });
+});
+
 describe("where else the effort a turn reports is read", () => {
   it("is on the MCP task record and on each turn the control room's API returns", async () => {
     const { home, taskId } = await finishedTask(
@@ -229,9 +278,19 @@ describe("where else the effort a turn reports is read", () => {
     );
     const rt = openRuntime({ env: personEnv({ OFS_HOME: home }) });
     try {
-      expect(agentTaskDetail(getTask(rt, taskId)).reportedEffort).toBe(
+      const record = agentTaskDetail(getTask(rt, taskId));
+      expect(record.reportedEffort).toBe(
         "high (selected) on 1 turn, medium (default) on 1 turn",
       );
+      // Each turn, in log order, however long the log.
+      expect(record.turnEffort).toEqual([
+        expect.stringMatching(
+          /^stage implement, attempt 1: [\w-]+\/test-model, effort high \(selected\)$/,
+        ),
+        expect.stringMatching(
+          /^stage report, attempt 1: [\w-]+\/test-model, effort medium \(default\)$/,
+        ),
+      ]);
     } finally {
       await rt.close();
     }

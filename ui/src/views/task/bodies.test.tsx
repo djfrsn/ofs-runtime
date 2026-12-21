@@ -108,6 +108,28 @@ test("a turn names the reasoning effort its agent reported, or that none was", (
   );
 });
 
+test("a session the runtime opened names the effort its agent reported as it opened", () => {
+  const opened = ev(
+    "session.configured",
+    { sessionKey: "t-1:planner", sessionId: "s-1", action: "new" },
+    { reasoning: { level: "high", source: "selected" } },
+  );
+  expect(isUnknown(opened)).toBe(false);
+  expect(kindOf(opened)).toBe("session");
+  expect(shown(opened)).toContain(
+    "planner · claude-code / fixture-model · effort high (selected)",
+  );
+  expect(
+    shown(
+      ev("session.configured", {
+        sessionKey: "t-1:planner",
+        sessionId: "s-1",
+        action: "load",
+      }),
+    ),
+  ).toContain("Session loaded t-1:planner");
+});
+
 test("a turn whose cost the runtime estimated says it is an estimate", () => {
   const text = shown(
     ev("turn.completed", {

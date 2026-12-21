@@ -162,19 +162,18 @@ function currentValue(
 }
 
 /**
- * The reasoning level the agent reports on its `reasoningVia` option once the session is
- * configured: `selected` when the worker carried a `reasoningLevel` (its own, its role's or
- * `ofs run --effort`), else `default`. Undefined for no such option, no value or an option that
- * is not a select: nothing is guessed (decision D-effort-1).
+ * The level the agent reports on its `reasoningVia` option: `selected` when it is the
+ * `reasoningLevel` the worker carried (its own, its role's or `--effort`), else `default`, the
+ * agent's own. Undefined for no such option, no value or a non-select: nothing is guessed (D-effort-1).
  */
 export function reportedReasoning(
   option: SessionConfigOption | undefined,
   requested: string | undefined,
 ): TurnResult["reasoning"] {
-  if (option === undefined || option.type !== "select") return undefined;
+  if (option?.type !== "select" || option.currentValue === "") return undefined;
   const level = option.currentValue;
-  if (level === "") return undefined;
-  return { level, source: requested ? "selected" : "default" };
+  const asked = requested?.toLowerCase() === level.toLowerCase();
+  return { level, source: asked ? "selected" : "default" };
 }
 
 /** What the agent reports for a session once the runtime has configured it. */

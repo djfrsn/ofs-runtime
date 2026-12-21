@@ -8,6 +8,7 @@ import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
+import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
@@ -69,6 +70,7 @@ type ModulePayloads = HoldPayloadMap &
   StackPayloadMap &
   ArtifactPayloadMap &
   PostReviewPayloadMap &
+  SessionConfigPayloadMap &
   GateNotePayloadMap;
 
 export interface PayloadMap extends ModulePayloads {

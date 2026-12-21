@@ -8,9 +8,54 @@ import type {
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
 import { z } from "zod";
-import type { ToolCallRecord } from "../model/types.js";
+import type {
+  OpenedSession,
+  ToolCallRecord,
+  TurnRequest,
+} from "../model/types.js";
+import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
 import { commandPaths } from "./permissions.js";
+import type { LiveSession, SessionForTurn } from "./session-live.js";
+import { findOption, reportedReasoning } from "./session-setup.js";
+
+/**
+ * Tells the executor of a session the driver opened or loaded for the turn, before its prompt, so
+ * what the agent reported for it is recorded even when the turn fails (decision D-effort-1). A
+ * session the driver keeps was reported when it opened.
+ */
+export function reportOpened(
+  request: TurnRequest,
+  opened: SessionForTurn,
+): void {
+  if (opened.action === "reuse" || request.onSession === undefined) return;
+  const { live } = opened;
+  const report: OpenedSession = {
+    sessionId: live.sessionId,
+    action: opened.action,
+  };
+  if (live.model !== undefined) report.model = live.model;
+  if (live.reasoning !== undefined) report.reasoning = live.reasoning;
+  request.onSession(report);
+}
+
+/**
+ * A `config_option_update` the agent sends on a live session, during a turn or between turns:
+ * the reasoning level it reports now replaces the one read when the session opened, so the next
+ * turn records the level as it is (decision D-effort-1). Any other update changes nothing here.
+ */
+export function noteConfigUpdate(
+  live: LiveSession,
+  update: SessionUpdate,
+  adapter: AdapterConfig,
+  requested: string | undefined,
+): void {
+  if (update.sessionUpdate !== "config_option_update") return;
+  const option = findOption(update.configOptions, adapter.reasoningVia);
+  const reasoning = reportedReasoning(option, requested);
+  if (reasoning === undefined) delete live.reasoning;
+  else live.reasoning = reasoning;
+}
 
 type ToolInfo = Partial<ToolCall> | ToolCallUpdate;
 

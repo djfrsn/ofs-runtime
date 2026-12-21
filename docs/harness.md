@@ -242,14 +242,18 @@ created (decision 397) — and nothing else about it.
 Once the session is configured, the driver **reads the level back** from the same option the
 selection uses (`reasoningVia`, for every adapter that has one, `reportedReasoning` in `session-setup.ts`),
 whether or not it selected anything: `TurnResult.reasoning` is `{ level, source }`, the level
-the agent reports for the session and `selected` when the worker carried a `reasoningLevel` or
-`default` when the agent's own level stands. An agent that offers no such option, or reports no
-value for it, has none: the field is absent, nothing is guessed, and every reader says "not
-reported". A session the driver keeps reports the level it read when it opened the session; a
-session it loads again (`session/load`) is read again, so a level that changed between two
-turns of one session shows on the second. The executor records it on the events the turn
-writes when it returns ([`events.md`](events.md), decision D-effort-1), apart from the level
-the task asked for.
+the agent reports for the session, `selected` when that level is the worker's `reasoningLevel`
+(compared without case) and `default` for any other level, the agent's own. An agent that
+offers no such option, or reports no value for it, has none: the field is absent, nothing is
+guessed, and every reader says "not reported". A session the driver keeps follows the agent's
+`config_option_update` notifications, during a turn and between turns, so the next turn
+reports the level the agent last announced; a session it loads again (`session/load`) is read
+again, so a level that changed between two turns of one session shows on the second. When it
+opens or loads a session, before the prompt, the driver calls `TurnRequest.onSession` with the
+session id, the action, the model and the level, and the executor writes `session.configured`
+at once, so a turn that fails still leaves its level; a reused session calls nothing. The
+executor also records the level on the events the turn writes when it returns
+([`events.md`](events.md), decision D-effort-1), apart from the level the task asked for.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`

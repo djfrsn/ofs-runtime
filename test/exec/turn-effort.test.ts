@@ -18,6 +18,8 @@ import { renderLogText } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
 import {
   reportedContext,
+  sessionConfigured,
+  turnEffortLine,
   turnEfforts,
   turnEffortsText,
 } from "../../src/exec/turn-cost.js";
@@ -109,7 +111,58 @@ describe("the effort on a turn's line", () => {
       'turn stage build by builder, attempt 1: ""',
     ]);
   });
+
+  // The level is the agent's own word: a line break in it must not split the record of a turn.
+  it("is put on one line in the text, and kept as reported in the event", () => {
+    const events = turns([
+      {
+        adapter: "x",
+        model: "m",
+        reasoning: { level: "a\nb\t c", source: "default" },
+      },
+    ]);
+    expect(events[0]?.reasoning?.level).toBe("a\nb\t c");
+    expect(lines(events, false)).toEqual([
+      'turn stage build by builder, attempt 1: "" · x/m, effort a b c (default) · cost not reported',
+    ]);
+    expect(turnEffortLine(turnEfforts(events)[0] ?? fail())).toBe(
+      "stage build, attempt 1: x/m, effort a b c (default)",
+    );
+  });
 });
+
+describe("a session configured as it opened", () => {
+  it("says how it opened, and what it ran on outside the deterministic trace", () => {
+    n += 1;
+    const taskId = `t-eff${String(n).padStart(3, "0")}`;
+    const opened = { sessionId: "s-1", action: "new" as const };
+    const events = store.append(
+      taskId,
+      [
+        sessionConfigured(`${taskId}:builder`, opened),
+        sessionConfigured(`${taskId}:builder`, { ...opened, action: "load" }),
+      ],
+      reportedContext(
+        { runId: rootRunId(taskId), worker: "builder", adapter: "codex" },
+        { model: "gpt", reasoning: { level: "high", source: "selected" } },
+      ),
+    );
+    expect(lines(events, false)).toEqual([
+      "session builder opened and configured · codex/gpt, effort high (selected)",
+      "session builder loaded and configured · codex/gpt, effort high (selected)",
+    ]);
+    expect(lines(events, true)).toEqual([
+      "session builder opened and configured",
+      "session builder loaded and configured",
+    ]);
+    // Not a turn: it is not counted as one.
+    expect(turnEfforts(events)).toEqual([]);
+  });
+});
+
+function fail(): never {
+  throw new Error("expected a turn");
+}
 
 describe("the efforts of a task's turns", () => {
   it("lists every turn in order and counts them, most turns first", () => {

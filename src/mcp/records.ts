@@ -4,7 +4,11 @@
  * must not run it.
  */
 import type { TaskResolution } from "../exec/resolution.js";
-import { costTotalsText, turnEffortsText } from "../exec/turn-cost.js";
+import {
+  costTotalsText,
+  turnEffortLine,
+  turnEffortsText,
+} from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
 import type { Json } from "../model/types.js";
 
@@ -252,10 +256,27 @@ interface AgentTaskProgress extends AgentTaskState {
   cost?: string;
   /**
    * The reasoning levels the agents reported for the task's turns, counted, in words
-   * (`medium (default) on 3 turns`); each turn's own is on its line of `get_task_log`. Absent
-   * before a turn ends. Not the level the task asked for, which is `effort`.
+   * (`medium (default) on 3 turns`). Absent before a turn ends. Not the level the task asked
+   * for, which is `effort`.
    */
   reportedEffort?: string;
+  /**
+   * Every completed turn in log order with the level its agent reported, one line each
+   * (`stage implement, attempt 1: claude-code/opus, effort high (selected)`). Absent before a
+   * turn ends.
+   */
+  turnEffort?: string[];
+}
+
+/** The effort of the task's turns, counted and per turn, as `get_task` carries them. */
+function effortOf(
+  turns: TaskDetail["reportedEffort"],
+): Pick<AgentTaskProgress, "reportedEffort" | "turnEffort"> {
+  if (turns === undefined || turns.length === 0) return {};
+  return {
+    reportedEffort: turnEffortsText(turns),
+    turnEffort: turns.map(turnEffortLine),
+  };
 }
 
 /** What `get_task` returns. */
@@ -301,7 +322,9 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
       progress.estimatedCostUsd = task.cost.estimatedUsd;
     progress.cost = costTotalsText(task.cost);
   }
-  const reported = turnEffortsText(task.reportedEffort);
-  if (reported !== "") progress.reportedEffort = reported;
-  return { ...progress, workspace: task.workspace };
+  return {
+    ...progress,
+    ...effortOf(task.reportedEffort),
+    workspace: task.workspace,
+  };
 }

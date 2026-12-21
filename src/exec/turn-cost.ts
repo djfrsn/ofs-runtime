@@ -17,8 +17,15 @@
  * live here, beside each other, because every reader of a turn's cost reads its effort too, and
  * the read path of `ofs tasks` is held to a count of modules (`test/cli/startup.test.ts`).
  */
-import type { TurnResult } from "../model/types.js";
-import type { EventContext, EventOf, OfsEvent, Usage } from "./events.js";
+import type { OpenedSession, TurnResult } from "../model/types.js";
+import {
+  newEvent,
+  type EventContext,
+  type EventOf,
+  type NewEvent,
+  type OfsEvent,
+  type Usage,
+} from "./events.js";
 
 /** A cost in USD, as the readers print it: four decimals, which per-turn costs need. */
 function usdText(usd: number): string {
@@ -131,27 +138,50 @@ export function reportedContext(
   return ctx;
 }
 
-/** `medium (default)`, `high (selected)`, or `not reported`. */
-function reportedEffortText(reasoning: Reasoning | undefined): string {
-  return reasoning === undefined
-    ? "not reported"
-    : `${reasoning.level} (${reasoning.source})`;
+/** `session.configured` for a session the driver opened or loaded for a turn (decision D-effort-1). */
+export function sessionConfigured(
+  sessionKey: string,
+  opened: OpenedSession,
+): NewEvent {
+  const { sessionId, action } = opened;
+  return newEvent("session.configured", { sessionKey, sessionId, action });
 }
 
 /**
- * What a turn that returned ran on, for its line in `ofs log`: ` · claude-code/opus, effort
- * medium (default)`. The adapter and model are left out when the envelope names no adapter;
- * the effort is always said. Empty for any other event.
+ * `medium (default)`, `high (selected)`, or `not reported`. The level is the agent's own word,
+ * so it is put on one line for the text forms: a line break or a control character in it would
+ * split the record of one turn. The structured `reasoning` keeps it as the agent reported it.
+ */
+function reportedEffortText(reasoning: Reasoning | undefined): string {
+  if (reasoning === undefined) return "not reported";
+  const level = reasoning.level.replace(/[\s\p{Cc}]+/gu, " ").trim();
+  return `${level} (${reasoning.source})`;
+}
+
+/**
+ * What a turn that returned, or a session that was configured, ran on, for its line in
+ * `ofs log`: ` · claude-code/opus, effort medium (default)`. The adapter and model are left out
+ * when the envelope names no adapter; the effort is always said. Empty for any other event.
  */
 function turnRanOn(event: OfsEvent): string {
-  if (event.type !== "turn.completed") return "";
+  if (event.type !== "turn.completed" && event.type !== "session.configured")
+    return "";
   const on = event.adapter ? `${event.adapter}/${event.model ?? "?"}, ` : "";
   return ` · ${on}effort ${reportedEffortText(event.reasoning)}`;
 }
 
+/** The line of `session.configured` in `ofs log`, before what the agent reported for it. */
+export function describeSessionConfigured(e: OfsEvent): string | undefined {
+  if (e.type !== "session.configured") return undefined;
+  const key = e.payload.sessionKey.replace(`${e.taskId}:`, "");
+  const how = e.payload.action === "load" ? "loaded" : "opened";
+  return `session ${key} ${how} and configured`;
+}
+
 /**
  * The end of a returned turn's line in `ofs log`: what it ran on, then what it cost. Both are
- * left out of the deterministic trace (decisions 363 and D-effort-2).
+ * left out of the deterministic trace (decisions 363 and D-effort-2); so is what a configured
+ * session ran on.
  */
 export function turnLineSuffix(event: OfsEvent): string {
   return `${turnRanOn(event)}${turnCostSuffix(event)}`;
@@ -185,6 +215,16 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
   if (e.model !== undefined) out.model = e.model;
   if (e.reasoning !== undefined) out.reasoning = e.reasoning;
   return out;
+}
+
+/**
+ * One turn and its effort on one line, as `ofs show` lists each turn and the MCP task record
+ * carries it: `stage implement, attempt 2: claude-code/opus, effort high (selected)`.
+ */
+export function turnEffortLine(t: TurnEffort): string {
+  const what = t.kind === "stage" ? `stage ${t.stage ?? "?"}` : t.kind;
+  const on = t.adapter === undefined ? "" : `${t.adapter}/${t.model ?? "?"}, `;
+  return `${what}, attempt ${t.attempt}: ${on}effort ${t.effort}`;
 }
 
 /** Every completed agent turn of a task with the effort it ran at, in log order. */

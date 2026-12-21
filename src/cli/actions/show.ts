@@ -1,7 +1,11 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
-import { costTotalsText, turnEffortsText } from "../../exec/turn-cost.js";
+import {
+  costTotalsText,
+  turnEffortLine,
+  turnEffortsText,
+} from "../../exec/turn-cost.js";
 import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
 import type { TaskTimes } from "../../exec/times.js";
 import type { CliContext, CliIO } from "../context.js";
@@ -128,13 +132,15 @@ function effortLine(t: TaskDetail): string {
 }
 
 /**
- * The reasoning levels the agents reported for the task's turns, counted (`turn-cost.ts`):
- * what the turns ran at, beside the `effort` line of what the task asked for. Each turn's own
- * is on its line in `ofs log` and in `reportedEffort` with `--json`. Nothing before a turn ends.
+ * The reasoning levels the agents reported for the task's turns (`turn-cost.ts`), apart from
+ * the `effort` line of what the task asked for: counted on one line, then each turn in log
+ * order, so a level that changed shows where it changed. Nothing before a turn ends.
  */
-function reportedEffortLine(t: TaskDetail): string {
-  const text = turnEffortsText(t.reportedEffort);
-  return text === "" ? "" : `  reported effort: ${text}\n`;
+function reportedEffortLines(t: TaskDetail): string {
+  const turns = t.reportedEffort ?? [];
+  if (turns.length === 0) return "";
+  const each = turns.map((turn) => `    ${turnEffortLine(turn)}\n`).join("");
+  return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
 }
 
 /** The task as `ofs show` prints it. */
@@ -170,7 +176,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   if (t.repositories.length > 0)
     io.stdout(`  repositories:\n${formatRepositories(t.repositories, "    ")}`);
   io.stdout(costLine(t));
-  io.stdout(reportedEffortLine(t));
+  io.stdout(reportedEffortLines(t));
   io.stdout(documentLines(t.documents));
   for (const gate of t.openGates)
     io.stdout(formatGate(gate).replace(/^/gm, "  "));

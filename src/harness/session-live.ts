@@ -1,0 +1,31 @@
+/**
+ * The ACP session a turn runs in, as `AcpAgentDriver` keeps it between turns. Types only: the
+ * driver imports them with `import type`, so this module is never loaded at run time.
+ */
+import type { AcpAgentProcess } from "./acp-client.js";
+import type { SessionSettings } from "./session-setup.js";
+
+/**
+ * `model` and `reasoning` are what the agent reported when the session was opened or loaded (a
+ * loaded session reports them again), and a `config_option_update` it sends later replaces the
+ * reasoning level (decision D-effort-1).
+ */
+export interface LiveSession extends SessionSettings {
+  processKey: string;
+  process: AcpAgentProcess;
+  sessionId: string;
+  adapter: string;
+  cwd: string;
+  turns: number;
+  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
+  lastReportedCost?: number;
+}
+
+export interface SessionForTurn {
+  live: LiveSession;
+  /** How the driver got it: a session it keeps, one it loaded, or a new one. */
+  action: "reuse" | "load" | "new";
+  resumed: boolean;
+  /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
+  fresh: boolean;
+}

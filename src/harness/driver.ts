@@ -11,6 +11,7 @@ import type {
   RequestPermissionResponse,
   SessionConfigOption,
   SessionModeState,
+  SessionUpdate,
 } from "@agentclientprotocol/sdk";
 import {
   DEFAULT_TURN_SETTINGS,
@@ -42,18 +43,25 @@ import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
 import { freshAnswers } from "./session-retry.js";
+import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
   configureSession,
   type ConfigureContext,
-  type SessionSettings,
   modelEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
 import { turnUsage, usageEvent } from "./turn-usage.js";
-import { toolCommand, toolName, toolPaths, TurnCollector } from "./turn.js";
+import {
+  noteConfigUpdate,
+  reportOpened,
+  toolCommand,
+  toolName,
+  toolPaths,
+  TurnCollector,
+} from "./turn.js";
 
 export interface AcpAgentDriverOptions {
   /** Adapter table (see `resolveAdapters`). */
@@ -80,28 +88,6 @@ export interface AcpAgentDriverOptions {
    * whose adapter reports tokens but no cost (`prices.ts`). Omitted: the built-in prices alone.
    */
   prices?: PricesConfig | undefined;
-}
-
-/**
- * `model` and `reasoning` are what the agent reported when the session was opened or loaded
- * (a loaded session reports them again), when known.
- */
-interface LiveSession extends SessionSettings {
-  processKey: string;
-  process: AcpAgentProcess;
-  sessionId: string;
-  adapter: string;
-  cwd: string;
-  turns: number;
-  /** Last cost the agent reported for this session, to turn cumulative figures into per-turn ones. */
-  lastReportedCost?: number;
-}
-
-interface OpenedSession {
-  live: LiveSession;
-  resumed: boolean;
-  /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
-  fresh: boolean;
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -203,7 +189,7 @@ export class AcpAgentDriver implements AgentDriver {
     name: string,
     adapter: AdapterConfig,
     cwd: string,
-  ): Promise<OpenedSession> {
+  ): Promise<SessionForTurn> {
     const modelEnv = modelEnvOf(adapter, request.worker);
     const [processKey, proc] = await this.processFor(
       request,
@@ -227,7 +213,7 @@ export class AcpAgentDriver implements AgentDriver {
         sessionId: live.sessionId,
         action: "reuse",
       });
-      return { live, resumed: true, fresh: false };
+      return { live, action: "reuse", resumed: true, fresh: false };
     }
     this.live.delete(request.sessionKey);
 
@@ -295,7 +281,7 @@ export class AcpAgentDriver implements AgentDriver {
           sessionId: record.sessionId,
           action: "load",
         });
-        return { live: session, resumed: true, fresh: false };
+        return { live: session, action: "load", resumed: true, fresh: false };
       } catch (error) {
         // The handlers are dropped, and the session itself is left to the process: no tidying up
         // is attempted here, because `session/close` can take the process with it and the turn
@@ -339,7 +325,7 @@ export class AcpAgentDriver implements AgentDriver {
       sessionId: created.sessionId,
       action: "new",
     });
-    return { live: session, resumed: false, fresh: true };
+    return { live: session, action: "new", resumed: false, fresh: true };
   }
 
   private answerPermission(
@@ -411,6 +397,10 @@ export class AcpAgentDriver implements AgentDriver {
     const opened = await this.openSession(request, name, adapter, cwd);
     const { live } = opened;
     const proc = live.process;
+    reportOpened(request, opened);
+    const wanted = request.worker.harness.reasoningLevel;
+    const noteConfig = (update: SessionUpdate) =>
+      noteConfigUpdate(live, update, adapter, wanted);
 
     const collector = new TurnCollector(
       request.sessionKey,
@@ -419,7 +409,10 @@ export class AcpAgentDriver implements AgentDriver {
       request.onToolCalls,
     );
     proc.attach(live.sessionId, {
-      onUpdate: (n) => collector.onUpdate(n.update),
+      onUpdate: (n) => {
+        noteConfig(n.update);
+        collector.onUpdate(n.update);
+      },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
     });
 
@@ -446,8 +439,9 @@ export class AcpAgentDriver implements AgentDriver {
       if (proc.exited) this.live.delete(request.sessionKey);
       throw error;
     } finally {
+      // Between turns only a change of the session's settings is kept (the level the next turn reports).
       proc.attach(live.sessionId, {
-        onUpdate: () => undefined,
+        onUpdate: (n) => noteConfig(n.update),
         onPermission: () => ({ outcome: { outcome: "cancelled" } }),
       });
     }

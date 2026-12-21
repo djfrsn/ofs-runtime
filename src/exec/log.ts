@@ -10,7 +10,7 @@ import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
 import type { Store } from "./store.js";
-import { turnLineSuffix } from "./turn-cost.js";
+import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
 /** Reading and rendering the event log. No CLI dependencies: `ofs log` wraps these. */
 
@@ -433,6 +433,7 @@ const DESCRIBERS = [
   describeReviewEvent,
   describePostReviewEvent,
   describeProofEvent,
+  describeSessionConfigured,
 ];
 
 const targetText = (t: { kind: string; name?: string }): string =>

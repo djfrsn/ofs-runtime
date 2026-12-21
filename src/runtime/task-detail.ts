@@ -79,9 +79,10 @@ export interface TaskDetail extends TaskSummary {
   /**
    * Every completed agent turn of the task, in log order, with the reasoning level its agent
    * reported for it and who decided it, or "not reported" (`turn-cost.ts`). Kept apart from
-   * `effort`, the level the task asked for.
+   * `effort`, the level the task asked for. Absent when the caller asked for none
+   * (`TaskDetailOptions.reportedEffort`): the control room reads it per turn from the events.
    */
-  reportedEffort: TurnEffort[];
+  reportedEffort?: TurnEffort[];
 }
 
 /**
@@ -129,6 +130,8 @@ function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
 export interface TaskDetailOptions {
   /** `false` skips the cost sum, which reads every turn's full transcript. */
   transcriptCost?: boolean;
+  /** `false` skips the effort of each turn, which reads every completed turn's event. */
+  reportedEffort?: boolean;
   /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
   noteStaleMinutes?: StaleMinutes;
   /**
@@ -191,9 +194,12 @@ export function taskDetail(
     ),
     documents: storedDocuments(store, task.id),
     finallyProblems: finallyProblems(store, task.id),
-    reportedEffort: turnEfforts(store.eventsOf(task.id, ["turn.completed"])),
   };
   if (task.result !== undefined) detail.result = task.result;
+  if (options.reportedEffort !== false)
+    detail.reportedEffort = turnEfforts(
+      store.eventsOf(task.id, ["turn.completed"]),
+    );
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;

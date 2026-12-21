@@ -12,6 +12,7 @@ import {
 } from "../../src/harness/driver.js";
 import { reportedReasoning } from "../../src/harness/session-setup.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
+import type { OpenedSession } from "../../src/model/types.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 let work: ReturnType<typeof tempDir>;
@@ -100,6 +101,65 @@ describe("the reasoning level a turn reports", () => {
     expect(second.resumed).toBe(true);
     expect(second.reasoning).toEqual({ level: "high", source: "selected" });
   });
+
+  // The agent changes its own level on the session the driver keeps and says so with a
+  // `config_option_update`: that turn and the next report the level as it is now, and a level
+  // the runtime did not choose is not called selected.
+  it("follows a level the agent changes on a session the driver keeps", async () => {
+    const driver = makeDriver();
+    const asked = worker({}, { reasoningLevel: "high" });
+    const changed = await driver.runTurn(
+      turn(work.dir, "@effort low", { worker: asked }),
+    );
+    expect(changed.reasoning).toEqual({ level: "low", source: "default" });
+    const next = await driver.runTurn(
+      turn(work.dir, "@config", { worker: asked }),
+    );
+    expect(next.resumed).toBe(true);
+    expect(JSON.parse(next.text)).toMatchObject({ effort: "low" });
+    expect(next.reasoning).toEqual({ level: "low", source: "default" });
+  });
+});
+
+describe("the session the driver reports as it opens", () => {
+  it("is reported for a new and a loaded session, not for one it keeps", async () => {
+    const table = new MemorySessionTable();
+    const seen: OpenedSession[] = [];
+    const onSession = (opened: OpenedSession) => seen.push(opened);
+    const asked = worker({}, { reasoningLevel: "high" });
+    const first = makeDriver({ sessions: table });
+    await first.runTurn(
+      turn(work.dir, "@config", { worker: asked, onSession }),
+    );
+    await first.runTurn(
+      turn(work.dir, "@config", { worker: asked, onSession }),
+    );
+    await first.close();
+    await makeDriver({ sessions: table }).runTurn(
+      turn(work.dir, "@config", { onSession }),
+    );
+    expect(seen.map((s) => [s.action, s.reasoning])).toEqual([
+      ["new", { level: "high", source: "selected" }],
+      ["load", { level: "low", source: "default" }],
+    ]);
+    expect(seen[0]?.sessionId).toBe(seen[1]?.sessionId);
+  });
+
+  // Reported before the prompt: an agent that dies during the turn has already said its level.
+  it("is reported when the turn then fails", async () => {
+    const seen: OpenedSession[] = [];
+    await expect(
+      makeDriver().runTurn(
+        turn(work.dir, "@crash", { onSession: (o) => seen.push(o) }),
+      ),
+    ).rejects.toThrow();
+    expect(seen).toEqual([
+      expect.objectContaining({
+        action: "new",
+        reasoning: { level: "low", source: "default" },
+      }),
+    ]);
+  });
 });
 
 /** A reasoning level option as an agent reports it, on `currentValue`. */
@@ -137,5 +197,11 @@ describe("reportedReasoning", () => {
       level: "medium",
       source: "selected",
     });
+    // The selection matches a level without regard to case, and so does this.
+    expect(reportedReasoning(option("medium"), "Medium")?.source).toBe(
+      "selected",
+    );
+    // A level other than the one asked for is the agent's, not the runtime's.
+    expect(reportedReasoning(option("medium"), "high")?.source).toBe("default");
   });
 });

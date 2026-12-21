@@ -56,6 +56,9 @@ const turn = lenient(
     reply: textRef,
   }),
 );
+const configured = lenient(
+  z.object({ sessionKey: z.string().catch(""), action: text }),
+);
 const permission = lenient(
   z.object({ decision: text, toolKind: named, command: text, tool: text }),
 );
@@ -205,6 +208,22 @@ function Usage(props: { readonly usage: z.infer<typeof usage> }) {
           cost not reported
         </span>
       )}
+    </>
+  );
+}
+
+/** A session opened or loaded for a turn, and the level its agent reported as it opened. */
+function SessionConfigured(props: BodyProps) {
+  const p = configured.parse(props.event.payload);
+  return (
+    <>
+      <Title>
+        Session {p.action === "load" ? "loaded" : "opened"}
+        <Aside mono> {p.sessionKey}</Aside>
+      </Title>
+      <p className="m-0 mt-3xs text-sm text-muted">
+        {turnWho(props.event)} · {turnEffort(props.event)}
+      </p>
     </>
   );
 }
@@ -410,6 +429,7 @@ function WorkspacePrepared(props: BodyProps) {
 }
 
 export const WORK_BODIES = [
+  ["session.configured", SessionConfigured],
   ["turn.started", TurnStarted],
   ["turn.completed", TurnCompleted],
   ["permission.decided", PermissionDecided],

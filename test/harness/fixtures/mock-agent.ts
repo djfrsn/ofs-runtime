@@ -27,6 +27,7 @@
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
+ *   @effort <level>  switch its own reasoning level and report it (`config_option_update`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
@@ -124,6 +125,21 @@ async function say(
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text },
   });
+}
+
+/** `@effort <level>`: the agent changes its own reasoning level and says so, as an agent may mid-session. */
+async function changeEffort(
+  client: AgentContext,
+  session: MockSession,
+  level = "low",
+): Promise<void> {
+  session.config["effort"] = level;
+  save(session);
+  await update(client, session.id, {
+    sessionUpdate: "config_option_update",
+    configOptions: configOptions(session.config),
+  });
+  await say(client, session.id, "EFFORT");
 }
 
 /** `@calls <step>...`: tool calls that start and end when the prompt says, so two can overlap. */
@@ -348,6 +364,9 @@ const app = agent({ name: "mock-agent" })
         break;
       case "@config":
         await say(client, session.id, JSON.stringify(session.config));
+        break;
+      case "@effort":
+        await changeEffort(client, session, rest[0]);
         break;
       case "@tool": {
         const [kind = "other", ...target] = rest;
