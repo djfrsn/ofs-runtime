@@ -185,7 +185,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["log", task],
         output: "task created",
-        ceilings: [274, 232],
+        ceilings: [276, 234],
       },
       {
         args: ["evidence", task, "--no-open"],

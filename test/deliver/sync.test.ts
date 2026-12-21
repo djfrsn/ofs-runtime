@@ -283,7 +283,8 @@ describe("moving the branch to a merge the log names", () => {
 
   it("runs a filter of the user's own configuration, as every checkout of theirs does", async () => {
     const { s, to } = await synced();
-    const marker = join(temp("marker"), "ran");
+    // git runs a filter through its own shell, on every system: the path is given with `/`.
+    const marker = join(temp("marker"), "ran").replaceAll("\\", "/");
     const global = join(temp("global"), "gitconfig");
     writeFileSync(
       global,
