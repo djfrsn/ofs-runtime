@@ -484,7 +484,8 @@ The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns
 | Tasks at once | Shown | Where |
 | --- | --- | --- |
 | 1 to 3 | held | The tasks of 2026-12-19 above |
-| 4, 5 | on trial from 2026-12-21, not tried before | The table below |
+| 4 | held once, on 2026-12-21 | Batch 1 below |
+| 5 | on trial, not tried | |
 | 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
 
 Since then the suite takes about 30 s, the implementer may not run the whole gate, and the
@@ -500,8 +501,55 @@ answer and is not built.
 
 | Batch | Date | At once | Highest load (1 min) | Checks: time and result | Held |
 | --- | --- | --- | --- | --- | --- |
+| 1 | 2026-12-21 | 4 | 48 | After implementing: 26 runs, 5 to 72 s, mean 52 s; 23 passed, and the 3 that failed were the change's own. At delivery: 8 runs, 51 to 98 s, all passed. No step was killed. | yes |
 
-No batch has ended yet.
+### Batch 1: four tasks, 2026-12-21
+
+`t-w92jtv` (`X-gate-claim`), `t-rh3mdj` (`X-times-live`), `t-hwgb62` (`X-effort-per-run`) and
+`t-d235sm` (`X-keys`), started within a minute of each other at 02:33 UTC. All four are merged.
+The implementer was Opus 5 (see above), the reviewer `gpt-6.2-sol`.
+
+**The machine held.** No check failed on a test its change did not touch, none was killed, and no
+turn passed 30 minutes. The gate takes about 45 s alone; with four tasks it took up to 72 s after
+implementing and up to 98 s at delivery, where it runs after clean installs. The agents ran the
+whole suite themselves 0 times.
+
+**The tasks were slow, for two reasons that are not the machine.**
+
+| Task | Start to merged | Implementer visits | Implementer time | Reviews | Reported cost |
+| --- | --- | --- | --- | --- | --- |
+| `t-w92jtv` | 1 h 17 min | 5 | 51 min | 5, the last approved | $80.69 |
+| `t-hwgb62` | 2 h 8 min | 6 | 77 min | 6, accepted by the owner at the visit limit | $113.49 |
+| `t-rh3mdj` | 2 h 17 min | 6 | 79 min | 6, accepted by the owner at the visit limit | $123.63 |
+| `t-d235sm` | 2 h 49 min | 6 | 106 min | 6, the last approved | $260.55 |
+
+1. **Review rounds did not converge.** Every task took five or six rounds. Each review read the
+   whole change again and raised a new set of findings, several of them rare cases rated high (the
+   width of joined emoji in a command line). A round is 8 to 15 minutes of implementer, a gate and
+   a review, and about $15 to $40: one implementer turn reads 20 to 30 million tokens from cache,
+   because the session carries its whole conversation into each of 100 to 250 tool calls. The
+   batch cost $578.36 as reported.
+2. **Merging took 50 minutes for the last task.** The four tasks started from one commit and met
+   in the same files (the task records, the read path, `docs/cli.md`, `docs/decisions.md`), and
+   `main` moved eight times from other work while they ran. Every pull request arrived
+   conflicted, so the forge ran no CI on it until a merge with `main` was pushed; each merge put
+   the others back into conflict, 32 conflicts in the last one. The time from a ship gate opening
+   to its answer was 9, 12, 21 and 41 minutes. Two things the merges changed in code: a command
+   that left `pending` was not reported as running (a review finding that was right), and one
+   task's stricter model check contradicted decision 390 and was reconciled with it.
+
+**What follows from it**
+
+- The number of tasks at once is not what limits this factory now; rounds and merging are.
+- The review stage is to be narrowed (acceptance criteria written with the request, later
+  reviews check the repair, a tighter meaning of "high"). Decided by the owner, and held back
+  until a batch on Opus 5.5 has run on the same prompts, so the two can be compared.
+- The branch is to be brought up to date before the delivery check (key `X-deliver-sync`), `main`
+  gets a merge queue, `docs/decisions.md` merges by union, and a batch is chosen by the files its
+  tasks change (`CLAUDE.md`).
+- At delivery, a reporter's wording that the runtime refused (a key function the commit does not
+  hold) cost a second clean gate of 98 s on the same commit. The wording is to be checked before
+  the gate runs, not after.
 
 ## Not run
 
