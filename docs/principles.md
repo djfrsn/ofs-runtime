@@ -1,54 +1,63 @@
 # Principles
 
-What this project is trying to be. A new feature is designed and reviewed against these ten
-properties, and a change that gives one of them up says so and says why, in
-[`decisions.md`](decisions.md).
+What this project is trying to be, in three parts: what it is, how it behaves, and who it is
+for. A new feature is designed and reviewed against them, and a change that gives one up says so
+and says why, in [`decisions.md`](decisions.md).
 
-The project is a runtime for the software development lifecycle, and that lifecycle differs from
-person to person and from team to team. It also changes: how software is built with agents is
+The project is a runtime for the software development lifecycle. That lifecycle differs from
+person to person and from team to team, and it is changing: how software is built with agents is
 being worked out now, and what is right this year may not be next year. Most of what follows
 comes from those two facts.
 
-## A platform with a small core
+## 1. What it is: a small core that others build on
 
-The core is small and holds what the Open Factory Spec means: stages, edges, checks, gates,
-events, and the durable execution of a task. Everything else is built around that core, through
-the same doors other people have (see "Extensible").
+### Small
+
+The core holds what the Open Factory Spec means: stages, edges, checks, gates, events, and the
+durable execution of a task. It holds nothing else.
+
+Small is a property of the whole project, not only of the core. A small thing is easier to
+understand, to change and to move quickly. That does not forbid complexity: a module may do a
+hard thing, as long as the interface it shows is small and general and the hard part stays
+inside. A feature that needs a wide interface has not found its abstraction yet.
 
 The core is small so that it can follow the spec. A later version of the spec may break with
 this one; the runtime is built so that moving to it is as easy as it can be made, and what was
-built around the core keeps working where the spec allows. It is also what lets the project take
-up a new idea about software factories or agentic engineering, wherever it comes from, without
-being rebuilt: the idea arrives as something built on the core, and the core changes only when
-the spec's meaning does.
+built around the core keeps working where the spec allows. It is also how the project takes up a
+new idea about software factories or agentic engineering, wherever it comes from, without being
+rebuilt: the idea arrives as something built on the core, and the core changes only when the
+spec's meaning does.
 
-Ask of a change: does this belong to what the spec means, or is it built on it?
+Ask of a change: does this belong to what the spec means, or is it built on it? Could it be
+smaller?
 
-## Generalizable
+### Generalizable
 
 Nothing in the runtime is fitted to how its own authors work. The runtime knows stages, checks,
 gates, edges and events. It does not know this repository's test command, its review rules, its
 ticket scheme or its models.
 
-Ask of a change: would a team with another language, another forge or another way of reviewing
-want this exactly as it is? If not, it is not a feature of the runtime. It belongs in a factory's
-own files, or behind a setting that is off unless a factory asks for it.
-
 This repository's own factory ([`factory/`](../factory), [`dogfood.md`](dogfood.md)) is one user
 of the runtime among others. What it needs is written there, not in `src/`.
 
-## Extensible
+Ask of a change: would a team with another language, another forge or another way of reviewing
+want this exactly as it is? If not, it belongs in a factory's own files, or behind a setting that
+is off unless a factory asks for it.
 
-What one team needs and another does not is added from outside the runtime: a shared component,
-a stage's prompt, a check command, a setting of `x-ofs`, a plugin. A need of ours that the
-existing extension points cannot carry is a reason to add an extension point, not to put the
-feature in the core.
+### Extensible
 
-The direction is to build the project's own larger features through the same extension points
-other people have, so those points are proven by real use. A feature that could only be built
-inside the runtime shows where the next extension point is missing.
+What one team needs and another does not is added from outside the core: a shared component, a
+stage's prompt, a check command, a setting of `x-ofs`, a plugin
+([`design/plugins.md`](design/plugins.md), proposed). A need of ours that the existing extension
+points cannot carry is a reason to add an extension point, not to put the feature in the core.
 
-## Safe
+The project builds its own larger features through the same extension points other people have,
+so those points are proven by real use. There are few of them, and each is general; a feature
+that could only be built inside the runtime shows where one is missing.
+
+## 2. How it behaves
+
+### Safe
 
 Agents get the freedom the factory's files give them, and no more. The runtime never lets an
 agent act outside that by default, and it never widens it by itself.
@@ -56,7 +65,8 @@ agent act outside that by default, and it never widens it by itself.
 - What an agent may do is declared: its permissions, its environment, the folders it works in.
   What is not declared is refused.
 - Anything destructive or hard to undo waits for a person by default: a stage, an edge or a
-  command that deletes, publishes, pushes or spends.
+  command that deletes, publishes, pushes or spends. (A goal: gates and declared permissions
+  exist; the runtime has no general notion of a destructive step yet.)
 - A gate is answered by a person, or by a delegate a person declared
   ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
 - A user may give agents more, up to running with permissions bypassed. The runtime does not
@@ -69,7 +79,7 @@ limits set by the user and enforced by the runtime.
 Ask of a change: what can an agent now do that it could not before, and where did a person say
 so?
 
-## Robust
+### Robust
 
 The runtime expects the worst case: a process killed in the middle of a step, a machine that
 restarts, an agent that never answers, a check that hangs, a remote that is unreachable, a file
@@ -78,22 +88,24 @@ what cannot be recovered fails with a sentence that says what happened and what 
 
 Ask of a change: what happens when this stops halfway, and what happens when it runs twice?
 
-## Verifiable and observable
+### Observable
 
 What the factory is doing, and what it did, can be read from the data it emits: the event log,
 the records the CLI and the MCP server return, the control room. Nobody should have to read the
 runtime's code, or an agent's private transcript, to learn the state of a task or how it got
 there.
 
-That also means the factory's health can be judged at any time from that data: how long tasks
-take and where the time goes, how often checks fail, how many review rounds a change needs, what
-it costs. The targets a factory's numbers are held to are the user's to set, not the runtime's.
-The runtime's own parts have budgets of their own, with defaults, so that it can say when one of
-them has become slow.
+The factory's health can be judged at any time from that data: how long tasks take and where the
+time goes, how often checks fail, how many review rounds a change needs, what it costs. The
+targets those numbers are held to are the user's to define.
+
+The runtime ships no fixed numbers for its own speed, because the right number depends on the
+machine. It measures, keeps what it measured, and reports against its own recent history: what
+is slower than it was, and what stands out from the rest.
 
 Ask of a change: what does it record, and can a person see from the record alone that it worked?
 
-## Reactive
+### Reactive
 
 When something changes, everything that shows it changes with it, without being asked. An open
 page shows a gate the moment it opens. A command that waits ends when what it waits for happens.
@@ -103,21 +115,28 @@ The event log makes this possible: every change is an event, so anything can fol
 instead of asking again and again. A feature that makes a person reload, or a program poll, to
 see what the runtime already knows is not finished.
 
-## Fast
+### Optimized
 
-A developer's time is the most expensive thing near this tool, and an agent's time is paid for
-by the minute. The runtime stays out of the way: it adds as little time as it can between one
+Fast, and sparing with what it uses.
+
+A developer's time is the most expensive thing near this tool, and an agent's time and tokens
+are paid for. The runtime stays out of the way: it adds as little time as it can between one
 step of a task and the next, and it keeps agents inside the limits the factory sets without
 making them wait for it.
 
-Speed is measured, not assumed. The runtime's own share of a task's time is recorded and shown
-([`cli.md`](cli.md), `ofs show --times`), and a change that makes a common path slower says by
-how much.
+What the runtime sends to an agent is what the agent must have for its step, and no more. Every
+token of a prompt, a document or a record handed to an agent is the user's budget being spent.
 
-Ask of a change: what does this add to the time of a task, a command or a page, and was it
-measured?
+Both are measured, not assumed. The runtime's own share of a task's time and the tokens of each
+turn are recorded and shown, and a change that makes a common path slower or a prompt larger
+says by how much.
 
-## Built for developers and for agents
+Ask of a change: what does this add to the time of a task, a command or a page, and to what an
+agent is sent? Was it measured?
+
+## 3. Who it is for, and how work is done
+
+### Built for developers and for agents
 
 This is a developer's tool first, and a developer rarely uses it alone: a coding agent works
 beside them. Both are users the tool is designed for.
@@ -131,10 +150,9 @@ additions to it. What a person can read, an agent can read, as structured data w
 names. What an agent may do, it can do without scraping text meant for people. A refusal tells an
 agent what it may do instead.
 
-One thing stays with people: a gate is answered by a person, or by a delegate a person declared
-([`CONTRIBUTING.md`](../CONTRIBUTING.md)). Agents are first-class users of everything else.
+One thing stays with people: answering a gate (see "Safe").
 
-## Scoped work
+### Scoped work
 
 A task is done when what was asked for works, not when nothing more can be said about it.
 What was asked for is stated before the work starts, as behaviour a person can check. Tests cover

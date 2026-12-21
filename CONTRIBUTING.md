@@ -50,8 +50,8 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 
 ## Rules of the project
 
-- **Design against the principles.** [`docs/principles.md`](docs/principles.md) names the ten
-  properties of the project, from a small core and safety to speed and scoped work. A change that gives one up says so in `docs/decisions.md`.
+- **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
+  project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
   leaves a choice open, take the simplest one and add a row to `docs/decisions.md`.
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
