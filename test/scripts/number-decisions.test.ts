@@ -4,6 +4,7 @@
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -89,6 +90,67 @@ describe("scripts/number-decisions.mjs", () => {
       `// decision 6 and 7; not D-waiter or X${w1}\n`,
     );
     expect(run("--check").status).toBe(0);
+  });
+
+  // A change keeps its rows in a file of its own until a release, so two changes never append
+  // to the same table, which the forge cannot merge.
+  describe("rows waiting in a file per change", () => {
+    function waiting(name: string, text: string): void {
+      mkdirSync(join(repo, "docs", "decisions"), { recursive: true });
+      writeFileSync(join(repo, "docs", "decisions", name), text);
+      execFileSync("git", ["add", "-A"], { cwd: repo });
+    }
+
+    it("are moved to the end of the table in the order of the files, numbered, and their files removed", () => {
+      const [b1, a1, a2] = [id("beta", 1), id("alpha", 1), id("alpha", 2)];
+      make(["| 1 | a | b |", "| 5 | c | d |"], `// ${b1}, ${a2}\n`);
+      waiting("beta.md", `| ${b1} | from beta | r |\n`);
+      waiting(
+        "alpha.md",
+        `| ${a1} | one | r |\n| ${a2} | two (see ${b1}) | r |\n`,
+      );
+      // Waiting rows are not a fault: a branch is checked before anything is numbered.
+      const before = run("--check");
+      expect(before.status).toBe(0);
+      expect(before.text).toContain("3 waiting in 2 files");
+
+      expect(run().status).toBe(0);
+      const table = read("docs", "decisions.md");
+      expect(table.trimEnd().split("\n").slice(-3)).toEqual([
+        "| 6 | one | r |",
+        "| 7 | two (see 8) | r |",
+        "| 8 | from beta | r |",
+      ]);
+      expect(read("src", "a.ts")).toBe("// 8, 7\n");
+      expect(existsSync(join(repo, "docs", "decisions", "alpha.md"))).toBe(
+        false,
+      );
+      expect(existsSync(join(repo, "docs", "decisions", "beta.md"))).toBe(
+        false,
+      );
+    });
+
+    it("refuses a file that holds anything but rows with a placeholder id, and changes nothing", () => {
+      make(["| 1 | a | b |"], "//\n");
+      waiting("gamma.md", `# Notes\n| 2 | numbered by hand | r |\n`);
+      for (const done of [run("--check"), run()]) {
+        expect(done.status).toBe(1);
+        expect(done.text).toContain("docs/decisions/gamma.md holds a line");
+      }
+      expect(existsSync(join(repo, "docs", "decisions", "gamma.md"))).toBe(
+        true,
+      );
+    });
+
+    it("refuses the same id in two files", () => {
+      const d = id("delta", 1);
+      make(["| 1 | a | b |"], "//\n");
+      waiting("one.md", `| ${d} | x | r |\n`);
+      waiting("two.md", `| ${d} | y | r |\n`);
+      const done = run();
+      expect(done.status).toBe(1);
+      expect(done.text).toContain(`${d} is the id of two rows`);
+    });
   });
 
   it("refuses a reference to a placeholder that has no row, and changes nothing", () => {

@@ -2,11 +2,16 @@
 
 Choices made while building, with the reason for each. Newest at the bottom.
 
-A change that is built beside others does not take the next number: two would take the same
-one. It writes a placeholder id in the number column and in every reference to the decision
-(`D-`, a word for the change, and a number, in lower case), and whoever merges it runs
-`node scripts/number-decisions.mjs`, which gives each placeholder the number after the table's
-highest and rewrites the references. `--check` fails while a placeholder is left.
+A change does not add its rows to this table, and does not take the next number: changes are
+built side by side, two would take the same number, and two branches that append to one table
+conflict when they are merged. A change writes its rows into a file of its own,
+`docs/decisions/<word>.md` (a word for the change; only rows, in the form of this table), with a
+placeholder id in the number column and in every reference to the decision: `D-`, the word, and
+a number, in lower case. The rows wait there, also on the main branch, so the newest decisions
+are in [`decisions/`](decisions) until the next release. Before a release
+`node scripts/number-decisions.mjs` is run once: it moves the waiting rows to the end of this
+table, gives each the number after the highest, and rewrites the references. `--check` says how
+many rows wait and fails on a reference without a row.
 
 | # | Decision | Reason |
 | --- | --- | --- |
