@@ -15,7 +15,7 @@ import type { RenderedDiff } from "./diff.js";
 import type { RepairDiff } from "./repair.js";
 import { standingSection, type ReviewStanding } from "./rounds.js";
 
-export { REVIEW_BRIEF, REVIEW_RESULT_SCHEMA } from "./judge.js";
+export { REVIEW_BRIEF } from "./judge.js";
 
 interface ReviewFinding {
   file: string;

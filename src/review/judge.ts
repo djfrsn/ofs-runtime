@@ -7,7 +7,7 @@
  * on with.
  *
  * It replaced an adversarial brief ("assume the change is wrong") under which, measured on seven
- * tasks, every task took five or six reviews: each review read the whole change again and raised
+ * tasks, a task took five to six reviews: each review read the whole change again and could raise
  * a new set of findings, so the findings did not converge.
  */
 import { z } from "zod";

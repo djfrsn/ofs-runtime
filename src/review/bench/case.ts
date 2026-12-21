@@ -115,7 +115,7 @@ interface CaseParts {
   earlier?: unknown;
 }
 
-function promptOf(parts: CaseParts): { prompt: string; criteria: string[] } {
+function promptOf(parts: CaseParts) {
   const context = contextOf(parts.request, parts.criteria);
   const ask: ReviewPromptInput = {
     title: `case \`${parts.id}\``,

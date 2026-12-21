@@ -196,7 +196,9 @@ describe("criteria and evidence", () => {
     );
     expect(prompt).not.toContain("ignored request");
   });
+});
 
+describe("the review prompt", () => {
   it("orders the prompt: brief, factory instructions, criteria, change, evidence, result protocol", () => {
     const ctx = readReviewContext([], "Add greet.");
     const prompt = reviewPrompt({

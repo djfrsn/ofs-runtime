@@ -227,45 +227,84 @@ async function reviewOne(
   const workDir = mkdtempSync(join(tmpdir(), "ofs-review-bench-"));
   const cwd = join(workDir, "repo");
   const started = Date.now();
-  let usage = NO_USAGE;
-  let turns = 0;
-  let judged: JudgedReview | undefined;
-  let result: ReviewResult | undefined;
-  let error: string | undefined;
+  const asked: Asked = { usage: NO_USAGE, turns: 0 };
   try {
     await workspaceFor(input, item, cwd);
-    const sessionKey = `bench-reviewers:${runId}:${config.name}:${item.id}:${run}`;
-    let next = item.prompt;
-    // The first answer, and one more when it is not a valid review result.
-    for (let attempt = 1; attempt <= 2 && judged === undefined; attempt += 1) {
-      const turn = await driver.runTurn({
-        taskId: `bench-reviewers-${runId}`,
-        kind: "stage",
-        review: true,
-        worker: reviewerWorker(config),
-        sessionKey,
-        cwd,
-        prompt: next,
-        meta: { stage: "review", attempt },
-      });
-      turns += 1;
-      usage = addUsage(usage, turn.usage);
-      const parsed = readReviewReply(turn.text, item.criteria);
-      if (parsed.ok) {
-        judged = parsed.value;
-        result = validResult(parsed.value.outputs);
-      } else {
-        error = parsed.error;
-        next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${PROTOCOL}`;
-      }
-    }
+    await askReviewer(asked, driver, {
+      item,
+      config,
+      cwd,
+      taskId: `bench-reviewers-${runId}`,
+      sessionKey: `bench-reviewers:${runId}:${config.name}:${item.id}:${run}`,
+    });
   } catch (e) {
-    error = e instanceof Error ? e.message : String(e);
+    asked.error = e instanceof Error ? e.message : String(e);
   } finally {
     if (item.checkout !== undefined && input.repoDir !== undefined)
       await git(input.repoDir, ["worktree", "remove", "--force", cwd]);
     rmSync(workDir, { recursive: true, force: true });
   }
+  return recordOf(input, config, { item, run }, asked, Date.now() - started);
+}
+
+/** What a review that gave no valid result is recorded with. */
+const NOT_JUDGED: Pick<
+  JudgedReview,
+  "corrected" | "criteria" | "blocking" | "notes"
+> = { corrected: false, criteria: [], blocking: 0, notes: 0 };
+
+/** What asking a reviewer gave, kept as it comes so that a turn that throws loses nothing. */
+interface Asked {
+  usage: Usage;
+  turns: number;
+  judged?: JudgedReview;
+  error?: string;
+}
+
+/** The first answer, and one more when it is not a valid review result. */
+async function askReviewer(
+  asked: Asked,
+  driver: AgentDriver,
+  ask: {
+    item: PreparedCase;
+    config: ReviewerConfig;
+    cwd: string;
+    taskId: string;
+    sessionKey: string;
+  },
+): Promise<void> {
+  let next = ask.item.prompt;
+  for (let attempt = 1; attempt <= 2 && !asked.judged; attempt += 1) {
+    const turn = await driver.runTurn({
+      taskId: ask.taskId,
+      kind: "stage",
+      review: true,
+      worker: reviewerWorker(ask.config),
+      sessionKey: ask.sessionKey,
+      cwd: ask.cwd,
+      prompt: next,
+      meta: { stage: "review", attempt },
+    });
+    asked.turns += 1;
+    asked.usage = addUsage(asked.usage, turn.usage);
+    const parsed = readReviewReply(turn.text, ask.item.criteria);
+    if (parsed.ok) asked.judged = parsed.value;
+    else {
+      asked.error = parsed.error;
+      next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${PROTOCOL}`;
+    }
+  }
+}
+
+function recordOf(
+  input: ReviewerBenchInput,
+  config: ReviewerConfig,
+  { item, run }: { item: PreparedCase; run: number },
+  { judged, error, turns, usage }: Asked,
+  durationMs: number,
+): ReviewRecord {
+  const result = judged && validResult(judged.outputs);
+  const answers = judged ?? NOT_JUDGED;
   const scored = {
     config: config.name,
     adapter: config.adapter,
@@ -278,13 +317,13 @@ async function reviewOne(
       ? replayOutcome(result)
       : scoreReview(item, result, input.suite.tolerance),
     verdict: result?.verdict ?? null,
-    corrected: judged?.corrected ?? false,
-    criteria: judged?.criteria ?? [],
-    blocking: judged?.blocking ?? 0,
-    notes: judged?.notes ?? 0,
+    corrected: answers.corrected,
+    criteria: answers.criteria,
+    blocking: answers.blocking,
+    notes: answers.notes,
     findings: result?.findings ?? [],
   };
-  const spent = { turns, durationMs: Date.now() - started, usage };
+  const spent = { turns, durationMs, usage };
   // `error` sits between the result and the cost, as the report has always printed it.
   return result === undefined && error !== undefined
     ? { ...scored, error, ...spent }

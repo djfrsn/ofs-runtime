@@ -28,7 +28,7 @@ This is the review a factory makes of its own change, before it leaves the machi
    stages:
      review:
        worker: reviewer          # its worker.md says `x-role: reviewer`
-       prompt: Pay attention to inputs the tests do not cover.   # added after the runtime's brief
+       prompt: For each criterion, name the test that shows it, or say that no test does.   # added after the runtime's brief
        x-ofs:
          review: true
        to:
@@ -71,7 +71,7 @@ exactly as before.
 
 A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
 level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)).
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)).
 A worker without a role is reached by no `--effort`: the level is asked for by role.
 
 The level a **review** runs at is resolved when the visit starts and recorded in its
@@ -133,7 +133,7 @@ worker must have a role. The runtime then:
 - **Picks the reviewer** (below) and starts it in a **new session** on every visit, whatever
   `x-ofs.session` says.
 - **Builds the prompt itself.** The reviewer sees only:
-  - an adversarial brief (assume the change is wrong; check, do not trust claims);
+  - the runtime's brief ([What a review decides](#what-a-review-decides));
   - the stage's own `prompt`, as additional instructions after the brief;
   - **where the review stands**: which review of this change it is, how many times the task may
     enter the stage (`x-ofs.maxVisits`) and which entry this is, and the verdict and findings of
@@ -147,30 +147,36 @@ worker must have a role. The runtime then:
     may make, and an entry a person let through at the visit-limit gate
     ([execution.md](execution.md#the-gate-at-a-visit-limit)) is told it is one more than the limit
     allows and again the last: the limit itself never changes (decision 342);
-  - the acceptance criteria: the task's approved proof plan when there is one, else the task
-    request;
-  - the diff of the task's committed changes (`base..HEAD` of each repository), cut at
-    `maxDiffBytes` (default 60000) on a whole line, with a note and the full list of changed
-    files when cut;
+  - the acceptance criteria, each with an id, from the first of three sources that has any: the
+    task's approved proof plan; else the criteria given with the request (`ofs run --criteria`,
+    `AC1`, `AC2`, ..., with the request's own text shown as context); else the request itself,
+    as the one criterion `request` ("the change does what the request asks");
+  - the change. In the first review: the diff of the task's committed changes (`base..HEAD` of
+    each repository), cut at `maxDiffBytes` (default 60000) on a whole line, with a note and the
+    full list of changed files when cut. **From the second review on, the repair first**
+    ("Changed since review N": the diff from the commit the previous review saw to the head now)
+    and then the whole change for reference, each cut by the same rule
+    ([Later reviews see the repair](#later-reviews-see-the-repair));
   - the evidence the runtime collected: proof evidence per criterion and the latest result of
     each check command.
 
   It never sees the author's conversation, outputs or summary.
 
-  The brief asks for changes on a real defect and for approval when there is none, **or when
-  the factory's instructions say to approve with the findings listed**: the result may carry
-  findings under either verdict, so a factory can end a loop of reviews by its own rule and
-  still put what was found in front of the person who merges.
 - **Requires a structured result**, checked like an `outputSchema` (an invalid result is
   rejected and asked again in the same session):
 
   ```json
   { "verdict": "approved" | "changes_requested",
-    "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low", "description": "..." } ] }
+    "criteria": [ { "id": "AC1", "met": true, "evidence": "src/a.js:12" } ],
+    "findings": [ { "file": "src/a.js", "line": 12, "severity": "high" | "medium" | "low",
+                    "description": "...",
+                    "blocks": "criterion" | "security" | "data-loss" | "regression" | "none" } ] }
   ```
 
-  `changes_requested` needs at least one finding. `line` is a line of the new version of the
-  file. The stage's edges decide what happens next, as for any stage.
+  `line` is a line of the new version of the file. The runtime then checks that the answers are
+  consistent and **derives the verdict** from them
+  ([What a review decides](#what-a-review-decides)). The stage's edges decide what happens next,
+  as for any stage.
 - **Keeps the reviewer from changing files.** A review stage's turn carries `review: true`, and
   the driver refuses its `edit`, `delete` and `move` requests whatever the permission policy
   says (no override loosens it); reads, searches and commands stay under the policy, since a
@@ -184,7 +190,67 @@ worker must have a role. The runtime then:
   not ignore counts as a change too (288).
 
 Object form: `review: { author: <worker>, maxDiffBytes: <n> }`. A review stage cannot set
-`outputSchema` (the result shape is fixed) and cannot be a scope.
+`outputSchema` (the result shape is fixed) and cannot be a scope. There is one review behaviour:
+no setting selects another.
+
+## What a review decides
+
+A review validates the acceptance criteria. It is not a search for everything that could be
+wrong with a change. The brief says, and the runtime holds every review to it:
+
+- **Each criterion is met or not met**, with the evidence: the file and line that make it true,
+  or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
+- **Beyond the criteria, a finding blocks only when it is one of three kinds**: a security hole
+  (`security`: a control weakened, a credential exposed), lost or corrupted data (`data-loss`),
+  or a regression (`regression`: behaviour that worked before the change and no longer does).
+- **Everything else is a note** (`blocks: "none"`): listed, never blocking. The reviewer does not
+  hunt for rare inputs, timing windows or hypothetical misuse outside the criteria; a rare case
+  is a note unless it is one of the three kinds in ordinary use.
+- **When the request itself is the criterion** (`request`), the reviewer does not split it into
+  criteria of its own. It is not met when the change plainly does not do, in ordinary use,
+  something the request says.
+- **The request's wording wins** over the reviewer's preference.
+
+**The verdict is derived in code**, from the answers and nothing else: `changes_requested`
+exactly when a criterion is not met or a finding has `blocks` other than `none`; `approved`
+otherwise. When the reviewer's own `verdict` disagrees, the derived one is used: the accepted
+outputs then also carry `verdictCorrected: true` and `reviewerVerdict` (what the reviewer wrote),
+so the log says that it was corrected (decision D-criteria-4). A factory's stage prompt can
+still add instructions, but no prompt rules the verdict: a rule such as "from the third review
+on, approve" has nothing to act on, and is not needed, since only the four blocking kinds send a
+change back.
+
+A result whose answers do not fit together is rejected and asked again, like one that breaks the
+schema, with the reason: a criterion of the task left out, named twice, or not one of the task's;
+a criterion not met without a finding that blocks as `criterion` (the finding says what is
+missing, and is what the implementer and the pull request are shown); a finding that blocks as
+`criterion` while every criterion is answered as met.
+
+### Later reviews see the repair
+
+When earlier reviews of the change exist, the thing under review is the **repair**. The brief
+tells the reviewer to check that each earlier blocking finding is fixed and that the repair broke
+nothing, not to review again code an earlier review passed — a new finding there counts only
+when it is one of the three blocking kinds — and to answer every criterion again.
+
+The prompt's change section then shows "Changed since review N" first: the diff from the commit
+the previous review of this stage saw (the `headCommit` of that review's `stage.started`; an
+entry skipped for low risk is no review) to the task's head, and after it the whole change. When
+that commit cannot be used — the task's workspace is not one git work tree, the log holds no
+commit for that review, or git no longer has it — the prompt says so with the reason and shows
+the whole change only. "Where this review stands" says of each earlier finding whether it
+blocked and as what, and which criteria the review answered as not met.
+
+### Why there is no adversarial review any more
+
+Until this change the brief was adversarial: assume the change is wrong, look for the bug. Its
+verdict was the reviewer's own, and a factory's stage prompt told the reviewer that later reviews
+check the fixes and that a low finding never blocks. Measured on seven tasks, a task took
+five to six reviews: each one read the whole change again and could raise a new set of findings,
+so the findings did not converge and the wording alone did not hold. The adversarial brief was removed rather than kept as a second mode: what a
+review may send a change back for is now a rule of the runtime, the same for every factory
+(decision D-criteria-3). Reviews recorded under the old brief stay readable: their outputs have
+no `criteria` and no `blocks`, and every reader of the log takes them as they are.
 
 ## The most independent reviewer
 
@@ -319,6 +385,10 @@ Logged in the review stage's run (see [`events.md`](events.md)):
   nothing names one and the agent's own default stands)
 - `review.skipped {visit, tier, reason}`
 
+The review itself is the stage's `output.accepted`: `outputs` holds the derived `verdict`, the
+answer per criterion and the findings with what each blocks as, and `verdictCorrected` with
+`reviewerVerdict` when the reviewer's own verdict was another one.
+
 A factory that delivers can close the pull request's description with the outcome of its own
 review — the verdict, how many reviews there were and what the last one found — with
 `x-ofs.deliver.review: true` ([delivery.md](delivery.md#the-description)). It is read from these
@@ -424,7 +494,8 @@ Causes of `review.post_failed`:
 
 Which model catches bugs on your code? `ofs bench reviewers` has each reviewer configuration
 review a set of changes with one planted bug each, plus clean controls, using the same prompt a
-review stage builds (the request as the criterion, the diff, no evidence). Scoring is code:
+review stage builds (the request as the one criterion `request`, the diff, no evidence) and the
+verdict a review stage derives. Scoring is code:
 
 - **caught**: verdict `changes_requested` and a finding with the planted file and a line in the
   planted range, widened by `tolerance` lines (3) on each side;
@@ -436,13 +507,45 @@ review stage builds (the request as the criterion, the diff, no evidence). Scori
 $ ofs bench reviewers --config haiku --config sonnet --out reviewers.md
 ```
 
-It reports catches / planted, false alarms / clean, time, tokens and cost per configuration.
+It reports catches / planted, false alarms / clean, time, tokens and cost per configuration, and
+one line per review: the derived verdict (marked `(corrected)` when the reviewer's own was
+another), the number of blocking findings, the number of notes, and each criterion as met or not
+met. `--repeat N` reviews each case N times.
 The shipped suite is [`examples/bench/reviewers`](../examples/bench/reviewers): `cases.yaml`
 (pinned SHAs, request, planted file and lines) and `configs.yaml` (adapter and model per
 configuration). The fixture repository is built by
 [`make-review-repo.mjs`](../examples/bench/make-review-repo.mjs) with fixed authors and dates,
 so the SHAs are the same on every machine. Use `--suite <dir>` for your own cases. See
 [`cli.md`](cli.md).
+
+A case of `cases.yaml` can also carry `criteria` (a list of statements, answered as `AC1`,
+`AC2`, ...), `earlier` (the results of earlier reviews, oldest first) and `repairFrom` (the
+commit the previous review saw: the repair is the diff from it to `after`), so a later review can
+be a suite case too.
+
+### Replaying a recorded review
+
+A review a task really made can be run again, against any reviewer configuration, from plain
+files — no fixture repository and no SHAs:
+
+| File | What |
+| --- | --- |
+| `request.txt` | The task's request (required) |
+| `change.diff` | The whole change, as `git diff` prints it (required) |
+| `criteria.txt` | The acceptance criteria, in the format of `ofs run --criteria` |
+| `repair.diff` | What changed since the previous review |
+| `earlier.json` | The earlier reviews of the change, oldest first: an array of review results as the task's `output.accepted` events hold them, or `{ "maxVisits": n, "reviews": [...] }` |
+
+```console
+$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
+```
+
+The directory's name is the case's id. The prompt is the one a review stage would build from the
+same parts. The reviewer works in an empty directory, so it sees the change in the prompt only
+and cannot read the rest of the repository or run its checks; a replayed case has no expected
+outcome (`replayed`), and counts as neither planted nor clean in the catch rates. Without
+`maxVisits` the review is never told that it is the last one the task may make
+(decision D-criteria-5).
 
 A suite names its fixture generator in `cases.yaml` as `repository.generator`, a path relative
 to the suite directory. The benchmark runs that script with Node to build the repository, so a

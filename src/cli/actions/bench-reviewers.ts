@@ -13,7 +13,11 @@ import type { AgentDriver } from "../../model/types.js";
 import { readConfig } from "../../registry/config.js";
 import { loadFileCase } from "../../review/bench/case.js";
 import { renderReviewerMarkdown } from "../../review/bench/report.js";
-import { runReviewerBench, type ReviewRecord } from "../../review/bench/run.js";
+import {
+  runReviewerBench,
+  type ReviewerBenchInput,
+  type ReviewRecord,
+} from "../../review/bench/run.js";
 import { DEFAULT_MAX_DIFF_BYTES } from "../../review/settings.js";
 import {
   buildSuiteRepo,
@@ -22,6 +26,7 @@ import {
   loadReviewerSuite,
   pick,
   type ReviewerConfig,
+  type ReviewerSuite,
 } from "../../review/bench/suite.js";
 import type { CliContext } from "../context.js";
 
@@ -95,6 +100,26 @@ function repeatOf(value: string | undefined): number {
   return n;
 }
 
+/**
+ * The fixture repository of the suite: the one given, checked, or one built in a temp directory,
+ * which `keep` is told of before the build so that a failed build is removed too.
+ */
+async function fixtureRepo(
+  suite: ReviewerSuite,
+  given: string | undefined,
+  keep: (temp: string) => void,
+): Promise<string> {
+  if (given !== undefined) {
+    await checkSuiteRepo(suite, given);
+    return given;
+  }
+  const temp = mkdtempSync(join(tmpdir(), "ofs-review-fixture-"));
+  keep(temp);
+  const repoDir = join(temp, "repo");
+  await buildSuiteRepo(suite, repoDir);
+  return repoDir;
+}
+
 /** Measures how often reviewer models catch planted bugs. */
 export async function benchReviewersAction(
   context: CliContext,
@@ -126,24 +151,21 @@ export async function benchReviewersAction(
           `config ${c.name}: unknown adapter ${c.adapter} (known: ${Object.keys(adapters).join(", ")})`,
         );
     }
-    let repoDir = opts.repo;
-    // Plain-files cases need no fixture repository.
-    if (cases.length === 0) repoDir = undefined;
-    else if (repoDir === undefined) {
-      tempRepo = mkdtempSync(join(tmpdir(), "ofs-review-fixture-"));
-      repoDir = join(tempRepo, "repo");
-      await buildSuiteRepo(suite, repoDir);
-    } else await checkSuiteRepo(suite, repoDir);
-    const report = await runReviewerBench({
+    const bench: ReviewerBenchInput = {
       suite,
       configs,
       cases,
       fileCases,
       repeat,
-      ...(repoDir === undefined ? {} : { repoDir }),
       driverFor: (c) => machine.driverFor(c),
       onReview: (r) => io.stderr(line(r)),
-    });
+    };
+    // Plain-files cases need no fixture repository.
+    if (cases.length > 0)
+      bench.repoDir = await fixtureRepo(suite, opts.repo, (temp) => {
+        tempRepo = temp;
+      });
+    const report = await runReviewerBench(bench);
     const markdown = renderReviewerMarkdown(report);
     if (opts.out !== undefined) writeFileSync(opts.out, markdown);
     io.stdout(opts.json ? `${JSON.stringify(report, null, 2)}\n` : markdown);

@@ -301,23 +301,18 @@ describe("the derived verdict", () => {
   });
 });
 
+const started = (visit: number, headCommit: string | null): LooseEvent => ({
+  type: "stage.started",
+  stage: "review",
+  payload: { visit, kind: "leaf", mode: "child", headCommit, baseCommit: null },
+});
+const accepted = (visit: number, outputs: unknown): LooseEvent => ({
+  type: "output.accepted",
+  stage: "review",
+  payload: { visit, attempt: 1, outputs },
+});
+
 describe("the repair of a later review", () => {
-  const started = (visit: number, headCommit: string | null): LooseEvent => ({
-    type: "stage.started",
-    stage: "review",
-    payload: {
-      visit,
-      kind: "leaf",
-      mode: "child",
-      headCommit,
-      baseCommit: null,
-    },
-  });
-  const accepted = (visit: number, outputs: unknown): LooseEvent => ({
-    type: "output.accepted",
-    stage: "review",
-    payload: { visit, attempt: 1, outputs },
-  });
   const review = {
     verdict: "changes_requested",
     findings: [finding("regression")],
@@ -405,11 +400,6 @@ describe("the repair of a later review", () => {
 });
 
 describe("what earlier reviews and the description say of a finding that blocked", () => {
-  const accepted = (visit: number, outputs: unknown): LooseEvent => ({
-    type: "output.accepted",
-    stage: "review",
-    payload: { visit, attempt: 1, outputs },
-  });
   const risk: LooseEvent = {
     type: "risk.computed",
     stage: "review",

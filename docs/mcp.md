@@ -69,7 +69,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `criteria?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `get_task` | `task` | The task's `ticket` when it carries one, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — `reportedEffort` (the reasoning levels the agents reported for its turns, counted in words: `medium (default) on 3 turns, not reported on 1 turn`; not the level the task asked for, which is `effort`) and `turnEffort` (one line per completed turn, numbered by its event in the log: `#42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`; decision 407), workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `ticket` when it carries one, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -89,7 +89,7 @@ review to a pull request.
 
 **The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
 of the levels the machine config gives the roles — the same forms as `ofs run --effort`
-([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)):
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)):
 `["high"]` is the level of the role `worker` (the one that does the work) and `["reviewer=high"]`
 names another role. One entry per role; the same role twice, an empty level, a level that is not
 a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
@@ -97,6 +97,16 @@ all) and a role name that is not one are tool errors before the task is created.
 holds for the whole task and is on its record (`effort`), which `get_task` returns. Pass it only
 when the user asks for a level: which levels an agent offers is the agent's own business, and
 nothing in the runtime chooses one.
+
+**Acceptance criteria** (`start_task`): `criteria` is a list of statements, one per entry, of what
+must be true when the work is done — the same thing `ofs run --criteria` reads from a file
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json)).
+They are recorded with the task as `AC1`, `AC2`, ... in the order given, are on the record
+`get_task` returns (`criteria`), reach the implementing stages' prompt, and are answered one by
+one by a review. A list with no statement, more than 50, or one longer than 4000 characters is a
+tool error before the task is created. A factory that requires criteria
+(`x-ofs.request.criteria: required`) refuses a `start_task` without them, as a tool error in the
+words `ofs run` uses, which names the setting and this field.
 
 **The ticket** (`start_task`): `ticket` is the key of the ticket — or of the slice of the plan —
 the task belongs to. It is in the task record of every tool that returns one (field `ticket`),
