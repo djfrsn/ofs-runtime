@@ -134,7 +134,7 @@ export class AcpAgentProcess {
   /**
    * The last `config_option_update` of a session no handler was attached to yet: an agent may
    * announce its settings right after it answers `session/new`, before the driver attaches; the
-   * update is handed to the handlers `attach` installs (D-effort-1).
+   * update is handed to the handlers `attach` installs (405).
    */
   private readonly unclaimed = new Map<string, SessionNotification>();
   /** Per session, the last thing the agent sent; the running turn's stall clock reads it. */

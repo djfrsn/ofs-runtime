@@ -49,7 +49,7 @@ export function levelKey(live: LiveSession): string {
 
 /**
  * Tells the executor of a session the driver opened or loaded for the turn, before its prompt, so
- * what the agent reported for it is recorded even when the turn fails (decision D-effort-1). A
+ * what the agent reported for it is recorded even when the turn fails (decision 405). A
  * session the driver keeps is told again only when its level changed since it was last recorded
  * (the agent changed it between turns).
  */
@@ -76,7 +76,7 @@ export function reportOpened(
  * `session/load`, or while it answers a selection, as `session/set_mode` answers with none) or
  * the answer to `session/set_config_option`, whichever came last. The level and model the
  * session is recorded with are read from these, so an update the agent sent while it was being
- * configured is not lost (decision D-effort-1).
+ * configured is not lost (decision 405).
  */
 export class ConfigWatch {
   private latest: SessionConfigOption[] | undefined;
@@ -196,7 +196,7 @@ export class ConfigWatch {
   /**
    * A session that opened but whose mode, model or reasoning level could not be selected: the
    * model and level the agent last gave for it are told, marked not configured, before the error
-   * goes on, so the record keeps them (decision D-effort-1). The level is never `selected`: the
+   * goes on, so the record keeps them (decision 405). The level is never `selected`: the
    * reasoning level is selected last, so a failure means the runtime's selection did not stand,
    * even when the agent's own level reads the same.
    */
@@ -218,7 +218,7 @@ export class ConfigWatch {
 /**
  * A `config_option_update` the agent sends on a live session, during a turn or between turns:
  * the model and reasoning level it reports now replace the ones read when the session opened,
- * so the next turn records them as they are (decision D-effort-1). A level the agent moved to is
+ * so the next turn records them as they are (decision 405). A level the agent moved to is
  * its own (`default`), even when it has the name of the one the worker asked for: the runtime
  * selected nothing; an unchanged level keeps who decided it. The model is left as it is when the
  * adapter was started with it in its environment (`pinnedModel`), as `configureSession` does.

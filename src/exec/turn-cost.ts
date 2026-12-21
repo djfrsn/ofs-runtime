@@ -12,7 +12,7 @@
  * (`reasoning`, beside the `model` the adapter reported), read when the session was opened or
  * loaded (`reportedReasoning` in `src/harness/session-setup.ts`). An event without one — an
  * agent that offers no such option or reports no value, or a log written before the runtime
- * recorded it — reads "not reported": nothing is guessed (decision D-effort-1). It is never the
+ * recorded it — reads "not reported": nothing is guessed (decision 405). It is never the
  * level a task asked for (`ofs run --effort`), which is on `task.created` (`effort.ts`). Both
  * live here, beside each other, because every reader of a turn's cost reads its effort too, and
  * the read path of `ofs tasks` is held to a count of modules (`test/cli/startup.test.ts`).
@@ -138,7 +138,7 @@ export function reportedContext(
   return ctx;
 }
 
-/** `session.configured` for a session the driver opened or loaded for a turn (decision D-effort-1). */
+/** `session.configured` for a session the driver opened or loaded for a turn (decision 405). */
 export function sessionConfigured(
   turn: { kind: TurnKind; sessionKey: string },
   opened: OpenedSession,
@@ -194,7 +194,7 @@ export function describeSessionConfigured(e: OfsEvent): string | undefined {
 
 /**
  * The end of a returned turn's line in `ofs log`: what it ran on, then what it cost. Both are
- * left out of the deterministic trace (decisions 363 and D-effort-2); so is what a configured
+ * left out of the deterministic trace (decisions 363 and 406); so is what a configured
  * session ran on.
  */
 export function turnLineSuffix(event: OfsEvent): string {

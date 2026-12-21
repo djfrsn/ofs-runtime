@@ -3,7 +3,7 @@
  * opens — before the turn's prompt is sent, in its own transaction, like `turn.started` — so a
  * turn that fails after the session opened still leaves what its agent reported for it. The
  * envelope carries the adapter, the model and the reasoning level the agent reported
- * (`reasoning`; absent: not reported), the payload which session it was (decision D-effort-1).
+ * (`reasoning`; absent: not reported), the payload which session it was (decision 405).
  * Information only: nothing is replayed or counted from it.
  */
 import type { TurnKind } from "../model/types.js";

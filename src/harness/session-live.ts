@@ -9,7 +9,7 @@ import type { SessionSettings } from "./session-setup.js";
  * `model` and `reasoning` are what the agent reported when the session was opened or loaded (a
  * loaded session reports them again), and a `config_option_update` it sends later replaces both
  * (a model the worker pins in the environment stays); a level it changes so is its own, `default`
- * (decision D-effort-1).
+ * (decision 405).
  */
 export interface LiveSession extends SessionSettings {
   processKey: string;
@@ -23,7 +23,7 @@ export interface LiveSession extends SessionSettings {
   /**
    * The level last put in the record for this session (`reasoning` as JSON, `null` for none), by
    * a session report or a turn's result: a kept session whose level differs from it is reported
-   * again before its next turn, so a turn that then fails still leaves its level (D-effort-1).
+   * again before its next turn, so a turn that then fails still leaves its level (405).
    */
   recorded?: string;
 }

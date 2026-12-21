@@ -375,7 +375,7 @@ export interface TurnRequest {
    * it ends.
    */
   onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
-  /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (D-effort-1). */
+  /** The driver opened or loaded the turn's session, before the prompt; `configured` false: its settings failed (405). */
   onSession?: (opened: OpenedSession, configured: boolean) => void;
 }
 

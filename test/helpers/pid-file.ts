@@ -42,3 +42,22 @@ export function pidWritten(pidFile: string): Promise<number> {
     }, 5);
   });
 }
+
+/**
+ * Whether the process is gone within `withinMs`. A process that was killed is gone a moment
+ * after the call that killed it returns: one whose parent died first is taken over and reaped by
+ * the system, and until then its id still answers. So "it was killed" is asked with a deadline,
+ * not at the instant the runtime's call returns.
+ */
+export async function gone(pid: number, withinMs = 5000): Promise<boolean> {
+  const deadline = Date.now() + withinMs;
+  for (;;) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      return true;
+    }
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}

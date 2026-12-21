@@ -4,11 +4,11 @@
  * (`ofs resolve <dir>`, the expanded factory) is in `resolve.ts`, which dispatches on the
  * argument; `src/cli/commands/resolve.ts` declares the command.
  */
-import type { TaskResolution } from "../../exec/resolution.js";
 import { resolveTask, type ResolveOptions } from "../../runtime/resolve.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { humanTerminal } from "../human-terminal.js";
+import { resolutionLine } from "../resolution-line.js";
 import { json, taskName, withRuntime } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 
@@ -17,15 +17,6 @@ export interface ResolveTaskFlags {
   note?: string;
   commit?: string;
   json?: boolean;
-}
-
-/** `resolved: commit <id> in <repo>; <note> (by <who> at <time>)`, the commit part when there is one. */
-export function resolutionLine(resolution: TaskResolution): string {
-  const where =
-    resolution.commit === undefined
-      ? ""
-      : `commit ${resolution.commit}${resolution.repo === undefined ? "" : ` in ${resolution.repo}`}; `;
-  return `resolved: ${where}${resolution.note} (by ${resolution.by} at ${resolution.at})`;
 }
 
 /** Runs `ofs resolve <task>`; a missing `--note` is a usage error before the runtime opens. */

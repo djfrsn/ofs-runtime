@@ -705,7 +705,7 @@ what the task asked for. With `--json` the field `reportedEffort` lists every co
 log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
 without the task's prefix), `attempt`, `adapter?`, `model?`, `reasoning?` as
 `{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
-words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision D-effort-3).
+words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
 A level is printed on one line: white space and control characters in it become one space;
 the JSON keeps it as the agent sent it.
 
@@ -919,7 +919,7 @@ settings failed; `session implementer kept, its level changed · …` for a sess
 kept whose level the agent changed between turns), so a turn that fails still leaves its level
 in the log. With `--json` it is
 the event's `reasoning` field. The deterministic trace leaves the level out, as it leaves out
-the cost (decision D-effort-2), and leaves the `session.configured` line out entirely, as it
+the cost (decision 406), and leaves the `session.configured` line out entirely, as it
 does `turn.started`: whether a session was opened or loaded depends on process restarts.
 
 Each agent turn's line ends with what the turn cost: `$0.0124` when the adapter reported it,

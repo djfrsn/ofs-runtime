@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { runCommand } from "../../src/exec/commands.js";
 import { alive } from "../harness/helpers.js";
-import { hangingScript, pidWritten } from "../helpers/pid-file.js";
+import { gone, hangingScript, pidWritten } from "../helpers/pid-file.js";
 
 const made: string[] = [];
 afterEach(() => {
@@ -40,7 +40,7 @@ describe("a command and an abort signal", () => {
     // Killed, and not by the timeout: the caller tells the two apart by its signal.
     expect(result.exitCode).not.toBe(0);
     expect(result.timedOut).toBe(false);
-    expect(alive(pid)).toBe(false);
+    expect(await gone(pid)).toBe(true);
   });
 
   it("stops a command at once when the signal was aborted before it started", async () => {

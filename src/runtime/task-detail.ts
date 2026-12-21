@@ -5,7 +5,7 @@
  * control room's task page are built from.
  */
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
-import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
+import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";

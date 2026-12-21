@@ -2753,7 +2753,7 @@ export class Executor {
     live.start();
     request.onToolCalls = (calls) => live.update(calls);
     // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
-    // turn that fails after that still leaves the level (D-effort-1).
+    // turn that fails after that still leaves the level (405).
     request.onSession = (opened, configured) => {
       const event = sessionConfigured(request, opened, configured);
       this.store.append(rs.task.id, [event], reportedContext(context, opened));

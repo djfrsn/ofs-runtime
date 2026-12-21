@@ -271,7 +271,7 @@ agent's own, `default`, even when its name matches the level the worker asked fo
 (the level is selected last, so the selection did not stand), then fails the session: a new
 one fails the turn, a load may be followed by a fresh session. The
 executor also records the level on the events the turn writes when it returns
-([`events.md`](events.md), decision D-effort-1), apart from the level the task asked for.
+([`events.md`](events.md), decision 405), apart from the level the task asked for.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`

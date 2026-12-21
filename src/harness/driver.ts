@@ -218,7 +218,7 @@ export class AcpAgentDriver implements AgentDriver {
 
     const meta = sessionMeta(adapter, request.worker);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
-    // Configured through a watch that keeps the options the agent last gave (D-effort-1).
+    // Configured through a watch that keeps the options the agent last gave (405).
     const base: ConfigureBase = {
       adapterName: name,
       adapter,
@@ -397,7 +397,7 @@ export class AcpAgentDriver implements AgentDriver {
     );
     proc.attach(live.sessionId, {
       onUpdate: (n) => {
-        // A level changed during the turn is told at once: the turn may yet fail (D-effort-1).
+        // A level changed during the turn is told at once: the turn may yet fail (405).
         if (noteConfig(n.update))
           reportOpened(request, { ...opened, action: "reuse" });
         collector.onUpdate(n.update);

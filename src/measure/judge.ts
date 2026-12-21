@@ -124,7 +124,7 @@ export interface JudgeRequest {
   /**
    * Called when a judge turn throws after earlier ones returned, before the error goes on, with
    * those turns as a failed outcome: the caller records them, so what they said, cost and ran at
-   * is not lost with the error (decision D-effort-4).
+   * is not lost with the error (decision 408).
    */
   onLost?: (outcome: Extract<JudgeOutcome, { ok: false }>) => void;
 }
@@ -221,7 +221,7 @@ export function noteJudgeTurnStarted(
 /**
  * `session.configured` for the judge's session, appended on its own as the session opens, as the
  * executor does for every other turn: what the judge's agent reported for it stays in the record
- * when the judgement then fails (decision D-effort-1).
+ * when the judgement then fails (decision 405).
  */
 export function noteJudgeSession(
   store: Store,

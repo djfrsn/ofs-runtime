@@ -1,7 +1,7 @@
 /**
  * The reasoning level of a judge's turns is in the record like any other turn's: its session is
  * recorded as it opens (`session.configured`), and a judge turn that throws after earlier ones
- * returned does not take those turns, and what they ran at, with it (decision D-effort-4).
+ * returned does not take those turns, and what they ran at, with it (decision 408).
  * Scripted fake judge; no model.
  */
 import { describe, expect, it } from "vitest";
