@@ -32,6 +32,7 @@ import { findCheckout, findFactory } from "../registry/registry.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
+import type { CheckedSnapshots } from "../registry/snapshot-check.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 // Types only: the class is loaded when a factory is built, as the executor is (373).
 import type {
@@ -109,6 +110,11 @@ export class Runtime {
   private pool: BuildPool<FactoryRuntime> | undefined;
   /** The last `use` of each build key: one at a time reads the files and rebuilds. */
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
+  /**
+   * The copies of commits this runtime verified, with the state of each folder then: a task start
+   * or a poll verifies a copy's contents again only when its folder changed (427).
+   */
+  private readonly snapshots: CheckedSnapshots = new Map();
 
   constructor(options: RuntimeOptions = {}) {
     this.options = options;
@@ -173,11 +179,15 @@ export class Runtime {
     const sources = await import("../registry/factory-source.js");
     try {
       return taskId === undefined
-        ? await sources.readSource(entry, this.env, read)
+        ? await sources.readSource(entry, this.env, {
+            ...read,
+            checked: this.snapshots,
+          })
         : await sources.readTaskSource(
             entry,
             factorySource(this.store(entry), taskId),
             this.env,
+            this.snapshots,
           );
     } catch (error) {
       if (error instanceof sources.FactorySourceError)

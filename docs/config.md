@@ -216,7 +216,11 @@ a factory read from a branch again, after the branch moved to a commit that name
 is refused for the same reason. Changing the source of a factory registered already is for a
 person, like accepting a changed factory: inside a coding agent, or without an interactive
 terminal (unless `OFS_HUMAN_NON_INTERACTIVE=1`), `--branch` or `--worktree` that would change it is
-refused; registering it again as it is is not. A factory read from a branch may be registered by
+refused; registering it again as it is is not. The same holds for a factory whose state store
+holds tasks, also once it is no longer registered: unregistering it, and registering its folder
+again (same name, so the same id and store) with another source than its newest task was
+started from, are a person's commands. A first registration of a folder with no store, and one
+with the source its tasks were started from, are not. A factory read from a branch may be registered by
 a path your checkout does not hold (the branch holds the folder); one read from the working tree
 needs the folder. When another command registers or unregisters the same folder while `ofs
 register` validates it, `ofs register` writes nothing and asks to be run again, rather than undo
@@ -237,8 +241,17 @@ commit, so its components resolve as they would in the working tree; a `path` ou
 repository is not copied. The copy holds plain files only: a symbolic link, a file name that is
 not valid UTF-8 or not a plain relative name, or two names (of files, or of folders) that would
 be one on a case-insensitive file system refuse the task, and a submodule is left out; a name is
-copied as git holds it, a leading byte-order mark included. The copy lists its files and their
-sizes, and a copy that lost or cut one of them is copied again. Your checkout, index and branch
+copied as git holds it, a leading byte-order mark included. Before a copy is reused it is
+verified against its commit: it must hold the same paths, and nothing else, with the same
+contents by git's own object ids. A copy that does not (a file edited, even to the same length,
+added or removed) is not used: it is copied again from git and the rebuild is written to
+`$OFS_HOME/factory-sources/rebuilt.log`, so a resumed task runs its committed definition. A process
+verifies a copy the first time it uses it and again only when the state of the copy's folder
+changed (a file's size, inode, mode or times, or an entry added or removed); a task start or a
+poll of `ofs start` otherwise reads the copy's two small records (`factory-path` and the list of
+its files) and lists and stats its entries, and reads no file of the factory and runs no git. A
+copy whose folder, `tree/` or `factory-path` is a symbolic link is not used either: it is
+copied again. A copy whose commit git can no longer read cannot be verified, and refuses the task. Your checkout, index and branch
 are never touched; the fetch updates only that remote-tracking branch, and your checkout may be on
 a branch that does not hold the factory's folder at all, or holds a file or a symbolic link in its
 place (a link is not followed: the folder is the registered path in the repository). A branch that does not exist, or a folder that is not in a git repository,
@@ -419,6 +432,7 @@ $OFS_HOME/
   runtime.db                           # run slots and the `ofs start` lock and heartbeat
   cache/                               # fetched components (later)
   factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
+  factory-sources/rebuilt.log          # one line for each copy that did not match its commit and was rebuilt
   factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
   factories/<id>/blobs/                # long texts of the event log
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)

@@ -54,6 +54,16 @@ export function factorySnapshotPath(
 }
 
 /**
+ * `$OFS_HOME/factory-sources/rebuilt.log`: one line for each copy of a commit that did not match
+ * the commit and was rebuilt from git (427).
+ */
+export function factorySourcesLog(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return join(ofsHome(env), "factory-sources", "rebuilt.log");
+}
+
+/**
  * The factory's folder inside the copy at `copy` (a `factorySnapshotPath`): the copy holds the
  * repository's paths under `tree/`, and `factory-path` names the factory's folder among them
  * (417). Undefined when the copy is not whole: a file `SNAPSHOT_FILES` lists is gone or not

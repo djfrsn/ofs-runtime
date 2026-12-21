@@ -3,7 +3,7 @@
  * a git repository holding a factory, a machine with the fake agents, and the record as
  * `ofs show --json` prints it.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { z } from "zod";
@@ -125,13 +125,27 @@ export async function register(
 }
 
 /**
- * Makes `file` (a factory.yaml of a copy) one that does not parse, of the same size, so the copy
- * still looks whole and the files that run are the ones that do not validate.
+ * Makes the commit `main` names in `repo` one whose files cannot be read: git loses the object of
+ * its `factory/factory.yaml`, so its copy can be neither verified nor copied again.
  */
-export function spoilKeepingSize(file: string): void {
-  const size = readFileSync(file).length;
-  const broken = "name: [not valid\n";
-  writeFileSync(file, broken.padEnd(size, "#"));
+export function loseCommittedFactoryYaml(repo: string): void {
+  const id = gitIn(repo, "rev-parse", "main:factory/factory.yaml");
+  rmSync(join(repo, ".git", "objects", id.slice(0, 2), id.slice(2)));
+}
+
+/**
+ * Writes `text` over the copy's file at `file` (from the copy's `tree/`), keeping its size: an
+ * edit a check by size does not see.
+ */
+export function editKeepingSize(
+  copy: string,
+  file: string,
+  text: string,
+): void {
+  const path = join(copy, "tree", ...file.split("/"));
+  const size = readFileSync(path).length;
+  expect(Buffer.byteLength(text)).toBe(size);
+  writeFileSync(path, text);
 }
 
 /** Adds `file` (relative to the repository) to the index as `mode`, holding `text`, and commits it. */

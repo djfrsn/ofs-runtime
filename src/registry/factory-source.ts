@@ -21,6 +21,8 @@ import {
   type SourceEntry,
 } from "./source-snapshot.js";
 
+import type { CheckedSnapshots } from "./snapshot-check.js";
+
 export { FactorySourceError, type SourceEntry } from "./source-snapshot.js";
 
 /** A source read: the folder the factory's files are in now, and the record a task keeps. */
@@ -50,6 +52,8 @@ export interface ReadOptions {
    * resolution (417).
    */
   at?: BranchCommit | undefined;
+  /** The copies this process verified already (427). */
+  checked?: CheckedSnapshots | undefined;
 }
 
 const FETCH_TIMEOUT_MS = 60_000;
@@ -229,7 +233,10 @@ async function sourceNow(
   const root =
     options.copy === false
       ? copiedRoot(entry, branch, commit, env)
-      : await snapshotRoot(entry, commit, env, options.fetch === false);
+      : await snapshotRoot(entry, commit, env, {
+          offline: options.fetch === false,
+          checked: options.checked,
+        });
   return { key: commit, root, record };
 }
 
@@ -258,11 +265,12 @@ export async function readTaskSource(
   entry: SourceEntry,
   recorded: FactorySourceRecord | undefined,
   env: NodeJS.ProcessEnv,
+  checked?: CheckedSnapshots,
 ): Promise<SourceRead> {
   if (recorded?.source === "branch" && recorded.commit !== undefined)
     return {
       key: recorded.commit,
-      root: await snapshotRoot(entry, recorded.commit, env),
+      root: await snapshotRoot(entry, recorded.commit, env, { checked }),
       record: recorded,
     };
   return {
