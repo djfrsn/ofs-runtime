@@ -36,13 +36,11 @@ import { basename, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse } from "yaml";
 import { factoryId } from "../../src/exec/home.js";
-import { makeLarge } from "../../src/ui/fixture/large.js";
 import {
   makeFixtureHome,
   type FixtureManifest,
   type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
-import { Clock, operatorEnv, Script } from "../../src/ui/fixture/script.js";
 
 interface Layout {
   base: string;
@@ -201,32 +199,26 @@ export async function copyFixture(
   layout: Layout = serverLayout,
 ): Promise<FixtureCopy> {
   const run = process.env["OFS_FIXTURE_RUN"];
-  if (run === undefined || run === "") {
-    const dir = mkdtempSync(join(layout.base, layout.prefix));
-    const manifest = await makeFixtureHome(join(dir, layout.folder), options);
-    return { dir, manifest };
-  }
-  const template = await templateOf(run, layout);
+  const template = run ? await templateOf(run, layout) : undefined;
   const dir = mkdtempSync(join(layout.base, layout.prefix));
   const root = join(dir, layout.folder);
   try {
-    cpSync(join(template, layout.folder), root, {
-      recursive: true,
-    });
-    movePaths(template, dir, layout);
-    const path = join(root, "fixture.json");
-    const manifest: FixtureManifest = JSON.parse(readFileSync(path, "utf8"));
-    if (options.large === true) {
-      const env = operatorEnv({ OFS_HOME: manifest.home, OFS_NO_OPEN: "1" });
-      manifest.large = await makeLarge(
-        root,
-        env,
-        new Clock(),
-        new Script(),
-        manifest,
-      );
-      writeFileSync(path, JSON.stringify(manifest, null, 2) + "\n");
-    }
+    const manifest = await makeFixtureHome(
+      root,
+      options,
+      template === undefined
+        ? undefined
+        : (destination) => {
+            cpSync(join(template, layout.folder), destination, {
+              recursive: true,
+            });
+            movePaths(template, dir, layout);
+            const copy: FixtureManifest = JSON.parse(
+              readFileSync(join(destination, "fixture.json"), "utf8"),
+            );
+            return copy;
+          },
+    );
     return { dir, manifest };
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });

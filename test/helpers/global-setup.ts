@@ -44,11 +44,9 @@ export default function setup(project: TestProject): () => void {
   process.env["OFS_FIXTURE_RUN"] = run;
   return () => {
     rmSync(builds, { recursive: true, force: true });
-    for (const key of ["small", "large"]) {
-      const ready = join(run, `${key}.ready`);
-      if (existsSync(ready))
-        rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
-    }
+    const ready = join(run, "small.ready");
+    if (existsSync(ready))
+      rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
     rmSync(run, { recursive: true, force: true });
     if (path !== undefined) process.env["PATH"] = path;
     delete process.env["OFS_FIXTURE_RUN"];

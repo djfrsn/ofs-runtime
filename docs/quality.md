@@ -181,10 +181,14 @@ set the speed. So:
 - A test that needs a repository holding some files does not run `git init`, `add` and `commit`
   itself: `copyRepo` and `copyRemote` in `test/helpers/repo-template.ts` build it with git once
   per test process and copy it. A test builds its own only when the history is what it tests
-  (several commits, branches, a merge). A copy is a real repository, and a test may change it.
+  (several commits, branches, a merge). For repeated setup with the same history, use
+  `copyGitFixture` with a unique scenario name that includes every option affecting setup.
+  The commits and refs are real. Each test may change its own copy.
 - The control room's tests get a fixture home from `makeFixture()` (`test/ui/helpers.ts`), which
   copies one built per run (`test/ui/fixture-template.ts`, made ready by
   `test/helpers/global-setup.ts`). The copy's paths and factory ids are rewritten to its own.
+  For the large case, the fixture builder adds the bulk factory and 5,000-event task only
+  to the private copy. The standard histories are built once across sizes.
 
 A test does not start a program it has just written when the same program can be written once
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has
