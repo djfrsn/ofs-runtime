@@ -210,7 +210,7 @@ import ${JSON.stringify(base.href)};
       {
         args: ["doctor", "--offline"],
         output: "not checked (--offline)",
-        ceilings: [560, 519],
+        ceilings: [561, 520],
         statuses: [0, 1],
       },
     ] as const;

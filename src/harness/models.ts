@@ -15,12 +15,8 @@ import { AcpAgentProcess, type AcpProcessOptions } from "./acp-client.js";
 import { locateAdapter, type AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { HarnessError } from "./errors.js";
-import {
-  aboutTheValue,
-  findOption,
-  optionChoices,
-  selectedModel,
-} from "./session-setup.js";
+import { findOption, optionChoices } from "./options.js";
+import { aboutTheValue, selectedModel } from "./session-setup.js";
 
 interface AdapterModel {
   /** The value to put in a worker's `model` / `harness.model`. */
