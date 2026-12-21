@@ -208,7 +208,9 @@ describe("TurnCollector with a clock of its own", () => {
     );
     expect(reports).toEqual([1]);
   });
+});
 
+describe("what the collector tells a reader of the running turn", () => {
   it("publishes a refused call with the refusal on it, so no reader reads it as running", () => {
     const reports: ToolCallRecord[][] = [];
     const { turn: t } = collector((calls) => reports.push([...calls]));
@@ -257,6 +259,32 @@ describe("TurnCollector with a clock of its own", () => {
       "Bash",
       "npm run check",
     ]);
+  });
+
+  it("never puts the tool's name in place of the command the call stated", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "pending",
+      rawInput: { command: "npx vitest run test" },
+    });
+    clock.at += 500;
+    // An update of the running call that carries no `rawInput`: its title must not replace the
+    // command a reader of the turn is watching.
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "in_progress",
+    });
+    expect(t.result().toolCalls[0]?.command).toBe("npx vitest run test");
+    // Nothing changed, so the running turn was told once.
+    expect(reports).toHaveLength(1);
   });
 
   it("starts a call at its permission request when no tool_call came first", () => {

@@ -39,11 +39,17 @@ function rawInput(tool: ToolInfo): ToolInput | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/** The command line a tool call states itself: `rawInput.command`, as a string or as argv. */
+function statedCommand(tool: ToolInfo): string | undefined {
+  const command = rawInput(tool)?.command;
+  if (command === undefined) return undefined;
+  return Array.isArray(command) ? command.join(" ") : command;
+}
+
 /** The command line of an `execute` tool call: `rawInput.command` (string or argv), else the title. */
 export function toolCommand(tool: ToolInfo): string | undefined {
-  const command = rawInput(tool)?.command;
-  if (command !== undefined)
-    return Array.isArray(command) ? command.join(" ") : command;
+  const command = statedCommand(tool);
+  if (command !== undefined) return command;
   if (tool.kind === "execute" && tool.title) return tool.title;
   return undefined;
 }
@@ -142,7 +148,12 @@ export class TurnCollector {
     // The first final status is the end: a later update of a finished call does not move it.
     if (FINAL_STATUS.has(tool.status ?? "") && record.endedAt === undefined)
       record.endedAt = this.time();
-    const command = toolCommand(tool);
+    // What the call states itself always wins; the tool's title is taken only while nothing else
+    // is known, so an update that carries no `rawInput` cannot put `Bash` in place of the
+    // command a reader of the running turn is watching.
+    const stated = statedCommand(tool);
+    const command =
+      stated ?? (record.command === undefined ? toolCommand(tool) : undefined);
     if (
       command !== undefined &&
       (record.kind === "execute" || tool.kind === "execute")

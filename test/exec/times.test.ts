@@ -397,6 +397,50 @@ describe("taskTimes and a record that is not the turn running now", () => {
     );
   });
 
+  it("counts no time for a refused call that its adapter then reported as failed", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, startedEvent, at } = openTurnOf(events);
+    // The policy said no, and the agent's adapter closed the call as failed a minute later: the
+    // minute is not the tools', because nothing ran.
+    const refused: ToolCallRecord = {
+      kind: "execute",
+      title: "rm -rf /",
+      command: "rm -rf /",
+      startedAt: iso(at + 60_000),
+      endedAt: iso(at + 120_000),
+      status: "failed",
+      permission: "denied",
+      permissionAt: iso(at + 60_000),
+    };
+    const times = taskTimes(events, [], {
+      now: at + 600_000,
+      running: { sessionKey, startedEvent, toolCalls: [refused] },
+    });
+    expect(times.running).toMatchObject({ toolCalls: 1, openToolCalls: 0 });
+    expect(times.running?.toolMs).toBe(0);
+    expect(times.task).toMatchObject({ toolMs: 0, modelMs: 600_000 });
+    expect(times.commands).toEqual([
+      { command: "rm -rf /", runs: 1, timedRuns: 0, ms: 0 },
+    ]);
+  });
+
+  it("says nothing of commands in the table when the running turn has none", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, startedEvent, at } = openTurnOf(events);
+    const times = taskTimes(events, [], {
+      now: at + 5000,
+      running: { sessionKey, startedEvent, toolCalls: [] },
+    });
+    const text = renderTaskTimes("t-fresh", times);
+    expect(text).toContain("a turn is running: it started at");
+    expect(text).not.toContain("its commands are in the table");
+    expect(text).toContain(
+      "  commands of the agents' tool calls: none recorded\n",
+    );
+  });
+
   it("takes no record of another turn of the same conversation for the turn that is open", async () => {
     const run = await runTimesSample(ctx.home);
     const events = untilFirstTurn(retimed(run.events));

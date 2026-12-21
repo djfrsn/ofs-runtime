@@ -206,8 +206,12 @@ runner (the owner of the task's lease), when the turn started and when the row w
 (both from the machine's clock, as a turn's `durationMs` is), and the calls with their times
 (D-live-turn-1). The row is written when the turn starts and then at most once every two seconds
 while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
-the agent's messages must not wait for the store's writer on every tool call. It is deleted when
-the turn returns, however it ended, and nothing is written after a run was stopped.
+the agent's messages must not wait for the store's writer on every tool call. The write never
+waits for another process at all (its busy timeout is zero), and one that did not happen is tried
+again — by the next tool call, which is then written at once, and by a flush of its own — because
+what it failed to write is the start of a command that may run for forty minutes, or the end of
+one that has stopped. The row is deleted when the turn returns, however it ended, and nothing is
+written after a run was stopped.
 
 Only the **owner** of the task's lease writes the row, and a runner deletes only its own, so a
 runner that lost the task to a successor can neither overwrite nor remove the successor's record.

@@ -34,6 +34,16 @@ describe("displayWidth", () => {
       expect([symbol, displayWidth(symbol)]).toEqual([symbol, 1]);
   });
 
+  it("counts a picture of two cells for a character asked to be drawn as one", () => {
+    // `❤` is a narrow character; `❤️` is the same character with the emoji-presentation
+    // selector, which a terminal draws as a picture two cells wide.
+    expect(displayWidth("❤")).toBe(1);
+    expect(displayWidth("❤️")).toBe(2);
+    expect(displayWidth("❤️❤️❤️")).toBe(6);
+    // Characters joined into one picture are one picture: not three.
+    expect(displayWidth("👨‍👩‍👦")).toBe(2);
+  });
+
   it("counts no cell for a combining mark or a zero-width character", () => {
     expect(displayWidth("é")).toBe(1);
     expect(displayWidth("a​")).toBe(1);

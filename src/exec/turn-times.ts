@@ -29,16 +29,24 @@ export function intervalOf(
 }
 
 /**
+ * A call the permission policy refused. The runtime stopped it itself, so it ran for no time at
+ * all: the report of a task's time counts no second of it, whether the agent's adapter left it
+ * open or followed the refusal with a failed status of its own (D-live-turn-1).
+ */
+export function isRefusedCall(call: ToolCallRecord): boolean {
+  return call.permission === "denied";
+}
+
+/**
  * A call that is still running at the moment a report is made: it has a start, has not reached a
- * final status, and the permission policy did not refuse it. A refused call never ran — the
- * runtime stopped it itself — so its time is nobody's, and a report of a turn in flight counts
- * neither its seconds nor it among the calls that have not ended (D-live-turn-1).
+ * final status, and was not refused. A report of a turn in flight counts it among the calls that
+ * have not ended and counts its seconds so far; a refused one is in neither.
  */
 export function isOpenCall(call: ToolCallRecord): boolean {
   return (
     call.startedAt !== undefined &&
     call.endedAt === undefined &&
-    call.permission !== "denied"
+    !isRefusedCall(call)
   );
 }
 

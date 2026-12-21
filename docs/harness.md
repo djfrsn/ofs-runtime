@@ -254,6 +254,10 @@ they are when the agent **reported** a call and its end, and an adapter that rep
 when it has finished gives that call no duration. Not verified against a real agent yet: the
 tests use the mock ACP agent (`@calls`) and the scripted agent.
 
+What a call says its command is (`rawInput.command`) always wins over the tool's title: the title
+is taken only while nothing else is known, so an update that carries no raw input cannot put
+`Bash` in place of the command a reader of the running turn is watching.
+
 A turn request may carry `onToolCalls`. The collector calls it with every call of the turn so far
 when a call is first reported, when its command turns out to be another one than it first said (an
 adapter may report the tool's name first and the command it runs in an update), when the policy
@@ -261,9 +265,10 @@ answered its permission request — the answer is on the record before the call 
 refused call is never published as one that is running — and when it reaches a final status. The
 executor uses it to record the turn while it runs, so that a report of where the task's time went
 can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), D-live-turn-1). The
-listener keeps the calls in memory and writes them to the store at most once every two seconds,
-so an agent's messages and the cancel watcher never wait for the store's writer on every call. A
-listener that throws is ignored: the turn is the agent's work, not the recording of it.
+listener keeps the calls in memory and writes them to the store at most once every two seconds and
+never waits for another process's writer, so an agent's messages and the cancel watcher never wait
+on a call of their own; a write that did not happen is tried again. A listener that throws is
+ignored: the turn is the agent's work, not the recording of it.
 
 `TurnResult.text` is the agent's message text of the turn: the message segments
 (separated by tool calls) joined by a blank line, so a trailing `ofs-result` block is kept.

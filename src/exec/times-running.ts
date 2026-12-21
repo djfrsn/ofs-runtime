@@ -13,7 +13,12 @@
  * that did not return is, and never as running for ever.
  */
 import type { ToolCallRecord } from "../model/types.js";
-import { coveredMs, isOpenCall, type Interval } from "./turn-times.js";
+import {
+  coveredMs,
+  isOpenCall,
+  isRefusedCall,
+  type Interval,
+} from "./turn-times.js";
 
 /** The turn a live runner is running, as the report needs it. */
 export interface RunningTurn {
@@ -80,7 +85,7 @@ export interface RunningTurnTimes {
 
 /**
  * The intervals of the calls, one that is still running counted to `now`. A call the policy
- * refused is in none: it never ran (`isOpenCall`).
+ * refused is in none, however the adapter left it: it never ran (`isRefusedCall`).
  */
 function intervals(
   calls: readonly ToolCallRecord[],
@@ -89,8 +94,7 @@ function intervals(
   if (calls.every((call) => call.startedAt === undefined)) return undefined;
   const out: Interval[] = [];
   for (const call of calls) {
-    if (call.startedAt === undefined) continue;
-    if (call.endedAt === undefined && !isOpenCall(call)) continue;
+    if (call.startedAt === undefined || isRefusedCall(call)) continue;
     const start = Date.parse(call.startedAt);
     const end = call.endedAt === undefined ? now : Date.parse(call.endedAt);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start)

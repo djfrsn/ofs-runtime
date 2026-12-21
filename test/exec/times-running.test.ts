@@ -180,7 +180,9 @@ describe("the record a runner writes while its turn runs", () => {
     store.clearLiveTurn(taskId, session, "runner-b.1");
     expect(store.liveTurns(taskId)).toEqual([]);
   });
+});
 
+describe("the record as another process reads it", () => {
   it("is no part of the schema version: a store without the table opens read-only and has no running turn", () => {
     const factory = timesFactory(ctx.home, "older");
     const store = Store.open(factory);
@@ -202,14 +204,15 @@ describe("the record a runner writes while its turn runs", () => {
     expect(reader.readOnly).toBe(true);
   });
 
-  it("is read with the lease and the log in one snapshot, on a store opened read-only too", () => {
+  it("is read with the lease and the log in one snapshot, which a write of another process does not change", () => {
     const factory = timesFactory(ctx.home, "snapshot");
-    const store = Store.open(factory);
+    const session = "t-snapshot:builder";
     const taskId = "t-snapshot";
+    const store = Store.open(factory);
     store.acquireLease(taskId, "runner-a.1", 60_000);
     store.putLiveTurn({
       taskId,
-      sessionKey: `${taskId}:builder`,
+      sessionKey: session,
       startedEvent: "e-startofone",
       runner: "runner-a.1",
       startedAt: NOW,
@@ -218,31 +221,70 @@ describe("the record a runner writes while its turn runs", () => {
     });
     store.close();
     const reader = Store.openReadOnly(factoryPaths(factory));
-    const read = reader.snapshot(() =>
-      runningTurnOf(
+    const seen = reader.snapshot(() => {
+      // The first read fixes the snapshot.
+      const before = reader.liveTurns(taskId);
+      const inFlight = runningTurnOf(
         reader.leaseOwner(taskId),
-        reader.liveTurns(taskId),
+        before,
         NOW + 1000,
-      ),
-    );
-    expect(read).toMatchObject({ sessionKey: `${taskId}:builder` });
+      );
+      // The runner finishes its turn and forgets the record while the report is being made.
+      const writer = Store.open(factory);
+      writer.clearLiveTurn(taskId, session, "runner-a.1");
+      expect(writer.liveTurns(taskId)).toEqual([]);
+      writer.close();
+      // The report still reads the state it started from, not a half of two.
+      return { before, inFlight, after: reader.liveTurns(taskId) };
+    });
+    expect(seen.before).toHaveLength(1);
+    expect(seen.after).toEqual(seen.before);
+    expect(seen.inFlight).toMatchObject({ sessionKey: session });
+    // Outside the snapshot the reader sees what the other process did.
+    expect(reader.liveTurns(taskId)).toEqual([]);
     expect(reader.readOnly).toBe(true);
   });
 });
 
-/** A sink that counts what the writer asked of the store, and never touches a database. */
+/**
+ * A sink that counts what the writer asked of the store, and never touches a database. `busy`
+ * makes it answer as a store another process is writing to does: it wrote nothing.
+ */
 function sink() {
   const writes: LiveTurnRecord[] = [];
   const cleared: string[] = [];
+  const state = { busy: false };
   return {
     writes,
     cleared,
+    state,
     putLiveTurn: (turn: LiveTurnRecord) => {
+      if (state.busy) return false;
       writes.push(turn);
       return true;
     },
     clearLiveTurn: (taskId: string, sessionKey: string, runner: string) => {
       cleared.push(`${taskId}/${sessionKey}/${runner}`);
+    },
+  };
+}
+
+/** The flushes the writer arranged for later, run by hand so that no test waits for a timer. */
+function flushes() {
+  const due: Array<{ run: () => void; afterMs: number }> = [];
+  const schedule = (run: () => void, afterMs: number) => {
+    const entry = { run, afterMs };
+    due.push(entry);
+    return () => {
+      const at = due.indexOf(entry);
+      if (at >= 0) due.splice(at, 1);
+    };
+  };
+  return {
+    due,
+    schedule,
+    runDue: () => {
+      for (const entry of due.splice(0)) entry.run();
     },
   };
 }
@@ -285,6 +327,46 @@ describe("LiveTurnWriter", () => {
     writer.update([call("npm test", 0, 1)]);
     expect(store.writes).toHaveLength(2);
     expect(store.cleared).toEqual(["t-1/t-1:builder/runner-a.1"]);
+  });
+
+  it("tries again when a write did not happen, by itself and at the next tool call", () => {
+    const store = sink();
+    const timers = flushes();
+    const clock = { at: NOW };
+    const writer = new LiveTurnWriter(store, id, {
+      now: () => clock.at,
+      everyMs: 2000,
+      schedule: timers.schedule,
+    });
+    // Another process holds the writer while the long command of this turn starts.
+    store.state.busy = true;
+    writer.start();
+    clock.at += 10;
+    writer.update([running("npx vitest run test")]);
+    expect(store.writes).toEqual([]);
+    // The writer arranged a flush of its own: the start of that command must not wait for the
+    // agent's next tool call, which may never come.
+    expect(timers.due).toHaveLength(1);
+    store.state.busy = false;
+    clock.at += 50;
+    timers.runDue();
+    expect(store.writes).toHaveLength(1);
+    expect(store.writes[0]?.toolCalls).toEqual([
+      running("npx vitest run test"),
+    ]);
+    // A write that was attempted and did not happen leaves the record behind what is known, so
+    // the next tool call is written at once, inside the interval, instead of waiting it out.
+    store.state.busy = true;
+    clock.at += 2000;
+    writer.update([running("npm run check")]);
+    expect(store.writes).toHaveLength(1);
+    store.state.busy = false;
+    clock.at += 10;
+    writer.update([running("npm run check"), running("git status")]);
+    expect(store.writes).toHaveLength(2);
+    expect(store.writes[1]?.toolCalls).toHaveLength(2);
+    writer.finish();
+    expect(timers.due).toEqual([]);
   });
 
   it("writes nothing once the run was stopped", () => {

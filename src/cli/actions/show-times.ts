@@ -35,13 +35,34 @@ interface OneLine {
   cut: boolean;
 }
 
+/** Every control character: C0, the escape and delete, and the C1 block. */
+const CONTROL = /\p{Cc}/gu;
+
+/** `^[` for the escape character, `^?` for delete: a control character in caret notation. */
+function caret(character: string): string {
+  const code = character.codePointAt(0) ?? 0;
+  if (code < 0x20) return `^${String.fromCharCode(code + 0x40)}`;
+  return "^?";
+}
+
 /**
- * A command as one line: its runs of blanks made one and, unless `wide`, cut with `…` so that the
- * line fits a terminal, `rest` being the width of everything else on that line (the indent
- * included). Width is counted in cells, and the cut falls between characters.
+ * A command on one line, printable: its runs of blanks (spaces, tabs, newlines) made one, and
+ * every other control character written as `^[` instead of sent to the terminal. A command is
+ * text an agent wrote, and a report of a task that is running prints it **before** anything ran
+ * it: an escape sequence in it must not move the cursor, colour the table or clear the screen
+ * (D-command-width-1). `--json` carries the command as it was, byte for byte.
+ */
+function printable(command: string): string {
+  return command.replaceAll(/\s+/g, " ").trim().replaceAll(CONTROL, caret);
+}
+
+/**
+ * A command as one line: printable, and unless `wide` cut with `…` so that the line fits a
+ * terminal, `rest` being the width of everything else on that line (the indent included). Width
+ * is counted in cells, and the cut falls between the things a terminal draws.
  */
 function oneLine(command: string, rest: number, wide: boolean): OneLine {
-  const line = command.replaceAll(/\s+/g, " ").trim();
+  const line = printable(command);
   const room = Math.max(MIN_COMMAND, LINE_WIDTH - rest);
   if (wide || displayWidth(line) <= room) return { text: line, cut: false };
   return { text: cutToWidth(line, room), cut: true };
@@ -182,7 +203,7 @@ function checkLines(times: TaskTimes): string {
     times.checks
       .map(({ stage, name, runs, ms, command }) => {
         const failures = runs.filter((run) => !run.passed).length;
-        return `    ${stage}/${name}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${failures} failed, ${durationText(ms)} (${command.replaceAll(/\s+/g, " ")})\n`;
+        return `    ${stage}/${name}: ${runs.length} run${runs.length === 1 ? "" : "s"}, ${failures} failed, ${durationText(ms)} (${printable(command)})\n`;
       })
       .join("")
   );
@@ -202,7 +223,14 @@ function runningLine(times: TaskTimes): string {
       : `${durationText(running.toolMs)} of it in tool calls`;
   const open =
     running.openToolCalls > 0 ? `, ${running.openToolCalls} not ended` : "";
-  return `  a turn is running: it started at ${running.startedAt} in session ${running.sessionKey} and has run ${durationText(running.ms)} so far, measured to the time of this report (${running.reportedAt}); ${running.toolCalls} tool call${running.toolCalls === 1 ? "" : "s"} recorded so far${open}, ${tools}, and its commands are in the table below. Everything that has ended is counted to the event that ended it\n`;
+  // Only said when there is one: a turn that has just started has no command to point at, and
+  // neither has one whose calls are reads and edits.
+  const inTable = times.commands.some(
+    (command) => command.runningRuns !== undefined,
+  )
+    ? ", and its commands are in the table below"
+    : "";
+  return `  a turn is running: it started at ${running.startedAt} in session ${running.sessionKey} and has run ${durationText(running.ms)} so far, measured to the time of this report (${running.reportedAt}); ${running.toolCalls} tool call${running.toolCalls === 1 ? "" : "s"} recorded so far${open}, ${tools}${inTable}. Everything that has ended is counted to the event that ended it\n`;
 }
 
 /** What the table cannot say for this task, in words. */

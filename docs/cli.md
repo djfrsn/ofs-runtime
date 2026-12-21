@@ -506,13 +506,16 @@ event log.
 A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
 are for the grouping, and the line is cut with `…` so that the whole line, the runs and the time
 after it included, is at most 80 **cells of a terminal** (D-command-width-1). Cells, not
-characters: a command written in letters a terminal draws two cells wide is cut to half as many
-of them, and a character that would straddle the width is left out rather than halved. The
-grouping is by the whole command, so two commands that differ only after the cut are two entries
-with the same visible text; a note says the lines are cut. `--wide` prints every command whole,
-however long, and `--times --json` always carries the whole command. A runtime check's command is
-printed whole: it is written in the factory file by a person, not by an agent in the middle of a
-turn.
+characters: a command written in letters a terminal draws two cells wide, or in pictures (`❤️` is
+one character and two cells), is cut to half as many of them, and nothing a terminal draws as one
+thing is cut in half. A **control character** of a command is written in caret notation (`^[` for
+the escape character) instead of being sent to the terminal: a command is text an agent wrote, and
+the report prints it before anything has run it, so an escape sequence in it must not move the
+cursor or colour the table. The grouping is by the whole command, so two commands that differ only
+after the cut are two entries with the same visible text; a note says the lines are cut. `--wide`
+prints every command whole, however long, and `--times --json` always carries the command as it
+was, control characters and all. A runtime check's command is not cut: it is written in the
+factory file by a person, not by an agent in the middle of a turn.
 
 #### A turn that is running
 
@@ -534,14 +537,17 @@ task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000
 Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
 moment the report was made, and split by the calls the runner has recorded: a call that has not
 ended is counted to that same moment, since it is still running and no end is invented for it
-(381), unless the permission policy refused it: a refused call never ran, so it is in no time and
-among no call that has not ended.
+(381), unless the permission policy **refused** it: a refused call never ran, so none of its time
+is counted and it is among no call that has not ended, however the agent's adapter left it — open,
+or closed as failed after the refusal.
 
 **Its commands are in the table** beside those of the turns that returned: a run of the command
 the turn is in the middle of is counted to the moment of the report and says `1 still running`, so
 the command that is taking the time is named, which is what the report is for. Those commands are
 always listed, even when ten finished commands each took longer than the one that started a minute
-ago. A turn that did not return has no such record and no commands in the table (below).
+ago, and the line above the table says they are there only when there is one — a turn that has
+just started has no command to point at yet. A turn that did not return has no such record and no
+commands in the table (below).
 
 What a report says about everything else does not depend on when it is made (384): only this one
 turn and the task's own `wall` are counted to the moment of the report, which is printed in the

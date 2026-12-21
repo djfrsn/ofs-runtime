@@ -24,34 +24,70 @@ const WIDE =
  */
 const ZERO = /^(?:\p{Mn}|\p{Me}|\p{Cf}|​)$/u;
 
-/** How many cells one character takes: 0, 1 or 2. */
+/** How many cells one character takes on its own: 0, 1 or 2. */
 function cells(character: string): number {
   if (ZERO.test(character)) return 0;
   return WIDE.test(character) ? 2 : 1;
 }
 
+/** Asks a terminal to draw the character before it as a picture: `❤` is one cell, `❤️` two. */
+const EMOJI_PRESENTATION = "️";
+
+/** Joins the characters of one picture, which a terminal draws as one (`👨‍👩‍👦`). */
+const JOINER = "‍";
+
+/** One thing a terminal draws: its text, and the cells it takes. */
+interface Cluster {
+  text: string;
+  width: number;
+}
+
+/**
+ * The text as the things a terminal draws, one by one. A character followed by the
+ * emoji-presentation selector is one picture of **two** cells, and characters joined by the
+ * zero-width joiner are one picture too; a combining mark belongs to the character before it.
+ */
+function* clusters(text: string): Generator<Cluster> {
+  const characters = [...text];
+  let index = 0;
+  while (index < characters.length) {
+    const first = characters[index] ?? "";
+    let taken = first;
+    let width = cells(first);
+    index += 1;
+    for (; index < characters.length; index += 1) {
+      const next = characters[index] ?? "";
+      const joined = taken.endsWith(JOINER) || next === JOINER;
+      if (next === EMOJI_PRESENTATION) width = 2;
+      else if (!joined && cells(next) !== 0) break;
+      else if (joined) width = Math.max(width, cells(next));
+      taken += next;
+    }
+    yield { text: taken, width };
+  }
+}
+
 /** How many cells `text` takes in a terminal. */
 export function displayWidth(text: string): number {
   let width = 0;
-  for (const character of text) width += cells(character);
+  for (const cluster of clusters(text)) width += cluster.width;
   return width;
 }
 
 /**
  * `text` cut to at most `width` cells, with `…` (one cell) in place of what was cut; the text
- * itself when it already fits. The cut falls between characters, never inside one, and a
- * character that would straddle the width is left out rather than halved.
+ * itself when it already fits. The cut falls between the things a terminal draws, never inside
+ * one, and one that would straddle the width is left out rather than halved.
  */
 export function cutToWidth(text: string, width: number): string {
   if (displayWidth(text) <= width) return text;
   const room = Math.max(0, width - 1);
   let taken = "";
   let used = 0;
-  for (const character of text) {
-    const next = cells(character);
-    if (used + next > room) break;
-    taken += character;
-    used += next;
+  for (const cluster of clusters(text)) {
+    if (used + cluster.width > room) break;
+    taken += cluster.text;
+    used += cluster.width;
   }
   return `${taken}…`;
 }

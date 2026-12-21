@@ -171,6 +171,27 @@ describe("the table of commands of a task that is running", () => {
     expect(text).not.toContain("npm run step-10:");
   });
 
+  it("writes a control character of a command visibly instead of sending it to the terminal", async () => {
+    const run = await runTimesSample(ctx.home);
+    // A command an agent wrote, printed before anything ran it: the escape sequence would clear
+    // the screen and colour the rest of the table if it were passed through.
+    const esc = String.fromCharCode(27);
+    const bell = String.fromCharCode(7);
+    const command = `echo ${esc}[2J${esc}[1;31mgone${bell}`;
+    const times = {
+      ...taskTimes(retimed(run.events), run.turns),
+      commands: [{ command, runs: 1, timedRuns: 1, ms: 1000 }],
+    };
+    const text = renderTaskTimes("t-escape", times);
+    expect(text).toContain("    echo ^[[2J^[[1;31mgone^G: 1 run, 1.0 s\n");
+    expect(text).not.toContain(esc);
+    expect(text).not.toContain(bell);
+    // `--wide` prints the command whole and still prints no control character.
+    const wide = renderTaskTimes("t-escape", times, { wide: true });
+    expect(wide).toContain("echo ^[[2J^[[1;31mgone^G");
+    expect(wide).not.toContain(esc);
+  });
+
   it("says the lines are cut only when one was, not when a command holds the mark itself", async () => {
     const run = await runTimesSample(ctx.home);
     const times = {
