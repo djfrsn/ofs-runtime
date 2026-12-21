@@ -1,5 +1,5 @@
 /**
- * The last look before the push is bound to the publication (docs/delivery.md, decision D-sync-5):
+ * The last look before the push is bound to the publication (docs/delivery.md, decision 413):
  * it is taken on the base the delivery asks for, which the update after the push gives the pull
  * request, and nothing of the pull request changes before it. A look that holds the push back
  * stops the delivery there.

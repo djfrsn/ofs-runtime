@@ -18,7 +18,7 @@ import type { OfsEvent } from "./events.js";
 /**
  * How many merges one attempt makes at most: the first, and the ones made when the target moved
  * while the checks ran. A target that moves again past it rejects the attempt — no merge is made
- * and nothing is pushed — and the next attempt syncs again (docs/delivery.md, decision D-sync-5).
+ * and nothing is pushed — and the next attempt syncs again (docs/delivery.md, decision 413).
  */
 export const SYNC_ROUNDS_MAX = 3;
 

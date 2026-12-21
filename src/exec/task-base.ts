@@ -41,7 +41,7 @@ async function gitLine(
 
 /**
  * The commit the task's **own** change is measured from, once the runtime synced the branch with
- * a target (`x-ofs.deliver.sync`, docs/delivery.md, decision D-sync-1): the merge base of that
+ * a target (`x-ofs.deliver.sync`, docs/delivery.md, decision 409): the merge base of that
  * target and the task's head, as the forge measures a pull request — so the target's commits that
  * a merge brought in are not the task's change. Once the head holds the target, that is the
  * target itself; before (a conflict not merged yet) it is the newest commit the two share — the

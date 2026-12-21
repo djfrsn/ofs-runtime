@@ -5,7 +5,7 @@
  * `x-ofs.defaults.commit: off`).
  *
  * Once a delivery synced the branch with its target (`x-ofs.deliver.sync`), `base` is the merge
- * base of that target and the head (`ownChangeBase`, decision D-sync-1): the target's commits a
+ * base of that target and the head (`ownChangeBase`, decision 409): the target's commits a
  * merge brought in are not the task's change, and neither the reviewer nor the risk rules read
  * them as such.
  */

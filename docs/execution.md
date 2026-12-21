@@ -739,7 +739,7 @@ worktree such as `origin/HEAD`, which the task's agent can move (E6,
   recorded base's history is taken — whether it descends from the recorded base, or shares no
   line with it, as when the task's parent was squash-merged into the target: after a later
   conflict that is the earlier target the branch already holds. For a task that never synced it
-  is the recorded base (decision D-sync-1). A last look before the push that names a target the
+  is the recorded base (decision 409). A last look before the push that names a target the
   checks did not run with runs them again, so the value they were given is the published one's.
 
 ### Documents of a task

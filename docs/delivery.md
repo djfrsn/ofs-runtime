@@ -850,7 +850,7 @@ Off unless a factory asks for it, and only beside `rework` (`x-ofs/deliver-sync`
    would send the checks round a fourth time in one attempt (three merges or new targets already)
    is recorded as `blocked`, with no merge in it, the attempt is rejected — nothing is pushed —
    and the next attempt syncs and checks again. A fetch that fails is recorded and the delivery
-   goes on (decision D-sync-5). So the newest sync in the log always names the base and target
+   goes on (decision 413). So the newest sync in the log always names the base and target
    the delivered commit was last looked at and checked with.
 
 **A conflict is not a failure of the task.** Nothing was changed — the branch is as the review saw
@@ -863,7 +863,7 @@ commit off (`x-ofs.defaults.commit: off`) is asked in the repair to conclude the
 (`git commit --no-edit`). Every conflicted file is listed, one per line as a JSON string, in the part of
 the repair that is untrusted output, so a file's name cannot pose as an instruction. Its ordinary
 edges apply, so a review follows, and the next delivery syncs again (`conflict`, decision
-D-sync-2). A target that shares no history with the branch (it was replaced) cannot be merged at
+410). A target that shares no history with the branch (it was replaced) cannot be merged at
 all, and is sent through `rework` the same way with the reason (`refused`): delivering a branch
 known not to hold its target is what the setting is there to prevent.
 
@@ -898,7 +898,7 @@ the recorded base itself), while one that is not in the recorded base's history 
 it descends from it or shares no line with it — as for a task started on top of a parent that was
 squash-merged into the target, whose recorded base (the parent's tip) is no ancestor of the
 target. After a conflict with a target that moved again it is the earlier target the branch
-already holds. For a task that never synced it is the recorded base (decision D-sync-1). The
+already holds. For a task that never synced it is the recorded base (decision 409). The
 lines a posted review may comment on belong to the published commit, so they are measured from
 the target synced before the last `deliver.pull_request`: a later delivery that fetched another
 target and then went to rework, or failed, published nothing.
@@ -909,7 +909,7 @@ a clean merge that changed files the task also changed — git merged both sides
 conflict. Such a merge is checked and delivered without another review: the clean check runs on
 the merged result. The files are recorded in the event (`overlap`), and the pull request's test
 plan leaves its box empty for a person: "left for a person: git merged files both sides changed
-without a conflict, read them in the merge", with the files (decision D-sync-3).
+without a conflict, read them in the merge", with the files (decision 411).
 
 **The record.** One `deliver.synced` per sync before the checks, whatever came of it, and one per
 last look that did not find in place the base and target the attempt's newest sync named

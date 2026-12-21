@@ -2266,7 +2266,7 @@ export class Executor {
    * The last look at the target of a stage that syncs, as the hook the delivery calls just before
    * the push, on the base it publishes against (`fresh.ts`): after the checks, the evidence and
    * the documents, so a target that moved while any of them ran is merged and checked again
-   * rather than pushed against (decision D-sync-5). The events of a look that lets the delivery go
+   * rather than pushed against (decision 413). The events of a look that lets the delivery go
    * on are kept in `look.events`; a look that sends the work elsewhere holds the push back and
    * leaves the step to commit instead in `look.held`.
    */
@@ -3208,7 +3208,7 @@ export class Executor {
 
   /**
    * `OFS_TASK_BASE` for a command running in `dir`: the base the log holds, measured from the
-   * target the task last synced with, if it did (decision D-sync-1).
+   * target the task last synced with, if it did (decision 409).
    */
   private taskBase(rs: RunState, dir: string): Promise<string | undefined> {
     const synced = syncedTarget(this.store.events(rs.task.id));

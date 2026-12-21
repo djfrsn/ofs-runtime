@@ -271,7 +271,7 @@ case) — so a machine that lists `OFS_TASK_BASE` in `commands.env.pass`, and a 
 in `x-ofs.run.env`, reach no command under it, and a condition over what a task changed cannot be
 steered by the task (decision 351). A `finally` step and a proof command are not given it.
 Once a delivery synced the task's branch with its target, the base is measured from that
-target ([delivery.md](delivery.md#syncing-with-the-target-branch), decision D-sync-1).
+target ([delivery.md](delivery.md#syncing-with-the-target-branch), decision 409).
 
 `ofs doctor` prints the names — never the values — a command would be given on this machine,
 under a heading of its own, so a tool that cannot find a variable it needs is one list away

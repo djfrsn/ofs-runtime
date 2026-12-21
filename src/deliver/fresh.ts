@@ -1,6 +1,6 @@
 /**
  * The last look at the target before the push of a stage that syncs (`x-ofs.deliver.sync`,
- * docs/delivery.md, decision D-sync-5), bound to the delivery itself: it is taken after the
+ * docs/delivery.md, decision 413), bound to the delivery itself: it is taken after the
  * description's key functions are checked and right before the push, on the base the delivery
  * asks for — the one the update after the push gives the pull request. Nothing of the pull
  * request is changed before the push: a look that sends the work elsewhere leaves it as it was.

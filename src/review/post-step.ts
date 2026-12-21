@@ -162,7 +162,7 @@ async function post(
   const tree = worktreeOf(ask);
   if ("problem" in tree) return tree;
   // The pull request's diff starts where the forge's does: after a target sync, at the merge base
-  // of the target the published commit was synced with and that commit (decision D-sync-1).
+  // of the target the published commit was synced with and that commit (decision 409).
   const synced = publishedTarget(ask.events);
   const base = await ownChangeBase(tree.dir, tree.base, synced, pr.commit);
   const diff = await linesOf(tree.dir, base, pr.commit);
