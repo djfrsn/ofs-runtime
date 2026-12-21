@@ -43,14 +43,12 @@ export interface GateNoteView {
   text: string;
   /** When the note was written. */
   at: string;
-  /** True when it is older than the machine's limit; computed when read, never stored. */
-  stale: boolean;
   /**
-   * The limit `stale` was decided against, in seconds. The page decides staleness again from
-   * `at` as its own clock passes it: a gate nobody touches sends no event, and nothing else would
-   * reload the page while the note goes stale.
+   * True when it is older than the machine's limit; computed when the server read it, never
+   * stored. A gate nobody touches sends no event, so a view that shows gates reads them again
+   * every minute (`GATE_REFRESH`) and this answer is never older than that.
    */
-  staleAfterSeconds: number;
+  stale: boolean;
 }
 
 export interface GateView {

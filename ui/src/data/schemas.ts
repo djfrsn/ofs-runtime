@@ -42,7 +42,6 @@ const gateNote = z.object({
   text: z.string(),
   at: z.string(),
   stale: z.boolean(),
-  staleAfterSeconds: z.number(),
 }) satisfies z.ZodType<GateNoteView>;
 
 const gate = z.object({

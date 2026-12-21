@@ -90,12 +90,6 @@ const EXPECTED = {
   stale: false,
 };
 
-/**
- * The same note for a reader that keeps the record and shows it later: with the limit staleness
- * was decided against, which the control room's page reads its own clock against.
- */
-const WITH_LIMIT = { ...EXPECTED, staleAfterSeconds: 30 * 60 };
-
 describe("a note is not a lock", () => {
   it("leaves ofs answer exactly as it was, for another answerer, and the answer ends the note", async () => {
     const g = await atShipGate(temp, "notalock");
@@ -152,7 +146,7 @@ describe("the readers of a gate's note", () => {
 
     // The commands themselves, not the API they read: `ofs inbox --json` prints the gates, and
     // `ofs show --json` the task with its gates, each carrying the note.
-    const aged = { ...WITH_LIMIT, ageSeconds: 5 * 60 };
+    const aged = { ...EXPECTED, ageSeconds: 5 * 60 };
     const [listed] = parseJson(
       z.array(gateJson),
       (await g.run(["inbox", "--json"], { now: at })).out,
@@ -209,17 +203,17 @@ describe("the readers of a gate's note", () => {
     });
     try {
       const inbox = await httpJson<InboxResponse>(server.port, "/api/inbox");
-      expect(inbox.open[0]?.note).toEqual(WITH_LIMIT);
+      expect(inbox.open[0]?.note).toEqual(EXPECTED);
       const overview = await httpJson<OverviewResponse>(
         server.port,
         "/api/overview",
       );
-      expect(overview.gates[0]?.note).toEqual(WITH_LIMIT);
+      expect(overview.gates[0]?.note).toEqual(EXPECTED);
       const task = await httpJson<TaskResponse>(
         server.port,
         `/api/task/${g.taskId}`,
       );
-      expect(task.task.openGates[0]?.note).toEqual(WITH_LIMIT);
+      expect(task.task.openGates[0]?.note).toEqual(EXPECTED);
     } finally {
       await server.close();
       home.close();

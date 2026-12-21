@@ -129,8 +129,6 @@ export const gateJson = z.looseObject({
       at: z.string(),
       ageSeconds: z.number(),
       stale: z.boolean(),
-      /** The limit `stale` was decided against, for a reader that shows the note later. */
-      staleAfterSeconds: z.number(),
     })
     .optional(),
 });

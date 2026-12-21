@@ -112,6 +112,14 @@ export interface ResourceOptions {
    * that time (the Map's live layer waited 250 ms). The first load never waits.
    */
   readonly debounceMs?: number;
+  /**
+   * Reads it again every this many milliseconds, besides the events. For what the server computes
+   * from **its own clock** rather than from the log — the note on a gate, which goes stale while
+   * nothing happens to the gate (`ofs gate note`, docs/ui.md) — and for the one reload an event
+   * can lose, because a reload that arrives while a request is in flight is dropped and the next
+   * read is what shows the change. Nothing is shown as loading for a re-read.
+   */
+  readonly refreshMs?: number;
 }
 
 /**
@@ -128,6 +136,7 @@ export function useResource<T>(
   const [resource, setResource] = useState<Resource<T>>({ kind: "loading" });
   const follow = options.follow ?? true;
   const debounceMs = options.debounceMs ?? 0;
+  const refreshMs = options.refreshMs ?? 0;
   const taskId = options.filter?.taskId;
   const factoryId = options.filter?.factoryId;
   const typesKey = options.filter?.types?.join("\n");
@@ -183,12 +192,16 @@ export function useResource<T>(
     setResource({ kind: "loading" });
     load();
     const unsubscribe = follow ? feed.onAppend(onEvents) : () => undefined;
+    // Besides the events: what the server computes from its own clock goes on changing while the
+    // log does not (`refreshMs`).
+    const repeat = refreshMs > 0 ? setInterval(load, refreshMs) : null;
     return () => {
       active = false;
       unsubscribe();
       if (timer !== null) clearTimeout(timer);
+      if (repeat !== null) clearInterval(repeat);
     };
-  }, [fetcher, feed, path, schema, follow]);
+  }, [fetcher, feed, path, schema, follow, refreshMs]);
 
   return resource;
 }

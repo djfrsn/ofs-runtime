@@ -116,7 +116,6 @@ function inbox(over: Partial<InboxResponse> = {}): InboxResponse {
           text: "waiting for the owner to read it",
           at: "2026-03-08T10:30:00.000Z",
           stale: true,
-          staleAfterSeconds: 1800,
         },
       }),
     ],
@@ -205,7 +204,6 @@ test("a gate somebody is looking at carries their note, marked stale when it is"
       text: "checks green, reading the diff",
       at: "2026-03-08T11:55:00.000Z",
       stale: false,
-      staleAfterSeconds: 1800,
     },
   });
   show(json(inbox({ open: [noted, second] })));

@@ -441,10 +441,9 @@ session the runtime itself started. The MCP server and every other agent-facing 
 A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
 shown as stale by every reader. Staleness is computed when the note is read, from the event's time
 and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
-written to the log or the store (`D-note-1`). A record carries the limit it was decided against
-(`staleAfterSeconds` in `--json` and in the control room's API), so a reader that keeps the record
-and shows it later — a page left open — decides again by its own clock instead of showing an
-answer's `stale` for as long as it is open.
+written to the log or the store (`D-note-1`). A reader that keeps an answer and shows it for a
+while reads again rather than ageing it itself: the control room's gate views re-read every minute
+([`ui.md`](ui.md)), because a gate nobody touches sends no event while its note goes stale.
 
 ```console
 $ ofs gate note g-x7cw2p --text "verifying the branch, checks running"

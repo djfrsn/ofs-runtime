@@ -29,6 +29,11 @@ header badge says what it is about in its own text — **event feed: live** — 
 If the stream stops (the server stopped, the laptop slept), it says
 **event feed: not live since HH:MM:SS · retrying**, and the page reconnects on its own.
 
+The views that show **open gates** (the overview, the inbox and a task page) also read their gates
+again every minute. A gate carries one thing the log does not decide — whether the note on it is
+stale, which the server works out from its own clock when it reads ([`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json))
+— and a gate nobody touches sends no event at all, so there would be nothing to follow.
+
 The document title carries what needs a person while that is above zero: `(3) Inbox · ofs control
 room`. It counts the same things the overview's **Needs you** does (open gates and failed tasks)
 and follows the event stream, so a window in the background still says that something is waiting.
@@ -173,11 +178,13 @@ First the **open gates** of every factory, oldest first. Each one shows, for one
   [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). It is a note,
   not a claim: whoever may answer the gate still answers it, and this page writes no note. The
   overview's gates and the task page's open gates carry the same line (`note` in the API's gate
-  record: `by`, `delegate?`, `text`, `at`, `stale`, `staleAfterSeconds`). The line **goes stale
-  while you watch it**: a gate nobody touches sends no event, so nothing would reload the page,
-  and the card reads the note's age against its own clock (the server's `now` of the response plus
-  the time passed since, looked at again every 30 seconds) and the limit the server sent. Fresh is
-  never shown for longer than it is true;
+  record: `by`, `delegate?`, `text`, `at`, `stale`). Whether it is stale is the **server's** answer,
+  by its own clock and the machine's limit, as it is for every other reader; the page shows what it
+  was told and decides nothing of its own. Because a gate nobody touches sends no event — while its
+  note goes stale, is withdrawn or is replaced — the three views that show gates (this one, the
+  overview and a task page) **read their gates again every minute** besides the events they follow,
+  so what is shown is at most a minute behind a fresh read, and a reload an event lost (one that
+  arrived while a request was in flight) is picked up by the next read;
 - the task's request, in full;
 - the accepted outputs of the gate's stage, as they are stored;
 - every commit of the task with its changed paths (the log keeps at most 50 per commit, and says

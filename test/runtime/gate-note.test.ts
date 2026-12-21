@@ -101,6 +101,13 @@ describe("ofs gate note: a person's note", () => {
       "at most 200 characters, and this --text has 201",
     );
 
+    // Characters, not the units JavaScript stores them in: 201 emoji are 201 characters, not 402.
+    const tooManyEmoji = await note(g, "\u{1F642}".repeat(201));
+    expect(tooManyEmoji.code).toBe(2);
+    expect(tooManyEmoji.err).toContain(
+      "at most 200 characters, and this --text has 201",
+    );
+
     const both = await g.run(
       ["gate", "note", g.gateId, "--text", "looking", "--clear"],
       { now: BASE },
@@ -109,11 +116,15 @@ describe("ofs gate note: a person's note", () => {
     expect(both.err).toContain("--text and --clear ask for opposite things");
     expect(await payloads(g, "gate.noted")).toEqual([]);
 
-    // The spaces around the text are taken off, and the note is what is left.
+    // The spaces around the text are taken off, and the note is what is left. Two hundred emoji
+    // are two hundred characters, so that note is written as it was given.
     const spaced = await note(g, "   verifying the branch   ");
     expect(spaced.code, spaced.err).toBe(0);
+    const emoji = await note(g, "\u{1F642}".repeat(200), BASE + MINUTE);
+    expect(emoji.code, emoji.err).toBe(0);
     expect(await payloads(g, "gate.noted")).toMatchObject([
       { text: "verifying the branch" },
+      { text: "\u{1F642}".repeat(200) },
     ]);
   });
 

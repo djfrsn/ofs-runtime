@@ -44,7 +44,11 @@ interface GateNoteWriter {
   interactive?: boolean;
 }
 
-/** The events of a gate's note. The executor reads neither: they hold no task back. */
+/**
+ * The events of a gate's note. They hold no task back: the only place the executor meets them is
+ * the replay of the whole log it makes before a task leaves a gate (`verifyGateAnswer`, decision
+ * 254), which folds them like any other event and lets the task go on (docs/events.md).
+ */
 export interface GateNotePayloadMap {
   /** A note was written on an open gate; it replaces any note the gate had. */
   "gate.noted": GateNoteWriter & { text: string };
