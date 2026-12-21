@@ -4,8 +4,8 @@
 
 A runtime for the [Open Factory Spec](https://github.com/warpdotdev/open-factory-spec) (OFS) v0.2.0.
 
-An OFS _software factory_ is a folder of plain files: `factory.yaml`, a few workers (prompts
-with a model), and a _blueprint_ of stages, transitions and human gates. `ofs-runtime` reads
+An OFS *software factory* is a folder of plain files: `factory.yaml`, a few workers (prompts
+with a model), and a *blueprint* of stages, transitions and human gates. `ofs-runtime` reads
 that folder and runs the blueprint, stage by stage, through coding agents such as Claude Code,
 Codex or OpenCode. The process is enforced in code, not by asking a model to follow it:
 
@@ -179,37 +179,37 @@ credential: [Signing in](docs/harness.md#signing-in). Also
 Every agent is driven over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
 A worker's `harness.type` (or the machine's default) selects the adapter.
 
-| `harness.type` | Program                                                                             | Tested with           | Result                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `claude-code`  | `@agentclientprotocol/claude-agent-acp` 0.118.1 (bundled, with Claude Code 2.1.347) | Haiku 4.5, Opus 5.5   | **Tested.** On 0.118.1: the adapter test (a bug fix with a check, session resume, a denied command). The rest of this row was run on 0.66.0 and not again: A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy.                                 |
-| `codex`        | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself)                      | `gpt-5.6-luna`        | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
-| `opencode`     | `opencode acp` 1.18.30 (install it yourself)                                        | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested.                                                                                                                                                                                                                                                |
-| anything else  | any ACP agent, added under `adapters:` in the machine config                        | none                  | **Untested.**                                                                                                                                                                                                                                                                                                                                                                                             |
+| `harness.type` | Program | Tested with | Result |
+| --- | --- | --- | --- |
+| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.118.1 (bundled, with Claude Code 2.1.347) | Haiku 4.5, Opus 5.5 | **Tested.** On 0.118.1: the adapter test (a bug fix with a check, session resume, a denied command). The rest of this row was run on 0.66.0 and not again: A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
+| `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
+| `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
+| anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
 
 All of these runs were on macOS. The table says what was run, not what should work.
 
 ## The CLI
 
-| Command                                                          | What it does                                                                                                                     |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `ofs validate <dir>`                                             | Checks a factory folder against the spec's schemas and cross-file rules.                                                         |
-| `ofs resolve <dir>`                                              | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
-| `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts.                                                                    |
-| `ofs models <adapter>`                                           | The models that agent offers on this machine, and its default. Sends no prompt, spends nothing.                                  |
-| `ofs run "<request>"`                                            | Creates a task and runs it here until it completes, fails or waits at a gate.                                                    |
-| `ofs start [--drain]`                                            | One long-running process for every registered factory, with a global parallel limit.                                             |
-| `ofs inbox`                                                      | The open gates of every factory.                                                                                                 |
-| `ofs answer <gate> [choice]`                                     | Answers a gate. Human only.                                                                                                      |
-| `ofs gate note <gate> --text "..."`                              | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering.           |
-| `ofs tasks`, `show <task>`, `log <task>`                         | What is running, a task's state, and its full event log.                                                                         |
-| `ofs verify <task>`, `verify --all`                              | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only.        |
-| `ofs cancel`, `retry`, `resume`, `clean`                         | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees.                              |
-| `ofs resolve <task> --note "..."`                                | Records that a person finished a failed or cancelled task's work by hand. The status does not change. Human only.                |
-| `ofs accept <task>`, `accept --all`                              | Let a task run under factory files that changed since it started. Human only.                                                    |
-| `ofs evidence <task>`                                            | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof.                                  |
-| `ofs score <task>`, `ofs bench <suite>`                          | LLM-judge scorers and benchmarks that compare configurations.                                                                    |
-| `ofs bench reviewers`                                            | Plants known bugs in changes and counts how many each reviewer model catches.                                                    |
-| `ofs mcp`                                                        | The MCP server for your own coding agent.                                                                                        |
+| Command | What it does |
+| --- | --- |
+| `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
+| `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
+| `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
+| `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
+| `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
+| `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
+| `ofs inbox` | The open gates of every factory. |
+| `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
+| `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
+| `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
+| `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |
+| `ofs resolve <task> --note "..."` | Records that a person finished a failed or cancelled task's work by hand. The status does not change. Human only. |
+| `ofs accept <task>`, `accept --all` | Let a task run under factory files that changed since it started. Human only. |
+| `ofs evidence <task>` | Writes the task's evidence sheet: one HTML file with every criterion, its status and its proof. |
+| `ofs score <task>`, `ofs bench <suite>` | LLM-judge scorers and benchmarks that compare configurations. |
+| `ofs bench reviewers` | Plants known bugs in changes and counts how many each reviewer model catches. |
+| `ofs mcp` | The MCP server for your own coding agent. |
 
 One factory per project, at any path; one runtime for all of them. Inside a checkout, commands
 find the factory that drives that repository. Full reference: [`docs/cli.md`](docs/cli.md).
@@ -243,7 +243,7 @@ stages:
       checks:
         - name: tests
           run: npm test
-      maxAttempts: 3 # re-asks when a check or the output shape fails
+      maxAttempts: 3          # re-asks when a check or the output shape fails
     gates:
       ship:
         prompt: The tests pass. Ship the change?
@@ -357,23 +357,19 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
 
   ```yaml
   roles:
-    foreman: { adapter: claude-code, model: sonnet } # the foreman too: see below
-    worker: { adapter: claude-code, model: opus }
+    foreman:  { adapter: claude-code, model: sonnet }   # the foreman too: see below
+    worker:   { adapter: claude-code, model: opus }
     reviewer:
       adapter: claude-code
       model: sonnet
-      escalation: { model: claude-fable-5 } # a stronger model, for high-risk changes
-      candidates: # other providers, if you have them
-        - {
-            adapter: codex,
-            model: gpt-5.6-luna,
-            escalation: { model: gpt-6.1-sol },
-          }
+      escalation: { model: claude-fable-5 }        # a stronger model, for high-risk changes
+      candidates:                                   # other providers, if you have them
+        - { adapter: codex, model: gpt-5.6-luna, escalation: { model: gpt-6.1-sol } }
   ```
 
 - **Give every worker a role, the foreman included.** A worker without one runs on what the
   factory files say, on every machine, so one worker left out keeps calling that provider. `ofs
-validate` and `ofs doctor` warn when a factory uses roles on some workers only
+  validate` and `ofs doctor` warn when a factory uses roles on some workers only
   (`roles/partial`) and name the workers and the adapter they run on. Mixing is allowed; the
   warning only makes it visible.
 
@@ -471,7 +467,7 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   accidents. The permission rules behind it match a command's text and the paths it names: a
   script file or a variable gets past them ([`docs/harness.md`](docs/harness.md#permission-policy)
   lists what they cover). A process that runs as your OS user could still write the state store. `ofs verify
-<task>` finds a state store written that way afterwards: it rebuilds the task from its events
+  <task>` finds a state store written that way afterwards: it rebuilds the task from its events
   and reports every row that the events do not lead to. A task leaves a gate only when the log
   holds the answer; a gate row written by hand opens the gate again. An event appended to the
   log by such a process is not detected, and a task position written past a gate is only
@@ -499,30 +495,30 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
 
 ## Documentation
 
-|                                                                              |                                                                                                             |
-| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [`docs/architecture.md`](docs/architecture.md)                               | The layers, the state folder, the `x-ofs` settings                                                          |
-| [`docs/cli.md`](docs/cli.md)                                                 | Every command, exit codes, who can answer a gate                                                            |
-| [`docs/config.md`](docs/config.md)                                           | The machine config                                                                                          |
-| [`docs/validation.md`](docs/validation.md)                                   | Every rule `ofs validate` checks                                                                            |
-| [`docs/components.md`](docs/components.md)                                   | `extends`, sources, versions, parameters                                                                    |
-| [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log                                                                              |
-| [`docs/harness.md`](docs/harness.md)                                         | ACP adapters, the environment, the permission policy                                                        |
-| [`docs/mcp.md`](docs/mcp.md)                                                 | The MCP server and the Claude Code plugin                                                                   |
-| [`docs/measure.md`](docs/measure.md)                                         | Scorers and benchmarks                                                                                      |
-| [`docs/benchmarks.md`](docs/benchmarks.md)                                   | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex                                   |
-| [`docs/review.md`](docs/review.md)                                           | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers`                         |
-| [`docs/proof.md`](docs/proof.md)                                             | Proof plans, evidence the runtime collects, the evidence sheet                                              |
-| [`docs/delivery.md`](docs/delivery.md)                                       | The push and the pull request the runtime opens, and what a person sets up for it                           |
-| [`docs/review-loop.md`](docs/review-loop.md)                                 | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
-| [`docs/ui.md`](docs/ui.md)                                                   | The control room (`ofs ui`): views, numbers, security model, browser tests                                  |
-| [`docs/improve.md`](docs/improve.md)                                         | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked               |
-| [`docs/dogfood.md`](docs/dogfood.md)                                         | The record of this repository changed through its own factory: tasks, costs, interventions, frictions       |
-| [`docs/principles.md`](docs/principles.md)                                   | The six properties every feature is designed and reviewed against                                           |
-| [`docs/quality.md`](docs/quality.md)                                         | The quality gate: what `npm run check` rejects, and the pins that may only fall                             |
-| [`docs/status.md`](docs/status.md)                                           | Each milestone, its eval, and the real result                                                               |
-| [`docs/roadmap.md`](docs/roadmap.md)                                         | What remains, and a proposed order for 0.2.x and 0.3                                                        |
-| [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md)           | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools       |
+| | |
+| --- | --- |
+| [`docs/architecture.md`](docs/architecture.md) | The layers, the state folder, the `x-ofs` settings |
+| [`docs/cli.md`](docs/cli.md) | Every command, exit codes, who can answer a gate |
+| [`docs/config.md`](docs/config.md) | The machine config |
+| [`docs/validation.md`](docs/validation.md) | Every rule `ofs validate` checks |
+| [`docs/components.md`](docs/components.md) | `extends`, sources, versions, parameters |
+| [`docs/execution.md`](docs/execution.md), [`docs/events.md`](docs/events.md) | How a task runs; the event log |
+| [`docs/harness.md`](docs/harness.md) | ACP adapters, the environment, the permission policy |
+| [`docs/mcp.md`](docs/mcp.md) | The MCP server and the Claude Code plugin |
+| [`docs/measure.md`](docs/measure.md) | Scorers and benchmarks |
+| [`docs/benchmarks.md`](docs/benchmarks.md) | A real run: Claude Opus and Sonnet, a local model through OpenCode, Codex |
+| [`docs/review.md`](docs/review.md) | Roles per machine, risk tiers, the most independent reviewer, `ofs bench reviewers` |
+| [`docs/proof.md`](docs/proof.md) | Proof plans, evidence the runtime collects, the evidence sheet |
+| [`docs/delivery.md`](docs/delivery.md) | The push and the pull request the runtime opens, and what a person sets up for it |
+| [`docs/review-loop.md`](docs/review-loop.md) | The review loop from people: the wait on the pull request, the fix plan approved at a gate, the update push |
+| [`docs/ui.md`](docs/ui.md) | The control room (`ofs ui`): views, numbers, security model, browser tests |
+| [`docs/improve.md`](docs/improve.md) | `ofs improve`: signals, patterns, proposals, what a proposal may change and how it is checked |
+| [`docs/dogfood.md`](docs/dogfood.md) | The record of this repository changed through its own factory: tasks, costs, interventions, frictions |
+| [`docs/principles.md`](docs/principles.md) | The six properties every feature is designed and reviewed against |
+| [`docs/quality.md`](docs/quality.md) | The quality gate: what `npm run check` rejects, and the pins that may only fall |
+| [`docs/status.md`](docs/status.md) | Each milestone, its eval, and the real result |
+| [`docs/roadmap.md`](docs/roadmap.md) | What remains, and a proposed order for 0.2.x and 0.3 |
+| [`docs/design/agent-messaging.md`](docs/design/agent-messaging.md) | A proposal for messages between agents, not planned; what the agent adapters do with a client's tools |
 
 ## Development
 

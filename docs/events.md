@@ -70,7 +70,7 @@ and a head and tail excerpt.
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
+| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `effort?` (the reasoning level the task runs at per role, given with `ofs run --effort` or `start_task`'s `effort`, in place of the role's configured one; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
@@ -189,13 +189,51 @@ zero:
 | Field | Meaning |
 | --- | --- |
 | `durationMs` | How long the driver's turn took, from the request to its result, measured by the executor as a check's `durationMs` is. The model's share of a turn is `durationMs` minus `toolMs` |
-| `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them) |
-| `toolCallsTimed` | How many of the turn's `toolCalls` have a start and an end and so are in `toolMs`. A call that never reached a final status has no end and is in no time |
+| `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them). A call the permission policy refused is in no time, however the agent's adapter closed it: nothing of it ran (394) |
+| `toolCallsTimed` | How many of the turn's `toolCalls` have a start and an end and so are in `toolMs`. A call that never reached a final status has no end and is in no time, and neither is a refused one |
 
 The times of each call (`startedAt`, `endedAt`, `permissionAt`) are stored with the turn, in the
 transcript ([harness.md](harness.md#the-times-of-a-tool-call)); the log carries the sum and, on
 `permission.decided`, the time of each decision (`decidedAt`). `ofs show <task> --times` reads
 both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
+
+#### The turn a runner is running now
+
+While a turn runs, none of that is in the log yet: the only event of it is its `turn.started`.
+The runner records the turn and the tool calls it has reported so far in a row of the state
+store's `live_turns` table — the task, the conversation, the **id of that `turn.started`**, the
+runner (the owner of the task's lease), when the turn started and when the row was last written
+(both from the machine's clock, as a turn's `durationMs` is), and the calls with their times
+(394). The row is written when the turn starts and then at most once every two seconds
+while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
+the agent's messages must not wait for the store's writer on every tool call. The write never
+waits for another process at all (its busy timeout is zero), and one that did not happen is tried
+again — by the next tool call, which is then written at once, and by a flush of its own — because
+what it failed to write is the start of a command that may run for forty minutes, or the end of
+one that has stopped. The row is deleted when the turn returns, however it ended, and nothing is
+written after a run was stopped.
+
+Only the **owner** of the task's lease writes the row, and a runner deletes only its own, so a
+runner that lost the task to a successor can neither overwrite nor remove the successor's record.
+A runner that is killed in the middle of a turn leaves its row behind; the next turn of that
+conversation overwrites it, and until then it misleads no reader: what makes a row a *running*
+turn is the task's lease, which a dead runner stops renewing, and the row is read only for the
+`turn.started` whose id it carries ([cli.md](cli.md#a-turn-that-is-running)).
+
+**It is not an event.** A single tool call never becomes an event of the task's log: the log
+holds each turn's total, and putting every call into one would double what the transcript already
+keeps (384). Nothing reads `live_turns` to decide what a task owes or to rebuild its state; it
+only lets a report made in another process say what a turn that has not ended is doing
+([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)). A task whose log an older
+runtime wrote has no such row, and its report is the one the log alone gives.
+
+**It is not a migration either**, and `SCHEMA_VERSION` is unchanged by it: the table is created
+(`CREATE TABLE IF NOT EXISTS`) when a writable command opens the store. A migration would leave
+every store on the machine a version behind until something wrote to it, and a store of an older
+version is **rejected** when opened read-only — which is how the control room and the MCP server
+open them, so the whole task list would be empty in the meantime. A read-only open of a store
+this runtime has never written finds no table and reports no running turn, and a runtime without
+this feature reads a store that has the table exactly as before.
 
 #### What a turn cost
 
@@ -493,7 +531,7 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 | Type | Payload | When |
 | --- | --- | --- |
 | `risk.computed` | `visit`, `tier` (`low`, `medium` or `high`), `mechanicalTier` (from `x-ofs.risk` and the diff), `declaredTier` (`ofs run --risk`, or null), `modelTier` (the highest `x-risk` an earlier stage output, or null), `reasons` (one line per rule matched, raise applied, or value ignored) | every visit of a review stage |
-| `review.assigned` | `visit`, `role`, `adapter`, `model`, `reasoningLevel?`, `author` (worker), `authorAdapter`, `authorModel`, `independence` (`different-family`, `different-model` or `same-model-new-session`), `escalated`, `escalationMissing` | tier medium or high: the reviewer chosen. The envelope's `adapter` and `model` are the reviewer's |
+| `review.assigned` | `visit`, `role`, `adapter`, `model`, `reasoningLevel?`, `author` (worker), `authorAdapter`, `authorModel`, `independence` (`different-family`, `different-model` or `same-model-new-session`), `escalated`, `escalationMissing` | tier medium or high: the reviewer chosen. The envelope's `adapter` and `model` are the reviewer's; `reasoningLevel` is the level its turns run at, resolved when the visit started — the task's `--effort` for that role, else the entry's own, else the review worker's ([review.md](review.md#roles)) |
 | `review.skipped` | `visit`, `tier`, `reason` | tier low: no reviewer turn; the stage's outputs are a synthetic approval with `skipped: true` |
 
 ### A review posted on the pull request

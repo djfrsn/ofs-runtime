@@ -72,6 +72,26 @@ describe("toolTime", () => {
     });
   });
 
+  it("leaves out a call the permission policy refused, however its adapter closed it", () => {
+    // The policy said no and the agent's adapter closed the call as failed a minute later: the
+    // log must not say the tools took that minute, which the report gives to nobody.
+    const refused = call("rm -rf /", 0, 60, {
+      status: "failed",
+      permission: "denied",
+      permissionAt: at(0),
+    });
+    expect(toolTime([call("npm test", 0, 3), refused])).toEqual({
+      toolMs: 3000,
+      toolCallsTimed: 1,
+    });
+    // One left open by its adapter was never in the time either.
+    const open = call("rm -rf /", 0, undefined, { permission: "denied" });
+    expect(toolTime([call("npm test", 0, 3), open])).toEqual({
+      toolMs: 3000,
+      toolCallsTimed: 1,
+    });
+  });
+
   it("leaves out a call whose times cannot be read or run backwards", () => {
     const calls = [
       call("a", 0, 1),

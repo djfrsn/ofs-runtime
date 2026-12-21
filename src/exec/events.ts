@@ -81,6 +81,12 @@ export interface PayloadMap extends ModulePayloads {
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
     /**
+     * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
+     * `effort`): it replaces the role's configured `reasoningLevel` for this task only
+     * (docs/cli.md, `src/exec/effort.ts`).
+     */
+    effort?: Record<string, string>;
+    /**
      * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
      * that task's branch as its own log records it: docs/delivery.md.
      */

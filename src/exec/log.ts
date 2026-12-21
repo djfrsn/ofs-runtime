@@ -4,6 +4,7 @@ import type { OfsEvent, TextRef, WorkspacePreparedPayload } from "./events.js";
 import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
+import { effortText } from "./effort.js";
 import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
@@ -122,7 +123,7 @@ function describeTaskEvent(
 ): string | undefined {
   switch (e.type) {
     case "task.created":
-      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}`;
+      return `task created: ${quote(e.payload.request)}${e.payload.entryStage ? ` (entry stage ${e.payload.entryStage})` : ""}${e.payload.effort ? ` (effort ${effortText(e.payload.effort)})` : ""}`;
     case "task.completed":
       return `task completed`;
     case "task.failed":

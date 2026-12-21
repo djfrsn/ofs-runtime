@@ -39,6 +39,8 @@ import {
   startedWithoutEnd,
   type OutputsFile,
 } from "./command-stage.js";
+import { LiveTurnWriter } from "./live-turn.js";
+import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { taskBaseCommit, withTaskBase } from "./task-base.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
@@ -103,6 +105,7 @@ import {
   type EdgeOption,
   type EventContext,
   type NewEvent,
+  type OfsEvent,
   type PayloadMap,
   type RiskTier,
   type TurnCutPayload,
@@ -119,7 +122,7 @@ import {
   stageProtocol,
   stagePrompt,
 } from "./prompts.js";
-import { ReviewPolicy } from "../review/policy.js";
+import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
 import {
   parseEdgeReply,
   parseGateReply,
@@ -185,6 +188,11 @@ export interface ExecutorOptions {
   leaseTtlMs?: number | undefined;
   /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
   cancelPollMs?: number | undefined;
+  /**
+   * How often at most the record of the turn a runner is running is written while the turn runs
+   * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
+   */
+  liveTurnMs?: number | undefined;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
   /**
@@ -239,6 +247,8 @@ interface RunState {
   task: TaskRecord;
   workspace: PreparedWorkspace;
   signal: AbortSignal;
+  /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
+  runner: string;
 }
 
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
@@ -473,6 +483,7 @@ export class Executor {
   private readonly graph: BlueprintIndex;
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
+  private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
@@ -496,6 +507,7 @@ export class Executor {
     this.graph = BlueprintIndex.of(options.factory);
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
+    this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
@@ -522,6 +534,11 @@ export class Executor {
       risk?: RiskTier;
       /** The ticket key of the task; checked against the pattern before this is called. */
       ticket?: string;
+      /**
+       * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
+       * the rules of `effort.ts` before this is called.
+       */
+      effort?: TaskEffort;
       /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
@@ -566,6 +583,7 @@ export class Executor {
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
+      if (options.effort !== undefined) created.effort = options.effort;
       if (options.onto !== undefined) created.onto = options.onto;
       this.store.append(
         taskId,
@@ -692,7 +710,10 @@ export class Executor {
       at.during = pos.phase.kind;
       let commit: Commit | undefined;
       try {
-        commit = await this.step({ task, workspace, signal }, pos);
+        commit = await this.step(
+          { task, workspace, signal, runner: runner.owner },
+          pos,
+        );
       } catch (error) {
         // The task was cancelled and the work in flight stopped for it: that is no failure.
         if (!stoppedByCancel(signal) || isSimulatedCrash(error)) throw error;
@@ -1037,7 +1058,7 @@ export class Executor {
     const maxAttempts = from
       ? this.settings(from).maxAttempts
       : this.defaults().maxAttempts;
-    const worker = this.worker(frame.worker);
+    const worker = this.worker(frame.worker, rs.task.id);
     const promptInput: Parameters<typeof edgePrompt>[0] = {
       request: rs.task.request,
       scope: scope.name,
@@ -1552,9 +1573,7 @@ export class Executor {
     const assigned = settings.review
       ? this.reviews.assigned(this.store, rs.task.id, stage.name, phase.visit)
       : undefined;
-    const worker = assigned
-      ? this.reviews.reviewer(this.worker(stage.worker), assigned)
-      : this.worker(stage.worker);
+    const worker = this.stageWorker(stage.worker, rs.task.id, assigned);
     const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const ctx = assigned
       ? { ...stageCtx, adapter: assigned.adapter, model: assigned.model }
@@ -2399,7 +2418,7 @@ export class Executor {
     } else if (condition === undefined) {
       evaluated = { gate: gate.name, open: true, how: "unconditional" };
     } else {
-      const worker = this.worker(frame.worker);
+      const worker = this.worker(frame.worker, rs.task.id);
       const promptInput: Parameters<typeof gateDecisionPrompt>[0] = {
         request: rs.task.request,
         stage,
@@ -2709,21 +2728,41 @@ export class Executor {
       deliver: ask.deliver === true ? true : undefined,
       readOnly: ask.readOnly === true ? true : undefined,
     });
-    this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
+    const appended = this.store.append(
+      rs.task.id,
+      [newEvent("turn.started", started)],
+      context,
+    );
+    // The turn is recorded while it runs, so that `ofs show <task> --times` made in another
+    // process can split it instead of showing one line of forty minutes (394). The
+    // record names the event above, so a row an earlier turn left behind is never read as this
+    // one. Its times are the machine's clock, as the turn's own duration is: the store's may be a
+    // test's, and recording a turn must move nothing in the task's log.
+    const live = this.liveTurn(rs, sessionKey, appended);
+    live.start();
+    request.onToolCalls = (calls) => live.update(calls);
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
     try {
       result = await this.driver.runTurn(request);
     } catch (error) {
+      // The turn has returned, however it ended (see below), unless its runner died with it.
+      this.endLiveTurn(live, error);
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
     }
-    // The turn's own time: `turn.completed` is appended when its step ends, which is later.
+    // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
+    // read before the record of the running turn is forgotten, so that waiting for the store's
+    // writer never counts as the agent's time.
     const durationMs = Date.now() - began;
+    // The turn has returned: what is left of it is in the log and the transcript. A runner that
+    // is killed before this leaves its record, and the lease it stops renewing is what tells that
+    // record from a turn that is running (`times-running.ts`).
+    live.finish();
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
@@ -2757,6 +2796,44 @@ export class Executor {
     events.push(newEvent("turn.completed", completed, ctx));
     events.push(...permissionEvents(result, ctx));
     return { result, turn, events, undone };
+  }
+
+  /**
+   * The writer of the record of the turn in flight (`live-turn.ts`, 394). It keeps the
+   * tool calls in memory and writes them at most once every `LIVE_TURN_WRITE_MS`, so that the
+   * agent's messages and the cancel watcher never wait for the store's writer on every call, and
+   * nothing is written after the run was stopped.
+   */
+  private liveTurn(
+    rs: RunState,
+    sessionKey: string,
+    appended: readonly OfsEvent[],
+  ): LiveTurnWriter {
+    const startedEvent = appended[0]?.id;
+    return new LiveTurnWriter(
+      this.store,
+      {
+        taskId: rs.task.id,
+        sessionKey,
+        startedEvent: startedEvent ?? "",
+        runner: rs.runner,
+      },
+      defined({
+        everyMs: this.liveTurnMs,
+        stopped: () => rs.signal.aborted || startedEvent === undefined,
+      }),
+    );
+  }
+
+  /**
+   * What becomes of the record of a turn that threw: a turn that failed has returned and its
+   * record goes, but a runner whose process died with the turn leaves it, because a real kill
+   * runs nothing at all — and the lease it stops renewing is what tells that record from a turn
+   * that is running (`times-running.ts`).
+   */
+  private endLiveTurn(live: LiveTurnWriter, error: unknown): void {
+    if (isSimulatedCrash(error)) live.detach();
+    else live.finish();
   }
 
   /** What the guard of a turn that may not change files needs for this task. */
@@ -2934,10 +3011,38 @@ export class Executor {
     return stage;
   }
 
-  private worker(id: string): EffectiveWorker {
+  /**
+   * The worker as this task runs it: the factory's worker with the reasoning level the task
+   * asked for for its role (`ofs run --effort`), when it asked for one. Read from the task's own
+   * `task.created`, so it holds for every session of the task, a resumed one, a retry and a
+   * rework round alike.
+   */
+  private worker(id: string, taskId: string): EffectiveWorker {
     const worker = this.factory.workers[id];
     if (!worker) throw new ConfigError(`unknown worker ${id}`);
-    return worker;
+    return withTaskEffort(worker, this.effort(taskId));
+  }
+
+  /** The reasoning effort the task asked for, per role, from its `task.created`. */
+  private effort(taskId: string): TaskEffort {
+    return taskEffort(this.store.eventsOf(taskId, ["task.created"]));
+  }
+
+  /**
+   * The worker a stage's turn runs on: its own, or — for a review stage — the reviewer recorded
+   * when the visit started. The whole harness of a reviewer comes from that assignment, its
+   * reasoning level included: the review policy resolved the level when it wrote
+   * `review.assigned`, so the event and the turn cannot disagree (decision 398).
+   */
+  private stageWorker(
+    id: string,
+    taskId: string,
+    assigned: ReviewAssignment | undefined,
+  ): EffectiveWorker {
+    const worker = this.worker(id, taskId);
+    return assigned === undefined
+      ? worker
+      : this.reviews.reviewer(worker, assigned);
   }
 
   /** The task's record; a task this store does not hold is an `UnknownTaskError`. */

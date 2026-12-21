@@ -12,6 +12,7 @@ import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
+import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import type { RiskTier } from "../exec/events.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -125,6 +126,12 @@ export interface StartOptions extends RunHooks {
    */
   ticket?: string;
   /**
+   * The reasoning level this task asks for, per role (`ofs run --effort`, the `effort` field of
+   * `start_task`). It replaces the `reasoningLevel` of that role for this task only; a level
+   * whose role or value breaks a rule of `src/exec/effort.ts` is refused before the task exists.
+   */
+  effort?: TaskEffort;
+  /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
    * request is opened against it (docs/delivery.md). The parent is named by task id.
@@ -199,22 +206,20 @@ function ontoFor(
   return resolved.onto;
 }
 
-async function startOn(
-  runtime: Runtime,
-  prepared: FactoryRuntime,
-  options: StartOptions,
-): Promise<StartResult> {
-  const { entry } = prepared;
-  if (
-    options.entryStage !== undefined &&
-    !stageNames(prepared.effective).includes(options.entryStage)
-  ) {
-    throw new LookupError(
-      `${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(", ")}`,
-    );
-  }
-  // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
+/**
+ * What a task may not be started with, each refused before the task exists (`LookupError`): an
+ * entry stage the blueprint does not have or that is past a delivery's guard, a ticket key
+ * nothing may link to, and an effort whose role or level breaks a rule.
+ */
+function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (options.entryStage !== undefined) {
+    const stages = stageNames(prepared.effective);
+    if (!stages.includes(options.entryStage)) {
+      throw new LookupError(
+        `${options.entryStage} is not a stage of ${prepared.entry.name}; stages: ${stages.join(", ")}`,
+      );
+    }
+    // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
     const refused = deliveryEntryRefusal(
       prepared.effective,
       options.entryStage,
@@ -228,6 +233,20 @@ async function startOn(
       `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${TICKET_KEY_RULE}`,
     );
   }
+  // A level is checked here too: one recorded on `task.created` is used by every session of the
+  // task, so a role that is not a role name or a level that is not a word would travel with it.
+  const effort =
+    options.effort === undefined ? undefined : effortProblem(options.effort);
+  if (effort !== undefined) throw new LookupError(`effort: ${effort}`);
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+): Promise<StartResult> {
+  const { entry } = prepared;
+  refuseStart(prepared, options);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
   > = {};
@@ -235,6 +254,8 @@ async function startOn(
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
+  if (options.effort !== undefined && Object.keys(options.effort).length > 0)
+    createOptions.effort = options.effort;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)

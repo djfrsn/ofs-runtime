@@ -116,6 +116,7 @@ function taskDetailView(ctx: UiContext, taskId: string): TaskResponse {
   if (task.failureReason !== undefined) view.failureReason = task.failureReason;
   if (detail.onto !== undefined)
     view.onto = { task: detail.onto.task, branch: detail.onto.branch };
+  if (detail.effort !== undefined) view.effort = { ...detail.effort };
   if (detail.delivery !== undefined) {
     const d = detail.delivery;
     view.delivery = {
