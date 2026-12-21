@@ -1,19 +1,26 @@
-// Gives the placeholder decisions of a branch their numbers.
+// Gives the decisions of merged changes their numbers.
 //
 // Changes made at the same time cannot each take "the next free row" of docs/decisions.md: they
-// would take the same one. So a change writes a placeholder id (`D-`, a word for the change, a
-// number: the pattern below) in the number column and in every reference to the decision, and whoever merges it runs this script
-// once, on top of the branch it is merged into. Each placeholder row gets the number after the
-// table's highest, in the order of the table, and every reference to it in a tracked file gets the same number.
+// would take the same one, and two branches that each append a row to one table conflict on the
+// forge. So a change writes its rows into a file of its own, docs/decisions/<word>.md, with a
+// placeholder id (`D-`, a word for the change, a number: the pattern below) in the number column
+// and in every reference to the decision. Nothing is numbered when it is merged. Before a
+// release this script is run once on the main branch: it moves the rows of those files to the
+// end of the table, in the order of the file names, removes the files, gives each row the number
+// after the table's highest, and gives every reference in a tracked file the same number. A
+// placeholder row written into the table itself is numbered the same way.
 //
-//   node scripts/number-decisions.mjs           number the placeholders
-//   node scripts/number-decisions.mjs --check   exit 1 when a placeholder is left, or the
-//                                               numbers of the table do not rise
+//   node scripts/number-decisions.mjs           move and number the placeholders
+//   node scripts/number-decisions.mjs --check   exit 1 when the table holds a placeholder, a
+//                                               reference has no row, a file of rows holds
+//                                               anything else, or the numbers do not rise
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const TABLE = "docs/decisions.md";
+/** Where a change puts its rows until they are numbered: one file per change. */
+const PENDING = /^docs\/decisions\/[^/]+\.md$/;
 /** A placeholder id: `D-`, a slug of lower-case words, and a number. */
 const PLACEHOLDER = /\bD-[a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*-\d+\b/g;
 const ROW = /^\| (\S+) \|/;
@@ -53,6 +60,27 @@ function trackedText(root) {
     if (!text.includes("\0")) files.set(name, text);
   }
   return files;
+}
+
+/** The rows waiting in the files of changes, by file name, and what in those files is not one. */
+function pendingRows(files) {
+  const rows = [];
+  const problems = [];
+  const names = [...files.keys()]
+    .filter((name) => PENDING.test(name))
+    .toSorted();
+  for (const name of names)
+    for (const line of files.get(name).split("\n")) {
+      if (line.trim() === "") continue;
+      const id = ROW.exec(line)?.[1];
+      if (id?.startsWith("D-") && id.match(PLACEHOLDER)?.[0] === id)
+        rows.push({ name, id, line });
+      else
+        problems.push(
+          `${name} holds a line that is not a row with a placeholder id: ${line.slice(0, 60)}`,
+        );
+    }
+  return { names, rows, problems };
 }
 
 /** What is wrong with the table and the references, one line each. */
@@ -106,22 +134,41 @@ function main() {
 
   const ids = rowIds(table);
   const numbers = ids.filter((id) => /^\d+$/.test(id)).map(Number);
-  const placeholders = ids.filter((id) => id.startsWith("D-"));
-  const problems = findProblems(files, numbers, placeholders);
+  const inTable = ids.filter((id) => id.startsWith("D-"));
+  const pending = pendingRows(files);
+  const placeholders = [...inTable, ...pending.rows.map((row) => row.id)];
+  const problems = [
+    ...pending.problems,
+    ...findProblems(files, numbers, placeholders),
+  ];
   if (check)
-    for (const id of placeholders)
+    for (const id of inTable)
       problems.push(
         `${id} has no number yet (run this script without --check)`,
       );
   if (problems.length > 0) fail(problems.join("\n  "));
 
-  if (check)
+  if (check) {
     process.stdout.write(
-      `number-decisions: ${numbers.length} rows, the last is ${numbers.at(-1) ?? 0}\n`,
+      `number-decisions: ${numbers.length} rows, the last is ${numbers.at(-1) ?? 0}; ${pending.rows.length} waiting in ${pending.names.length} files\n`,
     );
-  else if (placeholders.length === 0)
+    return;
+  }
+  if (placeholders.length === 0) {
     process.stdout.write("number-decisions: no placeholder to number\n");
-  else number(root, files, numbers, placeholders);
+    return;
+  }
+  // The waiting rows go to the end of the table, and their files go.
+  if (pending.rows.length > 0) {
+    const moved = pending.rows.map((row) => row.line).join("\n");
+    files.set(TABLE, `${table.replace(/\n*$/, "")}\n${moved}\n`);
+    writeFileSync(join(root, TABLE), files.get(TABLE));
+    for (const name of pending.names) {
+      unlinkSync(join(root, name));
+      files.delete(name);
+    }
+  }
+  number(root, files, numbers, placeholders);
 }
 
 main();
