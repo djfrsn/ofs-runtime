@@ -14,7 +14,7 @@ import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
-import type { RiskTier, TaskCriterion } from "../exec/events.js";
+import type { RiskTier, TaskCriterion, TaskTrigger } from "../exec/events.js";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
@@ -153,6 +153,11 @@ export interface StartOptions extends RunHooks {
    * (`x-ofs.request.criteria: required`) refuses a task without any before it exists.
    */
   criteria?: readonly TaskCriterion[];
+  /**
+   * The poll trigger that starts this task (`ofs start`, docs/execution.md): its automation and
+   * the item's key, recorded on `task.created`. Never given by a person or an agent.
+   */
+  trigger?: TaskTrigger;
   /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
@@ -330,6 +335,7 @@ async function startOn(
   if (options.effort !== undefined && Object.keys(options.effort).length > 0)
     createOptions.effort = options.effort;
   if (options.criteria !== undefined) createOptions.criteria = options.criteria;
+  if (options.trigger !== undefined) createOptions.trigger = options.trigger;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)

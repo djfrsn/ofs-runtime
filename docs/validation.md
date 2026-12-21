@@ -122,6 +122,7 @@ files; later milestones implement them.
 | §5.4 | A stage target MUST NOT declare per-run overrides | schema | `schema/not` |
 | §5.4 | Scheduled triggers MUST declare `schedule.cron`; non-schedule triggers MUST NOT declare `schedule` | schema | `schema/required`, `schema/not`, `schema/pattern` |
 | §5.4 | At most one inline schedule may omit `name` (schedule names are unique: runtime choice) | code | `automations/multiple-unnamed-schedules`, `automations/duplicate-schedule-name` |
+| x-ofs | A poll trigger (`x-ofs.poll`) has a command, a schedule trigger, and only crons this runtime can read ([execution.md](execution.md#poll-triggers)) | code | `automations/poll-without-command`, `automations/poll-without-schedule`, `automations/poll-cron-unreadable` |
 | §5.5 | Linux runners declare `platform.linux.dockerImage` and no `platform.mac`; macOS runners no `platform.linux`; Windows runners neither | schema | `schema/required`, `schema/not` |
 | §5.6 | `secretName` is required; `signatureScheme` is required with `authMode: signature` and forbidden otherwise | schema | `schema/required`, `schema/not` |
 | §5.6 | `deliveryIdHeader` MUST be a valid HTTP header name | code | `webhooks/invalid-header-name` |
@@ -310,6 +311,9 @@ expanded graph.
 | `automations/unknown-stage` | error | §5.4 | code (post-expansion) | The target `stage` is not a stage of the expanded blueprint. |
 | `automations/multiple-unnamed-schedules` | error | §5.4 | code | More than one inline schedule omits `name`. |
 | `automations/duplicate-schedule-name` | error | §5.4 | code | Two inline schedules of one automation share a `name`. |
+| `automations/poll-cron-unreadable` | error | §5.4 | code | An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches. |
+| `automations/poll-without-command` | error | §5.4 | code | `x-ofs.poll` has no command: `run` is missing or blank. |
+| `automations/poll-without-schedule` | error | §5.4 | code | An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled. |
 | `webhooks/invalid-header-name` | error | §5.6 | code | `deliveryIdHeader` is not a valid HTTP header name. |
 | `webhooks/credential-header` | error | §5.6 | code | `deliveryIdHeader` names a credential-bearing header (`Authorization`, `Cookie`, `X-Api-Key`, ...). A warning when the name only looks like one (contains `token`, `secret`, `auth`, ...). |
 | `scorers/empty-rubric` | error | §5.7 | code | The scorer body (rubric) is empty. |

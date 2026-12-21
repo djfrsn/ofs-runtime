@@ -264,6 +264,14 @@ task ends, however it ends, without changing its result;
 [`examples/wait-factory`](examples/wait-factory) shows both. Details:
 [`docs/execution.md`](docs/execution.md).
 
+Work can also **arrive by itself**. An automation with a schedule trigger and `x-ofs.poll` is a
+poll trigger: `ofs start` runs its command when the schedule is due, the command lists items
+(open issues with a label, pull requests to review) one JSON object per line, and each new item
+starts one task, once ever for its key. Every poll is in the factory's poll log, and a task a
+trigger started names its automation and item in `ofs show` and `ofs log`;
+[`examples/poll-factory`](examples/poll-factory) lists two items from a file
+([`docs/execution.md`](docs/execution.md#poll-triggers)).
+
 A stage can also **deliver** (`x-ofs.deliver`): when its checks pass and the runtime has made its
 commit, the runtime pushes the task's branch and opens the pull request with `gh`, or updates the
 one that is already open — so a retried task and a restart after a crash never open a second one.
@@ -443,8 +451,10 @@ must reject what it cannot enforce, the runtime rejects it at `ofs validate` or 
   identity** a delivering stage asks for (`x-ofs.deliver.as`): it goes to the `gh` processes of
   that one delivery, is held in memory only, and is scrubbed out of every text that could reach an
   event or a log ([`docs/delivery.md`](docs/delivery.md)).
-- **Automations, schedules and webhooks are validated but never fired.** Tasks start from the
-  CLI or the MCP server.
+- **Only poll triggers are fired.** `ofs start` fires an automation with a schedule trigger and
+  `x-ofs.poll` ([`docs/execution.md`](docs/execution.md#poll-triggers)). Webhooks, event
+  triggers and automations without `x-ofs.poll` are validated but never fired; other tasks start
+  from the CLI or the MCP server.
 - **Code forges: one pull request per task, on GitHub.** A stage with `x-ofs.deliver` has the
   runtime push the task's branch and open or update its pull request with `gh`
   ([`docs/delivery.md`](docs/delivery.md)); `git push` and every `gh` command that opens or

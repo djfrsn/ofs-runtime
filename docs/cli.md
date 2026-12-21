@@ -557,12 +557,24 @@ A waiting command stage holds **no run slot**: `ofs start` looks at each poll fo
 time has come, runs their command then, and leaves the others alone
 ([`execution.md`](execution.md#running-a-command-again-later)).
 
+It also runs the **poll triggers** of every registered factory: an automation with a schedule
+trigger and `x-ofs.poll`. When a trigger's schedule is due on the runtime's clock it runs the
+poll's command; each new item the command lists starts one task, queued as `ofs run --detach`
+queues it and run within the same limits, and a key starts a task once ever. A poll missed while
+no `ofs start` ran is run once at start. Each poll is one line of output and a row of the
+factory's poll log; a failed one starts nothing and is tried at the next due time. `--drain`
+also waits for the polls that are running. No other command polls: `ofs run`, `ofs resume` and
+the MCP server never do ([`execution.md`](execution.md#poll-triggers)).
+
 ```console
 $ ofs start --drain
 runtime started: 2 factories, up to 2 tasks at a time (drain)
 running web-factory t-k3m9qa (queued)
+poll web-factory/issues: 2 items, 1 new; started t-p4n8vd (issue-12)
 web-factory t-k3m9qa waiting_gate at gate ship (g-x7cw2p)
-runtime stopped: 1 run, 0 with errors
+running web-factory t-p4n8vd (queued)
+web-factory t-p4n8vd waiting_gate at gate ship (g-m2qa7c)
+runtime stopped: 2 runs, 0 with errors
 ```
 
 ### `ofs inbox [--json]`
@@ -711,7 +723,9 @@ flag instead: `ofs score --task agreement`.
 
 The **ticket key** of the task on a line of its own when it carries one (`ticket: 0.2.5-2`, field
 `ticket` with `--json`, and the same field in `ofs tasks --json`, the MCP task record and the
-control room's API); status, position (scope and phase), the digest of the factory the task runs
+control room's API); for a task a poll trigger started, the automation and the item's key it
+came from (`started by: automation issues, item "issue-12"`, field `trigger` with `--json`:
+`{ automation, key }`; [`execution.md`](execution.md#poll-triggers)); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 where the factory was read from in one line (`factory read from: branch origin/main at
@@ -961,10 +975,12 @@ died in) and where its output is, so a failed cleanup is not silent
 
 ### `ofs log <task> [--json]`
 
-A header naming the task, its factory and its **ticket key** when it carries one
-(`task t-k3m9qa in web-factory (ticket 0.2.5-2)`), then the task's event log: one line per event
-with time and sequence number. With `--json` there is no header: its lines are one JSON event per
-line exactly as stored, and the key is in the `task.created` event among them. See
+A header naming the task, its factory, its **ticket key** when it carries one, and the poll
+trigger that started it when one did
+(`task t-k3m9qa in web-factory (ticket 0.2.5-2) (started by automation issues, item "issue-12")`),
+then the task's event log: one line per event with time and sequence number. With `--json` there
+is no header: its lines are one JSON event per line exactly as stored, and the key and the
+trigger (`trigger: { automation, key }`) are in the `task.created` event among them. See
 [`events.md`](events.md).
 
 Each agent turn's line names, after the reply, the adapter and model it ran on and the

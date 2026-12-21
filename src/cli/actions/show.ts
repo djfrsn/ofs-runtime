@@ -144,6 +144,13 @@ function reportedEffortLines(t: TaskDetail): string {
   return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
 }
 
+/** The poll trigger that started the task: its automation and the item's key (docs/execution.md). */
+function triggerLine(t: TaskDetail): string {
+  return t.trigger === undefined
+    ? ""
+    : `  started by: automation ${t.trigger.automation}, item ${JSON.stringify(t.trigger.key)}\n`;
+}
+
 /** The acceptance criteria given with the request, one per line under their id. */
 function criteriaLines(t: TaskDetail): string {
   const criteria = t.criteria ?? [];
@@ -163,6 +170,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
   // Which slice of the plan the task is, when a person named one (`ofs run --ticket`).
   if (t.ticket !== undefined) io.stdout(`  ticket: ${t.ticket}\n`);
+  io.stdout(triggerLine(t));
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(criteriaLines(t));
   io.stdout(

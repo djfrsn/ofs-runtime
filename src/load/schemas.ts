@@ -26,7 +26,8 @@ export type XOfsKind =
   | "mcpServer"
   | "scorer"
   | "benchmarkTask"
-  | "worker";
+  | "worker"
+  | "poll";
 
 const OFS_SCHEMA_FILES = [
   "common",

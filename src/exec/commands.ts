@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { Readable } from "node:stream";
 import type { ShellArgv } from "./shells.js";
 
@@ -9,6 +10,8 @@ export interface CommandResult {
   timedOut: boolean;
   /** Combined stdout and stderr, truncated to the last `maxOutput` characters. */
   output: string;
+  /** Standard output alone, when `stdoutLimit` asked for it: its head, and whether it was longer. */
+  stdout?: { text: string; overflow: boolean };
 }
 
 export interface CommandOptions {
@@ -19,6 +22,8 @@ export interface CommandOptions {
   maxOutput?: number;
   /** Aborted: the command and what it started are killed, as at the timeout. The caller reads the signal. */
   signal?: AbortSignal;
+  /** Keep standard output apart too, up to this many characters (a poll trigger reads its items from it). */
+  stdoutLimit?: number;
 }
 
 /** A started command: its two output streams are piped, its input is closed. */
@@ -81,11 +86,23 @@ function watch(
   const maxOutput = options.maxOutput ?? 16_000;
   return new Promise((resolve) => {
     let output = "";
+    let stdout = "";
+    let overflow = false;
     let timedOut = false;
     let settled = false;
     const append = (chunk: Buffer): void => {
       output += chunk.toString("utf8");
       if (output.length > maxOutput * 2) output = output.slice(-maxOutput);
+    };
+    const limit = options.stdoutLimit;
+    // A character split across two chunks is decoded whole.
+    const decoder = new StringDecoder("utf8");
+    const keep = (chunk: Buffer): void => {
+      if (limit === undefined || overflow) return;
+      stdout += decoder.write(chunk);
+      if (stdout.length <= limit) return;
+      overflow = true;
+      stdout = stdout.slice(0, limit);
     };
     const child = start();
     const finish = (exitCode: number | null): void => {
@@ -93,7 +110,17 @@ function watch(
       settled = true;
       clearTimeout(timer);
       options.signal?.removeEventListener("abort", onAbort);
-      resolve({ exitCode, timedOut, output: output.slice(-maxOutput) });
+      const result: CommandResult = {
+        exitCode,
+        timedOut,
+        output: output.slice(-maxOutput),
+      };
+      if (limit !== undefined)
+        result.stdout = {
+          text: overflow ? stdout : stdout + decoder.end(),
+          overflow,
+        };
+      resolve(result);
     };
     const timer = setTimeout(() => {
       timedOut = true;
@@ -103,6 +130,7 @@ function watch(
     if (options.signal?.aborted) onAbort();
     else options.signal?.addEventListener("abort", onAbort, { once: true });
     child.stdout.on("data", append);
+    child.stdout.on("data", keep);
     child.stderr.on("data", append);
     child.on("error", (error) => {
       output += `\n${error.message}`;

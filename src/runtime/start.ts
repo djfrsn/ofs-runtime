@@ -24,6 +24,7 @@ import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
+import { PollScheduler } from "./triggers.js";
 
 export class RuntimeBusyError extends Error {
   readonly pid: number;
@@ -227,6 +228,9 @@ export async function runStartLoop(
       options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
     );
   const failures: FailureContext = { runtime, log, broken, result, block };
+  const polls = new PollScheduler(runtime, log, () => wake?.());
+  const idle = (pending: number) =>
+    inFlight.size === 0 && pending === 0 && polls.busy === 0;
 
   const launch = (
     entry: RegisteredFactory,
@@ -283,6 +287,13 @@ export async function runStartLoop(
       );
       return 0;
     }
+    // Poll triggers that are due start polls in the background; their tasks are queued, and
+    // picked up below at the next look within the same limits as every other task.
+    await polls.look(entry, store).catch((error: unknown) => {
+      log(
+        `triggers of ${entry.name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
@@ -316,11 +327,13 @@ export async function runStartLoop(
         if (broken.skipped(entry)) continue;
         pending += await scheduleFactory(config, entry);
       }
-      if (options.drain && inFlight.size === 0 && pending === 0) break;
+      // Drained: no run, no task that waits for a slot, and no poll that may queue one.
+      if (options.drain && idle(pending)) break;
       const pause = sleep(runtime.pollMs, options.signal);
       wake = pause.wake;
       await pause.done;
     }
+    await polls.settle();
     await Promise.allSettled(inFlight.values());
   } finally {
     lock.held.release();

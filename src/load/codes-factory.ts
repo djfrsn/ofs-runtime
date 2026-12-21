@@ -201,6 +201,26 @@ export const FACTORY_CODES = {
     severity: "error",
     summary: "Two inline schedules of one automation share a `name`.",
   },
+  "automations/poll-cron-unreadable": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "An automation with `x-ofs.poll` has a schedule `cron` this runtime cannot read: not five fields of numbers, `*`, lists, ranges and steps, and not `@hourly`, `@daily` or `@weekly`; or one no date matches.",
+  },
+  "automations/poll-without-command": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary: "`x-ofs.poll` has no command: `run` is missing or blank.",
+  },
+  "automations/poll-without-schedule": {
+    section: "§5.4",
+    by: "code",
+    severity: "error",
+    summary:
+      "An automation with `x-ofs.poll` has no trigger with `provider: schedule`, so it would never be polled.",
+  },
 
   // --- §5.6 webhooks ---------------------------------------------------------
   "webhooks/invalid-header-name": {

@@ -29,7 +29,7 @@ export interface TaskCriterion {
   text: string;
 }
 
-/** The part of `task.created` that carries the request's acceptance criteria. */
+/** The part of `task.created` that carries the request's acceptance criteria and the trigger that started it. */
 export interface TaskCriteriaPayload {
   /**
    * The acceptance criteria given with the request (`ofs run --criteria`, `start_task`'s
@@ -37,6 +37,17 @@ export interface TaskCriteriaPayload {
    * version that records them.
    */
   criteria?: TaskCriterion[];
+  /**
+   * The poll trigger that started the task (docs/execution.md, "Poll triggers"): the automation
+   * and the key of the item it listed. Absent for a task a person or an agent started.
+   */
+  trigger?: TaskTrigger;
+}
+
+/** Where a task a poll trigger started came from: its automation and the item's key. */
+export interface TaskTrigger {
+  automation: string;
+  key: string;
 }
 
 export interface EdgeOption {
