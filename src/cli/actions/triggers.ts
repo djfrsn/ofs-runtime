@@ -78,7 +78,7 @@ function lastPollText(poll: PollRecord | undefined): string {
 
 /** When the trigger is next due, short enough for the list's line. */
 function dueText(trigger: TriggerView, polling: boolean, now: string): string {
-  if (!polling) return "not polled";
+  if (!polling) return "not polled (no ofs start process is running)";
   if (trigger.nextDue === undefined) return "never";
   return `${trigger.nextDue}${trigger.nextDue <= now ? " (due now)" : ""}`;
 }
@@ -107,8 +107,9 @@ function printList(io: CliIO, view: TriggersView): void {
     );
     return;
   }
+  // On standard error, so that every line of standard output is one trigger (or a factory's note).
+  if (!view.polling) io.stderr(`${NOT_POLLED}\n`);
   const out: string[] = [];
-  if (!view.polling) out.push(NOT_POLLED);
   for (const f of view.factories) {
     if (f.problem !== undefined)
       out.push(`${f.factory.name}: triggers not read: ${f.problem}`);
