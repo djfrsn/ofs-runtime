@@ -54,7 +54,7 @@ export interface AdapterModels {
    * The model the **agent** reports for this session, read from its model option after the id of
    * `asked` was given to it. Absent when the agent reports no model option: nothing then
    * confirms which model the session is on, and the id of `asked` must not be read as one
-   * (decision D-run-4).
+   * (decision 399).
    */
   selected?: string;
   models: AdapterModel[];
@@ -63,7 +63,7 @@ export interface AdapterModels {
   /**
    * The reasoning levels the agent offers for the model the session is on, through the adapter's
    * `reasoningVia` route: what a role's `reasoningLevel` and `ofs run --effort` may be
-   * (decision D-run-4). Absent when the agent reports no such option (another model may offer
+   * (decision 399). Absent when the agent reports no such option (another model may offer
    * one).
    */
   levels?: AdapterLevels;
@@ -181,7 +181,7 @@ interface SelectModelAsk {
  * put the session on it (`selectedModel`) and the message when it did not: an adapter that
  * cannot select one at all, an id the agent rejects, and an agent that answers the request
  * without selecting anything each fail here as they fail there, so this command neither reports
- * a model a turn could not get nor refuses one a turn would take (decision D-run-4).
+ * a model a turn could not get nor refuses one a turn would take (decision 399).
  *
  * An adapter with a model environment variable had it from the moment the process started, and
  * its session's picker is asked for it as well: the variable is a request and not proof, so an
@@ -211,7 +211,7 @@ async function selectedOptions(
   try {
     updated = await ask.agent.setConfigOption(ask.sessionId, option.id, model);
   } catch (error) {
-    // An agent that is gone, timed out or not signed in did not reject this model (D-run-6).
+    // An agent that is gone, timed out or not signed in did not reject this model (401).
     if (!aboutTheValue(error)) throw error;
     const values = optionChoices(option)
       .map((choice) => choice.value)
@@ -229,6 +229,10 @@ async function selectedOptions(
     before,
     wanted: model,
     answered: updated,
+    // The variable carried the same id when the process started (`describeAdapter`).
+    inEnv:
+      ask.adapter.modelVia.env !== undefined &&
+      !optionChoices(option).some((choice) => choice.value === model),
   });
   return updated;
 }

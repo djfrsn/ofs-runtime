@@ -197,7 +197,7 @@ interface ReviewerLevelAsk {
 }
 
 /**
- * The reasoning level the reviewer runs at, highest first (docs/review.md, decision D-run-3):
+ * The reasoning level the reviewer runs at, highest first (docs/review.md, decision 398):
  *
  * 1. the level the task asked for for this role (`ofs run --effort`);
  * 2. the `reasoningLevel` of the entry the reviewer came from — the role's own mapping, one of

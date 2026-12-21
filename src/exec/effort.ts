@@ -3,7 +3,7 @@
  * tool `start_task`): a level per role, recorded on `task.created` and used, for that task only,
  * in place of the `reasoningLevel` the machine config gives that role (docs/cli.md,
  * docs/harness.md). Nothing here reads a level from the risk tier or from the change: the
- * person who starts the task sets it (decisions D-run-1 and D-run-2).
+ * person who starts the task sets it (decisions 396 and 397).
  */
 import type { EffectiveWorker } from "../model/types.js";
 import { ROLE_NAME, workerRole } from "../review/roles.js";

@@ -203,12 +203,12 @@ Per `sessionKey`, in order:
    report fewer config options than `session/new` did, so a model or a reasoning level the agent
    offered then may be unselectable now), the driver reports a `load-failed` event and goes on
    with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
-   new conversation rather than failed on being resumed (decision D-run-5). The abandoned session
+   new conversation rather than failed on being resumed (decision 400). The abandoned session
    is left to the process rather than closed: `session/close` is a tidy-up, and one whose timeout
    takes the process down would cost the task the very recovery this is. Anything else —
    the agent exited, a timeout, nobody signed in — fails the turn, since another session would not
    answer it, and so does any failure on a process that has already exited: asking a dead process
-   for a session would replace the real cause with a closed-connection error (D-run-6).
+   for a session would replace the real cause with a closed-connection error (401).
 3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
    executor's `replayContext`. `resumed: false`.
 
@@ -216,13 +216,13 @@ After a session opens the driver selects the adapter's `mode`, then `harness.mod
 `harness.reasoningLevel`, and checks each value the agent reports back. A model or reasoning
 level the agent does not offer fails the turn with a `config` error that lists what it
 offers — but only when the agent answered the request: one that exited, timed out or is not
-signed in while it was asked is reported as that, and not as a model to fix (D-run-6). When the
+signed in while it was asked is reported as that, and not as a model to fix (401). When the
 agent resolves a model name itself (Claude turns `claude-haiku-4-5` into `haiku` through the
 config option) the event reports what it chose: an option that moves to a name it did not hold is
 the agent saying it took the request. An answer that leaves the name the option already held
 fails the turn, whatever the agent lists and however the id reached it, because that reply is
 the same from an agent that resolved the id and from one that ignored it — and no turn may run
-on a model nobody asked for (D-run-4). For
+on a model nobody asked for (399). For
 Claude the model is also passed as `ANTHROPIC_MODEL`, which selects the exact id — and that id is
 what the turn is recorded as running on, because a picker's name can stand for several versions
 of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the built-in table, the
@@ -237,7 +237,7 @@ from the factory files, and last the level the agent uses by default. No list of
 anywhere, because every agent has its own: whether the agent offers the word is settled here and
 only here. What is checked earlier is the **shape** of a level a person types — `ofs run
 --effort` and `start_task` refuse one that is empty or is not a plain word, before the task is
-created (decision D-run-2) — and nothing else about it.
+created (decision 397) — and nothing else about it.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
@@ -463,9 +463,20 @@ refused one by one; what such a command changed is caught after the turn by the 
 ([execution.md](execution.md#turns-that-may-not-change-files)), which also covers an agent that
 never asks (284).
 
+### Which model a name means
+
+A worker's `model` goes to the agent as written, and the agent decides what a short name means.
+The Claude adapter bundles its own Claude Code, so `opus` is whatever that bundled version maps
+it to, not what the Claude Code installed on the machine does: adapter 0.66.0 (Claude Code
+2.1.220) ran `opus` as `claude-opus-5` and refused `claude-opus-5-5` outright, and this went
+unseen for days because the log held the name that was asked for. **Write the full model id**
+(`claude-opus-5-5`) where the exact model matters. The agent may report it back under its own
+name (`opus`); the driver accepts that when the agent took the id without an error (it refuses
+an id it does not know), and the turn's record keeps the id that was asked for (390).
+
 ### What each adapter asks about
 
-**Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
+**Claude (`claude-agent-acp` 0.118.1; decision 390).** The preset sends, on `session/new` and `session/load`:
 
 ```json
 { "claudeCode": { "options": {

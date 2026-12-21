@@ -5,6 +5,7 @@ import { answererText } from "./answerer.js";
 import { describeDeliverEvent } from "../deliver/log-text.js";
 import { describeEdgeChoice } from "./edge-log.js";
 import { effortText } from "./effort.js";
+import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
@@ -425,6 +426,7 @@ const DESCRIBERS = [
   describeCommandEvent,
   describeGateEvent,
   describeAnswerEvent,
+  describeGateNoteEvent,
   describeHoldEvent,
   describeDeliverEvent,
   describeMeasureEvent,

@@ -2960,7 +2960,7 @@ export class Executor {
    * The worker a stage's turn runs on: its own, or — for a review stage — the reviewer recorded
    * when the visit started. The whole harness of a reviewer comes from that assignment, its
    * reasoning level included: the review policy resolved the level when it wrote
-   * `review.assigned`, so the event and the turn cannot disagree (decision D-run-3).
+   * `review.assigned`, so the event and the turn cannot disagree (decision 398).
    */
   private stageWorker(
     id: string,

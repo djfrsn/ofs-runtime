@@ -318,7 +318,7 @@ describe("a task that names an effort for the reviewer", () => {
     expect(assigned?.payload["escalated"]).toBe(true);
     // The assignment is the only source the reviewer's harness is built from, so it has to carry
     // the level the turns run at: `low` recorded here with `high` in the turn would mean the two
-    // were resolved apart, which is the thing D-run-3 exists to prevent.
+    // were resolved apart, which is the thing 398 exists to prevent.
     expect(assigned?.payload["reasoningLevel"]).toBe("high");
     const reviewerTurns = drivers
       .calls()

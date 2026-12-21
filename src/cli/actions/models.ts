@@ -19,7 +19,7 @@ export interface ModelsFlags {
  * The model these lines are about, in words. What the **agent** reports for the session is the
  * model in use (`selected`, or `default` when nothing was asked for); the id `--model` gave it is
  * named beside it, and only on its own when the agent reports no model at all — a reader must be
- * able to tell an id that was passed to an agent from a model the agent confirmed (D-run-4).
+ * able to tell an id that was passed to an agent from a model the agent confirmed (399).
  */
 function modelPhrase(found: AdapterModels): string {
   const reported = found.selected ?? found.default;

@@ -1,12 +1,13 @@
 /**
- * Runs once per test run, before the workers start: makes the folder the run's shared templates
- * live in (`test/ui/fixture-template.ts`) and removes them at the end. Builds nothing itself, so
- * a run that touches no control room test pays nothing. The workers inherit the variable.
+ * Sets up run-scoped scratch folders for shared fixtures and the CLI and benchmark builds. Workers create the
+ * fixtures and build the CLI on demand. Teardown removes the generated files.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import type { TestProject } from "vitest/node";
+import { newCliBuildRoot } from "./built-cli.js";
 
 // Apple's /usr/bin/git launches the selected developer tools' Git for every call.
 // Keep custom PATH entries ahead of it, including a developer's own Git.
@@ -29,17 +30,23 @@ function selectGit(path: string | undefined): void {
   process.env["PATH"] = entries.join(":");
 }
 
-export default function setup(): () => void {
+export default function setup(project: TestProject): () => void {
+  const builds = newCliBuildRoot();
+  const newBuild = () => {
+    project.provide("testBuildRoot", mkdtempSync(join(builds, "run-")));
+  };
+  newBuild();
+  // A watch rerun must rebuild from current sources and preserve any in-flight build.
+  project.onTestsRerun(newBuild);
   const run = mkdtempSync(join(tmpdir(), "ofs-test-run-"));
   const path = process.env["PATH"];
   selectGit(path);
   process.env["OFS_FIXTURE_RUN"] = run;
   return () => {
-    for (const key of ["small", "large"]) {
-      const ready = join(run, `${key}.ready`);
-      if (existsSync(ready))
-        rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
-    }
+    rmSync(builds, { recursive: true, force: true });
+    const ready = join(run, "small.ready");
+    if (existsSync(ready))
+      rmSync(readFileSync(ready, "utf8"), { recursive: true, force: true });
     rmSync(run, { recursive: true, force: true });
     if (path !== undefined) process.env["PATH"] = path;
     delete process.env["OFS_FIXTURE_RUN"];

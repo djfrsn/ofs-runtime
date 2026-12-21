@@ -6,6 +6,7 @@ import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
+import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { Position } from "./position.js";
 import type {
@@ -22,6 +23,7 @@ import type {
 import type {
   BenchCheckPayload,
   CommandOutcome,
+  DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
   FinallyOutcome,
@@ -66,17 +68,8 @@ type ModulePayloads = HoldPayloadMap &
   DeliverPayloadMap &
   StackPayloadMap &
   ArtifactPayloadMap &
-  PostReviewPayloadMap;
-/**
- * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
- * the record of why a delegate's answer was allowed. The executor never reads it.
- */
-export interface DelegateRulePayload {
-  factory: string;
-  gate: string;
-  stage?: string;
-  answers?: string[];
-}
+  PostReviewPayloadMap &
+  GateNotePayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------

@@ -187,3 +187,36 @@ test("a resource that does not follow the feed is loaded once for its path", asy
   );
   expect(fetcher.asked).toEqual(["/api/inbox/count", "/api/inbox/count?x=2"]);
 });
+
+test("a resource with refreshMs is read again on that interval, with no event at all", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const { services, fetcher } = fakeServices(
+    new Map([["/api/inbox/count", json(COUNT)]]),
+  );
+  const { result, unmount } = renderHook(
+    () =>
+      useResource("/api/inbox/count", inboxCountSchema, { refreshMs: 1000 }),
+    { wrapper: wrapper(services) },
+  );
+  await waitFor(() => expect(result.current.kind).toBe("ready"));
+  expect(fetcher.asked).toEqual(["/api/inbox/count"]);
+
+  // What the server computes from its own clock (a gate's note) changes with no event to follow.
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(2500);
+  });
+  expect(fetcher.asked).toEqual([
+    "/api/inbox/count",
+    "/api/inbox/count",
+    "/api/inbox/count",
+  ]);
+  // It is still ready while it re-reads: a re-read never shows the view as loading.
+  expect(result.current.kind).toBe("ready");
+
+  // And the interval goes with the view.
+  unmount();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(fetcher.asked).toHaveLength(3);
+});

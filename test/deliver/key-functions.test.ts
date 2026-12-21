@@ -3,8 +3,6 @@
  * path is a file of that commit and the file holds the name as a whole word. An entry that does
  * not check out names itself, so the agent can correct it; one that does is a link to its line.
  */
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   checkKeyFunctions,
@@ -14,20 +12,17 @@ import {
 } from "../../src/deliver/key-functions.js";
 import { toolRunner } from "../../src/deliver/target.js";
 import { git } from "../helpers/delivery.js";
+import { copyRepo } from "../helpers/repo-template.js";
 import { useTemp } from "../runtime/helpers.js";
 
 const temp = useTemp();
 
 /** A repository with one commit holding `greet.js`, and the hash of that commit. */
 function repoWithGreet() {
-  const dir = temp("repo");
-  git(dir, "init", "-q", "-b", "main");
-  writeFileSync(
-    join(dir, "greet.js"),
-    "// the greeting\nexport function greet(name) {\n  return `hi ${name}`;\n}\n",
-  );
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "-m", "first");
+  const dir = copyRepo(temp("repo"), {
+    "greet.js":
+      "// the greeting\nexport function greet(name) {\n  return `hi ${name}`;\n}\n",
+  });
   return { dir, commit: git(dir, "rev-parse", "HEAD") };
 }
 

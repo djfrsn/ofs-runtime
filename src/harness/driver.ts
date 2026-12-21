@@ -296,7 +296,7 @@ export class AcpAgentDriver implements AgentDriver {
       } catch (error) {
         // The handlers are dropped, and the session itself is left to the process: no tidying up
         // is attempted here, because `session/close` can take the process with it and the turn
-        // this is recovering needs a live one (D-run-5).
+        // this is recovering needs a live one (400).
         proc.detach(record.sessionId);
         if (!freshAnswers(error, proc)) throw error;
         this.emit?.({

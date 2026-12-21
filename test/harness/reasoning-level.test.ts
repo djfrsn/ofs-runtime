@@ -98,7 +98,7 @@ describe("the reasoning level of a session", () => {
   // ACP lets `session/load` report fewer config options than `session/new` did. A loaded session
   // that cannot be put on the level the task asks for is not one to run the turn on: the driver
   // opens a fresh conversation instead (with the replay context), rather than failing a task that
-  // started fine and is only being continued (decision D-run-5).
+  // started fine and is only being continued (decision 400).
   it("opens a fresh session when a loaded one no longer offers the option", async () => {
     const table = new MemorySessionTable();
     const events: HarnessEvent[] = [];

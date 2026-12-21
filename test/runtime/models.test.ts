@@ -413,19 +413,17 @@ describe("ofs models --model, the id asked for and the model reported", () => {
   });
 
   // The same id where the environment already put the session on the name it resolves to, so the
-  // answer leaves the option where it was. Nothing then tells a resolved alias from an agent that
-  // ignored the request, and the command says so instead of printing that model's levels for an
-  // id it cannot vouch for — a turn refuses the identical reply (D-run-4).
-  it("refuses an answer that leaves the name the option already held", async () => {
+  // answer leaves the option where it was — what Claude does with `claude-opus-5-5` and `opus`.
+  // The agent accepted the request for an id its picker does not list, so the environment had
+  // selected it (decision 390), and a turn takes the identical reply.
+  it("takes an id the environment had already put the session on, under the agent's own name", async () => {
     const run = await cli(
       ["models", "mock-env-option", "--model", "mock-large-alias"],
       { home: home(temp("state")) },
     );
-    expect(run.code).toBe(1);
-    expect(run.err).toContain(
-      "did not switch to model `mock-large-alias` (it reports `mock-large`)",
-    );
-    expect(run.out).toBe("");
+    expect(run.err).toBe("");
+    expect(run.code).toBe(0);
+    expect(run.out).toContain("mock-large");
   });
 
   // The other side of the same adapter: the variable could not place the id, so the picker is

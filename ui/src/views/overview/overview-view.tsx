@@ -13,6 +13,7 @@ import { ErrorBox } from "../../kit/alert.tsx";
 import { CountBadge } from "../../kit/badge.tsx";
 import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle, ViewTitle } from "../../kit/text.tsx";
+import { GATE_REFRESH } from "../shared/gate-card.tsx";
 import { FactoryCard } from "./factory-card.tsx";
 import { NeedsYou } from "./needs-you.tsx";
 import { RuntimeLine, StalledCallout } from "./runtime-line.tsx";
@@ -96,7 +97,7 @@ export function Overview(props: { readonly data: OverviewResponse }) {
 }
 
 export function OverviewView() {
-  const overview = useResource("/api/overview", overviewSchema);
+  const overview = useResource("/api/overview", overviewSchema, GATE_REFRESH);
   switch (overview.kind) {
     case "loading":
       return (

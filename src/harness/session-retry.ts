@@ -13,11 +13,11 @@ import { HarnessError } from "./errors.js";
  *   report fewer config options than `session/new` did, so a model or a reasoning level the agent
  *   cannot select here may still be selectable on a fresh session, and a task that asked for a
  *   level (`ofs run --effort`) must not fail on being resumed when it can be continued in a new
- *   conversation (decision D-run-5).
+ *   conversation (decision 400).
  *
  * Anything else — the agent exited, a timeout, nobody signed in — is reported as it is: another
  * session would not answer it. So is any failure at all once the process has exited, because
- * asking a dead process for a session replaces the real cause with a closed connection (D-run-6).
+ * asking a dead process for a session replaces the real cause with a closed connection (401).
  */
 export function freshAnswers(
   error: unknown,

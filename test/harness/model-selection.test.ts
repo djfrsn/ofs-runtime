@@ -2,7 +2,7 @@
  * Which model a **turn** ends up on, at the session: the agent may answer a model request under a
  * name of its own, and the driver has to tell that from an agent that answered without selecting
  * anything. `ofs models --model` decides it with the same function (`selectedModel`), so the
- * command and a turn never disagree about a model (decision D-run-4, test/runtime/models.test.ts).
+ * command and a turn never disagree about a model (decision 399, test/runtime/models.test.ts).
  * Scripted ACP agent; no model.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -77,27 +77,23 @@ describe("the model of a turn's session", () => {
     });
   });
 
-  // The same id where the session already reports the name it resolves to. Nothing in the reply
-  // then tells "the agent resolved my id to the name it already had" from "the agent ignored me",
-  // so the turn is not sent at all: the message names the value to configure instead.
-  it("fails when the answer leaves the name the option already held", async () => {
-    const error = await rejection(
-      makeDriver(envModelAdapter()).runTurn(
-        turn(work.dir, "@config", {
-          worker: worker({}, { model: "mock-large-alias" }),
-        }),
-      ),
+  // The same id where the adapter also put it in the agent's environment, so the session already
+  // reports the name it resolves to — what Claude does with `claude-opus-5-5` and `opus`. The
+  // agent accepted the request and the name did not move: the environment had selected it
+  // (decision 390).
+  it("takes an id the environment had already put the session on, under the agent's own name", async () => {
+    const result = await makeDriver(envModelAdapter()).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-large-alias" }),
+      }),
     );
-    expect(error.code).toBe("config");
-    expect(error.message).toContain(
-      "did not switch to model `mock-large-alias` (it reports `mock-large`)",
-    );
+    expect(JSON.parse(result.text)).toMatchObject({ model: "mock-large" });
   });
 
-  // An agent that ignores the variable *and* answers its picker while keeping the model it had,
-  // asked for an id its picker does not list: the reply is the same as a resolved alias, and the
-  // strict reading is what keeps the turn off `mock-small` (the model nobody asked for).
-  it("fails on an unchanged answer even for an id the agent does not list", async () => {
+  // What that reading cannot see: an agent that ignores the variable *and* answers its picker
+  // while keeping the model it had gives the same reply, so the turn runs on the model the agent
+  // reports. This test pins that known limit; the model id the agent reports is how it is found.
+  it("cannot tell an agent that ignored the variable and the request from one that resolved the id", async () => {
     const blind = mockAdapter(
       state.dir,
       {
@@ -109,17 +105,13 @@ describe("the model of a turn's session", () => {
       },
       { MOCK_MODELS: "sticky-blind" },
     );
-    const error = await rejection(
-      makeDriver(blind).runTurn(
-        turn(work.dir, "@config", {
-          worker: worker({}, { model: "mock-large-alias" }),
-        }),
-      ),
+    const result = await makeDriver(blind).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-large-alias" }),
+      }),
     );
-    expect(error.code).toBe("config");
-    expect(error.message).toContain(
-      "did not switch to model `mock-large-alias` (it reports `mock-small`)",
-    );
+    // The turn ran; what it ran on is the agent's to report.
+    expect(result.text).not.toBe("");
   });
 
   // The environment route on its own: the session opens on the id and its picker reports it, so
@@ -139,7 +131,7 @@ describe("the model of a turn's session", () => {
 
   // A variable the agent cannot resolve leaves its own model selected, so the picker is asked for
   // the id as well and refuses it. The turn fails on the id, rather than running quietly on a
-  // model nobody asked for — the thing an environment read as proof would hide (D-run-4).
+  // model nobody asked for — the thing an environment read as proof would hide (399).
   it("fails on an id the picker refuses, though the variable carried it", async () => {
     const error = await rejection(
       makeDriver(envModelAdapter()).runTurn(

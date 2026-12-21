@@ -20,6 +20,7 @@ import { EmptyState } from "../../kit/empty-state.tsx";
 import { SectionTitle, ViewTitle } from "../../kit/text.tsx";
 import { AnsweredGates, inboxPath } from "./answered.tsx";
 import { FailedTasks } from "./failed-tasks.tsx";
+import { GATE_REFRESH } from "../shared/gate-card.tsx";
 import { OpenGate } from "./open-gate.tsx";
 import { inboxSchema } from "./schema.ts";
 
@@ -114,7 +115,7 @@ const FAILED_ONLY = { filter: { types: ["task."] } } satisfies ResourceOptions;
 
 /** The inbox has no address parameters; `route` is what every view is given. */
 export function InboxView(_props: { readonly route: Route }) {
-  const inbox = useResource(inboxPath(0), inboxSchema);
+  const inbox = useResource(inboxPath(0), inboxSchema, GATE_REFRESH);
   const overview = useResource("/api/overview", overviewSchema, FAILED_ONLY);
   switch (inbox.kind) {
     case "loading":

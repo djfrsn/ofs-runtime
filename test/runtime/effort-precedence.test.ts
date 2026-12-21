@@ -3,7 +3,7 @@
  * role (`ofs run --effort`), the role's `reasoningLevel` in the machine config, the worker's own
  * `harness.reasoningLevel` from the factory files, then the agent's own default. For a reviewer
  * the chosen entry of the mapping stands in for the role, and `review.assigned` says the level
- * the turns of that visit run at (docs/review.md, decision D-run-3). Fake agent; no model.
+ * the turns of that visit run at (docs/review.md, decision 398). Fake agent; no model.
  */
 import { describe, expect, it } from "vitest";
 import { logOf } from "../review/helpers.js";

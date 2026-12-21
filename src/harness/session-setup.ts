@@ -157,7 +157,8 @@ function currentValue(
 }
 
 export interface ConfigureContext {
-  process: AcpAgentProcess;
+  /** The two calls a session's settings are made with. */
+  process: Pick<AcpAgentProcess, "setConfigOption" | "setMode">;
   adapterName: string;
   adapter: AdapterConfig;
   worker: EffectiveWorker;
@@ -242,7 +243,7 @@ async function selectMode(
  * answer to the request (a `protocol` error); an exit, a timeout, a missing sign-in and a
  * cancellation are the agent's own state. Reporting those as a rejected model would hide the
  * cause and tell a caller a fresh session could help, when the process is already gone
- * (decision D-run-6).
+ * (decision 401).
  */
 export function aboutTheValue(error: unknown): boolean {
   return !(error instanceof HarnessError) || error.code === "protocol";
@@ -259,6 +260,11 @@ export interface ModelSwitch {
   wanted: string;
   /** The config options the agent answered with. */
   answered: SessionConfigOption[];
+  /**
+   * The adapter also put the model in the agent's environment before the session opened, and the
+   * id is not one the option lists: the agent knows it under a name of its own.
+   */
+  inEnv: boolean;
 }
 
 /**
@@ -268,14 +274,17 @@ export interface ModelSwitch {
  * asked for: it is the model asked for when the agent reports that id, and when it reports
  * another name than the option held — the agent moved the session, under a name of its own.
  *
- * An answer that leaves the value the option already had is a `config` error, always. Such an
- * answer proves nothing was selected, and the turn and the reasoning levels read after it would
- * be another model's. It is not read against the agent's own list of ids, nor against a model the
- * adapter put in the process environment: an agent that ignores the request, one that cannot
- * resolve what the variable holds, and one that resolved an id to the name it already reported
- * all answer exactly alike, so there is nothing in the reply to tell them apart and the one
- * reading that cannot run a turn on a model nobody asked for is the strict one (D-run-4). The
- * message names the value the agent does report, which is the one to configure instead.
+ * An answer that leaves the value the option already had is a `config` error, with one exception.
+ * Such an answer proves nothing was selected, and the turn and the reasoning levels read after it
+ * would be another model's. The exception is an adapter that put the model in the agent's
+ * environment before the session opened (decision 390): that agent opened on the model and
+ * reports it under its own name (`claude-opus-5-5` reads back as `opus`), and it has now also
+ * accepted a request for the same id, which it rejects for an id it does not know. The exception
+ * holds only for an id the option does not list: a listed id is the option's own name for a
+ * model, and an option that does not move to it was not selected. An agent that
+ * ignores both the variable and the request cannot be told apart from it by this answer; the
+ * model id the agent reports with each turn is what shows that (399). Without the variable,
+ * the message names the value the agent does report, which is the one to configure instead.
  *
  * The turn driver and `ofs models --model` decide this here, together: the command never reports
  * a model a turn would refuse, and never refuses one a turn would take.
@@ -285,7 +294,7 @@ export function selectedModel(ask: ModelSwitch): string {
   const selected = now === undefined ? undefined : String(now);
   if (
     selected === undefined ||
-    (selected === ask.before && selected !== ask.wanted)
+    (selected === ask.before && selected !== ask.wanted && !ask.inEnv)
   ) {
     throw new HarnessError(
       "config",
@@ -342,7 +351,7 @@ async function selectModel(
     );
   } catch (error) {
     // An agent that is gone, timed out or not signed in did not reject this model: that failure
-    // is reported as it is, so nobody reads it as a model to fix (decision D-run-6).
+    // is reported as it is, so nobody reads it as a model to fix (decision 401).
     if (!aboutTheValue(error)) throw error;
     const values = optionValues(option).join(", ");
     throw new HarnessError(
@@ -358,7 +367,20 @@ async function selectModel(
     before,
     wanted,
     answered: updated,
+    inEnv: ctx.modelInEnv && !optionValues(option).includes(wanted),
   });
+  if (selected === before) {
+    // The environment had selected it before the session opened (decision 390).
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "model",
+      requested: wanted,
+      selected,
+      via: "env",
+    });
+    return updated;
+  }
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
   ctx.emit?.({
     type: "config",
