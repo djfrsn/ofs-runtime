@@ -51,7 +51,7 @@ function itemOf(line: string): PollItem | string {
 
 /** What a poll's standard output lists. */
 interface PollListing {
-  /** The valid items, in order; with a `problem`, those before the line that is not one. */
+  /** The valid items, in order, also those around a line that is not one. */
   items: PollItem[];
   /** The first line that is not a valid item, and why: nothing of the listing starts then. */
   problem?: string;
@@ -59,18 +59,18 @@ interface PollListing {
 
 /**
  * The items of a poll's standard output, in order, and the first line that is not one when there
- * is such a line: `items` then holds the valid items before it, which the poll log counts and
- * nothing starts from.
+ * is such a line: `items` then holds every valid item of the listing, which the poll log counts
+ * and nothing starts from.
  */
 export function pollItems(stdout: string): PollListing {
   const items: PollItem[] = [];
+  let problem: string | undefined;
   for (const [i, raw] of stdout.split(/\r?\n/).entries()) {
     const line = raw.trim();
     if (line === "") continue;
     const item = itemOf(line);
-    if (isString(item))
-      return { items, problem: `line ${i + 1} is not a valid item: ${item}` };
-    items.push(item);
+    if (!isString(item)) items.push(item);
+    else problem ??= `line ${i + 1} is not a valid item: ${item}`;
   }
-  return { items };
+  return problem === undefined ? { items } : { items, problem };
 }

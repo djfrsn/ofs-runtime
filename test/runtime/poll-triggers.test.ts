@@ -147,17 +147,17 @@ describe("poll triggers: a poll that fails", () => {
 
   it("starts nothing when one line is not a valid item, not even the valid ones", async () => {
     const t = await setup();
-    t.items(item("a"), '{"key": "b"}', "not json");
+    t.items(item("a"), '{"key": "b"}', item("c"), "not json");
     const failed = await t.poll();
     expect(failed).toContain(
       "failed: line 2 is not a valid item: `request` is not a non-empty string",
     );
-    // The one valid item before the bad line is counted; nothing started.
+    // The valid items on both sides of the bad line are counted; nothing started.
     expect(t.read((s) => s.polls())[0]).toMatchObject({
       result: "failed",
       exitCode: 0,
-      items: 1,
-      new: 1,
+      items: 2,
+      new: 2,
       started: [],
     });
     expect(t.read((s) => s.listTasks())).toEqual([]);

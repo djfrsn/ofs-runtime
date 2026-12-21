@@ -1215,7 +1215,8 @@ Blank lines are left out. A key listed twice in one poll is one item.
 one line that is not a valid item — starts nothing, not even the valid items of the same
 listing, is logged with the reason and the tail of its output, and is tried again at the next
 due time. No item of a failed poll is marked seen. Its record still counts what it listed: the
-valid items it printed (up to the first line that is not one) and how many of them were new.
+valid items it printed (also those after a line that is not one; the reason names the first
+such line) and how many of them were new.
 
 **What a poll starts.** The items whose key no task of the automation carries yet are new. Each
 new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's

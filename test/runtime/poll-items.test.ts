@@ -1,6 +1,6 @@
 /**
  * The items a poll trigger's command prints (docs/execution.md, "Poll triggers"): one JSON
- * object per line, and the first line that is not a valid item fails the whole listing.
+ * object per line, and a line that is not a valid item fails the whole listing.
  */
 import { describe, expect, it } from "vitest";
 import { pollItems } from "../../src/runtime/poll-items.js";
@@ -43,9 +43,17 @@ describe("poll items", () => {
       "`criteria` is not a list of strings",
     ],
   ])("refuses %s", (line, reason) => {
-    // The valid items before the line are kept, for the poll log's counts.
-    expect(pollItems(`{"key":"ok","request":"fine"}\n${line}\n`)).toEqual({
-      items: [{ key: "ok", request: "fine" }],
+    // The valid items on both sides of the line are kept, for the poll log's counts; the
+    // problem names the first line that is not an item.
+    expect(
+      pollItems(
+        `{"key":"ok","request":"fine"}\n${line}\n{"key":"after","request":"too"}\nnot json\n`,
+      ),
+    ).toEqual({
+      items: [
+        { key: "ok", request: "fine" },
+        { key: "after", request: "too" },
+      ],
       problem: `line 2 is not a valid item: ${reason}`,
     });
   });
