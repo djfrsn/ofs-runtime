@@ -5,11 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 import { renderTaskTimes } from "../../src/cli/actions/show-times.js";
+import { displayWidth } from "../../src/cli/text-width.js";
 import {
   commandTimes,
-  taskTimes,
   type CommandTime,
-} from "../../src/exec/times.js";
+} from "../../src/exec/command-times.js";
+import { taskTimes } from "../../src/exec/times.js";
 import { useTempHome } from "./helpers.js";
 import { call, retimed, runTimesSample } from "./times-sample.js";
 
@@ -79,6 +80,26 @@ describe("a long command in the table of commands", () => {
     expect(lines).toHaveLength(3);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(80);
     expect(lines[0]).toContain("2 runs, 9 min 2 s of 1 timed run");
+  });
+
+  it("fits a terminal when the command is written in letters it draws two cells wide", async () => {
+    const run = await runTimesSample(ctx.home);
+    // 40 of these are 40 characters and 80 cells: a count of characters would print them whole.
+    const command = `echo ${"一二三四五六七八九十".repeat(4)}`;
+    const times = {
+      ...taskTimes(retimed(run.events), run.turns),
+      commands: [{ command, runs: 1, timedRuns: 1, ms: 1000 }],
+    };
+    const line = renderTaskTimes("t-wide", times)
+      .split("\n")
+      .find((l) => l.includes("echo 一"));
+    expect(line).toBeDefined();
+    expect(line).toContain("…");
+    expect(displayWidth(line ?? "")).toBeLessThanOrEqual(80);
+    // Whole with the flag, however many cells it takes.
+    expect(renderTaskTimes("t-wide", times, { wide: true })).toContain(
+      `    ${command}: 1 run, 1.0 s\n`,
+    );
   });
 
   it("cuts between characters, not inside one", async () => {

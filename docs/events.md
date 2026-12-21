@@ -201,16 +201,20 @@ both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
 
 While a turn runs, none of that is in the log yet: the only event of it is its `turn.started`.
 The runner records the turn and the tool calls it has reported so far in a row of the state
-store's `live_turns` table — the task, the conversation, the runner (the owner of the task's
-lease), when the turn started and when the row was last written (both from the machine's clock,
-as a turn's `durationMs` is), and the calls with their times (D-live-turn-1). The row is
-written when the turn starts and whenever one of its calls starts or ends, and deleted when the
-turn returns, however it ended. Only the runner that holds the task's lease writes the row, and a
-runner deletes only its own, so a runner that was paused past its lease cannot overwrite or
-remove the record of the runner that took the task over. A runner that is killed in the middle of a turn leaves its row
-behind; the next turn of that conversation overwrites it, and until then it misleads no reader,
-because what makes a row a *running* turn is the task's lease, which a dead runner stops renewing
-([cli.md](cli.md#a-turn-that-is-running)).
+store's `live_turns` table — the task, the conversation, the **id of that `turn.started`**, the
+runner (the owner of the task's lease), when the turn started and when the row was last written
+(both from the machine's clock, as a turn's `durationMs` is), and the calls with their times
+(D-live-turn-1). The row is written when the turn starts and then at most once every two seconds
+while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
+the agent's messages must not wait for the store's writer on every tool call. It is deleted when
+the turn returns, however it ended, and nothing is written after a run was stopped.
+
+Only the **owner** of the task's lease writes the row, and a runner deletes only its own, so a
+runner that lost the task to a successor can neither overwrite nor remove the successor's record.
+A runner that is killed in the middle of a turn leaves its row behind; the next turn of that
+conversation overwrites it, and until then it misleads no reader: what makes a row a *running*
+turn is the task's lease, which a dead runner stops renewing, and the row is read only for the
+`turn.started` whose id it carries ([cli.md](cli.md#a-turn-that-is-running)).
 
 **It is not an event.** A single tool call never becomes an event of the task's log: the log
 holds each turn's total, and putting every call into one would double what the transcript already

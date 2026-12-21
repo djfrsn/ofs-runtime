@@ -273,6 +273,15 @@ describe("ofs show --times", () => {
     expect(wide.out).not.toContain("…");
   });
 
+  it("refuses a task it does not know", async () => {
+    const { run } = await finishedTask();
+    const shown = await run(["show", "t-nosuch", "--times"]);
+    expect(shown.code).not.toBe(0);
+    expect(shown.out).toBe("");
+  });
+});
+
+describe("ofs show --times while a runner works", () => {
   it("names the turn a live runner is running, and reports it as before once that runner is gone", async () => {
     // The agent's process dies in the middle of the first turn: the log has its `turn.started`
     // and nothing that ends it, and the runner's record of the turn is what it left behind.
@@ -281,19 +290,24 @@ describe("ofs show --times", () => {
     ]);
     await run(["run", "make a change", "--factory", "timed"]);
     const taskId = store(home, dir, (s) => s.listTasks()[0]?.id ?? "");
-    const { sessionKey, runner } = store(home, dir, (s) => {
+    const { sessionKey, startedEvent, runner } = store(home, dir, (s) => {
       const turn = s.events(taskId).findLast((e) => e.type === "turn.started");
       if (turn?.type !== "turn.started")
         throw new Error("the task has no turn.started");
       const lease = s.leaseOwner(taskId);
       if (lease === undefined) throw new Error("the task has no lease");
-      return { sessionKey: turn.payload.sessionKey, runner: lease.owner };
+      return {
+        sessionKey: turn.payload.sessionKey,
+        startedEvent: turn.id,
+        runner: lease.owner,
+      };
     });
     const recordedAt = Date.now();
     store(home, dir, (s) =>
       s.putLiveTurn({
         taskId,
         sessionKey,
+        startedEvent,
         runner,
         startedAt: recordedAt,
         updatedAt: recordedAt,
@@ -315,6 +329,9 @@ describe("ofs show --times", () => {
     expect(shown.out).toContain(`a turn is running: it started at`);
     expect(shown.out).toContain("1 tool call recorded so far, 1 not ended");
     expect(shown.out).toContain(", 1 running, ");
+    // The command the running turn is in the middle of is in the table, named as running.
+    expect(shown.out).toContain("npm run check: 1 run,");
+    expect(shown.out).toContain("1 still running");
 
     // The lease the runner stopped renewing is what tells a turn that is running from one whose
     // runner was killed: without it the same record is reported as every turn that did not return.
@@ -323,12 +340,5 @@ describe("ofs show --times", () => {
     expect(after.code, after.err).toBe(0);
     expect(after.out).toContain("(its first and last event)");
     expect(after.out).not.toContain("a turn is running");
-  });
-
-  it("refuses a task it does not know", async () => {
-    const { run } = await finishedTask();
-    const shown = await run(["show", "t-nosuch", "--times"]);
-    expect(shown.code).not.toBe(0);
-    expect(shown.out).toBe("");
   });
 });

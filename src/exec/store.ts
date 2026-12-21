@@ -128,6 +128,12 @@ export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 export interface LiveTurnRecord {
   taskId: string;
   sessionKey: string;
+  /**
+   * The id of the turn's `turn.started` event. A report takes the record for the turn the log
+   * holds open only when the two are the same event, so a row a failed delete left behind is
+   * never read as the next turn of that conversation.
+   */
+  startedEvent: string;
   /** The runner that is running the turn: the owner of the task's lease (`leaseOwner`). */
   runner: string;
   /**
@@ -291,6 +297,7 @@ const MIGRATIONS: readonly string[] = [
   CREATE TABLE live_turns (
     task_id TEXT NOT NULL,
     session_key TEXT NOT NULL,
+    started_event TEXT NOT NULL,
     runner TEXT NOT NULL,
     started_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -972,9 +979,15 @@ export class Store {
 
   /**
    * Records the turn the runner is running now, with the tool calls it has so far. Only the
-   * runner that holds the task's lease writes: a runner that was paused past its lease and comes
-   * back with a late tool call must not overwrite the record of the runner that took the task
-   * over. Returns false when it did not write.
+   * **owner** of the task's lease writes: a runner that was paused past its lease and comes back
+   * with a late tool call must not overwrite the record of the runner that took the task over.
+   * Returns false when it did not write.
+   *
+   * Ownership, not an unexpired lease: the check reads no clock, because the store's clock is
+   * injectable and counted (recording a turn must not move the times of a task's events), and a
+   * runner whose lease has expired with no successor is still the runner of the task and still
+   * records the truth about what it is doing. Whether that record is a *running* turn is decided
+   * where a clock is at hand: in the report (`runningTurnOf`, D-live-turn-1).
    */
   putLiveTurn(turn: LiveTurnRecord): boolean {
     this.assertWritable();
@@ -982,15 +995,16 @@ export class Store {
       if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
       this.db
         .prepare(
-          `INSERT INTO live_turns (task_id, session_key, runner, started_at, updated_at, tool_calls)
-           VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (task_id, session_key) DO UPDATE SET runner = excluded.runner,
-             started_at = excluded.started_at, updated_at = excluded.updated_at,
-             tool_calls = excluded.tool_calls`,
+          `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (task_id, session_key) DO UPDATE SET started_event = excluded.started_event,
+             runner = excluded.runner, started_at = excluded.started_at,
+             updated_at = excluded.updated_at, tool_calls = excluded.tool_calls`,
         )
         .run(
           turn.taskId,
           turn.sessionKey,
+          turn.startedEvent,
           turn.runner,
           turn.startedAt,
           turn.updatedAt,
@@ -1024,6 +1038,7 @@ export class Store {
     return rows.map((r) => ({
       taskId: str(r["task_id"]),
       sessionKey: str(r["session_key"]),
+      startedEvent: str(r["started_event"]),
       runner: str(r["runner"]),
       startedAt: num(r["started_at"]),
       updatedAt: num(r["updated_at"]),

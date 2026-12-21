@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { factoryPaths } from "../../src/exec/home.js";
+import { LiveTurnWriter } from "../../src/exec/live-turn.js";
 import { Store, type LiveTurnRecord } from "../../src/exec/store.js";
 import { runningTurnOf } from "../../src/exec/times-running.js";
 import type { TurnRequest } from "../../src/model/types.js";
@@ -21,6 +22,7 @@ const NOW = Date.parse("2026-03-01T10:00:00.000Z");
 const record = (runner: string): LiveTurnRecord => ({
   taskId: "t-1",
   sessionKey: "t-1:builder",
+  startedEvent: "e-startofone",
   runner,
   startedAt: NOW - 60_000,
   updatedAt: NOW - 1000,
@@ -36,7 +38,11 @@ describe("runningTurnOf", () => {
         live,
         NOW,
       ),
-    ).toEqual({ sessionKey: "t-1:builder", toolCalls: live[0]?.toolCalls });
+    ).toEqual({
+      sessionKey: "t-1:builder",
+      startedEvent: "e-startofone",
+      toolCalls: live[0]?.toolCalls,
+    });
   });
 
   it("is nothing when the lease of the runner that wrote it has expired: it was killed", () => {
@@ -80,7 +86,8 @@ describe("the record a runner writes while its turn runs", () => {
       },
       { sessions: store.sessions },
     );
-    const executor = new Executor({ factory, store, driver });
+    // `liveTurnMs: 0` writes every change at once; the default leaves 2 s between two writes.
+    const executor = new Executor({ factory, store, driver, liveTurnMs: 0 });
     const task = executor.createTask("Do the work.");
     const { outcome } = await drive(executor, task.id, [
       { gate: "ship", choice: "ship" },
@@ -94,6 +101,11 @@ describe("the record a runner writes while its turn runs", () => {
         toolCalls: [{ command: "npm run check" }],
       },
     ]);
+    // The record names the `turn.started` of the turn it belongs to.
+    const started = store
+      .events(task.id)
+      .find((event) => event.type === "turn.started");
+    expect(seen[0]?.startedEvent).toBe(started?.id);
     // The lease the runner holds makes that record the turn running at that moment.
     expect(
       runningTurnOf({ owner: owner ?? "", expiresAt: NOW + 1000 }, seen, NOW),
@@ -109,6 +121,7 @@ describe("the record a runner writes while its turn runs", () => {
     const of = (runner: string, toolCalls: LiveTurnRecord["toolCalls"]) => ({
       taskId,
       sessionKey: session,
+      startedEvent: "e-startofone",
       runner,
       startedAt: NOW,
       updatedAt: NOW,
@@ -139,6 +152,7 @@ describe("the record a runner writes while its turn runs", () => {
     store.putLiveTurn({
       taskId,
       sessionKey: `${taskId}:builder`,
+      startedEvent: "e-startofone",
       runner: "runner-a.1",
       startedAt: NOW,
       updatedAt: NOW,
@@ -155,5 +169,77 @@ describe("the record a runner writes while its turn runs", () => {
     );
     expect(read).toMatchObject({ sessionKey: `${taskId}:builder` });
     expect(reader.readOnly).toBe(true);
+  });
+});
+
+/** A sink that counts what the writer asked of the store, and never touches a database. */
+function sink() {
+  const writes: LiveTurnRecord[] = [];
+  const cleared: string[] = [];
+  return {
+    writes,
+    cleared,
+    putLiveTurn: (turn: LiveTurnRecord) => {
+      writes.push(turn);
+      return true;
+    },
+    clearLiveTurn: (taskId: string, sessionKey: string, runner: string) => {
+      cleared.push(`${taskId}/${sessionKey}/${runner}`);
+    },
+  };
+}
+
+/** The turn the writer of these tests records. */
+const id = {
+  taskId: "t-1",
+  sessionKey: "t-1:builder",
+  startedEvent: "e-startofone",
+  runner: "runner-a.1",
+};
+
+describe("LiveTurnWriter", () => {
+  it("does not write on every tool call: the agent's messages never wait for the store's writer", () => {
+    const store = sink();
+    const clock = { at: NOW };
+    const writer = new LiveTurnWriter(store, id, {
+      now: () => clock.at,
+      everyMs: 2000,
+    });
+    writer.start();
+    // Ten calls start and end inside the first second: the record is not written ten times.
+    for (let i = 0; i < 10; i += 1) {
+      clock.at += 100;
+      writer.update([call(`echo ${i}`, 0, 1)]);
+    }
+    expect(store.writes).toHaveLength(1);
+    expect(store.writes[0]?.toolCalls).toEqual([]);
+    // Past the interval the next change is written at once, with the calls as they are then.
+    clock.at += 2000;
+    writer.update([call("npm run check", 0, 30)]);
+    expect(store.writes).toHaveLength(2);
+    expect(store.writes[1]).toMatchObject({
+      startedEvent: "e-startofone",
+      runner: "runner-a.1",
+      toolCalls: [{ command: "npm run check" }],
+    });
+    // The turn returns: the record is forgotten and nothing is written after it.
+    writer.finish();
+    writer.update([call("npm test", 0, 1)]);
+    expect(store.writes).toHaveLength(2);
+    expect(store.cleared).toEqual(["t-1/t-1:builder/runner-a.1"]);
+  });
+
+  it("writes nothing once the run was stopped", () => {
+    const store = sink();
+    let stopped = false;
+    const writer = new LiveTurnWriter(store, id, {
+      everyMs: 0,
+      stopped: () => stopped,
+    });
+    writer.start();
+    stopped = true;
+    writer.update([call("npm run check", 0, 30)]);
+    expect(store.writes).toHaveLength(1);
+    writer.finish();
   });
 });

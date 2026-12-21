@@ -10,7 +10,6 @@ import type {
   JsonObject,
   LeafStage,
   Stage,
-  ToolCallRecord,
   TurnKind,
   TurnRequest,
   TurnResult,
@@ -40,6 +39,7 @@ import {
   startedWithoutEnd,
   type OutputsFile,
 } from "./command-stage.js";
+import { LiveTurnWriter } from "./live-turn.js";
 import { taskBaseCommit, withTaskBase } from "./task-base.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
@@ -104,6 +104,7 @@ import {
   type EdgeOption,
   type EventContext,
   type NewEvent,
+  type OfsEvent,
   type PayloadMap,
   type RiskTier,
   type TurnCutPayload,
@@ -186,6 +187,11 @@ export interface ExecutorOptions {
   leaseTtlMs?: number | undefined;
   /** How often a run reads whether its task was cancelled by another process. Default 500 ms. */
   cancelPollMs?: number | undefined;
+  /**
+   * How often at most the record of the turn a runner is running is written while the turn runs
+   * (`live-turn.ts`). Default `LIVE_TURN_WRITE_MS`; 0 writes every change, which tests use.
+   */
+  liveTurnMs?: number | undefined;
   /** Called after each committed step. Tests throw `SimulatedCrash` here to kill the run. */
   onStep?: (info: StepInfo) => void;
   /**
@@ -476,6 +482,7 @@ export class Executor {
   private readonly graph: BlueprintIndex;
   private readonly leaseTtlMs: number;
   private readonly cancelPollMs: number | undefined;
+  private readonly liveTurnMs: number | undefined;
   private readonly onStep: ((info: StepInfo) => void) | undefined;
   private readonly env: NodeJS.ProcessEnv | undefined;
   private readonly commands: CommandEnvRule;
@@ -499,6 +506,7 @@ export class Executor {
     this.graph = BlueprintIndex.of(options.factory);
     this.leaseTtlMs = options.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS;
     this.cancelPollMs = options.cancelPollMs;
+    this.liveTurnMs = options.liveTurnMs;
     this.onStep = options.onStep;
     this.env = options.env;
     this.commands = options.commands ?? {};
@@ -2715,15 +2723,19 @@ export class Executor {
       deliver: ask.deliver === true ? true : undefined,
       readOnly: ask.readOnly === true ? true : undefined,
     });
-    this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
+    const appended = this.store.append(
+      rs.task.id,
+      [newEvent("turn.started", started)],
+      context,
+    );
     // The turn is recorded while it runs, so that `ofs show <task> --times` made in another
-    // process can split it instead of showing one line of forty minutes (D-live-turn-1).
-    // The machine's clock, as the turn's own duration is: the store's may be a test's, and
-    // recording a turn must move nothing in the task's log.
-    const liveStart = Date.now();
-    this.recordLiveTurn(rs, sessionKey, liveStart, []);
-    request.onToolCalls = (calls) =>
-      this.recordLiveTurn(rs, sessionKey, liveStart, calls);
+    // process can split it instead of showing one line of forty minutes (D-live-turn-1). The
+    // record names the event above, so a row an earlier turn left behind is never read as this
+    // one. Its times are the machine's clock, as the turn's own duration is: the store's may be a
+    // test's, and recording a turn must move nothing in the task's log.
+    const live = this.liveTurn(rs, sessionKey, appended);
+    live.start();
+    request.onToolCalls = (calls) => live.update(calls);
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -2731,7 +2743,7 @@ export class Executor {
       result = await this.driver.runTurn(request);
     } catch (error) {
       // The turn has returned, however it ended (see below).
-      this.clearLiveTurn(rs, sessionKey);
+      live.finish();
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
@@ -2745,7 +2757,7 @@ export class Executor {
     // The turn has returned: what is left of it is in the log and the transcript. A runner that
     // is killed before this leaves its record, and the lease it stops renewing is what tells that
     // record from a turn that is running (`times-running.ts`).
-    this.clearLiveTurn(rs, sessionKey);
+    live.finish();
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
@@ -2782,37 +2794,30 @@ export class Executor {
   }
 
   /**
-   * Records the turn in flight and the tool calls it has reported so far, outside the log
-   * (`LiveTurnRecord`, D-live-turn-1). Recording where the time goes never fails a turn: a store
-   * that refuses the write (a read-only area, a closed database) costs the report its split and
-   * nothing else.
+   * The writer of the record of the turn in flight (`live-turn.ts`, D-live-turn-1). It keeps the
+   * tool calls in memory and writes them at most once every `LIVE_TURN_WRITE_MS`, so that the
+   * agent's messages and the cancel watcher never wait for the store's writer on every call, and
+   * nothing is written after the run was stopped.
    */
-  private recordLiveTurn(
+  private liveTurn(
     rs: RunState,
     sessionKey: string,
-    startedAt: number,
-    toolCalls: readonly ToolCallRecord[],
-  ): void {
-    try {
-      this.store.putLiveTurn({
+    appended: readonly OfsEvent[],
+  ): LiveTurnWriter {
+    const startedEvent = appended[0]?.id;
+    return new LiveTurnWriter(
+      this.store,
+      {
         taskId: rs.task.id,
         sessionKey,
+        startedEvent: startedEvent ?? "",
         runner: rs.runner,
-        startedAt,
-        updatedAt: Date.now(),
-        toolCalls: [...toolCalls],
-      });
-    } catch {
-      // Nothing: the report falls back to what the log says.
-    }
-  }
-
-  private clearLiveTurn(rs: RunState, sessionKey: string): void {
-    try {
-      this.store.clearLiveTurn(rs.task.id, sessionKey, rs.runner);
-    } catch {
-      // Nothing: the record is ignored once this runner's lease is gone.
-    }
+      },
+      defined({
+        everyMs: this.liveTurnMs,
+        stopped: () => rs.signal.aborted || startedEvent === undefined,
+      }),
+    );
   }
 
   /** What the guard of a turn that may not change files needs for this task. */

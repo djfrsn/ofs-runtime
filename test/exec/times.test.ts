@@ -257,12 +257,16 @@ function untilFirstTurn(events: OfsEvent[]): OfsEvent[] {
   return events.slice(0, index + 1);
 }
 
-/** The session key and the time of the `turn.started` the log ends with. */
+/** The session key, the id and the time of the `turn.started` the log ends with. */
 function openTurnOf(events: OfsEvent[]) {
   const last = events.at(-1);
   if (last?.type !== "turn.started")
     throw new Error("the log does not end with a turn.started");
-  return { sessionKey: last.payload.sessionKey, at: Date.parse(last.time) };
+  return {
+    sessionKey: last.payload.sessionKey,
+    startedEvent: last.id,
+    at: Date.parse(last.time),
+  };
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -279,10 +283,11 @@ describe("taskTimes and the turn that is running now", () => {
   it("names the running turn, counts it to the clock the report is given, and splits it by the calls so far", async () => {
     const run = await runTimesSample(ctx.home);
     const events = untilFirstTurn(retimed(run.events));
-    const { sessionKey, at } = openTurnOf(events);
+    const { sessionKey, startedEvent, at } = openTurnOf(events);
     const now = at + 40 * 60_000;
     const live = {
       sessionKey,
+      startedEvent,
       toolCalls: [
         running("npm run check", at + 60_000, at + 600_000),
         // The call the question is about: it has run for the last half hour and has not ended.
@@ -325,18 +330,34 @@ describe("taskTimes and the turn that is running now", () => {
       `from ${times.startedAt} to ${iso(now)} (its first event and the time of this report: a turn is running)`,
     );
     expect(text).toContain("0 agent turns, 1 running, 0 check runs");
+    // The commands of the running turn are in the table, the one still running counted to the
+    // moment of the report and named as running: that is the question the report answers.
+    expect(times.commands).toEqual([
+      {
+        command: "npx vitest run test",
+        runs: 1,
+        timedRuns: 0,
+        runningRuns: 1,
+        ms: 1_700_000,
+      },
+      { command: "npm run check", runs: 1, timedRuns: 1, ms: 540_000 },
+    ]);
     expect(text).toContain(
-      `a turn is running: it started at ${iso(at)} in session ${sessionKey} and has run 40 min 0 s so far, measured to the time of this report (${iso(now)}); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls.`,
+      "    npx vitest run test: 1 run, 28 min 20 s, 1 still running\n",
+    );
+    expect(text).toContain("    npm run check: 1 run, 9 min 0 s\n");
+    expect(text).toContain(
+      `a turn is running: it started at ${iso(at)} in session ${sessionKey} and has run 40 min 0 s so far, measured to the time of this report (${iso(now)}); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls, and its commands are in the table below.`,
     );
   });
 
   it("says a running turn has no split when its runner recorded no tool call", async () => {
     const run = await runTimesSample(ctx.home);
     const events = untilFirstTurn(retimed(run.events));
-    const { sessionKey, at } = openTurnOf(events);
+    const { sessionKey, startedEvent, at } = openTurnOf(events);
     const times = taskTimes(events, [], {
       now: at + 90_000,
-      running: { sessionKey, toolCalls: [] },
+      running: { sessionKey, startedEvent, toolCalls: [] },
     });
     expect(times.running).toMatchObject({ ms: 90_000, toolCalls: 0 });
     expect(times.running?.toolMs).toBeUndefined();
@@ -344,6 +365,25 @@ describe("taskTimes and the turn that is running now", () => {
     expect(renderTaskTimes("t-live", times)).toContain(
       "0 tool calls recorded so far, no tool call of it carries times",
     );
+  });
+
+  it("takes no record of another turn of the same conversation for the turn that is open", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, at } = openTurnOf(events);
+    // A record a delete that failed left behind, of the turn before this one: the session is the
+    // same, the `turn.started` it names is not, so it is not this turn.
+    const times = taskTimes(events, [], {
+      now: at + 40 * 60_000,
+      running: {
+        sessionKey,
+        startedEvent: "e-earlierone",
+        toolCalls: [running("npx vitest run test", at - 600_000)],
+      },
+    });
+    expect(times.running).toBeUndefined();
+    expect(times.task.turnsRunning).toBe(0);
+    expect(times.commands).toEqual([]);
   });
 
   it("reports a turn whose runner died as a turn that did not return, however late the report is made", async () => {

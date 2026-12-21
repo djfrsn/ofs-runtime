@@ -18,6 +18,8 @@ import { coveredMs, type Interval } from "./turn-times.js";
 /** The turn a live runner is running, as the report needs it. */
 export interface RunningTurn {
   sessionKey: string;
+  /** The id of the `turn.started` of this turn: the log's open turn must be that same event. */
+  startedEvent: string;
   /** The tool calls the runner has recorded so far; empty when it has recorded none. */
   toolCalls: readonly ToolCallRecord[];
 }
@@ -25,6 +27,7 @@ export interface RunningTurn {
 /** A record of a turn in flight, as the store keeps it (`LiveTurnRecord`). */
 interface LiveTurn {
   sessionKey: string;
+  startedEvent: string;
   runner: string;
   toolCalls: ToolCallRecord[];
 }
@@ -48,7 +51,11 @@ export function runningTurnOf(
   if (lease === undefined || lease.expiresAt <= now) return undefined;
   const record = live.findLast((turn) => turn.runner === lease.owner);
   if (record === undefined) return undefined;
-  return { sessionKey: record.sessionKey, toolCalls: record.toolCalls };
+  return {
+    sessionKey: record.sessionKey,
+    startedEvent: record.startedEvent,
+    toolCalls: record.toolCalls,
+  };
 }
 
 /** The running turn as the report prints it: how long it has run, and its tool calls so far. */

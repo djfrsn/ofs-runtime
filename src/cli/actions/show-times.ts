@@ -6,19 +6,21 @@
  * A command an agent wrote as a page of shell is one line here, cut so that the line fits a
  * terminal, with `…` where it was cut; `--wide` and `--json` print it whole (D-command-width-1).
  */
-import type { CommandTime, TaskTimes, TimesRow } from "../../exec/times.js";
+import type { CommandTime } from "../../exec/command-times.js";
+import type { TaskTimes, TimesRow } from "../../exec/times.js";
+import { cutToWidth, displayWidth } from "../text-width.js";
 
 /** How many commands the text lists; `--json` has them all. */
 const TOP_COMMANDS = 10;
 
 /**
- * A command's line is cut to this many characters, the indent and what follows the command
- * included. Characters, not display cells: a command written in letters that a terminal draws
- * two cells wide can still wrap (D-command-width-1).
+ * A command's line is cut to this many cells of a terminal, the indent and what follows the
+ * command included. Cells, not characters: a command written in letters a terminal draws two
+ * cells wide is cut to half as many of them (`text-width.ts`, D-command-width-1).
  */
 const LINE_WIDTH = 80;
 
-/** However long the rest of a line is, this much of the command is still shown. */
+/** However wide the rest of a line is, this much of the command is still shown. */
 const MIN_COMMAND = 24;
 
 /** What `renderTaskTimes` prints differently. */
@@ -35,15 +37,14 @@ interface OneLine {
 
 /**
  * A command as one line: its runs of blanks made one and, unless `wide`, cut with `…` so that the
- * line fits, `rest` being the length of everything else on that line (the indent included). The
- * cut counts characters (code points), so it never splits one in two.
+ * line fits a terminal, `rest` being the width of everything else on that line (the indent
+ * included). Width is counted in cells, and the cut falls between characters.
  */
 function oneLine(command: string, rest: number, wide: boolean): OneLine {
   const line = command.replaceAll(/\s+/g, " ").trim();
-  const characters = [...line];
   const room = Math.max(MIN_COMMAND, LINE_WIDTH - rest);
-  if (wide || characters.length <= room) return { text: line, cut: false };
-  return { text: `${characters.slice(0, room - 1).join("")}…`, cut: true };
+  if (wide || displayWidth(line) <= room) return { text: line, cut: false };
+  return { text: cutToWidth(line, room), cut: true };
 }
 
 /** A duration for a person: `850 ms`, `12.3 s`, `9 min 2 s`, `1 h 5 min`. */
@@ -115,26 +116,31 @@ function table(names: string[], rows: TimesRow[], cols: Column[]): string {
 }
 
 /**
- * `npm run check: 12 runs, 9 min 2 s`, and how many of the runs that time is of when not all.
- * What follows the command is kept short, so that the command always keeps its share of the line.
+ * `npm run check: 12 runs, 9 min 2 s`, and how many of the runs that time is of when not all. A
+ * run of the turn that is running says so (`1 still running`), since its time is counted to the
+ * moment of the report and grows. What follows the command is kept short, so that the command
+ * always keeps its share of the line.
  */
 function commandLine(c: CommandTime, wide: boolean): OneLine {
   const runs = `${c.runs} run${c.runs === 1 ? "" : "s"}`;
+  const counted = c.timedRuns + (c.runningRuns ?? 0);
   const of =
-    c.timedRuns === c.runs
+    counted === c.runs
       ? ""
-      : ` of ${c.timedRuns} timed run${c.timedRuns === 1 ? "" : "s"}`;
+      : ` of ${counted} timed run${counted === 1 ? "" : "s"}`;
+  const still =
+    c.runningRuns === undefined ? "" : `, ${c.runningRuns} still running`;
   const full =
-    c.timedRuns === 0
+    counted === 0
       ? `${runs}, time not recorded`
-      : `${runs}, ${durationText(c.ms)}${of}`;
+      : `${runs}, ${durationText(c.ms)}${of}${still}`;
   // 6: the four spaces of the indent and the `: ` after the command. A task with so many runs
   // of one command that even this would not leave the command its share drops the `of ...` part.
   const rest =
     full.length + 6 + MIN_COMMAND > LINE_WIDTH && of !== ""
-      ? `${runs}, ${durationText(c.ms)}`
+      ? `${runs}, ${durationText(c.ms)}${still}`
       : full;
-  const command = oneLine(c.command, rest.length + 6, wide);
+  const command = oneLine(c.command, displayWidth(rest) + 6, wide);
   return { text: `    ${command.text}: ${rest}\n`, cut: command.cut };
 }
 
@@ -185,7 +191,7 @@ function runningLine(times: TaskTimes): string {
       : `${durationText(running.toolMs)} of it in tool calls`;
   const open =
     running.openToolCalls > 0 ? `, ${running.openToolCalls} not ended` : "";
-  return `  a turn is running: it started at ${running.startedAt} in session ${running.sessionKey} and has run ${durationText(running.ms)} so far, measured to the time of this report (${running.reportedAt}); ${running.toolCalls} tool call${running.toolCalls === 1 ? "" : "s"} recorded so far${open}, ${tools}. Everything that has ended is counted to the event that ended it\n`;
+  return `  a turn is running: it started at ${running.startedAt} in session ${running.sessionKey} and has run ${durationText(running.ms)} so far, measured to the time of this report (${running.reportedAt}); ${running.toolCalls} tool call${running.toolCalls === 1 ? "" : "s"} recorded so far${open}, ${tools}, and its commands are in the table below. Everything that has ended is counted to the event that ended it\n`;
 }
 
 /** What the table cannot say for this task, in words. */

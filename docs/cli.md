@@ -503,13 +503,14 @@ stored with the task (the transcript), not from the event log.
 
 A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
 are for the grouping, and the line is cut with `…` so that the whole line, the runs and the time
-after it included, is at most 80 characters (D-command-width-1). The cut falls between
-characters, never inside one, and 80 **characters** is not 80 columns: a command written in
-letters a terminal draws two cells wide can still wrap. The grouping is by the whole command, so
-two commands that differ only after the cut are two entries with the same visible text; a note
-says the lines are cut. `--wide` prints every command whole, however long, and `--times --json`
-always carries the whole command. A runtime check's command is printed whole: it is written in
-the factory file by a person, not by an agent in the middle of a turn.
+after it included, is at most 80 **cells of a terminal** (D-command-width-1). Cells, not
+characters: a command written in letters a terminal draws two cells wide is cut to half as many
+of them, and a character that would straddle the width is left out rather than halved. The
+grouping is by the whole command, so two commands that differ only after the cut are two entries
+with the same visible text; a note says the lines are cut. `--wide` prints every command whole,
+however long, and `--times --json` always carries the whole command. A runtime check's command is
+printed whole: it is written in the factory file by a person, not by an agent in the middle of a
+turn.
 
 #### A turn that is running
 
@@ -522,14 +523,19 @@ and the report reads it (D-live-turn-1):
 task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000Z (its first event and the time of this report: a turn is running)
   ...
   0 agent turns, 1 running, 0 check runs
-  a turn is running: it started at 2026-03-01T10:08:01.000Z in session t-live:implementer and has run 40 min 0 s so far, measured to the time of this report (2026-03-01T10:48:01.000Z); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls. Everything that has ended is counted to the event that ended it
+  a turn is running: it started at 2026-03-01T10:08:01.000Z in session t-live:implementer and has run 40 min 0 s so far, measured to the time of this report (2026-03-01T10:48:01.000Z); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls, and its commands are in the table below. Everything that has ended is counted to the event that ended it
+  commands of the agents' tool calls, by time:
+    npx vitest run test: 1 run, 35 min 0 s, 1 still running
+    npm run check: 1 run, 2 min 20 s
 ```
 
 Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
 moment the report was made, and split by the calls the runner has recorded: a call that has not
 ended is counted to that same moment, since it is still running and no end is invented for it
-(381). The commands it has run are in the record, not in the table of commands below the table,
-which is read from the stored turns of turns that returned.
+(381). **Its commands are in the table** beside those of the turns that returned: a run of the
+command the turn is in the middle of is counted to the moment of the report and says
+`1 still running`, so the command that is taking the time is named, which is what the report is
+for. A turn that did not return has no such record and no commands in the table (below).
 
 What a report says about everything else does not depend on when it is made (384): only this one
 turn and the task's own `wall` are counted to the moment of the report, which is printed in the
@@ -541,17 +547,23 @@ or expired, or another runner has taken the task over, the record is ignored and
 reported as every turn that did not return is (below). A runner that was killed a moment ago
 still holds an unexpired lease, so its turn reads as running until the lease runs out (60 s by
 default: a runner renews it while it works, and `ofs resume` takes a task over once it has
-expired). The same lease decides who may write: a runner that was paused past its lease and comes
-back with a late tool call writes nothing, and deletes no record but its own, so what the report
-reads is always the record of the runner that has the task. The lease, the record and the log are
-read in one snapshot of the store, so the report cannot show the tool calls of one turn beside
-the start of the next.
+expired). The lease also decides who may write: only its **owner** does, so a runner that was
+paused and lost the task to a successor writes nothing, and deletes no record but its own; a
+runner whose lease merely expired with no successor is still the task's runner and still records
+what it is doing, and the report is where that record stops counting as running.
+
+Two more rules keep a report from pairing one turn with another's record. The record names the
+`turn.started` it belongs to, and the report uses it only for that same event, so a row left
+behind by a delete that failed is not read as the next turn of the conversation. And the lease,
+the record and the log are read in one snapshot of the store, with the clock read inside it, so
+the moment of the report is never before the state it describes.
 
 A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
 `turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,
 is agent time and `not split`, and a line under the table counts such turns (`1 turn did not
 return ...`). Its tool calls are stored nowhere, because a turn that did not return has no
-result: the commands it ran are not in the list. A turn that died with its process is counted up
+result and its runner's record of it was deleted or is no longer live: the commands it ran are not
+in the list. A turn that died with its process is counted up
 to the next turn's start, which includes the time until the task was run again, since the log
 does not say when a process died.
 
@@ -565,10 +577,11 @@ With `--json` the same as data: `taskId`, `startedAt`, `endedAt`, `turnsWithoutT
 `task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`,
 `turnsRunning`, `agentMs`,
 `modelMs`, `toolMs`, `unsplitMs`, `checks`, `checksMs`, `commandsMs`, `gateMs`, `noRunnerMs`,
-`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`), every one of them, not ten,
-each with the whole command line. A task with a turn running carries `running` as well
-(`sessionKey`, `startedAt`, `reportedAt`, `ms`, `toolCalls`, `openToolCalls`, `toolMs?`); a task
-with none has no such field.
+`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`, `runningRuns?`), every one of
+them, not ten, each with the whole command line. A task with a turn running carries `running` as
+well (`sessionKey`, `startedAt`, `reportedAt`, `ms`, `toolCalls`, `openToolCalls`, `toolMs?`), and
+the entries of the commands that turn has started and not ended carry `runningRuns`; a task with
+no running turn has neither field.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and

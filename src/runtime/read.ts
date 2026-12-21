@@ -152,20 +152,22 @@ export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
  * (`times-running.ts`, D-live-turn-1).
  *
  * The lease, the record and the log are read in one snapshot of the store, so a task that is
- * running cannot be read as one turn's tool calls beside the next turn's start.
+ * running cannot be read as one turn's tool calls beside the next turn's start. The clock is read
+ * inside that snapshot, after its first read has fixed it, so the moment of the report is never
+ * before the state the report describes.
  */
 export function readTaskTimes(runtime: StoreSource, taskId: string): TaskTimes {
   const { store } = locateTask(runtime, taskId);
-  const now = store.now();
   return store.snapshot(() => {
+    const events = store.events(taskId);
+    const turns = store.turns(taskId);
+    const lease = store.leaseOwner(taskId);
+    const live = store.liveTurns(taskId);
+    const now = store.now();
     const options: TimesOptions = { now };
-    const running = runningTurnOf(
-      store.leaseOwner(taskId),
-      store.liveTurns(taskId),
-      now,
-    );
+    const running = runningTurnOf(lease, live, now);
     if (running !== undefined) options.running = running;
-    return taskTimes(store.events(taskId), store.turns(taskId), options);
+    return taskTimes(events, turns, options);
   });
 }
 

@@ -19,14 +19,17 @@
  * and the choice of the next edge. The rows and the time before the first stage add up to the
  * task. Judge turns and scores are written after a task's run and are left out.
  */
-import type { ToolCallRecord, TurnKind } from "../model/types.js";
 import type { EventOf, OfsEvent } from "./events.js";
 import {
   type RunningTurn,
   type RunningTurnTimes,
   runningTurnTimes,
 } from "./times-running.js";
-import { intervalOf } from "./turn-times.js";
+import {
+  commandTimes,
+  type CommandTime,
+  type TimedTurn,
+} from "./command-times.js";
 
 /** The times of the task, of one stage visit, or of the task before its first stage. */
 export interface TimesRow {
@@ -65,15 +68,6 @@ export interface TimesRow {
   noRunnerMs: number;
   /** Time a runner ran the task that is in no turn, check or command: the runtime's own. */
   runtimeMs: number;
-}
-
-/** One command line agents ran in the task, with every run of it counted. */
-export interface CommandTime {
-  command: string;
-  runs: number;
-  /** The runs that have a start and an end; only these are in `ms`. */
-  timedRuns: number;
-  ms: number;
 }
 
 /** Runtime checks are separate from worker tool calls, even for identical commands. */
@@ -116,12 +110,6 @@ export interface TaskTimes {
   commands: CommandTime[];
 }
 
-/** A turn of the task as the store keeps it, as far as the commands are read from it. */
-export interface TimedTurn {
-  kind: TurnKind;
-  toolCalls: readonly ToolCallRecord[];
-}
-
 /** A row and the running time it has not yet split. */
 interface OpenRow extends TimesRow {
   runningMs: number;
@@ -161,7 +149,7 @@ interface Fold {
   /** Time of the event before, in milliseconds. */
   last: number | undefined;
   /** The turn in flight: the latest `turn.started` that nothing has ended yet (decision 143). */
-  openTurn: { sessionKey: string; at: number } | undefined;
+  openTurn: { sessionKey: string; eventId: string; at: number } | undefined;
   turnsWithoutTimes: number;
 }
 
@@ -280,7 +268,11 @@ function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
   switch (event.type) {
     case "turn.started":
       closeOpenTurn(fold, at);
-      fold.openTurn = { sessionKey: event.payload.sessionKey, at };
+      fold.openTurn = {
+        sessionKey: event.payload.sessionKey,
+        eventId: event.id,
+        at,
+      };
       break;
     case "error":
     case "work.stopped":
@@ -336,43 +328,6 @@ function sumRows(rows: readonly TimesRow[]): TimesRow {
   const total: TimesRow = closeRow(emptyRow());
   for (const row of rows) for (const key of SUMMED) total[key] += row[key];
   return total;
-}
-
-/** A command line with its runs of blanks made one, so the same command is one entry. */
-function commandKey(command: string): string {
-  return command.replace(/\s+/g, " ").trim();
-}
-
-/**
- * The commands of the agents' tool calls, identical command lines as one entry with its runs
- * counted, the one that took the most time first. A run without a start and an end is counted
- * and adds no time. Two runs of one command at the same time add both their times.
- */
-export function commandTimes(turns: readonly TimedTurn[]): CommandTime[] {
-  const byCommand = new Map<string, CommandTime>();
-  for (const turn of turns) {
-    if (turn.kind === "judge") continue;
-    for (const call of turn.toolCalls) {
-      if (call.command === undefined) continue;
-      const command = commandKey(call.command);
-      const entry = byCommand.get(command) ?? {
-        command,
-        runs: 0,
-        timedRuns: 0,
-        ms: 0,
-      };
-      byCommand.set(command, entry);
-      entry.runs += 1;
-      const interval = intervalOf(call.startedAt, call.endedAt);
-      if (interval === undefined) continue;
-      entry.timedRuns += 1;
-      entry.ms += interval.end - interval.start;
-    }
-  }
-  return [...byCommand.values()].toSorted(
-    (a, b) =>
-      b.ms - a.ms || b.runs - a.runs || a.command.localeCompare(b.command),
-  );
 }
 
 /** Preserve exact arguments and the original events. A later run never replaces a failure. */
@@ -437,7 +392,9 @@ function addRunningTurn(
   now: number,
 ): RunningTurnTimes | undefined {
   const open = fold.openTurn;
-  if (open === undefined || open.sessionKey !== running.sessionKey)
+  // The record names the `turn.started` it belongs to: a record of an earlier turn of the same
+  // conversation, left behind by a delete that failed, is not this turn.
+  if (open === undefined || open.eventId !== running.startedEvent)
     return undefined;
   addElapsed(fold, now);
   const times = runningTurnTimes(running, open.at, now);
@@ -483,13 +440,29 @@ export function taskTimes(
       : addRunningTurn(fold, options.running, options.now);
   const beforeFirstStage = closeRow(fold.before);
   const visits = fold.visits.map(closeRow);
+  // The commands of the turn running now are in the table beside the stored ones: a turn that has
+  // not ended has no stored transcript, and its command is the one the question is about.
+  const counted: TimedTurn[] =
+    running === undefined || options.running === undefined
+      ? [...turns]
+      : [
+          ...turns,
+          {
+            kind: "stage",
+            toolCalls: options.running.toolCalls,
+            running: true,
+          },
+        ];
   const times: TaskTimes = {
     turnsWithoutTimes: fold.turnsWithoutTimes,
     task: sumRows([beforeFirstStage, ...visits]),
     beforeFirstStage,
     visits,
     checks: checkTimes(work),
-    commands: commandTimes(turns),
+    commands: commandTimes(
+      counted,
+      options.now === undefined ? {} : { now: options.now },
+    ),
   };
   const first = work[0];
   const last = work.at(-1);

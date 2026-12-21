@@ -257,7 +257,9 @@ tests use the mock ACP agent (`@calls`) and the scripted agent.
 A turn request may carry `onToolCalls`. The collector calls it with every call of the turn so far
 when a call is first reported and when it reaches a final status, and on no other update. The
 executor uses it to record the turn while it runs, so that a report of where the task's time went
-can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), D-live-turn-1). A
+can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), D-live-turn-1). The
+listener keeps the calls in memory and writes them to the store at most once every two seconds,
+so an agent's messages and the cancel watcher never wait for the store's writer on every call. A
 listener that throws is ignored: the turn is the agent's work, not the recording of it.
 
 `TurnResult.text` is the agent's message text of the turn: the message segments
