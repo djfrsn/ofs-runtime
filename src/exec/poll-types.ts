@@ -40,6 +40,16 @@ export interface PollRecord {
   output?: string;
 }
 
+/**
+ * How long the poll log keeps a poll's record: a record is removed once it is older than `days`
+ * and is not one of the last `polls` of its automation. The machine config sets both
+ * (`triggers.keepDays`, `triggers.keepPolls`, docs/config.md).
+ */
+export interface PollKeep {
+  days: number;
+  polls: number;
+}
+
 /** The last polls of one automation, newest first, and how many it has in all (`Store.recentPolls`). */
 export interface RecentPolls {
   polls: PollRecord[];

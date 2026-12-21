@@ -37,7 +37,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
-import type { PollRecord, RecentPolls } from "./poll-types.js";
+import type { PollKeep, PollRecord, RecentPolls } from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -322,11 +322,13 @@ const LIVE_TURNS_TABLE = `
 
 /**
  * The factory's poll log (docs/execution.md, "Poll triggers"): when `ofs start` first saw each
- * poll trigger, and every poll it ran, append-only. Outside the migrations for the reason
- * `LIVE_TURNS_TABLE` gives: it holds no state of a task and nothing of a task is rebuilt from it,
- * so a store without it (one a runtime before poll triggers wrote, opened read-only) reads as one
- * with no poll. Which keys a trigger has started a task for is not kept here: it is read from the
- * event log, the `trigger` of each `task.created`.
+ * poll trigger, the polls it ran, and the reason each item still refused was last logged with.
+ * Outside the migrations for the reason `LIVE_TURNS_TABLE` gives: it holds no state of a task and
+ * nothing of a task is rebuilt from it, so a store without it (one a runtime before poll triggers
+ * wrote, opened read-only) reads as one with no poll. A poll's record is working data: it is
+ * never changed, and `recordPoll` removes the old ones (`PollKeep`), so the trigger that once
+ * kept rows from being deleted is dropped. Which keys a trigger has started a task for is not
+ * kept here: it is read from the event log, the `trigger` of each `task.created`.
  */
 const POLL_TABLES = `
   CREATE TABLE IF NOT EXISTS trigger_armed (
@@ -341,10 +343,17 @@ const POLL_TABLES = `
   );
   CREATE INDEX IF NOT EXISTS trigger_polls_by_automation ON trigger_polls (automation, seq);
   CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
-    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
-  CREATE TRIGGER IF NOT EXISTS trigger_polls_no_delete BEFORE DELETE ON trigger_polls
-    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
+    BEGIN SELECT RAISE(ABORT, 'a poll record is never changed'); END;
+  DROP TRIGGER IF EXISTS trigger_polls_no_delete;
+  CREATE TABLE IF NOT EXISTS trigger_refusals (
+    automation TEXT NOT NULL,
+    key TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (automation, key)
+  );
 `;
+
+const DAY_MS = 86_400_000;
 
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
@@ -424,7 +433,9 @@ export class Store {
       store.migrate();
       // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
       db.exec(LIVE_TURNS_TABLE);
+      const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
+      if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {
       db.close();
@@ -1125,15 +1136,19 @@ export class Store {
   // The poll log (`POLL_TABLES`)
   // -------------------------------------------------------------------------
 
-  /** Whether the poll log's tables exist: a store opened read-only may have none. */
-  private hasPollLog(): boolean {
+  /** Whether a table of the poll log exists: a store opened read-only may have none. */
+  private hasPollTable(name: string): boolean {
     return (
       this.db
         .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trigger_polls'",
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         )
-        .get() !== undefined
+        .get(name) !== undefined
     );
+  }
+
+  private hasPollLog(): boolean {
+    return this.hasPollTable("trigger_polls");
   }
 
   /**
@@ -1154,14 +1169,105 @@ export class Store {
     );
   }
 
-  /** Appends one poll to the poll log. */
-  recordPoll(poll: PollRecord): void {
+  /**
+   * Appends one poll to the poll log and, in the same transaction, removes the records of its
+   * automation that are older than `keep.days` on the store's clock and not among its last
+   * `keep.polls`. Nothing else is removed: no task, no event, no key.
+   *
+   * `refusals`, given for a poll that did not fail, are the items it refused, with the reason
+   * last logged for each (`pollRefusals`): their rows are written, and the rows of the keys it
+   * started are removed. A refusal's row does not share the records' lifetime: it stays until its
+   * key starts a task, also while listings leave the item out.
+   */
+  recordPoll(
+    poll: PollRecord,
+    options: { keep: PollKeep; refusals?: ReadonlyMap<string, string> },
+  ): void {
     this.assertWritable();
-    this.db
-      .prepare(
-        "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
-      )
-      .run(poll.automation, Date.parse(poll.at), JSON.stringify(poll));
+    const { keep } = options;
+    const { automation } = poll;
+    const at = Date.parse(poll.at);
+    const before = this.now() - keep.days * DAY_MS;
+    this.transaction(() => {
+      this.db
+        .prepare(
+          "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
+        )
+        .run(automation, at, JSON.stringify(poll));
+      this.db
+        .prepare(
+          `DELETE FROM trigger_polls WHERE automation = ? AND at < ? AND seq NOT IN
+             (SELECT seq FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?)`,
+        )
+        .run(automation, before, automation, keep.polls);
+      if (options.refusals === undefined) return;
+      this.writeRefusals(
+        automation,
+        options.refusals,
+        poll.started.map((s) => s.key),
+      );
+    });
+  }
+
+  /** Writes the reasons of the items refused, and removes those of the keys `started`. */
+  private writeRefusals(
+    automation: string,
+    refusals: ReadonlyMap<string, string>,
+    started: readonly string[],
+  ): void {
+    const write = this.db.prepare(
+      `INSERT INTO trigger_refusals (automation, key, reason) VALUES (?, ?, ?)
+         ON CONFLICT (automation, key) DO UPDATE SET reason = excluded.reason`,
+    );
+    for (const [key, reason] of refusals) write.run(automation, key, reason);
+    const remove = this.db.prepare(
+      "DELETE FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of started) remove.run(automation, key);
+  }
+
+  /**
+   * Fills the refusals table the first time it is made, in a store whose poll records were
+   * written before it: each item's last logged reason, unless a later poll started it. Read once,
+   * when the store is upgraded; afterwards the reasons are read from the table alone.
+   */
+  private seedRefusals(): void {
+    const last = new Map<string, Map<string, string>>();
+    const rows = this.db
+      .prepare("SELECT automation, body FROM trigger_polls ORDER BY seq")
+      .all();
+    for (const row of rows) {
+      const automation = str(row["automation"]);
+      const said = last.get(automation) ?? new Map<string, string>();
+      last.set(automation, said);
+      const poll = parse<PollRecord>(row["body"]);
+      for (const r of poll.refused) said.set(r.key, r.reason);
+      for (const s of poll.started) said.delete(s.key);
+    }
+    this.transaction(() => {
+      for (const [automation, said] of last)
+        this.writeRefusals(automation, said, []);
+    });
+  }
+
+  /**
+   * The reason each of `keys` of `automation` still refused was last logged with, by key: one row
+   * looked up per key a poll lists, whatever the number of polls or refused keys behind it.
+   */
+  pollRefusals(
+    automation: string,
+    keys: readonly string[],
+  ): Map<string, string> {
+    const said = new Map<string, string>();
+    if (!this.hasPollTable("trigger_refusals")) return said;
+    const read = this.db.prepare(
+      "SELECT reason FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of keys) {
+      const row = read.get(automation, key);
+      if (row !== undefined) said.set(key, str(row["reason"]));
+    }
+    return said;
   }
 
   /** When the last poll of `automation` started, in clock ms; undefined when it never polled. */

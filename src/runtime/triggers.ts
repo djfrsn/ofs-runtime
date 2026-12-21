@@ -4,7 +4,7 @@
  * whose schedule is due on the runtime's clock. Each new item the command lists starts one task,
  * queued as `ofs run --detach` queues it, so the limit of tasks at once holds. A key starts a task
  * once ever for its automation: the keys are read from the event log. Every poll goes into the
- * factory's poll log (`Store.recordPoll`).
+ * factory's poll log (`Store.recordPoll`), which removes the records past their lifetime.
  *
  * Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never build a scheduler.
  */
@@ -113,11 +113,6 @@ export class PollScheduler {
   private readonly running = new Map<string, Promise<void>>();
   /** When each trigger was first seen (`Store.armTrigger`), by factory and automation. */
   private readonly armed = new Map<string, number>();
-  /**
-   * The last reason each refused item was logged with, by factory and automation, then key: read
-   * from the poll log at the first poll of a process, so a restart does not log it again.
-   */
-  private readonly refusals = new Map<string, Map<string, string>>();
 
   constructor(
     runtime: Runtime,
@@ -236,10 +231,11 @@ export class PollScheduler {
     record.items = listed.items.length;
     record.new = fresh.length;
     const failure = commandFailure(result, trigger.timeoutMs) ?? listed.problem;
+    let refusals: Map<string, string> | undefined;
     if (failure === undefined) {
       const commit =
         use.source.source === "branch" ? use.source.commit : undefined;
-      await this.start(entry, store, fresh, {
+      refusals = await this.start(entry, store, fresh, {
         trigger,
         record,
         at: commit === undefined ? undefined : { commit },
@@ -250,7 +246,13 @@ export class PollScheduler {
       record.reason = failure;
       record.output = result.output.slice(-OUTPUT_TAIL_CHARS);
     }
-    store.recordPoll(record);
+    const { keepDays, keepPolls } = this.runtime.config().triggers;
+    const keep = { days: keepDays, polls: keepPolls };
+    // A failed poll tried no item: the reasons already logged stay as they were.
+    store.recordPoll(
+      record,
+      refusals === undefined ? { keep } : { keep, refusals },
+    );
     this.log(pollLine(entry, trigger, record));
   }
 
@@ -275,16 +277,26 @@ export class PollScheduler {
     return { trigger, result };
   }
 
-  /** Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. */
+  /**
+   * Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. Returns
+   * the items this poll refused, with the reason now in force for each. The reasons already
+   * logged are read from the store for the listed keys only (`Store.pollRefusals`), never from
+   * the poll records, whose old ones are removed.
+   */
   private async start(
     entry: RegisteredFactory,
     store: Store,
     fresh: readonly PollItem[],
     poll: Polled,
-  ): Promise<void> {
+  ): Promise<Map<string, string>> {
     const { trigger, record } = poll;
-    const said = this.refusalsOf(entry, store, trigger.automation);
+    const said = store.pollRefusals(
+      trigger.automation,
+      fresh.map((item) => item.key),
+    );
+    const still = new Map<string, string>();
     for (const item of fresh) {
+      const before = said.get(item.key);
       if (record.started.length >= trigger.maxItems) {
         record.held.push(item.key);
         continue;
@@ -292,33 +304,14 @@ export class PollScheduler {
       try {
         const taskId = await this.startOne(entry, poll, item);
         record.started.push({ key: item.key, taskId });
-        said.delete(item.key);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         // Logged again only when the reason changes.
-        if (said.get(item.key) !== reason)
-          record.refused.push({ key: item.key, reason });
-        said.set(item.key, reason);
+        if (before !== reason) record.refused.push({ key: item.key, reason });
+        still.set(item.key, reason);
       }
     }
-  }
-
-  /** The reasons the automation's refused items were last logged with, by key. */
-  private refusalsOf(
-    entry: RegisteredFactory,
-    store: Store,
-    automation: string,
-  ): Map<string, string> {
-    const id = `${entry.id}/${automation}`;
-    let said = this.refusals.get(id);
-    if (said !== undefined) return said;
-    said = new Map();
-    for (const poll of store.polls(automation)) {
-      for (const r of poll.refused) said.set(r.key, r.reason);
-      for (const s of poll.started) said.delete(s.key);
-    }
-    this.refusals.set(id, said);
-    return said;
+    return still;
   }
 
   /** Queues the task of one item, as `ofs run --detach` would; throws when it is refused. */

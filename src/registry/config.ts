@@ -161,6 +161,21 @@ const gateNotesSchema = z
   })
   .strict();
 
+/** Days a poll's record is kept by default (`triggers.keepDays`, docs/config.md). */
+const DEFAULT_POLL_KEEP_DAYS = 30;
+/** Polls of each automation kept by default whatever their age (`triggers.keepPolls`). */
+const DEFAULT_POLL_KEEP_POLLS = 50;
+
+/** How long a factory's poll log keeps a poll's record (docs/execution.md, "Poll triggers"). */
+const triggersSchema = z
+  .object({
+    /** Days a poll's record is kept. */
+    keepDays: z.number().int().min(1).default(DEFAULT_POLL_KEEP_DAYS),
+    /** Polls of each automation kept whatever their age. */
+    keepPolls: z.number().int().min(1).default(DEFAULT_POLL_KEEP_POLLS),
+  })
+  .strict();
+
 /** One reviewer or worker target of a role: an adapter and a model (docs/review.md). */
 const roleTargetSchema = z
   .object({
@@ -224,6 +239,8 @@ const configSchema = z
     mcp: mcpSchema.prefault({}),
     /** Notes on open gates (`ofs gate note`, docs/cli.md). */
     gateNotes: gateNotesSchema.prefault({}),
+    /** How long the poll log of a factory keeps a poll's record (docs/config.md). */
+    triggers: triggersSchema.prefault({}),
     /** Role -> adapter and model on this machine, for workers that declare `x-role` (docs/review.md). */
     roles: z
       .record(
@@ -328,6 +345,18 @@ type WrittenConfig = Partial<
   commands?: MachineConfig["commands"];
 };
 
+/** Adds to `out` the settings of the runtime's own behaviour that differ from their defaults. */
+function writeChangedSettings(config: MachineConfig, out: WrittenConfig): void {
+  if (!config.mcp.autoStart) out.mcp = { autoStart: false };
+  if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
+    out.gateNotes = config.gateNotes;
+  if (
+    config.triggers.keepDays !== DEFAULT_POLL_KEEP_DAYS ||
+    config.triggers.keepPolls !== DEFAULT_POLL_KEEP_POLLS
+  )
+    out.triggers = config.triggers;
+}
+
 /** The config as written: defaults that were not changed are left out, to keep the file short. */
 function serializable(config: MachineConfig): WrittenConfig {
   const out: WrittenConfig = {};
@@ -345,9 +374,7 @@ function serializable(config: MachineConfig): WrittenConfig {
   if (config.commands.env.pass.length > 0) out.commands = config.commands;
   if (config.permissions !== undefined) out.permissions = config.permissions;
   out.acknowledgeLocalRunners = config.acknowledgeLocalRunners;
-  if (!config.mcp.autoStart) out.mcp = { autoStart: false };
-  if (config.gateNotes.staleMinutes !== DEFAULT_NOTE_STALE_MINUTES)
-    out.gateNotes = config.gateNotes;
+  writeChangedSettings(config, out);
   if (config.roles !== undefined && Object.keys(config.roles).length > 0)
     out.roles = config.roles;
   if (

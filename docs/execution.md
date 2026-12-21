@@ -1225,19 +1225,35 @@ within the limit of tasks at once. At most `maxItems` start in one poll; the oth
 are logged as **held** and, not being seen, start at a later poll. An item the factory refuses
 (no `criteria` where the factory requires them, a ticket key that is not valid, an entry stage
 it does not have) starts nothing, is logged with its key and the reason, is not marked seen, and
-is logged again only when its reason changes; the reasons already logged are read back from the
-poll log when `ofs start` starts.
+is logged again only when its reason changes. The reason each item still refused was last logged
+with is kept beside the poll log, one row per item (`trigger_refusals`), apart from the records'
+lifetime: the row stays until the item's key starts a task, also while listings leave the item
+out. Each poll, the first one of an `ofs start` process included, looks up only the keys it
+lists, so that read grows with the listing, not with the number of polls behind it. A store
+written before this table has its rows filled once from its poll records when a runtime first
+opens it to write.
 
 **What is recorded.** Which keys have started a task is read from the event log: a task a
 trigger started records `trigger: { automation, key }` on its `task.created`
 ([events.md](events.md)), and `ofs show` and `ofs log` name both ([cli.md](cli.md)). Every poll
 goes into the factory's **poll log**, a table of the state store beside the event log
-(`trigger_polls`, append-only), with its automation, its start time, `result` (`ok` or
-`failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how many
-were `new`, the tasks it `started` with their keys, the keys it `held`, and the items it
+(`trigger_polls`; a record is never changed), with its automation, its start time, `result`
+(`ok` or `failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how
+many were `new`, the tasks it `started` with their keys, the keys it `held`, and the items it
 `refused` with their reasons. The poll log holds no state of a task and nothing is rebuilt from
-it; a store written by an earlier version has none, and reads as one without polls. `ofs start`
-prints one line per poll:
+it; a store written by an earlier version has none, and reads as one without polls.
+
+**How long a poll's record is kept.** A poll's record is working data
+([principles.md](principles.md)): it is kept **30 days**, and the last **50** polls of each
+automation are kept whatever their age, so a trigger that polls rarely keeps its recent history.
+When the runtime records a poll it removes, in the same transaction, the records of that
+automation that are both older than the kept days and not among its last kept polls; no command
+has to be run. The machine config sets both (`triggers.keepDays`, `triggers.keepPolls`,
+[config.md](config.md)) and `ofs doctor` shows the values in force. Nothing else is removed: no
+task, no event, no key. Which keys have started a task does not depend on these records: it is
+read from the event log, so a key whose poll's record is gone still starts no second task.
+
+`ofs start` prints one line per poll:
 
 ```console
 poll poll-factory/issues: 2 items, 2 new; started t-k3m9qa (issue-1), t-x7cw2p (issue-2)

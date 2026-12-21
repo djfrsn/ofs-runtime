@@ -10,6 +10,7 @@ import { z } from "zod";
 import { runCli } from "../../src/cli/program.js";
 import {
   defaultConfig,
+  readConfig,
   writeConfig,
   type MachineConfig,
 } from "../../src/registry/config.js";
@@ -96,6 +97,23 @@ describe("ofs doctor: where the state lives", () => {
       (await cli(["doctor", "--no-sessions", "--json"], { home })).out,
     );
     expect(report.home).toEqual({ path: home, from: "OFS_HOME" });
+  });
+
+  it("shows how long a poll's record is kept: the defaults, then the machine's values", async () => {
+    const home = machine();
+    const line = async () =>
+      (await cli(["doctor", "--no-sessions"], { home })).out
+        .split("\n")
+        .find((l) => l.includes("poll log:"));
+    expect(await line()).toBe(
+      "ok    poll log: a poll's record is kept 30 days, and the last 50 polls of each automation whatever their age (triggers.keepDays, triggers.keepPolls)",
+    );
+    const config = readConfig({ OFS_HOME: home });
+    config.triggers = { keepDays: 1, keepPolls: 200 };
+    writeConfig(config, { OFS_HOME: home });
+    expect(await line()).toContain(
+      "kept 1 day, and the last 200 polls of each automation",
+    );
   });
 
   it("prints the default folder when OFS_HOME is not set", async () => {
