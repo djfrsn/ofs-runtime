@@ -28,6 +28,11 @@ function home(stateDir: string): string {
   config.adapters = {
     mock: mock({ MOCK_STATE_DIR: stateDir }),
     "mock-no-models": mock({ MOCK_MODELS: "0" }),
+    // An adapter whose reasoning route points at an option this agent does not report.
+    "mock-no-levels": {
+      ...mock({ MOCK_STATE_DIR: stateDir }),
+      reasoningVia: { configOptions: [], category: "no-such-category" },
+    },
     "mock-exits": mock({ MOCK_EXIT: "7" }),
     "mock-signed-out": mock({ MOCK_AUTH: "required" }),
     "mock-missing": {
@@ -51,6 +56,24 @@ describe("ofs models", () => {
     expect(run.out).toContain("use an id as a worker's `model`");
   });
 
+  // So a person can see which levels a role's `reasoningLevel` and `ofs run --effort` may name.
+  it("lists the reasoning levels the agent offers for that session", async () => {
+    const run = await cli(["models", "mock"], { home: home(temp("state")) });
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain(
+      "reasoning levels (option `effort`, for model mock-small): low, high; now low",
+    );
+    expect(run.out).toContain("`ofs run --effort`");
+  });
+
+  it("says so when the agent offers no reasoning level option", async () => {
+    const run = await cli(["models", "mock-no-levels"], {
+      home: home(temp("state")),
+    });
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain("it reports no reasoning level option");
+  });
+
   it("prints them as JSON with --json", async () => {
     const run = await cli(["models", "mock", "--json"], {
       home: home(temp("state")),
@@ -64,6 +87,7 @@ describe("ofs models", () => {
         { id: "mock-small", name: "Mock Small", default: true },
         { id: "mock-large", name: "Mock Large", default: false },
       ],
+      levels: { option: "effort", values: ["low", "high"], current: "low" },
     });
   });
 

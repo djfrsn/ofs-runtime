@@ -210,6 +210,14 @@ offers. When the agent resolves a model name itself (Claude turns `claude-haiku-
 `haiku` through the config option) the event reports what it chose. For Claude the model is
 also passed as `ANTHROPIC_MODEL`, which selects the exact id.
 
+The driver reads the level off the worker it is given; which level that is, the executor
+decides, highest first: the level the task asked for for the worker's role
+(`ofs run --effort`,
+[`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)),
+the role's `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel`
+from the factory files, and last the level the agent uses by default. Nothing checks the word
+itself earlier: every agent has its own levels, so the check above is the only one.
+
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
 starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMeta`; the
@@ -217,7 +225,10 @@ runtime signs nobody in), opens one session in an empty temporary directory, rea
 `modelVia` config option of that session — ids, labels, groups and the current value as the
 default — and closes the session (`session/close` when the agent offers it) and the process.
 It sends no prompt and no MCP server, selects no mode, model or reasoning level, and removes
-the directory afterwards. An agent that reports no such option has no model list.
+the directory afterwards. An agent that reports no such option has no model list. The same
+session's `reasoningVia` option is read in the same pass, so the command also prints the
+reasoning levels the agent offers for that session's model
+([`cli.md`](cli.md#ofs-models-adapter---json)).
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each

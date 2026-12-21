@@ -1,4 +1,5 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
+import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { costTotalsText } from "../../exec/turn-cost.js";
 import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
@@ -135,6 +136,8 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
     `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
   );
   io.stdout(`  factory digest: ${factoryLine(t)}\n`);
+  // What the task asked for, not what a turn used: a level the agent resolved itself is in the log.
+  if (t.effort !== undefined) io.stdout(`  effort: ${effortText(t.effort)}\n`);
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);
   io.stdout(deliveryLine(t));

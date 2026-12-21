@@ -69,6 +69,14 @@ The machine config's `roles` section maps each role to an adapter and a model
 mapped adapter supports one; a `reasoningLevel` in the mapping wins. Workers without a role run
 exactly as before.
 
+A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
+level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)).
+It wins over the `reasoningLevel` of that role's mapping, and over the level of the entry the
+reviewer was chosen from — at high risk the **escalation** still decides which model reviews, and
+the task's level decides what that model runs at. A worker without a role is reached by no
+`--effort`: the level it asks for is asked for by role.
+
 A role the machine does not map, or a mapping that names an adapter the machine does not have,
 is an error. It names the role, the worker and the config key to add:
 

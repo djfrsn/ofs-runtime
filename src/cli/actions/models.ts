@@ -9,6 +9,27 @@ export interface ModelsFlags {
   json?: boolean;
 }
 
+/**
+ * The reasoning levels the agent offers for the session's default model: what a role's
+ * `reasoningLevel` and `ofs run --effort` may name. Another model may offer other levels, so the
+ * line says which model these came from.
+ */
+function printLevels(io: CliIO, found: AdapterModels): void {
+  const levels = found.levels;
+  if (levels === undefined) {
+    io.stdout(
+      "it reports no reasoning level option for this session, so a level cannot be selected for it.\n",
+    );
+    return;
+  }
+  io.stdout(
+    `reasoning levels (option \`${levels.option}\`, for model ${found.default ?? "the agent's own"}): ${levels.values.join(", ")}; now ${levels.current}\n`,
+  );
+  io.stdout(
+    "use one as a role's `reasoningLevel` in the machine config, or with `ofs run --effort`.\n",
+  );
+}
+
 function printModels(io: CliIO, found: AdapterModels): void {
   if (found.models.length === 0) {
     io.stdout(
@@ -19,6 +40,7 @@ function printModels(io: CliIO, found: AdapterModels): void {
         ? `  it takes the model from ${found.env}, so a worker's \`model\` still reaches it; the agent itself decides which ids it accepts.\n`
         : "  a worker's `model` cannot be selected for this adapter; the agent uses whatever it is configured with.\n",
     );
+    printLevels(io, found);
     return;
   }
   io.stdout(
@@ -38,6 +60,7 @@ function printModels(io: CliIO, found: AdapterModels): void {
   io.stdout(
     "use an id as a worker's `model` (or `workerDefaults.model`) in the factory.\n",
   );
+  printLevels(io, found);
 }
 
 /** The models that adapter's agent offers here. Sends no prompt. */

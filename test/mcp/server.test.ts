@@ -147,6 +147,7 @@ describe("ofs MCP server: tool list", () => {
       expect(startProps).toEqual([
         "cwd",
         "documents",
+        "effort",
         "factory",
         "onto",
         "request",
@@ -338,6 +339,37 @@ describe("ofs MCP server: choosing the factory", () => {
         "docs-factory",
         "web-factory",
       ]);
+    } finally {
+      await mcp.close();
+    }
+  });
+});
+
+describe("ofs MCP server: the effort a task asks for", () => {
+  it("records it, and refuses a level that is not a plain word", async () => {
+    const f = await twoFactories(temp);
+    const mcp = await connect({ home: f.home, spawnPid: process.pid });
+    try {
+      const started = StartResult.parse(
+        (
+          await mcp.call("start_task", {
+            request: "fix the bug",
+            factory: "web-factory",
+            effort: ["high", "reviewer=low"],
+          })
+        ).json,
+      );
+      expect(
+        (await mcp.call("get_task", { task: started.task.taskId })).json,
+      ).toMatchObject({ effort: { worker: "high", reviewer: "low" } });
+      const refused = await mcp.call("start_task", {
+        request: "fix the bug",
+        factory: "web-factory",
+        effort: ["very high"],
+      });
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toContain("effort:");
+      expect(refused.text).toContain("is not a plain word");
     } finally {
       await mcp.close();
     }

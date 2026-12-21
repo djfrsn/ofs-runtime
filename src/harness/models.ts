@@ -3,8 +3,9 @@
  *
  * The agent is started exactly as a run starts it (the same environment handling, and no
  * credential of the runtime's own: the user signs in to the agent themselves). A session is
- * opened in an empty temporary directory, the model config option it reports is read, and the
- * session and the process are closed again. No prompt is sent, so nothing is spent.
+ * opened in an empty temporary directory, the model and reasoning-level config options it
+ * reports are read, and the session and the process are closed again. No prompt is sent, so
+ * nothing is spent.
  */
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -36,6 +37,20 @@ export interface AdapterModels {
   models: AdapterModel[];
   /** The environment variable this adapter passes `harness.model` in, when it has one. */
   env?: string;
+  /**
+   * The reasoning levels the agent offers for the session's default model, through the adapter's
+   * `reasoningVia` route: what a role's `reasoningLevel` and `ofs run --effort` may be
+   * (decision D-run-4). Absent when the agent reports no such option (another model may offer
+   * one).
+   */
+  levels?: AdapterLevels;
+}
+
+/** The reasoning levels of one session: the option they came from, the values, and the current one. */
+interface AdapterLevels {
+  option: string;
+  values: string[];
+  current: string;
 }
 
 export interface ListModelsOptions {
@@ -105,6 +120,18 @@ export async function listAdapterModels(
   }
 }
 
+/** The reasoning levels of a session, through the adapter's `reasoningVia` route. */
+function levelList(
+  adapter: AdapterConfig,
+  configOptions: SessionConfigOption[],
+): AdapterLevels | undefined {
+  const option = findOption(configOptions, adapter.reasoningVia);
+  if (!option) return undefined;
+  const values = optionChoices(option).map((choice) => choice.value);
+  if (values.length === 0) return undefined;
+  return { option: option.id, values, current: String(option.currentValue) };
+}
+
 /** The models an agent's session config options offer, through the adapter's `modelVia` route. */
 function modelList(
   name: string,
@@ -112,6 +139,8 @@ function modelList(
   configOptions: SessionConfigOption[],
 ): AdapterModels {
   const result: AdapterModels = { adapter: name, models: [] };
+  const levels = levelList(adapter, configOptions);
+  if (levels !== undefined) result.levels = levels;
   if (adapter.modelVia.env) result.env = adapter.modelVia.env;
   const option = findOption(configOptions, adapter.modelVia);
   if (!option) return result;

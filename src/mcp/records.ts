@@ -104,6 +104,11 @@ export interface AgentTask {
   };
   /** The task this one was started on top of (`ofs run --onto`), when it is on top of one. */
   onto?: string;
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
+   * `effort`), when it asked for one.
+   */
+  effort?: Record<string, string>;
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -122,6 +127,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   }
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.onto !== undefined) out.onto = task.onto.task;
+  if (task.effort !== undefined) out.effort = task.effort;
   if (task.delivery !== undefined) {
     out.pullRequest = {
       url: task.delivery.url,
