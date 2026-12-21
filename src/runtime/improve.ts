@@ -20,6 +20,7 @@ import { validateFactory } from "../load/index.js";
 import type { EffectiveWorker } from "../model/types.js";
 import { componentSourceOptions } from "../registry/config.js";
 import { chooseFactory } from "./api.js";
+import { taskNamed } from "./records.js";
 import type { Runtime } from "./runtime.js";
 
 export { ImproveError } from "../improve/record-write.js";
@@ -75,7 +76,15 @@ export async function runImprove(
   const entry = await chooseFactory(runtime, options.factory);
   const request: ReportRequest = {};
   if (options.since !== undefined) request.since = options.since;
-  if (options.task !== undefined) request.task = options.task;
+  // `task` is a task id or a ticket key only one task of this factory carries (D-key-2); the
+  // factory is known only here, so the key is resolved in its store.
+  if (options.task !== undefined) {
+    request.task = taskNamed(
+      runtime.store(entry),
+      options.task,
+      `${entry.name} (${entry.id})`,
+    ).id;
+  }
   if (options.includeUnvalidated) request.includeUnvalidated = true;
   const report = await improveReport(runtime, entry, runtime.env, request);
   const chosen = pick(report, options.pattern);

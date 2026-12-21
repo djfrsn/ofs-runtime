@@ -7,6 +7,7 @@
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { workspaceRecord } from "../exec/workspace-record.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import {
   TERMINAL_STATUSES,
@@ -142,7 +143,12 @@ export function taskDetail(
     outputs: store.outputs(task.id),
     visits: store.visits(task.id),
     workspace: taskWorkspacePath(store.paths, task.id),
-    repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
+    // The branch of each worktree as the task's own log records it, never the manifest's: the
+    // hint `ofs show` prints must name the branch the delivery pushes (decision D-key-3).
+    repositories: taskWorktrees(
+      taskWorkspacePath(store.paths, task.id),
+      workspaceRecord(store.eventsOf(task.id, ["workspace.prepared"]))?.repos,
+    ),
     documents: storedDocuments(store, task.id),
     finallyProblems: finallyProblems(store, task.id),
   };

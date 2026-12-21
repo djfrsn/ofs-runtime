@@ -171,6 +171,18 @@ describe("the key in every reader", () => {
     expect(verified.differences).toEqual([]);
   });
 
+  it("shows a long key in full, so the column can always be typed back", async () => {
+    const s = await scratch("long");
+    // Longer than the column is wide: a cut key could stand for two keys and could name no task.
+    const long = "0.2.5-2-rework-of-the-slice";
+    const taskId = await start(s, "a slice with a long key", long);
+    const listed = await s.run(["tasks", "--factory", s.factory]);
+    expect(listed.out).toContain(`${taskId}  ${long}  `);
+    expect(listed.out).not.toContain("…");
+    // The key the column shows names the task.
+    expect((await s.run(["show", long])).out).toContain(`task ${taskId} in`);
+  });
+
   it("lists only the tasks of one key with --ticket, and says so when none has it", async () => {
     const s = await scratch("filter");
     const first = await start(s, "the slice", KEY);
@@ -262,6 +274,52 @@ describe("naming a task by its ticket key", () => {
     expect(run.err).toContain("is not a ticket key");
     expect(run.err).toContain("shaped like a task id");
     expect((await s.run(["tasks", "--json"])).out.trim()).toBe("[]");
+  });
+
+  it("names the key in the header of ofs show --times, in text and in JSON", async () => {
+    const s = await scratch("times");
+    const taskId = await start(s, "the slice", KEY);
+    const times = await s.run(["show", KEY, "--times"]);
+    expect(times.code, times.err).toBe(0);
+    expect(times.out).toContain(`task ${taskId} (ticket ${KEY}):`);
+    const asJson = parseJson(
+      z.looseObject({ taskId: z.string(), ticket: z.string().optional() }),
+      (await s.run(["show", KEY, "--times", "--json"])).out,
+    );
+    expect(asJson).toMatchObject({ taskId, ticket: KEY });
+    // A task without a key keeps the plain header.
+    const plain = await start(s, "no slice of its own");
+    expect((await s.run(["show", plain, "--times"])).out).toContain(
+      `task ${plain}:`,
+    );
+  });
+
+  it("narrows ofs improve --report to one task named by its key", async () => {
+    const s = await scratch("improve");
+    const taskId = await start(s, "the slice", KEY);
+    const byKey = ["improve", "--report", "--factory", s.factory, "--json"];
+    const report = await s.run([...byKey, "--task", KEY]);
+    expect(report.code, report.err).toBe(0);
+    // The key and the task id narrow the report to the same signals.
+    expect(report.out).toBe((await s.run([...byKey, "--task", taskId])).out);
+    // A key no task of the factory carries is a usage error that says both halves of the rule.
+    const unknown = await s.run([...byKey, "--task", "0.9.9-9"]);
+    expect(unknown.code).not.toBe(0);
+    expect(`${unknown.err}${unknown.out}`).toContain("ticket key");
+
+    // A proposal (no --report) resolves the key too, in the factory it chooses: the refusal is
+    // about the pattern named, so the key reached a task before any model would be asked.
+    const proposal = await s.run([
+      "improve",
+      "--factory",
+      s.factory,
+      "--task",
+      KEY,
+      "--pattern",
+      "p-00000000-1",
+    ]);
+    expect(`${proposal.err}${proposal.out}`).toContain("p-00000000-1");
+    expect(`${proposal.err}${proposal.out}`).not.toContain("ticket key");
   });
 
   it("takes a key with dots at ofs run and refuses one with a separator", async () => {

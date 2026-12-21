@@ -286,8 +286,10 @@ are listed by `ofs tasks --ticket <key>`.
 $ ofs run "Show a task's ticket key everywhere" --ticket 0.2.5-2
 ```
 
-**`--onto <task>`** starts the task **on top of** another task of the same factory, named by task
-id: its workspace is prepared from that task's branch instead of the default branch, that branch's
+**`--onto <task>`** starts the task **on top of** another task of the same factory, named by its
+task id or by a ticket key only one task of that factory carries
+([below](#naming-a-task-by-its-ticket-key)): its workspace is prepared from that task's branch
+instead of the default branch, that branch's
 tip is its base, and its pull request is opened against that branch and put into a stack with its
 parents' ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not
 exist, one of another factory, one with no single git worktree, one that failed or was cancelled,
@@ -454,17 +456,20 @@ t-p7w2dn  0.2.5-2       waiting_gate  web-factory  2026-03-09T09:12:00.000Z  Rew
 
 Wherever a command takes a task (`ofs show`, `ofs log`, `ofs cancel`, `ofs retry`, `ofs resume`,
 `ofs accept`, `ofs verify`, `ofs document`, `ofs evidence`, `ofs clean <task>`,
-`ofs resolve <task>`, `ofs score`, and the task of an MCP tool), a **ticket key** is accepted in
-its place.
+`ofs resolve <task>`, `ofs score`, `ofs improve --task`, `ofs run --onto`, and the task of an MCP
+tool), a **ticket key** is accepted in its place.
 
 The two are told apart by the task id pattern alone: an argument of the shape `t-` followed by 4 to
-16 letters or digits is a **task id**, and anything else is a **ticket key** (decision D-key-2). A
-key of that shape is therefore refused at `ofs run --ticket` and at `start_task`, before the task
-exists.
+16 **lower-case** letters or digits is a **task id**, and anything else is a **ticket key**
+(decision D-key-2) — so `t-ABCD`, which the pattern does not match, is a key. A key of the task id
+shape is refused at `ofs run --ticket` and at `start_task`, before the task exists.
 
 A key exactly one task carries names that task. A key **several** tasks carry names none of them:
 the command refuses (exit 2) and lists each task with its factory, so the task id says which one
-is meant. A word that is neither is refused with both halves of the rule:
+is meant. A command that already acts on one factory (`ofs verify --factory`, `ofs score`,
+`ofs improve --task`, `ofs run --onto`) looks the key up in that factory alone, because the task it
+can name belongs to it; the others search every registered factory. A word that is neither is
+refused with both halves of the rule:
 
 ```console
 $ ofs show 0.2.5-2
@@ -479,8 +484,9 @@ error: 2 tasks carry the ticket key "0.2.5-1", so it names none of them: t-a1b2c
 Two commands need a word about it. **`ofs resolve`** carries two things in one argument (decision
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
-`ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs improve --task <id>`** takes a task id
-only: it narrows a report before any factory's store is open, and it acts on no task.
+`ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has a subcommand called
+`agreement`, which Commander reads first, so a task whose key is `agreement` is scored by its
+task id.
 
 ### `ofs show <task> [--json] [--times]`
 
@@ -814,6 +820,10 @@ log. Every score is marked `unvalidated` until the scorer has an agreement recor
 
 `ofs score agreement <scorer> --labels <file>` compares the judge's labels with labels a person
 wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.
+
+The task is named by its id or by a ticket key only one task of the factory carries
+([above](#naming-a-task-by-its-ticket-key)), with one exception: the word `agreement` is this
+command's own subcommand, so a task whose key is `agreement` is scored by its task id.
 
 ### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
 

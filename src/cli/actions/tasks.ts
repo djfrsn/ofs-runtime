@@ -17,15 +17,16 @@ export interface TasksFlags {
   json?: boolean;
 }
 
-/** How wide the ticket column is: enough for a key such as `0.2.5-2`, cut when longer. */
+/** How wide the ticket column is at least: enough for a key such as `0.2.5-2`. */
 const TICKET_WIDTH = 12;
 
-/** The ticket column of one row: the key, cut to the column's width, or spaces when it has none. */
+/**
+ * The ticket column of one row: the key in full, padded to the column's width, or spaces when the
+ * task has none. A long key widens its own row rather than being cut: a cut key could stand for
+ * two different keys and could not be typed back into a command that takes one.
+ */
 function ticketColumn(ticket: string | undefined): string {
-  if (ticket === undefined) return " ".repeat(TICKET_WIDTH);
-  return ticket.length > TICKET_WIDTH
-    ? `${ticket.slice(0, TICKET_WIDTH - 1)}…`
-    : ticket.padEnd(TICKET_WIDTH);
+  return (ticket ?? "").padEnd(TICKET_WIDTH);
 }
 
 export function tasksAction(

@@ -3,9 +3,10 @@
  * `start_task`): what the runtime refuses, and the parent it records when it accepts
  * (docs/delivery.md).
  *
- * The parent is named by task id. Its branch is read from the parent's own `workspace.prepared`
- * event, never from a branch name a caller types and never from a file an agent can write
- * (decision 307, the rule of decision 235).
+ * The parent reaches this module as a **task id**: a caller may name it by a ticket key, which
+ * `src/runtime/api.ts` resolves in the factory the task starts in (decision D-key-2). Its branch is
+ * read from the parent's own `workspace.prepared` event, never from a branch name a caller types
+ * and never from a file an agent can write (decision 307, the rule of decision 235).
  */
 import type { PreparedRepo, TaskStatusValue } from "../exec/events.js";
 import type { TaskOnto } from "./stack-types.js";

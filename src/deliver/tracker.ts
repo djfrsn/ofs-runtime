@@ -45,7 +45,7 @@ export function isTicketKey(key: string): boolean {
 export function ticketKeyProblem(key: string): string | undefined {
   if (!isTicketKey(key)) return TICKET_KEY_RULE;
   if (TASK_ID_PATTERN.test(key))
-    return `it is shaped like a task id (t- and 4 to 16 letters or digits), which is how a key is told apart from a task id wherever a task is named; ${TICKET_KEY_RULE}`;
+    return `it is shaped like a task id (t- and 4 to 16 lower-case letters or digits), which is how a key is told apart from a task id wherever a task is named; ${TICKET_KEY_RULE}`;
   return undefined;
 }
 

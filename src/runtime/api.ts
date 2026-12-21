@@ -20,6 +20,7 @@ import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
 import { selectFactory, type SelectOptions } from "../registry/registry.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
   LookupError,
   factoryRef,
@@ -27,6 +28,7 @@ import {
   locateTask,
   storedTicket,
   taskHolds,
+  taskNamed,
   taskSummary,
   type FactoryRef,
   type GateSummary,
@@ -57,9 +59,10 @@ export interface RunSummary {
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
-  const now = runtime.store(out.factory).now();
+  const store = runtime.store(out.factory);
+  const now = store.now();
   // The gate a run stops at names the task's ticket key beside its id, as the inbox does.
-  const ticket = storedTicket(runtime.store(out.factory), out.taskId);
+  const ticket = storedTicket(store, out.taskId);
   const summary: RunSummary = {
     factory: factoryRef(out.factory),
     taskId: out.taskId,
@@ -68,13 +71,15 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
       gateSummary(out.factory, g, now, ticket),
     ),
     followed: out.followed,
+    // Where the result is, with each branch as the task's log records it (decision D-key-3).
     repositories: taskWorktrees(
-      taskWorkspacePath(runtime.store(out.factory).paths, out.taskId),
+      taskWorkspacePath(store.paths, out.taskId),
+      workspaceRecord(store.eventsOf(out.taskId, ["workspace.prepared"]))
+        ?.repos,
     ),
   };
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
-  const store = runtime.store(out.factory);
   const task = store.getTask(out.taskId);
   const holds = task === undefined ? [] : taskHolds(store, task);
   if (holds.length > 0) summary.holds = holds;
@@ -125,7 +130,8 @@ export interface StartOptions extends RunHooks {
   /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
-   * request is opened against it (docs/delivery.md). The parent is named by task id.
+   * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
+   * ticket key only one task of that factory carries (decision D-key-2).
    */
   onto?: string;
   /**
@@ -161,6 +167,31 @@ export async function startTask(
 }
 
 /**
+ * The parent task `--onto` names: a **task id**, looked up across every registered factory so
+ * that one of another factory is refused in those words, or a **ticket key**, which is resolved
+ * in the factory this task starts in — the only factory a parent may belong to (decision D-key-2).
+ * A key several of its tasks carry refuses here and lists them.
+ */
+function ontoTask(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  parent: string,
+): ReturnType<typeof locateTask> | undefined {
+  const { entry, store } = prepared;
+  if (!TASK_ID_PATTERN.test(parent)) {
+    const task = taskNamed(store, parent, `${entry.name} (${entry.id})`);
+    return { entry, store, task };
+  }
+  try {
+    return locateTask(runtime, parent);
+  } catch (error) {
+    // An unknown id is "no such task": `resolveOnto` says it in the words of `--onto`.
+    if (!(error instanceof LookupError)) throw error;
+    return undefined;
+  }
+}
+
+/**
  * The task `--onto` names, as the runtime records it, or a usage error that says why it cannot be
  * started on top of that one (docs/delivery.md). The parent's branch comes from the parent's own
  * `workspace.prepared`, never from a caller.
@@ -171,13 +202,7 @@ function ontoFor(
   options: StartOptions,
   parent: string,
 ): TaskOnto {
-  let located: ReturnType<typeof locateTask> | undefined;
-  try {
-    located = locateTask(runtime, parent);
-  } catch (error) {
-    // An unknown or malformed id is "no such task": `resolveOnto` says it in the words of `--onto`.
-    if (!(error instanceof LookupError)) throw error;
-  }
+  const located = ontoTask(runtime, prepared, parent);
   const ask: OntoAsk = {
     // The parent is named by its task id, also when the person named it by ticket key: the
     // record of this task says which task it is on top of, never the word that was typed.

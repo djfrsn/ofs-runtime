@@ -97,13 +97,14 @@ most 64 characters, with no leading `.` and no `..`, and never shaped like a tas
 D-key-1); anything else is a tool error before the task is created.
 
 **Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
-the task id pattern (`t-` and 4 to 16 letters or digits) and a **ticket key** otherwise. A key
+the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **ticket key** otherwise. A key
 exactly one task of the registered factories carries names that task; a key several tasks carry
 names none of them and is a tool error that lists them
 ([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision D-key-2).
 
-**On top of another task** (`start_task`): `onto` is the task id of a task of the same factory
-this one starts on top of — its workspace is prepared from that task's branch and its pull request
+**On top of another task** (`start_task`): `onto` names a task of the same factory this one starts
+on top of — its task id, or a ticket key only one task of that factory carries (decision D-key-2).
+Its workspace is prepared from that task's branch and its pull request
 is opened against it and stacked on it
 ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not exist, one of
 another factory, one with no single git worktree, one that failed or was cancelled, and `onto`

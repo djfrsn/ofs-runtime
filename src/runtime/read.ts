@@ -163,17 +163,21 @@ export function readTaskLog(runtime: StoreSource, named: string): TaskLog {
 
 /**
  * Where the task's time went, from its log and its stored turns (docs/cli.md, `ofs show --times`),
- * with the task's own id: the caller may have named it by its ticket key.
+ * with the task's own id and its ticket key: the caller may have named it by that key, and the
+ * report says which task it got (decision D-key-2).
  */
 export function readTaskTimes(
   runtime: StoreSource,
   named: string,
-): TaskTimes & { taskId: string } {
+): TaskTimes & { taskId: string; ticket?: string } {
   const { store, task } = locateTask(runtime, named);
-  return {
+  const out = {
     taskId: task.id,
     ...taskTimes(store.events(task.id), store.turns(task.id)),
   };
+  const ticket = storedTicket(store, task.id);
+  if (ticket === undefined) return out;
+  return { ...out, ticket };
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */

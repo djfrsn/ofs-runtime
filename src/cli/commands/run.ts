@@ -24,11 +24,11 @@ export const runCommand: CliCommand = {
       )
       .option(
         "--ticket <key>",
-        "the key of the ticket this task belongs to; the pull request's description links it through the factory's tracker (docs/delivery.md)",
+        "the key of the ticket or slice of the plan this task belongs to; it is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch (docs/cli.md, docs/delivery.md)",
       )
       .option(
         "--onto <task>",
-        "start this task on top of another task of the same factory: its workspace is prepared from that task's branch and its pull request is opened against it (docs/delivery.md)",
+        "start this task on top of another task of the same factory (its task id, or a ticket key only one task of that factory carries): its workspace is prepared from that task's branch and its pull request is opened against it (docs/delivery.md)",
       )
       .option(
         "--attach <file>",

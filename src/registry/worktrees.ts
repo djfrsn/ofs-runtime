@@ -14,6 +14,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import type { PreparedRepo } from "../exec/events.js";
 import type {
   CommitRequest,
   PreparedWorkspace,
@@ -61,7 +62,11 @@ export const FALLBACK_IDENTITY = {
 /** Most changed paths listed in a `workspace.committed` event. */
 const MAX_PATHS = 50;
 
-/** One worktree of a task, as recorded in its manifest, with the branch's current head. */
+/**
+ * One worktree of a task, as recorded in its manifest, with the branch's current head. The branch
+ * is the one the task's log records when the caller passes it (decision D-key-3): the manifest is
+ * a file an agent can write, so a reader that has the log reports the log's name.
+ */
 export interface TaskWorktree {
   repository: string;
   /** Absolute path of the worktree (it may have been removed by `ofs clean`). */
@@ -76,9 +81,18 @@ export interface TaskWorktree {
   headCommit?: string;
 }
 
-/** The worktrees recorded for a task (empty for a plain folder or a task never run). */
-export function taskWorktrees(taskDir: string): TaskWorktree[] {
+/**
+ * The worktrees recorded for a task (empty for a plain folder or a task never run). `logged` are
+ * the repositories of the task's `workspace.prepared`, when the caller read them: each worktree's
+ * branch is then the name the log holds, not the one the manifest file does.
+ */
+export function taskWorktrees(
+  taskDir: string,
+  logged: readonly PreparedRepo[] = [],
+): TaskWorktree[] {
   return readManifest(taskDir).repos.map((e) => {
+    const branch =
+      logged.find((r) => r.repository === e.repo)?.branch ?? e.branch;
     const path = join(taskDir, e.dir);
     const present = existsSync(path);
     let checkout = e.checkout;
@@ -95,7 +109,7 @@ export function taskWorktrees(taskDir: string): TaskWorktree[] {
       repository: e.repo,
       path,
       present,
-      branch: e.branch,
+      branch,
       baseCommit: e.baseCommit,
     };
     if (checkout !== undefined) out.checkout = checkout;
@@ -103,7 +117,7 @@ export function taskWorktrees(taskDir: string): TaskWorktree[] {
       "rev-parse",
       "--verify",
       "--quiet",
-      `refs/heads/${e.branch}`,
+      `refs/heads/${branch}`,
     ]);
     if (head !== undefined) out.headCommit = head;
     return out;
@@ -205,7 +219,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const manifest =
       logged.length > 0 ? checkManifest(dir, logged) : readManifest(dir);
     // The name the task's own `task.created` recorded when it was created; a task created before
-    // that was recorded is on the task id alone, key or no key (decision D-key-3).
+    // that was recorded is on the task id alone, key or no key (decision D-key-3). The manifest
+    // never decides it: an agent can write that file, and the name goes on to be the ref a
+    // delivery pushes (decision 235).
     const fresh = request.branch ?? taskBranchName(request.taskId);
     const prepared: ManifestEntry[] = [];
     for (const { repo, checkout, name } of named) {
@@ -215,12 +231,9 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
       const made: NewWorktree = {
         checkout,
         path,
-        // A workspace that already exists keeps the branch recorded for it, whatever name the
-        // task's creation chose: a branch its commits are on is never swapped for another.
-        branch:
-          logged.find((r) => r.repository === label)?.branch ??
-          recorded?.branch ??
-          fresh,
+        // A workspace the task's **log** records keeps the branch its commits are on, whatever
+        // name this task's creation chose: such a branch is never swapped for another.
+        branch: logged.find((r) => r.repository === label)?.branch ?? fresh,
         label,
         dir,
         manifest,
@@ -247,15 +260,17 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
         branch: only.branch,
       };
     }
-    // The branch is named only when a worktree of the task is on it; without one there is no
-    // task branch, and `OFS_TASK_BRANCH` is empty (docs/execution.md).
+    // The branch is named only when a worktree of the task is on it, and only when every worktree
+    // is on the same one: a name that holds in one of several worktrees is no task branch, and
+    // `OFS_TASK_BRANCH` is then empty (docs/execution.md).
     const several: PreparedWorkspace = {
       cwd: realPath(dir),
       git: false,
       baseCommit: null,
       repos: preparedRepos,
     };
-    if (only !== undefined) several.branch = only.branch;
+    const shared = prepared.every((e) => e.branch === only?.branch);
+    if (only !== undefined && shared) several.branch = only.branch;
     return several;
   }
 
@@ -425,10 +440,12 @@ export interface RemovedWorktree {
  */
 export async function removeTaskWorktrees(
   taskDir: string,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; logged?: readonly PreparedRepo[] } = {},
 ): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
-  for (const wt of taskWorktrees(taskDir)) {
+  // The branch each line reports is the one the task's log records (`options.logged`), so
+  // cleaning names the same branch as the delivery and `ofs show` (decision D-key-3).
+  for (const wt of taskWorktrees(taskDir, options.logged ?? [])) {
     const base = {
       repository: wt.repository,
       path: wt.path,

@@ -584,10 +584,12 @@ Work that builds on a task whose pull request is not merged yet starts **on top 
 ofs run "Add the gift message to the order form" --onto t-k3m9qa
 ```
 
-and the `onto` field of the MCP tool `start_task` does the same. The parent is named by **task
-id**, never by a branch name a caller types: the runtime reads the branch from the parent's own
+and the `onto` field of the MCP tool `start_task` does the same. The parent is named by its **task
+id**, or by a **ticket key** only one task of that factory carries (decision D-key-2), and never by
+a branch name a caller types: the runtime reads the branch from the parent's own
 `workspace.prepared` event, which no agent can write (decision 307, the rule of
-decision 235). It is recorded with `task.created` (`onto: { task, branch }`).
+decision 235). It is recorded with `task.created` (`onto: { task, branch }`), by the parent's task
+id whichever name was typed.
 
 - **The workspace** of the child is prepared from the parent's branch instead of the repository's
   default branch, and the tip of that branch is the child's **base commit** — in

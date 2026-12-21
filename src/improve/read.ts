@@ -73,7 +73,10 @@ function signalEvents(
 export interface ReportRequest {
   /** Only signals at or after this time (ms). */
   since?: number;
-  /** Only this task's signals, each pattern a candidate. */
+  /**
+   * Only this task's signals, each pattern a candidate. A task **id**: a ticket key a person
+   * typed is resolved to one before it reaches here (decision D-key-2).
+   */
   task?: string;
   /** Count failing scores of scorers that are not validated, labelled. */
   includeUnvalidated?: boolean;

@@ -87,11 +87,11 @@ function costLine(t: TaskDetail): string {
  */
 function printTimes(
   io: CliIO,
-  times: TaskTimes & { taskId: string },
+  times: TaskTimes & { taskId: string; ticket?: string },
   asJson: boolean,
 ): number {
   if (asJson) json(io, times);
-  else io.stdout(renderTaskTimes(times.taskId, times));
+  else io.stdout(renderTaskTimes(times.taskId, times, times.ticket));
   return EXIT.ok;
 }
 

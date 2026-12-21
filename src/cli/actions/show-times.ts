@@ -134,16 +134,25 @@ function notes(times: TaskTimes): string {
 }
 
 /** The report of `ofs show <task> --times`. */
-export function renderTaskTimes(taskId: string, times: TaskTimes): string {
+export function renderTaskTimes(
+  taskId: string,
+  times: TaskTimes,
+  /** The task's ticket key, so a reader who looked it up by key sees which task they got. */
+  ticket?: string,
+): string {
+  const task =
+    ticket === undefined
+      ? `task ${taskId}`
+      : `task ${taskId} (ticket ${ticket})`;
   if (times.startedAt === undefined || times.endedAt === undefined)
-    return `task ${taskId}: no event yet\n`;
+    return `${task}: no event yet\n`;
   const names = [
     "task",
     "before the first stage",
     ...times.visits.map((v) => `${v.stage ?? "?"} #${v.visit ?? 1}`),
   ];
   const rows = [times.task, times.beforeFirstStage, ...times.visits];
-  return `task ${taskId}: ${durationText(times.task.wallMs)} from ${times.startedAt} to ${times.endedAt} (its first and last event)\n${table(
+  return `${task}: ${durationText(times.task.wallMs)} from ${times.startedAt} to ${times.endedAt} (its first and last event)\n${table(
     names,
     rows,
     columns(times.task),

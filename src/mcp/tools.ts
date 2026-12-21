@@ -120,7 +120,7 @@ export const schemas = {
       .min(1)
       .optional()
       .describe(
-        "Task id of a task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet. Its workspace is prepared from that task's branch and its pull request is opened against it.",
+        "A task of the same factory to start this one on top of, when the user asks for work that builds on a task that is not merged yet: its task id, or a ticket key only one task of that factory carries. Its workspace is prepared from that task's branch and its pull request is opened against it.",
       ),
     documents: z
       .array(

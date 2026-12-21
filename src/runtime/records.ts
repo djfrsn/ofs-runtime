@@ -298,7 +298,7 @@ export function taskNamed(
 
 /**
  * The factory holding the task a person named, looked up across every registered factory. The
- * name is a **task id** when it fits the task id pattern (`t-` and 4 to 16 letters or digits) and
+ * name is a **task id** when it fits the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and
  * a **ticket key** otherwise, which is the whole of the rule telling the two apart: a key shaped
  * like a task id is refused at `ofs run` (decision D-key-2). A key several tasks carry names none
  * of them, and the refusal lists them.
