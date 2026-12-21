@@ -1,0 +1,299 @@
+/**
+ * Poll triggers in `ofs start` (docs/execution.md, "Poll triggers"). For each registered factory
+ * the scheduler reads its poll triggers (`src/load/poll.ts`) and runs the command of each one
+ * whose schedule is due on the runtime's clock. Each new item the command lists starts one task,
+ * queued as `ofs run --detach` queues it, so the limit of tasks at once holds. A key starts a task
+ * once ever for its automation: the keys are read from the event log. Every poll goes into the
+ * factory's poll log (`Store.recordPoll`).
+ *
+ * Only `ofs start` polls: `ofs run`, `ofs resume` and the MCP server never build a scheduler.
+ */
+import { buildCommandEnv } from "../exec/command-env.js";
+import { type CommandResult, runCommand } from "../exec/commands.js";
+import { listedCriteria } from "../exec/criteria.js";
+import type { PollRecord } from "../exec/poll-types.js";
+import type { Store } from "../exec/store.js";
+import { nextDue, type PollTrigger, pollTriggers } from "../load/poll.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { startTask, type StartOptions } from "./api.js";
+import { type PollItem, pollItems } from "./poll-items.js";
+import type { Runtime } from "./runtime.js";
+
+/** How often a factory's triggers are read again, on the runtime's clock: a cron counts minutes. */
+const READ_EVERY_MS = 60_000;
+/** Most characters of standard output a poll may print. */
+const MAX_STDOUT_CHARS = 1_000_000;
+/** Characters of a failed poll's output kept in its record. */
+const OUTPUT_TAIL_CHARS = 2000;
+
+/** The triggers of one factory, as last read. */
+interface Known {
+  readAt: number;
+  triggers: PollTrigger[];
+}
+
+/** When the trigger is next due: the first of its schedules after `base`. */
+function dueAfter(trigger: PollTrigger, base: number): number | undefined {
+  let due: number | undefined;
+  for (const cron of trigger.crons) {
+    const at = nextDue(cron, base);
+    if (at !== undefined && (due === undefined || at < due)) due = at;
+  }
+  return due;
+}
+
+/** Why a poll's command failed, or undefined when it ended with 0. */
+function commandFailure(
+  result: CommandResult,
+  timeoutMs: number,
+): string | undefined {
+  if (result.timedOut)
+    return `the command timed out after ${timeoutMs / 1000}s`;
+  if (result.exitCode === null) return "the command did not run to its end";
+  if (result.exitCode !== 0)
+    return `the command exited with code ${result.exitCode}`;
+  if (result.stdout?.overflow === true)
+    return `the command printed more than ${MAX_STDOUT_CHARS} characters`;
+  return undefined;
+}
+
+/** The request of a task an item starts: the automation's text, a blank line, the item's. */
+function requestOf(trigger: PollTrigger, item: PollItem): string {
+  return trigger.text === ""
+    ? item.request
+    : `${trigger.text}\n\n${item.request}`;
+}
+
+const describe = (entry: RegisteredFactory, trigger: PollTrigger) =>
+  `poll ${entry.name}/${trigger.automation}`;
+
+/** One line for a poll that ran. */
+function pollLine(
+  entry: RegisteredFactory,
+  trigger: PollTrigger,
+  poll: PollRecord,
+): string {
+  if (poll.result === "failed")
+    return `${describe(entry, trigger)} failed: ${poll.reason ?? ""}; nothing started, polled again at its next due time`;
+  const started = poll.started.map((s) => `${s.taskId} (${s.key})`);
+  const parts = [
+    `${poll.items} item${poll.items === 1 ? "" : "s"}, ${poll.new} new`,
+    `started ${started.length === 0 ? "none" : started.join(", ")}`,
+  ];
+  if (poll.held.length > 0)
+    parts.push(
+      `held for a later poll (over maxItems ${trigger.maxItems}): ${poll.held.join(", ")}`,
+    );
+  for (const r of poll.refused) parts.push(`refused ${r.key}: ${r.reason}`);
+  return `${describe(entry, trigger)}: ${parts.join("; ")}`;
+}
+
+export class PollScheduler {
+  private readonly runtime: Runtime;
+  private readonly log: (line: string) => void;
+  private readonly onDone: () => void;
+  private readonly known = new Map<string, Known>();
+  /** Why a factory's triggers could not be read, as last said, so it is said once. */
+  private readonly unread = new Map<string, string>();
+  private readonly running = new Map<string, Promise<void>>();
+  /** When each trigger was first seen (`Store.armTrigger`), by factory and automation. */
+  private readonly armed = new Map<string, number>();
+  /**
+   * The last reason each refused item was logged with, by factory and automation, then key: read
+   * from the poll log at the first poll of a process, so a restart does not log it again.
+   */
+  private readonly refusals = new Map<string, Map<string, string>>();
+
+  constructor(
+    runtime: Runtime,
+    log: (line: string) => void,
+    onDone: () => void,
+  ) {
+    this.runtime = runtime;
+    this.log = log;
+    this.onDone = onDone;
+  }
+
+  /** Polls still running. */
+  get busy(): number {
+    return this.running.size;
+  }
+
+  /** Waits for every poll that is running. */
+  async settle(): Promise<void> {
+    await Promise.allSettled(this.running.values());
+  }
+
+  /** Starts the poll of each trigger of the factory that is due now and not running. */
+  async look(entry: RegisteredFactory, store: Store): Promise<void> {
+    const now = store.now();
+    for (const trigger of await this.triggersOf(entry, now)) {
+      const key = `${entry.id}/${trigger.automation}`;
+      if (this.running.has(key)) continue;
+      // Written once per process: the loop looks at every poll interval.
+      const armed =
+        this.armed.get(key) ?? store.armTrigger(trigger.automation, now);
+      this.armed.set(key, armed);
+      // A poll missed while no runtime ran is due once, not once per missed time.
+      const base = Math.max(armed, store.lastPollAt(trigger.automation) ?? 0);
+      const due = dueAfter(trigger, base);
+      if (due === undefined || due > now) continue;
+      const run = this.poll(entry, store, trigger, now)
+        .catch((error: unknown) =>
+          this.log(
+            `${describe(entry, trigger)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
+          ),
+        )
+        .finally(() => {
+          this.running.delete(key);
+          this.onDone();
+        });
+      this.running.set(key, run);
+    }
+  }
+
+  /** The factory's poll triggers, read again once a minute of the runtime's clock. */
+  private async triggersOf(
+    entry: RegisteredFactory,
+    now: number,
+  ): Promise<PollTrigger[]> {
+    const known = this.known.get(entry.id);
+    if (known !== undefined && now - known.readAt < READ_EVERY_MS)
+      return known.triggers;
+    let triggers: PollTrigger[] = [];
+    try {
+      const use = await this.runtime.use(entry);
+      try {
+        triggers = pollTriggers(use.build.effective.loaded.automations);
+      } finally {
+        await use.done();
+      }
+      this.unread.delete(entry.id);
+    } catch (error) {
+      // The loop says why a factory cannot be used; this says only that its triggers wait.
+      const said = error instanceof Error ? error.message : String(error);
+      if (this.unread.get(entry.id) !== said)
+        this.log(`triggers of ${entry.name} not read: ${said}`);
+      this.unread.set(entry.id, said);
+    }
+    this.known.set(entry.id, { readAt: now, triggers });
+    return triggers;
+  }
+
+  /** Runs one poll, starts a task for each new item it may, and records the poll. */
+  private async poll(
+    entry: RegisteredFactory,
+    store: Store,
+    trigger: PollTrigger,
+    at: number,
+  ): Promise<void> {
+    const result = await runCommand(trigger.run, {
+      cwd: entry.path,
+      timeoutMs: trigger.timeoutMs,
+      env: buildCommandEnv({
+        parent: this.runtime.env,
+        pass: this.runtime.config().commands.env.pass,
+      }),
+      stdoutLimit: MAX_STDOUT_CHARS,
+    });
+    const record: PollRecord = {
+      automation: trigger.automation,
+      at: new Date(at).toISOString(),
+      result: "ok",
+      exitCode: result.exitCode,
+      items: 0,
+      new: 0,
+      started: [],
+      held: [],
+      refused: [],
+    };
+    const listed = pollItems(result.stdout?.text ?? "");
+    const failure =
+      commandFailure(result, trigger.timeoutMs) ??
+      ("problem" in listed ? listed.problem : undefined);
+    if (failure === undefined && "items" in listed) {
+      await this.start(entry, store, trigger, listed.items, record);
+    } else {
+      // Nothing of a failed poll starts, and none of its items is marked seen.
+      record.result = "failed";
+      record.reason = failure ?? "";
+      record.output = result.output.slice(-OUTPUT_TAIL_CHARS);
+    }
+    store.recordPoll(record);
+    this.log(pollLine(entry, trigger, record));
+  }
+
+  /** Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. */
+  private async start(
+    entry: RegisteredFactory,
+    store: Store,
+    trigger: PollTrigger,
+    items: readonly PollItem[],
+    record: PollRecord,
+  ): Promise<void> {
+    record.items = items.length;
+    const seen = store.triggerKeys(trigger.automation);
+    // A key listed twice in one poll is one item: the first line wins.
+    const fresh = new Map<string, PollItem>();
+    for (const item of items)
+      if (!seen.has(item.key) && !fresh.has(item.key))
+        fresh.set(item.key, item);
+    record.new = fresh.size;
+    const said = this.refusalsOf(entry, store, trigger.automation);
+    for (const item of fresh.values()) {
+      if (record.started.length >= trigger.maxItems) {
+        record.held.push(item.key);
+        continue;
+      }
+      try {
+        const taskId = await this.startOne(entry, trigger, item);
+        record.started.push({ key: item.key, taskId });
+        said.delete(item.key);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        // Logged again only when the reason changes.
+        if (said.get(item.key) !== reason)
+          record.refused.push({ key: item.key, reason });
+        said.set(item.key, reason);
+      }
+    }
+  }
+
+  /** The reasons the automation's refused items were last logged with, by key. */
+  private refusalsOf(
+    entry: RegisteredFactory,
+    store: Store,
+    automation: string,
+  ): Map<string, string> {
+    const id = `${entry.id}/${automation}`;
+    let said = this.refusals.get(id);
+    if (said !== undefined) return said;
+    said = new Map();
+    for (const poll of store.polls(automation)) {
+      for (const r of poll.refused) said.set(r.key, r.reason);
+      for (const s of poll.started) said.delete(s.key);
+    }
+    this.refusals.set(id, said);
+    return said;
+  }
+
+  /** Queues the task of one item, as `ofs run --detach` would; throws when it is refused. */
+  private async startOne(
+    entry: RegisteredFactory,
+    trigger: PollTrigger,
+    item: PollItem,
+  ): Promise<string> {
+    const options: StartOptions = {
+      request: requestOf(trigger, item),
+      detach: true,
+      chosen: { entry },
+      trigger: { automation: trigger.automation, key: item.key },
+    };
+    if (trigger.stage !== undefined) options.entryStage = trigger.stage;
+    if (item.ticket !== undefined) options.ticket = item.ticket;
+    const criteria = listedCriteria(item.criteria);
+    if (criteria !== undefined) options.criteria = criteria;
+    const { task } = await startTask(this.runtime, options);
+    return task.id;
+  }
+}

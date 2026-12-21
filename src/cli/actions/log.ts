@@ -31,8 +31,11 @@ export function logAction(
       return EXIT.ok;
     }
     const ticket = taskTicket(events);
+    const created = events.find((e) => e.type === "task.created");
+    const trigger =
+      created?.type === "task.created" ? created.payload.trigger : undefined;
     context.io.stdout(
-      `task ${log.taskId} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}\n`,
+      `task ${log.taskId} in ${log.factory.name}${ticket === undefined ? "" : ` (ticket ${ticket})`}${trigger === undefined ? "" : ` (started by automation ${trigger.automation}, item ${JSON.stringify(trigger.key)})`}\n`,
     );
     context.io.stdout(renderLogText(events));
     return EXIT.ok;

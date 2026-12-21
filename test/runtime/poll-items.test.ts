@@ -1,0 +1,50 @@
+/**
+ * The items a poll trigger's command prints (docs/execution.md, "Poll triggers"): one JSON
+ * object per line, and the first line that is not a valid item fails the whole listing.
+ */
+import { describe, expect, it } from "vitest";
+import { pollItems } from "../../src/runtime/poll-items.js";
+
+describe("poll items", () => {
+  it("reads key, request, ticket and criteria, and leaves out blank lines", () => {
+    const out = pollItems(
+      '{"key":"a","request":"Do a.","ticket":"OFS-1","criteria":["a works"],"extra":1}\n\n  \r\n{"key":"b","request":"Do b."}\n',
+    );
+    expect(out).toEqual({
+      items: [
+        {
+          key: "a",
+          request: "Do a.",
+          ticket: "OFS-1",
+          criteria: ["a works"],
+        },
+        { key: "b", request: "Do b." },
+      ],
+    });
+    expect(pollItems("")).toEqual({ items: [] });
+  });
+
+  it.each([
+    ["not json", "it is not JSON"],
+    ["[1]", "it is not a JSON object"],
+    ['{"request":"r"}', "`key` is not a non-empty string"],
+    [
+      JSON.stringify({ key: "k".repeat(257), request: "r" }),
+      "`key` is longer than 256 characters",
+    ],
+    ['{"key":"k","request":" "}', "`request` is not a non-empty string"],
+    ['{"key":"k","request":"r","ticket":5}', "`ticket` is not a string"],
+    [
+      '{"key":"k","request":"r","criteria":"one"}',
+      "`criteria` is not a list of strings",
+    ],
+    [
+      '{"key":"k","request":"r","criteria":[1]}',
+      "`criteria` is not a list of strings",
+    ],
+  ])("refuses %s", (line, reason) => {
+    expect(pollItems(`{"key":"ok","request":"fine"}\n${line}\n`)).toEqual({
+      problem: `line 2 is not a valid item: ${reason}`,
+    });
+  });
+});

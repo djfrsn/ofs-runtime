@@ -26,7 +26,7 @@ import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import type { TaskResolution } from "../exec/resolution.js";
-import type { GateMode, OfsEvent } from "../exec/events.js";
+import type { GateMode, OfsEvent, TaskTrigger } from "../exec/events.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -144,6 +144,11 @@ export interface TaskSummary {
    * (docs/delivery.md). Absent for a task whose stage publishes none.
    */
   artifacts?: TaskArtifact[];
+  /**
+   * The poll trigger that started the task: its automation and the key of the item, read from
+   * its `task.created` (docs/execution.md). Absent for a task a person or an agent started.
+   */
+  trigger?: TaskTrigger;
   createdAt: string;
   updatedAt: string;
 }
@@ -232,19 +237,24 @@ export function taskSummary(
   if (stack !== undefined) out.stack = stack;
   const artifacts = taskArtifacts(events);
   if (artifacts.length > 0) out.artifacts = artifacts;
-  const source = recordedSource(events);
-  if (source !== undefined) out.factorySource = source;
-  return out;
+  return Object.assign(out, createdFields(events));
 }
 
-/** Where the task's factory was read from, from its `task.created` among `events` (414). */
-function recordedSource(
+/**
+ * What the task's `task.created` among `events` says of where it came from: where its factory
+ * was read from (414) and the poll trigger that started it.
+ */
+function createdFields(
   events: readonly OfsEvent[],
-): FactorySourceRecord | undefined {
+): Pick<TaskSummary, "factorySource" | "trigger"> {
+  const out: Pick<TaskSummary, "factorySource" | "trigger"> = {};
   const created = events.find((e) => e.type === "task.created");
-  return created?.type === "task.created"
-    ? created.payload.factorySource
-    : undefined;
+  if (created?.type !== "task.created") return out;
+  if (created.payload.factorySource !== undefined)
+    out.factorySource = created.payload.factorySource;
+  if (created.payload.trigger !== undefined)
+    out.trigger = created.payload.trigger;
+  return out;
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */

@@ -64,6 +64,56 @@ export const RESOURCE_CASES: Case[] = [
       }),
     expect: [["automations/duplicate-schedule-name", NIGHTLY]],
   },
+  {
+    name: "a poll trigger on schedules this runtime can read",
+    base: "full",
+    mutate: (f) =>
+      f
+        .set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh", maxItems: 5 } })
+        .set(
+          NIGHTLY,
+          ["triggers", 0, "schedule", "cron"],
+          "*/15 9-17 * 1,6 1-5",
+        ),
+    expect: [],
+  },
+  {
+    name: "a poll trigger whose cron this runtime cannot read",
+    base: "full",
+    mutate: (f) =>
+      f
+        .set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh" } })
+        .set(NIGHTLY, ["triggers", 1, "schedule", "cron"], "@every 1h"),
+    expect: [["automations/poll-cron-unreadable", NIGHTLY]],
+  },
+  {
+    name: "a poll trigger whose cron has a minute out of range",
+    base: "full",
+    mutate: (f) =>
+      f
+        .set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh" } })
+        .set(NIGHTLY, ["triggers", 0, "schedule", "cron"], "61 * * * *"),
+    expect: [["automations/poll-cron-unreadable", NIGHTLY]],
+  },
+  {
+    name: "a poll trigger without a command",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { poll: { maxItems: 3 } }),
+    expect: [["automations/poll-without-command", NIGHTLY]],
+  },
+  {
+    name: "a poll trigger without a schedule trigger",
+    base: "full",
+    mutate: (f) => f.set(INTAKE, ["x-ofs"], { poll: { run: "./list.sh" } }),
+    expect: [["automations/poll-without-schedule", INTAKE]],
+  },
+  {
+    name: "an automation without x-ofs.poll keeps a cron no poll could read",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["triggers", 1, "schedule", "cron"], "@every 1h"),
+    expect: [],
+  },
 
   // ----- §5.6 webhooks -----------------------------------------------------------
   {

@@ -37,6 +37,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
+import type { PollRecord } from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -319,6 +320,32 @@ const LIVE_TURNS_TABLE = `
   );
 `;
 
+/**
+ * The factory's poll log (docs/execution.md, "Poll triggers"): when `ofs start` first saw each
+ * poll trigger, and every poll it ran, append-only. Outside the migrations for the reason
+ * `LIVE_TURNS_TABLE` gives: it holds no state of a task and nothing of a task is rebuilt from it,
+ * so a store without it (one a runtime before poll triggers wrote, opened read-only) reads as one
+ * with no poll. Which keys a trigger has started a task for is not kept here: it is read from the
+ * event log, the `trigger` of each `task.created`.
+ */
+const POLL_TABLES = `
+  CREATE TABLE IF NOT EXISTS trigger_armed (
+    automation TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS trigger_polls (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    automation TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    body TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS trigger_polls_by_automation ON trigger_polls (automation, seq);
+  CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
+    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
+  CREATE TRIGGER IF NOT EXISTS trigger_polls_no_delete BEFORE DELETE ON trigger_polls
+    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
+`;
+
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
   /** The version found in the file (0 when it has no schema table). */
@@ -397,6 +424,7 @@ export class Store {
       store.migrate();
       // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
       db.exec(LIVE_TURNS_TABLE);
+      db.exec(POLL_TABLES);
       store.checkIdentity(factory.name);
     } catch (error) {
       db.close();
@@ -1091,6 +1119,92 @@ export class Store {
       updatedAt: num(r["updated_at"]),
       toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
     }));
+  }
+
+  // -------------------------------------------------------------------------
+  // The poll log (`POLL_TABLES`)
+  // -------------------------------------------------------------------------
+
+  /** Whether the poll log's tables exist: a store opened read-only may have none. */
+  private hasPollLog(): boolean {
+    return (
+      this.db
+        .prepare(
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trigger_polls'",
+        )
+        .get() !== undefined
+    );
+  }
+
+  /**
+   * When `ofs start` first saw the poll trigger of `automation`: recorded at `at` the first time
+   * and kept, so a trigger that has never polled comes due on its schedule across restarts.
+   */
+  armTrigger(automation: string, at: number): number {
+    this.assertWritable();
+    this.db
+      .prepare(
+        "INSERT OR IGNORE INTO trigger_armed (automation, at) VALUES (?, ?)",
+      )
+      .run(automation, at);
+    return num(
+      this.db
+        .prepare("SELECT at FROM trigger_armed WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /** Appends one poll to the poll log. */
+  recordPoll(poll: PollRecord): void {
+    this.assertWritable();
+    this.db
+      .prepare(
+        "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
+      )
+      .run(poll.automation, Date.parse(poll.at), JSON.stringify(poll));
+  }
+
+  /** When the last poll of `automation` started, in clock ms; undefined when it never polled. */
+  lastPollAt(automation: string): number | undefined {
+    if (!this.hasPollLog()) return undefined;
+    return optNum(
+      this.db
+        .prepare("SELECT MAX(at) AS at FROM trigger_polls WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /** The polls of the factory, or of one automation, oldest first. */
+  polls(automation?: string): PollRecord[] {
+    if (!this.hasPollLog()) return [];
+    const rows =
+      automation === undefined
+        ? this.db.prepare("SELECT body FROM trigger_polls ORDER BY seq").all()
+        : this.db
+            .prepare(
+              "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq",
+            )
+            .all(automation);
+    return rows.map((r) => parse<PollRecord>(r["body"]));
+  }
+
+  /**
+   * The keys of the items `automation`'s poll trigger has started a task for, read from the
+   * event log (the `trigger` of each `task.created`): a key starts a task once ever.
+   */
+  triggerKeys(automation: string): Set<string> {
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM events WHERE type = 'task.created' AND body LIKE '%\"trigger\":%'",
+      )
+      .all();
+    const keys = new Set<string>();
+    for (const row of rows) {
+      const event = parse<EventOf<"task.created">>(row["body"]);
+      const trigger = event.payload.trigger;
+      if (trigger?.automation === automation) keys.add(trigger.key);
+    }
+    return keys;
   }
 
   // -------------------------------------------------------------------------

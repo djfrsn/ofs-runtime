@@ -1142,6 +1142,99 @@ conversation key, for a driver that cannot resume. It is absent for a new key.
 The result of a nested scope (and of the task) is
 `{ stages: { <stage>: <latest outputs> }, endedAt: <stage that took end> }`.
 
+## Poll triggers
+
+A task usually starts when a person or an agent starts it. A **poll trigger** starts work that
+arrives by itself: `ofs start` runs a command on a schedule, the command lists items (open issues
+with a label, pull requests to review), and each new item becomes one task, once
+([`examples/poll-factory`](../examples/poll-factory)).
+
+A poll trigger is an automation (`automations/<name>/automation.md`) with a trigger of
+`provider: schedule` and, in the automation's own `x-ofs`, `poll`:
+
+```yaml
+---
+triggers:
+  - provider: schedule
+    event: cron_fired
+    schedule:
+      cron: "*/15 * * * *"
+x-ofs:
+  poll:
+    run: node inbox/list.mjs   # required
+    timeoutSeconds: 60         # default 120
+    maxItems: 10               # default 20
+---
+An issue of the tracker is labelled ready. Make the change it asks for.
+```
+
+**What is fired.** Only an automation with `x-ofs.poll` (and not `enabled: false`). Every other
+automation, and every webhook, is validated and never fired, as before. Only `ofs start` polls:
+`ofs run`, `ofs resume` and the MCP server never run a poll command.
+
+**The schedule** is the `cron` of each schedule trigger, read in UTC: five fields (minute, hour,
+day of the month, month, day of the week) with numbers, `*`, lists, ranges and steps, or
+`@hourly`, `@daily` and `@weekly`. When both day fields are restricted, a day matching either
+one is due, as in cron. With several schedule triggers the poll is due at the first of them. A
+cron this runtime cannot read (`@every 1h`, `@monthly`, names such as `JAN`, a value out of
+range, a date that never comes) is an error of `ofs validate`
+(`automations/poll-cron-unreadable`), as are a poll without `run`
+(`automations/poll-without-command`) and one without a schedule trigger
+(`automations/poll-without-schedule`); see [validation.md](validation.md).
+
+**When it runs.** On the runtime's clock, the same clock the event times and the waits of
+[a command stage](#running-a-command-again-later) use, which a test replaces. The first time
+`ofs start` sees a trigger it records that time (`trigger_armed`), and the trigger is first due
+at the next time of its schedule after it. After that it is due at the next time after its last
+poll. A poll that was due while no runtime ran is run **once** when `ofs start` starts, not once
+per missed time. One poll of an automation runs at a time; polls run beside the tasks and hold
+no run slot. The factory's automations are read again at most once a minute of that clock.
+
+**The command** runs like a command stage's: the machine's shell, the factory's folder (its
+registered path) as its directory, and the cleaned command environment
+([config.md](config.md)), with nothing of a task. Its output is data and never an instruction:
+only the fields below are read from it. It prints one JSON object per line on standard output:
+
+| Field | |
+| --- | --- |
+| `key` | Required, a non-empty string of at most 256 characters: what the item is (an issue number, a pull request's URL). A key starts a task **once ever** for that automation of that factory. |
+| `request` | Required, a non-empty string. The task's request is the automation's own text (its body), a blank line, then this. |
+| `ticket` | Optional: the task's ticket key, as with `ofs run --ticket`. |
+| `criteria` | Optional, a list of strings: the task's acceptance criteria, as with `start_task`'s `criteria`. |
+
+Blank lines are left out. A key listed twice in one poll is one item.
+
+**A poll that fails** — a non-zero exit, a timeout, more than a million characters of output, or
+one line that is not a valid item — starts nothing, not even the valid items of the same
+listing, is logged with the reason and the tail of its output, and is tried again at the next
+due time. No item of a failed poll is marked seen.
+
+**What a poll starts.** The items whose key no task of the automation carries yet are new. Each
+new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's
+start (or at the automation's `stage`), through the same checks, and picked up by `ofs start`
+within the limit of tasks at once. At most `maxItems` start in one poll; the other new items
+are logged as **held** and, not being seen, start at a later poll. An item the factory refuses
+(no `criteria` where the factory requires them, a ticket key that is not valid, an entry stage
+it does not have) starts nothing, is logged with its key and the reason, is not marked seen, and
+is logged again only when its reason changes; the reasons already logged are read back from the
+poll log when `ofs start` starts.
+
+**What is recorded.** Which keys have started a task is read from the event log: a task a
+trigger started records `trigger: { automation, key }` on its `task.created`
+([events.md](events.md)), and `ofs show` and `ofs log` name both ([cli.md](cli.md)). Every poll
+goes into the factory's **poll log**, a table of the state store beside the event log
+(`trigger_polls`, append-only), with its automation, its start time, `result` (`ok` or
+`failed`), the `reason` of a failed one, its `exitCode`, how many `items` it listed, how many
+were `new`, the tasks it `started` with their keys, the keys it `held`, and the items it
+`refused` with their reasons. The poll log holds no state of a task and nothing is rebuilt from
+it; a store written by an earlier version has none, and reads as one without polls. `ofs start`
+prints one line per poll:
+
+```console
+poll poll-factory/issues: 2 items, 2 new; started t-k3m9qa (issue-1), t-x7cw2p (issue-2)
+poll poll-factory/issues failed: the command exited with code 3; nothing started, polled again at its next due time
+```
+
 ## Crashes, leases and errors
 
 - Every step is committed before the next starts. `run` on a task left

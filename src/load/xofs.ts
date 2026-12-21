@@ -164,6 +164,20 @@ export function checkWorkerXOfs(data: JsonObject, file: string): Diagnostic[] {
   ];
 }
 
+/** `x-ofs` in an automation's frontmatter (`poll`, docs/execution.md); its rules are in `rules/automations.ts`. */
+export function checkAutomationXOfs(
+  data: JsonObject,
+  file: string,
+): Diagnostic[] {
+  const value = data[KEY];
+  if (value === undefined) return [];
+  const at = pointer("", KEY);
+  return [
+    ...validateXOfs("automation", value, file, at),
+    ...refuseFinally(value, "an automation", file, at),
+  ];
+}
+
 /** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */
 export function checkBenchmarkTaskXOfs(
   data: JsonObject,

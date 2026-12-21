@@ -126,6 +126,7 @@ import {
   type PayloadMap,
   type RiskTier,
   type TaskCriterion,
+  type TaskTrigger,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -570,6 +571,8 @@ export class Executor {
       effort?: TaskEffort;
       /** The acceptance criteria given with the request (`criteria.ts`). */
       criteria?: readonly TaskCriterion[];
+      /** The poll trigger that started the task: its automation and the item's key. */
+      trigger?: TaskTrigger;
       /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
@@ -622,6 +625,8 @@ export class Executor {
       if (options.effort !== undefined) created.effort = options.effort;
       if (options.criteria !== undefined && options.criteria.length > 0)
         created.criteria = [...options.criteria];
+      if (options.trigger !== undefined)
+        created.trigger = { ...options.trigger };
       if (options.onto !== undefined) created.onto = options.onto;
       if (options.factorySource !== undefined)
         created.factorySource = options.factorySource;

@@ -855,6 +855,32 @@
         }
       }
     },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "x-ofs in an automation's frontmatter.",
+      "properties": {
+        "poll": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "A poll trigger: `ofs start` runs `run` when the automation's schedule trigger is due, and each new item it prints starts one task (docs/execution.md). An automation without it is never fired.",
+          "properties": {
+            "run": {
+              "type": "string",
+              "description": "The command, run by the machine's shell in the factory's folder with the cleaned command environment. It prints one JSON object per line: `key` and `request` (strings), and optionally `ticket` (a string) and `criteria` (a list of strings)."
+            },
+            "timeoutSeconds": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "How long one poll may run before it is stopped and counted as failed. Default 120."
+            },
+            "maxItems": {
+              "$ref": "#/$defs/positiveInteger",
+              "description": "Most tasks one poll starts; the other new items are held for a later poll. Default 20."
+            }
+          }
+        }
+      }
+    },
     "gateAnswer": {
       "description": "A scripted answer: a string (the choice for a gate with x-ofs.answers, else the text), or { choice?, text? }.",
       "oneOf": [
