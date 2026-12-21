@@ -13,6 +13,7 @@ import type { TaskOnto } from "../deliver/stack-types.js";
 import { isTicketKey, TICKET_KEY_RULE } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import type { RiskTier } from "../exec/events.js";
+import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -25,6 +26,7 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  noteStaleMinutes,
   taskHolds,
   taskSummary,
   type FactoryRef,
@@ -56,12 +58,17 @@ export interface RunSummary {
 }
 
 function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
-  const now = runtime.store(out.factory).now();
+  const gateStore = runtime.store(out.factory);
+  const now = gateStore.now();
+  // Asked for only when a gate carries a note: the machine config is read from disk each time.
+  const stale = () => noteStaleMinutes(runtime);
   const summary: RunSummary = {
     factory: factoryRef(out.factory),
     taskId: out.taskId,
     status: out.status,
-    openGates: out.openGates.map((g) => gateSummary(out.factory, g, now)),
+    openGates: out.openGates.map((g) =>
+      gateSummary(out.factory, g, now, gateNoteView(gateStore, g, now, stale)),
+    ),
     followed: out.followed,
     repositories: taskWorktrees(
       taskWorkspacePath(runtime.store(out.factory).paths, out.taskId),

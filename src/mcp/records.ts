@@ -55,10 +55,43 @@ export interface AgentGate {
   /** The commands the human runs, one per allowed answer. */
   humanRunsOneOf: string[];
   note: string;
+  /**
+   * Who is looking at this gate and what they are doing, when someone said so
+   * (`ofs gate note`, docs/cli.md). `gateNote`, not `note`: `note` above is the standing
+   * statement that only the human answers (decision D-note-3). It is a record, not a claim on the
+   * gate: it neither answers it nor keeps anyone from answering, and this server cannot write one.
+   */
+  gateNote?: AgentGateNote;
+}
+
+/** The note on a gate, as an agent-facing record carries it. */
+interface AgentGateNote {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  delegate?: string;
+  text: string;
+  at: string;
+  /** True when the note is older than the machine's limit (docs/config.md). */
+  stale: boolean;
+}
+
+/** The gate's note for an agent, or nothing when no note stands on it. */
+function agentGateNote(gate: GateSummary): AgentGateNote | undefined {
+  const { note } = gate;
+  if (note === undefined) return undefined;
+  const out: AgentGateNote = {
+    by: note.by,
+    text: cut(note.text, 500),
+    at: note.at,
+    stale: note.stale,
+  };
+  if (note.delegate !== undefined) out.delegate = note.delegate;
+  return out;
 }
 
 export function agentGate(gate: GateSummary): AgentGate {
-  return {
+  const gateNote = agentGateNote(gate);
+  const out: AgentGate = {
     gateId: gate.id,
     factory: gate.factory.name,
     taskId: gate.taskId,
@@ -75,6 +108,8 @@ export function agentGate(gate: GateSummary): AgentGate {
     humanRunsOneOf: gate.answerCommands,
     note: HUMAN_ONLY_NOTE,
   };
+  if (gateNote !== undefined) out.gateNote = gateNote;
+  return out;
 }
 
 export interface AgentTask {

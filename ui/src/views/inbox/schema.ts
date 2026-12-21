@@ -33,9 +33,12 @@ const openGate: z.ZodType<InboxGateView> = gateSchema.extend({
   ]),
 });
 
-/** An answered gate: a gate without its commands and what it presented, with its answer. */
+/**
+ * An answered gate: a gate without its commands and what it presented, with its answer. It carries
+ * no note either — the answer ends the note (`ofs gate note`).
+ */
 const answeredGate: z.ZodType<AnsweredGateView> = gateSchema
-  .omit({ presented: true, mode: true, answerCommands: true })
+  .omit({ presented: true, mode: true, answerCommands: true, note: true })
   .extend({
     answeredAt: z.string().exactOptional(),
     choice: z.string().exactOptional(),

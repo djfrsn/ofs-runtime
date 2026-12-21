@@ -111,6 +111,12 @@ function inbox(over: Partial<InboxResponse> = {}): InboxResponse {
         request: "",
         presented: "",
         evidence: { sheet: true },
+        note: {
+          by: "human",
+          text: "waiting for the owner to read it",
+          at: "2026-03-08T10:30:00.000Z",
+          stale: true,
+        },
       }),
     ],
     answered: [answered(), silent()],
@@ -184,6 +190,32 @@ test("every open gate, oldest first, with its question, answers, commands and wh
     ),
   ).toBeTruthy();
   expect(within(first).getByText("waiting 2h 00m")).toBeTruthy();
+});
+
+test("a gate somebody is looking at carries their note, marked stale when it is", async () => {
+  const [, second] = inbox().open;
+  if (second === undefined) throw new Error("the fixture has only one gate");
+  const noted = gate({
+    note: {
+      by: "delegate",
+      delegate: "foreman-bot",
+      text: "checks green, reading the diff",
+      at: "2026-03-08T11:55:00.000Z",
+      stale: false,
+    },
+  });
+  show(json(inbox({ open: [noted, second] })));
+  await screen.findByRole("region", { name: /Open gates/ });
+
+  const notes = [...document.querySelectorAll('[data-slot="gate-note"]')];
+  expect(notes.map((n) => n.textContent)).toEqual([
+    "foreman-bot (delegate)is looking at this gate (5m ago)checks green, reading the diff",
+    "humanis looking at this gate (1h 30m ago, stale)waiting for the owner to read it",
+  ]);
+  expect(notes.map((n) => n.getAttribute("data-stale"))).toEqual([
+    null,
+    "true",
+  ]);
 });
 
 test("under each gate: the request, the accepted outputs, the commits, and why there is no sheet", async () => {
