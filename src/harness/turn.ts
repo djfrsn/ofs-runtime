@@ -103,7 +103,8 @@ export class TurnCollector {
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
   private readonly onCalls:
-    ((calls: readonly ToolCallRecord[]) => void) | undefined;
+    | ((calls: readonly ToolCallRecord[]) => void)
+    | undefined;
 
   /**
    * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
