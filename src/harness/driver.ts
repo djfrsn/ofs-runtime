@@ -102,16 +102,15 @@ interface OpenedSession {
 
 /**
  * Whether a failure of `session/load` (or of configuring the loaded session) is one a **new**
- * session may answer. A `protocol` error means the recorded session is not there any more. A
- * `config` error means the loaded session does not offer a setting the turn asks for: ACP lets
- * `session/load` report fewer config options than `session/new` did, so a model or a reasoning
- * level this agent cannot select here may still be selectable on a fresh session, and a task
- * that asked for a level (`ofs run --effort`) must not fail on being resumed when it can be
- * continued in a new conversation (decision D-run-5). A fresh session that cannot be configured
- * either fails the turn there, with the list the agent offers. Anything else — the agent exited,
- * a timeout, nobody signed in — is not answered by opening another session.
+ * session on this process may answer: the recorded session is gone (`protocol`), or the loaded
+ * session does not offer a setting the turn asks for (`config`), which ACP allows a load to do
+ * and a fresh session may not (decision D-run-5, docs/harness.md). Anything else — the agent
+ * exited, a timeout, nobody signed in — and any failure on a process that has already exited is
+ * reported as it is: another session would not answer it, and asking a dead process for one
+ * would replace the real cause with a closed-connection error.
  */
-function freshAnswers(error: unknown): boolean {
+function freshAnswers(error: unknown, proc: AcpAgentProcess): boolean {
+  if (proc.exited) return false;
   if (!(error instanceof HarnessError)) return true;
   return error.code === "protocol" || error.code === "config";
 }
@@ -310,7 +309,7 @@ export class AcpAgentDriver implements AgentDriver {
         return { live: session, resumed: true, fresh: false };
       } catch (error) {
         proc.detach(record.sessionId);
-        if (!freshAnswers(error)) throw error;
+        if (!freshAnswers(error, proc)) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,

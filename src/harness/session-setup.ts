@@ -236,6 +236,64 @@ async function selectMode(
   );
 }
 
+/**
+ * Whether a failed `session/set_config_option` is about the **value** that was asked for, and may
+ * therefore be reported as one the agent rejected. A value an agent refuses comes back as its
+ * answer to the request (a `protocol` error); an exit, a timeout, a missing sign-in and a
+ * cancellation are the agent's own state. Reporting those as a rejected model would hide the
+ * cause and tell a caller a fresh session could help, when the process is already gone
+ * (decision D-run-6).
+ */
+export function aboutTheValue(error: unknown): boolean {
+  return !(error instanceof HarnessError) || error.code === "protocol";
+}
+
+/** What `selectedModel` decides on: the agent's answer to a model `session/set_config_option`. */
+export interface ModelSwitch {
+  adapterName: string;
+  /** Id of the model config option, to find in the answer. */
+  optionId: string;
+  /** The value the option had before the request. */
+  before: string;
+  /** The model that was asked for. */
+  wanted: string;
+  /** The config options the agent answered with. */
+  answered: SessionConfigOption[];
+  /**
+   * The model was also passed in the process environment, so the session opened on it. That is
+   * the second piece of evidence an unchanged answer is read against, below.
+   */
+  viaEnv: boolean;
+}
+
+/**
+ * The model the session is on after a model request the agent **answered** (an id it refuses
+ * comes back as a rejection, with the ids it offers, before this). The agent may resolve the id
+ * to a name of its own (`claude-haiku-4-5` to `haiku`), so what it reports need not be the id
+ * asked for. It is the model asked for when the agent reports that id, or reports another name
+ * than the one the option had — the agent moved the session. An answer that leaves the old value
+ * is a `config` error, because nothing was selected and everything read after it (the reasoning
+ * levels, the turn itself) would be another model's — unless the model was also passed in the
+ * process environment, in which case the session opened on it and the name the picker reports for
+ * it is its own (decision D-run-4).
+ *
+ * The turn driver and `ofs models --model` decide this here, together: the command never reports
+ * a model a turn would refuse, and never refuses one a turn would take.
+ */
+export function selectedModel(ask: ModelSwitch): string {
+  const now = ask.answered.find((o) => o.id === ask.optionId)?.currentValue;
+  const selected = now === undefined ? undefined : String(now);
+  const stood = selected === ask.before && selected !== ask.wanted;
+  if (selected === undefined || (stood && !ask.viaEnv)) {
+    throw new HarnessError(
+      "config",
+      ask.adapterName,
+      `Agent \`${ask.adapterName}\` did not switch to model \`${ask.wanted}\` (it reports \`${selected ?? "nothing"}\`).`,
+    );
+  }
+  return selected;
+}
+
 async function selectModel(
   ctx: ConfigureContext,
   options: SessionConfigOption[],
@@ -280,6 +338,9 @@ async function selectModel(
       wanted,
     );
   } catch (error) {
+    // An agent that is gone, timed out or not signed in did not reject this model: that failure
+    // is reported as it is, so nobody reads it as a model to fix (decision D-run-6).
+    if (!aboutTheValue(error)) throw error;
     const values = optionValues(option).join(", ");
     throw new HarnessError(
       "config",
@@ -288,14 +349,14 @@ async function selectModel(
       { cause: error },
     );
   }
-  const selected = currentValue(updated.find((o) => o.id === option.id));
-  if (selected === undefined || selected === currentValue(option)) {
-    throw new HarnessError(
-      "config",
-      ctx.adapterName,
-      `Agent \`${ctx.adapterName}\` did not switch to model \`${wanted}\` (it reports \`${selected}\`).`,
-    );
-  }
+  const selected = selectedModel({
+    adapterName: ctx.adapterName,
+    optionId: option.id,
+    before: String(option.currentValue),
+    wanted,
+    answered: updated,
+    viaEnv: ctx.modelInEnv,
+  });
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
   ctx.emit?.({
     type: "config",

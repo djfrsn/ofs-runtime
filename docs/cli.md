@@ -258,15 +258,20 @@ does (the driver selects the model first, because the reasoning levels can depen
 to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
 one the agent happens to start with.
 
-How it is selected follows the adapter. When the adapter passes the model in an environment
-variable (`ANTHROPIC_MODEL` for Claude) the agent process is **started** with it, so the session
-opens on that model and nothing more is asked of the agent: an id that agent resolves to a name
-of its own (`claude-sonnet-4-5` to `sonnet`) is printed under the name it reports, and is not
-refused for being reported under another name. An adapter without such a variable selects the
-model through the model config option instead, and then what is printed is always for a model a
-turn could really get: it is an error (exit 1) when the agent offers no model option to select
-one with, when it rejects the id — the message lists the ids it offers — and when it answers the
-request but still reports the model it had.
+It is selected the way a run selects it, and by the same code, so what is printed is always for a
+model a turn could really get and never refused when a turn would take it. When the adapter
+passes the model in an environment variable (`ANTHROPIC_MODEL` for Claude) the agent process is
+**started** with it; the session's own model option is then still set to it, because a variable
+the agent cannot resolve leaves its own default selected and a mistyped id must not print that
+default's levels as the model asked for.
+
+It is an error (exit 1) when the agent offers no model option and the adapter has no variable
+either, and when the agent rejects the id — the message lists the ids it offers, which is what a
+typo runs into. An agent that answers under a name of its own (`claude-sonnet-4-5` reported back
+as `sonnet`) is on the model asked for and is printed under that name. An agent that answers and
+leaves the model it had is an error too — nothing was selected — unless the model also went
+through the environment, where the session opened on it and the picker is only reporting the
+agent's own name for it.
 
 The model the session ended up on is marked `(selected)` instead of `(default)`, and with
 `--json` it is the `selected` field and the `selected` flag of its entry. A run with `--model`

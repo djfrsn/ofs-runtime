@@ -50,8 +50,14 @@ describe("the precedence of a reasoning level", () => {
 
   // The same four steps for the reviewer, whose harness is rebuilt from `review.assigned`: the
   // level of the entry the reviewer came from, and the worker's own as the fallback under it.
+  // The mapped case carries the factory level too (`medium`), so `low` winning is the mapping
+  // winning, and not just the only level there was.
   it("holds for the reviewer too, and `review.assigned` says the level its turns use", async () => {
-    const mapped = await runTask(withLevels({ reviewer: "low" }), []);
+    const mapped = await runTask(
+      withLevels({ reviewer: "low" }),
+      [],
+      FACTORY_LEVEL,
+    );
     expect(levels(mapped.calls, "reviewer")).toEqual(["low"]);
     expect(await assignedLevel(mapped.home, mapped.taskId)).toBe("low");
 
@@ -63,10 +69,12 @@ describe("the precedence of a reasoning level", () => {
     expect(levels(none.calls, "reviewer")).toEqual([null]);
     expect(await assignedLevel(none.home, none.taskId)).toBeUndefined();
 
-    const asked = await runTask(withLevels({ reviewer: "low" }), [
-      "--effort",
-      "reviewer=high",
-    ]);
+    // The task's level wins over both of the levels under it, not just over one.
+    const asked = await runTask(
+      withLevels({ reviewer: "low" }),
+      ["--effort", "reviewer=high"],
+      FACTORY_LEVEL,
+    );
     expect(levels(asked.calls, "reviewer")).toEqual(["high"]);
     expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
   });

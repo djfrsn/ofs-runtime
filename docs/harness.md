@@ -205,14 +205,17 @@ Per `sessionKey`, in order:
    with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
    new conversation rather than failed on being resumed (decision D-run-5). Anything else — the
    agent exited, a timeout, nobody signed in — fails the turn, since another session would not
-   answer it.
+   answer it, and so does any failure on a process that has already exited: asking a dead process
+   for a session would replace the real cause with a closed-connection error (D-run-6).
 3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
    executor's `replayContext`. `resumed: false`.
 
 After a session opens the driver selects the adapter's `mode`, then `harness.model`, then
 `harness.reasoningLevel`, and checks each value the agent reports back. A model or reasoning
 level the agent does not offer fails the turn with a `config` error that lists what it
-offers. When the agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
+offers — but only when the agent answered the request: one that exited, timed out or is not
+signed in while it was asked is reported as that, and not as a model to fix (D-run-6). When the
+agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
 `haiku` through the config option) the event reports what it chose. For Claude the model is
 also passed as `ANTHROPIC_MODEL`, which selects the exact id.
 
@@ -235,11 +238,16 @@ agent that reports no such option has no model list. The same session's `reasoni
 read in the same pass, so the command also prints the reasoning levels the agent offers for that
 session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
 `ofs models <adapter> --model <id>` the model is selected first — in the process environment when
-the adapter has one, then through the model config option — because an agent may offer its
-reasoning levels only for the model in use. For an adapter with a model environment variable the
-process is started with the model and nothing more is selected, so an id the agent reports under
-a name of its own is printed under that name; an adapter that selects through the config option
-fails on a model it rejects, with the ids it offers.
+the adapter has one, and then through the model config option — because an agent may offer its
+reasoning levels only for the model in use. Both routes are used, and the session's own picker
+always has to take the id: a variable the agent cannot resolve leaves its own default selected,
+so a mistyped model would otherwise print that default's levels as the one asked for. A turn
+decides the same way, with the same function (`selectedModel`) and the same messages, so the
+command neither reports a model a turn could not get nor refuses one a turn would take: an id the
+agent rejects fails with the ids it offers, an answer under a name of its own
+(`claude-haiku-4-5` to `haiku`) is that model, and an answer that leaves the old value standing
+is a failure to select — unless the model also went through the environment, where the session
+opened on it and the picker's name for it is the agent's own.
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each

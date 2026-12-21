@@ -5,6 +5,7 @@
  * turn is where a wrong one is caught. Scripted ACP agent; no model.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   AcpAgentDriver,
   type AcpAgentDriverOptions,
@@ -139,6 +140,15 @@ describe("the reasoning level of a session", () => {
       model: "mock-large",
       effort: "extra",
     });
+    // The work goes on where it left off: the fresh session is a new conversation, so what
+    // happened before has to reach it in its first prompt, or the turn starts from nothing.
+    const echoed = await second.runTurn(
+      turn(work.dir, "@history", { worker: asked }),
+    );
+    expect(echoed.resumed).toBe(true);
+    const earlier = z.array(z.string()).parse(JSON.parse(echoed.text)).join("");
+    expect(earlier).toContain("earlier: chose plan B");
+    expect(earlier).toContain("<earlier-context>");
   });
 
   it("fails the turn with the list the agent offers when it does not offer it", async () => {

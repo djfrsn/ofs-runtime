@@ -7,8 +7,11 @@
  *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
- *   MOCK_MODEL      the model the session opens on; `<id>-alias` opens on `<id>` (as Claude does)
- *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a change and keep the old value;
+ *   MOCK_MODEL      the model the session opens on; `<id>-alias` names `<id>` (as Claude's
+ *                   `claude-sonnet-4-5` names `sonnet`), and an id it cannot resolve to one of
+ *                   its models leaves its own default selected
+ *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
+ *                   value;
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
@@ -47,7 +50,12 @@ import {
   type AgentContext,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
-import { configOptions, LOADED_KEY, openingConfig } from "./mock-config.ts";
+import {
+  configOptions,
+  LOADED_KEY,
+  openingConfig,
+  resolveModel,
+} from "./mock-config.ts";
 
 /** A session as the mock agent saves it in its state folder. */
 const mockSessionSchema = z.object({
@@ -309,13 +317,22 @@ const app = agent({ name: "mock-agent" })
     const option = configOptions(session.config).find(
       (o) => o.id === params.configId,
     );
-    const value = String(params.value);
+    // A model may be asked for under another name, which this agent resolves to the one it
+    // reports; any other option takes the value as it is. An id it cannot resolve is refused.
+    const value =
+      params.configId === "model"
+        ? resolveModel(String(params.value))
+        : String(params.value);
     const choices = option?.type === "select" ? option.options : [];
     if (!choices.some((o) => "value" in o && o.value === value))
-      throw RequestError.invalidParams({ value }, `unknown value ${value}`);
-    // `sticky`: answer as if the change was taken, and keep the value it had.
-    if (process.env["MOCK_MODELS"] !== "sticky")
-      session.config[params.configId] = value;
+      throw RequestError.invalidParams(
+        { value: params.value },
+        `unknown value ${String(params.value)}`,
+      );
+    // `sticky`: answer a **model** change as if it was taken, and keep the value it had.
+    const sticky =
+      process.env["MOCK_MODELS"] === "sticky" && params.configId === "model";
+    if (!sticky) session.config[params.configId] = value;
     return { configOptions: configOptions(session.config) };
   })
   .onNotification("session/cancel", ({ params }) => {

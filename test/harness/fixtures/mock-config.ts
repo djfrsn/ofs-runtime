@@ -11,6 +11,18 @@ export type MockConfig = Record<string, string>;
 /** Not an option: the mock agent marks a session it continued from disk with it. */
 export const LOADED_KEY = "loaded";
 
+/** The models this agent offers, under the names it reports for them. */
+const MODELS = ["mock-small", "mock-large"];
+
+/**
+ * The model an id names, as this agent resolves it: `<id>-alias` is another name for `<id>`, the
+ * way `claude-sonnet-4-5` is another name for what Claude's picker calls `sonnet`. An id it
+ * cannot resolve to one of its models comes back unchanged, for the caller to refuse.
+ */
+export function resolveModel(value: string): string {
+  return value.replace(/-alias$/, "");
+}
+
 /**
  * The option a session leaves out: with `MOCK_LOAD=no-effort` a session continued from disk
  * (`LOADED_KEY`) reports no reasoning option, which ACP allows — a load need not report every
@@ -45,14 +57,7 @@ export function configOptions(config: MockConfig): SessionConfigOption[] {
     select("mode", "mode", ["auto", "ask"]),
     ...(process.env["MOCK_MODELS"] === "0"
       ? []
-      : [
-          select(
-            "model",
-            "model",
-            ["mock-small", "mock-large"],
-            ["Mock Small", "Mock Large"],
-          ),
-        ]),
+      : [select("model", "model", MODELS, ["Mock Small", "Mock Large"])]),
     select(
       "effort",
       "thought_level",
@@ -62,11 +67,14 @@ export function configOptions(config: MockConfig): SessionConfigOption[] {
 }
 
 /**
- * The model a session opens on: the one an adapter passed in `MOCK_MODEL`, with an `-alias`
- * suffix resolved away — an agent that takes a model in its environment may well report a name
- * of its own for it (Claude reports `sonnet` for `claude-sonnet-4-5`).
+ * The model a session opens on: the one an adapter passed in `MOCK_MODEL`, under the name this
+ * agent reports for it. A value it cannot resolve to one of its models leaves its **own default**
+ * selected and is not reported anywhere — which is what Claude's adapter does with an
+ * `ANTHROPIC_MODEL` it does not know, and what a reader of this session must not mistake for the
+ * model that was asked for.
  */
 export function openingConfig(): MockConfig {
-  const model = process.env["MOCK_MODEL"];
-  return model ? { model: model.replace(/-alias$/, "") } : {};
+  const asked = process.env["MOCK_MODEL"];
+  const model = asked === undefined ? undefined : resolveModel(asked);
+  return model !== undefined && MODELS.includes(model) ? { model } : {};
 }

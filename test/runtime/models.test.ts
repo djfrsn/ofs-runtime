@@ -345,6 +345,21 @@ describe("ofs models --model, the way the adapter selects one", () => {
     expect(record.default).toBeUndefined();
   });
 
+  // The other side of the same adapter: an id the variable cannot resolve leaves the agent's own
+  // default selected, so the session's picker is still asked and still has to take the id. A
+  // mistyped model must not exit 0 and print the default model's levels as the one asked for.
+  it("refuses an id the environment could not resolve, with the ids the agent offers", async () => {
+    const run = await cli(
+      ["models", "mock-env-option", "--model", "mock-hoge"],
+      { home: home(temp("state")) },
+    );
+    expect(run.code).toBe(1);
+    expect(run.err).toContain("rejected model `mock-hoge`");
+    expect(run.err).toContain("mock-small, mock-large");
+    // Nothing of the session was printed: no model list, and no levels of the default model.
+    expect(run.out).toBe("");
+  });
+
   it("refuses when the agent offers no model option to select one with", async () => {
     const run = await cli(
       ["models", "mock-no-models", "--model", "mock-large"],

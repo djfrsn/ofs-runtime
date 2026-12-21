@@ -15,7 +15,12 @@ import { AcpAgentProcess, type AcpProcessOptions } from "./acp-client.js";
 import { locateAdapter, type AdapterConfig } from "./adapters.js";
 import { buildAgentEnv } from "./env.js";
 import { HarnessError } from "./errors.js";
-import { findOption, optionChoices } from "./session-setup.js";
+import {
+  aboutTheValue,
+  findOption,
+  optionChoices,
+  selectedModel,
+} from "./session-setup.js";
 
 interface AdapterModel {
   /** The value to put in a worker's `model` / `harness.model`. */
@@ -164,24 +169,29 @@ interface SelectModelAsk {
 
 /**
  * The session's config options after the asked-for model was selected, so the reasoning levels
- * are read for that model and not for the agent's default (a run selects the model first too).
- * Every way this can fail is the way a run fails on the same model (`configureSession`): an
- * adapter that cannot select one at all, an id the agent rejects, and an agent that answers but
- * reports the old model — so what this command prints is never for a model a turn could not get.
+ * are read for that model and not for the agent's default. The model is selected exactly as a
+ * run selects it (`configureSession`), down to the decision of whether the agent's answer really
+ * put the session on it (`selectedModel`) and the message when it did not: an adapter that
+ * cannot select one at all, an id the agent rejects, and an agent that answers the request
+ * without selecting anything each fail here as they fail there, so this command neither reports
+ * a model a turn could not get nor refuses one a turn would take (decision D-run-4).
+ *
+ * An adapter with a model environment variable had it from the moment the process started, but
+ * the session's own picker is still asked: a variable the agent cannot resolve leaves its default
+ * selected, and a typo in `--model` must not print that default's levels as the model asked for.
+ * The picker rejects an id it does not know, which is what catches the typo; only an answer that
+ * leaves the old value standing is read with the environment in mind (`selectedModel`).
  */
 async function selectedOptions(
   ask: SelectModelAsk,
 ): Promise<SessionConfigOption[]> {
   const { model } = ask;
   if (model === undefined) return ask.options;
-  // An adapter with a model environment variable was started with it, so the session already
-  // opened on that model and there is nothing left to select. Its picker may well report a name
-  // of its own for it (Claude reports `sonnet` for `claude-sonnet-4-5`), and asking it to select
-  // the alias again would answer with that same name — which is the model asked for, not a
-  // failure to switch, and not an id to refuse (decision D-run-4).
-  if (ask.adapter.modelVia.env) return ask.options;
   const option = findOption(ask.options, ask.adapter.modelVia);
   if (!option) {
+    // No picker to confirm it with: the environment is the only route this adapter has, and
+    // which ids that agent accepts is its own business.
+    if (ask.adapter.modelVia.env) return ask.options;
     throw new HarnessError(
       "config",
       ask.name,
@@ -194,6 +204,8 @@ async function selectedOptions(
   try {
     updated = await ask.agent.setConfigOption(ask.sessionId, option.id, model);
   } catch (error) {
+    // An agent that is gone, timed out or not signed in did not reject this model (D-run-6).
+    if (!aboutTheValue(error)) throw error;
     const values = optionChoices(option)
       .map((choice) => choice.value)
       .join(", ");
@@ -204,17 +216,15 @@ async function selectedOptions(
       { cause: error },
     );
   }
-  // The agent may resolve the id itself (`claude-haiku-4-5` -> `haiku`), so what it reports need
-  // not equal what was asked for — but it must have changed, or nothing was selected and the
-  // levels read after it would be another model's (the turn driver refuses the same answer).
-  const now = updated.find((o) => o.id === option.id)?.currentValue;
-  if (now === undefined || String(now) === before) {
-    throw new HarnessError(
-      "config",
-      ask.name,
-      `Agent \`${ask.name}\` did not switch to model \`${model}\` (it reports \`${now === undefined ? "nothing" : String(now)}\`).`,
-    );
-  }
+  selectedModel({
+    adapterName: ask.name,
+    optionId: option.id,
+    before,
+    wanted: model,
+    answered: updated,
+    // The process was started with the model whenever this adapter has a variable for it.
+    viaEnv: ask.adapter.modelVia.env !== undefined,
+  });
   return updated;
 }
 
