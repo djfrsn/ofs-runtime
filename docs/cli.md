@@ -112,7 +112,9 @@ registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
 the files in the folder. Given again, either one changes the source; without either the entry
 keeps the one it has. A commit id is refused, as is giving both. Changing the source of a
 factory registered already is human-only (refused inside a coding agent, and without an
-interactive terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`). With `--branch`, the path may be a
+interactive terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`), and so is registering a folder that
+is not registered but whose factory's state holds tasks, with another source than its newest
+task was started from. With `--branch`, the path may be a
 folder your checkout does not hold. See [`config.md`](config.md#where-a-factory-is-read-from).
 
 ```console
@@ -124,7 +126,9 @@ updated web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
 ### `ofs unregister <factory>`
 
 Removes a factory from the registry. Its tasks and state stay under
-`$OFS_HOME/factories/<id>`.
+`$OFS_HOME/factories/<id>`. When that state holds tasks the command is human-only (refused
+inside a coding agent, and without an interactive terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`):
+registering the folder again finds the same tasks under the same id.
 
 ### `ofs checkout <owner/name> <dir> [--json]`
 

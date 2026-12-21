@@ -181,7 +181,7 @@ describe("who changes where a factory is read from", () => {
     const refused = await agent("--worktree");
     expect(refused.code).not.toBe(0);
     expect(refused.err).toContain(
-      "refusing to change where a registered factory is read from",
+      "refusing to change where factory guarded is read from",
     );
     expect((await agent("--branch", "other")).code).not.toBe(0);
     const env = personEnv({ OFS_HOME: m.home });

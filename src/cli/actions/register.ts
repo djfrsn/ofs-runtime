@@ -54,13 +54,14 @@ export async function registerAction(
     const registerOptions: RegisterOptions = {
       checkouts,
       env,
-      // Only a person changes where a registered factory is read from (414).
-      confirmSourceChange: async () => {
+      // Only a person changes where a registered factory, or the factory of a store's tasks,
+      // is read from (414, 426).
+      confirmSourceChange: async (factory) => {
         const { humanTerminal } = await import("../human-terminal.js");
         humanTerminal(
           context,
           { env },
-          "change where a registered factory is read from",
+          `change where factory ${factory} is read from`,
         );
       },
     };
