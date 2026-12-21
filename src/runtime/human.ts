@@ -90,7 +90,7 @@ export function agentMarker(env: NodeJS.ProcessEnv): string | undefined {
 export class HumanOnlyError extends Error {
   constructor(action: string, why: string) {
     super(
-      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory or changes where one is read from, and starts or dismisses factory proposals; run the command in your own terminal.`,
+      `refusing to ${action}: ${why}. Only a person answers gates, cancels, retries or resolves tasks, accepts a changed factory, changes where one is read from or unregisters one with tasks, and starts or dismisses factory proposals; run the command in your own terminal.`,
     );
   }
 }

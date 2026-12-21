@@ -3,7 +3,8 @@
  * `$OFS_HOME/factory-sources/<hash>/<commit>` (docs/config.md, 414, 417). Nothing is
  * checked out: `ls-tree` lists the files and `cat-file --batch` reads them, with git's object
  * replacement turned off so the recorded commit is the files that run. The copy is written whole
- * into a temporary folder and renamed into place, once per commit.
+ * into a temporary folder and renamed into place, once per commit, and verified against the
+ * commit before it is reused (`snapshot-check.ts`, D-snapcheck-1).
  *
  * The copy keeps the repository's layout under `tree/`, and `factory-path` names the factory's
  * folder in it: beside the factory's folder it holds each folder of the same repository its
@@ -17,6 +18,7 @@
  */
 import { randomBytes } from "node:crypto";
 import {
+  existsSync,
   mkdirSync,
   renameSync,
   rmSync,
@@ -32,6 +34,7 @@ import {
   snapshotFactoryRoot,
 } from "../exec/home.js";
 import { git, gitStream, unlinkedFolder } from "./git.js";
+import type { CheckedSnapshots } from "./snapshot-check.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
 export class FactorySourceError extends Error {}
@@ -328,18 +331,27 @@ async function factoryYamlAt(
   );
 }
 
-/** Writes the factory's files at `commit` to `dest`, whole or not at all. */
-async function writeSnapshot(
+/** The files a copy of `commit` holds, and where git reads them. */
+interface CommittedTree {
+  at: { repo: string; prefix: string; offline: boolean };
+  files: TreeFile[];
+}
+
+/**
+ * The files of the factory's folder at `commit`, and of the folders its `x-ofs.sources` names
+ * beside it: what a copy of the commit holds, listed from git.
+ */
+async function committedTree(
   entry: SourceEntry,
   commit: string,
-  read: { dest: string; offline: boolean },
-): Promise<void> {
+  offline: boolean,
+): Promise<CommittedTree> {
   const found = await locateFactory(entry.path);
   if (found === undefined)
     throw new FactorySourceError(
       `factory ${entry.name}: cannot find its folder in a git repository`,
     );
-  const at = { ...found, offline: read.offline };
+  const at = { ...found, offline };
   const { prefix } = at;
   const where = prefix === "" ? "the top folder" : prefix;
   const text = await factoryYamlAt(at, commit);
@@ -359,45 +371,84 @@ async function writeSnapshot(
     throw new FactorySourceError(
       `factory ${entry.name}: commit ${commit} cannot be read: ${problem}`,
     );
-  const tmp = `${read.dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  return { at, files: listed.files };
+}
+
+/** Writes the factory's files at `commit` (listed as `tree`) to `dest`, whole or not at all. */
+async function writeSnapshot(dest: string, tree: CommittedTree): Promise<void> {
+  const { at, files } = tree;
+  const tmp = `${dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    await copyFiles(at, join(tmp, "tree"), listed.files);
+    await copyFiles(at, join(tmp, "tree"), files);
     // Every file and its size, so a copy that lost or cut a file is not taken for whole.
-    const sizes = listed.files.map((f) => [
+    const sizes = files.map((f) => [
       f.path,
       statSync(join(tmp, "tree", ...f.path.split("/"))).size,
     ]);
     writeFileSync(join(tmp, SNAPSHOT_FILES), JSON.stringify(sizes));
-    writeFileSync(join(tmp, "factory-path"), prefix);
-    renameSync(tmp, read.dest);
+    writeFileSync(join(tmp, "factory-path"), at.prefix);
+    renameSync(tmp, dest);
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true });
     // Another process wrote the same commit first: its copy is the same files.
-    if (snapshotFactoryRoot(read.dest) === undefined) throw error;
+    if (snapshotFactoryRoot(dest) === undefined) throw error;
   }
 }
 
+/** How `snapshotRoot` reads a commit. */
+export interface SnapshotOptions {
+  /** Read only what the repository holds (`readEnv`). */
+  offline?: boolean;
+  /** The copies this process verified already: one whose folder is unchanged is not read again. */
+  checked?: CheckedSnapshots | undefined;
+}
+
 /**
- * The folder holding the factory's files at `commit`, copied out of git the first time. A copy
- * that is not whole (a part removed by hand) is removed and copied again: a copy is only a cache
- * of git's objects. `offline` reads only what the repository holds (`readEnv`).
+ * The folder holding the factory's files at `commit`, copied out of git the first time. Before a
+ * copy is reused it is verified against the commit (D-snapcheck-1): the same paths and the same
+ * contents by git's object ids. A copy that is not whole (a part removed by hand) or does not
+ * match is removed, copied again and the rebuild logged: a copy is only a cache of git's
+ * objects. A copy `checked` holds with its folder unchanged is not verified again.
  */
 export async function snapshotRoot(
   entry: SourceEntry,
   commit: string,
   env: NodeJS.ProcessEnv,
-  offline = false,
+  options: SnapshotOptions = {},
 ): Promise<string> {
+  const offline = options.offline === true;
+  const { checked } = options;
   const dest = factorySnapshotPath(entry.path, commit, env);
+  // Loaded when a commit's copy is read: a command that reads no branch loads no check (373).
+  const check = await import("./snapshot-check.js");
   const whole = snapshotFactoryRoot(dest);
-  if (whole !== undefined) return whole;
+  let why: string | undefined;
+  let tree: CommittedTree | undefined;
+  if (whole !== undefined) {
+    const stamp = check.folderStamp(dest);
+    const verified = checked?.get(dest) === stamp;
+    if (!verified) {
+      tree = await committedTree(entry, commit, offline);
+      why = check.snapshotDifference(dest, tree.at.prefix, tree.files);
+    }
+    if (why === undefined) {
+      check.rememberChecked(checked, dest, stamp);
+      return whole;
+    }
+  } else if (existsSync(dest)) why = "it is not whole";
   rmSync(dest, { recursive: true, force: true });
-  await writeSnapshot(entry, commit, { dest, offline });
+  await writeSnapshot(
+    dest,
+    tree ?? (await committedTree(entry, commit, offline)),
+  );
+  if (why !== undefined)
+    check.logRebuild(env, { name: entry.name, commit, dest, why });
   const root = snapshotFactoryRoot(dest);
   if (root === undefined)
     throw new FactorySourceError(
       `factory ${entry.name}: the copy of commit ${commit} is not whole`,
     );
+  check.rememberChecked(checked, dest, check.folderStamp(dest));
   return root;
 }
 

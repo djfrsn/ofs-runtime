@@ -23,9 +23,9 @@ import {
   editReport,
   expectVerified,
   factoryRepo,
+  loseCommittedFactoryYaml,
   machine,
   register,
-  spoilKeepingSize,
   started,
 } from "./factory-source-helpers.js";
 import {
@@ -228,21 +228,13 @@ describe("ofs accept --all", () => {
     const pinned = await started(m);
     const env = personEnv({ OFS_HOME: m.home });
     const entry = present(readConfig(env).factories[0], "the factory");
-    // The working tree changed (the tree task would be accepted), and the pinned task's copy
-    // no longer validates (its digest cannot be read).
+    // The working tree changed (the tree task would be accepted), and the pinned task's commit
+    // can no longer be read (its digest cannot be read).
     editReport(repo);
-    const commit = present(
-      (await m.show(pinned.taskId)).factorySource?.commit,
-      "the pinned commit",
+    expect((await m.show(pinned.taskId)).factorySource?.commit).toBe(
+      gitIn(repo, "rev-parse", "main"),
     );
-    spoilKeepingSize(
-      join(
-        factorySnapshotPath(entry.path, commit, env),
-        "tree",
-        "factory",
-        "factory.yaml",
-      ),
-    );
+    loseCommittedFactoryYaml(repo);
 
     const accepted = await m.run(["accept", "--all", "--factory", "accepts"]);
     expect(accepted.code).not.toBe(0);

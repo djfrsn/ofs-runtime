@@ -256,8 +256,8 @@ export async function registerFactory(
     checkouts?: Record<string, string>;
     env?: NodeJS.ProcessEnv;
     source?: SourceChoice;
-    /** Called before the source of a factory registered already changes; throws to refuse. */
-    confirmSourceChange?: () => void | Promise<void>;
+    /** Called with the factory's name before its source changes (414, D-reregister-1); throws to refuse. */
+    confirmSourceChange?: (factory: string) => void | Promise<void>;
   } = {},
 ): Promise<RegisterResult> {
   const env = options.env ?? process.env;
@@ -269,7 +269,7 @@ export async function registerFactory(
   if ("refused" in at) throw new RegistryError(at.refused);
   const { root, existing, source } = at;
   if (sources.changesSource(existing, options.source))
-    await options.confirmSourceChange?.();
+    await options.confirmSourceChange?.(existing?.name ?? root);
   const chosen = await sources.registerSource(root, existing, source, env);
   if ("refused" in chosen) throw new RegistryError(chosen.refused);
   const { validateFactory } = await validator();
@@ -307,6 +307,8 @@ export async function registerFactory(
     path: root,
   };
   if (chosen.source !== undefined) entry.source = chosen.source;
+  const { confirmStartedSource } = await import("./started-source.js");
+  await confirmStartedSource(existing, entry, env, options.confirmSourceChange);
   const warnings: string[] = [];
   let created = true;
   updateConfig(env, (c) => {
@@ -361,12 +363,20 @@ export async function registerFactory(
   };
 }
 
-/** Removes a factory from the registry. Its state under `$OFS_HOME/factories/<id>` is kept. */
-export function unregisterFactory(
+/**
+ * Removes a factory from the registry. Its state under `$OFS_HOME/factories/<id>` is kept.
+ * `confirmRemoval` is called first when that state holds tasks, since registering the factory
+ * again would find them under the same id (D-reregister-1); it throws to refuse.
+ */
+export async function unregisterFactory(
   selector: string,
   env: NodeJS.ProcessEnv = process.env,
-): RegisteredFactory {
+  confirmRemoval?: (factory: RegisteredFactory) => void | Promise<void>,
+): Promise<RegisteredFactory> {
   const target = findFactory(readConfig(env).factories, selector);
+  const { holdsTasks } = await import("./started-source.js");
+  if (holdsTasks({ name: target.name, root: target.path }, env))
+    await confirmRemoval?.(target);
   updateConfig(env, (c) => {
     c.factories = c.factories.filter((f) => f.id !== target.id);
   });

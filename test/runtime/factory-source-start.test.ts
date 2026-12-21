@@ -16,8 +16,8 @@ import { openRuntime } from "../../src/runtime/runtime.js";
 import {
   factoryRepo,
   machine,
+  loseCommittedFactoryYaml,
   register,
-  spoilKeepingSize,
   type Machine,
 } from "./factory-source-helpers.js";
 import {
@@ -40,7 +40,7 @@ async function queued(m: Machine, request: string): Promise<string> {
 }
 
 describe("ofs start sets aside only the tasks on files that cannot run", () => {
-  it("a commit whose copy does not validate holds back its tasks, not the working tree's", async () => {
+  it("a commit whose files cannot be read holds back its tasks, not the working tree's", async () => {
     const repo = factoryRepo(temp("start-repo"), "starts");
     const m = machine(temp, "start", "starts");
     expect((await register(m, repo, "--branch", "main")).code).toBe(0);
@@ -48,15 +48,8 @@ describe("ofs start sets aside only the tasks on files that cannot run", () => {
     const commit = gitIn(repo, "rev-parse", "main");
     const env = personEnv({ OFS_HOME: m.home });
     const entry = present(readConfig(env).factories[0], "the factory");
-    // The copy of the pinned task's commit no longer validates (and still looks whole).
-    spoilKeepingSize(
-      join(
-        factorySnapshotPath(entry.path, commit, env),
-        "tree",
-        "factory",
-        "factory.yaml",
-      ),
-    );
+    // The pinned task's commit can no longer be read, so its copy cannot be verified.
+    loseCommittedFactoryYaml(repo);
     expect((await register(m, repo, "--worktree")).code).toBe(0);
     const tree = await queued(m, "tree");
 

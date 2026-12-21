@@ -9,7 +9,16 @@ export async function unregisterAction(
 ): Promise<void> {
   const { io, setExitCode, options } = context;
   try {
-    const f = unregisterFactory(selector, options.env ?? process.env);
+    const env = options.env ?? process.env;
+    // Only a person unregisters a factory whose state holds tasks (D-reregister-1).
+    const f = await unregisterFactory(selector, env, async (factory) => {
+      const { humanTerminal } = await import("../human-terminal.js");
+      humanTerminal(
+        context,
+        { env },
+        `unregister factory ${factory.name} (${factory.id}), whose state holds tasks`,
+      );
+    });
     io.stdout(
       `unregistered ${f.name} (${f.id}); its state stays in the runtime home under factories/${f.id}\n`,
     );
