@@ -17,7 +17,7 @@
  * live here, beside each other, because every reader of a turn's cost reads its effort too, and
  * the read path of `ofs tasks` is held to a count of modules (`test/cli/startup.test.ts`).
  */
-import type { OpenedSession, TurnResult } from "../model/types.js";
+import type { OpenedSession, TurnKind, TurnResult } from "../model/types.js";
 import {
   newEvent,
   type EventContext,
@@ -140,13 +140,14 @@ export function reportedContext(
 
 /** `session.configured` for a session the driver opened or loaded for a turn (decision D-effort-1). */
 export function sessionConfigured(
-  sessionKey: string,
+  turn: { kind: TurnKind; sessionKey: string },
   opened: OpenedSession,
   configured = true,
 ): NewEvent {
   const { sessionId, action } = opened;
   const payload: EventOf<"session.configured">["payload"] = {
-    sessionKey,
+    kind: turn.kind,
+    sessionKey: turn.sessionKey,
     sessionId,
     action,
   };
@@ -209,6 +210,11 @@ export interface TurnEffort {
   visit?: number;
   /** The gate a gate turn decided. */
   gate?: string;
+  /**
+   * The turn's conversation key without the task's prefix (`implementer`, or a judge's
+   * `score:change-quality:task:j-1a2b`): one per judgement, so it tells two judgements apart.
+   */
+  session: string;
   attempt: number;
   adapter?: string;
   model?: string;
@@ -222,6 +228,7 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
   const out: TurnEffort = {
     event: e.id,
     kind: e.payload.kind,
+    session: e.payload.sessionKey.replace(`${e.taskId}:`, ""),
     attempt: e.payload.attempt,
     effort: reportedEffortText(e.reasoning),
   };
@@ -236,13 +243,15 @@ function turnEffort(e: EventOf<"turn.completed">): TurnEffort {
 
 /**
  * Which turn it was: `stage implement, visit 2`, `gate ship at stage review, visit 1`,
- * `edge at stage build, visit 1`, `judge`. The gate's name and the visit tell apart two turns
- * that share a kind and an attempt.
+ * `edge at stage build, visit 1`, `judge score:change-quality:task:j-1a2b`. The gate's name,
+ * the visit and a judgement's own conversation tell apart two turns that share a kind and an
+ * attempt.
  */
 function turnWhat(t: TurnEffort): string {
   const where = t.stage === undefined ? "" : `stage ${t.stage}`;
   const visit = t.visit === undefined ? "" : `, visit ${t.visit}`;
   if (t.kind === "stage") return `${where || "stage ?"}${visit}`;
+  if (t.kind === "judge") return `judge ${t.session}`;
   const what = t.kind === "gate" ? `gate ${t.gate ?? "?"}` : t.kind;
   return where === "" ? what : `${what} at ${where}${visit}`;
 }

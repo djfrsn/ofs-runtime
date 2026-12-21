@@ -9,8 +9,6 @@
 import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
-  SessionConfigOption,
-  SessionModeState,
   SessionUpdate,
 } from "@agentclientprotocol/sdk";
 import {
@@ -47,18 +45,16 @@ import type { LiveSession, SessionForTurn } from "./session-live.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
-  configureSession,
-  type ConfigureContext,
   modelEnvOf,
   sessionMeta,
   toAcpMcpServers,
 } from "./session-setup.js";
 import { turnUsage, usageEvent } from "./turn-usage.js";
 import {
-  loadUpdates,
+  ConfigWatch,
+  type ConfigureBase,
   noteConfigUpdate,
   reportOpened,
-  reportUnconfigured,
   toolCommand,
   toolName,
   toolPaths,
@@ -221,31 +217,15 @@ export class AcpAgentDriver implements AgentDriver {
 
     const meta = sessionMeta(adapter, request.worker);
     const mcpServers = toAcpMcpServers(request.worker.mcpServers);
-    const configure = async (
-      opened: { sessionId: string; action: "new" | "load" },
-      configOptions: SessionConfigOption[] | null | undefined,
-      modes: SessionModeState | null | undefined,
-    ) => {
-      const { sessionId } = opened;
-      const context: ConfigureContext = {
-        process: proc,
-        adapterName: name,
-        adapter,
-        worker: request.worker,
-        sessionId,
-        sessionKey: request.sessionKey,
-        configOptions: configOptions ?? [],
-        modes: modes ?? null,
-        modelInEnv: Object.keys(modelEnv).length > 0,
-      };
-      if (this.emit) context.emit = this.emit;
-      try {
-        return await configureSession(context);
-      } catch (error) {
-        reportUnconfigured(request, adapter, opened, context.configOptions);
-        throw error;
-      }
+    // Configured through a watch that keeps the options the agent last gave (D-effort-1).
+    const base: ConfigureBase = {
+      adapterName: name,
+      adapter,
+      worker: request.worker,
+      sessionKey: request.sessionKey,
+      modelInEnv: Object.keys(modelEnv).length > 0,
     };
+    if (this.emit) base.emit = this.emit;
 
     const record = this.table.get(request.sessionKey);
     if (
@@ -256,11 +236,8 @@ export class AcpAgentDriver implements AgentDriver {
       proc.canLoad
     ) {
       // History replayed during load is not part of this turn: ignore it (not its settings), refuse tools.
-      const during = loadUpdates();
-      proc.attach(record.sessionId, {
-        onUpdate: during.onUpdate,
-        onPermission: () => ({ outcome: { outcome: "cancelled" } }),
-      });
+      const watch = new ConfigWatch(proc, request, base);
+      proc.attach(record.sessionId, watch.handlers);
       try {
         const loaded = await proc.loadSession({
           sessionId: record.sessionId,
@@ -268,10 +245,9 @@ export class AcpAgentDriver implements AgentDriver {
           mcpServers,
           ...(meta ? { _meta: meta } : {}),
         });
-        const settings = await configure(
+        const settings = await watch.configure(
           { sessionId: record.sessionId, action: "load" },
-          loaded.configOptions ?? during.options(),
-          loaded.modes,
+          loaded,
         );
         const session: LiveSession = {
           ...settings,
@@ -312,10 +288,11 @@ export class AcpAgentDriver implements AgentDriver {
       mcpServers,
       ...(meta ? { _meta: meta } : {}),
     });
-    const settings = await configure(
+    const watch = new ConfigWatch(proc, request, base);
+    proc.attach(created.sessionId, watch.handlers);
+    const settings = await watch.configure(
       { sessionId: created.sessionId, action: "new" },
-      created.configOptions,
-      created.modes,
+      created,
     );
     const session: LiveSession = {
       ...settings,

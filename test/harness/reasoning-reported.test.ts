@@ -4,6 +4,8 @@
  * agent's own stands, and absent when the agent offers no such option. A session the runtime
  * loads again reports it again. Scripted ACP agent; no model.
  */
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SessionConfigOption } from "@agentclientprotocol/sdk";
 import {
@@ -177,10 +179,28 @@ describe("the session the driver reports as it opens", () => {
       [
         expect.objectContaining({
           action: "new",
+          model: "mock-small",
           reasoning: { level: "low", source: "default" },
         }),
         false,
       ],
+    ]);
+  });
+
+  // An agent that answers a model change but keeps its model: the record names the model it
+  // reported, not the one the worker asked for and the agent refused.
+  it("names the model the agent kept when a model change fails", async () => {
+    const seen: Array<[OpenedSession, boolean]> = [];
+    await expect(
+      makeDriver({}, { MOCK_MODELS: "sticky" }).runTurn(
+        turn(work.dir, "@config", {
+          worker: worker({}, { model: "mock-large" }),
+          onSession: (o, configured) => seen.push([o, configured]),
+        }),
+      ),
+    ).rejects.toThrow();
+    expect(seen).toEqual([
+      [expect.objectContaining({ action: "new", model: "mock-small" }), false],
     ]);
   });
 
@@ -258,5 +278,50 @@ describe("reportedReasoning", () => {
     );
     // A level other than the one asked for is the agent's, not the runtime's.
     expect(reportedReasoning(option("medium"), "high")?.source).toBe("default");
+  });
+});
+
+/** Waits until the mock agent has written `file` in its state folder, then a little longer. */
+async function sentBy(dir: string, file: string): Promise<void> {
+  for (let i = 0; i < 200 && !existsSync(join(dir, file)); i += 1)
+    await new Promise((r) => setTimeout(r, 10));
+  expect(existsSync(join(dir, file))).toBe(true);
+  // The update went out before the file was written; let the driver read it.
+  await new Promise((r) => setTimeout(r, 50));
+}
+
+describe("a level the agent gives outside the answers the driver reads", () => {
+  // `session/set_mode` answers with no options; the agent announces its new level meanwhile.
+  it("is the one recorded when it comes while the session is configured", async () => {
+    const seen: Array<[OpenedSession, boolean]> = [];
+    const result = await makeDriver({}, { MOCK_SET_MODE: "high" }).runTurn(
+      turn(work.dir, "@config", {
+        onSession: (o, configured) => seen.push([o, configured]),
+      }),
+    );
+    expect(JSON.parse(result.text)).toMatchObject({ effort: "high" });
+    expect(result.reasoning).toEqual({ level: "high", source: "default" });
+    expect(seen).toEqual([
+      [
+        expect.objectContaining({
+          action: "new",
+          reasoning: { level: "high", source: "default" },
+        }),
+        true,
+      ],
+    ]);
+  });
+
+  // The change comes after the first turn ended and before the second began: only the handler
+  // the driver keeps on an idle session sees it.
+  it("is the one the next turn reports when it comes between turns", async () => {
+    const driver = makeDriver();
+    const first = await driver.runTurn(turn(work.dir, "@effort high later"));
+    expect(first.reasoning).toEqual({ level: "low", source: "default" });
+    await sentBy(state.dir, "effort-sent");
+    const next = await driver.runTurn(turn(work.dir, "@config"));
+    expect(next.resumed).toBe(true);
+    expect(JSON.parse(next.text)).toMatchObject({ effort: "high" });
+    expect(next.reasoning).toEqual({ level: "high", source: "default" });
   });
 });

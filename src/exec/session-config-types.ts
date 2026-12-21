@@ -6,8 +6,12 @@
  * (`reasoning`; absent: not reported), the payload which session it was (decision D-effort-1).
  * Information only: nothing is replayed or counted from it.
  */
+import type { TurnKind } from "../model/types.js";
+
 export interface SessionConfigPayloadMap {
   "session.configured": {
+    /** The kind of the turn it was opened for: a `judge` session is not the task's work. */
+    kind: TurnKind;
     sessionKey: string;
     /** The agent's session id. */
     sessionId: string;

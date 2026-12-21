@@ -228,7 +228,8 @@ export function noteJudgeSession(
   input: { taskId: string; sessionKey: string; context: EventContext },
 ): NonNullable<TurnRequest["onSession"]> {
   return (opened, configured) => {
-    const event = sessionConfigured(input.sessionKey, opened, configured);
+    const turn = { kind: "judge" as const, sessionKey: input.sessionKey };
+    const event = sessionConfigured(turn, opened, configured);
     store.append(input.taskId, [event], reportedContext(input.context, opened));
   };
 }

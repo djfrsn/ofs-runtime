@@ -693,14 +693,16 @@ The **reasoning effort** the agents reported for the task's turns is counted on 
 the cost, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
 turns`, followed by one line per completed turn in log order,
 `    stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)` (a gate turn
-names its gate, `gate ship at stage review, visit 1, attempt 1: …`). Each level is what the
+names its gate, `gate ship at stage review, visit 1, attempt 1: …`, and a judge turn its
+judgement's conversation, `judge score:quality:task:j-1a2b, attempt 1: …`). Each level is what the
 agent reported for the session the turn ran in and who decided it — `selected` when it is
 the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
 for any other, the agent's own — or `not reported` for an agent that
 offers no level and for a turn logged before the runtime recorded it
 ([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
 what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
-log order (`event`, `kind`, `stage?`, `visit?`, `gate?`, `attempt`, `adapter?`, `model?`, `reasoning?` as
+log order (`event`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
+without the task's prefix), `attempt`, `adapter?`, `model?`, `reasoning?` as
 `{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
 words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision D-effort-3).
 A level is printed on one line: white space and control characters in it become one space;

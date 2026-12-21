@@ -154,7 +154,7 @@ export function findOption(
     : undefined;
 }
 
-function currentValue(
+export function currentValue(
   option: SessionConfigOption | undefined,
 ): string | undefined {
   if (!option) return undefined;

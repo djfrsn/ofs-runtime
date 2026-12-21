@@ -153,11 +153,15 @@ interface Fold {
   turnsWithoutTimes: number;
 }
 
-/** Events written after a task's run that are not its work: scores and judge turns. */
+/** Events written after a task's run that are not its work: scores, judge turns and their sessions. */
 function isTaskWork(event: OfsEvent): boolean {
   if (event.type.startsWith("score.") || event.type.startsWith("bench."))
     return false;
-  if (event.type === "turn.started" || event.type === "turn.completed")
+  if (
+    event.type === "turn.started" ||
+    event.type === "turn.completed" ||
+    event.type === "session.configured"
+  )
     return event.payload.kind !== "judge";
   return true;
 }

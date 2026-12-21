@@ -139,10 +139,20 @@ const gate = (name: string): TurnEffort => ({
   stage: "review",
   visit: 2,
   gate: name,
+  session: "reviewer",
   attempt: 1,
   adapter: "x",
   model: "m",
   effort: "low (default)",
+});
+
+/** A judge turn at attempt 1 of the judgement whose conversation is `session`. */
+const judge = (session: string): TurnEffort => ({
+  event: session,
+  kind: "judge",
+  session,
+  attempt: 1,
+  effort: "x",
 });
 
 describe("one line per turn", () => {
@@ -159,19 +169,23 @@ describe("one line per turn", () => {
       kind: "stage",
       stage: "build",
       visit: 3,
+      session: "builder",
       attempt: 2,
       effort: "not reported",
     };
     expect(turnEffortLine(stage)).toBe(
       "stage build, visit 3, attempt 2: effort not reported",
     );
-    const judge: TurnEffort = {
-      event: "j",
-      kind: "judge",
-      attempt: 1,
-      effort: "x",
-    };
-    expect(turnEffortLine(judge)).toBe("judge, attempt 1: effort x");
+  });
+
+  // Two judgements at attempt 1 on the same agent (a rescore, or two targets of one scorer).
+  it("names a judge turn by its judgement's conversation", () => {
+    expect(turnEffortLine(judge("score:quality:task:j-1"))).toBe(
+      "judge score:quality:task:j-1, attempt 1: effort x",
+    );
+    expect(turnEffortLine(judge("score:quality:task:j-2"))).toBe(
+      "judge score:quality:task:j-2, attempt 1: effort x",
+    );
   });
 });
 
@@ -182,12 +196,13 @@ describe("a session configured as it opened", () => {
     n += 1;
     const taskId = `t-eff${String(n).padStart(3, "0")}`;
     const opened = { sessionId: "s-1", action: "new" as const };
+    const turn = { kind: "stage" as const, sessionKey: `${taskId}:builder` };
     const events = store.append(
       taskId,
       [
-        sessionConfigured(`${taskId}:builder`, opened),
-        sessionConfigured(`${taskId}:builder`, { ...opened, action: "load" }),
-        sessionConfigured(`${taskId}:builder`, opened, false),
+        sessionConfigured(turn, opened),
+        sessionConfigured(turn, { ...opened, action: "load" }),
+        sessionConfigured(turn, opened, false),
       ],
       reportedContext(
         { runId: rootRunId(taskId), worker: "builder", adapter: "codex" },
@@ -202,6 +217,7 @@ describe("a session configured as it opened", () => {
     expect(
       events[2]?.type === "session.configured" && events[2].payload,
     ).toEqual({
+      kind: "stage",
       sessionKey: `${taskId}:builder`,
       sessionId: "s-1",
       action: "new",

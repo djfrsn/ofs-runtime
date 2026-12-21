@@ -14,6 +14,8 @@
  *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
  *   MOCK_EFFORT     `0` for no reasoning level option at all
+ *   MOCK_SET_MODE   `<level>`: session modes in place of a `mode` option; switching mode also
+ *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`)
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -28,7 +30,7 @@
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
- *   @effort <level>  switch its own reasoning level and report it (`config_option_update`)
+ *   @effort <level> [later]  switch its own reasoning level and report it, `later` between turns (`mock-effort.ts`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
@@ -59,7 +61,10 @@ import {
   mockCapabilities,
   openingConfig,
   resolveModel,
+  sessionModes,
+  switchMode,
 } from "./mock-config.ts";
+import { changeEffort } from "./mock-effort.ts";
 import { ticks } from "./mock-ticks.ts";
 
 /** A session as the mock agent saves it in its state folder. */
@@ -126,21 +131,6 @@ async function say(
     sessionUpdate: "agent_message_chunk",
     content: { type: "text", text },
   });
-}
-
-/** `@effort <level>`: the agent changes its own reasoning level and says so, as an agent may mid-session. */
-async function changeEffort(
-  client: AgentContext,
-  session: MockSession,
-  level = "low",
-): Promise<void> {
-  session.config["effort"] = level;
-  save(session);
-  await update(client, session.id, {
-    sessionUpdate: "config_option_update",
-    configOptions: configOptions(session.config),
-  });
-  await say(client, session.id, "EFFORT");
 }
 
 /** `@calls <step>...`: tool calls that start and end when the prompt says, so two can overlap. */
@@ -264,7 +254,15 @@ const app = agent({ name: "mock-agent" })
     return {
       sessionId: session.id,
       configOptions: configOptions(session.config),
+      ...sessionModes(),
     };
+  })
+  .onRequest("session/set_mode", async ({ params, client }) => {
+    const session = sessions.get(params.sessionId);
+    if (!session) throw RequestError.resourceNotFound(params.sessionId);
+    const announced = switchMode(session.config, params.modeId);
+    if (announced) await update(client, session.id, announced);
+    return {};
   })
   .onRequest("session/load", async ({ params, client }) => {
     if (process.env["MOCK_LOAD"] === "0")
@@ -376,7 +374,7 @@ const app = agent({ name: "mock-agent" })
         await say(client, session.id, JSON.stringify(session.config));
         break;
       case "@effort":
-        await changeEffort(client, session, rest[0]);
+        await changeEffort(client, session, rest, () => save(session));
         break;
       case "@tool": {
         const [kind = "other", ...target] = rest;
