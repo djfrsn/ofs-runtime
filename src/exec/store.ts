@@ -118,6 +118,34 @@ export interface TurnRecord {
 
 export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 
+/**
+ * The turn a runner is running at this moment, as that runner's process records it: one row per
+ * task and conversation, written when the turn starts and whenever one of its tool calls starts
+ * or ends, deleted when the turn returns (394). It is not part of the log: a report
+ * made by another process reads it to split a turn that has not ended, and a row left behind by
+ * a runner that died is recognised by its `runner` no longer holding the task's lease.
+ */
+export interface LiveTurnRecord {
+  taskId: string;
+  sessionKey: string;
+  /**
+   * The id of the turn's `turn.started` event. A report takes the record for the turn the log
+   * holds open only when the two are the same event, so a row a failed delete left behind is
+   * never read as the next turn of that conversation.
+   */
+  startedEvent: string;
+  /** The runner that is running the turn: the owner of the task's lease (`leaseOwner`). */
+  runner: string;
+  /**
+   * When the runner started the turn, and when it last wrote this row. Both come from the
+   * caller's clock, the machine's, as a turn's `durationMs` does: the store's clock may be a
+   * test's or a fixture's, and recording a turn must not move the times of the task's events.
+   */
+  startedAt: number;
+  updatedAt: number;
+  toolCalls: ToolCallRecord[];
+}
+
 export interface StoreOptions {
   /** Clock in milliseconds. Injected by tests (lease expiry, event times). Default `Date.now`. */
   now?: () => number;
@@ -132,6 +160,9 @@ export interface StoreOptions {
    */
   area?: string;
 }
+
+/** How long a write waits for another process's writer by default (`StoreOptions.busyTimeoutMs`). */
+const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 
 /** Texts up to this many bytes stay inline in events; longer ones go to a blob file. */
 export const INLINE_TEXT_LIMIT = 2048;
@@ -265,6 +296,29 @@ const MIGRATIONS: readonly string[] = [
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
+/**
+ * The turn each runner is running right now, with the tool calls it has reported so far, so that
+ * `ofs show <task> --times` made by another process can split a turn that has not ended
+ * (394). It is **not** a migration and does not raise `SCHEMA_VERSION`: it holds no
+ * state of a task, nothing is rebuilt from it, and a store without it reads exactly as before.
+ * Were it a migration, every store on the machine would be a version behind until a writable
+ * command opened it, and the control room, which opens stores read-only, would show no task at
+ * all in the meantime. A writable open creates it; a read-only open of a store this runtime has
+ * never written finds no table and reports no running turn (`liveTurns`).
+ */
+const LIVE_TURNS_TABLE = `
+  CREATE TABLE IF NOT EXISTS live_turns (
+    task_id TEXT NOT NULL,
+    session_key TEXT NOT NULL,
+    started_event TEXT NOT NULL,
+    runner TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tool_calls TEXT NOT NULL,
+    PRIMARY KEY (task_id, session_key)
+  );
+`;
+
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
   /** The version found in the file (0 when it has no schema table). */
@@ -297,6 +351,8 @@ export class Store {
   /** True when opened with `openReadOnly`: every write method throws. */
   readonly readOnly: boolean;
   private readonly db: DatabaseSync;
+  /** The busy timeout the connection was opened with, restored after a write that may not wait. */
+  private readonly busyTimeoutMs: number;
   private depth = 0;
 
   private constructor(
@@ -304,9 +360,11 @@ export class Store {
     db: DatabaseSync,
     now: () => number,
     readOnly = false,
+    busyTimeoutMs = DEFAULT_BUSY_TIMEOUT_MS,
   ) {
     this.paths = paths;
     this.db = db;
+    this.busyTimeoutMs = busyTimeoutMs;
     this.now = now;
     this.readOnly = readOnly;
     this.sessions = {
@@ -325,13 +383,20 @@ export class Store {
     const paths =
       options.area === undefined ? base : areaPaths(base, options.area);
     mkdirSync(paths.dir, { recursive: true });
-    const db = new DatabaseSync(paths.stateDb, {
-      timeout: options.busyTimeoutMs ?? 5000,
-    });
-    const store = new Store(paths, db, options.now ?? Date.now);
+    const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
+    const db = new DatabaseSync(paths.stateDb, { timeout: busyTimeoutMs });
+    const store = new Store(
+      paths,
+      db,
+      options.now ?? Date.now,
+      false,
+      busyTimeoutMs,
+    );
     try {
       db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
       store.migrate();
+      // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
+      db.exec(LIVE_TURNS_TABLE);
       store.checkIdentity(factory.name);
     } catch (error) {
       db.close();
@@ -355,9 +420,10 @@ export class Store {
   ): Store {
     if (!existsSync(paths.stateDb))
       throw new Error(`no state store at ${paths.stateDb}`);
+    const busyTimeoutMs = options.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
     const db = new DatabaseSync(paths.stateDb, {
       readOnly: true,
-      timeout: options.busyTimeoutMs ?? 5000,
+      timeout: busyTimeoutMs,
     });
     try {
       const table = db
@@ -385,7 +451,7 @@ export class Store {
       db.close();
       throw error;
     }
-    return new Store(paths, db, options.now ?? Date.now, true);
+    return new Store(paths, db, options.now ?? Date.now, true, busyTimeoutMs);
   }
 
   get factoryId(): string {
@@ -469,6 +535,31 @@ export class Store {
       const result = fn();
       if (result instanceof Promise)
         throw new Error("store transactions must be synchronous");
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      this.depth -= 1;
+    }
+  }
+
+  /**
+   * Runs `fn` with one consistent read of the database (`BEGIN DEFERRED`, which WAL serves from
+   * one snapshot), so that two reads of a running task cannot disagree: a report that read the
+   * turn a runner is running and then the task's log would otherwise be able to see the record of
+   * one turn beside the `turn.started` of the next. Writes nothing, and works on a store opened
+   * read-only. `fn` must be synchronous, as in `transaction`; nested calls join the outer one.
+   */
+  snapshot<T>(fn: () => T): T {
+    if (this.depth > 0) return fn();
+    this.db.exec("BEGIN DEFERRED");
+    this.depth += 1;
+    try {
+      const result = fn();
+      if (result instanceof Promise)
+        throw new Error("store snapshots must be synchronous");
       this.db.exec("COMMIT");
       return result;
     } catch (error) {
@@ -902,6 +993,102 @@ export class Store {
             )
             .all(taskId, sessionKey);
     return rows.map(turnFromRow);
+  }
+
+  // -------------------------------------------------------------------------
+  // The turn running now (not part of the log; see `LiveTurnRecord`)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Records the turn the runner is running now, with the tool calls it has so far. Only the
+   * **owner** of the task's lease writes: a runner that was paused past its lease and comes back
+   * with a late tool call must not overwrite the record of the runner that took the task over.
+   * Returns false when it did not write.
+   *
+   * Ownership, not an unexpired lease: the check reads no clock, because the store's clock is
+   * injectable and counted (recording a turn must not move the times of a task's events), and a
+   * runner whose lease has expired with no successor is still the runner of the task and still
+   * records the truth about what it is doing. Whether that record is a *running* turn is decided
+   * where a clock is at hand: in the report (`runningTurnOf`, 394).
+   *
+   * The write **never waits** for another process's writer: the busy timeout is zero for the
+   * length of it, and a database another runner is writing to gives up at once and returns false.
+   * A turn is the agent's work; the recording of it must not hold the runner's event loop, which
+   * answers the agent's permission requests and reads whether the task was cancelled.
+   */
+  putLiveTurn(turn: LiveTurnRecord): boolean {
+    this.assertWritable();
+    this.db.exec("PRAGMA busy_timeout = 0");
+    try {
+      return this.transaction(() => {
+        if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
+        this.db
+          .prepare(
+            `INSERT INTO live_turns (task_id, session_key, started_event, runner, started_at, updated_at, tool_calls)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (task_id, session_key) DO UPDATE SET started_event = excluded.started_event,
+               runner = excluded.runner, started_at = excluded.started_at,
+               updated_at = excluded.updated_at, tool_calls = excluded.tool_calls`,
+          )
+          .run(
+            turn.taskId,
+            turn.sessionKey,
+            turn.startedEvent,
+            turn.runner,
+            turn.startedAt,
+            turn.updatedAt,
+            JSON.stringify(turn.toolCalls),
+          );
+        return true;
+      });
+    } catch {
+      // Another process holds the writer: the next flush of the record tries again.
+      return false;
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`);
+    }
+  }
+
+  /**
+   * Forgets the turn this runner was running in this conversation: it has returned, however it
+   * ended. A runner deletes only its own record, never the one of a runner that took the task
+   * over while it was away.
+   */
+  clearLiveTurn(taskId: string, sessionKey: string, runner: string): void {
+    this.assertWritable();
+    this.db
+      .prepare(
+        "DELETE FROM live_turns WHERE task_id = ? AND session_key = ? AND runner = ?",
+      )
+      .run(taskId, sessionKey, runner);
+  }
+
+  /**
+   * The turns of the task that no runner has finished writing, oldest start first. Empty for a
+   * store this runtime has never opened writable, which has no such table (`LIVE_TURNS_TABLE`):
+   * an older runtime's store reads as one with no runner at work, not as an error.
+   */
+  liveTurns(taskId: string): LiveTurnRecord[] {
+    const table = this.db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'live_turns'",
+      )
+      .get();
+    if (!table) return [];
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM live_turns WHERE task_id = ? ORDER BY started_at, session_key",
+      )
+      .all(taskId);
+    return rows.map((r) => ({
+      taskId: str(r["task_id"]),
+      sessionKey: str(r["session_key"]),
+      startedEvent: str(r["started_event"]),
+      runner: str(r["runner"]),
+      startedAt: num(r["started_at"]),
+      updatedAt: num(r["updated_at"]),
+      toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+    }));
   }
 
   // -------------------------------------------------------------------------

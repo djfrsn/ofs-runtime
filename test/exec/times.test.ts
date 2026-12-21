@@ -9,11 +9,7 @@ import {
   durationText,
   renderTaskTimes,
 } from "../../src/cli/actions/show-times.js";
-import {
-  commandTimes,
-  taskTimes,
-  type TimesRow,
-} from "../../src/exec/times.js";
+import { taskTimes, type TimesRow } from "../../src/exec/times.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
@@ -153,7 +149,18 @@ describe("the times report", () => {
       { command: "git status", runs: 1, timedRuns: 0, ms: 0 },
       { command: "npm test", runs: 1, timedRuns: 0, ms: 0 },
     ]);
+    // Nothing of that log says a turn is running, and the clock of the report changes nothing.
+    expect(times.running).toBeUndefined();
+    expect(times.task.turnsRunning).toBe(0);
     const text = renderTaskTimes("t-old", times);
+    expect(
+      renderTaskTimes(
+        "t-old",
+        taskTimes(beforeTurnTimes(retimed(run.events)), turns, {
+          now: Date.parse("2027-01-01T00:00:00.000Z"),
+        }),
+      ),
+    ).toBe(text);
     expect(text).toContain(
       "times inside turns were not recorded for 3 of 3 turns",
     );
@@ -241,19 +248,7 @@ describe("taskTimes and a turn that did not return", () => {
   });
 });
 
-describe("commandTimes", () => {
-  it("leaves out a judge's turns and tool calls that are not commands", () => {
-    expect(
-      commandTimes([
-        { kind: "judge", toolCalls: [call("cat rubric.md", 0, 1)] },
-        {
-          kind: "stage",
-          toolCalls: [{ kind: "edit", title: "edit a.ts", startedAt: "x" }],
-        },
-      ]),
-    ).toEqual([]);
-  });
-});
+// The report of a task whose turn is running is in `times-live.test.ts`.
 
 describe("durationText", () => {
   it("writes a duration in the unit a person reads it in", () => {

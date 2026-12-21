@@ -39,11 +39,17 @@ function rawInput(tool: ToolInfo): ToolInput | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/** The command line a tool call states itself: `rawInput.command`, as a string or as argv. */
+function statedCommand(tool: ToolInfo): string | undefined {
+  const command = rawInput(tool)?.command;
+  if (command === undefined) return undefined;
+  return Array.isArray(command) ? command.join(" ") : command;
+}
+
 /** The command line of an `execute` tool call: `rawInput.command` (string or argv), else the title. */
 export function toolCommand(tool: ToolInfo): string | undefined {
-  const command = rawInput(tool)?.command;
-  if (command !== undefined)
-    return Array.isArray(command) ? command.join(" ") : command;
+  const command = statedCommand(tool);
+  if (command !== undefined) return command;
   if (tool.kind === "execute" && tool.title) return tool.title;
   return undefined;
 }
@@ -72,6 +78,12 @@ export function toolPaths(tool: ToolInfo): string[] {
 /** The statuses of a tool call that end it (ACP `ToolCallStatus`). */
 const FINAL_STATUS: ReadonlySet<string> = new Set(["completed", "failed"]);
 
+/** A tool call after one report of it, and whether a reader of the running turn is told. */
+interface Touched {
+  record: ToolCallRecord;
+  news: boolean;
+}
+
 export interface CollectedTurn {
   text: string;
   toolCalls: ToolCallRecord[];
@@ -84,20 +96,31 @@ export class TurnCollector {
   private current = "";
   private lastMessageId: string | undefined;
   private readonly calls = new Map<string, ToolCallRecord>();
+  /** Calls whose command came from the call itself (`rawInput.command`), not from a title. */
+  private readonly statedCommands = new Set<string>();
   private reportedCost: number | undefined;
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
+  private readonly onCalls:
+    | ((calls: readonly ToolCallRecord[]) => void)
+    | undefined;
 
-  /** `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one). */
+  /**
+   * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
+   * `onCalls` is told the calls so far each time one starts or ends, so that the turn can be
+   * reported while it runs (`TurnRequest.onToolCalls`).
+   */
   constructor(
     sessionKey: string,
     emit?: HarnessEventListener,
     now: () => number = Date.now,
+    onCalls?: (calls: readonly ToolCallRecord[]) => void,
   ) {
     this.sessionKey = sessionKey;
     this.emit = emit;
     this.now = now;
+    this.onCalls = onCalls;
   }
 
   private time(): string {
@@ -109,26 +132,70 @@ export class TurnCollector {
     this.current = "";
   }
 
-  private upsert(id: string, tool: ToolInfo): ToolCallRecord {
-    // The first report of a call is its start, whatever it was: a call, an update or a request.
-    const record: ToolCallRecord = this.calls.get(id) ?? {
-      kind: "other",
-      title: "",
-      startedAt: this.time(),
-    };
+  /** The calls so far, for a reader of the turn while it runs; a listener's failure is not the turn's. */
+  private report(): void {
+    if (this.onCalls === undefined) return;
+    try {
+      this.onCalls([...this.calls.values()].map((r) => ({ ...r })));
+    } catch {
+      // Recording where the time goes must not fail the turn.
+    }
+  }
+
+  /** What this report says, onto the record of the call. */
+  private apply(id: string, record: ToolCallRecord, tool: ToolInfo): void {
     if (tool.kind) record.kind = tool.kind;
     if (tool.title) record.title = tool.title;
     if (tool.status) record.status = tool.status;
     // The first final status is the end: a later update of a finished call does not move it.
     if (FINAL_STATUS.has(tool.status ?? "") && record.endedAt === undefined)
       record.endedAt = this.time();
-    const command = toolCommand(tool);
+    // What the call states itself (`rawInput.command`) wins and holds: an update that carries no
+    // raw input cannot put `Bash` in place of the command a reader of the running turn watches.
+    // A title stands in until then, and a later title replaces an earlier one.
+    const stated = statedCommand(tool);
+    if (stated !== undefined) this.statedCommands.add(id);
+    const command = this.statedCommands.has(id) ? stated : toolCommand(tool);
     if (
       command !== undefined &&
       (record.kind === "execute" || tool.kind === "execute")
     )
       record.command = command;
+  }
+
+  /**
+   * The call as this report leaves it, and whether anything a reader of the turn while it runs
+   * needs changed: the call is new, it has left `pending`, it has just ended, or its command is another one than before —
+   * an adapter may report the call under its tool's name and the command it runs only in a later
+   * update, and the report of a turn in flight is about that command.
+   */
+  private touch(id: string, tool: ToolInfo): Touched {
+    const known = this.calls.get(id);
+    const endedBefore = known?.endedAt;
+    const commandBefore = known?.command;
+    const waitedBefore = known?.status === "pending";
+    // The first report of a call is its start, whatever it was: a call, an update or a request.
+    const record: ToolCallRecord = known ?? {
+      kind: "other",
+      title: "",
+      startedAt: this.time(),
+    };
+    this.apply(id, record, tool);
     this.calls.set(id, record);
+    const news =
+      known === undefined ||
+      (endedBefore === undefined && record.endedAt !== undefined) ||
+      commandBefore !== record.command ||
+      // A call the agent had only announced has begun: from here on it is running.
+      (waitedBefore && record.status !== "pending");
+    return { record, news };
+  }
+
+  private upsert(id: string, tool: ToolInfo): ToolCallRecord {
+    const { record, news } = this.touch(id, tool);
+    // A call that has just started, one that has just ended and one whose command is known at
+    // last move what a reader of the running turn sees; no other update does.
+    if (news) this.report();
     return record;
   }
 
@@ -173,14 +240,20 @@ export class TurnCollector {
     }
   }
 
-  /** Records the policy's answer to a permission request, creating the tool call record if no `tool_call` came first. */
+  /**
+   * Records the policy's answer to a permission request, creating the tool call record if no
+   * `tool_call` came first. The answer is on the record **before** a reader of the running turn is
+   * told of the call, so a call the policy refused is never published as one that is running
+   * (`times-running.ts`).
+   */
   recordPermission(
     tool: ToolCallUpdate,
     decision: "allowed" | "denied",
   ): ToolCallRecord {
-    const record = this.upsert(tool.toolCallId, tool);
+    const { record } = this.touch(tool.toolCallId, tool);
     record.permission = decision;
     record.permissionAt = this.time();
+    this.report();
     return record;
   }
 

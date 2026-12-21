@@ -12,7 +12,8 @@ import { parse } from "yaml";
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
 import { gateNoteView } from "../exec/gate-note.js";
-import { taskTimes, type TaskTimes } from "../exec/times.js";
+import { taskTimes, type TaskTimes, type TimesOptions } from "../exec/times.js";
+import { runningTurnOf } from "../exec/times-running.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
@@ -155,10 +156,30 @@ export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
   return { factory: factoryRef(entry), events: store.events(taskId) };
 }
 
-/** Where the task's time went, from its log and its stored turns (docs/cli.md, `ofs show --times`). */
+/**
+ * Where the task's time went, from its log, its stored turns and the turn a runner is running at
+ * this moment (docs/cli.md, `ofs show --times`). A turn is running only while the runner that
+ * recorded it still holds the task's lease: a record left by a runner that died is not one
+ * (`times-running.ts`, 394).
+ *
+ * The lease, the record and the log are read in one snapshot of the store, so a task that is
+ * running cannot be read as one turn's tool calls beside the next turn's start. The clock is read
+ * inside that snapshot, after its first read has fixed it, so the moment of the report is never
+ * before the state the report describes.
+ */
 export function readTaskTimes(runtime: StoreSource, taskId: string): TaskTimes {
   const { store } = locateTask(runtime, taskId);
-  return taskTimes(store.events(taskId), store.turns(taskId));
+  return store.snapshot(() => {
+    const events = store.events(taskId);
+    const turns = store.turns(taskId);
+    const lease = store.leaseOwner(taskId);
+    const live = store.liveTurns(taskId);
+    const now = store.now();
+    const options: TimesOptions = { now };
+    const running = runningTurnOf(lease, live, now);
+    if (running !== undefined) options.running = running;
+    return taskTimes(events, turns, options);
+  });
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */

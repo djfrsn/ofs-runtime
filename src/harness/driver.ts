@@ -409,7 +409,12 @@ export class AcpAgentDriver implements AgentDriver {
     const { live } = opened;
     const proc = live.process;
 
-    const collector = new TurnCollector(request.sessionKey, this.emit);
+    const collector = new TurnCollector(
+      request.sessionKey,
+      this.emit,
+      Date.now,
+      request.onToolCalls,
+    );
     proc.attach(live.sessionId, {
       onUpdate: (n) => collector.onUpdate(n.update),
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),
