@@ -1181,8 +1181,10 @@ fixture that does not hold the pinned commits. See [`review.md`](review.md).
 `--case-dir <dir>` (repeatable) reviews a case given as **plain files**, which is how a recorded
 review round is replayed: `request.txt` and `change.diff`, and optionally `criteria.txt` (the
 format of `ofs run --criteria`), `repair.diff` (what changed since the previous review) and
-`earlier.json` (the earlier reviews' results, oldest first). The case's id is the directory's
-name. Such a case needs no fixture repository, has no expected outcome (`replayed`) and counts as
+`earlier.json` (the earlier reviews' results, oldest first). With `checkout.txt` (a repository's
+path on the first line, a commit of it on the second) the reviewer works in a worktree of that
+commit and can read the code as a stage's reviewer can; without it, in an empty directory with
+the change in the prompt only. The case's id is the directory's name. Such a case needs no fixture repository, has no expected outcome (`replayed`) and counts as
 neither planted nor clean; with `--case-dir`, the suite's own cases run only when `--case` names
 them. `--repeat N` (1 to 50) reviews each case N times per configuration, each in a session of its
 own. The report has one line per review: the verdict the runtime derives from the answers (marked

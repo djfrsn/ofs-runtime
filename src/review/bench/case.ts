@@ -13,8 +13,10 @@
  * | `repair.diff` | what changed since the previous review |
  * | `earlier.json` | the earlier reviews of the change, oldest first: an array of review results (`verdict`, `findings`, `criteria`), or `{ "maxVisits": n, "reviews": [...] }` |
  *
- * The case's id is the directory's name. A plain-files case has no repository: the reviewer
- * works in an empty directory and sees the change in the prompt only.
+ * | `checkout.txt` | a repository's path, then a commit of it: the reviewer works in a worktree of that commit |
+ *
+ * The case's id is the directory's name. Without `checkout.txt` the reviewer works in an empty
+ * directory and sees the change in the prompt only.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
@@ -46,8 +48,10 @@ export interface PreparedCase {
   prompt: string;
   /** The ids of the criteria the review must answer. */
   criteria: string[];
-  /** The commit of the fixture repository the reviewer works in; absent: an empty directory. */
+  /** The commit the reviewer works in; absent: an empty directory. */
   checkout?: string;
+  /** The repository of `checkout` when it is not the fixture repository (a replayed round). */
+  checkoutRepo?: string;
 }
 
 /** The earlier reviews a case carries, as a review stage's log would hold them. */
@@ -254,5 +258,25 @@ export function loadFileCase(dir: string, maxDiffBytes: number): PreparedCase {
       throw new Error(`${join(root, "earlier.json")} is not JSON`);
     }
   }
-  return { id, replay: true, ...promptOf(parts) };
+  const prepared: PreparedCase = { id, replay: true, ...promptOf(parts) };
+  const checkout = read("checkout.txt", false);
+  if (checkout !== undefined)
+    Object.assign(prepared, checkoutOf(root, checkout));
+  return prepared;
+}
+
+/** `checkout.txt`: a repository's path on the first line, a commit of it on the second. */
+function checkoutOf(
+  root: string,
+  text: string,
+): Pick<PreparedCase, "checkout" | "checkoutRepo"> {
+  const [repo, commit] = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+  if (repo === undefined || commit === undefined)
+    throw new Error(
+      `${join(root, "checkout.txt")} needs two lines: a repository's path, then a commit`,
+    );
+  return { checkout: commit, checkoutRepo: resolve(root, repo) };
 }

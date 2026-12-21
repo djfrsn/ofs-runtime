@@ -207,6 +207,17 @@ describe("a case given as plain files", () => {
     expect(prepared.prompt).toContain("- src/greet.js (+1 -1)");
   });
 
+  it("reads the repository and commit the reviewer works in from checkout.txt", () => {
+    const dir = caseDir({ ...FULL, "checkout.txt": "repo\n abc123 \n" });
+    const prepared = loadFileCase(dir, 60_000);
+    expect(prepared.checkout).toBe("abc123");
+    expect(prepared.checkoutRepo).toBe(join(dir, "repo"));
+    expect(loadFileCase(caseDir(FULL), 60_000).checkout).toBeUndefined();
+    expect(() =>
+      loadFileCase(caseDir({ ...FULL, "checkout.txt": "repo\n" }), 100),
+    ).toThrow(/checkout\.txt needs two lines/);
+  });
+
   it("names the file that is missing or wrong", () => {
     expect(() => loadFileCase(caseDir({ "change.diff": CHANGE }), 100)).toThrow(
       /request\.txt does not exist/,

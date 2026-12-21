@@ -205,9 +205,10 @@ async function workspaceFor(
     mkdirSync(cwd, { recursive: true });
     return;
   }
-  if (input.repoDir === undefined)
+  const repo = item.checkoutRepo ?? input.repoDir;
+  if (repo === undefined)
     throw new Error(`case ${item.id} needs the fixture repository`);
-  const add = await git(input.repoDir, [
+  const add = await git(repo, [
     "worktree",
     "add",
     "--detach",
@@ -240,8 +241,9 @@ async function reviewOne(
   } catch (e) {
     asked.error = e instanceof Error ? e.message : String(e);
   } finally {
-    if (item.checkout !== undefined && input.repoDir !== undefined)
-      await git(input.repoDir, ["worktree", "remove", "--force", cwd]);
+    const repo = item.checkoutRepo ?? input.repoDir;
+    if (item.checkout !== undefined && repo !== undefined)
+      await git(repo, ["worktree", "remove", "--force", cwd]);
     rmSync(workDir, { recursive: true, force: true });
   }
   return recordOf(input, config, { item, run }, asked, Date.now() - started);
