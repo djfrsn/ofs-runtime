@@ -205,7 +205,9 @@ store's `live_turns` table — the task, the conversation, the runner (the owner
 lease), when the turn started and when the row was last written (both from the machine's clock,
 as a turn's `durationMs` is), and the calls with their times (D-live-turn-1). The row is
 written when the turn starts and whenever one of its calls starts or ends, and deleted when the
-turn returns, however it ended. A runner that is killed in the middle of a turn leaves its row
+turn returns, however it ended. Only the runner that holds the task's lease writes the row, and a
+runner deletes only its own, so a runner that was paused past its lease cannot overwrite or
+remove the record of the runner that took the task over. A runner that is killed in the middle of a turn leaves its row
 behind; the next turn of that conversation overwrites it, and until then it misleads no reader,
 because what makes a row a *running* turn is the task's lease, which a dead runner stops renewing
 ([cli.md](cli.md#a-turn-that-is-running)).

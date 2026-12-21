@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
+import { factoryPaths } from "../../src/exec/home.js";
 import { Store, type LiveTurnRecord } from "../../src/exec/store.js";
 import { runningTurnOf } from "../../src/exec/times-running.js";
 import type { TurnRequest } from "../../src/model/types.js";
@@ -99,5 +100,60 @@ describe("the record a runner writes while its turn runs", () => {
     ).toMatchObject({ toolCalls: [{ command: "npm run check" }] });
     // Every turn of the task has returned: nothing is left to report as running.
     expect(store.liveTurns(task.id)).toEqual([]);
+  });
+
+  it("is written and deleted by the runner that holds the task, never by one that lost it", () => {
+    const store = Store.open(timesFactory(ctx.home, "takeover"));
+    const taskId = "t-takeover";
+    const session = `${taskId}:builder`;
+    const of = (runner: string, toolCalls: LiveTurnRecord["toolCalls"]) => ({
+      taskId,
+      sessionKey: session,
+      runner,
+      startedAt: NOW,
+      updatedAt: NOW,
+      toolCalls,
+    });
+    expect(store.acquireLease(taskId, "runner-b.1", 60_000).ok).toBe(true);
+    expect(store.putLiveTurn(of("runner-b.1", []))).toBe(true);
+    // Runner A was paused past its lease and comes back with a late tool call: B has the task,
+    // so A writes nothing over B's record.
+    expect(
+      store.putLiveTurn(of("runner-a.1", [call("npm run check", 0, 30)])),
+    ).toBe(false);
+    expect(store.liveTurns(taskId)).toMatchObject([
+      { runner: "runner-b.1", toolCalls: [] },
+    ]);
+    // Nor does A's cleanup delete B's record; B's own does.
+    store.clearLiveTurn(taskId, session, "runner-a.1");
+    expect(store.liveTurns(taskId)).toHaveLength(1);
+    store.clearLiveTurn(taskId, session, "runner-b.1");
+    expect(store.liveTurns(taskId)).toEqual([]);
+  });
+
+  it("is read with the lease and the log in one snapshot, on a store opened read-only too", () => {
+    const factory = timesFactory(ctx.home, "snapshot");
+    const store = Store.open(factory);
+    const taskId = "t-snapshot";
+    store.acquireLease(taskId, "runner-a.1", 60_000);
+    store.putLiveTurn({
+      taskId,
+      sessionKey: `${taskId}:builder`,
+      runner: "runner-a.1",
+      startedAt: NOW,
+      updatedAt: NOW,
+      toolCalls: [call("npm run check", 0, 30)],
+    });
+    store.close();
+    const reader = Store.openReadOnly(factoryPaths(factory));
+    const read = reader.snapshot(() =>
+      runningTurnOf(
+        reader.leaseOwner(taskId),
+        reader.liveTurns(taskId),
+        NOW + 1000,
+      ),
+    );
+    expect(read).toMatchObject({ sessionKey: `${taskId}:builder` });
+    expect(reader.readOnly).toBe(true);
   });
 });

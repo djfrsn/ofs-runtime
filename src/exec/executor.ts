@@ -2730,19 +2730,22 @@ export class Executor {
     try {
       result = await this.driver.runTurn(request);
     } catch (error) {
+      // The turn has returned, however it ended (see below).
+      this.clearLiveTurn(rs, sessionKey);
       // A failed turn is put back too, without hiding its error (if that fails, the next turn
       // puts it back); a crash does nothing on the way out (the next turn does).
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
-    } finally {
-      // The turn has returned, however it ended: what is left of it is in the log and the
-      // transcript. A runner that is killed here leaves its record, and the lease it stops
-      // renewing is what tells that record from a turn that is running (`times-running.ts`).
-      this.clearLiveTurn(rs, sessionKey);
     }
-    // The turn's own time: `turn.completed` is appended when its step ends, which is later.
+    // The turn's own time: `turn.completed` is appended when its step ends, which is later. It is
+    // read before the record of the running turn is forgotten, so that waiting for the store's
+    // writer never counts as the agent's time.
     const durationMs = Date.now() - began;
+    // The turn has returned: what is left of it is in the log and the transcript. A runner that
+    // is killed before this leaves its record, and the lease it stops renewing is what tells that
+    // record from a turn that is running (`times-running.ts`).
+    this.clearLiveTurn(rs, sessionKey);
     const ctx: EventContext =
       result.model !== undefined
         ? { ...context, model: result.model }
@@ -2806,7 +2809,7 @@ export class Executor {
 
   private clearLiveTurn(rs: RunState, sessionKey: string): void {
     try {
-      this.store.clearLiveTurn(rs.task.id, sessionKey);
+      this.store.clearLiveTurn(rs.task.id, sessionKey, rs.runner);
     } catch {
       // Nothing: the record is ignored once this runner's lease is gone.
     }

@@ -11,7 +11,11 @@ import type { CommandTime, TaskTimes, TimesRow } from "../../exec/times.js";
 /** How many commands the text lists; `--json` has them all. */
 const TOP_COMMANDS = 10;
 
-/** A command's line is cut to this width, the indent and what follows the command included. */
+/**
+ * A command's line is cut to this many characters, the indent and what follows the command
+ * included. Characters, not display cells: a command written in letters that a terminal draws
+ * two cells wide can still wrap (D-command-width-1).
+ */
 const LINE_WIDTH = 80;
 
 /** However long the rest of a line is, this much of the command is still shown. */
@@ -23,15 +27,23 @@ export interface TimesTextOptions {
   wide?: boolean;
 }
 
+/** A command as one line, and whether that line is the whole command or was cut. */
+interface OneLine {
+  text: string;
+  cut: boolean;
+}
+
 /**
  * A command as one line: its runs of blanks made one and, unless `wide`, cut with `…` so that the
- * line fits, `rest` being the length of everything else on that line (the indent included).
+ * line fits, `rest` being the length of everything else on that line (the indent included). The
+ * cut counts characters (code points), so it never splits one in two.
  */
-function oneLine(command: string, rest: number, wide: boolean): string {
+function oneLine(command: string, rest: number, wide: boolean): OneLine {
   const line = command.replaceAll(/\s+/g, " ").trim();
+  const characters = [...line];
   const room = Math.max(MIN_COMMAND, LINE_WIDTH - rest);
-  if (wide || line.length <= room) return line;
-  return `${line.slice(0, room - 1)}…`;
+  if (wide || characters.length <= room) return { text: line, cut: false };
+  return { text: `${characters.slice(0, room - 1).join("")}…`, cut: true };
 }
 
 /** A duration for a person: `850 ms`, `12.3 s`, `9 min 2 s`, `1 h 5 min`. */
@@ -102,19 +114,28 @@ function table(names: string[], rows: TimesRow[], cols: Column[]): string {
     .join("");
 }
 
-/** `npm run check: 12 runs, 9 min 2 s`, and how many of the runs that time is of when not all. */
-function commandLine(c: CommandTime, wide: boolean): string {
+/**
+ * `npm run check: 12 runs, 9 min 2 s`, and how many of the runs that time is of when not all.
+ * What follows the command is kept short, so that the command always keeps its share of the line.
+ */
+function commandLine(c: CommandTime, wide: boolean): OneLine {
   const runs = `${c.runs} run${c.runs === 1 ? "" : "s"}`;
   const of =
     c.timedRuns === c.runs
       ? ""
-      : ` (of the ${c.timedRuns} with a start and an end)`;
-  const rest =
+      : ` of ${c.timedRuns} timed run${c.timedRuns === 1 ? "" : "s"}`;
+  const full =
     c.timedRuns === 0
       ? `${runs}, time not recorded`
       : `${runs}, ${durationText(c.ms)}${of}`;
-  // 6: the four spaces of the indent and the `: ` after the command.
-  return `    ${oneLine(c.command, rest.length + 6, wide)}: ${rest}\n`;
+  // 6: the four spaces of the indent and the `: ` after the command. A task with so many runs
+  // of one command that even this would not leave the command its share drops the `of ...` part.
+  const rest =
+    full.length + 6 + MIN_COMMAND > LINE_WIDTH && of !== ""
+      ? `${runs}, ${durationText(c.ms)}`
+      : full;
+  const command = oneLine(c.command, rest.length + 6, wide);
+  return { text: `    ${command.text}: ${rest}\n`, cut: command.cut };
 }
 
 function commandLines(commands: readonly CommandTime[], wide: boolean): string {
@@ -127,10 +148,10 @@ function commandLines(commands: readonly CommandTime[], wide: boolean): string {
   const lines = commands
     .slice(0, TOP_COMMANDS)
     .map((command) => commandLine(command, wide));
-  const cut = lines.some((line) => line.includes("…"))
+  const cut = lines.some((line) => line.cut)
     ? " (a long command is cut to one line: --wide or --json prints it whole)"
     : "";
-  return `  commands of the agents' tool calls, by time${cut}:\n${lines.join("")}${more}`;
+  return `  commands of the agents' tool calls, by time${cut}:\n${lines.map((line) => line.text).join("")}${more}`;
 }
 
 /**

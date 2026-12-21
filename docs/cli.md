@@ -476,7 +476,7 @@ fixed rule.)
 | `wall` | Time between the events of the row. For the task: from its first event to its last, so everything that has ended is counted up to its last event, not up to now. The one exception is a turn that is running at the moment of the report ("A turn that is running", below) |
 | `agent` | The agent turns that returned in the row (`turn.completed.durationMs`), and the time of every turn that was started and did not return |
 | `model`, `tools` | The agent time split: `tools` is the wall time covered by at least one tool call (`toolMs`), `model` the rest of the turn |
-| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return |
+| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return. A turn that is **running** is not here when its tool calls carry times: it is split into `model` and `tools` like a turn that returned ("A turn that is running", below) |
 | `checks` | The runtime's checks (`check.ran.durationMs`) |
 | `commands` | Shown when there is any: commands of command stages and of `x-ofs.finally` steps (`command.ended`, `finally.ended`) |
 | `gate open` | Time with a gate of the task open, from `gate.opened` to `gate.answered` |
@@ -502,12 +502,14 @@ are not told apart. The time of an entry is the sum of its runs. These are read 
 stored with the task (the transcript), not from the event log.
 
 A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
-are for the grouping, and the line is cut with `…` so that it fits a terminal
-(D-command-width-1). The grouping is by the whole command, so two commands that differ only
-after the cut are two entries with the same visible text; a note says the lines are cut.
-`--wide` prints every command whole, however long, and `--times --json` always carries the
-whole command. A runtime check's command is printed whole: it is written in the factory file by
-a person, not by an agent in the middle of a turn.
+are for the grouping, and the line is cut with `…` so that the whole line, the runs and the time
+after it included, is at most 80 characters (D-command-width-1). The cut falls between
+characters, never inside one, and 80 **characters** is not 80 columns: a command written in
+letters a terminal draws two cells wide can still wrap. The grouping is by the whole command, so
+two commands that differ only after the cut are two entries with the same visible text; a note
+says the lines are cut. `--wide` prints every command whole, however long, and `--times --json`
+always carries the whole command. A runtime check's command is printed whole: it is written in
+the factory file by a person, not by an agent in the middle of a turn.
 
 #### A turn that is running
 
@@ -539,7 +541,11 @@ or expired, or another runner has taken the task over, the record is ignored and
 reported as every turn that did not return is (below). A runner that was killed a moment ago
 still holds an unexpired lease, so its turn reads as running until the lease runs out (60 s by
 default: a runner renews it while it works, and `ofs resume` takes a task over once it has
-expired).
+expired). The same lease decides who may write: a runner that was paused past its lease and comes
+back with a late tool call writes nothing, and deletes no record but its own, so what the report
+reads is always the record of the runner that has the task. The lease, the record and the log are
+read in one snapshot of the store, so the report cannot show the tool calls of one turn beside
+the start of the next.
 
 A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
 `turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,

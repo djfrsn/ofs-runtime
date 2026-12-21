@@ -150,18 +150,23 @@ export function readTaskLog(runtime: StoreSource, taskId: string): TaskLog {
  * this moment (docs/cli.md, `ofs show --times`). A turn is running only while the runner that
  * recorded it still holds the task's lease: a record left by a runner that died is not one
  * (`times-running.ts`, D-live-turn-1).
+ *
+ * The lease, the record and the log are read in one snapshot of the store, so a task that is
+ * running cannot be read as one turn's tool calls beside the next turn's start.
  */
 export function readTaskTimes(runtime: StoreSource, taskId: string): TaskTimes {
   const { store } = locateTask(runtime, taskId);
   const now = store.now();
-  const options: TimesOptions = { now };
-  const running = runningTurnOf(
-    store.leaseOwner(taskId),
-    store.liveTurns(taskId),
-    now,
-  );
-  if (running !== undefined) options.running = running;
-  return taskTimes(store.events(taskId), store.turns(taskId), options);
+  return store.snapshot(() => {
+    const options: TimesOptions = { now };
+    const running = runningTurnOf(
+      store.leaseOwner(taskId),
+      store.liveTurns(taskId),
+      now,
+    );
+    if (running !== undefined) options.running = running;
+    return taskTimes(store.events(taskId), store.turns(taskId), options);
+  });
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */

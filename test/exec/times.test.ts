@@ -10,11 +10,7 @@ import {
   renderTaskTimes,
 } from "../../src/cli/actions/show-times.js";
 import type { OfsEvent } from "../../src/exec/events.js";
-import {
-  commandTimes,
-  taskTimes,
-  type TimesRow,
-} from "../../src/exec/times.js";
+import { taskTimes, type TimesRow } from "../../src/exec/times.js";
 import type { ToolCallRecord } from "../../src/model/types.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
@@ -371,65 +367,6 @@ describe("taskTimes and the turn that is running now", () => {
     expect(
       renderTaskTimes("t-dead", taskTimes(events, [], { now: at + 1 })),
     ).toBe(text);
-  });
-});
-
-/** A command an agent wrote as a page of shell, with a line for each file it looks at. */
-const PAGE = `set -euo pipefail
-for file in $(git ls-files 'src/**/*.ts'); do
-  npx vitest run --reporter dot "$file" || echo "the suite failed on $file"
-done`;
-
-describe("a long command in the table of commands", () => {
-  const commands = commandTimes([
-    {
-      kind: "stage",
-      toolCalls: [call(PAGE, 0, 30), call(`${PAGE} --bail`, 0, 10)],
-    },
-  ]);
-
-  it("keeps the whole command, with its blanks made one, and groups by it", () => {
-    expect(commands).toHaveLength(2);
-    expect(commands[0]?.command).toBe(PAGE.replaceAll(/\s+/g, " "));
-    // The two differ only after the cut, and they are two entries all the same.
-    expect(commands[1]?.command).toBe(`${PAGE.replaceAll(/\s+/g, " ")} --bail`);
-  });
-
-  it("prints one line that fits, cut with a mark, and the whole command with the flag", async () => {
-    const run = await runTimesSample(ctx.home);
-    const times = { ...taskTimes(retimed(run.events), run.turns), commands };
-    const lines = renderTaskTimes("t-long", times)
-      .split("\n")
-      .filter((line) => line.includes("set -euo"));
-    expect(lines).toHaveLength(2);
-    for (const line of lines) {
-      expect(line.length).toBeLessThanOrEqual(80);
-      expect(line).toContain("…");
-    }
-    // Both lines are cut to the same text; what tells them apart is in --json and with --wide.
-    expect(lines[0]?.replace("30.0 s", "10.0 s")).toBe(lines[1]);
-    expect(
-      renderTaskTimes("t-long", times).includes("--wide or --json prints it"),
-    ).toBe(true);
-    const wide = renderTaskTimes("t-long", times, { wide: true });
-    expect(wide).toContain(
-      `    ${PAGE.replaceAll(/\s+/g, " ")}: 1 run, 30.0 s`,
-    );
-    expect(wide).not.toContain("…");
-  });
-});
-
-describe("commandTimes", () => {
-  it("leaves out a judge's turns and tool calls that are not commands", () => {
-    expect(
-      commandTimes([
-        { kind: "judge", toolCalls: [call("cat rubric.md", 0, 1)] },
-        {
-          kind: "stage",
-          toolCalls: [{ kind: "edit", title: "edit a.ts", startedAt: "x" }],
-        },
-      ]),
-    ).toEqual([]);
   });
 });
 

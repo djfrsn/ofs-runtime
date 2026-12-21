@@ -516,6 +516,31 @@ export class Store {
     }
   }
 
+  /**
+   * Runs `fn` with one consistent read of the database (`BEGIN DEFERRED`, which WAL serves from
+   * one snapshot), so that two reads of a running task cannot disagree: a report that read the
+   * turn a runner is running and then the task's log would otherwise be able to see the record of
+   * one turn beside the `turn.started` of the next. Writes nothing, and works on a store opened
+   * read-only. `fn` must be synchronous, as in `transaction`; nested calls join the outer one.
+   */
+  snapshot<T>(fn: () => T): T {
+    if (this.depth > 0) return fn();
+    this.db.exec("BEGIN DEFERRED");
+    this.depth += 1;
+    try {
+      const result = fn();
+      if (result instanceof Promise)
+        throw new Error("store snapshots must be synchronous");
+      this.db.exec("COMMIT");
+      return result;
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec("ROLLBACK");
+      throw error;
+    } finally {
+      this.depth -= 1;
+    }
+  }
+
   // -------------------------------------------------------------------------
   // Ids and blobs
   // -------------------------------------------------------------------------
@@ -945,33 +970,48 @@ export class Store {
   // The turn running now (not part of the log; see `LiveTurnRecord`)
   // -------------------------------------------------------------------------
 
-  /** Records the turn the runner is running now, with the tool calls it has so far. */
-  putLiveTurn(turn: LiveTurnRecord): void {
+  /**
+   * Records the turn the runner is running now, with the tool calls it has so far. Only the
+   * runner that holds the task's lease writes: a runner that was paused past its lease and comes
+   * back with a late tool call must not overwrite the record of the runner that took the task
+   * over. Returns false when it did not write.
+   */
+  putLiveTurn(turn: LiveTurnRecord): boolean {
+    this.assertWritable();
+    return this.transaction(() => {
+      if (this.leaseOwner(turn.taskId)?.owner !== turn.runner) return false;
+      this.db
+        .prepare(
+          `INSERT INTO live_turns (task_id, session_key, runner, started_at, updated_at, tool_calls)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (task_id, session_key) DO UPDATE SET runner = excluded.runner,
+             started_at = excluded.started_at, updated_at = excluded.updated_at,
+             tool_calls = excluded.tool_calls`,
+        )
+        .run(
+          turn.taskId,
+          turn.sessionKey,
+          turn.runner,
+          turn.startedAt,
+          turn.updatedAt,
+          JSON.stringify(turn.toolCalls),
+        );
+      return true;
+    });
+  }
+
+  /**
+   * Forgets the turn this runner was running in this conversation: it has returned, however it
+   * ended. A runner deletes only its own record, never the one of a runner that took the task
+   * over while it was away.
+   */
+  clearLiveTurn(taskId: string, sessionKey: string, runner: string): void {
     this.assertWritable();
     this.db
       .prepare(
-        `INSERT INTO live_turns (task_id, session_key, runner, started_at, updated_at, tool_calls)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (task_id, session_key) DO UPDATE SET runner = excluded.runner,
-           started_at = excluded.started_at, updated_at = excluded.updated_at,
-           tool_calls = excluded.tool_calls`,
+        "DELETE FROM live_turns WHERE task_id = ? AND session_key = ? AND runner = ?",
       )
-      .run(
-        turn.taskId,
-        turn.sessionKey,
-        turn.runner,
-        turn.startedAt,
-        turn.updatedAt,
-        JSON.stringify(turn.toolCalls),
-      );
-  }
-
-  /** Forgets the turn of this conversation: it has returned, however it ended. */
-  clearLiveTurn(taskId: string, sessionKey: string): void {
-    this.assertWritable();
-    this.db
-      .prepare("DELETE FROM live_turns WHERE task_id = ? AND session_key = ?")
-      .run(taskId, sessionKey);
+      .run(taskId, sessionKey, runner);
   }
 
   /** The turns of the task that no runner has finished writing, oldest start first. */
