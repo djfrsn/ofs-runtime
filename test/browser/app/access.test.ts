@@ -6,7 +6,8 @@
  * axe is injected, so its contexts bypass the page's policy; every other test keeps it strict.
  * Screenshots go to `test-output/ui-screenshots/app/<theme>/` (git-ignored). With
  * OFS_UI_DOCS_SCREENSHOTS=1, the views the docs show are also written to `docs/images/ui/`, in the
- * Default theme and light, as the viewport a reader first sees.
+ * Default theme and light, as the viewport a reader first sees. Set OFS_UI_ACCESS_TIMING=1
+ * and use Vitest's default reporter to log accumulated stage times for each case.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -36,6 +37,7 @@ afterAll(async () => {
 
 const THEMES = ["default", "terminal", "soft"] as const;
 const SCHEMES = ["light", "dark"] as const;
+const READY_TIMEOUT = 20_000;
 
 interface View {
   readonly name: string;
@@ -141,15 +143,37 @@ const AXE = readFileSync(
   "utf8",
 );
 
+class Timing {
+  private readonly durations = new Map<string, number>();
+  private last = performance.now();
+
+  mark(stage: string): void {
+    const now = performance.now();
+    this.durations.set(
+      stage,
+      (this.durations.get(stage) ?? 0) + now - this.last,
+    );
+    this.last = now;
+  }
+
+  report(label: string): void {
+    const stages = Array.from(
+      this.durations,
+      ([stage, time]) => `${stage}=${Math.round(time)}ms`,
+    );
+    console.log(`access timing (${label}): ${stages.join(" ")}`);
+  }
+}
+
 interface Violation {
   readonly id: string;
   readonly impact: string | null;
   readonly nodes: readonly string[];
 }
 
-async function rendered(page: Page, view: View): Promise<void> {
+function readyLocator(page: Page, view: View): Locator {
   const scope = view.scope?.(page) ?? page;
-  await scope.getByText(view.ready).first().waitFor({ timeout: 20_000 });
+  return scope.getByText(view.ready).first();
 }
 
 /** Waits until the view has rendered and nothing on it still says it is loading. */
@@ -158,7 +182,7 @@ async function settled(
   view: View,
   check: typeof expect,
 ): Promise<void> {
-  await rendered(page, view);
+  await readyLocator(page, view).waitFor({ timeout: READY_TIMEOUT });
   await check
     .poll(
       () =>
@@ -216,26 +240,34 @@ async function axeEveryView(
   try {
     const page = await context.newPage();
     const problems: string[] = [];
+    const timing =
+      process.env["OFS_UI_ACCESS_TIMING"] === "1" ? new Timing() : undefined;
     for (const view of VIEWS) {
       // A new document needs axe and the screenshot style. Hash navigation keeps both.
       const response = await page.goto(
         `${s.base}/?theme=${theme}${view.route()}`,
       );
+      timing?.mark("navigation");
       await settled(page, view, check);
+      timing?.mark("readiness");
       check(await page.locator("html").getAttribute("data-theme")).toBe(theme);
       if (response !== null) await page.addScriptTag({ content: AXE });
+      timing?.mark("themeAndAxeSetup");
       for (const v of await axeViolations(page))
         if (v.impact === "serious" || v.impact === "critical")
           problems.push(
             `${view.name}: ${v.id} (${v.impact}) ${v.nodes.join(" | ")}`,
           );
+      timing?.mark("axe");
       // Force off-screen timeline groups to render for the full-page capture.
       if (response !== null)
         await page.addStyleTag({
           content: '[data-slot="event-group"] { content-visibility: visible; }',
         });
       await screenshot(page, theme, view.name, scheme);
+      timing?.mark("screenshots");
     }
+    timing?.report(`${theme}, ${scheme}`);
     check(problems).toEqual([]);
   } finally {
     await context.close();
@@ -258,16 +290,31 @@ async function narrowWindow(theme: (typeof THEMES)[number]): Promise<void> {
   try {
     // Every view at every width is measured before the verdict, so a failure names them all.
     const wide: string[] = [];
+    const timing =
+      process.env["OFS_UI_ACCESS_TIMING"] === "1" ? new Timing() : undefined;
     for (const width of NARROW_WIDTHS) {
       await w.page.setViewportSize({ width, height: 800 });
+      timing?.mark("viewport");
       for (const view of VIEWS) {
         await w.page.goto(`${s.base}/?theme=${theme}${view.route()}`);
-        await rendered(w.page, view);
+        timing?.mark("navigation");
+        const ready = readyLocator(w.page, view);
+        // With 168 visits per theme, short retries save time as each hash route renders.
+        await expect
+          .poll(() => ready.isVisible(), {
+            interval: 10,
+            timeout: READY_TIMEOUT,
+            message: `${view.name} at ${width}px did not show "${view.ready}"`,
+          })
+          .toBe(true);
+        timing?.mark("readiness");
         const overflow = await sidewaysScroll(w.page);
+        timing?.mark("overflow");
         if (overflow > 1)
           wide.push(`${view.name} at ${width}px: ${overflow}px too wide`);
       }
     }
+    timing?.report(`${theme}, narrow`);
     await expectClean(w);
     expect(wide).toEqual([]);
   } finally {
