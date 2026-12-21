@@ -34,7 +34,15 @@ export async function startPoint(
       `the checkout at ${checkout} has no branch ${onto.branch} of task ${onto.task}, so this task cannot start on top of it`,
     );
   }
-  for (const ref of ["refs/remotes/origin/HEAD^{commit}", "HEAD^{commit}"]) {
+  // rev-parse stops at an unknown revision. Read HEAD first so a missing origin/HEAD
+  // leaves the local tip in stdout. When both resolve, the remote tip is last.
+  const local = "HEAD^{commit}";
+  const remote = "refs/remotes/origin/HEAD^{commit}";
+  const tips = await git(checkout, ["rev-parse", "--revs-only", local, remote]);
+  const last = tips.stdout.trim().split("\n").at(-1);
+  if (tips.code === 0 && last && /^[0-9a-f]{40,64}$/.test(last)) return last;
+  // An unborn HEAD can still have a remote default. Verify individually on failure.
+  for (const ref of [remote, local]) {
     const tip = await commitOf(checkout, ref);
     if (tip !== undefined) return tip;
   }
