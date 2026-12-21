@@ -129,15 +129,23 @@ token of a prompt, a document or a record handed to an agent is the user's budge
 
 The runtime is as light on the machine as it is on time: processor, memory and disk. It takes
 what running a robust and observable factory needs and no more, so the machine's capacity goes
-to the agents and their checks. What it keeps on disk (logs, worktrees, caches) has a known size
-and a way to be cleaned.
+to the agents and their checks.
+
+What it writes to disk is of one of two kinds, and a feature that writes says which:
+
+- **The record** is kept until a person removes it: what happened in a task, and whatever is
+  needed to judge how the factory and its agents performed. It has no expiry by default. It has
+  a known size and a command that removes it.
+- **Working data** can be made again or is no longer needed once a task has ended: worktrees,
+  caches, installs, temporary files. It has a default lifetime and is cleaned without being asked.
 
 All of it is measured, not assumed. The runtime's own share of a task's time and the tokens of each
 turn are recorded and shown, and a change that makes a common path slower or a prompt larger
 says by how much.
 
 Ask of a change: what does this add to the time of a task, a command or a page, to what an agent
-is sent, and to the memory and disk the runtime holds? Was it measured?
+is sent, and to the memory and disk the runtime holds? Was it measured? If it writes to disk: is
+that record or working data, and what removes it?
 
 ## 3. Who it is for, and how work is done
 
