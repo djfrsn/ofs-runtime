@@ -471,11 +471,35 @@ async function selectReasoning(
     );
   }
   if (currentValue(option) === value) return options;
-  const updated = await ctx.process.setConfigOption(
-    ctx.sessionId,
-    option.id,
-    value,
-  );
+  let updated: SessionConfigOption[];
+  try {
+    updated = await ctx.process.setConfigOption(
+      ctx.sessionId,
+      option.id,
+      value,
+    );
+  } catch (error) {
+    // The agent can take the option away when the model changes and say so a moment after it
+    // answered the model request: the list read above still held it, and the agent now refuses
+    // it. With the level in its environment that is the case above, not a failure (decision 440).
+    const latest = ctx.latest?.();
+    if (
+      ctx.reasoningInEnv &&
+      latest !== undefined &&
+      findOption(latest, ctx.adapter.reasoningVia) === undefined
+    ) {
+      ctx.emit?.({
+        type: "config",
+        sessionKey: ctx.sessionKey,
+        setting: "reasoningLevel",
+        requested: wanted,
+        selected: wanted,
+        via: "env",
+      });
+      return latest;
+    }
+    throw error;
+  }
   const selected = currentValue(updated.find((o) => o.id === option.id));
   if (selected !== value) {
     throw new HarnessError(
