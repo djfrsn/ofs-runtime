@@ -19,8 +19,9 @@ export const startCommand: CliCommand = {
 };
 
 /**
- * `ofs triggers [--factory F] [--json]`: each poll trigger `ofs start` runs, with its schedule,
- * its last poll and when it is next due. `ofs triggers <automation> [--factory F] [--limit N]
+ * `ofs triggers [--factory F] [--failed] [--json]`: each poll trigger `ofs start` runs (with
+ * `--failed`, those whose last poll failed), with its schedule, its last poll and when it is next
+ * due. `ofs triggers <automation> [--factory F] [--limit N]
  * [--json]`: that trigger's last polls, newest first. It reads only: it never polls, starts
  * nothing and writes no store. Declared here, beside the command that runs the triggers, so that
  * registering it loads no module of its own (`test/cli/startup.test.ts`; decision 435).
@@ -38,6 +39,10 @@ export const triggersCommand: CliCommand = {
         "the factory (default: every registered factory)",
       )
       .option("--limit <n>", "how many polls of the automation to show", "20")
+      .option(
+        "--failed",
+        "only the triggers whose last poll failed; exits with 1 when there is one",
+      )
       .option("--json", "print as JSON")
       .action(async (automation: string | undefined, opts: TriggersFlags) => {
         const { triggersAction } = await import("../actions/triggers.js");

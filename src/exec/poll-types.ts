@@ -55,3 +55,10 @@ export interface RecentPolls {
   polls: PollRecord[];
   total: number;
 }
+
+/** How many of one automation's newest kept polls failed in a row (`Store.failedInRow`). */
+export interface FailedInRow {
+  polls: number;
+  /** Every kept poll failed: older polls may have been removed, so the run is at least `polls`. */
+  everyKept: boolean;
+}

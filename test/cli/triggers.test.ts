@@ -1,112 +1,15 @@
 /**
  * `ofs triggers` (docs/cli.md): each poll trigger with its schedule, its last poll and when it is
  * next due, and one trigger's polls newest first. It reads only. The polls are made by
- * `ofs start --drain` on the runtime's clock, fixed and moved by hand.
+ * `ofs start --drain` on the runtime's clock, fixed and moved by hand (`triggers-helpers.ts`).
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { factoryPaths } from "../../src/exec/home.js";
 import { Store } from "../../src/exec/store.js";
-import { registerFactory } from "../../src/registry/registry.js";
-import { MachineState } from "../../src/runtime/machine.js";
-import { homeEnv } from "../mcp/helpers.js";
-import {
-  cli,
-  fakeDrivers,
-  makeRepo,
-  useTemp,
-  writeFactory,
-} from "../runtime/helpers.js";
-
-const temp = useTemp();
-
-/** Prints `items.jsonl`, notes each run in `polled.txt`, and exits with `exit.txt` when there is one. */
-const LIST = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
-const here = (name) => new URL(name, import.meta.url);
-appendFileSync(here("polled.txt"), "x");
-process.stdout.write(readFileSync(here("items.jsonl"), "utf8"));
-if (existsSync(here("exit.txt"))) process.exitCode = Number(readFileSync(here("exit.txt"), "utf8"));
-`;
-
-const AUTOMATION = `---\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "*/5 * * * *"\nx-ofs:\n  poll:\n    run: node list.mjs\n    maxItems: 2\n---\nWork on an item of the inbox.\n`;
-
-const item = (key: string, extra: { ticket?: string } = {}) =>
-  JSON.stringify({ key, request: `Do ${key}.`, ...extra });
-
-const releases: Array<() => void> = [];
-afterEach(() => {
-  for (const release of releases.splice(0)) release();
-});
-
-/** A registered factory with one poll trigger every five minutes, armed at 10:00:30. */
-async function setup(
-  options: { trigger?: boolean; automations?: string[] } = {},
-) {
-  const home = temp("home");
-  const repo = makeRepo(
-    join(temp("app"), "demo-app"),
-    "git@github.com:example/demo-app.git",
-  );
-  const dir = writeFactory(temp("factory"), {
-    name: "trigger-factory",
-    repositories: [{ owner: "example", name: "demo-app" }],
-  });
-  if (options.trigger !== false) {
-    writeFileSync(join(dir, "list.mjs"), LIST);
-    for (const name of options.automations ?? ["inbox"]) {
-      mkdirSync(join(dir, "automations", name), { recursive: true });
-      writeFileSync(
-        join(dir, "automations", name, "automation.md"),
-        AUTOMATION,
-      );
-    }
-  }
-  await registerFactory(dir, {
-    env: homeEnv(home),
-    checkouts: { "example/demo-app": repo },
-  });
-  const drivers = fakeDrivers();
-  let now = Date.parse("2026-03-04T10:00:30Z");
-  const clock = () => now;
-  const start = async () => {
-    const r = await cli(["start", "--drain"], {
-      home,
-      driverFactory: drivers.factory,
-      runtime: { now: clock, pollMs: 1 },
-    });
-    expect(r.code, r.out + r.err).toBe(0);
-  };
-  const poll = async () => {
-    now += 5 * 60_000;
-    await start();
-  };
-  /** Moves the clock a day on, past every due time. */
-  const later = () => {
-    now += 86_400_000;
-  };
-  const items = (...lines: string[]) =>
-    writeFileSync(join(dir, "items.jsonl"), `${lines.join("\n")}\n`);
-  const triggers = (...args: string[]) =>
-    cli(["triggers", ...args], { home, runtime: { now: clock } });
-  /** An `ofs start` process holding this home, alive on the test's clock. */
-  const running = () => {
-    const machine = MachineState.open(homeEnv(home), { now: clock });
-    const lock = machine.acquireRuntimeLock();
-    expect(lock.held).toBeDefined();
-    releases.push(() => {
-      lock.held?.release();
-      machine.close();
-    });
-  };
-  const runs = () =>
-    existsSync(join(dir, "polled.txt"))
-      ? readFileSync(join(dir, "polled.txt"), "utf8").length
-      : 0;
-  await start();
-  return { home, dir, poll, later, items, triggers, running, runs };
-}
+import { item, setup } from "./triggers-helpers.js";
 
 describe("ofs triggers: the list", () => {
   it("names the automation, its schedule, its last poll with counts and its next due time (AC1)", async () => {
@@ -240,7 +143,7 @@ describe("ofs triggers: one line per trigger (X-triggers-oneline)", () => {
     const r = await t.triggers();
     expect(r.code, r.err).toBe(0);
     expect(r.out).toBe(
-      `trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  failed: ${whole.slice(0, 59)}…; 0 items, 0 new, 0 started, 0 held, 0 refused  next due: 2026-03-04T10:10:00.000Z\n`,
+      `trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  failed: ${whole.slice(0, 59)}…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed at least 1 poll in a row  next due: 2026-03-04T10:10:00.000Z\n`,
     );
     expect(r.out).not.toContain(whole);
 
