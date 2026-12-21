@@ -39,3 +39,9 @@ export interface PollRecord {
   /** The tail of the command's output, for a failed poll. */
   output?: string;
 }
+
+/** The last polls of one automation, newest first, and how many it has in all (`Store.recentPolls`). */
+export interface RecentPolls {
+  polls: PollRecord[];
+  total: number;
+}

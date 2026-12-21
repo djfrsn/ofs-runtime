@@ -17,8 +17,9 @@ import {
 } from "./factory-facts.tsx";
 import { LivePanel } from "./live-panel.tsx";
 import type { DrawingState } from "./map-drawing.tsx";
-import { factoryLiveSchema } from "./schema.ts";
-import { LIVE_DEBOUNCE_MS, livePath } from "./words.ts";
+import { factoryLiveSchema, factoryTriggersSchema } from "./schema.ts";
+import { TriggersPanel } from "./triggers-panel.tsx";
+import { LIVE_DEBOUNCE_MS, livePath, triggersPath } from "./words.ts";
 import { focusStagePanel, StagePanel } from "./stage-panel.tsx";
 import { mapAddress } from "./words.ts";
 
@@ -49,6 +50,10 @@ export function FactoryMap(props: {
   const { data, route } = props;
   const id = data.factory.id;
   const live = useResource(livePath(id, null), factoryLiveSchema, {
+    filter: { factoryId: id },
+    debounceMs: LIVE_DEBOUNCE_MS,
+  });
+  const triggers = useResource(triggersPath(id), factoryTriggersSchema, {
     filter: { factoryId: id },
     debounceMs: LIVE_DEBOUNCE_MS,
   });
@@ -122,6 +127,7 @@ export function FactoryMap(props: {
         )}
         <Readiness data={data} />
         <LivePanel live={live} />
+        <TriggersPanel triggers={triggers} />
         <Workers workers={data.workers} />
         <FromExtends data={data} />
         <Diagnostics diagnostics={data.diagnostics} />

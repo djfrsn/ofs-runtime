@@ -8,6 +8,7 @@ import type { Json, LoadedMarkdownFile } from "../model/types.js";
 import { isString } from "./json.js";
 import {
   type Cron,
+  nextDue,
   parseCron,
   pollOf,
   pollProblems,
@@ -33,6 +34,8 @@ export interface PollTrigger {
   maxItems: number;
   /** The schedules: the poll is due when the first of them is. */
   crons: Cron[];
+  /** The same schedules as the automation writes them (`schedule.cron`), for a person to read. */
+  schedule: string[];
   /** The automation's target stage, where its tasks start (`stage`); absent: the blueprint's start. */
   stage?: string;
 }
@@ -53,9 +56,12 @@ function pollTrigger(
   if (poll === undefined || doc.data["enabled"] === false) return undefined;
   if (pollProblems(doc.data, doc.file).length > 0) return undefined;
   const crons: Cron[] = [];
+  const schedule: string[] = [];
   for (const [cron] of scheduleCrons(doc.data)) {
     const read = parseCron(cron);
-    if (!("problem" in read)) crons.push(read);
+    if ("problem" in read) continue;
+    crons.push(read);
+    schedule.push(cron);
   }
   const trigger: PollTrigger = {
     automation: name,
@@ -64,6 +70,7 @@ function pollTrigger(
     timeoutMs: setting(poll["timeoutSeconds"], DEFAULT_TIMEOUT_SECONDS) * 1000,
     maxItems: setting(poll["maxItems"], DEFAULT_MAX_ITEMS),
     crons,
+    schedule,
   };
   const stage = doc.data["stage"];
   if (isString(stage)) trigger.stage = stage;
@@ -80,4 +87,17 @@ export function pollTriggers(
     if (trigger !== undefined) out.push(trigger);
   }
   return out;
+}
+
+/** When the trigger is next due: the first of its schedules after `base`, in clock ms. */
+export function dueAfter(
+  trigger: PollTrigger,
+  base: number,
+): number | undefined {
+  let due: number | undefined;
+  for (const cron of trigger.crons) {
+    const at = nextDue(cron, base);
+    if (at !== undefined && (due === undefined || at < due)) due = at;
+  }
+  return due;
 }
