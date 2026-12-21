@@ -3,21 +3,17 @@
  * lists the tools and calls them; stdout carries protocol messages only; the process exits when
  * the client closes its stdin.
  */
-import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { CallToolResultSchema } from "@modelcontextprotocol/sdk/types.js";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { useTemp } from "../runtime/helpers.js";
 import { homeEnv } from "./helpers.js";
 
-const REPO = fileURLToPath(new URL("../..", import.meta.url));
-/** Built into a folder of its own (other test files build `dist/` at the same time), inside node_modules so dependencies resolve. */
-const PKG = join(REPO, "node_modules", ".cache", "ofs-mcp-test");
-const MAIN = join(PKG, "dist", "cli", "main.js");
+const { entry: main } = useBuiltCli("modules");
 const temp = useTemp();
 
 function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
@@ -29,29 +25,11 @@ function stringEnv(env: NodeJS.ProcessEnv): Record<string, string> {
 }
 
 describe("ofs mcp (built binary, stdio)", () => {
-  beforeAll(() => {
-    rmSync(PKG, { recursive: true, force: true });
-    mkdirSync(PKG, { recursive: true });
-    symlinkSync(join(REPO, "schemas"), join(PKG, "schemas"), "dir");
-    symlinkSync(join(REPO, "package.json"), join(PKG, "package.json"));
-    execFileSync(
-      process.execPath,
-      [
-        join(REPO, "node_modules/typescript/bin/tsc"),
-        "-p",
-        "tsconfig.build.json",
-        "--outDir",
-        join(PKG, "dist"),
-      ],
-      { cwd: REPO, stdio: "pipe" },
-    );
-  }, 120_000);
-
   it("serves the tools to a real client with an empty OFS_HOME", async () => {
     const home = join(temp("home"), "not-created-yet");
     const transport = new StdioClientTransport({
       command: process.execPath,
-      args: [MAIN, "mcp"],
+      args: [main(), "mcp"],
       env: stringEnv(homeEnv(home)),
       cwd: temp("cwd"),
       stderr: "pipe",
@@ -99,7 +77,7 @@ describe("ofs mcp (built binary, stdio)", () => {
 
   it("writes only protocol messages to stdout and exits 0 when stdin closes", async () => {
     const home = temp("home");
-    const child = spawn(process.execPath, [MAIN, "mcp"], {
+    const child = spawn(process.execPath, [main(), "mcp"], {
       env: homeEnv(home),
       cwd: temp("cwd"),
       stdio: ["pipe", "pipe", "pipe"],

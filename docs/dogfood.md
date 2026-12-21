@@ -469,6 +469,13 @@ Other things these tasks showed:
 The foreman answered the two `0.2.5` gates as a declared delegate (`ofs answer --as foreman`);
 the log says `by: delegate`.
 
+## The implementer was Opus 5, not Opus 5.5, until 2026-12-21
+
+Every implementer turn recorded on this page up to that day ran on `claude-opus-5`: the home's
+configuration says `opus`, and the Claude adapter bundled until then mapped that name to the
+older model ([harness.md](harness.md#which-model-a-name-means)). The costs, turn times and
+review rounds above are that model's. The first batch of four in the table below is too.
+
 ## How many tasks at once
 
 The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns` in the home's

@@ -1,5 +1,5 @@
 /**
- * Writing the note on an open gate (`ofs gate note`, `D-note-1`): who may write one, what the text
+ * Writing the note on an open gate (`ofs gate note`, `391`): who may write one, what the text
  * must be, and what happens to it over time. What the readers show, that a note is no lock, and
  * that `ofs verify` stays clean are in `gate-note-readers.test.ts`.
  *
@@ -158,7 +158,7 @@ describe("ofs gate note --as: a delegate's note", () => {
             factory: g.factory,
             gate: "ship",
             stage: "implement",
-            // The rule's answers decide what it may answer; a note is not an answer (D-note-2).
+            // The rule's answers decide what it may answer; a note is not an answer (392).
             answers: ["approve"],
           },
         ],
@@ -228,7 +228,7 @@ describe("ofs gate note --as: a delegate's note", () => {
     g.declare({
       "foreman-bot": { gates: [{ factory: g.factory, gate: "ship" }] },
     });
-    // A note is not an answer, so the declaration does not refuse it (D-note-2).
+    // A note is not an answer, so the declaration does not refuse it (392).
     const noted = await noteAs(g, "verifying for the owner");
     expect(noted.code, noted.err).toBe(0);
     expect(await payloads(g, "gate.noted")).toMatchObject([

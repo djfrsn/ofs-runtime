@@ -152,6 +152,23 @@ export const XOFS_CASES: Case[] = [
     expect: [["x-ofs/invalid-output-schema", F]],
   },
   {
+    name: "x-ofs: outputSchema has an unresolved reference",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, [...CODE, "x-ofs", "outputSchema"], { $ref: "#/$defs/missing" }),
+    expect: [["x-ofs/invalid-output-schema", F]],
+  },
+  {
+    name: "x-ofs: separate output schemas can use the same identifier",
+    base: "full",
+    mutate: (f) => {
+      const $id = "urn:ofs:rule-output";
+      f.set(F, [...CODE, "x-ofs", "outputSchema"], { $id, type: "object" });
+      f.set(F, [...CHECK, "x-ofs", "outputSchema"], { $id, type: "string" });
+    },
+    expect: [],
+  },
+  {
     name: "x-ofs: turn limits on a stage and as a factory default are valid",
     base: "full",
     mutate: (f) => {

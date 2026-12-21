@@ -121,19 +121,25 @@ describe("claude-code adapter, real model", () => {
     report("a", result);
     expect(result.resumed).toBe(false);
     expect(nodeTest(repo.dir)).toBe(0);
-    expect(
-      result.toolCalls.some(
-        (c) => c.kind === "edit" && c.permission === "allowed",
-      ),
-    ).toBe(true);
-    // The repository's .claude/settings.json asks for bypassPermissions; the driver resets the mode.
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: "config",
-        setting: "mode",
-        selected: "default",
-      }),
+    // The repository's .claude/settings.json asks for bypassPermissions. The session must be in
+    // `default` all the same: either the driver reset the mode (adapter 0.66.0 started in the
+    // asked mode and a `config` event recorded the reset), or the agent never took the mode from
+    // the repository (0.118.1; the driver found `default` and had nothing to change). What both
+    // have in common, and what matters: every command and edit asked the runtime first.
+    const modeEvents = events.filter(
+      (e) => e.type === "config" && e.setting === "mode",
     );
+    expect(
+      modeEvents.every((e) => "selected" in e && e.selected === "default"),
+    ).toBe(true);
+    // A call the agent's own tool refused before it ran (an edit of a file it had not read)
+    // never asks and ends as `failed`; it changed nothing.
+    const guarded = result.toolCalls.filter(
+      (c) =>
+        (c.kind === "edit" || c.kind === "execute") && c.status === "completed",
+    );
+    expect(guarded.length).toBeGreaterThan(0);
+    expect(guarded.every((c) => c.permission === "allowed")).toBe(true);
     // Its PreToolUse hook must not have run.
     expect(existsSync(path.join(repo.dir, "HOOK_MARKER"))).toBe(false);
   });

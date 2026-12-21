@@ -4,7 +4,7 @@
  * gate exactly as it does on any other, for anyone who may answer it.
  *
  * Who may write one follows who may answer, with two differences a note earns by not being an
- * answer (decision D-note-2): the `answers` of a delegate's rule are not looked at, and a gate
+ * answer (decision 392): the `answers` of a delegate's rule are not looked at, and a gate
  * that declares `x-ofs.answeredBy: person` still takes a delegate's note. What is the same: a
  * person goes through the human channel (`human.ts`), a delegate must be declared by this machine
  * with a rule that covers this gate, and a delegate is refused inside an agent session the
@@ -49,7 +49,7 @@ type Found = ReturnType<typeof locateGate>;
  * the gate now. A note written and then replaced or withdrawn by someone else in the meantime is
  * still what this command did; the readers show the newest. `written` is absent for `--clear`.
  *
- * Nothing is read again here — not the gate, which a note does not change (`D-note-1`), and not
+ * Nothing is read again here — not the gate, which a note does not change (`391`), and not
  * the machine config, whose staleness limit the caller read *before* it wrote: a config file
  * being edited at that moment would otherwise fail a command whose note is already in the log,
  * and running it again would append a second note.
@@ -90,7 +90,7 @@ function guardChannel(
 
 /**
  * What the event records of the writer, once the gate is known: a delegate also needs a rule of
- * its own that covers this gate (its `answers` are not looked at, D-note-2).
+ * its own that covers this gate (its `answers` are not looked at, 392).
  */
 function noteInput(
   runtime: Runtime,

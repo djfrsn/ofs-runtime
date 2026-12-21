@@ -1,5 +1,5 @@
 /**
- * What the two test files of the note on a gate (`ofs gate note`, `D-note-1`) share: a scratch
+ * What the two test files of the note on a gate (`ofs gate note`, `391`) share: a scratch
  * home with one task waiting at its `ship` gate, a clock the test moves by whole minutes, and the
  * commands that write a note.
  *

@@ -25,6 +25,7 @@ import { ReadHome } from "../../src/runtime/read.js";
 import {
   FIXTURE_NOW,
   type FixtureManifest,
+  type FixtureOptions,
 } from "../../src/ui/fixture/make-fixture-home.js";
 import {
   startUiServer,
@@ -72,11 +73,12 @@ export interface SetupOptions {
 }
 
 /** Keep screenshot paths anonymous. Each browser file gets a private, writable copy. */
-export async function browserFixture() {
-  return copyFixture(
-    {},
-    { base: TEMP_BASE, prefix: "ofs-control-room-", folder: "fixture" },
-  );
+export async function browserFixture(options: FixtureOptions = {}) {
+  return copyFixture(options, {
+    base: TEMP_BASE,
+    prefix: "ofs-control-room-",
+    folder: "fixture",
+  });
 }
 
 export async function setup(options: SetupOptions = {}): Promise<Setup> {

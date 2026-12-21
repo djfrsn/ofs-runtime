@@ -116,7 +116,7 @@ runs them. When someone said they are looking at the gate, it also carries `note
 `delegate?`, `text`, `at`, `stale`): the note of `ofs gate note`. A note answers nothing and keeps
 nobody from answering, and **this server cannot write one**: only the CLI does, as for a delegate's
 answer. The standing statement was called `note` until the note took that name (decision
-`D-note-3`); `list_gates` still carries its own `note` beside `openGates`, which is that statement
+`393`); `list_gates` still carries its own `note` beside `openGates`, which is that statement
 for the list as a whole.
 
 **Runtime process.** `start_task` only queues the task. If no `ofs start` process is alive it

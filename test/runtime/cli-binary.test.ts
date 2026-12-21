@@ -2,12 +2,12 @@
  * The built CLI (`dist/cli/main.js`) for commands that run no agent turn, plus `ofs doctor`
  * in process. Every run sets OFS_HOME to a temp directory.
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import {
   cli,
   fakeDrivers,
@@ -19,13 +19,6 @@ import {
 } from "./helpers.js";
 
 const REPO = fileURLToPath(new URL("../..", import.meta.url));
-/**
- * Built into a package folder of its own, because another test file builds `dist/` at the same
- * time. It lives inside node_modules so the dependencies resolve; `schemas` and `package.json`
- * are linked next to its `dist` as in the package.
- */
-const PKG = join(REPO, "node_modules", ".cache", "ofs-m5-cli-test");
-const OUT = join(PKG, "dist");
 const temp = useTemp();
 
 /** The exit status and output of the built `ofs`. */
@@ -35,36 +28,18 @@ interface BinRun {
   stderr: string;
 }
 
-function bin(args: string[], home: string, cwd = REPO): BinRun {
-  const env = personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" });
-  const r = spawnSync(process.execPath, [join(OUT, "cli/main.js"), ...args], {
-    cwd,
-    encoding: "utf8",
-    env,
-  });
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
-}
-
 describe("ofs (built CLI, no agent turns)", () => {
-  beforeAll(() => {
-    rmSync(PKG, { recursive: true, force: true });
-    mkdirSync(PKG, { recursive: true });
-    symlinkSync(join(REPO, "schemas"), join(PKG, "schemas"), "dir");
-    symlinkSync(join(REPO, "package.json"), join(PKG, "package.json"));
-    execFileSync(
-      process.execPath,
-      [
-        fileURLToPath(
-          new URL("../../node_modules/typescript/bin/tsc", import.meta.url),
-        ),
-        "-p",
-        "tsconfig.build.json",
-        "--outDir",
-        OUT,
-      ],
-      { cwd: REPO, stdio: "pipe" },
-    );
-  }, 120_000);
+  const { entry: main } = useBuiltCli("modules");
+
+  function bin(args: string[], home: string, cwd = REPO): BinRun {
+    const env = personEnv({ OFS_HOME: home, OFS_HUMAN_NON_INTERACTIVE: "1" });
+    const r = spawnSync(process.execPath, [main(), ...args], {
+      cwd,
+      encoding: "utf8",
+      env,
+    });
+    return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+  }
 
   it("registers, maps, queues, lists and reports exit codes", () => {
     const home = temp("home");

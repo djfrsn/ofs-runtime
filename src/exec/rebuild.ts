@@ -17,7 +17,7 @@ export interface GateState {
   delegate?: string;
   channel?: string;
   /**
-   * The note that stands on the gate after these events (`ofs gate note`, `D-note-1`): who is
+   * The note that stands on the gate after these events (`ofs gate note`, `391`): who is
    * looking at it and what they are doing. No row of the state store holds one, so there is
    * nothing of it for `ofs verify` to compare; the replay carries it because a log that notes a
    * gate it never opened, or one that was answered, is a log this runtime cannot have written,
@@ -195,7 +195,7 @@ function recordAnswer(
   if (event.payload.delegate !== undefined)
     gate.delegate = event.payload.delegate;
   gate.channel = event.payload.channel;
-  // The answer ends the note for every reader (`D-note-1`).
+  // The answer ends the note for every reader (`391`).
   delete gate.note;
 }
 

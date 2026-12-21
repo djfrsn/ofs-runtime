@@ -1,7 +1,7 @@
 /**
  * What a note on a gate does **not** change — `ofs answer` behaves exactly as it did — and what
  * every reader shows of it: `ofs inbox`, `ofs show`, `ofs log`, `--json`, the MCP gate record, the
- * control room's API, and `ofs verify`, which has nothing of a note to compare (`D-note-1`).
+ * control room's API, and `ofs verify`, which has nothing of a note to compare (`391`).
  *
  * Writing a note is `gate-note.test.ts`. Every clock here is injected.
  */
@@ -165,7 +165,7 @@ describe("the readers of a gate's note", () => {
       expect(open?.note).toMatchObject(aged);
       expect(getTask(rt, g.taskId).openGates[0]?.note?.by).toBe("delegate");
       // The MCP gate record: `note` is the note, and the standing statement about who answers a
-      // gate moved to `humanAnswersOnly` (D-note-3).
+      // gate moved to `humanAnswersOnly` (393).
       const record = agentGate(present(open, "the open gate"));
       expect(record.note).toEqual(EXPECTED);
       expect(record.humanAnswersOnly).toContain(
@@ -281,7 +281,7 @@ describe("ofs verify and the note", () => {
     expect(report.consistent).toBe(true);
     expect(report.differences).toEqual([]);
     // The three events are in the log the comparison read: its event count is the task's whole
-    // log, and the rebuild it compares the rows against takes nothing from them (`D-note-1`).
+    // log, and the rebuild it compares the rows against takes nothing from them (`391`).
     const log = await g.run(["log", g.taskId, "--json"]);
     expect(report.events).toBe(log.out.trim().split("\n").length);
     expect(await payloads(g, "gate.noted")).toHaveLength(2);
@@ -292,7 +292,7 @@ describe("ofs verify and the note", () => {
     );
     expect(open?.note?.text).toBe("looking again");
 
-    // No column of the gates table holds a note: the log is the only place it is kept (D-note-1).
+    // No column of the gates table holds a note: the log is the only place it is kept (391).
     const db = new DatabaseSync(g.db, { readOnly: true });
     try {
       const columns = db

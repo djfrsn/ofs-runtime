@@ -431,7 +431,7 @@ answered gate shows none. A gate that was already answered, or whose task has fi
 note (exit 2).
 
 Who may write one follows [Who can answer a gate](#who-can-answer-a-gate), with two differences a
-note earns by not being an answer (decision `D-note-2`): a delegate needs a rule that covers the
+note earns by not being an answer (decision `392`): a delegate needs a rule that covers the
 gate, but the rule's `answers` are not looked at, and a gate that declares
 `x-ofs.answeredBy: person` still takes a delegate's note. Without `--as` the command goes through
 the human channel, as `ofs answer` does; with `--as` it does not, and it is refused inside an agent
@@ -441,7 +441,7 @@ session the runtime itself started. The MCP server and every other agent-facing 
 A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
 shown as stale by every reader. Staleness is computed when the note is read, from the event's time
 and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
-written to the log or the store (`D-note-1`). A reader that keeps an answer and shows it for a
+written to the log or the store (`391`). A reader that keeps an answer and shows it for a
 while reads again rather than ageing it itself: the control room's gate views re-read every minute
 ([`ui.md`](ui.md)), because a gate nobody touches sends no event while its note goes stale.
 
@@ -1044,7 +1044,7 @@ A **note** is not an answer: it records who is looking at an open gate and what 
 it holds nobody back from answering ([`ofs gate note`](#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)).
 Who may write one follows the two paths above — a person through the human channel, a delegate
 under a rule of its own — with two differences, because a note answers nothing (decision
-`D-note-2`): the rule's `answers` are not looked at, and a gate that declares
+`392`): the rule's `answers` are not looked at, and a gate that declares
 `x-ofs.answeredBy: person` still takes a delegate's note, since only answering it is a person's.
 Like an answer, a note is refused inside an agent session the runtime started, and only the CLI
 writes one: no MCP tool and no other agent-facing interface can.

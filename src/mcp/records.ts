@@ -56,7 +56,7 @@ export interface AgentGate {
   humanRunsOneOf: string[];
   /**
    * The standing statement that only the human answers a gate. It was called `note` until the
-   * note of `ofs gate note` took that name (decision D-note-3): one record cannot have two fields
+   * note of `ofs gate note` took that name (decision 393): one record cannot have two fields
    * called `note`, and the note is the one a reader looks for under that name.
    */
   humanAnswersOnly: string;

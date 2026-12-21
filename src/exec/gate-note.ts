@@ -3,7 +3,7 @@
  *
  * The note is kept in the log and nowhere else: there is no column and no cache of it, so every
  * reader folds the few event types below and the state store holds nothing about a note that
- * could disagree with the log (decision D-note-1). The newest `gate.noted` of a gate is the note
+ * could disagree with the log (decision 391). The newest `gate.noted` of a gate is the note
  * readers show; `gate.note_cleared` withdraws it and `gate.answered` ends it, so an answered gate
  * shows none while the log keeps every note it ever had.
  *

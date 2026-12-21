@@ -66,8 +66,9 @@ tarball holds, so a file the CLI needs that `files` leaves out fails it, and so 
 does not load. Because that `node_modules` holds the dev dependencies too, the same file reads
 the imports of every shipped module and fails on a package that `dependencies` does not declare.
 It does not exercise npm's own resolution of the dependency tree or the `node_modules/.bin` shim.
-No test file writes the repository's `dist/`: each one that needs a build makes it in a folder of
-its own, so the tarball is never packed from a build that is being rewritten.
+The binary tests share a fresh build under `node_modules/.cache/` for each run. They compile
+the modules once and bundle the CLI entry in a separate copy of the package. The packed-package
+test reads the checkout's existing `dist/`, which the tests leave untouched.
 
 `npm run startup` (`scripts/startup-time.mjs`) reports wall-clock times for `node -e 0`,
 `ofs --version`, `ofs --help` and `ofs tasks` over several runs, on a scratch home it builds
@@ -180,10 +181,19 @@ set the speed. So:
 - A test that needs a repository holding some files does not run `git init`, `add` and `commit`
   itself: `copyRepo` and `copyRemote` in `test/helpers/repo-template.ts` build it with git once
   per test process and copy it. A test builds its own only when the history is what it tests
-  (several commits, branches, a merge). A copy is a real repository, and a test may change it.
+  (several commits, branches, a merge). For repeated setup with the same history, use
+  `copyGitFixture` with a unique scenario name that includes every option affecting setup.
+  The commits and refs are real. Each test may change its own copy.
+- Benchmark suites share one history built by `examples/bench/make-repo.mjs` per run.
+  Each suite copies the whole repository before checking out a commit or creating worktrees.
+  A watch rerun uses a new build folder. Outside global setup the fixture script runs directly.
 - The control room's tests get a fixture home from `makeFixture()` (`test/ui/helpers.ts`), which
   copies one built per run (`test/ui/fixture-template.ts`, made ready by
-  `test/helpers/global-setup.ts`). The copy's paths and factory ids are rewritten to its own.
+  `test/helpers/global-setup.ts`). The template records which files contain its
+  paths or factory ids after the databases are checkpointed. Each copy rewrites those files
+  before renaming the factory folders.
+  For the large case, the fixture builder adds the bulk factory and 5,000-event task only
+  to the private copy. The standard histories are built once across sizes.
 
 A test does not start a program it has just written when the same program can be written once
 for the whole run: a macOS machine assesses a program the first time it starts at a path it has

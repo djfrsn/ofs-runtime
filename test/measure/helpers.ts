@@ -1,9 +1,17 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  writeFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll, beforeAll, inject } from "vitest";
+import { buildOnce } from "../helpers/build-once.js";
 import { z } from "zod";
 import { validateFactory } from "../../src/load/index.js";
 import type {
@@ -29,36 +37,60 @@ interface MadeFixtureRepo extends FixtureRepo {
   cleanup: () => void;
 }
 
-/** Runs the fixture script into a fresh temp directory; returns the directory and `label -> sha`. */
-export function makeFixtureRepo(): MadeFixtureRepo {
+/** Copy the shared history, or run the fixture script directly outside the test runner. */
+export function makeFixtureRepo(source?: string): MadeFixtureRepo {
   const holder = realpathSync.native(
     mkdtempSync(join(tmpdir(), "ofs-bench-repo-")),
   );
   const dir = join(holder, "fixture");
-  const out = execFileSync(process.execPath, [MAKE_REPO, dir], {
+  try {
+    const out = source
+      ? readFileSync(join(source, "commits"), "utf8")
+      : buildRepo(dir);
+    if (source) cpSync(join(source, "repo"), dir, { recursive: true });
+    return {
+      dir,
+      shas: parseCommits(out),
+      cleanup: () => rmSync(holder, { recursive: true, force: true }),
+    };
+  } catch (error) {
+    rmSync(holder, { recursive: true, force: true });
+    throw error;
+  }
+}
+
+function buildRepo(dir: string): string {
+  return execFileSync(process.execPath, [MAKE_REPO, dir], {
     encoding: "utf8",
   });
+}
+
+function parseCommits(out: string): FixtureRepo["shas"] {
   const shas: Record<string, string> = {};
   for (const line of out.trim().split("\n")) {
     const [sha, label] = line.split(" ");
     if (sha && label) shas[label] = sha;
   }
-  return {
-    dir,
-    shas,
-    cleanup: () => rmSync(holder, { recursive: true, force: true }),
-  };
+  return shas;
 }
 
-/** One fixture repository for a whole test file. */
+/** Each suite owns its checkout, even when workers share the pinned history. */
 export function useFixtureRepo(): Readonly<FixtureRepo> {
   const state: MadeFixtureRepo = {
     dir: "",
     shas: {},
     cleanup: () => {},
   };
-  beforeAll(() => {
-    Object.assign(state, makeFixtureRepo());
+  beforeAll(async () => {
+    const root = inject("testBuildRoot");
+    const source = root && join(root, "bench");
+    if (source) {
+      await buildOnce(source, () => {
+        const out = buildRepo(join(source, "repo"));
+        writeFileSync(join(source, "commits"), out);
+      });
+    }
+    Object.assign(state, makeFixtureRepo(source));
   });
   afterAll(() => state.cleanup());
   return state;

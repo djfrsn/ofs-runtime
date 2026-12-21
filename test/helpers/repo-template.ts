@@ -54,45 +54,59 @@ function writeFiles(dir: string, files: Record<string, string>): void {
   }
 }
 
-/** A repository on `main` with one commit, `initial`, holding `files`. */
-function build(
-  kind: "checkout" | "remote",
-  files: Record<string, string>,
-): string {
-  const key = `${kind}\0${JSON.stringify(files)}`;
+/** Builds one fixture in this process and keeps it for the next copy. */
+function build(key: string, seed: (dir: string) => void): string {
   const known = built.get(key);
   if (known !== undefined) return known;
-  const root = mkdtempSync(join(templates(), `${kind}-`));
-  const work = kind === "remote" ? join(root, "seed") : join(root, "repo");
-  mkdirSync(work, { recursive: true });
-  git(work, "init", "-q", "-b", "main");
-  writeFiles(work, files);
-  git(work, "add", ".");
-  git(work, "commit", "-q", "-m", "initial");
-  let result = work;
-  if (kind === "remote") {
-    result = join(root, "remote.git");
-    mkdirSync(result);
-    git(result, "init", "--bare", "-q", "-b", "main");
-    git(work, "remote", "add", "origin", result);
-    git(work, "push", "-q", "origin", "main");
+  const dir = mkdtempSync(join(templates(), "repo-"));
+  try {
+    seed(dir);
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
   }
-  built.set(key, result);
-  return result;
+  built.set(key, dir);
+  return dir;
+}
+
+/** A repository on `main` with one commit, `initial`, holding `files`. */
+function checkout(files: Record<string, string>): string {
+  return build(`checkout\0${JSON.stringify(files)}`, (dir) => {
+    git(dir, "init", "-q", "-b", "main");
+    writeFiles(dir, files);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", "initial");
+  });
+}
+
+function copy(source: string, dir: string): string {
+  mkdirSync(dir, { recursive: true });
+  cpSync(source, dir, { recursive: true });
+  return dir;
 }
 
 /** A copy of the repository of `files` in `dir`: `main` with one commit, no remote. */
 export function copyRepo(dir: string, files: Record<string, string>): string {
-  mkdirSync(dir, { recursive: true });
-  cpSync(build("checkout", files), dir, { recursive: true });
-  return dir;
+  return copy(checkout(files), dir);
 }
 
 /** A copy of a bare repository holding the same, at `dir`: `main` with one commit. */
 export function copyRemote(dir: string, files: Record<string, string>): string {
-  mkdirSync(dir, { recursive: true });
-  cpSync(build("remote", files), dir, { recursive: true });
-  return dir;
+  const source = build(`remote\0${JSON.stringify(files)}`, (bare) => {
+    const work = checkout(files);
+    git(bare, "init", "--bare", "-q", "-b", "main");
+    git(work, "push", "-q", bare, "main");
+  });
+  return copy(source, dir);
+}
+
+/** A copy of a real repository for a named scenario whose setup takes more than a file map. */
+export function copyGitFixture(
+  dir: string,
+  scenario: string,
+  seed: (dir: string) => void,
+): string {
+  return copy(build(`scenario\0${scenario}`, seed), dir);
 }
 
 /** What `git remote add origin <url>` writes to a repository's config. */

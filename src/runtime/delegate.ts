@@ -68,7 +68,7 @@ function personOnly(store: Store, gate: GateRecord): boolean {
  * The rule of `delegate` that covers this gate, or the sentence that refuses it. `action` is what
  * the delegate was asked to do, for the refusal (`answer a gate`, `note a gate`). What the rule's
  * `answers` allow is not looked at here: an answer is checked against them, a note is not
- * (decision D-note-2).
+ * (decision 392).
  */
 export function coveringRuleOf(
   runtime: Runtime,
