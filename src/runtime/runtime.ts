@@ -38,7 +38,7 @@ import type { ForgeFetch } from "../identity/forge.js";
 import { machineIdentities } from "../identity/machine.js";
 import type { Identities } from "../identity/tokens.js";
 import { MachineState, type MachineTiming } from "./machine.js";
-import { ReviewPolicy } from "../review/policy.js";
+import { reviewPolicyFor, type ReviewPolicy } from "../review/policy.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 
 /** What a driver factory gets to build the agent driver of one factory. */
@@ -472,7 +472,7 @@ export class Runtime {
       // The factory's own files, before this machine's roles: the machine config is not in it.
       digest: factoryDigest(validated),
       fresh: () => this.freshDigest(entry),
-      review: new ReviewPolicy({ roles: config.roles ?? {} }),
+      review: reviewPolicyFor(config.roles ?? {}, validated, adapters),
       // The commands the runtime runs for this factory see the fixed list and the names this
       // machine passes through, and nothing else of the runtime's environment (docs/config.md).
       commands: { parent: this.env, pass: config.commands.env.pass },

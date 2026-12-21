@@ -15,6 +15,7 @@ import type {
   RiskTier,
 } from "../exec/events.js";
 import { newEvent } from "../exec/events.js";
+import { effortLevel, taskEffort, type TaskEffort } from "../exec/effort.js";
 import type { Store } from "../exec/store.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -26,6 +27,7 @@ import type {
   Scope,
   Stage,
 } from "../model/types.js";
+import type { AdapterConfig } from "../harness/adapters.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
 import { readReviewContext } from "./evidence.js";
 import { reviewPrompt } from "./prompt.js";
@@ -36,12 +38,48 @@ import {
   chooseReviewer,
   reviewerCandidates,
   type AuthorModel,
+  type ReviewerCandidate,
 } from "./select.js";
 import { rawReview, type ReviewSettings } from "./settings.js";
+
+/**
+ * The reasoning level a worker declares in the **factory files** (its own `harness`, `model` or
+ * `workerDefaults`), before this machine's roles replaced its harness, and only when the given
+ * adapter can select a level at all — the same condition `mappedHarness` keeps it under. The
+ * runtime answers it, because only it holds the factory as its files resolve and the adapters.
+ */
+export type DeclaredLevel = (
+  workerId: string,
+  adapter: string,
+) => string | undefined;
 
 export interface ReviewPolicyOptions {
   /** The machine config's `roles`. Without them a review stage reviews with its worker's own harness. */
   roles?: Readonly<Record<string, RoleMapping>>;
+  /** The level a worker declares in the factory files (above). Without it there is no fallback. */
+  declaredLevel?: DeclaredLevel;
+}
+
+/**
+ * The review policy of one factory on this machine: the roles it maps, and the reasoning level
+ * each worker declares in the factory's own files — read from the factory as its files resolve
+ * (before `applyRoles` replaced any harness), and only for an adapter that can select a level,
+ * the condition `mappedHarness` keeps such a level under.
+ */
+export function reviewPolicyFor(
+  roles: Readonly<Record<string, RoleMapping>>,
+  factory: Pick<EffectiveFactory, "workers">,
+  adapters: Readonly<Record<string, AdapterConfig>>,
+): ReviewPolicy {
+  return new ReviewPolicy({
+    roles,
+    declaredLevel: (workerId, adapter) => {
+      const level = factory.workers[workerId]?.harness.reasoningLevel;
+      const selectable =
+        adapters[adapter]?.capabilities.reasoningLevel === true;
+      return level !== undefined && selectable ? level : undefined;
+    },
+  });
 }
 
 export interface ReviewPlanInput {
@@ -148,11 +186,50 @@ function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
   return out;
 }
 
+/** What `reviewerLevel` resolves the level of one visit's reviewer from. */
+interface ReviewerLevelAsk {
+  candidate: ReviewerCandidate;
+  reviewWorker: EffectiveWorker;
+  effort: TaskEffort;
+  role: string | undefined;
+  /** `ReviewPolicyOptions.declaredLevel`, or nothing when the caller gave none. */
+  declared: DeclaredLevel | undefined;
+}
+
+/**
+ * The reasoning level the reviewer runs at, highest first (docs/review.md, decision D-run-3):
+ *
+ * 1. the level the task asked for for this role (`ofs run --effort`);
+ * 2. the `reasoningLevel` of the entry the reviewer came from — the role's own mapping, one of
+ *    its `candidates`, or the `escalation` of either at high risk;
+ * 3. the level the review worker declares in the factory files, which belongs to the worker and
+ *    not to any one entry, so whichever model reviews keeps it (`declaredLevel`, which the
+ *    runtime answers only for an adapter that can select a level);
+ * 4. else nothing, and the agent's own default stands.
+ *
+ * The already-mapped harness is deliberately not read: its level is the primary mapping's where
+ * the mapping names one, and lending that to another entry's model would raise a review nobody
+ * asked to raise.
+ *
+ * It is resolved here, so `review.assigned.reasoningLevel` is the level the turns of that visit
+ * really use: the reviewer's harness is built from the assignment and from nothing else.
+ */
+function reviewerLevel(ask: ReviewerLevelAsk): string | undefined {
+  const { candidate } = ask;
+  return (
+    effortLevel(ask.effort, ask.role) ??
+    candidate.reasoningLevel ??
+    ask.declared?.(ask.reviewWorker.id, candidate.adapter)
+  );
+}
+
 export class ReviewPolicy {
   private readonly roles: Readonly<Record<string, RoleMapping>>;
+  private readonly declaredLevel: DeclaredLevel | undefined;
 
   constructor(options: ReviewPolicyOptions = {}) {
     this.roles = options.roles ?? {};
+    this.declaredLevel = options.declaredLevel;
   }
 
   private mappingOf(
@@ -233,9 +310,10 @@ export class ReviewPolicy {
       authorModel,
     );
     const c = choice.candidate;
+    const role = workerRole(reviewWorker);
     const assigned: ReviewAssignment = {
       visit,
-      role: workerRole(reviewWorker) ?? "(none)",
+      role: role ?? "(none)",
       adapter: c.adapter,
       model: c.model,
       author,
@@ -245,8 +323,14 @@ export class ReviewPolicy {
       escalated: c.escalated,
       escalationMissing: c.escalationMissing,
     };
-    if (c.reasoningLevel !== undefined)
-      assigned.reasoningLevel = c.reasoningLevel;
+    const level = reviewerLevel({
+      candidate: c,
+      reviewWorker,
+      effort: taskEffort(events),
+      role,
+      declared: this.declaredLevel,
+    });
+    if (level !== undefined) assigned.reasoningLevel = level;
     out.push(
       newEvent("review.assigned", assigned, {
         ...input.context,

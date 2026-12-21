@@ -70,7 +70,7 @@ and a head and tail excerpt.
 
 | Type | Payload | When |
 | --- | --- | --- |
-| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
+| `task.created` | `request`, `entryStage?`, `risk?` (the tier declared with `ofs run --risk`), `ticket?` (the key given with `ofs run --ticket` or `start_task`'s `ticket`, checked against the pattern before the task exists; [delivery.md](delivery.md#the-description)), `onto?` (`{ task, branch }`: the task this one was started on top of with `ofs run --onto` or `start_task`'s `onto`, and that task's branch read from its own `workspace.prepared`; [delivery.md](delivery.md#a-task-on-top-of-another-task)), `effort?` (the reasoning level the task runs at per role, given with `ofs run --effort` or `start_task`'s `effort`, in place of the role's configured one; [cli.md](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)), `position` (initial), `factoryDigest?` (SHA-256 of the resolved factory the task runs under; absent in a log written before 0.2.3) | `createTask` |
 | `task.completed` | `result` (`{ stages, endedAt }` of the root scope) | the root scope reached `end` |
 | `task.failed` | `reason`, `step` (phase that failed) | attempts, visits or decision re-asks exhausted; configuration error |
 | `task.cancelled` | `reason`, `by`, `channel`, `interactive?` | `cancelTask` (human) |
@@ -470,7 +470,7 @@ Written at the start of a review stage's visit (`x-ofs.review`), in that stage's
 | Type | Payload | When |
 | --- | --- | --- |
 | `risk.computed` | `visit`, `tier` (`low`, `medium` or `high`), `mechanicalTier` (from `x-ofs.risk` and the diff), `declaredTier` (`ofs run --risk`, or null), `modelTier` (the highest `x-risk` an earlier stage output, or null), `reasons` (one line per rule matched, raise applied, or value ignored) | every visit of a review stage |
-| `review.assigned` | `visit`, `role`, `adapter`, `model`, `reasoningLevel?`, `author` (worker), `authorAdapter`, `authorModel`, `independence` (`different-family`, `different-model` or `same-model-new-session`), `escalated`, `escalationMissing` | tier medium or high: the reviewer chosen. The envelope's `adapter` and `model` are the reviewer's |
+| `review.assigned` | `visit`, `role`, `adapter`, `model`, `reasoningLevel?`, `author` (worker), `authorAdapter`, `authorModel`, `independence` (`different-family`, `different-model` or `same-model-new-session`), `escalated`, `escalationMissing` | tier medium or high: the reviewer chosen. The envelope's `adapter` and `model` are the reviewer's; `reasoningLevel` is the level its turns run at, resolved when the visit started — the task's `--effort` for that role, else the entry's own, else the review worker's ([review.md](review.md#roles)) |
 | `review.skipped` | `visit`, `tier`, `reason` | tier low: no reviewer turn; the stage's outputs are a synthetic approval with `skipped: true` |
 
 ### A review posted on the pull request

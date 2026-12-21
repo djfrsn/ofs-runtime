@@ -13,6 +13,7 @@ import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { answererText } from "../exec/answerer.js";
+import { taskEffort, type TaskEffort } from "../exec/effort.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -89,6 +90,11 @@ export interface TaskSummary {
    * for a task that stands on its own (docs/delivery.md).
    */
   onto?: TaskOnto;
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
+   * `effort`), read from its log. Absent for a task that asked for none (docs/cli.md).
+   */
+  effort?: TaskEffort;
   /**
    * The stack the task's pull request is in, read from its log. Absent when it is in none.
    */
@@ -205,12 +211,15 @@ export function taskSummary(
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all three: the pull request, the task this one is on top of, and its stack.
+  // answers all of them: the pull request, the task this one is on top of, its stack, and the
+  // effort it asked for (`task.created` is in that list).
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
   const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
   if (onto !== undefined) out.onto = onto;
+  const effort = taskEffort(events);
+  if (Object.keys(effort).length > 0) out.effort = effort;
   const stack = taskStack(events);
   if (stack !== undefined) out.stack = stack;
   const artifacts = taskArtifacts(events);

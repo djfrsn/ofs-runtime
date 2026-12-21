@@ -1,7 +1,7 @@
 import type { RunOptions } from "../actions/run.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     program
@@ -21,6 +21,11 @@ export const runCommand: CliCommand = {
       .option(
         "--risk <tier>",
         "declare a risk tier for review stages: low, medium or high (it can raise the computed tier, never lower it)",
+      )
+      .option(
+        "--effort <level>",
+        "reasoning level for this task only, in place of the configured one: `<level>` for the role `worker` (the implementer), or `<role>=<level>` for another role; repeatable (docs/cli.md)",
+        (value: string, all: string[] = []) => [...all, value],
       )
       .option(
         "--ticket <key>",

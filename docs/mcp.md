@@ -69,7 +69,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -86,6 +86,17 @@ blueprint's start. It is refused, as a tool error that names the stage, when the
 (`x-ofs.deliver`) or reaches a delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
 review to a pull request.
+
+**The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
+of the levels the machine config gives the roles — the same forms as `ofs run --effort`
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)):
+`["high"]` is the level of the role `worker` (the one that does the work) and `["reviewer=high"]`
+names another role. One entry per role; the same role twice, an empty level, a level that is not
+a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
+all) and a role name that is not one are tool errors before the task is created. The level
+holds for the whole task and is on its record (`effort`), which `get_task` returns. Pass it only
+when the user asks for a level: which levels an agent offers is the agent's own business, and
+nothing in the runtime chooses one.
 
 **The ticket** (`start_task`): `ticket` is the key of the ticket the task belongs to. The
 description of the pull request the runtime opens carries one line with it, as a link when the

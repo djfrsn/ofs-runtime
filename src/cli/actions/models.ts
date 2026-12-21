@@ -1,12 +1,45 @@
 /** The work of `ofs models`; `src/cli/commands/models.ts` declares the command. */
 import { resolveAdapters } from "../../harness/adapters.js";
-import { listAdapterModels, type AdapterModels } from "../../harness/models.js";
+import {
+  listAdapterModels,
+  type AdapterModels,
+  type ListModelsOptions,
+} from "../../harness/models.js";
 import type { CliContext, CliIO } from "../context.js";
 import { EXIT } from "../exit.js";
 import { json, withRuntime } from "../shared.js";
 
 export interface ModelsFlags {
   json?: boolean;
+  /** Select this model in the session before the levels are read. */
+  model?: string;
+}
+
+/**
+ * The reasoning levels the agent offers for the model the session is on: what a role's
+ * `reasoningLevel` and `ofs run --effort` may name. Another model may offer other levels, so the
+ * line says which model these came from, and whether `--model` chose it.
+ */
+function printLevels(io: CliIO, found: AdapterModels): void {
+  const levels = found.levels;
+  if (levels === undefined) {
+    io.stdout(
+      "it reports no reasoning level option for this session, so a level cannot be selected for it.\n",
+    );
+    return;
+  }
+  // Whichever of the two the session is on; `selected` also names the model of an adapter that
+  // takes it in the environment and reports no option of its own.
+  const model =
+    found.selected === undefined
+      ? (found.default ?? "the agent's own")
+      : `${found.selected} (selected)`;
+  io.stdout(
+    `reasoning levels (option \`${levels.option}\`, for model ${model}): ${levels.values.join(", ")}; now ${levels.current}\n`,
+  );
+  io.stdout(
+    "use one as a role's `reasoningLevel` in the machine config, or with `ofs run --effort`.\n",
+  );
 }
 
 function printModels(io: CliIO, found: AdapterModels): void {
@@ -19,6 +52,7 @@ function printModels(io: CliIO, found: AdapterModels): void {
         ? `  it takes the model from ${found.env}, so a worker's \`model\` still reaches it; the agent itself decides which ids it accepts.\n`
         : "  a worker's `model` cannot be selected for this adapter; the agent uses whatever it is configured with.\n",
     );
+    printLevels(io, found);
     return;
   }
   io.stdout(
@@ -29,6 +63,8 @@ function printModels(io: CliIO, found: AdapterModels): void {
     const parts = [
       model.name,
       model.group ? `in ${model.group}` : undefined,
+      // The session is on this one: the agent's own default, or what `--model` selected.
+      model.selected ? "(selected)" : undefined,
       model.default ? "(default)" : undefined,
     ].filter((p) => p !== undefined);
     io.stdout(
@@ -38,6 +74,7 @@ function printModels(io: CliIO, found: AdapterModels): void {
   io.stdout(
     "use an id as a worker's `model` (or `workerDefaults.model`) in the factory.\n",
   );
+  printLevels(io, found);
 }
 
 /** The models that adapter's agent offers here. Sends no prompt. */
@@ -55,9 +92,9 @@ export function modelsAction(
       );
       return EXIT.usage;
     }
-    const found = await listAdapterModels(name, adapter, {
-      env: runtime.env,
-    });
+    const listOptions: ListModelsOptions = { env: runtime.env };
+    if (opts.model !== undefined) listOptions.model = opts.model;
+    const found = await listAdapterModels(name, adapter, listOptions);
     if (opts.json) json(context.io, found);
     else printModels(context.io, found);
     return EXIT.ok;

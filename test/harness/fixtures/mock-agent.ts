@@ -7,7 +7,9 @@
  *   MOCK_LOAD       `0` to not advertise `loadSession`
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
- *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_MODELS     `0` for no `model` option, `sticky` to answer a change and ignore it, `alias`
+ *                   to resolve a selected model to a name of its own (`<id>-alias`). `mock-large`
+ *                   offers the extra reasoning level, as an agent may offer them per model.
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -99,29 +101,24 @@ function configOptions(session: MockSession): SessionConfigOption[] {
     id: string,
     category: string,
     values: string[],
+    names: string[] = values,
   ): SessionConfigOption => ({
     id,
     name: id,
     category,
     type: "select",
     currentValue: session.config[id] ?? values[0] ?? "",
-    options: values.map((value) => ({ value, name: value })),
+    options: values.map((value, i) => ({ value, name: names[i] ?? value })),
   });
-  const models: SessionConfigOption = {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: session.config["model"] ?? "mock-small",
-    options: [
-      { value: "mock-small", name: "Mock Small" },
-      { value: "mock-large", name: "Mock Large" },
-    ],
-  };
+  const ids = ["mock-small", "mock-large"];
+  const large = session.config["model"] === "mock-large";
+  const levels = large ? ["low", "high", "extra"] : ["low", "high"];
   return [
     select("mode", "mode", ["auto", "ask"]),
-    ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
-    select("effort", "thought_level", ["low", "high"]),
+    ...(process.env["MOCK_MODELS"] === "0"
+      ? []
+      : [select("model", "model", ids, ["Mock Small", "Mock Large"])]),
+    select("effort", "thought_level", levels),
   ];
 }
 
@@ -332,13 +329,15 @@ const app = agent({ name: "mock-agent" })
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     const option = configOptions(session).find((o) => o.id === params.configId);
     const value = String(params.value);
-    const allowed =
-      option && option.type === "select"
-        ? option.options.map((o) => ("value" in o ? o.value : ""))
-        : [];
-    if (!allowed.includes(value))
+    const choices = option?.type === "select" ? option.options : [];
+    if (!choices.some((o) => "value" in o && o.value === value))
       throw RequestError.invalidParams({ value }, `unknown value ${value}`);
-    session.config[params.configId] = value;
+    // `sticky`: answer as if the change was taken, and keep the value it had. `alias`: take it
+    // and report a name of its own, as an agent that resolves `claude-haiku-4-5` to `haiku` does.
+    const mode = process.env["MOCK_MODELS"];
+    const alias = mode === "alias" && params.configId === "model";
+    if (mode !== "sticky")
+      session.config[params.configId] = alias ? `${value}-alias` : value;
     return { configOptions: configOptions(session) };
   })
   .onNotification("session/cancel", ({ params }) => {
