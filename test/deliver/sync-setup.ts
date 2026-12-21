@@ -79,8 +79,12 @@ export function created(taskId: string, onto?: TaskOnto): OfsEvent {
   return { ...envelope(taskId, 1), type: "task.created", payload };
 }
 
-/** The `deliver.pull_request` of a task that was delivered. */
-export function delivered(taskId: string, number: number): OfsEvent {
+/** The `deliver.pull_request` of a task that was delivered, against `base`. */
+export function delivered(
+  taskId: string,
+  number: number,
+  base = "main",
+): OfsEvent {
   return {
     ...envelope(taskId, 3),
     type: "deliver.pull_request",
@@ -90,10 +94,25 @@ export function delivered(taskId: string, number: number): OfsEvent {
       action: "opened",
       url: `https://github.com/example/demo-app/pull/${number}`,
       number,
-      base: "main",
+      base,
       head: `ofs/${taskId}`,
       commit: "0".repeat(40),
       draft: false,
+    },
+  };
+}
+
+/** The `deliver.stack_linked` of a task whose pull request is in a stack. */
+export function stackLinked(taskId: string, onto: string): OfsEvent {
+  return {
+    ...envelope(taskId, 4),
+    type: "deliver.stack_linked",
+    payload: {
+      visit: 1,
+      attempt: 1,
+      onto,
+      urls: ["https://github.com/example/demo-app/pull/1"],
+      result: "created",
     },
   };
 }

@@ -68,6 +68,11 @@ describe("a delivery that syncs, again", () => {
       "the fetch of main from the remote origin failed",
     );
     expect(sync?.reason).not.toContain("nowhere");
+    // The last look before the push failed too, and says so: the delivery went on without it.
+    expect(syncs(events).map((p) => [p.outcome, p.recheck])).toEqual([
+      ["failed", undefined],
+      ["failed", true],
+    ]);
     expect(pushed(events)).toEqual([sync?.head]);
     expect(checked(events)).toEqual([sync?.head]);
     const log = await cli(["log", id], s.opts);

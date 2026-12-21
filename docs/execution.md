@@ -730,12 +730,14 @@ worktree such as `origin/HEAD`, which the task's agent can move (E6,
   `%OFS_TASK_BASE%` there.
 - A proof command keeps its own rule ([proof.md](proof.md)) and is not given it:
   it runs in a clean checkout of its own, which is not the task's workspace.
-- **After a target sync** ([delivery.md](delivery.md#syncing-with-the-target-branch)) it is the
-  merge base of the target the task's log says it last synced with and the worktree's `HEAD`,
-  when that commit descends from the recorded base: the target's commits a merge brought in
-  are not the task's change, so `git diff "$OFS_TASK_BASE" HEAD` stays the task's own. Until the
-  branch holds that target (a conflict the implementer has not merged yet), and for a task that
-  never synced, it is the recorded base (decision D-sync-1).
+- **After a target sync** ([delivery.md](delivery.md#syncing-with-the-target-branch)) it is
+  measured from the target the task's log says it last synced with, so the target's commits a
+  merge brought in are not the task's change and `git diff "$OFS_TASK_BASE" HEAD` stays the
+  task's own. Once `HEAD` holds that target, it is the target itself (also for a task whose
+  parent was squash-merged into it). Before that — a conflict the implementer has not merged
+  yet — it is the merge base of the target and `HEAD` when that descends from the recorded base:
+  after a first conflict that is the recorded base, after a later one the earlier target the
+  branch already holds. For a task that never synced it is the recorded base (decision D-sync-1).
 
 ### Documents of a task
 

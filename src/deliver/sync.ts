@@ -18,6 +18,7 @@
  * `syncBranch`): the task's log, never a file an agent can write. `git` runs with the delivery's
  * environment, hooks off and no prompt; no URL of a remote and no output of git is recorded.
  */
+import { lstatSync } from "node:fs";
 import { join } from "node:path";
 import { buildCommandEnv, type CommandEnvRule } from "../exec/command-env.js";
 import type { OfsEvent } from "../exec/events.js";
@@ -223,17 +224,19 @@ async function mergeTarget(
     const all = [...new Set(names.filter((p) => p !== ""))];
     return { ...found, outcome: "conflict", all, ...listed(all, "conflicts") };
   }
+  // The target is known and the branch does not hold it: a merge that cannot be made stops
+  // the delivery rather than let it publish a commit known to lack its target.
   if (merged.code !== 0 || !SHA.test(tree))
     return {
       ...found,
-      outcome: "failed",
+      outcome: "blocked",
       reason: `git could not merge ${target} without a worktree (git exited with ${merged.code ?? "no code"}; the sync needs git 2.38 or later)`,
     };
   const commit = await commitMerge(git, dir, { ...at, tree });
   if (commit === undefined)
     return {
       ...found,
-      outcome: "failed",
+      outcome: "blocked",
       reason: `git could not write the merge commit of ${target}`,
     };
   return {
@@ -316,24 +319,63 @@ export async function syncTarget(ask: SyncAsk): Promise<SyncResult> {
   return { payload, conflicts: all };
 }
 
+/** The paths `to` adds over `from` that are on disk already: files git does not track there. */
+async function inTheWay(
+  git: Git,
+  dir: string,
+  at: { from: string; to: string },
+): Promise<string[]> {
+  const added = await git([
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "-z",
+    "--diff-filter=A",
+    at.from,
+    at.to,
+  ]);
+  if (added.code !== 0) return [];
+  return added.stdout
+    .split("\0")
+    .filter((p) => p !== "" && onDisk(join(dir, p)));
+}
+
+function onDisk(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Moves the task's branch to a merge the log names (`from` is its first parent): a fast-forward,
- * and only when the worktree is on the task's branch, at `from`, with no change to a tracked file.
- * Anything else is left exactly as it is, and the delivery's candidate check refuses it as it
- * refuses any other change; nothing is reset. Safe to repeat: at `to` already, nothing is done.
+ * and only when the worktree is on the task's branch, at `from`, with no change to a tracked file,
+ * and when the merge adds no path that is on disk already. git would overwrite an ignored file
+ * whose path the target starts to track, so such paths are returned and nothing is moved; the
+ * caller sends them through `rework`. Anything else is left exactly as it is, and the delivery's
+ * candidate check refuses it as it refuses any other change; nothing is reset. A cancelled run
+ * moves nothing. Safe to repeat: at `to` already, nothing is done.
  */
 export async function advanceToMerge(
-  ask: GitAsk & { from: string; to: string },
-): Promise<void> {
+  ask: GitAsk & { from: string; to: string; signal?: AbortSignal | undefined },
+): Promise<{ inTheWay: string[] }> {
+  const none = { inTheWay: [] };
   const tool = tools(ask);
   const [repo, ...more] = workspaceRecord(ask.events)?.repos ?? [];
-  if (tool === undefined || repo === undefined || more.length > 0) return;
+  if (tool === undefined || repo === undefined || more.length > 0) return none;
   const dir = join(taskWorkspacePath(ask.paths, ask.taskId), repo.dir);
   const git = gitIn(tool.gitPath, tool.run, dir);
-  if ((await revParse(git, "HEAD")) !== ask.from) return;
+  if ((await revParse(git, "HEAD")) !== ask.from) return none;
   const on = await git(["symbolic-ref", "--quiet", "HEAD"]);
-  if (on.code !== 0 || on.stdout.trim() !== `refs/heads/${repo.branch}`) return;
+  if (on.code !== 0 || on.stdout.trim() !== `refs/heads/${repo.branch}`)
+    return none;
   const status = await git(["status", "--porcelain", "--untracked-files=no"]);
-  if (status.code !== 0 || status.stdout.trim() !== "") return;
+  if (status.code !== 0 || status.stdout.trim() !== "") return none;
+  const blocking = await inTheWay(git, dir, ask);
+  if (blocking.length > 0) return { inTheWay: blocking };
+  if (ask.signal?.aborted) return none;
   await git([...QUIET, "merge", "--ff-only", "--quiet", ask.to]);
+  return none;
 }

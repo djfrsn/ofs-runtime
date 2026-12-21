@@ -46,6 +46,8 @@ function title(p: Synced): string {
       return `Merging ${target} conflicts: sent back through rework`;
     case "refused":
       return `Merging ${target} refused: sent back through rework`;
+    case "blocked":
+      return `Merging ${target} could not be done: nothing is pushed`;
     default:
       return "Target branch not synced: the delivery goes on without it";
   }
@@ -82,7 +84,7 @@ function Files(props: {
 function DeliverSynced(props: BodyProps) {
   const p = synced.parse(props.event.payload);
   const fetch = p.fetchMs === undefined ? "" : ` · fetch ${p.fetchMs} ms`;
-  const when = p.recheck ? " · the target moved while the checks ran" : "";
+  const when = p.recheck ? " · the last look before the push" : "";
   return (
     <>
       <Title>

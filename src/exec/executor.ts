@@ -44,9 +44,11 @@ import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { commandTaskBase, withTaskBase } from "./task-base.js";
 import {
   deliveryHead,
-  recheckDue,
+  inTheWayRepair,
+  lastLookDue,
   syncDue,
   syncRepair,
+  syncRoute,
 } from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
@@ -76,7 +78,7 @@ import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
 import { syncedTarget, taskOnto } from "../deliver/state.js";
 import { advanceToMerge, syncTarget } from "../deliver/sync.js";
-import { newestMerge } from "../deliver/sync-log.js";
+import { mergeCount, newestMerge } from "../deliver/sync-log.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
@@ -2145,10 +2147,10 @@ export class Executor {
   /**
    * `x-ofs.deliver.sync` (docs/delivery.md): bring the clean commit `head` up to date with its
    * pull request's target. A step of its own, committed with its event before the branch is moved
-   * to the merge it names (`advanceToMerge`), so the checks run on that commit. A conflict, or a
-   * merge git refuses, goes back through `rework` as a failed check does. The sync after the
-   * checks passed (`recheck`) records nothing when the target did not move or could not be read,
-   * and the delivery goes on.
+   * to the merge it names (`advanceToMerge`), so the checks run on that commit; where the work
+   * goes from there is `syncRoute`'s. The last look before the push (`recheck`) goes on to the
+   * push in the same step when the target is in place or could not be read, with the events it
+   * returns.
    */
   private async syncStep(
     rs: RunState,
@@ -2159,12 +2161,12 @@ export class Executor {
       before: NewEvent[];
       recheck: boolean;
     },
-  ): Promise<Commit | undefined> {
+  ): Promise<Commit | { events: NewEvent[] }> {
     const { phase } = sync;
     const stage = this.leaf(phase.stage);
     const settings = this.settings(stage);
     const spec = settings.deliver;
-    if (spec?.rework === undefined) return undefined;
+    if (spec?.rework === undefined) return { events: [] };
     const result = await syncTarget({
       paths: this.store.paths,
       taskId: rs.task.id,
@@ -2180,41 +2182,85 @@ export class Executor {
       identities: this.identities,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
-    const { outcome } = result.payload;
-    if (sync.recheck && (outcome === "current" || outcome === "failed"))
-      return undefined;
+    const merges = mergeCount(this.store.events(rs.task.id), phase) + 1;
+    const route = syncRoute(result.payload, merges);
+    if (route.to === "on") return { events: [] };
     const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
-    const events = [
-      ...sync.before,
-      newEvent("deliver.synced", result.payload, ctx),
-    ];
-    if (outcome !== "conflict" && outcome !== "refused")
+    const event = newEvent("deliver.synced", result.payload, ctx);
+    if (route.to === "record") return { events: [event] };
+    const events = [...sync.before, event];
+    if (route.to === "checks")
       return {
         step: "deliver.synced",
         position: withPhase(pos, { ...phase, index: 0 }),
         events,
       };
+    const failure = { phase, stage, settings, reason: "", events };
+    if (route.to === "reject")
+      return this.reject(rs, pos, { ...failure, reason: route.reason });
     const repair = syncRepair(result);
-    const failure = { phase, stage, settings, ...repair, events };
-    return this.rework(rs, pos, failure, spec.rework);
+    return this.rework(rs, pos, { ...failure, ...repair }, spec.rework);
   }
 
-  /** Moves the branch to the newest merge of the visit the log names, when it is at its parent. */
-  private async advanceSync(rs: RunState, phase: ChecksPhase): Promise<void> {
+  /**
+   * Moves the branch to the newest merge of the visit the log names, when it is at its parent. A
+   * merge that would overwrite files git does not track there goes through `rework` instead.
+   */
+  private async advanceSync(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit | undefined> {
     const events = this.store.events(rs.task.id);
     const merge = newestMerge(events, phase);
-    const spec = this.settings(this.leaf(phase.stage)).deliver;
-    if (merge === undefined || spec === undefined || phase.index !== 0) return;
-    await advanceToMerge({
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const spec = settings.deliver;
+    if (merge === undefined || spec?.rework === undefined || phase.index !== 0)
+      return undefined;
+    const moved = await advanceToMerge({
       paths: this.store.paths,
       taskId: rs.task.id,
       spec,
       events,
       commands: this.commands,
       identities: this.identities,
+      signal: rs.signal,
       ...merge,
     });
     if (rs.signal.aborted) throw rs.signal.reason;
+    if (moved.inTheWay.length === 0) return undefined;
+    const repair = inTheWayRepair(moved.inTheWay);
+    const failure = { phase, stage, settings, ...repair, events: [] };
+    return this.rework(rs, pos, failure, spec.rework);
+  }
+
+  /**
+   * The last look at the target, just before the push of a stage that syncs: after the checks,
+   * the evidence and the documents, so a target that moved while any of them ran is merged and
+   * checked again rather than pushed against (decision D-sync-5). The events of a look that lets
+   * the delivery go on are returned for the step.
+   */
+  private async lastLook(
+    rs: RunState,
+    pos: Position,
+    accepted: AcceptedOutputs,
+    before: NewEvent[],
+  ): Promise<Commit | { events: NewEvent[] }> {
+    const { stage, visit, attempt, requested, outputs } = accepted;
+    const spec = this.settings(this.leaf(stage.name)).deliver;
+    const phase: ChecksPhase = {
+      kind: "checks",
+      stage: stage.name,
+      visit,
+      attempt,
+      requested,
+      index: 0,
+      outputs,
+    };
+    const head = deliveryHead(this.store.events(rs.task.id), phase);
+    if (!lastLookDue(spec) || head === undefined) return { events: [] };
+    return this.syncStep(rs, pos, { phase, head, before, recheck: true });
   }
 
   /**
@@ -2233,13 +2279,14 @@ export class Executor {
     const settings = this.settings(stage);
     const target = settings.deliver?.rework;
     if (target === undefined) return {};
-    await this.advanceSync(rs, phase);
+    const blocked = await this.advanceSync(rs, pos, phase);
+    if (blocked) return blocked;
     const candidate = await this.deliveryCandidate(rs, phase);
     const events = this.store.events(rs.task.id);
     if (candidate && syncDue(settings.deliver, phase, events)) {
       const sync = { phase, head: candidate, before: [], recheck: false };
       const synced = await this.syncStep(rs, pos, sync);
-      if (synced) return synced;
+      if ("step" in synced) return synced;
     }
     if (candidate) return { candidate };
     return this.rework(
@@ -2333,18 +2380,6 @@ export class Executor {
         events: [ran],
       };
     }
-    // The target may have moved while the checks ran: a merge is checked again before delivery.
-    const moved =
-      candidate !== undefined &&
-      recheckDue(settings.deliver, phase, this.store.events(rs.task.id))
-        ? await this.syncStep(rs, pos, {
-            phase,
-            head: candidate,
-            before: [ran],
-            recheck: true,
-          })
-        : undefined;
-    if (moved) return moved;
     return this.completeStage(rs, pos, {
       stage,
       visit: phase.visit,
@@ -2415,6 +2450,13 @@ export class Executor {
         ],
       });
     }
+    // The last look at a synced target, just before the push: a target that moved while the
+    // checks, the evidence or the documents ran is merged and checked again (docs/delivery.md).
+    const look = await this.lastLook(rs, pos, accepted, [
+      ...events,
+      ...committed,
+    ]);
+    if ("step" in look) return look;
     // Delivery, last of the step: the push and the pull request reach a remote, so everything
     // that can still reject the attempt has happened by now (docs/delivery.md).
     const delivered = await this.deliver(
@@ -2429,6 +2471,7 @@ export class Executor {
           ...committed,
           ...evidence.events,
           ...documents.events,
+          ...look.events,
         ],
       },
       ctx,
@@ -2445,6 +2488,7 @@ export class Executor {
           ...committed,
           ...evidence.events,
           ...documents.events,
+          ...look.events,
           ...delivered.events,
         ],
       });
@@ -2475,6 +2519,7 @@ export class Executor {
         ...committed,
         ...evidence.events,
         ...documents.events,
+        ...look.events,
         ...delivered.events,
         ...posted,
         ...planRecorded(this.factory, stage, visit, ended, ctx),

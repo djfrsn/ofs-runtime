@@ -1,8 +1,8 @@
 /**
  * The record of a target sync (`x-ofs.deliver.sync`, docs/delivery.md): before a delivering
- * stage's checks run, and again after they passed, the runtime brings the task's branch up to date
- * with the branch the pull request targets. One `deliver.synced` event per sync that merged,
- * conflicted or was refused, and for the first sync of an attempt whatever came of it.
+ * stage's checks run, and again just before the push, the runtime brings the task's branch up to
+ * date with the branch the pull request targets. One `deliver.synced` event per sync, except a
+ * last look before the push that found the target where the checks saw it.
  */
 
 /**
@@ -15,11 +15,19 @@
  *   back through `rework`;
  * - `refused`: git will not merge the two at all (they share no history); back through `rework`
  *   too, with the reason;
+ * - `blocked`: the target was fetched and the branch does not hold it, but git could not make the
+ *   merge (a git older than 2.38, a commit it could not write); the attempt is rejected, so no
+ *   commit known to lack its target is published;
  * - `failed`: the sync did not happen (no network, no remote, no gh to read a parent's pull
- *   request, a git too old to merge without a worktree); the delivery goes on as it would without
- *   the setting.
+ *   request); the delivery goes on as it would without the setting.
  */
-type SyncOutcome = "current" | "merged" | "conflict" | "refused" | "failed";
+type SyncOutcome =
+  | "current"
+  | "merged"
+  | "conflict"
+  | "refused"
+  | "blocked"
+  | "failed";
 
 /** Most file names an event lists; the count beside the list says how many there were. */
 export const SYNC_FILES_MAX = 50;
@@ -57,7 +65,7 @@ export interface DeliverSyncedPayload {
   fetchMs?: number;
   /** How long the whole sync took: the fetch, the merge and the reads around them. */
   durationMs: number;
-  /** `true` for a sync after the checks passed: the target moved while they ran. */
+  /** `true` for the last look at the target, after the checks passed and before the push. */
   recheck?: true;
 }
 

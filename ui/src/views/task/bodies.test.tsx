@@ -119,8 +119,20 @@ test("a target sync says what came of it: a conflict, a fetch that failed, nothi
   expect(refused).toContain(
     "Merging main (2222222222) refused: sent back through rework",
   );
-  expect(refused).toContain("the target moved while the checks ran");
+  expect(refused).toContain("the last look before the push");
   expect(refused).toContain("share no history");
+  const blocked = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "blocked",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      reason: "git could not merge main without a worktree",
+    }),
+  );
+  expect(blocked).toContain(
+    "Merging main (2222222222) could not be done: nothing is pushed",
+  );
   const current = shown(
     ev("deliver.synced", {
       ...base,

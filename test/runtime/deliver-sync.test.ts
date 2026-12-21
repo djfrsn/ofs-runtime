@@ -161,6 +161,6 @@ describe("a delivery that syncs with its target branch", () => {
     expect(checked(events)).toEqual([all[0]?.head, merged]);
     expect(pushed(events)).toEqual([merged]);
     const log = await cli(["log", id], s.opts);
-    expect(log.out).toContain("the target moved while the checks ran");
+    expect(log.out).toContain("the last look before the push");
   });
 });

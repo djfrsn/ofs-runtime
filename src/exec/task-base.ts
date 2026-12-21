@@ -44,9 +44,13 @@ async function gitLine(
  * The commit the task's **own** change is measured from, once the runtime synced the branch with
  * a target (`x-ofs.deliver.sync`, docs/delivery.md, decision D-sync-1): the merge base of that
  * target and the task's head, as the forge measures a pull request — so the target's commits that
- * a merge brought in are not the task's change. It is the recorded base while the task never
- * synced, while its head does not hold the target yet, and whenever the merge base is not a
- * descendant of the recorded base: the base only ever moves forward along the branch's history.
+ * a merge brought in are not the task's change.
+ *
+ * Once the head holds the synced target, the base is that target itself, whatever its history:
+ * it is what the pull request is diffed against, also when the task's recorded base is a parent
+ * task's tip that was squash-merged into the target and so is no ancestor of it. Before that (a
+ * conflict not merged yet) the merge base counts only when it descends from the recorded base,
+ * so it only moves forward; otherwise, and for a task that never synced, it is the recorded base.
  * Both inputs come from the task's log; the head is the worktree's unless a commit is named.
  */
 export async function ownChangeBase(
@@ -59,6 +63,16 @@ export async function ownChangeBase(
   const parted = await gitLine(cwd, ["merge-base", synced, head]);
   if (!parted.ok || !SHA.test(parted.line) || parted.line === recorded)
     return recorded;
+  if (parted.line === synced) {
+    // A target the recorded base already holds is older than it: no move back.
+    const older = await gitLine(cwd, [
+      "merge-base",
+      "--is-ancestor",
+      synced,
+      recorded,
+    ]);
+    return older.ok ? recorded : synced;
+  }
   const ahead = await gitLine(cwd, [
     "merge-base",
     "--is-ancestor",

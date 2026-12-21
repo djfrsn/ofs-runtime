@@ -7,12 +7,13 @@ import type { DeliverSpec } from "../../src/deliver/settings.js";
 import { describeSync, syncPlanLines } from "../../src/deliver/sync-log.js";
 import type { DeliverSyncedPayload } from "../../src/deliver/sync-types.js";
 import {
-  recheckDue,
+  inTheWayRepair,
+  lastLookDue,
   SYNC_ROUNDS_MAX,
   syncDue,
   syncRepair,
+  syncRoute,
 } from "../../src/exec/delivery-sync.js";
-import type { OfsEvent } from "../../src/exec/events.js";
 
 const HEAD = "1".repeat(40);
 const TARGET = "2".repeat(40);
@@ -50,9 +51,7 @@ describe("the log line of a sync", () => {
           recheck: true,
         }),
       ),
-    ).toContain(
-      "target synced (the target moved while the checks ran): merged main",
-    );
+    ).toContain("target synced (the last look before the push): merged main");
     expect(
       describeSync(sync({ outcome: "conflict", conflicts: ["a.ts", "b.ts"] })),
     ).toBe(
@@ -117,6 +116,27 @@ describe("the test plan's lines of a sync", () => {
     ).toEqual([false, false]);
   });
 
+  it("keeps the overlap warning of an earlier merge the delivered merge sits on", () => {
+    const first = sync({
+      outcome: "merged",
+      merged: MERGED,
+      overlap: ["a.ts"],
+    });
+    const top = "4".repeat(40);
+    const second = sync({
+      outcome: "merged",
+      head: MERGED,
+      merged: top,
+      overlap: [],
+      recheck: true,
+    });
+    const lines = syncPlanLines([event(first), event(second)], top);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.done).toBe(false);
+    expect(lines[0]?.text).toContain("in 2 merges");
+    expect(lines[0]?.text).toContain("a.ts");
+  });
+
   it("says a sync that did not happen, and nothing for another commit or no sync", () => {
     expect(
       plan(sync({ outcome: "failed", reason: "the fetch failed" }), HEAD),
@@ -148,23 +168,40 @@ describe("the executor's side of a sync", () => {
     expect(syncDue(undefined, checks, [])).toBe(false);
   });
 
-  it("looks again after the checks a bounded number of times", () => {
-    const synced = (n: number): OfsEvent[] =>
-      Array.from({ length: n }, (_, i) => ({
-        schemaVersion: 1,
-        id: `e-${i}`,
-        seq: i + 1,
-        time: "2026-12-20T00:00:00.000Z",
-        factoryId: "f",
-        runId: "t/root",
-        taskId: "t",
-        stage: "deliver",
-        type: "deliver.synced",
-        payload: sync({}),
-      }));
-    expect(recheckDue(spec, checks, synced(1))).toBe(true);
-    expect(recheckDue(spec, checks, synced(SYNC_ROUNDS_MAX))).toBe(false);
-    expect(recheckDue(off, checks, [])).toBe(false);
+  it("always takes a last look before the push of a stage that syncs", () => {
+    expect(lastLookDue(spec)).toBe(true);
+    expect(lastLookDue(off)).toBe(false);
+    expect(lastLookDue(undefined)).toBe(false);
+  });
+
+  it("routes each outcome, and never lets a stale or unmergeable commit be pushed", () => {
+    const last = { recheck: true as const };
+    const route = (p: Partial<DeliverSyncedPayload>, merges = 1) =>
+      syncRoute(sync(p), merges).to;
+    expect(route({})).toBe("checks");
+    expect(route({ ...last })).toBe("on");
+    expect(route({ outcome: "failed" })).toBe("checks");
+    // A last look whose fetch failed is recorded, and the delivery goes on.
+    expect(route({ outcome: "failed", ...last })).toBe("record");
+    expect(route({ outcome: "conflict", ...last })).toBe("rework");
+    expect(route({ outcome: "refused" })).toBe("rework");
+    expect(route({ outcome: "blocked" })).toBe("reject");
+    expect(route({ outcome: "merged", ...last }, SYNC_ROUNDS_MAX - 1)).toBe(
+      "checks",
+    );
+    // A target that kept moving past the bound: nothing is pushed, the attempt is rejected.
+    const moved = syncRoute(
+      sync({ outcome: "merged", ...last }),
+      SYNC_ROUNDS_MAX,
+    );
+    expect(moved).toMatchObject({ to: "reject" });
+    expect(JSON.stringify(moved)).toContain("not pushed");
+  });
+
+  it("names files the merge would overwrite apart, as untrusted text", () => {
+    const repair = inTheWayRepair(["config.local", "x\ny"]);
+    expect(repair.reason).toContain("would overwrite files");
+    expect(repair.details.split("\n")).toEqual(['"config.local"', '"x\\ny"']);
   });
 
   it("asks the implementer to merge the target's commit by its id, with the files apart as untrusted text", () => {

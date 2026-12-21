@@ -45,7 +45,7 @@ deliver:
 `x-ofs.deliver.sync: true` beside `rework` (decision D-sync-4): before the delivery check of each
 attempt the runtime merges `main` into the task's branch, and the check, the clean worktree rule
 and the pinned push all apply to that merge commit, not to the reviewed commit alone; when `main`
-moved while the check ran, it is merged and checked again before the push (decision D-sync-5). A
+moved by the time of the push, it is merged and checked again first (decision D-sync-5). A
 conflict is no failed check of the code: nothing is changed, and it goes back to `implement` with
 the files and the commit to merge, and a review follows. A merge that changed files the task also
 changed is checked and delivered, and the pull request's test plan leaves those files for a person. A fetch

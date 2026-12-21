@@ -3,7 +3,8 @@
  * request will be opened or updated against, by the delivery's own rule. A task on top of another
  * task targets its parent's branch while the parent's pull request is open, and the stage's base
  * or the remote's default branch once it is not (`planStack`, `stackBase` in `deliver.ts`); so a
- * stacked task is synced with what it will land on, as any other task is.
+ * stacked task is synced with what it will land on, as any other task is. A pull request already
+ * in a stack keeps the base it has, as the update itself does.
  */
 import type { OfsEvent } from "../exec/events.js";
 import type { Identities } from "../identity/tokens.js";
@@ -11,7 +12,7 @@ import { actingIdentity } from "./identity.js";
 import { PROGRAM_TIMEOUT_MS, programPath } from "./programs.js";
 import type { DeliverSpec } from "./settings.js";
 import { planStack } from "./stack.js";
-import { taskOnto } from "./state.js";
+import { taskDelivery, taskOnto, taskStack } from "./state.js";
 import {
   toolRunner,
   stopped,
@@ -39,8 +40,9 @@ export async function syncBranch(
   ask: SyncBranchAsk,
 ): Promise<Step<{ base: string }>> {
   const { target, spec } = ask;
-  if (spec.base !== undefined || taskOnto(ask.events) === undefined)
-    return { base: target.base };
+  if (taskOnto(ask.events) === undefined) return { base: target.base };
+  if (spec.base !== undefined)
+    return { base: keptBase(ask.events, target.base) };
   const gh = programPath("gh", ask.env);
   if (gh === undefined)
     return {
@@ -69,10 +71,21 @@ export async function syncBranch(
   });
   if (stopped(planned)) return planned;
   const { plan } = planned;
-  return {
-    base:
-      plan === undefined || plan.open.length === 0
-        ? target.base
-        : plan.onto.branch,
-  };
+  const intended =
+    plan === undefined || plan.open.length === 0
+      ? target.base
+      : plan.onto.branch;
+  return { base: keptBase(ask.events, intended) };
+}
+
+/**
+ * The base the pull request will really have: GitHub does not let the target branch of a pull
+ * request in a stack be changed, so the update keeps the one it has (`editPullRequest`, decision
+ * 320). The sync merges that branch, the one the pull request is diffed and merged against.
+ */
+function keptBase(events: readonly OfsEvent[], intended: string): string {
+  const own = taskDelivery(events);
+  return own !== undefined && taskStack(events) !== undefined
+    ? own.base
+    : intended;
 }

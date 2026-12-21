@@ -3,7 +3,7 @@
  * repositories (`sync-setup.ts`). The sync makes its merge without the worktree; the branch moves
  * to it only by `advanceToMerge`, and only from the merge's parent on a clean worktree.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { advanceToMerge, syncTarget } from "../../src/deliver/sync.js";
@@ -185,6 +185,25 @@ describe("moving the branch to a merge the log names", () => {
     expect(git(s.dir, "rev-parse", "HEAD")).toBe(late);
     git(s.dir, "checkout", "-q", "--detach", s.head);
     await advanceToMerge(to);
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
+  });
+
+  it("never overwrites an ignored file whose path the target starts to track, and names it", async () => {
+    const { s, to } = await synced();
+    // A local file git ignores, at the path the target's other.txt arrives at.
+    writeFileSync(join(s.dir, ".gitignore"), "other.txt\n.gitignore\n");
+    writeFileSync(join(s.dir, "other.txt"), "the person's own copy\n");
+    expect(clean(s.dir)).toBe("");
+    expect(await advanceToMerge(to)).toEqual({ inTheWay: ["other.txt"] });
+    expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
+    expect(readFileSync(join(s.dir, "other.txt"), "utf8")).toBe(
+      "the person's own copy\n",
+    );
+  });
+
+  it("moves nothing for a cancelled run", async () => {
+    const { s, to } = await synced();
+    await advanceToMerge({ ...to, signal: AbortSignal.abort() });
     expect(git(s.dir, "rev-parse", "HEAD")).toBe(s.head);
   });
 });

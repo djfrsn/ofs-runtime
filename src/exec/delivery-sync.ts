@@ -9,19 +9,57 @@
  * the move, which is a fast-forward or nothing, and the checks.
  */
 import type { DeliverSpec } from "../deliver/settings.js";
-import {
-  expectedCandidate,
-  syncCount,
-  syncRecorded,
-} from "../deliver/sync-log.js";
+import { expectedCandidate, syncRecorded } from "../deliver/sync-log.js";
 import type { SyncResult } from "../deliver/sync.js";
+import type { DeliverSyncedPayload } from "../deliver/sync-types.js";
 import type { OfsEvent } from "./events.js";
 
 /**
- * How many syncs one attempt makes at most: the first, and the ones after the checks passed while
- * the target kept moving. Past it, the checked commit is delivered as it is (docs/delivery.md).
+ * How many merges one attempt makes at most: the first, and the ones made when the target moved
+ * while the checks ran. A target that moves again past it rejects the attempt — nothing is pushed
+ * — and the next attempt syncs again (docs/delivery.md, decision D-sync-5).
  */
 export const SYNC_ROUNDS_MAX = 3;
+
+/**
+ * Where a sync sends the work:
+ *
+ * - `on`: nothing to record; the delivery goes on (a last look that found the target in place);
+ * - `record`: record the event and go on in the same step (a last look whose fetch failed);
+ * - `checks`: record the event in a step of its own and run the checks from the first;
+ * - `rework`: the branch cannot land as it is (`conflict`, `refused`);
+ * - `reject`: the attempt is rejected and nothing is pushed (`blocked`, or a target that kept
+ *   moving past `SYNC_ROUNDS_MAX`), with the reason.
+ */
+type SyncRoute =
+  | { to: "on" | "record" | "checks" | "rework" }
+  | { to: "reject"; reason: string };
+
+/** The route of a sync, from its outcome, whether it is the last look, and the merges so far. */
+export function syncRoute(p: DeliverSyncedPayload, merges: number): SyncRoute {
+  const last = p.recheck === true;
+  switch (p.outcome) {
+    case "current":
+      return { to: last ? "on" : "checks" };
+    case "failed":
+      return { to: last ? "record" : "checks" };
+    case "conflict":
+    case "refused":
+      return { to: "rework" };
+    case "blocked":
+      return {
+        to: "reject",
+        reason: `the target branch could not be merged, so the commit is not pushed: ${p.reason ?? "no reason recorded"}`,
+      };
+    case "merged":
+      return last && merges >= SYNC_ROUNDS_MAX
+        ? {
+            to: "reject",
+            reason: `the target branch moved again while the delivery checks ran, after ${merges} merges in this attempt; the commit is not pushed, and the next attempt merges the target and checks again`,
+          }
+        : { to: "checks" };
+  }
+}
 
 /** Where a delivering stage's checks are: the stage, its visit and attempt, the next check. */
 interface ChecksAt {
@@ -49,19 +87,24 @@ export function syncDue(
 }
 
 /**
- * Whether the stage looks at its target once more after its last check passed, before the commit
- * is delivered: it syncs, and this attempt has made fewer than `SYNC_ROUNDS_MAX` syncs.
+ * Whether the stage looks at its target once more just before the push, after the checks, the
+ * evidence and the documents: whenever it syncs, however many merges the attempt made.
  */
-export function recheckDue(
-  spec: DeliverSpec | undefined,
-  at: Omit<ChecksAt, "index">,
-  events: readonly OfsEvent[],
-): boolean {
-  return (
-    spec?.sync === true &&
-    spec.rework !== undefined &&
-    syncCount(events, at) < SYNC_ROUNDS_MAX
-  );
+export function lastLookDue(spec: DeliverSpec | undefined): boolean {
+  return spec?.sync === true && spec.rework !== undefined;
+}
+
+/**
+ * The repair when the merge would put a file where the worktree has one git does not track (an
+ * ignored or untracked file the target starts to track): git would overwrite it, so the branch
+ * is not moved and the names go, quoted, into the untrusted part of the repair.
+ */
+export function inTheWayRepair(paths: readonly string[]): SyncRepair {
+  return {
+    reason:
+      "Merging the target branch would overwrite files in the task's worktree that git does not track (ignored or untracked files), listed below as JSON strings. The runtime moved nothing. Remove or move those files if they are not needed, or say in the stage's outputs why they are",
+    details: paths.map((f) => JSON.stringify(f)).join("\n"),
+  };
 }
 
 /**

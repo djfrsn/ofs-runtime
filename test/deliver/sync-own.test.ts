@@ -20,6 +20,7 @@ import {
   moveMain,
   setup,
   SPEC,
+  stackLinked,
   TASK,
 } from "./sync-setup.js";
 
@@ -147,5 +148,47 @@ describe("a task on top of another task", () => {
     const target = moveMain(temp, s.remote, { "other.txt": "theirs\n" });
     const { payload } = await syncTarget(ask);
     expect(payload).toMatchObject({ outcome: "merged", base: "main", target });
+  });
+
+  it("is synced with the base its pull request keeps when it is in a stack GitHub will not retarget", async () => {
+    const { s, ask, parentHead } = stacked("MERGED");
+    moveMain(temp, s.remote, { "other.txt": "theirs\n" });
+    // The task's own pull request is open against the parent's branch, in a stack.
+    const own = [
+      ...ask.events,
+      delivered(TASK, 2, PARENT_BRANCH),
+      stackLinked(TASK, PARENT),
+    ];
+    const { payload } = await syncTarget({ ...ask, events: own });
+    expect(payload).toMatchObject({
+      outcome: "merged",
+      base: PARENT_BRANCH,
+      target: parentHead,
+    });
+  });
+
+  it("is measured from the target once it holds it, when the parent was squash-merged into it", async () => {
+    const s = setup(temp, { "unused.txt": "x\n" });
+    // The parent's branch: one commit on main. The task was prepared on its tip.
+    git(s.dir, "checkout", "-q", "-b", "parent", s.base);
+    writeFileSync(join(s.dir, "parent.txt"), "the parent's change\n");
+    git(s.dir, "add", ".");
+    git(s.dir, "commit", "-q", "-m", "the parent's change");
+    const parentTip = git(s.dir, "rev-parse", "HEAD");
+    git(s.dir, "checkout", "-q", "-b", "child");
+    writeFileSync(join(s.dir, "child.txt"), "the child's change\n");
+    git(s.dir, "add", ".");
+    git(s.dir, "commit", "-q", "-m", "the child's change");
+    // main gets the parent as one squashed commit: the same files, another history.
+    const squashed = moveMain(temp, s.remote, {
+      "parent.txt": "the parent's change\n",
+    });
+    git(s.dir, "fetch", "-q", "origin", "main");
+    git(s.dir, "merge", "-q", "--no-edit", squashed);
+    // The parent's tip is no ancestor of main, and yet main is what the pull request is diffed
+    // against: the base is main, and the task's change is its own file only.
+    const base = await ownChangeBase(s.dir, parentTip, squashed);
+    expect(base).toBe(squashed);
+    expect(git(s.dir, "diff", "--name-only", base, "HEAD")).toBe("child.txt");
   });
 });
