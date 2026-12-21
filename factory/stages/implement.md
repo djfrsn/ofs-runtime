@@ -31,6 +31,11 @@ area. Use `npm run pins` for changes to the controls. Report the commands and re
 
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
+That includes the suite in parts: do not run a list of test folders that together make most of
+`test/`, and do not run `npm run check:ui`, `npm run test:coverage` or `npm run test:floor` as a
+last pass before you end your turn. A run names the test files of what you changed, or the one
+folder they are in. "Did I break something elsewhere" is the question the runtime's gate answers
+about a minute after you end your turn, at no cost to you.
 When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
 you installed. If that fails you get its output in this same conversation and fix what it names.
 After review, delivery runs clean installs and the full gate again. A failed delivery check starts
