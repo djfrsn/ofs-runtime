@@ -45,6 +45,12 @@ export interface GateNoteView {
   at: string;
   /** True when it is older than the machine's limit; computed when read, never stored. */
   stale: boolean;
+  /**
+   * The limit `stale` was decided against, in seconds. The page decides staleness again from
+   * `at` as its own clock passes it: a gate nobody touches sends no event, and nothing else would
+   * reload the page while the note goes stale.
+   */
+  staleAfterSeconds: number;
 }
 
 export interface GateView {

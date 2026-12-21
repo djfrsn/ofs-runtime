@@ -173,7 +173,11 @@ First the **open gates** of every factory, oldest first. Each one shows, for one
   [`cli.md`](cli.md#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)). It is a note,
   not a claim: whoever may answer the gate still answers it, and this page writes no note. The
   overview's gates and the task page's open gates carry the same line (`note` in the API's gate
-  record: `by`, `delegate?`, `text`, `at`, `stale`);
+  record: `by`, `delegate?`, `text`, `at`, `stale`, `staleAfterSeconds`). The line **goes stale
+  while you watch it**: a gate nobody touches sends no event, so nothing would reload the page,
+  and the card reads the note's age against its own clock (the server's `now` of the response plus
+  the time passed since, looked at again every 30 seconds) and the limit the server sent. Fresh is
+  never shown for longer than it is true;
 - the task's request, in full;
 - the accepted outputs of the gate's stage, as they are stored;
 - every commit of the task with its changed paths (the log keeps at most 50 per commit, and says

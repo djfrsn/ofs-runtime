@@ -116,6 +116,7 @@ function inbox(over: Partial<InboxResponse> = {}): InboxResponse {
           text: "waiting for the owner to read it",
           at: "2026-03-08T10:30:00.000Z",
           stale: true,
+          staleAfterSeconds: 1800,
         },
       }),
     ],
@@ -192,6 +193,8 @@ test("every open gate, oldest first, with its question, answers, commands and wh
   expect(within(first).getByText("waiting 2h 00m")).toBeTruthy();
 });
 
+// A note going stale while the page stays open is the gate card's own behaviour, and is tested
+// where the card is (`../shared/gate-card.test.tsx`).
 test("a gate somebody is looking at carries their note, marked stale when it is", async () => {
   const [, second] = inbox().open;
   if (second === undefined) throw new Error("the fixture has only one gate");
@@ -202,6 +205,7 @@ test("a gate somebody is looking at carries their note, marked stale when it is"
       text: "checks green, reading the diff",
       at: "2026-03-08T11:55:00.000Z",
       stale: false,
+      staleAfterSeconds: 1800,
     },
   });
   show(json(inbox({ open: [noted, second] })));

@@ -47,6 +47,7 @@ export function gateView(gate: GateSummary, request: string): GateView {
       text: gate.note.text,
       at: gate.note.at,
       stale: gate.note.stale,
+      staleAfterSeconds: gate.note.staleAfterSeconds,
     };
     if (gate.note.delegate !== undefined) note.delegate = gate.note.delegate;
     view.note = note;

@@ -43,6 +43,13 @@ export interface GateNoteView extends GateNote {
   ageSeconds: number;
   /** True when it is older than the machine's `gateNotes.staleMinutes` (docs/config.md). */
   stale: boolean;
+  /**
+   * The limit `stale` was decided against, in seconds (`gateNotes.staleMinutes`). A reader that
+   * keeps the record and shows it later — the control room's page, which reloads on events and
+   * sees none while a gate sits idle — decides staleness again from `at` and its own clock
+   * instead of showing this answer's `stale` for as long as the page is open.
+   */
+  staleAfterSeconds: number;
 }
 
 /** The note that stands after these events, or nothing: the last `gate.noted` nothing ended. */
@@ -99,6 +106,7 @@ export function noteView(
     ...note,
     ageSeconds: Math.round(elapsed / 1000),
     stale: elapsed > limit * 60_000,
+    staleAfterSeconds: limit * 60,
   };
 }
 

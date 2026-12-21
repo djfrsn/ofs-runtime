@@ -400,8 +400,13 @@ folds `gate.noted`, `gate.note_cleared` and `gate.answered` and shows the newest
 ended (`D-note-1`). A newer note replaces the older one for readers while the log keeps every one;
 an answered gate shows none. Whether a note is **stale** is computed when it is read, from the
 event's time and the reader's clock against `gateNotes.staleMinutes`
-([config.md](config.md#fields)), and is never written. The executor reads neither event: a note
-holds no task back.
+([config.md](config.md#fields)), and is never written. A note **holds no task back and decides
+nothing about an answer**: the only place the executor meets these two events is the check it makes
+before a task leaves a gate (`verifyGateAnswer`, decision 254), which replays the whole log and so
+folds them with the rest; a note that the replay accepts changes neither who may answer the gate
+nor whether the task may go on. A note the replay **cannot** accept is a log nobody could have
+written through the runtime, and that keeps the task at its gate exactly as any other log that
+does not rebuild does (decision 254) — which is what a tampered log is supposed to do.
 
 `ofs verify` replays both. The rebuild it compares the rows against folds them exactly as a reader
 does — the gate it rebuilds carries the note that stands on it — and compares none of it against

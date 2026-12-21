@@ -8,7 +8,7 @@
  * question a heading of that level (a paragraph otherwise). Each copy button says which gate of
  * which task its command answers, since several cards share a page.
  */
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { GateView } from "../../../../src/ui/server/api-types.ts";
 import { age } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
@@ -138,6 +138,26 @@ function answerLabel(gate: GateView, command: string): string {
   return `${command} (answers gate ${gate.gate} of task ${gate.taskId})`;
 }
 
+/** How often the note's own age is looked at again while the page stays open. */
+const NOTE_TICK_MS = 30_000;
+
+/**
+ * The clock the note is read by: the server's `now` from the response it came with, plus the time
+ * that has passed in this browser since. A gate nobody touches sends no event, so nothing reloads
+ * the page while its note goes stale; this ticks instead, and the note goes stale here when it
+ * would go stale for any other reader (`ofs gate note`, `staleAfterSeconds`).
+ */
+function useReaderNow(now: string, tickMs = NOTE_TICK_MS): number {
+  const anchor = useRef({ now, at: Date.now() });
+  if (anchor.current.now !== now) anchor.current = { now, at: Date.now() };
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tick((n) => n + 1), tickMs);
+    return () => clearInterval(timer);
+  }, [tickMs]);
+  return Date.parse(now) + Math.max(0, Date.now() - anchor.current.at);
+}
+
 /**
  * Who is looking at this gate and what they said they are doing (`ofs gate note`). It is a note,
  * not a claim: the gate is still answered by whoever answers it, and this page writes no note.
@@ -147,18 +167,21 @@ function GateNoteLine(props: {
   readonly now: string;
 }) {
   const { note } = props;
+  const readerNow = useReaderNow(props.now);
+  const stale = readerNow - Date.parse(note.at) > note.staleAfterSeconds * 1000;
   const who =
     note.delegate === undefined ? note.by : `${note.delegate} (delegate)`;
   return (
     <p
       data-slot="gate-note"
-      data-stale={note.stale ? "true" : undefined}
+      data-stale={stale ? "true" : undefined}
       className="m-0 mt-xs flex flex-wrap items-baseline gap-xs text-sm text-ink-2"
     >
       <span className="font-semibold">{who}</span>
       <span className="text-muted">
-        is looking at this gate ({age(note.at, props.now)} ago
-        {note.stale ? ", stale" : ""})
+        is looking at this gate (
+        {age(note.at, new Date(readerNow).toISOString())} ago
+        {stale ? ", stale" : ""})
       </span>
       <span className="min-w-0 break-words" data-verbatim="true">
         {note.text}
