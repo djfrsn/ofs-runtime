@@ -5,9 +5,9 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { factoryPaths, taskWorkspacePath } from "../../src/exec/home.js";
-import { gitOk } from "../../src/registry/git.js";
+import * as registryGit from "../../src/registry/git.js";
 import { gitDiff, renderDiff, taskDiff } from "../../src/review/diff.js";
 import { chooseReviewer, reviewerCandidates } from "../../src/review/select.js";
 import { copyGitFixture } from "../helpers/repo-template.js";
@@ -124,6 +124,22 @@ describe("the task's diff", () => {
     ).rejects.toThrow("the worktree of example-org/empty");
   });
 
+  it("a diff git cannot compute is an error that names the commits", async () => {
+    const dir = temp("repo");
+    const { head } = repoWithChange(dir);
+    await expect(gitDiff(dir, "e".repeat(40), head)).rejects.toThrow(
+      `git diff ${"e".repeat(12)} ${head.slice(0, 12)} failed: `,
+    );
+  });
+
+  it("a diff that is not available for no stated reason says so", () => {
+    expect(renderDiff({ available: false, repos: [] }, 100).text).toBe(
+      "No diff is available: unknown reason.",
+    );
+  });
+});
+
+describe("Git patch and file statistics", () => {
   it("keeps the exact patch and counts for empty, text and binary changes", async () => {
     const dir = temp("repo");
     const { head } = repoWithChange(dir);
@@ -134,7 +150,7 @@ describe("the task's diff", () => {
     gitIn(dir, "commit", "-q", "-m", "mixed");
     const diff = await gitDiff(dir, head, "HEAD");
     expect(diff.text).toBe(
-      await gitOk(dir, [
+      await registryGit.gitOk(dir, [
         "diff",
         "--no-color",
         "--no-ext-diff",
@@ -149,18 +165,54 @@ describe("the task's diff", () => {
     ]);
   });
 
-  it("a diff git cannot compute is an error that names the commits", async () => {
+  it("falls back to separate buffers only for output overflow or an unknown layout", async () => {
     const dir = temp("repo");
-    const { head } = repoWithChange(dir);
-    await expect(gitDiff(dir, "e".repeat(40), head)).rejects.toThrow(
-      `git diff ${"e".repeat(12)} ${head.slice(0, 12)} failed: `,
-    );
+    const { base, head } = repoWithChange(dir);
+    const expected = await gitDiff(dir, base, head);
+    const overflow = Object.assign(new Error("stdout too large"), {
+      code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+    });
+    // Inject the buffer failure without allocating a 16 MiB patch on every run.
+    // All reads after the injected failure use the real repository.
+    const run = vi.spyOn(registryGit, "git");
+    try {
+      run.mockRejectedValueOnce(overflow);
+      expect(await gitDiff(dir, base, head)).toEqual(expected);
+      run.mockResolvedValueOnce({
+        code: 0,
+        stdout: "no separator",
+        stderr: "",
+      });
+      expect(await gitDiff(dir, base, head)).toEqual(expected);
+      const failure = Object.assign(new Error("cannot start Git"), {
+        code: "EACCES",
+      });
+      run.mockRejectedValueOnce(failure);
+      await expect(gitDiff(dir, base, head)).rejects.toBe(failure);
+    } finally {
+      run.mockRestore();
+    }
   });
 
-  it("a diff that is not available for no stated reason says so", () => {
-    expect(renderDiff({ available: false, repos: [] }, 100).text).toBe(
-      "No diff is available: unknown reason.",
-    );
+  it("reports failed patch and statistics reads after a fallback", async () => {
+    const run = vi.spyOn(registryGit, "git");
+    const unknown = { code: 0, stdout: "unknown layout", stderr: "" };
+    const failed = { code: 1, stdout: "", stderr: "read failed" };
+    try {
+      run.mockResolvedValueOnce(unknown).mockResolvedValueOnce(failed);
+      await expect(gitDiff(".", "base", "head")).rejects.toThrow(
+        "git diff base head failed: read failed",
+      );
+      run
+        .mockResolvedValueOnce(unknown)
+        .mockResolvedValueOnce({ ...unknown, stdout: "patch" })
+        .mockResolvedValueOnce(failed);
+      await expect(gitDiff(".", "base", "head")).rejects.toThrow(
+        "git diff --numstat failed: read failed",
+      );
+    } finally {
+      run.mockRestore();
+    }
   });
 });
 
