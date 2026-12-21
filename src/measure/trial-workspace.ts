@@ -155,23 +155,7 @@ export class TrialWorkspace implements WorkspaceProvider {
 
   async finalState(): Promise<FinalRepoState[]> {
     const out: FinalRepoState[] = [];
-    for (const r of this.repos) {
-      let finalCommit: string | null = null;
-      let changed = false;
-      try {
-        finalCommit = (await git(r.dir, ["rev-parse", "HEAD"])).trim();
-        const status = (await git(r.dir, ["status", "--porcelain"])).trim();
-        changed = finalCommit !== r.ref.commit || status !== "";
-      } catch {
-        // HEAD unreadable: reported as null.
-      }
-      out.push({
-        repo: r.ref.key,
-        startCommit: r.ref.commit,
-        finalCommit,
-        changed,
-      });
-    }
+    for (const repo of this.repos) out.push(await finalRepoState(repo));
     return out;
   }
 
@@ -213,4 +197,47 @@ export class TrialWorkspace implements WorkspaceProvider {
     for (const checkout of new Set(this.repos.map((r) => r.checkout)))
       await gitOk(checkout, ["worktree", "prune"]);
   }
+}
+
+/** Read HEAD and changes at the same point. Line mode quotes newlines in paths,
+ * so even a rename cannot add a misleading branch header. */
+async function finalRepoState({
+  dir,
+  ref,
+}: TrialRepo): Promise<FinalRepoState> {
+  const state: FinalRepoState = {
+    repo: ref.key,
+    startCommit: ref.commit,
+    finalCommit: null,
+    changed: false,
+  };
+  try {
+    const status = await git(dir, [
+      "status",
+      "--porcelain=v2",
+      "--branch",
+      "--no-ahead-behind",
+    ]);
+    const lines = status.split("\n");
+    const head = lines
+      .find((line) => line.startsWith("# branch.oid "))
+      ?.slice("# branch.oid ".length);
+    if (head && head !== "(initial)") {
+      state.finalCommit = head;
+      state.changed =
+        head !== ref.commit ||
+        lines.some((line) => line !== "" && !line.startsWith("# "));
+      return state;
+    }
+  } catch {
+    // Older Git or a failed status. Preserve the separate reads below.
+  }
+  try {
+    state.finalCommit = (await git(dir, ["rev-parse", "HEAD"])).trim();
+    const status = (await git(dir, ["status", "--porcelain"])).trim();
+    state.changed = state.finalCommit !== ref.commit || status !== "";
+  } catch {
+    // A readable HEAD is still reported if only status failed.
+  }
+  return state;
 }

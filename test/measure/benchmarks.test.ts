@@ -1,5 +1,7 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 import { FakeAgent } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
@@ -9,6 +11,7 @@ import {
   runBenchmark,
   type RunBenchmarkOptions,
 } from "../../src/measure/index.js";
+import { TrialWorkspace } from "../../src/measure/trial-workspace.js";
 import { useTempHome } from "../exec/helpers.js";
 import { runFixtureSuite, SONNET, trial } from "./bench-run.js";
 import {
@@ -374,7 +377,6 @@ describe("benchmark set-up", () => {
     expect(existsSync(`${bench.paths.dir}/runs`)).toBe(false);
     bench.close();
     // Tidy the checkout for the other tests.
-    const { execFileSync } = await import("node:child_process");
     execFileSync(
       "git",
       [
@@ -385,5 +387,58 @@ describe("benchmark set-up", () => {
       ],
       { cwd: repo.dir },
     );
+  });
+});
+
+describe("trial repository state", () => {
+  const home = useTempHome();
+  const repo = useFixtureRepo();
+
+  it("distinguishes worktree edits, a moved HEAD and an unreadable checkout", async () => {
+    const commit = defined(repo.shas["fix-median"]);
+    const workspace = await TrialWorkspace.create(
+      join(home.home, "trial"),
+      [
+        {
+          key: FIXTURE_KEY,
+          codeForge: "github.com",
+          owner: "example",
+          name: "ofs-bench-fixture",
+          commit,
+        },
+      ],
+      { [FIXTURE_KEY]: repo.dir },
+    );
+    const state = (finalCommit: string | null, changed: boolean) => [
+      { repo: FIXTURE_KEY, startCommit: commit, finalCommit, changed },
+    ];
+    const git = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: workspace.cwd,
+        encoding: "utf8",
+      }).trim();
+    try {
+      expect(await workspace.finalState()).toEqual(state(commit, false));
+      writeFileSync(join(workspace.cwd, "extra"), "untracked");
+      expect(await workspace.finalState()).toEqual(state(commit, true));
+      git("add", "extra");
+      expect(await workspace.finalState()).toEqual(state(commit, true));
+      git("rm", "-q", "-f", "extra");
+      const next = defined(repo.shas["add-word-count"]);
+      git("checkout", "--detach", "-q", next);
+      expect(await workspace.finalState()).toEqual(state(next, true));
+      // HEAD is readable even when status fails on a damaged private index.
+      const index = join(home.home, "broken-index");
+      writeFileSync(index, "broken");
+      vi.stubEnv("GIT_INDEX_FILE", index);
+      try {
+        expect(await workspace.finalState()).toEqual(state(next, false));
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    } finally {
+      await workspace.remove();
+    }
+    expect(await workspace.finalState()).toEqual(state(null, false));
   });
 });
