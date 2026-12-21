@@ -7,6 +7,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PollRecord } from "../../src/exec/poll-types.js";
 import { Store } from "../../src/exec/store.js";
@@ -21,13 +22,13 @@ afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
 });
 
-/** A store of a scratch home whose clock is `NOW`. */
-function open(): Store {
-  const dir = mkdtempSync(join(tmpdir(), "ofs-poll-keep-"));
-  dirs.push(dir);
+/** A store of a scratch home (or of `dir` again) whose clock is `now`, `NOW` by default. */
+function open(now: () => number = () => NOW, dir?: string): Store {
+  const home = dir ?? mkdtempSync(join(tmpdir(), "ofs-poll-keep-"));
+  if (dir === undefined) dirs.push(home);
   return Store.open(
-    { name: "keep-factory", root: join(dir, "factory") },
-    { env: { OFS_HOME: join(dir, "home") }, now: () => NOW },
+    { name: "keep-factory", root: join(home, "factory") },
+    { env: { OFS_HOME: join(home, "home") }, now },
   );
 }
 
@@ -45,6 +46,9 @@ function poll(automation: string, at: number): PollRecord {
     refused: [],
   };
 }
+
+/** An item a poll refused. */
+const refused = (key: string, reason: string) => ({ key, reason });
 
 const times = (store: Store, automation: string) =>
   store.polls(automation).map((p) => Date.parse(p.at));
@@ -84,30 +88,81 @@ describe("poll log: what recording a poll removes", () => {
     }
   });
 
-  it("keeps the refusals of an automation apart from its records, and replaces them only when given", () => {
-    const store = open();
+  it("keeps the refusals of an automation apart from its records", () => {
+    let clock = NOW;
+    const store = open(() => clock);
     try {
       const keep = { days: 1, polls: 1 };
+      const both = new Map([
+        ["x", "r1"],
+        ["y", "r1"],
+      ]);
       store.recordPoll(
-        { ...poll("a", NOW - 10 * DAY), refused: [{ key: "x", reason: "r1" }] },
-        { keep, refusals: new Map([["x", "r1"]]) },
+        {
+          ...poll("a", NOW),
+          refused: [...both].map(([key, reason]) => ({ key, reason })),
+        },
+        { keep, refusals: both },
       );
       // A failed poll gives none: the refusals stay as they were.
-      store.recordPoll(
-        { ...poll("a", NOW - 5 * DAY), result: "failed" },
-        { keep },
-      );
+      store.recordPoll({ ...poll("a", NOW), result: "failed" }, { keep });
+      expect(store.pollRefusals("a")).toEqual(both);
+      // A listing that leaves `x` out for a while does not forget its reason.
       store.recordPoll(poll("a", NOW), {
         keep,
-        refusals: new Map([["x", "r1"]]),
+        refusals: new Map([["y", "r1"]]),
       });
-      expect(store.polls("a").flatMap((p) => p.refused)).toEqual([]);
-      expect(store.pollRefusals("a")).toEqual(new Map([["x", "r1"]]));
+      expect(store.pollRefusals("a")).toEqual(both);
       expect(store.pollRefusals("b")).toEqual(new Map());
-      store.recordPoll(poll("a", NOW), { keep, refusals: new Map() });
+      // A key that starts is no longer refused.
+      store.recordPoll(
+        { ...poll("a", NOW), started: [{ key: "y", taskId: "t-1" }] },
+        { keep, refusals: new Map() },
+      );
+      expect(store.pollRefusals("a")).toEqual(new Map([["x", "r1"]]));
+      // Not listed for longer than the kept days, `x` is forgotten.
+      clock = NOW + 2 * DAY;
+      store.recordPoll(poll("a", clock), { keep, refusals: new Map() });
       expect(store.pollRefusals("a")).toEqual(new Map());
     } finally {
       store.close();
+    }
+  });
+
+  it("fills the refusals from the poll records of a store written before they were kept apart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ofs-poll-keep-"));
+    dirs.push(dir);
+    const keep = { days: 30, polls: 50 };
+    const first = open(() => NOW, dir);
+    const stateDb = first.paths.stateDb;
+    try {
+      first.recordPoll(
+        {
+          ...poll("a", NOW),
+          refused: [refused("x", "r1"), refused("z", "r1")],
+        },
+        { keep },
+      );
+      first.recordPoll(
+        {
+          ...poll("a", NOW),
+          refused: [refused("x", "r2")],
+          started: [{ key: "z", taskId: "t-1" }],
+        },
+        { keep },
+      );
+    } finally {
+      first.close();
+    }
+    // The store as a runtime before this table wrote it.
+    const db = new DatabaseSync(stateDb);
+    db.exec("DROP TABLE trigger_refusals");
+    db.close();
+    const again = open(() => NOW, dir);
+    try {
+      expect(again.pollRefusals("a")).toEqual(new Map([["x", "r2"]]));
+    } finally {
+      again.close();
     }
   });
 });

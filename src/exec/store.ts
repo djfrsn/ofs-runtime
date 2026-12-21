@@ -349,6 +349,7 @@ const POLL_TABLES = `
     automation TEXT NOT NULL,
     key TEXT NOT NULL,
     reason TEXT NOT NULL,
+    at INTEGER NOT NULL,
     PRIMARY KEY (automation, key)
   );
 `;
@@ -433,7 +434,9 @@ export class Store {
       store.migrate();
       // Outside the migrations on purpose: see `LIVE_TURNS_TABLE`.
       db.exec(LIVE_TURNS_TABLE);
+      const seedRefusals = !store.hasPollTable("trigger_refusals");
       db.exec(POLL_TABLES);
+      if (seedRefusals) store.seedRefusals();
       store.checkIdentity(factory.name);
     } catch (error) {
       db.close();
@@ -1170,9 +1173,12 @@ export class Store {
   /**
    * Appends one poll to the poll log and, in the same transaction, removes the records of its
    * automation that are older than `keep.days` on the store's clock and not among its last
-   * `keep.polls`. Nothing else is removed: no task, no event, no key. `refusals`, when given,
-   * replaces the reasons the automation's refused items were last logged with (`pollRefusals`),
-   * which are kept apart from the records' lifetime.
+   * `keep.polls`. Nothing else is removed: no task, no event, no key.
+   *
+   * `refusals`, given for a poll that did not fail, are the items it listed that are still
+   * refused, with the reason last logged for each (`pollRefusals`): their rows are written with
+   * the poll's time, the rows of the keys it started are removed, and a row no poll has listed for
+   * `keep.days` is removed. An item a listing leaves out for a while keeps its reason.
    */
   recordPoll(
     poll: PollRecord,
@@ -1181,32 +1187,76 @@ export class Store {
     this.assertWritable();
     const { keep } = options;
     const { automation } = poll;
+    const at = Date.parse(poll.at);
+    const before = this.now() - keep.days * DAY_MS;
     this.transaction(() => {
       this.db
         .prepare(
           "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
         )
-        .run(automation, Date.parse(poll.at), JSON.stringify(poll));
+        .run(automation, at, JSON.stringify(poll));
       this.db
         .prepare(
           `DELETE FROM trigger_polls WHERE automation = ? AND at < ? AND seq NOT IN
              (SELECT seq FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?)`,
         )
-        .run(
-          automation,
-          this.now() - keep.days * DAY_MS,
-          automation,
-          keep.polls,
-        );
+        .run(automation, before, automation, keep.polls);
       if (options.refusals === undefined) return;
-      this.db
-        .prepare("DELETE FROM trigger_refusals WHERE automation = ?")
-        .run(automation);
-      const insert = this.db.prepare(
-        "INSERT INTO trigger_refusals (automation, key, reason) VALUES (?, ?, ?)",
+      this.writeRefusals(
+        automation,
+        at,
+        options.refusals,
+        poll.started.map((s) => s.key),
       );
-      for (const [key, reason] of options.refusals)
-        insert.run(automation, key, reason);
+      this.db
+        .prepare("DELETE FROM trigger_refusals WHERE automation = ? AND at < ?")
+        .run(automation, before);
+    });
+  }
+
+  /** Writes the reasons of the items still refused at `at`, and removes those of `started`. */
+  private writeRefusals(
+    automation: string,
+    at: number,
+    refusals: ReadonlyMap<string, string>,
+    started: readonly string[],
+  ): void {
+    const write = this.db.prepare(
+      `INSERT INTO trigger_refusals (automation, key, reason, at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (automation, key) DO UPDATE SET reason = excluded.reason, at = excluded.at`,
+    );
+    for (const [key, reason] of refusals)
+      write.run(automation, key, reason, at);
+    const remove = this.db.prepare(
+      "DELETE FROM trigger_refusals WHERE automation = ? AND key = ?",
+    );
+    for (const key of started) remove.run(automation, key);
+  }
+
+  /**
+   * Fills the refusals table the first time it is made, in a store whose poll records were
+   * written before it: each item's last logged reason, unless a later poll started it. Read once,
+   * when the store is upgraded; afterwards the reasons are read from the table alone. A reason is
+   * logged once and not again while it holds, so its record says nothing of when the item was
+   * last listed: each row counts its lifetime from the upgrade.
+   */
+  private seedRefusals(): void {
+    const last = new Map<string, Map<string, string>>();
+    const rows = this.db
+      .prepare("SELECT automation, body FROM trigger_polls ORDER BY seq")
+      .all();
+    for (const row of rows) {
+      const automation = str(row["automation"]);
+      const said = last.get(automation) ?? new Map<string, string>();
+      last.set(automation, said);
+      const poll = parse<PollRecord>(row["body"]);
+      for (const r of poll.refused) said.set(r.key, r.reason);
+      for (const s of poll.started) said.delete(s.key);
+    }
+    const now = this.now();
+    this.transaction(() => {
+      for (const [automation, said] of last)
+        this.writeRefusals(automation, now, said, []);
     });
   }
 

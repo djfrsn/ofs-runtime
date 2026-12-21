@@ -1226,11 +1226,13 @@ are logged as **held** and, not being seen, start at a later poll. An item the f
 (no `criteria` where the factory requires them, a ticket key that is not valid, an entry stage
 it does not have) starts nothing, is logged with its key and the reason, is not marked seen, and
 is logged again only when its reason changes. The reason each item still refused was last logged
-with is kept beside the poll log, one row per item (`trigger_refusals`), and read back from there
-at the first poll of an `ofs start` process, so that read does not grow with the number of polls
-and does not depend on the records' lifetime. An item that is no longer listed, or that starts,
-is no longer refused: its row goes, and if it is listed and refused again later it is logged
-again.
+with is kept beside the poll log, one row per item (`trigger_refusals`), and each poll reads it
+from there, also the first poll of an `ofs start` process, so that read does not grow with the
+number of polls and does not depend on the records' lifetime. A listing that leaves an item out
+for a while does not forget its reason; an item that starts loses its row, and so does one no
+poll has listed for `triggers.keepDays` (it is logged once more if it comes back refused). A
+store written before this table has its rows filled once from its poll records when a runtime
+first opens it to write.
 
 **What is recorded.** Which keys have started a task is read from the event log: a task a
 trigger started records `trigger: { automation, key }` on its `task.created`

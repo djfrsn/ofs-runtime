@@ -322,12 +322,18 @@ describe("poll triggers: the lifetime of a poll's record", () => {
       [],
     );
     expect(await t.pollAfterDays(2)).not.toContain("refused a");
+    // A listing that leaves it out for a poll does not make it new again.
+    t.items(item("b", { criteria: ["b is done"] }));
+    expect(await t.poll()).toContain("started t-");
+    t.items(item("a"));
+    expect(await t.poll()).not.toContain("refused a");
     t.items(item("a", { ticket: "../up" }));
     expect(await t.pollAfterDays(2)).toContain(
       'refused a: ticket "../up" is not',
     );
     expect(await t.pollAfterDays(2)).not.toContain("refused a");
-    expect(t.read((s) => s.listTasks())).toEqual([]);
+    // Only `b`, which was listed with criteria, started.
+    expect(t.read((s) => s.listTasks())).toHaveLength(1);
   });
 
   it("reads the refusals at a process's first poll without reading the poll records", async () => {

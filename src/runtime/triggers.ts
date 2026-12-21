@@ -123,11 +123,6 @@ export class PollScheduler {
   private readonly running = new Map<string, Promise<void>>();
   /** When each trigger was first seen (`Store.armTrigger`), by factory and automation. */
   private readonly armed = new Map<string, number>();
-  /**
-   * The last reason each refused item was logged with, by factory and automation, then key: read
-   * from the store at the first poll of a process, so a restart does not log it again.
-   */
-  private readonly refusals = new Map<string, Map<string, string>>();
 
   constructor(
     runtime: Runtime,
@@ -246,10 +241,11 @@ export class PollScheduler {
     record.items = listed.items.length;
     record.new = fresh.length;
     const failure = commandFailure(result, trigger.timeoutMs) ?? listed.problem;
+    let refusals: Map<string, string> | undefined;
     if (failure === undefined) {
       const commit =
         use.source.source === "branch" ? use.source.commit : undefined;
-      await this.start(entry, store, fresh, {
+      refusals = await this.start(entry, store, fresh, {
         trigger,
         record,
         at: commit === undefined ? undefined : { commit },
@@ -265,9 +261,7 @@ export class PollScheduler {
     // A failed poll tried no item: the reasons already logged stay as they were.
     store.recordPoll(
       record,
-      failure === undefined
-        ? { keep, refusals: this.refusalsOf(entry, store, trigger.automation) }
-        : { keep },
+      refusals === undefined ? { keep } : { keep, refusals },
     );
     this.log(pollLine(entry, trigger, record));
   }
@@ -293,53 +287,40 @@ export class PollScheduler {
     return { trigger, result };
   }
 
-  /** Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. */
+  /**
+   * Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. Returns
+   * the items this poll listed that are still refused, with the reason last logged for each: a
+   * held item keeps the reason it had. The reasons already logged are read from the store
+   * (`Store.pollRefusals`, one row per refused item), never from the poll records, whose old ones
+   * are removed.
+   */
   private async start(
     entry: RegisteredFactory,
     store: Store,
     fresh: readonly PollItem[],
     poll: Polled,
-  ): Promise<void> {
+  ): Promise<Map<string, string>> {
     const { trigger, record } = poll;
-    const said = this.refusalsOf(entry, store, trigger.automation);
+    const said = store.pollRefusals(trigger.automation);
+    const still = new Map<string, string>();
     for (const item of fresh) {
+      const before = said.get(item.key);
       if (record.started.length >= trigger.maxItems) {
         record.held.push(item.key);
+        if (before !== undefined) still.set(item.key, before);
         continue;
       }
       try {
         const taskId = await this.startOne(entry, poll, item);
         record.started.push({ key: item.key, taskId });
-        said.delete(item.key);
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         // Logged again only when the reason changes.
-        if (said.get(item.key) !== reason)
-          record.refused.push({ key: item.key, reason });
-        said.set(item.key, reason);
+        if (before !== reason) record.refused.push({ key: item.key, reason });
+        still.set(item.key, reason);
       }
     }
-    // An item no longer listed is not still refused: its reason is forgotten.
-    const listed = new Set(fresh.map((item) => item.key));
-    for (const key of said.keys()) if (!listed.has(key)) said.delete(key);
-  }
-
-  /**
-   * The reasons the automation's refused items were last logged with, by key: read from the
-   * store (`Store.pollRefusals`, one row per item still refused) at the first poll of a process,
-   * never from the poll records, whose old ones are removed.
-   */
-  private refusalsOf(
-    entry: RegisteredFactory,
-    store: Store,
-    automation: string,
-  ): Map<string, string> {
-    const id = `${entry.id}/${automation}`;
-    let said = this.refusals.get(id);
-    if (said !== undefined) return said;
-    said = store.pollRefusals(automation);
-    this.refusals.set(id, said);
-    return said;
+    return still;
   }
 
   /** Queues the task of one item, as `ofs run --detach` would; throws when it is refused. */
