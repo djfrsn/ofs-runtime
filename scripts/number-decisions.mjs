@@ -66,7 +66,9 @@ function trackedText(root) {
 function pendingRows(files) {
   const rows = [];
   const problems = [];
-  const names = [...files.keys()].filter((name) => PENDING.test(name)).sort();
+  const names = [...files.keys()]
+    .filter((name) => PENDING.test(name))
+    .toSorted();
   for (const name of names)
     for (const line of files.get(name).split("\n")) {
       if (line.trim() === "") continue;
