@@ -18,6 +18,8 @@ export interface ShowFlags {
   json?: boolean;
   /** Print where the task's time went instead of the task (`show-times.ts`). */
   times?: boolean;
+  /** With `--times`: print every command whole instead of cut to one line that fits. */
+  wide?: boolean;
 }
 
 /** The short digest of the factory the task runs under, and whether a change waits. */
@@ -86,10 +88,10 @@ function printTimes(
   io: CliIO,
   taskId: string,
   times: TaskTimes,
-  asJson: boolean,
+  opts: ShowFlags,
 ): number {
-  if (asJson) json(io, { taskId, ...times });
-  else io.stdout(renderTaskTimes(taskId, times));
+  if (opts.json === true) json(io, { taskId, ...times });
+  else io.stdout(renderTaskTimes(taskId, times, { wide: opts.wide === true }));
   return EXIT.ok;
 }
 
@@ -101,12 +103,7 @@ export function showAction(
   const { io } = context;
   return withRuntime(context, (runtime) =>
     opts.times
-      ? printTimes(
-          io,
-          taskId,
-          readTaskTimes(runtime, taskId),
-          opts.json === true,
-        )
+      ? printTimes(io, taskId, readTaskTimes(runtime, taskId), opts)
       : printTask(io, getTask(runtime, taskId), opts.json === true),
   );
 }

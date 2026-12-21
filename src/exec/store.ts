@@ -118,6 +118,28 @@ export interface TurnRecord {
 
 export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 
+/**
+ * The turn a runner is running at this moment, as that runner's process records it: one row per
+ * task and conversation, written when the turn starts and whenever one of its tool calls starts
+ * or ends, deleted when the turn returns (D-live-turn-1). It is not part of the log: a report
+ * made by another process reads it to split a turn that has not ended, and a row left behind by
+ * a runner that died is recognised by its `runner` no longer holding the task's lease.
+ */
+export interface LiveTurnRecord {
+  taskId: string;
+  sessionKey: string;
+  /** The runner that is running the turn: the owner of the task's lease (`leaseOwner`). */
+  runner: string;
+  /**
+   * When the runner started the turn, and when it last wrote this row. Both come from the
+   * caller's clock, the machine's, as a turn's `durationMs` does: the store's clock may be a
+   * test's or a fixture's, and recording a turn must not move the times of the task's events.
+   */
+  startedAt: number;
+  updatedAt: number;
+  toolCalls: ToolCallRecord[];
+}
+
 export interface StoreOptions {
   /** Clock in milliseconds. Injected by tests (lease expiry, event times). Default `Date.now`. */
   now?: () => number;
@@ -260,6 +282,21 @@ const MIGRATIONS: readonly string[] = [
   // 335): the JSON of the last `task.resolved`, cleared again by a `task.retried`.
   `
   ALTER TABLE tasks ADD COLUMN resolved TEXT;
+  `,
+  // The turn a runner is running now, with the tool calls it has reported so far, so that
+  // `ofs show <task> --times` made by another process can split it (D-live-turn-1). Not a log:
+  // the row is deleted when the turn returns, and one left by a runner that died is told from a
+  // running turn by the task's lease.
+  `
+  CREATE TABLE live_turns (
+    task_id TEXT NOT NULL,
+    session_key TEXT NOT NULL,
+    runner TEXT NOT NULL,
+    started_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    tool_calls TEXT NOT NULL,
+    PRIMARY KEY (task_id, session_key)
+  );
   `,
 ];
 
@@ -902,6 +939,56 @@ export class Store {
             )
             .all(taskId, sessionKey);
     return rows.map(turnFromRow);
+  }
+
+  // -------------------------------------------------------------------------
+  // The turn running now (not part of the log; see `LiveTurnRecord`)
+  // -------------------------------------------------------------------------
+
+  /** Records the turn the runner is running now, with the tool calls it has so far. */
+  putLiveTurn(turn: LiveTurnRecord): void {
+    this.assertWritable();
+    this.db
+      .prepare(
+        `INSERT INTO live_turns (task_id, session_key, runner, started_at, updated_at, tool_calls)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (task_id, session_key) DO UPDATE SET runner = excluded.runner,
+           started_at = excluded.started_at, updated_at = excluded.updated_at,
+           tool_calls = excluded.tool_calls`,
+      )
+      .run(
+        turn.taskId,
+        turn.sessionKey,
+        turn.runner,
+        turn.startedAt,
+        turn.updatedAt,
+        JSON.stringify(turn.toolCalls),
+      );
+  }
+
+  /** Forgets the turn of this conversation: it has returned, however it ended. */
+  clearLiveTurn(taskId: string, sessionKey: string): void {
+    this.assertWritable();
+    this.db
+      .prepare("DELETE FROM live_turns WHERE task_id = ? AND session_key = ?")
+      .run(taskId, sessionKey);
+  }
+
+  /** The turns of the task that no runner has finished writing, oldest start first. */
+  liveTurns(taskId: string): LiveTurnRecord[] {
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM live_turns WHERE task_id = ? ORDER BY started_at, session_key",
+      )
+      .all(taskId);
+    return rows.map((r) => ({
+      taskId: str(r["task_id"]),
+      sessionKey: str(r["session_key"]),
+      runner: str(r["runner"]),
+      startedAt: num(r["started_at"]),
+      updatedAt: num(r["updated_at"]),
+      toolCalls: parse<ToolCallRecord[]>(r["tool_calls"]),
+    }));
   }
 
   // -------------------------------------------------------------------------

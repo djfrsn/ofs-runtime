@@ -418,7 +418,7 @@ directory chooses one. A held task has a `held: ...` line under it (see `ofs sho
 person finished by hand reads `failed (resolved)` or `cancelled (resolved)` in the status column
 (`ofs resolve <task>`).
 
-### `ofs show <task> [--json] [--times]`
+### `ofs show <task> [--json] [--times] [--wide]`
 
 Status, position (scope and phase), the digest of the factory the task runs under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
@@ -448,7 +448,9 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 #### Where a task's time went: `ofs show <task> --times`
 
 With `--times` the command prints, in place of the task, where its time went (384): a row
-for the task, one for the time before its first stage, and one for each stage visit.
+for the task, one for the time before its first stage, and one for each stage visit. It answers
+the question while the task runs, too: a turn that has not ended is named as running ("A turn
+that is running", below). `--wide` prints the commands whole instead of cut to one line.
 
 ```text
 task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.000Z (its first and last event)
@@ -471,7 +473,7 @@ fixed rule.)
 
 | Column | What it is |
 | --- | --- |
-| `wall` | Time between the events of the row. For the task: from its first event to its last, so a task that is still running is counted up to its last event, not up to now |
+| `wall` | Time between the events of the row. For the task: from its first event to its last, so everything that has ended is counted up to its last event, not up to now. The one exception is a turn that is running at the moment of the report ("A turn that is running", below) |
 | `agent` | The agent turns that returned in the row (`turn.completed.durationMs`), and the time of every turn that was started and did not return |
 | `model`, `tools` | The agent time split: `tools` is the wall time covered by at least one tool call (`toolMs`), `model` the rest of the turn |
 | `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return |
@@ -499,6 +501,46 @@ the same command line is one entry with its runs counted, however many turns ran
 are not told apart. The time of an entry is the sum of its runs. These are read from the turns
 stored with the task (the transcript), not from the event log.
 
+A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
+are for the grouping, and the line is cut with `…` so that it fits a terminal
+(D-command-width-1). The grouping is by the whole command, so two commands that differ only
+after the cut are two entries with the same visible text; a note says the lines are cut.
+`--wide` prints every command whole, however long, and `--times --json` always carries the
+whole command. A runtime check's command is printed whole: it is written in the factory file by
+a person, not by an agent in the middle of a turn.
+
+#### A turn that is running
+
+A turn's events are written when its step ends, so for a turn that has run for forty minutes the
+log says only that it started. The runner records that turn and the tool calls it has reported so
+far in the state store while it runs ([events.md](events.md#the-turn-a-runner-is-running-now)),
+and the report reads it (D-live-turn-1):
+
+```text
+task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000Z (its first event and the time of this report: a turn is running)
+  ...
+  0 agent turns, 1 running, 0 check runs
+  a turn is running: it started at 2026-03-01T10:08:01.000Z in session t-live:implementer and has run 40 min 0 s so far, measured to the time of this report (2026-03-01T10:48:01.000Z); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls. Everything that has ended is counted to the event that ended it
+```
+
+Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
+moment the report was made, and split by the calls the runner has recorded: a call that has not
+ended is counted to that same moment, since it is still running and no end is invented for it
+(381). The commands it has run are in the record, not in the table of commands below the table,
+which is read from the stored turns of turns that returned.
+
+What a report says about everything else does not depend on when it is made (384): only this one
+turn and the task's own `wall` are counted to the moment of the report, which is printed in the
+head line and in `running.reportedAt`.
+
+A turn whose runner was **killed** is not a running turn. The record its runner left behind names
+that runner, and a runner holds the task's lease only while it renews it; once that lease is gone
+or expired, or another runner has taken the task over, the record is ignored and the turn is
+reported as every turn that did not return is (below). A runner that was killed a moment ago
+still holds an unexpired lease, so its turn reads as running until the lease runs out (60 s by
+default: a runner renews it while it works, and `ofs resume` takes a task over once it has
+expired).
+
 A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
 `turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,
 is agent time and `not split`, and a line under the table counts such turns (`1 turn did not
@@ -514,9 +556,13 @@ were not recorded for 3 of 3 turns ...`. A log older than `turn.started` has no 
 to read, and its turns get no time.
 
 With `--json` the same as data: `taskId`, `startedAt`, `endedAt`, `turnsWithoutTimes`, the rows
-`task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`, `agentMs`,
+`task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`,
+`turnsRunning`, `agentMs`,
 `modelMs`, `toolMs`, `unsplitMs`, `checks`, `checksMs`, `commandsMs`, `gateMs`, `noRunnerMs`,
-`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`), every one of them, not ten.
+`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`), every one of them, not ten,
+each with the whole command line. A task with a turn running carries `running` as well
+(`sessionKey`, `startedAt`, `reportedAt`, `ms`, `toolCalls`, `openToolCalls`, `toolMs?`); a task
+with none has no such field.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and

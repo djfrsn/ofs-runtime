@@ -88,16 +88,25 @@ export class TurnCollector {
   private readonly sessionKey: string;
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
+  private readonly onCalls:
+    | ((calls: readonly ToolCallRecord[]) => void)
+    | undefined;
 
-  /** `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one). */
+  /**
+   * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
+   * `onCalls` is told the calls so far each time one starts or ends, so that the turn can be
+   * reported while it runs (`TurnRequest.onToolCalls`).
+   */
   constructor(
     sessionKey: string,
     emit?: HarnessEventListener,
     now: () => number = Date.now,
+    onCalls?: (calls: readonly ToolCallRecord[]) => void,
   ) {
     this.sessionKey = sessionKey;
     this.emit = emit;
     this.now = now;
+    this.onCalls = onCalls;
   }
 
   private time(): string {
@@ -109,9 +118,21 @@ export class TurnCollector {
     this.current = "";
   }
 
+  /** The calls so far, for a reader of the turn while it runs; a listener's failure is not the turn's. */
+  private report(): void {
+    if (this.onCalls === undefined) return;
+    try {
+      this.onCalls([...this.calls.values()].map((r) => ({ ...r })));
+    } catch {
+      // Recording where the time goes must not fail the turn.
+    }
+  }
+
   private upsert(id: string, tool: ToolInfo): ToolCallRecord {
+    const known = this.calls.get(id);
+    const endedBefore = known?.endedAt;
     // The first report of a call is its start, whatever it was: a call, an update or a request.
-    const record: ToolCallRecord = this.calls.get(id) ?? {
+    const record: ToolCallRecord = known ?? {
       kind: "other",
       title: "",
       startedAt: this.time(),
@@ -129,6 +150,10 @@ export class TurnCollector {
     )
       record.command = command;
     this.calls.set(id, record);
+    // A call that has just started and one that has just ended move the times of the turn: a
+    // reader of it while it runs is told of those two, and of no other update.
+    if (known === undefined || (endedBefore === undefined && record.endedAt))
+      this.report();
     return record;
   }
 

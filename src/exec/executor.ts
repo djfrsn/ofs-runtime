@@ -10,6 +10,7 @@ import type {
   JsonObject,
   LeafStage,
   Stage,
+  ToolCallRecord,
   TurnKind,
   TurnRequest,
   TurnResult,
@@ -239,6 +240,8 @@ interface RunState {
   task: TaskRecord;
   workspace: PreparedWorkspace;
   signal: AbortSignal;
+  /** The runner of this run: the owner of the task's lease (`RunnerState.owner`). */
+  runner: string;
 }
 
 type EdgesPhase = Extract<Phase, { kind: "edges" }>;
@@ -692,7 +695,10 @@ export class Executor {
       at.during = pos.phase.kind;
       let commit: Commit | undefined;
       try {
-        commit = await this.step({ task, workspace, signal }, pos);
+        commit = await this.step(
+          { task, workspace, signal, runner: runner.owner },
+          pos,
+        );
       } catch (error) {
         // The task was cancelled and the work in flight stopped for it: that is no failure.
         if (!stoppedByCancel(signal) || isSimulatedCrash(error)) throw error;
@@ -2710,6 +2716,14 @@ export class Executor {
       readOnly: ask.readOnly === true ? true : undefined,
     });
     this.store.append(rs.task.id, [newEvent("turn.started", started)], context);
+    // The turn is recorded while it runs, so that `ofs show <task> --times` made in another
+    // process can split it instead of showing one line of forty minutes (D-live-turn-1).
+    // The machine's clock, as the turn's own duration is: the store's may be a test's, and
+    // recording a turn must move nothing in the task's log.
+    const liveStart = Date.now();
+    this.recordLiveTurn(rs, sessionKey, liveStart, []);
+    request.onToolCalls = (calls) =>
+      this.recordLiveTurn(rs, sessionKey, liveStart, calls);
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -2721,6 +2735,11 @@ export class Executor {
       if (trees && !isSimulatedCrash(error))
         await guardAfter(guard, guarded, trees, context).catch(() => "");
       throw error;
+    } finally {
+      // The turn has returned, however it ended: what is left of it is in the log and the
+      // transcript. A runner that is killed here leaves its record, and the lease it stops
+      // renewing is what tells that record from a turn that is running (`times-running.ts`).
+      this.clearLiveTurn(rs, sessionKey);
     }
     // The turn's own time: `turn.completed` is appended when its step ends, which is later.
     const durationMs = Date.now() - began;
@@ -2757,6 +2776,40 @@ export class Executor {
     events.push(newEvent("turn.completed", completed, ctx));
     events.push(...permissionEvents(result, ctx));
     return { result, turn, events, undone };
+  }
+
+  /**
+   * Records the turn in flight and the tool calls it has reported so far, outside the log
+   * (`LiveTurnRecord`, D-live-turn-1). Recording where the time goes never fails a turn: a store
+   * that refuses the write (a read-only area, a closed database) costs the report its split and
+   * nothing else.
+   */
+  private recordLiveTurn(
+    rs: RunState,
+    sessionKey: string,
+    startedAt: number,
+    toolCalls: readonly ToolCallRecord[],
+  ): void {
+    try {
+      this.store.putLiveTurn({
+        taskId: rs.task.id,
+        sessionKey,
+        runner: rs.runner,
+        startedAt,
+        updatedAt: Date.now(),
+        toolCalls: [...toolCalls],
+      });
+    } catch {
+      // Nothing: the report falls back to what the log says.
+    }
+  }
+
+  private clearLiveTurn(rs: RunState, sessionKey: string): void {
+    try {
+      this.store.clearLiveTurn(rs.task.id, sessionKey);
+    } catch {
+      // Nothing: the record is ignored once this runner's lease is gone.
+    }
   }
 
   /** What the guard of a turn that may not change files needs for this task. */

@@ -1,7 +1,9 @@
 /**
  * Where the time of a task went, folded from its event log and its stored turns: for the task and
  * for each stage visit, the wall time and what it was spent on. `ofs show <task> --times` prints
- * it (docs/cli.md). Nothing here reads a clock: the answer for a log is always the same.
+ * it (docs/cli.md). Nothing here reads a clock of its own: the answer for a log is always the
+ * same, except for a turn that is running at the moment the report is made, which is counted to
+ * the clock the caller gives (`TimesOptions` and `times-running.ts`, D-live-turn-1).
  *
  * The time between two events of the task is one of three things, decided by what the log said
  * before it: a **gate was open**; else **no runner** held the task (it waited for a slot, for the
@@ -19,6 +21,11 @@
  */
 import type { ToolCallRecord, TurnKind } from "../model/types.js";
 import type { EventOf, OfsEvent } from "./events.js";
+import {
+  type RunningTurn,
+  type RunningTurnTimes,
+  runningTurnTimes,
+} from "./times-running.js";
 import { intervalOf } from "./turn-times.js";
 
 /** The times of the task, of one stage visit, or of the task before its first stage. */
@@ -35,6 +42,12 @@ export interface TimesRow {
    * dead with their runner. Their time is agent time and is not split.
    */
   turnsUnfinished: number;
+  /**
+   * Turns that were started and are running at the moment the report was made: at most one, and
+   * only when the report was given the record of a live runner (`TaskTimes.running`). Its time is
+   * agent time, counted to that moment.
+   */
+  turnsRunning: number;
   agentMs: number;
   /** The model's share and the tools' share of the turns that say how long their tool calls took. */
   modelMs: number;
@@ -86,6 +99,12 @@ export interface TaskTimes {
   /** The times of the task's first and last event; absent for a task with no event. */
   startedAt?: string;
   endedAt?: string;
+  /**
+   * The turn running at the moment the report was made, when one was (D-live-turn-1). Everything
+   * that has ended is still counted to the event that ended it (decision 384); this turn alone is
+   * counted to `running.reportedAt`, and so is the task's `wallMs`.
+   */
+  running?: RunningTurnTimes;
   /** Turns whose `turn.completed` carries no duration: a log from before the runtime recorded one. */
   turnsWithoutTimes: number;
   task: TimesRow;
@@ -113,6 +132,7 @@ function emptyRow(stage?: string, visit?: number): OpenRow {
     wallMs: 0,
     turns: 0,
     turnsUnfinished: 0,
+    turnsRunning: 0,
     agentMs: 0,
     modelMs: 0,
     toolMs: 0,
@@ -298,6 +318,7 @@ const SUMMED: readonly Exclude<keyof TimesRow, "stage" | "visit">[] = [
   "wallMs",
   "turns",
   "turnsUnfinished",
+  "turnsRunning",
   "agentMs",
   "modelMs",
   "toolMs",
@@ -394,10 +415,49 @@ function checkTimes(events: readonly OfsEvent[]): CheckTime[] {
   return [...groups.values()].toSorted((a, b) => b.ms - a.ms);
 }
 
+/** What the report is given beyond the log: the clock it is made with and the turn running now. */
+export interface TimesOptions {
+  /**
+   * The clock the report is made with, in milliseconds. Only a running turn is counted to it;
+   * without one the report of a log is the same whenever it is made (decision 384).
+   */
+  now?: number;
+  /** The turn a live runner is running now, from the store (`runningTurnOf`, D-live-turn-1). */
+  running?: RunningTurn;
+}
+
+/**
+ * The turn that is running at `now`, when the log's open turn is the one the live runner
+ * reported: the time since the last event goes to the current row, and the turn's own time is
+ * that row's agent time, split by the tool calls the runner has recorded so far.
+ */
+function addRunningTurn(
+  fold: Fold,
+  running: RunningTurn,
+  now: number,
+): RunningTurnTimes | undefined {
+  const open = fold.openTurn;
+  if (open === undefined || open.sessionKey !== running.sessionKey)
+    return undefined;
+  addElapsed(fold, now);
+  const times = runningTurnTimes(running, open.at, now);
+  fold.openTurn = undefined;
+  const row = fold.current;
+  row.turnsRunning += 1;
+  row.agentMs += times.ms;
+  if (times.toolMs === undefined) row.unsplitMs += times.ms;
+  else {
+    row.toolMs += times.toolMs;
+    row.modelMs += times.ms - times.toolMs;
+  }
+  return times;
+}
+
 /** The times of one task from its events, in log order, and its stored turns. */
 export function taskTimes(
   events: readonly OfsEvent[],
   turns: readonly TimedTurn[],
+  options: TimesOptions = {},
 ): TaskTimes {
   const before = emptyRow();
   const fold: Fold = {
@@ -417,6 +477,10 @@ export function taskTimes(
     applyDurations(fold, event, at);
     applyState(fold, event);
   }
+  const running =
+    options.running === undefined || options.now === undefined
+      ? undefined
+      : addRunningTurn(fold, options.running, options.now);
   const beforeFirstStage = closeRow(fold.before);
   const visits = fold.visits.map(closeRow);
   const times: TaskTimes = {
@@ -431,5 +495,6 @@ export function taskTimes(
   const last = work.at(-1);
   if (first !== undefined) times.startedAt = first.time;
   if (last !== undefined) times.endedAt = last.time;
+  if (running !== undefined) times.running = running;
   return times;
 }

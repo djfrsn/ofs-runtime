@@ -119,10 +119,13 @@ describe("the times of a turn's tool calls, with the mock agent", () => {
   });
 });
 
-/** A collector whose clock the test moves. */
-function collector() {
+/** A collector whose clock the test moves, and that tells `onCalls` of the calls so far. */
+function collector(onCalls?: (calls: readonly ToolCallRecord[]) => void) {
   const clock = { at: Date.parse("2026-01-01T00:00:00.000Z") };
-  return { clock, turn: new TurnCollector("k", undefined, () => clock.at) };
+  return {
+    clock,
+    turn: new TurnCollector("k", undefined, () => clock.at, onCalls),
+  };
 }
 
 describe("TurnCollector with a clock of its own", () => {
@@ -164,6 +167,46 @@ describe("TurnCollector with a clock of its own", () => {
         endedAt: "2026-01-01T00:00:05.000Z",
       },
     ]);
+  });
+
+  it("tells a reader of the turn when a call starts and when it ends, and not of other updates", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    const update = (status: "in_progress" | "completed") =>
+      t.onUpdate({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "c",
+        status,
+      });
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "npm test",
+      kind: "execute",
+      status: "pending",
+    });
+    clock.at += 1000;
+    update("in_progress"); // neither a start nor an end: nothing is reported
+    clock.at += 4000;
+    update("completed");
+    clock.at += 1000;
+    update("completed"); // a later update of a finished call changes nothing
+    // The start, with the call still open, and the end.
+    expect(reports.map((calls) => calls.map((c) => c.endedAt))).toEqual([
+      [undefined],
+      ["2026-01-01T00:00:05.000Z"],
+    ]);
+    expect(reports[0]?.[0]?.startedAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("reports a call whose permission was asked before it was reported", () => {
+    const reports: number[] = [];
+    const { turn: t } = collector((calls) => reports.push(calls.length));
+    t.recordPermission(
+      { toolCallId: "p", title: "npm test", kind: "execute" },
+      "allowed",
+    );
+    expect(reports).toEqual([1]);
   });
 
   it("starts a call at its permission request when no tool_call came first", () => {

@@ -2,11 +2,37 @@
  * The text of `ofs show <task> --times`: one line per stage visit with where its time went, and
  * under it the commands that took the most time (docs/cli.md). The numbers are `taskTimes`'s
  * (`src/exec/times.ts`); with `--json` they are printed as they are.
+ *
+ * A command an agent wrote as a page of shell is one line here, cut so that the line fits a
+ * terminal, with `…` where it was cut; `--wide` and `--json` print it whole (D-command-width-1).
  */
 import type { CommandTime, TaskTimes, TimesRow } from "../../exec/times.js";
 
 /** How many commands the text lists; `--json` has them all. */
 const TOP_COMMANDS = 10;
+
+/** A command's line is cut to this width, the indent and what follows the command included. */
+const LINE_WIDTH = 80;
+
+/** However long the rest of a line is, this much of the command is still shown. */
+const MIN_COMMAND = 24;
+
+/** What `renderTaskTimes` prints differently. */
+export interface TimesTextOptions {
+  /** `--wide`: print every command whole, however long (the table then wraps). */
+  wide?: boolean;
+}
+
+/**
+ * A command as one line: its runs of blanks made one and, unless `wide`, cut with `…` so that the
+ * line fits, `rest` being the length of everything else on that line (the indent included).
+ */
+function oneLine(command: string, rest: number, wide: boolean): string {
+  const line = command.replaceAll(/\s+/g, " ").trim();
+  const room = Math.max(MIN_COMMAND, LINE_WIDTH - rest);
+  if (wide || line.length <= room) return line;
+  return `${line.slice(0, room - 1)}…`;
+}
 
 /** A duration for a person: `850 ms`, `12.3 s`, `9 min 2 s`, `1 h 5 min`. */
 export function durationText(ms: number): string {
@@ -77,30 +103,40 @@ function table(names: string[], rows: TimesRow[], cols: Column[]): string {
 }
 
 /** `npm run check: 12 runs, 9 min 2 s`, and how many of the runs that time is of when not all. */
-function commandLine(c: CommandTime): string {
+function commandLine(c: CommandTime, wide: boolean): string {
   const runs = `${c.runs} run${c.runs === 1 ? "" : "s"}`;
-  if (c.timedRuns === 0)
-    return `    ${c.command}: ${runs}, time not recorded\n`;
   const of =
     c.timedRuns === c.runs
       ? ""
       : ` (of the ${c.timedRuns} with a start and an end)`;
-  return `    ${c.command}: ${runs}, ${durationText(c.ms)}${of}\n`;
+  const rest =
+    c.timedRuns === 0
+      ? `${runs}, time not recorded`
+      : `${runs}, ${durationText(c.ms)}${of}`;
+  // 6: the four spaces of the indent and the `: ` after the command.
+  return `    ${oneLine(c.command, rest.length + 6, wide)}: ${rest}\n`;
 }
 
-function commandLines(commands: readonly CommandTime[]): string {
+function commandLines(commands: readonly CommandTime[], wide: boolean): string {
   if (commands.length === 0)
     return "  commands of the agents' tool calls: none recorded\n";
   const more =
     commands.length > TOP_COMMANDS
       ? `    (${commands.length - TOP_COMMANDS} more: --json lists them all)\n`
       : "";
-  return `  commands of the agents' tool calls, by time:\n${commands
+  const lines = commands
     .slice(0, TOP_COMMANDS)
-    .map(commandLine)
-    .join("")}${more}`;
+    .map((command) => commandLine(command, wide));
+  const cut = lines.some((line) => line.includes("…"))
+    ? " (a long command is cut to one line: --wide or --json prints it whole)"
+    : "";
+  return `  commands of the agents' tool calls, by time${cut}:\n${lines.join("")}${more}`;
 }
 
+/**
+ * The runtime's checks. Their commands are printed whole: a check's command is written in the
+ * factory file by a person, not by an agent in the middle of a turn (D-command-width-1).
+ */
 function checkLines(times: TaskTimes): string {
   if (!times.checks.length) return "";
   return (
@@ -112,6 +148,23 @@ function checkLines(times: TaskTimes): string {
       })
       .join("")
   );
+}
+
+/**
+ * The turn that was running when the report was made: since when, how long so far, and the tool
+ * calls its runner had recorded by then (D-live-turn-1). Everything that has ended is still
+ * counted to the event that ended it (decision 384); this turn alone is counted to now.
+ */
+function runningLine(times: TaskTimes): string {
+  const running = times.running;
+  if (running === undefined) return "";
+  const tools =
+    running.toolMs === undefined
+      ? "no tool call of it carries times"
+      : `${durationText(running.toolMs)} of it in tool calls`;
+  const open =
+    running.openToolCalls > 0 ? `, ${running.openToolCalls} not ended` : "";
+  return `  a turn is running: it started at ${running.startedAt} in session ${running.sessionKey} and has run ${durationText(running.ms)} so far, measured to the time of this report (${running.reportedAt}); ${running.toolCalls} tool call${running.toolCalls === 1 ? "" : "s"} recorded so far${open}, ${tools}. Everything that has ended is counted to the event that ended it\n`;
 }
 
 /** What the table cannot say for this task, in words. */
@@ -133,19 +186,36 @@ function notes(times: TaskTimes): string {
   return lines.map((line) => `  ${line}\n`).join("");
 }
 
+/** The head of the report: the task's wall time and the two moments it is measured between. */
+function headLine(taskId: string, times: TaskTimes): string {
+  const wall = durationText(times.task.wallMs);
+  const span =
+    times.running === undefined
+      ? `${times.endedAt} (its first and last event)`
+      : `${times.running.reportedAt} (its first event and the time of this report: a turn is running)`;
+  return `task ${taskId}: ${wall} from ${times.startedAt} to ${span}\n`;
+}
+
 /** The report of `ofs show <task> --times`. */
-export function renderTaskTimes(taskId: string, times: TaskTimes): string {
+export function renderTaskTimes(
+  taskId: string,
+  times: TaskTimes,
+  options: TimesTextOptions = {},
+): string {
   if (times.startedAt === undefined || times.endedAt === undefined)
     return `task ${taskId}: no event yet\n`;
+  const wide = options.wide === true;
   const names = [
     "task",
     "before the first stage",
     ...times.visits.map((v) => `${v.stage ?? "?"} #${v.visit ?? 1}`),
   ];
   const rows = [times.task, times.beforeFirstStage, ...times.visits];
-  return `task ${taskId}: ${durationText(times.task.wallMs)} from ${times.startedAt} to ${times.endedAt} (its first and last event)\n${table(
+  const running =
+    times.task.turnsRunning > 0 ? `, ${times.task.turnsRunning} running` : "";
+  return `${headLine(taskId, times)}${table(
     names,
     rows,
     columns(times.task),
-  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${notes(times)}${checkLines(times)}${commandLines(times.commands)}`;
+  )}  ${times.task.turns} agent turn${times.task.turns === 1 ? "" : "s"}${running}, ${times.task.checks} check run${times.task.checks === 1 ? "" : "s"}\n${runningLine(times)}${notes(times)}${checkLines(times)}${commandLines(times.commands, wide)}`;
 }

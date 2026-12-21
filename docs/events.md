@@ -197,6 +197,26 @@ transcript ([harness.md](harness.md#the-times-of-a-tool-call)); the log carries 
 `permission.decided`, the time of each decision (`decidedAt`). `ofs show <task> --times` reads
 both ([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)).
 
+#### The turn a runner is running now
+
+While a turn runs, none of that is in the log yet: the only event of it is its `turn.started`.
+The runner records the turn and the tool calls it has reported so far in a row of the state
+store's `live_turns` table — the task, the conversation, the runner (the owner of the task's
+lease), when the turn started and when the row was last written (both from the machine's clock,
+as a turn's `durationMs` is), and the calls with their times (D-live-turn-1). The row is
+written when the turn starts and whenever one of its calls starts or ends, and deleted when the
+turn returns, however it ended. A runner that is killed in the middle of a turn leaves its row
+behind; the next turn of that conversation overwrites it, and until then it misleads no reader,
+because what makes a row a *running* turn is the task's lease, which a dead runner stops renewing
+([cli.md](cli.md#a-turn-that-is-running)).
+
+**It is not an event.** A single tool call never becomes an event of the task's log: the log
+holds each turn's total, and putting every call into one would double what the transcript already
+keeps (384). Nothing reads `live_turns` to decide what a task owes or to rebuild its state; it
+only lets a report made in another process say what a turn that has not ended is doing
+([cli.md](cli.md#where-a-tasks-time-went-ofs-show-task---times)). A task whose log an older
+runtime wrote has no such row, and its report is the one the log alone gives.
+
 #### What a turn cost
 
 The `usage` of `turn.completed` (the same shape in the transcript and in

@@ -112,7 +112,10 @@ visit and attempt with the preceding review, rejection, gate answer or runner re
 The timeline shows the checked commit for guarded delivery checks. Compare the full id to
 `deliver.pushed.commit`. The PR test plan uses the runtime's evidence. The delivery check
 includes installation time. Agent commands can overlap and are absent for unfinished turns.
-Do not add their durations to task wall time. See [CLI timing](cli.md#where-a-tasks-time-went-ofs-show-task---times).
+Do not add their durations to task wall time. A turn running while the report is made is named as
+running, with its time so far and the tool calls recorded for it; its commands are not in the
+table. A long command is cut to one line, so quote it from `--json` or `--times --wide`.
+See [CLI timing](cli.md#where-a-tasks-time-went-ofs-show-task---times).
 
 ## Performance study
 

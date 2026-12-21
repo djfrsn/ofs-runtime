@@ -367,6 +367,14 @@ export interface TurnRequest {
    */
   limits?: TurnLimits;
   signal?: AbortSignal;
+  /**
+   * Called while the turn runs: when a tool call is first reported and when it reaches a final
+   * status, with every call of the turn so far. The executor records them so that a report of
+   * where the task's time went, made by another process while the turn runs, can split it
+   * (`ofs show <task> --times`, D-live-turn-1). Omitted: nothing of the turn is recorded until
+   * it ends.
+   */
+  onToolCalls?: (calls: readonly ToolCallRecord[]) => void;
 }
 
 export interface ToolCallRecord {

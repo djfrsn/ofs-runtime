@@ -46,7 +46,10 @@ choice the spec does not make is marked **Choice**.
 - The log (`events` table) is the source of truth. `tasks`, `visits`,
   `stage_outputs` and `gates` are caches, updated from each event in the same
   transaction. `turns` holds the full transcript (prompt and reply per turn) for
-  replay. `sessions` implements `SessionTable`. `leases` guards runners.
+  replay. `sessions` implements `SessionTable`. `leases` guards runners. `live_turns` holds the
+turn each runner is running right now, which only the times report reads
+([events.md](events.md#the-turn-a-runner-is-running-now)); nothing of a task's state is built
+from it.
 
 ## The state kept twice, and `ofs verify`
 

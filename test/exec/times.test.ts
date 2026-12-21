@@ -9,11 +9,13 @@ import {
   durationText,
   renderTaskTimes,
 } from "../../src/cli/actions/show-times.js";
+import type { OfsEvent } from "../../src/exec/events.js";
 import {
   commandTimes,
   taskTimes,
   type TimesRow,
 } from "../../src/exec/times.js";
+import type { ToolCallRecord } from "../../src/model/types.js";
 import { Executor } from "../../src/exec/executor.js";
 import { FakeAgent, reply } from "../../src/exec/fake-agent.js";
 import { Store } from "../../src/exec/store.js";
@@ -153,7 +155,18 @@ describe("the times report", () => {
       { command: "git status", runs: 1, timedRuns: 0, ms: 0 },
       { command: "npm test", runs: 1, timedRuns: 0, ms: 0 },
     ]);
+    // Nothing of that log says a turn is running, and the clock of the report changes nothing.
+    expect(times.running).toBeUndefined();
+    expect(times.task.turnsRunning).toBe(0);
     const text = renderTaskTimes("t-old", times);
+    expect(
+      renderTaskTimes(
+        "t-old",
+        taskTimes(beforeTurnTimes(retimed(run.events)), turns, {
+          now: Date.parse("2027-01-01T00:00:00.000Z"),
+        }),
+      ),
+    ).toBe(text);
     expect(text).toContain(
       "times inside turns were not recorded for 3 of 3 turns",
     );
@@ -238,6 +251,171 @@ describe("taskTimes and a turn that did not return", () => {
     const text = renderTaskTimes(task.id, times);
     expect(text).toContain("1 turn did not return");
     expect(text).toContain("not split");
+  });
+});
+
+/** The sample's log cut after its first `turn.started`: a task whose first turn is in flight. */
+function untilFirstTurn(events: OfsEvent[]): OfsEvent[] {
+  const index = events.findIndex((event) => event.type === "turn.started");
+  expect(index).toBeGreaterThan(0);
+  return events.slice(0, index + 1);
+}
+
+/** The session key and the time of the `turn.started` the log ends with. */
+function openTurnOf(events: OfsEvent[]) {
+  const last = events.at(-1);
+  if (last?.type !== "turn.started")
+    throw new Error("the log does not end with a turn.started");
+  return { sessionKey: last.payload.sessionKey, at: Date.parse(last.time) };
+}
+
+const iso = (ms: number) => new Date(ms).toISOString();
+
+/** An `execute` call of the running turn, in milliseconds since the epoch; no end: still running. */
+function running(command: string, start: number, end?: number): ToolCallRecord {
+  const record: ToolCallRecord = { kind: "execute", title: command, command };
+  record.startedAt = iso(start);
+  if (end !== undefined) record.endedAt = iso(end);
+  return record;
+}
+
+describe("taskTimes and the turn that is running now", () => {
+  it("names the running turn, counts it to the clock the report is given, and splits it by the calls so far", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, at } = openTurnOf(events);
+    const now = at + 40 * 60_000;
+    const live = {
+      sessionKey,
+      toolCalls: [
+        running("npm run check", at + 60_000, at + 600_000),
+        // The call the question is about: it has run for the last half hour and has not ended.
+        running("npx vitest run test", at + 700_000),
+      ],
+    };
+    const times = taskTimes(events, [], { now, running: live });
+    expect(times.running).toEqual({
+      sessionKey,
+      startedAt: iso(at),
+      reportedAt: iso(now),
+      ms: 2_400_000,
+      toolCalls: 2,
+      openToolCalls: 1,
+      toolMs: 540_000 + (now - (at + 700_000)),
+    });
+    // Its time is the agent's, in the visit it runs in, and it is no turn that did not return.
+    const visit = times.visits.at(-1);
+    expect(visit).toMatchObject({
+      stage: "implement",
+      turns: 0,
+      turnsUnfinished: 0,
+      turnsRunning: 1,
+      agentMs: 2_400_000,
+      toolMs: 2_240_000,
+      modelMs: 160_000,
+      unsplitMs: 0,
+    });
+    expect(times.task.turnsRunning).toBe(1);
+    // The task is counted to the moment of the report, and the parts of a row still add up.
+    expect(times.task.wallMs).toBe(now - Date.parse(times.startedAt ?? ""));
+    for (const row of [times.beforeFirstStage, ...times.visits])
+      expect(parts(row)).toBe(row.wallMs);
+    // A report made a minute later says the same turn has run a minute longer.
+    const later = taskTimes(events, [], { now: now + 60_000, running: live });
+    expect(later.running?.ms).toBe(2_460_000);
+    expect(later.task.wallMs).toBe(times.task.wallMs + 60_000);
+    const text = renderTaskTimes("t-live", times);
+    expect(text).toContain(
+      `from ${times.startedAt} to ${iso(now)} (its first event and the time of this report: a turn is running)`,
+    );
+    expect(text).toContain("0 agent turns, 1 running, 0 check runs");
+    expect(text).toContain(
+      `a turn is running: it started at ${iso(at)} in session ${sessionKey} and has run 40 min 0 s so far, measured to the time of this report (${iso(now)}); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls.`,
+    );
+  });
+
+  it("says a running turn has no split when its runner recorded no tool call", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { sessionKey, at } = openTurnOf(events);
+    const times = taskTimes(events, [], {
+      now: at + 90_000,
+      running: { sessionKey, toolCalls: [] },
+    });
+    expect(times.running).toMatchObject({ ms: 90_000, toolCalls: 0 });
+    expect(times.running?.toolMs).toBeUndefined();
+    expect(times.task).toMatchObject({ unsplitMs: 90_000, toolMs: 0 });
+    expect(renderTaskTimes("t-live", times)).toContain(
+      "0 tool calls recorded so far, no tool call of it carries times",
+    );
+  });
+
+  it("reports a turn whose runner died as a turn that did not return, however late the report is made", async () => {
+    const run = await runTimesSample(ctx.home);
+    const events = untilFirstTurn(retimed(run.events));
+    const { at } = openTurnOf(events);
+    // No record of a live runner reaches the report: the runner that wrote one no longer holds
+    // the task's lease (`times-running.test.ts`), so the report is the one the log alone gives.
+    const times = taskTimes(events, [], { now: at + 40 * 60_000 });
+    expect(times.running).toBeUndefined();
+    expect(times.task.turnsRunning).toBe(0);
+    expect(times.task.agentMs).toBe(0);
+    expect(times.task.wallMs).toBe(
+      Date.parse(times.endedAt ?? "") - Date.parse(times.startedAt ?? ""),
+    );
+    const text = renderTaskTimes("t-dead", times);
+    expect(text).toContain("(its first and last event)");
+    expect(text).not.toContain("running");
+    // However much later it is made, it is the same report.
+    expect(renderTaskTimes("t-dead", taskTimes(events, [], {}))).toBe(text);
+    expect(
+      renderTaskTimes("t-dead", taskTimes(events, [], { now: at + 1 })),
+    ).toBe(text);
+  });
+});
+
+/** A command an agent wrote as a page of shell, with a line for each file it looks at. */
+const PAGE = `set -euo pipefail
+for file in $(git ls-files 'src/**/*.ts'); do
+  npx vitest run --reporter dot "$file" || echo "the suite failed on $file"
+done`;
+
+describe("a long command in the table of commands", () => {
+  const commands = commandTimes([
+    {
+      kind: "stage",
+      toolCalls: [call(PAGE, 0, 30), call(`${PAGE} --bail`, 0, 10)],
+    },
+  ]);
+
+  it("keeps the whole command, with its blanks made one, and groups by it", () => {
+    expect(commands).toHaveLength(2);
+    expect(commands[0]?.command).toBe(PAGE.replaceAll(/\s+/g, " "));
+    // The two differ only after the cut, and they are two entries all the same.
+    expect(commands[1]?.command).toBe(`${PAGE.replaceAll(/\s+/g, " ")} --bail`);
+  });
+
+  it("prints one line that fits, cut with a mark, and the whole command with the flag", async () => {
+    const run = await runTimesSample(ctx.home);
+    const times = { ...taskTimes(retimed(run.events), run.turns), commands };
+    const lines = renderTaskTimes("t-long", times)
+      .split("\n")
+      .filter((line) => line.includes("set -euo"));
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line.length).toBeLessThanOrEqual(80);
+      expect(line).toContain("…");
+    }
+    // Both lines are cut to the same text; what tells them apart is in --json and with --wide.
+    expect(lines[0]?.replace("30.0 s", "10.0 s")).toBe(lines[1]);
+    expect(
+      renderTaskTimes("t-long", times).includes("--wide or --json prints it"),
+    ).toBe(true);
+    const wide = renderTaskTimes("t-long", times, { wide: true });
+    expect(wide).toContain(
+      `    ${PAGE.replaceAll(/\s+/g, " ")}: 1 run, 30.0 s`,
+    );
+    expect(wide).not.toContain("…");
   });
 });
 
