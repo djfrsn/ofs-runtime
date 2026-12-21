@@ -1,5 +1,6 @@
 import type { Json } from "../model/types.js";
 import type { GateMode, OfsEvent, TaskStatusValue } from "./events.js";
+import type { GateNote } from "./gate-note-types.js";
 import type { Position } from "./position.js";
 import { resolutionOf, type TaskResolution } from "./resolution.js";
 
@@ -15,6 +16,14 @@ export interface GateState {
   /** The delegate that answered, when `answeredBy` is `delegate` (docs/cli.md). */
   delegate?: string;
   channel?: string;
+  /**
+   * The note that stands on the gate after these events (`ofs gate note`, `D-note-1`): who is
+   * looking at it and what they are doing. No row of the state store holds one, so there is
+   * nothing of it for `ofs verify` to compare; the replay carries it because a log that notes a
+   * gate it never opened, or one that was answered, is a log this runtime cannot have written,
+   * and the replay is where that is found.
+   */
+  note?: GateNote;
 }
 
 /** The state of a task that the log determines. The store's tables are a cache of it. */
@@ -123,6 +132,23 @@ function applyEvent(
         };
       }
       break;
+    default:
+      applyGateEvent(state, gates, event);
+      break;
+  }
+}
+
+/**
+ * The events of one gate: it opened, it was answered, the executor opened it again (decision 254),
+ * and the note on it was written or withdrawn (`ofs gate note`). Each one but the first names a
+ * gate the log must already have opened, which is where a log that cannot be replayed is found.
+ */
+function applyGateEvent(
+  state: TaskState,
+  gates: Map<string, GateState>,
+  event: OfsEvent,
+): void {
+  switch (event.type) {
     case "gate.opened": {
       const gate: GateState = {
         id: event.payload.gateId,
@@ -140,6 +166,12 @@ function applyEvent(
       break;
     case "gate.reopened":
       reopen(gates, event.payload.gateId);
+      break;
+    case "gate.noted":
+      recordNote(gates, event);
+      break;
+    case "gate.note_cleared":
+      delete notedGate(gates, event.payload.gateId, "withdrawn").note;
       break;
     default:
       break;
@@ -163,6 +195,43 @@ function recordAnswer(
   if (event.payload.delegate !== undefined)
     gate.delegate = event.payload.delegate;
   gate.channel = event.payload.channel;
+  // The answer ends the note for every reader (`D-note-1`).
+  delete gate.note;
+}
+
+/** The gate a note event is about, or the error that says the log cannot be replayed. */
+function notedGate(
+  gates: Map<string, GateState>,
+  gateId: string,
+  what: string,
+): GateState {
+  const gate = gates.get(gateId);
+  if (!gate)
+    throw new Error(`the note of gate ${gateId} was ${what} before it opened`);
+  if (gate.status === "answered")
+    throw new Error(
+      `the note of gate ${gateId} was ${what} after it was answered`,
+    );
+  return gate;
+}
+
+/**
+ * The note a gate carries from here on (`ofs gate note`): the newest one replaces the one before
+ * it, and only an open gate takes one, which is what this replay checks.
+ */
+function recordNote(
+  gates: Map<string, GateState>,
+  event: Extract<OfsEvent, { type: "gate.noted" }>,
+): void {
+  const gate = notedGate(gates, event.payload.gateId, "written");
+  const note: GateNote = {
+    by: event.payload.by,
+    text: event.payload.text,
+    at: event.time,
+  };
+  if (event.payload.delegate !== undefined)
+    note.delegate = event.payload.delegate;
+  gate.note = note;
 }
 
 /** A gate the executor opened again (decision 254): open, with no answer. */

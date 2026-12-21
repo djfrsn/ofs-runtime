@@ -48,19 +48,22 @@ type Found = ReturnType<typeof locateGate>;
  * What the command reports: the gate and **the note this command wrote**, not whatever stands on
  * the gate now. A note written and then replaced or withdrawn by someone else in the meantime is
  * still what this command did; the readers show the newest. `written` is absent for `--clear`.
+ *
+ * Nothing is read again here — not the gate, which a note does not change (`D-note-1`), and not
+ * the machine config, whose staleness limit the caller read *before* it wrote: a config file
+ * being edited at that moment would otherwise fail a command whose note is already in the log,
+ * and running it again would append a second note.
  */
 function summaryOf(
-  runtime: Runtime,
   found: Found,
-  written?: GateNote,
+  written?: { note: GateNote; staleMinutes: number },
 ): GateSummary {
   const { entry, gate, store } = found;
-  // The row is as it was: a note writes no row (D-note-1), so nothing of the gate is read again.
   const now = store.now();
   const view =
     written === undefined
       ? undefined
-      : noteView(written, now, () => noteStaleMinutes(runtime));
+      : noteView(written.note, now, () => written.staleMinutes);
   return gateSummary(entry, gate, now, view);
 }
 
@@ -115,13 +118,11 @@ export function noteGate(
   const action = "note a gate";
   guardChannel(runtime, actor, action);
   const found = locateGate(runtime, gateId);
-  const written = writeGateNote(
-    found.store,
-    gateId,
-    text,
-    noteInput(runtime, found, actor, action),
-  );
-  return summaryOf(runtime, found, written);
+  const input = noteInput(runtime, found, actor, action);
+  // Read before the write: after it, nothing this command does may fail (see `summaryOf`).
+  const staleMinutes = noteStaleMinutes(runtime);
+  const note = writeGateNote(found.store, gateId, text, input);
+  return summaryOf(found, { note, staleMinutes });
 }
 
 /** Withdraws the note of an open gate (`--clear`). Refuses a gate that carries none. */
@@ -134,5 +135,5 @@ export function clearNoteOfGate(
   guardChannel(runtime, actor, action);
   const found = locateGate(runtime, gateId);
   clearGateNote(found.store, gateId, noteInput(runtime, found, actor, action));
-  return summaryOf(runtime, found);
+  return summaryOf(found);
 }

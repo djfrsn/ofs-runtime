@@ -15,6 +15,21 @@ export const GATE_NOTE_TEXT_MAX = 200;
 /** How old a note may be before every reader shows it as stale, when the machine sets no other. */
 export const DEFAULT_NOTE_STALE_MINUTES = 30;
 
+/**
+ * The note of a gate as the log holds it: who wrote it, what they said and when. Here, and not in
+ * `gate-note.ts`, because the replay of a task's log (`rebuild.ts`) carries it too and that module
+ * must reach no part of the state store.
+ */
+export interface GateNote {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  /** The delegate that wrote it, when `by` is `delegate`. */
+  delegate?: string;
+  text: string;
+  /** When it was written (the time of its `gate.noted` event). */
+  at: string;
+}
+
 /** Who wrote a note, and under which rule when a delegate did. */
 interface GateNoteWriter {
   gateId: string;

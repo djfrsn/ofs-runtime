@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { agentGate } from "../../src/mcp/records.js";
+import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { getTask, listOpenGates } from "../../src/runtime/api.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
@@ -18,6 +19,7 @@ import type {
   TaskResponse,
 } from "../../src/ui/server/api-types.js";
 import { startUiServer } from "../../src/ui/server/server.js";
+import { connect } from "../mcp/helpers.js";
 import { json as httpJson, PAGE_ROOT } from "../ui/helpers.js";
 import {
   atShipGate,
@@ -30,8 +32,53 @@ import {
   payloads,
 } from "./gate-note-helpers.js";
 import { parseJson, personEnv, present, useTemp } from "./helpers.js";
+import { Verification } from "./verify-helpers.js";
 
 const temp = useTemp();
+
+/**
+ * Appends a `gate.noted` event naming `gateId`, straight into the state store: a copy of the
+ * note this task does hold, with another gate id and a new event id. What a tamperer can write,
+ * and the one way to put a note in a log that the runtime itself would have refused.
+ */
+const StoredNote = z.looseObject({
+  id: z.string(),
+  seq: z.number(),
+  payload: z.looseObject({ gateId: z.string() }),
+});
+
+function forgeNoteEvent(db: string, taskId: string, gateId: string): void {
+  const handle = new DatabaseSync(db);
+  try {
+    const row = handle
+      .prepare("SELECT body FROM events WHERE type = 'gate.noted' LIMIT 1")
+      .get();
+    const body = parseJson(StoredNote, String(row?.["body"]));
+    const seq =
+      Number(
+        handle.prepare("SELECT MAX(seq) AS seq FROM events").get()?.["seq"],
+      ) + 1;
+    body.payload.gateId = gateId;
+    body.id = "e-forgednote";
+    body.seq = seq;
+    handle
+      .prepare(
+        "INSERT INTO events (seq, id, task_id, type, body) VALUES (?, ?, ?, 'gate.noted', ?)",
+      )
+      .run(seq, body.id, taskId, JSON.stringify(body));
+  } finally {
+    handle.close();
+  }
+}
+
+/** A note as an agent-facing record carries it: no age, since an agent is given the time. */
+const mcpNote = z.object({
+  by: z.string(),
+  delegate: z.string().optional(),
+  text: z.string(),
+  at: z.string(),
+  stale: z.boolean(),
+});
 
 /** The note the readers of the last test all show. */
 const EXPECTED = {
@@ -125,6 +172,24 @@ describe("the readers of a gate's note", () => {
       );
     } finally {
       await rt.close();
+    }
+
+    // The MCP server's own answers, as an agent receives them: both tools that carry a gate send
+    // the note. Neither of them can write one (`test/mcp/imports.test.ts`).
+    const mcp = await connect({ home: g.home, now: () => at });
+    try {
+      const detail = parseJson(
+        z.looseObject({ openGate: z.looseObject({ note: mcpNote }) }),
+        (await mcp.call("get_task", { task: g.taskId })).text,
+      );
+      expect(detail.openGate.note).toEqual(EXPECTED);
+      const gates = parseJson(
+        z.looseObject({ openGates: z.array(z.looseObject({ note: mcpNote })) }),
+        (await mcp.call("list_gates")).text,
+      );
+      expect(gates.openGates.map((x) => x.note)).toEqual([EXPECTED]);
+    } finally {
+      await mcp.close();
     }
 
     const home = new ReadHome({ env, now: () => at });
@@ -238,5 +303,48 @@ describe("ofs verify and the note", () => {
     } finally {
       db.close();
     }
+
+    // The replay `ofs verify` compares the rows against folds the note events: the gate it
+    // rebuilds from this log is open and carries the note that stands, with its own time.
+    const home = new ReadHome({ env: personEnv({ OFS_HOME: g.home }) });
+    try {
+      const store = home.store(present(home.factories()[0], "the factory"));
+      const rebuilt = rebuildTaskState(store.events(g.taskId));
+      expect(rebuilt.gates).toMatchObject([
+        {
+          gate: "ship",
+          status: "open",
+          note: {
+            by: "human",
+            text: "looking again",
+            at: new Date(BASE + 2 * MINUTE).toISOString(),
+          },
+        },
+      ]);
+    } finally {
+      home.close();
+    }
+  });
+
+  it("reports a log that notes a gate it never opened: the replay reads the note events", async () => {
+    const g = await atShipGate(temp, "forged");
+    expect((await note(g, "looking")).code).toBe(0);
+
+    // A `gate.noted` event for a gate this log never opened — what a process that writes the
+    // store behind the runtime's back can leave. The replay cannot fold it, so `ofs verify`
+    // reports the log, instead of comparing rows against a state it could not rebuild.
+    forgeNoteEvent(g.db, g.taskId, "g-nosuch7");
+
+    const verified = await g.run(["verify", g.taskId, "--json"]);
+    expect(verified.code).toBe(1);
+    const report = parseJson(Verification, verified.out);
+    expect(report.consistent).toBe(false);
+    const found = present(
+      report.differences.find((d) => d.kind === "log-unrebuildable"),
+      "the difference about the log",
+    );
+    expect(found.log).toContain(
+      "the note of gate g-nosuch7 was written before it opened",
+    );
   });
 });

@@ -153,11 +153,14 @@ export async function connect(options: {
   driverFactory?: DriverFactory;
   spawnPid?: number;
   env?: NodeJS.ProcessEnv;
+  /** The clock of the stores this server reads (gate ages, the staleness of a gate's note). */
+  now?: () => number;
 }): Promise<Connected> {
   const runtimeOptions: RuntimeOptions = {
     env: homeEnv(options.home, options.env),
     pollMs: 20,
   };
+  if (options.now) runtimeOptions.now = options.now;
   if (options.cwd) runtimeOptions.cwd = options.cwd;
   if (options.driverFactory)
     runtimeOptions.driverFactory = options.driverFactory;

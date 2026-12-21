@@ -84,6 +84,9 @@ describe("ofs gate note: a person's note", () => {
       "looking\u0085at the diff",
       "looking\u001b[2K at the diff",
       "looking \u202eat the diff",
+      // At the end, where trimming would have taken it off: the rule is about the text as given.
+      "looking at the diff\n",
+      "\tlooking at the diff",
     ]) {
       const refused = await note(g, text);
       expect(refused.code, JSON.stringify(text)).toBe(2);
@@ -105,6 +108,13 @@ describe("ofs gate note: a person's note", () => {
     expect(both.code).toBe(2);
     expect(both.err).toContain("--text and --clear ask for opposite things");
     expect(await payloads(g, "gate.noted")).toEqual([]);
+
+    // The spaces around the text are taken off, and the note is what is left.
+    const spaced = await note(g, "   verifying the branch   ");
+    expect(spaced.code, spaced.err).toBe(0);
+    expect(await payloads(g, "gate.noted")).toMatchObject([
+      { text: "verifying the branch" },
+    ]);
   });
 
   it("is refused on a gate that was already answered, and on an unknown gate", async () => {

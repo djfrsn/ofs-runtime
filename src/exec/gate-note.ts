@@ -15,8 +15,15 @@
  */
 import { answererText } from "./answerer.js";
 import type { EventOf, OfsEvent } from "./events.js";
-import { DEFAULT_NOTE_STALE_MINUTES } from "./gate-note-types.js";
+import {
+  DEFAULT_NOTE_STALE_MINUTES,
+  type GateNote,
+} from "./gate-note-types.js";
 import type { GateRecord, Store } from "./store.js";
+
+// The shape of a note is in `gate-note-types.ts`, which the replay of a log also reads; every
+// importer of this module takes it from here.
+export type { GateNote } from "./gate-note-types.js";
 
 /** The event types a note is folded from, in log order. */
 const GATE_NOTE_LOG_TYPES = [
@@ -29,17 +36,6 @@ type GateNoteEvent = EventOf<(typeof GATE_NOTE_LOG_TYPES)[number]>;
 
 /** The gate a note is read for: its id and the task whose log holds it. */
 type NotedGate = Pick<GateRecord, "id" | "taskId">;
-
-/** The note of a gate as the log holds it. */
-export interface GateNote {
-  /** `human` for a person, `delegate` for a delegate of one. */
-  by: string;
-  /** The delegate that wrote it, when `by` is `delegate`. */
-  delegate?: string;
-  text: string;
-  /** When it was written (the time of its `gate.noted` event). */
-  at: string;
-}
 
 /** A gate's note as a reader shows it: the note, its age by that reader's clock, and whether it is stale. */
 export interface GateNoteView extends GateNote {

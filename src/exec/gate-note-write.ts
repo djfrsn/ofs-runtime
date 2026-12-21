@@ -68,16 +68,21 @@ const NOT_ONE_LINE = new RegExp(
   "u",
 );
 
-/** The text as it is kept: one line, not empty, no longer than `GATE_NOTE_TEXT_MAX`. */
+/**
+ * The text as it is kept: one line, not empty, no longer than `GATE_NOTE_TEXT_MAX`. The line
+ * check reads the text **as it was given**, before the spaces around it are taken off, so a text
+ * that ends in a line break is refused and not quietly repaired: what a note may hold is a rule,
+ * not a thing the runtime fixes.
+ */
 function validText(text: string, action: string): string {
+  if (NOT_ONE_LINE.test(text))
+    throw new GateNoteError(
+      `refusing to ${action}: a note is one line of plain text, and this --text holds a line break or a control character.`,
+    );
   const one = text.trim();
   if (one === "")
     throw new GateNoteError(
       `refusing to ${action}: --text is empty, and a note says what someone is doing.`,
-    );
-  if (NOT_ONE_LINE.test(one))
-    throw new GateNoteError(
-      `refusing to ${action}: a note is one line of plain text, and this --text holds a line break or a control character.`,
     );
   if (one.length > GATE_NOTE_TEXT_MAX)
     throw new GateNoteError(

@@ -403,10 +403,13 @@ event's time and the reader's clock against `gateNotes.staleMinutes`
 ([config.md](config.md#fields)), and is never written. The executor reads neither event: a note
 holds no task back.
 
-`ofs verify` reads both with the rest of the task's log — they are part of the events it counts —
-and the rebuild it compares the rows against takes no state from them, because there is no row and
-no column of a note to disagree with: a task whose gate was noted, noted again and cleared
-verifies clean, and nothing of a note can be repaired or reported (`D-note-1`).
+`ofs verify` replays both. The rebuild it compares the rows against folds them exactly as a reader
+does — the gate it rebuilds carries the note that stands on it — and compares none of it against
+the tables, because no row and no column of a note exists to disagree with: a task whose gate was
+noted, noted again and cleared verifies clean. What the replay does report is a log that cannot
+have been written by this runtime: a note on a gate the log never opened, or on one the log says
+was already answered, is reported as `log-unrebuildable`, like an answer before its gate
+(`D-note-1`).
 
 `mode: limit` is the gate the runtime opens itself when an edge would enter a
 stage past its `maxVisits` and the stage asks for a gate

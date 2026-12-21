@@ -422,7 +422,9 @@ answer it.
 
 The two forms are alternatives and exactly one of them is given: `--text` writes a note, `--clear`
 withdraws the one the gate carries now. Neither, or both, is a usage error. The text is one line of
-plain text (no line break and no control character), not empty, at most 200 characters. A newer
+plain text, not empty, at most 200 characters: a line break of any kind, a control character, and a
+character that changes the direction of what follows are refused **as given**, and not trimmed away
+(the spaces around the text are). A newer
 note replaces the older one in what readers show, and the log keeps every one; the command reports
 the note it wrote, whatever someone else does to the gate next. Answering the gate ends its note: an
 answered gate shows none. A gate that was already answered, or whose task has finished, takes no
