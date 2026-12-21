@@ -218,7 +218,8 @@ export function validateXOfs(
 
 /** Returns an error message if `schema` is not a usable JSON Schema 2020-12 document. */
 export function checkJsonSchema(schema: Json): string | undefined {
-  const ajv = new Ajv2020({ strict: false });
+  // This compiles to check the schema, then discards the validator.
+  const ajv = new Ajv2020({ strict: false, code: { optimize: false } });
   try {
     if (!ajv.validateSchema(schema as object | boolean)) {
       return ajv.errorsText(ajv.errors, { dataVar: "outputSchema" });
