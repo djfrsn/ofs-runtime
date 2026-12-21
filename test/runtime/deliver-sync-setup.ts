@@ -1,0 +1,334 @@
+/**
+ * The setup of the `x-ofs.deliver.sync` tests (docs/delivery.md): a factory that implements,
+ * reviews, delivers with a sync and may deliver again; a check that records the commit it ran on
+ * and the base it was given; a local bare repository as the remote, and a way for "another
+ * person" to merge into its `main` while the task runs. The scripted agent and a fake `gh`.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { expect } from "vitest";
+import { z } from "zod";
+import type { DeliverSyncedPayload } from "../../src/deliver/sync-types.js";
+import type { OfsEvent } from "../../src/exec/events.js";
+import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { readTaskLog } from "../../src/exec/log.js";
+import { Store } from "../../src/exec/store.js";
+import {
+  cloneCheckout,
+  git,
+  makeRemote,
+  mapRoles,
+  setupGh,
+} from "../helpers/delivery.js";
+import {
+  createsPr,
+  editsPr,
+  noPrThen,
+  type FakeGh,
+} from "../helpers/fake-gh.js";
+import { cli, fakeDrivers, parseJson, present, taskIdFrom } from "./helpers.js";
+
+const PR_URL = "https://github.com/example/demo-app/pull/9";
+const NAME = "sync-factory";
+
+/** The factory: implement, review, deliver (with sync), and `verify` that may deliver again. */
+function factoryYaml(check: string): string {
+  return `schemaVersion: "0.2.0"
+name: ${NAME}
+codeForges:
+  - github
+repositories:
+  - owner: example
+    name: demo-app
+workerDefaults:
+  model: test-model
+x-ofs:
+  risk:
+    default: medium
+    rules:
+      - tier: high
+        paths: ["vendor/**"]
+blueprint:
+  worker: foreman
+  start:
+    to: implement
+  stages:
+    implement:
+      worker: implementer
+      prompt: Make the change.
+      outputs: A summary of the change.
+      to: review
+    review:
+      worker: reviewer
+      prompt: Review the change.
+      x-ofs:
+        review: true
+      to:
+        - stage: implement
+          when: changes requested
+          x-ofs:
+            when: { output: verdict, equals: changes_requested }
+        - stage: deliver
+          when: approved
+          x-ofs:
+            when: { output: verdict, equals: approved }
+    deliver:
+      worker: implementer
+      prompt: Write the pull request's description.
+      outputs: The parts of the description the runtime asks for.
+      x-ofs:
+        checks:
+          - name: check
+            run: node ${JSON.stringify(check)}
+        deliver:
+          rework: implement
+          sync: true
+          base: main
+      to: verify
+    verify:
+      worker: foreman
+      prompt: Say whether the pull request has to be delivered again.
+      outputs: '{ "status": "again" or "done" }'
+      x-ofs:
+        outputSchema:
+          type: object
+          required: [status]
+          properties:
+            status: { enum: [again, done] }
+      to:
+        - stage: deliver
+          when: again
+          x-ofs:
+            when: { output: status, equals: again }
+        - stage: end
+          when: done
+          x-ofs:
+            when: { output: status, equals: done }
+`;
+}
+
+function write(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+/** One line the check wrote: the commit it ran on and the base it was given. */
+const CheckLine = z.object({ head: z.string(), base: z.string().nullable() });
+
+/** What a scripted turn does beside its reply: per stage and visit, in the task's worktree. */
+type Hook = (cwd: string, prompt: string) => void;
+
+export interface Script {
+  /** The files the implementer writes on each visit. */
+  files: (visit: number) => Record<string, string>;
+  implement?: Record<number, Hook>;
+  /** `verify`'s answer per visit: deliver again, or done. */
+  again?: (visit: number) => boolean;
+  verify?: Record<number, Hook>;
+}
+
+function rules(script: Script): FakeRule[] {
+  return [
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: (turn) => {
+        const visit = turn.meta.visit ?? 1;
+        script.implement?.[visit]?.(turn.cwd, turn.prompt);
+        return reply.done(
+          { summary: "made the change" },
+          { files: script.files(visit) },
+        );
+      },
+    },
+    {
+      kind: "stage",
+      stage: "review",
+      reply: reply.done({ verdict: "approved", findings: [] }),
+    },
+    {
+      kind: "stage",
+      stage: "deliver",
+      reply: reply.done({
+        title: "Add the feature",
+        summary: "Adds the feature.",
+        approach: "One file.",
+        keyFunctions: [],
+      }),
+    },
+    {
+      kind: "stage",
+      stage: "verify",
+      reply: (turn) => {
+        const visit = turn.meta.visit ?? 1;
+        script.verify?.[visit]?.(turn.cwd, turn.prompt);
+        return reply.done({
+          status: script.again?.(visit) === true ? "again" : "done",
+        });
+      },
+    },
+  ];
+}
+
+/** The check: one line per run, with the commit it ran on and `OFS_TASK_BASE`. */
+function checkScript(dir: string, log: string): string {
+  const file = join(dir, "check.mjs");
+  write(
+    file,
+    `import { appendFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+const head = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+appendFileSync(${JSON.stringify(log)}, JSON.stringify({ head, base: process.env.OFS_TASK_BASE ?? null }) + "\\n");
+`,
+  );
+  return file;
+}
+
+function writeFactory(dir: string, check: string): void {
+  write(join(dir, "factory.yaml"), factoryYaml(check));
+  write(
+    join(dir, "workers/foreman/worker.md"),
+    "---\nworkerRole: foreman\n---\nYou run the factory.\n",
+  );
+  write(
+    join(dir, "workers/implementer/worker.md"),
+    "---\ndescription: Implements changes.\n---\nYou implement changes.\n",
+  );
+  write(
+    join(dir, "workers/reviewer/worker.md"),
+    "---\ndescription: Reviews changes.\nx-role: reviewer\n---\nYou review changes.\n",
+  );
+}
+
+type Drivers = ReturnType<typeof fakeDrivers>;
+
+/** A registered factory, its remote and checkout, the fake `gh` and the scripted agent. */
+export interface Setup {
+  home: string;
+  factory: string;
+  remote: string;
+  checkout: string;
+  gh: FakeGh;
+  drivers: Drivers;
+  /** Another person's pull request merging into `main` of the remote. */
+  moveMain: (files: Record<string, string>) => string;
+  /** What the delivery check recorded, one entry per run. */
+  checks: () => z.infer<typeof CheckLine>[];
+  opts: {
+    home: string;
+    cwd: string;
+    driverFactory: Drivers["factory"];
+    env: NodeJS.ProcessEnv;
+  };
+}
+
+export async function setup(
+  temp: (prefix: string) => string,
+  script: Script,
+): Promise<Setup> {
+  const home = temp("home");
+  const log = join(temp("checks"), "checks.jsonl");
+  writeFileSync(log, "");
+  const factory = temp("factory");
+  writeFactory(factory, checkScript(temp("script"), log));
+  const remote = makeRemote(temp("remote"), {
+    "README.md": "# demo\n",
+    "shared.txt": "base\n",
+  });
+  const checkout = cloneCheckout(temp("checkout"), remote);
+  mapRoles(home);
+  const registered = await cli(
+    ["register", factory, "--checkout", `example/demo-app=${checkout}`],
+    { home },
+  );
+  expect(registered.code, registered.out + registered.err).toBe(0);
+  const gh = setupGh(temp("gh"), home, [
+    ...noPrThen(9, PR_URL),
+    createsPr(PR_URL),
+    editsPr(PR_URL),
+  ]);
+  const drivers = fakeDrivers(rules(script));
+  return {
+    home,
+    factory,
+    remote,
+    checkout,
+    gh,
+    drivers,
+    moveMain: (files) => {
+      const work = join(temp("other"), "work");
+      git(temp("clone"), "clone", "-q", remote, work);
+      for (const [path, text] of Object.entries(files))
+        write(join(work, path), text);
+      git(work, "add", ".");
+      git(work, "commit", "-q", "-m", "somebody else's change");
+      git(work, "push", "-q", "origin", "main");
+      return git(work, "rev-parse", "HEAD");
+    },
+    checks: () =>
+      readFileSync(log, "utf8")
+        .split("\n")
+        .filter((l) => l.trim() !== "")
+        .map((l) => parseJson(CheckLine, l)),
+    opts: {
+      home,
+      cwd: checkout,
+      driverFactory: drivers.factory,
+      env: gh.env,
+    },
+  };
+}
+
+export function logOf(s: Setup, taskId: string): OfsEvent[] {
+  const store = Store.open(
+    { name: NAME, root: s.factory },
+    { env: { OFS_HOME: s.home } },
+  );
+  try {
+    return readTaskLog(store, taskId);
+  } finally {
+    store.close();
+  }
+}
+
+export function syncs(events: readonly OfsEvent[]): DeliverSyncedPayload[] {
+  return events.flatMap((e) =>
+    e.type === "deliver.synced" ? [e.payload] : [],
+  );
+}
+
+export function pushed(events: readonly OfsEvent[]): string[] {
+  return events.flatMap((e) =>
+    e.type === "deliver.pushed" ? [e.payload.commit] : [],
+  );
+}
+
+/** The commits the delivery checks ran on (`check.ran.checkedCommit`). */
+export function checked(events: readonly OfsEvent[]): (string | undefined)[] {
+  return events.flatMap((e) =>
+    e.type === "check.ran" && e.stage === "deliver"
+      ? [e.payload.checkedCommit]
+      : [],
+  );
+}
+
+export function baseOf(events: readonly OfsEvent[]): string {
+  const prepared = present(
+    events.find((e) => e.type === "workspace.prepared"),
+    "workspace.prepared",
+  );
+  return prepared.type === "workspace.prepared"
+    ? (prepared.payload.baseCommit ?? "")
+    : "";
+}
+
+export async function runTask(s: Setup): Promise<string> {
+  const run = await cli(["run", "Add the feature."], s.opts);
+  expect(run.code, run.out + run.err).toBe(0);
+  return taskIdFrom(run.out);
+}
+
+/** The implementer's change on each visit: one file of its own. */
+export const FEATURE = (visit: number) => ({
+  [`feature${visit}.txt`]: `feature ${visit}\n`,
+});

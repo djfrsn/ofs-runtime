@@ -151,7 +151,11 @@ worker must have a role. The runtime then:
     request;
   - the diff of the task's committed changes (`base..HEAD` of each repository), cut at
     `maxDiffBytes` (default 60000) on a whole line, with a note and the full list of changed
-    files when cut;
+    files when cut. After a delivery synced the branch with its target
+    ([delivery.md](delivery.md#syncing-with-the-target-branch)), `base` is the merge base of
+    that target and `HEAD`, as the forge measures a pull request: the target's commits a merge
+    brought in are not the task's change, and the risk rules read the same files (decision
+    D-sync-1);
   - the evidence the runtime collected: proof evidence per criterion and the latest result of
     each check command.
 
@@ -380,7 +384,9 @@ is where a teammate reads it. Only one longer than 4000 characters is cut, and i
 **A finding on a line the diff does not hold** goes into the review's **body**, under a heading
 that says so, and is never sent as a comment: GitHub refuses the whole review when one comment
 names such a line. Which lines the diff holds the runtime computes itself, from `git diff` of the
-delivered base and head in the task's worktree, and not from what a model said (decision 356).
+delivered base and head in the task's worktree, and not from what a model said (decision 356);
+after a target sync the base is the merge base of that target and the delivered head, the
+diff the pull request itself shows (decision D-sync-1).
 A line a hunk covers — added or shown as context — is one a comment can name; a file the change
 never touched holds none.
 

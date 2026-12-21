@@ -47,6 +47,14 @@ export const DELIVER_CODES = {
     summary: "Delivery rework needs checks and a writable sibling agent stage.",
     postExpansion: true,
   },
+  "x-ofs/deliver-sync": {
+    section: "x-ofs",
+    by: "code",
+    severity: "error",
+    summary:
+      "`x-ofs.deliver.sync` without `x-ofs.deliver.rework`: a conflict of the merge goes back through rework, so a stage that syncs needs one.",
+    postExpansion: true,
+  },
   "x-ofs/deliver-several-repositories": {
     section: "x-ofs",
     by: "code",

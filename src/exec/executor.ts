@@ -41,7 +41,8 @@ import {
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
-import { taskBaseCommit, withTaskBase } from "./task-base.js";
+import { commandTaskBase, withTaskBase } from "./task-base.js";
+import { conflictRepair, deliveryHead, syncDue } from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
 import {
@@ -68,7 +69,8 @@ import { postStageReview } from "../review/post-step.js";
 import type { Identities } from "../identity/tokens.js";
 import { withPullRequest } from "../deliver/outputs.js";
 import { deliverPrompt } from "../deliver/prompt.js";
-import { taskOnto } from "../deliver/state.js";
+import { syncedTarget, taskOnto } from "../deliver/state.js";
+import { syncTarget } from "../deliver/sync.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { factoryTracker } from "../deliver/tracker.js";
 import { chooseByCondition } from "./edge-output.js";
@@ -146,7 +148,7 @@ import {
   type WorkspaceProvider,
   type WorkspaceRequest,
 } from "./workspace.js";
-import { prepareWorkspace } from "./workspace-record.js";
+import { prepareWorkspace, workspaceRecord } from "./workspace-record.js";
 import {
   guardAfter,
   guardBefore,
@@ -1749,7 +1751,7 @@ export class Executor {
       // command runs in, from the task's log, and is the runtime's own last word on that name.
       env: withTaskBase(
         buildCommandEnv(this.commands, env),
-        taskBaseCommit(rs.workspace, cwd),
+        await this.taskBase(rs, cwd),
       ),
     });
     if (rs.signal.aborted) throw rs.signal.reason;
@@ -2117,28 +2119,94 @@ export class Executor {
   }
 
   /** Delivery checks with a repair route are for one clean candidate. Re-read the
-   * workspace even on resume. The original stage start lives outside the worktree. */
+   * workspace even on resume. The original stage start lives outside the worktree; so does the
+   * merge a target sync made in this visit (`deliveryHead`), which is then the candidate. */
   private async deliveryCandidate(
     rs: RunState,
     phase: ChecksPhase,
   ): Promise<string | undefined> {
-    const started = this.store
-      .events(rs.task.id)
-      .findLast(
-        (e) =>
-          e.type === "stage.started" &&
-          e.stage === phase.stage &&
-          e.payload.visit === phase.visit,
-      );
-    if (started?.type !== "stage.started" || !started.payload.headCommit)
-      return undefined;
+    const expected = deliveryHead(this.store.events(rs.task.id), phase);
+    if (expected === undefined) return undefined;
     const { provider, workspace } = this.turnGuard(rs);
     const trees = await provider.snapshot?.(workspace);
     if (trees?.length !== 1) return undefined;
     const tree = trees[0];
-    return tree?.head === started.payload.headCommit && tree.tree === undefined
+    return tree?.head === expected && tree.tree === undefined
       ? tree.head
       : undefined;
+  }
+
+  /**
+   * `x-ofs.deliver.sync`: before the first check of an attempt, bring the task's branch up to date
+   * with its pull request's target (docs/delivery.md). A step of its own, committed with its event,
+   * so the checks that follow run on the commit the event names. A conflict goes back through
+   * `rework` as a failed check does; every other outcome goes on to the checks.
+   */
+  private async syncFirst(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit | undefined> {
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const spec = settings.deliver;
+    const events = this.store.events(rs.task.id);
+    const head = deliveryHead(events, phase);
+    if (spec?.rework === undefined || head === undefined) return undefined;
+    if (!syncDue(spec, phase, events)) return undefined;
+    const synced = await syncTarget({
+      paths: this.store.paths,
+      taskId: rs.task.id,
+      visit: phase.visit,
+      attempt: phase.attempt,
+      spec,
+      record: workspaceRecord(events),
+      stacked: taskOnto(events) !== undefined,
+      head,
+      commands: this.commands,
+      identities: this.identities,
+    });
+    if (rs.signal.aborted) throw rs.signal.reason;
+    const ctx = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const event = newEvent("deliver.synced", synced, ctx);
+    if (synced.outcome !== "conflict")
+      return { step: "deliver.synced", position: pos, events: [event] };
+    const reason = conflictRepair(synced);
+    const failure = { phase, stage, settings, reason, events: [event] };
+    return this.rework(rs, pos, failure, spec.rework);
+  }
+
+  /**
+   * Before a check of a stage with delivery rework: the target sync when it is due, then the clean
+   * candidate the check runs on. A step to commit instead when either sends the work elsewhere
+   * (the sync's own step, a conflict's rework, or a candidate that is not the expected commit).
+   */
+  private async deliveryReady(
+    rs: RunState,
+    pos: Position,
+    phase: ChecksPhase,
+  ): Promise<Commit | { candidate?: string }> {
+    const stage = this.leaf(phase.stage);
+    const settings = this.settings(stage);
+    const target = settings.deliver?.rework;
+    if (target === undefined) return {};
+    const synced = await this.syncFirst(rs, pos, phase);
+    if (synced) return synced;
+    const candidate = await this.deliveryCandidate(rs, phase);
+    if (candidate) return { candidate };
+    return this.rework(
+      rs,
+      pos,
+      {
+        phase,
+        stage,
+        settings,
+        reason:
+          "Delivery requires the clean commit recorded at stage start. Check did not run.",
+        events: [],
+      },
+      target,
+    );
   }
 
   private async stepChecks(
@@ -2159,28 +2227,14 @@ export class Executor {
         events: [],
       });
     const target = settings.deliver?.rework;
-    const candidate = target
-      ? await this.deliveryCandidate(rs, phase)
-      : undefined;
-    if (target && !candidate)
-      return this.rework(
-        rs,
-        pos,
-        {
-          phase,
-          stage,
-          settings,
-          reason:
-            "Delivery requires the clean commit recorded at stage start. Check did not run.",
-          events: [],
-        },
-        target,
-      );
+    const ready = await this.deliveryReady(rs, pos, phase);
+    if ("step" in ready) return ready;
+    const { candidate } = ready;
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: rs.workspace.cwd,
       timeoutMs: check.timeoutSeconds * 1000,
-      env: this.commandEnv(rs, stage),
+      env: await this.commandEnv(rs, stage),
       signal: rs.signal,
     });
     const changed =
@@ -2414,7 +2468,7 @@ export class Executor {
       const run = await runCommand(gs.openIf.run, {
         cwd: rs.workspace.cwd,
         timeoutMs: gs.openIf.timeoutSeconds * 1000,
-        env: this.commandEnv(rs, stage),
+        env: await this.commandEnv(rs, stage),
         signal: rs.signal,
       });
       if (rs.signal.aborted) throw rs.signal.reason;
@@ -2994,11 +3048,23 @@ export class Executor {
    * `OFS_TASK_BASE` is the base of the repository the command runs in, read from the task's log
    * and never from the worktree (`task-base.ts`); it is absent when the log holds none.
    */
-  private commandEnv(rs: RunState, stage: Stage): NodeJS.ProcessEnv {
+  private async commandEnv(
+    rs: RunState,
+    stage: Stage,
+  ): Promise<NodeJS.ProcessEnv> {
     return withTaskBase(
       buildCommandEnv(this.commands, this.ownEnv(rs, stage)),
-      taskBaseCommit(rs.workspace, rs.workspace.cwd),
+      await this.taskBase(rs, rs.workspace.cwd),
     );
+  }
+
+  /**
+   * `OFS_TASK_BASE` for a command running in `dir`: the base the log holds, measured from the
+   * target the task last synced with, if it did (decision D-sync-1).
+   */
+  private taskBase(rs: RunState, dir: string): Promise<string | undefined> {
+    const synced = syncedTarget(this.store.events(rs.task.id));
+    return commandTaskBase(rs.workspace, dir, synced);
   }
 
   /** What the runtime sets for a command of its own, whatever the environment rule is. */

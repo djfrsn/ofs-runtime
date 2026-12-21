@@ -11,6 +11,7 @@ import { z } from "zod";
 import { proofSummary, type CriterionSummary } from "../proof/summary.js";
 import { codeSpan, escapeAsLine } from "./escape.js";
 import { DELIVER_SUMMARY_MAX } from "./settings.js";
+import { syncPlanLine } from "./sync-log.js";
 
 /** The fields of an event this module reads; `OfsEvent` and a pending event both fit it. */
 export interface LogEvent {
@@ -172,8 +173,11 @@ export function testPlan(
   events: readonly LogEvent[],
   deliveredCommit: string,
 ): PlanLine[] {
+  // The sync of the delivered commit with its target, when the stage syncs (docs/delivery.md).
+  const synced = syncPlanLine(events, deliveredCommit);
   return [
     ...checkLines(events, deliveredCommit),
+    ...(synced === undefined ? [] : [synced]),
     ...criterionLines(events, deliveredCommit),
   ];
 }

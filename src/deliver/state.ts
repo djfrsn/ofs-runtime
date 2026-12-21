@@ -8,6 +8,7 @@
 import type { OfsEvent } from "../exec/events.js";
 import type { TaskArtifact } from "./artifact-types.js";
 import type { TaskOnto, TaskStack } from "./stack-types.js";
+import type { SyncTime } from "./sync-types.js";
 import type { TaskDelivery } from "./types.js";
 
 /** The event types this module reads. */
@@ -144,4 +145,42 @@ export function deliveryStartedWithoutEnd(
       open = false;
   }
   return open;
+}
+
+/**
+ * The target the task's change is measured from since its last target sync that fetched one
+ * (`deliver.synced`, `x-ofs.deliver.sync`): the diff a reviewer reads, the risk rules and
+ * `OFS_TASK_BASE` take the merge base of it and the task's head (`ownChangeBase` in
+ * `src/exec/task-base.ts`). A conflict counts too: the target is fetched, and the implementer is
+ * asked to merge that very commit. Undefined for a task that never synced. Here, with the other
+ * readers of a delivery, because a read command loads this module already.
+ */
+export function syncedTarget(events: readonly OfsEvent[]): string | undefined {
+  let target: string | undefined;
+  for (const e of events)
+    if (e.type === "deliver.synced" && e.payload.target !== undefined)
+      target = e.payload.target;
+  return target;
+}
+
+/** Every target sync of the log, in log order, for `ofs show <task> --times`. */
+export function taskSyncTimes(events: readonly OfsEvent[]): SyncTime[] {
+  return events.flatMap((e) =>
+    e.type === "deliver.synced"
+      ? [
+          {
+            eventId: e.id,
+            stage: e.stage ?? "?",
+            visit: e.payload.visit,
+            attempt: e.payload.attempt,
+            outcome: e.payload.outcome,
+            base: e.payload.base,
+            target: e.payload.target,
+            merged: e.payload.merged,
+            fetchMs: e.payload.fetchMs,
+            durationMs: e.payload.durationMs,
+          },
+        ]
+      : [],
+  );
 }

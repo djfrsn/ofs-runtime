@@ -57,7 +57,7 @@ import type {
 } from "./types.js";
 
 /** What the runtime sets for `git` and `gh` on top of the cleaned environment. */
-const TOOL_ENV: NodeJS.ProcessEnv = {
+export const TOOL_ENV: NodeJS.ProcessEnv = {
   /** Never stop for a password prompt: a delivery runs with nobody at the terminal. */
   GIT_TERMINAL_PROMPT: "0",
   GH_PROMPT_DISABLED: "1",

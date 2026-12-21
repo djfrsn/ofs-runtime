@@ -3,9 +3,15 @@
  * `base` is the commit the task branch started from and `head` is the worktree's HEAD. Only
  * committed work is in it (the runtime commits each leaf stage's work, unless the factory sets
  * `x-ofs.defaults.commit: off`).
+ *
+ * Once a delivery synced the branch with its target (`x-ofs.deliver.sync`), `base` is the merge
+ * base of that target and the head (`ownChangeBase`, decision D-sync-1): the target's commits a
+ * merge brought in are not the task's change, and neither the reviewer nor the risk rules read
+ * them as such.
  */
 import { taskWorkspacePath, type FactoryPaths } from "../exec/home.js";
 import type { WorkspacePreparedPayload } from "../exec/events.js";
+import { ownChangeBase } from "../exec/task-base.js";
 import type { PreparedWorkspace } from "../exec/workspace.js";
 import { git } from "../registry/git.js";
 import { loggedWorktrees } from "../registry/manifest.js";
@@ -81,16 +87,19 @@ async function headOf(cwd: string): Promise<string | undefined> {
  * from the manifest (decision 235): per worktree the log lists, or for a workspace that is
  * one git work tree without a manifest. Throws when the manifest is missing or disagrees with the
  * log (decision 236), so the risk tier is never computed on a diff the agent chose.
+ *
+ * `synced` is the target the task's log says it last synced with (`syncedTarget`), also from the
+ * log: each base is moved to the merge base of it and the head, when that is ahead of the base.
  */
 export async function taskDiff(
   workspace: PreparedWorkspace,
   paths: FactoryPaths,
   taskId: string,
   record: WorkspacePreparedPayload | undefined,
+  synced?: string,
 ): Promise<TaskDiff> {
   const logged = loggedWorktrees(taskWorkspacePath(paths, taskId), record);
   if (logged.length === 0 && workspace.git && record?.baseCommit) {
-    const base = record.baseCommit;
     const head = await headOf(workspace.cwd);
     if (!head)
       return {
@@ -98,6 +107,7 @@ export async function taskDiff(
         reason: "the task workspace has no HEAD commit",
         repos: [],
       };
+    const base = await ownChangeBase(workspace.cwd, record.baseCommit, synced);
     return {
       available: true,
       repos: [
@@ -131,11 +141,12 @@ export async function taskDiff(
       throw new Error(
         `the worktree of ${wt.repository} at ${wt.path} has no HEAD commit, so the task's diff cannot be computed`,
       );
+    const base = await ownChangeBase(wt.path, wt.baseCommit, synced);
     repos.push({
       repository: wt.repository,
-      base: wt.baseCommit,
+      base,
       head,
-      ...(await gitDiff(wt.path, wt.baseCommit, head)),
+      ...(await gitDiff(wt.path, base, head)),
     });
   }
   return { available: true, repos };

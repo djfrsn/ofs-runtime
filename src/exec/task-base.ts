@@ -20,6 +20,69 @@ import type { PreparedWorkspace } from "./workspace.js";
 /** The name the runtime sets for a command of a factory. */
 export const TASK_BASE_ENV = "OFS_TASK_BASE";
 
+const SHA = /^[0-9a-f]{40,64}$/;
+
+/**
+ * One fixed `git` command in `cwd`: whether it exited 0, and its output's last line. The command
+ * runner is loaded when a command runs: a read command loads this module (through the review's
+ * diff) and runs no command (the startup check, test/cli/startup.test.ts).
+ */
+async function gitLine(
+  cwd: string,
+  args: string[],
+): Promise<{ ok: boolean; line: string }> {
+  const { runShellCommand } = await import("./commands.js");
+  const result = await runShellCommand(
+    { file: "git", args },
+    { cwd, timeoutMs: 15_000 },
+  );
+  const line = result.output.trim().split("\n").at(-1) ?? "";
+  return { ok: result.exitCode === 0, line: line.trim() };
+}
+
+/**
+ * The commit the task's **own** change is measured from, once the runtime synced the branch with
+ * a target (`x-ofs.deliver.sync`, docs/delivery.md, decision D-sync-1): the merge base of that
+ * target and the task's head, as the forge measures a pull request — so the target's commits that
+ * a merge brought in are not the task's change. It is the recorded base while the task never
+ * synced, while its head does not hold the target yet, and whenever the merge base is not a
+ * descendant of the recorded base: the base only ever moves forward along the branch's history.
+ * Both inputs come from the task's log; the head is the worktree's unless a commit is named.
+ */
+export async function ownChangeBase(
+  cwd: string,
+  recorded: string,
+  synced: string | undefined,
+  head = "HEAD",
+): Promise<string> {
+  if (synced === undefined || synced === recorded) return recorded;
+  const parted = await gitLine(cwd, ["merge-base", synced, head]);
+  if (!parted.ok || !SHA.test(parted.line) || parted.line === recorded)
+    return recorded;
+  const ahead = await gitLine(cwd, [
+    "merge-base",
+    "--is-ancestor",
+    recorded,
+    parted.line,
+  ]);
+  return ahead.ok ? parted.line : recorded;
+}
+
+/**
+ * `OFS_TASK_BASE` of a command running in `dir`: the recorded base, moved to the merge base with
+ * the synced target (`ownChangeBase`) in a workspace that is one git worktree, the only kind that
+ * delivers and so the only kind that syncs.
+ */
+export async function commandTaskBase(
+  workspace: PreparedWorkspace,
+  dir: string,
+  synced: string | undefined,
+): Promise<string | undefined> {
+  const recorded = taskBaseCommit(workspace, dir);
+  if (recorded === undefined || !workspace.git) return recorded;
+  return ownChangeBase(workspace.cwd, recorded, synced);
+}
+
 /** Whether `dir` is `parent` itself or a folder inside it. Both are absolute paths. */
 function within(parent: string, dir: string): boolean {
   const step = relative(parent, dir);

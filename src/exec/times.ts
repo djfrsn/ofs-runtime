@@ -20,6 +20,8 @@
  * task. Judge turns and scores are written after a task's run and are left out.
  */
 import type { EventOf, OfsEvent } from "./events.js";
+import { taskSyncTimes } from "../deliver/state.js";
+import type { SyncTime } from "../deliver/sync-types.js";
 import {
   type RunningTurn,
   type RunningTurnTimes,
@@ -90,6 +92,8 @@ interface CheckTime {
 
 export interface TaskTimes {
   checks: CheckTime[];
+  /** The target syncs of delivering stages: runtime time, with the fetch's share (docs/delivery.md). */
+  syncs: SyncTime[];
   /** The times of the task's first and last event; absent for a task with no event. */
   startedAt?: string;
   endedAt?: string;
@@ -459,6 +463,7 @@ export function taskTimes(
     beforeFirstStage,
     visits,
     checks: checkTimes(work),
+    syncs: taskSyncTimes(work),
     commands: commandTimes(
       counted,
       options.now === undefined ? {} : { now: options.now },

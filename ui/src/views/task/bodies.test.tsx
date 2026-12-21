@@ -77,6 +77,83 @@ test("an unknown type and a newer schema are shown as stored, with every field",
   expect(isUnknown(ev("stage.ended", {}, { schemaVersion: 1 }))).toBe(false);
 });
 
+test("a target sync says what came of it: a conflict, a fetch that failed, nothing to merge", () => {
+  const base = { visit: 1, attempt: 1, base: "main", durationMs: 10 };
+  const conflict = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "conflict",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      conflicts: ["a.ts", "b.ts"],
+      conflictCount: 3,
+    }),
+  );
+  expect(conflict).toContain(
+    "Merging main (2222222222) conflicts: sent back through rework",
+  );
+  expect(conflict).toContain("3 files git could not merge");
+  expect(conflict).toContain("1 more not listed in the log");
+  const failed = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "failed",
+      head: "1111111111aaaa",
+      reason: "the fetch of main from origin failed (no network)",
+      again: true,
+    }),
+  );
+  expect(failed).toContain(
+    "Target branch not synced: the delivery goes on without it",
+  );
+  expect(failed).toContain("the fetch of main from origin failed");
+  expect(failed).toContain("an unrecorded merge was set aside first");
+  const current = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "current",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+    }),
+  );
+  expect(current).toContain(
+    "Up to date with main (2222222222): nothing merged",
+  );
+  const clean = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "merged",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      merged: "3333333333cccc",
+      overlap: [],
+    }),
+  );
+  expect(clean).toContain("The merge brought in no file the task changed.");
+  const overlap = shown(
+    ev("deliver.synced", {
+      ...base,
+      outcome: "merged",
+      head: "1111111111aaaa",
+      target: "2222222222bbbb",
+      merged: "3333333333cccc",
+      overlap: ["src/shared.ts"],
+      fetchMs: 420,
+    }),
+  );
+  expect(overlap).toContain(
+    "Merged main (2222222222) into 1111111111 as 3333333333",
+  );
+  expect(overlap).toContain("fetch 420 ms");
+  expect(overlap).toContain("1 file both sides changed");
+  expect(overlap).toContain("src/shared.ts");
+  expect(isUnknown(ev("deliver.synced", {}))).toBe(false);
+  expect(shown(ev("deliver.synced", "not an object")).length).toBeGreaterThan(
+    0,
+  );
+  expect(kindOf(ev("deliver.synced", {}))).toBe("commit");
+});
+
 test("a turn with no reported cost says so, never $0.00", () => {
   const text = shown(
     ev("turn.completed", {
