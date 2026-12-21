@@ -18,6 +18,10 @@ workerDefaults:
   model: sonnet
 
 x-ofs:
+  # A request names its acceptance criteria (`ofs run --criteria`): the implementer builds them
+  # and the reviewer checks them, one by one. A request without them is refused.
+  request:
+    criteria: required
   defaults:
     maxAttempts: 3
     # Six, since 2026-12-19: three tasks on what keeps people in control each ended at four with

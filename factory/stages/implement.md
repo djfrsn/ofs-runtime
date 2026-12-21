@@ -50,7 +50,14 @@ pin in `quality/pins/`, never add a comment that switches a check off, and never
 configuration file of the gate to make a finding go away: fix the code. When your change removes
 a pinned finding, run `npm run pins:lower` and commit the lowered pins.
 
-When a review listed findings, fix each one, or say in your summary why one is wrong.
+The request comes with acceptance criteria. They are what the reviewer checks, one by one, so
+build each one and test each one: a criterion without a test that shows it is not met. Do not
+add tests for behaviour no criterion names unless you have a reason; give the reason in your
+summary. Do not widen the change beyond the criteria and what they need.
 
-Before you finish, read the request once more, sentence by sentence, and check your diff against
-each one: the reviewer does the same, and a missed sentence costs a whole round.
+When a review listed findings, fix each one that blocked, or say in your summary why one is
+wrong. A finding marked as a note is yours to judge: fix it when that is small and plainly
+right, and leave it otherwise.
+
+Before you finish, read the acceptance criteria once more, one by one, and check your diff and
+your tests against each: the reviewer does the same, and a missed criterion costs a whole round.
