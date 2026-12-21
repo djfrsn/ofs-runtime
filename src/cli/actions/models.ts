@@ -16,19 +16,33 @@ export interface ModelsFlags {
 }
 
 /**
+ * The model these lines are about, in words. What the **agent** reports for the session is the
+ * model in use (`selected`, or `default` when nothing was asked for); the id `--model` gave it is
+ * named beside it, and only on its own when the agent reports no model at all — a reader must be
+ * able to tell an id that was passed to an agent from a model the agent confirmed (D-run-4).
+ */
+function modelPhrase(found: AdapterModels): string {
+  const reported = found.selected ?? found.default;
+  const asked = found.asked;
+  if (reported === undefined)
+    return asked === undefined
+      ? "the agent's own, which it does not report"
+      : `the one the agent chose for the requested ${asked}, which it does not report`;
+  if (asked === undefined) return reported;
+  return asked === reported
+    ? `${reported} (selected)`
+    : `${reported}, which the agent reports for the requested ${asked}`;
+}
+
+/**
  * The reasoning levels the agent offers for the model the session is on: what a role's
  * `reasoningLevel` and `ofs run --effort` may name. Another model may offer other levels, so the
  * line says which model these came from, and whether `--model` chose it.
  */
 function printLevels(io: CliIO, found: AdapterModels): void {
-  // Whichever of the two the session is on; `selected` also names the model of an adapter that
-  // takes it in the environment and reports no option of its own. It is named by both lines
-  // below: an agent that reports no model list and no levels would otherwise say nothing at all
-  // about the model `--model` gave it.
-  const model =
-    found.selected === undefined
-      ? (found.default ?? "the agent's own")
-      : `${found.selected} (selected)`;
+  // Named by both lines below: an agent that reports no model list and no levels would
+  // otherwise say nothing at all about the model `--model` gave it.
+  const model = modelPhrase(found);
   const levels = found.levels;
   if (levels === undefined) {
     io.stdout(
@@ -65,7 +79,7 @@ function printModels(io: CliIO, found: AdapterModels): void {
     const parts = [
       model.name,
       model.group ? `in ${model.group}` : undefined,
-      // The session is on this one: the agent's own default, or what `--model` selected.
+      // The agent reports the session is on this one, with or without `--model`.
       model.selected ? "(selected)" : undefined,
       model.default ? "(default)" : undefined,
     ].filter((p) => p !== undefined);

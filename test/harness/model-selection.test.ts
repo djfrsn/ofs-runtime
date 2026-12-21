@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdapterConfig } from "../../src/harness/adapters.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { HarnessError } from "../../src/harness/errors.js";
+import type { HarnessEvent } from "../../src/harness/events.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 let work: ReturnType<typeof tempDir>;
@@ -78,19 +79,57 @@ describe("the model of a turn's session", () => {
     });
   });
 
-  // The same adapter, with an id the variable cannot resolve: the agent keeps its own default,
-  // and its picker refuses the id — so the turn fails rather than running on another model.
-  it("fails on an id the environment could not resolve, with the ids the agent offers", async () => {
-    const error = await rejection(
-      makeDriver(envModelAdapter()).runTurn(
-        turn(work.dir, "@config", {
-          worker: worker({}, { model: "mock-hoge" }),
-        }),
-      ),
+  // The same adapter, with an id the variable cannot resolve: the agent keeps its own model, and
+  // what it reports is what the turn runs on. The driver records **that**, not the id it asked
+  // for: an agent that answered the picker while keeping the model it had would look the same
+  // from the outside, so the request is never taken for a model in use (D-run-4).
+  it("records the model the agent reports, not the id the environment was given", async () => {
+    const result = await makeDriver(envModelAdapter()).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-hoge" }),
+      }),
     );
-    expect(error.code).toBe("config");
-    expect(error.message).toContain("rejected model `mock-hoge`");
-    expect(error.message).toContain("mock-small, mock-large");
+    expect(result.model).toBe("mock-small");
+  });
+
+  // An agent nothing can move: it ignores the variable and answers its picker while keeping the
+  // model it had. The event reports both, so the two can be told apart in the log.
+  it("reports the request and the agent's model apart when the agent keeps its own", async () => {
+    const events: HarnessEvent[] = [];
+    const blind = mockAdapter(
+      state.dir,
+      {
+        modelVia: {
+          configOptions: ["model"],
+          category: "model",
+          env: "MOCK_MODEL",
+        },
+      },
+      { MOCK_MODELS: "sticky-blind" },
+    );
+    const driver = new AcpAgentDriver({
+      adapters: { mock: blind },
+      env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "" },
+      onEvent: (event) => events.push(event),
+    });
+    drivers.push(driver);
+    const result = await driver.runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-large" }),
+      }),
+    );
+    // `@config` lists what was set on the session; nothing was, because the picker was not
+    // asked. What the driver read off it is the model it recorded for the turn.
+    expect(result.model).toBe("mock-small");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "config",
+        setting: "model",
+        requested: "mock-large",
+        selected: "mock-small",
+        via: "env",
+      }),
+    );
   });
 
   // Without a variable there is no second route, so an agent that answers the request and keeps

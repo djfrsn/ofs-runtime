@@ -259,25 +259,27 @@ to see the levels of the model a role is mapped to, or of an escalation model, r
 one the agent happens to start with.
 
 It is selected the way a run selects it, and by the same code, so what is printed is always for a
-model a turn could really get and never refused when a turn would take it. When the adapter
-passes the model in an environment variable (`ANTHROPIC_MODEL` for Claude) the agent process is
-**started** with it; the session's own model option is then still set to it, because a variable
-the agent cannot resolve leaves its own default selected and a mistyped id must not print that
-default's levels as the model asked for.
+model a turn could really get and never refused when a turn would take it. An adapter with a
+model environment variable (`ANTHROPIC_MODEL` for Claude) has the agent process **started** with
+the id, and nothing more is asked of the session: an agent that does not read the variable, or
+cannot resolve what it holds, keeps the model it had and would answer a request for the id just
+the same, so asking would settle nothing. An adapter without such a variable asks the session's
+model option, where the agent rejects an id it does not know — the message lists the ids it
+offers (exit 1) — and an answer that leaves the model it had is a failure to select (exit 1), as
+it is for a turn. An adapter with neither route cannot select a model at all (exit 1).
 
-It is an error (exit 1) when the agent offers no model option and the adapter has no variable
-either, and when the agent rejects the id — the message lists the ids it offers, which is what a
-typo runs into. An agent that answers under a name of its own (`claude-sonnet-4-5` reported back
-as `sonnet`) is on the model asked for and is printed under that name. An agent that answers and
-leaves the model it had is an error too — nothing was selected — unless the model also went
-through the environment, where the session opened on it and the picker is only reporting the
-agent's own name for it.
+**What is printed is what the agent reports**, never the id it was given. The two are named
+apart: the model is the value of the agent's own model option, and the id `--model` passed is
+named beside it when the agent answers with another name (`claude-sonnet-4-5` reported back as
+`sonnet`) or keeps a different model altogether. An agent that reports no model option confirms
+nothing, and the line then says only which id it was given and that it reports no model — a
+reader must be able to tell an id passed to an agent from a model the agent confirmed.
 
-The model the session ended up on is marked `(selected)` instead of `(default)`, and with
-`--json` it is the `selected` field and the `selected` flag of its entry. A run with `--model`
-reports no top-level `default` field at all, since a model this command chose is not the one the
-agent would have used; every entry still carries `default: false`, so the flag is there to read
-on each one.
+With `--json` the id is the `asked` field and the agent's own answer is `selected` (absent when
+the agent reports no model option), with the `selected` flag on the entry of that model. A run
+with `--model` reports no top-level `default` field at all, since the model of such a session is
+not the one the agent would have used; every entry still carries `default: false`, so the flag is
+there to read on each one.
 
 ```console
 $ ofs models <adapter> --model careful-model
@@ -286,6 +288,14 @@ adapter <adapter>: 2 models (option `model`)
   careful-model  Careful model  (selected)
 use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
 reasoning levels (option `effort`, for model careful-model (selected)): low, medium, high; now medium
+```
+
+The agent above answered with the id it was given. One that answers with a name of its own, or
+keeps another model, says so:
+
+```console
+$ ofs models <adapter> --model careful-model-20260101
+reasoning levels (option `effort`, for model careful-model, which the agent reports for the requested careful-model-20260101): low, medium, high; now medium
 ```
 
 An agent that reports no model list says so and exits 0 (for such an adapter the model is

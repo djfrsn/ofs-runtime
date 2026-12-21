@@ -104,10 +104,9 @@ interface OpenedSession {
  * Whether a failure of `session/load` (or of configuring the loaded session) is one a **new**
  * session on this process may answer: the recorded session is gone (`protocol`), or the loaded
  * session does not offer a setting the turn asks for (`config`), which ACP allows a load to do
- * and a fresh session may not (decision D-run-5, docs/harness.md). Anything else — the agent
- * exited, a timeout, nobody signed in — and any failure on a process that has already exited is
- * reported as it is: another session would not answer it, and asking a dead process for one
- * would replace the real cause with a closed-connection error.
+ * and a fresh session may not (D-run-5, docs/harness.md). Anything else, and any failure on a
+ * process that has already exited, is reported as it is: another session would not answer it,
+ * and asking a dead process for one replaces the real cause with a closed connection (D-run-6).
  */
 function freshAnswers(error: unknown, proc: AcpAgentProcess): boolean {
   if (proc.exited) return false;
@@ -310,6 +309,9 @@ export class AcpAgentDriver implements AgentDriver {
       } catch (error) {
         proc.detach(record.sessionId);
         if (!freshAnswers(error, proc)) throw error;
+        // Give the loaded session up for good: an agent that keeps a live query per session
+        // would hold this one until the process ends. `session/close` when it offers one.
+        await proc.closeSession(record.sessionId);
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,

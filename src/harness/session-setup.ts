@@ -259,23 +259,22 @@ export interface ModelSwitch {
   wanted: string;
   /** The config options the agent answered with. */
   answered: SessionConfigOption[];
-  /**
-   * The model was also passed in the process environment, so the session opened on it. That is
-   * the second piece of evidence an unchanged answer is read against, below.
-   */
-  viaEnv: boolean;
 }
 
 /**
  * The model the session is on after a model request the agent **answered** (an id it refuses
  * comes back as a rejection, with the ids it offers, before this). The agent may resolve the id
  * to a name of its own (`claude-haiku-4-5` to `haiku`), so what it reports need not be the id
- * asked for. It is the model asked for when the agent reports that id, or reports another name
- * than the one the option had — the agent moved the session. An answer that leaves the old value
- * is a `config` error, because nothing was selected and everything read after it (the reasoning
- * levels, the turn itself) would be another model's — unless the model was also passed in the
- * process environment, in which case the session opened on it and the name the picker reports for
- * it is its own (decision D-run-4).
+ * asked for: it is the model asked for when the agent reports that id, or reports another name
+ * than the option had — the agent moved the session. An answer that leaves the old value is a
+ * `config` error, because nothing was selected and everything read after it (the reasoning
+ * levels, the turn itself) would be another model's (decision D-run-4).
+ *
+ * Only what the agent itself reports decides this. A model put in the process environment is a
+ * request like any other and never proof: an agent that does not read the variable, or cannot
+ * resolve what it holds, keeps the model it had, and nothing the runtime knows tells those two
+ * apart from a resolved alias. A session whose model went that way is therefore not asked again
+ * at all (`selectModel`) — what its picker reports is the model in use, and is reported as that.
  *
  * The turn driver and `ofs models --model` decide this here, together: the command never reports
  * a model a turn would refuse, and never refuses one a turn would take.
@@ -283,8 +282,10 @@ export interface ModelSwitch {
 export function selectedModel(ask: ModelSwitch): string {
   const now = ask.answered.find((o) => o.id === ask.optionId)?.currentValue;
   const selected = now === undefined ? undefined : String(now);
-  const stood = selected === ask.before && selected !== ask.wanted;
-  if (selected === undefined || (stood && !ask.viaEnv)) {
+  if (
+    selected === undefined ||
+    (selected === ask.before && selected !== ask.wanted)
+  ) {
     throw new HarnessError(
       "config",
       ask.adapterName,
@@ -319,7 +320,8 @@ async function selectModel(
       `Agent \`${ctx.adapterName}\` offers no model option, so model \`${wanted}\` cannot be selected.`,
     );
   }
-  if (currentValue(option) === wanted) {
+  const before = String(option.currentValue);
+  if (before === wanted) {
     ctx.emit?.({
       type: "config",
       sessionKey: ctx.sessionKey,
@@ -327,6 +329,21 @@ async function selectModel(
       requested: wanted,
       selected: wanted,
       via: ctx.modelInEnv ? "env" : "configOption",
+    });
+    return options;
+  }
+  // The model went into the process environment, so the session opened on whatever the agent made
+  // of it. Asking its picker for the id again proves nothing — an agent that ignored the variable
+  // can answer and keep the model it had — so the picker is not set, and what it reports is the
+  // model this turn runs on. The event carries both, which is where the two can be compared.
+  if (ctx.modelInEnv) {
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "model",
+      requested: wanted,
+      selected: before,
+      via: "env",
     });
     return options;
   }
@@ -352,10 +369,9 @@ async function selectModel(
   const selected = selectedModel({
     adapterName: ctx.adapterName,
     optionId: option.id,
-    before: String(option.currentValue),
+    before,
     wanted,
     answered: updated,
-    viaEnv: ctx.modelInEnv,
   });
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
   ctx.emit?.({
@@ -419,8 +435,10 @@ async function selectReasoning(
 
 /**
  * Selects the adapter's permission mode, then the worker's model, then its reasoning level (which can depend on the model).
- * Returns the model in use: the requested id when it went through the environment, else the value the agent
- * reports for its model option (its own name, e.g. `haiku`), when it reports one.
+ * Returns the model in use: the value the agent reports for its model option (its own name, e.g.
+ * `haiku`), which is the only account of the model this session really is on; the id that was
+ * asked for only when the agent reports no model option at all and the adapter passed it in the
+ * environment, where nothing else can be known about it (decision D-run-4).
  */
 export async function configureSession(
   ctx: ConfigureContext,
@@ -429,10 +447,8 @@ export async function configureSession(
   options = await selectMode(ctx, options);
   options = await selectModel(ctx, options);
   await selectReasoning(ctx, options);
-  // A model passed in the environment selects the exact id; a config option may hold an alias.
+  const reported = currentValue(findOption(options, ctx.adapter.modelVia));
   const model =
-    ctx.modelInEnv && ctx.worker.harness.model
-      ? ctx.worker.harness.model
-      : currentValue(findOption(options, ctx.adapter.modelVia));
+    reported ?? (ctx.modelInEnv ? ctx.worker.harness.model : undefined);
   return model !== undefined ? { model } : {};
 }

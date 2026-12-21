@@ -29,9 +29,9 @@ interface AdapterModel {
   name?: string;
   /** The group the agent listed it under, when it groups its models. */
   group?: string;
-  /** The session is on this one and nobody selected it: the agent's own default. */
+  /** The agent reports the session is on this one, and nobody asked for a model: its default. */
   default: boolean;
-  /** The session is on this one because `ofs models --model <id>` selected it. */
+  /** The agent reports the session is on this one, and `ofs models --model <id>` asked for one. */
   selected?: boolean;
 }
 
@@ -40,14 +40,21 @@ export interface AdapterModels {
   /** The ACP config option the list came from. Absent when the agent reports none. */
   option?: string;
   /**
-   * The model a session gets when nothing selects one. Absent when `selected` names one: a model
-   * this inspection chose is not the agent's default, and no reader may take it for one.
+   * The model a session gets when nothing asks for one. Absent when `asked` names one: the model
+   * of such a session is not the agent's default, and no reader may take it for one.
    */
   default?: string;
   /**
-   * The model the session was put on by `ofs models --model <id>`: what the agent reports after
-   * the switch (it may resolve the id to a name of its own), else the id that was asked for when
-   * the adapter takes the model in its environment and reports no option.
+   * The model id `ofs models --model <id>` asked the agent for. It is what was **requested**, not
+   * what is in use: `selected` says what the agent answered with, and the two differ when the
+   * agent resolves an id to a name of its own and when it could not use the id at all.
+   */
+  asked?: string;
+  /**
+   * The model the **agent** reports for this session, read from its model option after the id of
+   * `asked` was given to it. Absent when the agent reports no model option: nothing then
+   * confirms which model the session is on, and the id of `asked` must not be read as one
+   * (decision D-run-4).
    */
   selected?: string;
   models: AdapterModel[];
@@ -176,11 +183,11 @@ interface SelectModelAsk {
  * without selecting anything each fail here as they fail there, so this command neither reports
  * a model a turn could not get nor refuses one a turn would take (decision D-run-4).
  *
- * An adapter with a model environment variable had it from the moment the process started, but
- * the session's own picker is still asked: a variable the agent cannot resolve leaves its default
- * selected, and a typo in `--model` must not print that default's levels as the model asked for.
- * The picker rejects an id it does not know, which is what catches the typo; only an answer that
- * leaves the old value standing is read with the environment in mind (`selectedModel`).
+ * An adapter with a model environment variable had it from the moment the process started, so
+ * its session is not asked for the model again: an agent that ignores the variable, or cannot
+ * resolve what it holds, keeps the model it had and would answer the picker just the same. What
+ * the picker reports is read as the model in use and printed as that, beside the id that was
+ * asked for — which is the only honest account of such a session.
  */
 async function selectedOptions(
   ask: SelectModelAsk,
@@ -200,6 +207,9 @@ async function selectedOptions(
   }
   const before = String(option.currentValue);
   if (before === model) return ask.options;
+  // The process was started with the model: the session already opened on whatever the agent
+  // made of it, and asking the picker now would prove nothing either way.
+  if (ask.adapter.modelVia.env !== undefined) return ask.options;
   let updated: SessionConfigOption[];
   try {
     updated = await ask.agent.setConfigOption(ask.sessionId, option.id, model);
@@ -222,8 +232,6 @@ async function selectedOptions(
     before,
     wanted: model,
     answered: updated,
-    // The process was started with the model whenever this adapter has a variable for it.
-    viaEnv: ask.adapter.modelVia.env !== undefined,
   });
   return updated;
 }
@@ -242,8 +250,9 @@ function levelList(
 
 /**
  * The models an agent's session config options offer, through the adapter's `modelVia` route.
- * `asked` is the model `--model` selected: the one the session is on is then reported as
- * `selected`, and as `default` only when nothing selected it.
+ * `asked` is the id `--model` gave the agent; the model the **agent** reports for the session is
+ * `selected`, or `default` when nothing was asked for. An agent that reports no model option
+ * confirms no model at all, so only `asked` is recorded for such a session.
  */
 function modelList(
   name: string,
@@ -255,23 +264,16 @@ function modelList(
   const levels = levelList(adapter, configOptions);
   if (levels !== undefined) result.levels = levels;
   if (adapter.modelVia.env) result.env = adapter.modelVia.env;
+  if (asked !== undefined) result.asked = asked;
   const option = findOption(configOptions, adapter.modelVia);
-  // No model option: with `--model` the adapter took it in the environment (`selectedOptions`
-  // refused otherwise), so the id asked for is all this session can say about its model.
-  if (!option) {
-    if (asked !== undefined) result.selected = asked;
-    return result;
-  }
+  if (!option) return result;
   result.option = option.id;
+  // The option's value is the agent's own account of the model, with a list of ids to choose
+  // from or without one: an agent may report the model in use and offer no way to change it.
   const current = String(option.currentValue);
-  const choices = optionChoices(option);
-  if (choices.length === 0) {
-    if (asked !== undefined) result.selected = asked;
-    return result;
-  }
   if (asked === undefined) result.default = current;
   else result.selected = current;
-  result.models = choices.map((choice) => {
+  result.models = optionChoices(option).map((choice) => {
     const isCurrent = choice.value === current;
     const model: AdapterModel = {
       id: choice.value,

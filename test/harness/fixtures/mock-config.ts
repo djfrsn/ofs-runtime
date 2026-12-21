@@ -44,20 +44,33 @@ export function configOptions(config: MockConfig): SessionConfigOption[] {
     category: string,
     values: string[],
     names: string[] = values,
+    // The value to report when the session has none and the option lists nothing to pick from.
+    fallback = values[0] ?? "",
   ): SessionConfigOption => ({
     id,
     name: id,
     category,
     type: "select",
-    currentValue: config[id] ?? values[0] ?? "",
+    currentValue: config[id] ?? fallback,
     options: values.map((value, i) => ({ value, name: names[i] ?? value })),
   });
   const large = config["model"] === "mock-large";
+  // `one`: the option says which model the session is on and lists nothing to change it with,
+  // which an agent may do for a model it was configured with outside the session.
+  const ids = process.env["MOCK_MODELS"] === "one" ? [] : MODELS;
   return [
     select("mode", "mode", ["auto", "ask"]),
     ...(process.env["MOCK_MODELS"] === "0"
       ? []
-      : [select("model", "model", MODELS, ["Mock Small", "Mock Large"])]),
+      : [
+          select(
+            "model",
+            "model",
+            ids,
+            ["Mock Small", "Mock Large"],
+            "mock-small",
+          ),
+        ]),
     select(
       "effort",
       "thought_level",
@@ -67,14 +80,26 @@ export function configOptions(config: MockConfig): SessionConfigOption[] {
 }
 
 /**
+ * Whether this agent keeps the model it has, however it is asked for another: `sticky` answers
+ * `session/set_config_option` and changes nothing, and `sticky-blind` does that **and** does not
+ * read `MOCK_MODEL` either — an agent nothing the runtime does can move, which is why neither
+ * route is ever read as proof that a model was applied.
+ */
+export function keepsItsModel(): boolean {
+  const mode = process.env["MOCK_MODELS"];
+  return mode === "sticky" || mode === "sticky-blind";
+}
+
+/**
  * The model a session opens on: the one an adapter passed in `MOCK_MODEL`, under the name this
  * agent reports for it. A value it cannot resolve to one of its models leaves its **own default**
  * selected and is not reported anywhere — which is what Claude's adapter does with an
  * `ANTHROPIC_MODEL` it does not know, and what a reader of this session must not mistake for the
- * model that was asked for.
+ * model that was asked for. `sticky-blind` ignores the variable altogether.
  */
 export function openingConfig(): MockConfig {
   const asked = process.env["MOCK_MODEL"];
+  if (process.env["MOCK_MODELS"] === "sticky-blind") return {};
   const model = asked === undefined ? undefined : resolveModel(asked);
   return model !== undefined && MODELS.includes(model) ? { model } : {};
 }
