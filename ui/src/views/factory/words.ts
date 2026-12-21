@@ -89,6 +89,11 @@ export function livePath(factoryId: string, stage: string | null): string {
   return `/api/factory/${encodeURIComponent(factoryId)}/live${query}`;
 }
 
+/** The path of a factory's poll triggers. */
+export function triggersPath(factoryId: string): string {
+  return `/api/factory/${encodeURIComponent(factoryId)}/triggers`;
+}
+
 /** The live layer waits this long after an event of its factory and reloads once for all of them. */
 export const LIVE_DEBOUNCE_MS = 250;
 

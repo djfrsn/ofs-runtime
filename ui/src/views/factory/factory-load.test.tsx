@@ -48,13 +48,15 @@ test("#/factory asks for the map once, and the title is the factory's name", asy
   await screen.findByRole("group", { name: /^Blueprint of storefront/ });
   await waitFor(() => expect(window.location.hash).toBe("#/factory/f-1"));
   await settle();
-  expect(fetcher.asked.filter((p) => !p.includes("/live"))).toEqual([
-    "/api/factory",
-  ]);
+  expect(
+    fetcher.asked.filter(
+      (p) => !p.includes("/live") && !p.includes("/triggers"),
+    ),
+  ).toEqual(["/api/factory"]);
   expect(titles.at(-1)).toBe("storefront · map");
 });
 
-test("only this factory's events reload the live layer and the stage's visits, once for many", async () => {
+test("only this factory's events reload the live layer, the stage's visits and the triggers, once for many", async () => {
   const { source, fetcher } = show("#/factory/f-1?stage=build");
   await screen.findByText("visit 2 · 1d 0h ago");
   const before = fetcher.asked.length;
@@ -69,6 +71,7 @@ test("only this factory's events reload the live layer and the stage's visits, o
   expect(fetcher.asked.slice(before).toSorted()).toEqual([
     "/api/factory/f-1/live",
     "/api/factory/f-1/live?stage=build",
+    "/api/factory/f-1/triggers",
   ]);
 });
 

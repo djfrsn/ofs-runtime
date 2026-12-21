@@ -37,7 +37,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
-import type { PollKeep, PollRecord } from "./poll-types.js";
+import type { PollKeep, PollRecord, RecentPolls } from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -1278,6 +1278,32 @@ export class Store {
         .prepare("SELECT MAX(at) AS at FROM trigger_polls WHERE automation = ?")
         .get(automation)?.["at"],
     );
+  }
+
+  /** When `ofs start` first saw the poll trigger of `automation`; undefined when it never did. Reads only. */
+  armedAt(automation: string): number | undefined {
+    if (!this.hasPollLog()) return undefined;
+    return optNum(
+      this.db
+        .prepare("SELECT at FROM trigger_armed WHERE automation = ?")
+        .get(automation)?.["at"],
+    );
+  }
+
+  /** The last `limit` polls of `automation`, newest first, and how many it has in all. Reads only. */
+  recentPolls(automation: string, limit: number): RecentPolls {
+    if (!this.hasPollLog()) return { polls: [], total: 0 };
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?",
+      )
+      .all(automation, limit);
+    const total = num(
+      this.db
+        .prepare("SELECT COUNT(*) AS n FROM trigger_polls WHERE automation = ?")
+        .get(automation)?.["n"],
+    );
+    return { polls: rows.map((r) => parse<PollRecord>(r["body"])), total };
   }
 
   /** The polls of the factory, or of one automation, oldest first. */

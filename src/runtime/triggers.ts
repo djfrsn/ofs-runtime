@@ -13,7 +13,7 @@ import { type CommandResult, runCommand } from "../exec/commands.js";
 import { listedCriteria } from "../exec/criteria.js";
 import type { PollRecord } from "../exec/poll-types.js";
 import type { Store } from "../exec/store.js";
-import { nextDue, type PollTrigger, pollTriggers } from "../load/poll.js";
+import { dueAfter, type PollTrigger, pollTriggers } from "../load/poll.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { BranchCommit } from "../registry/factory-source.js";
 import type { BuildUse } from "./factory-runtime.js";
@@ -55,16 +55,6 @@ function freshItems(
   for (const item of items)
     if (!seen.has(item.key) && !fresh.has(item.key)) fresh.set(item.key, item);
   return [...fresh.values()];
-}
-
-/** When the trigger is next due: the first of its schedules after `base`. */
-function dueAfter(trigger: PollTrigger, base: number): number | undefined {
-  let due: number | undefined;
-  for (const cron of trigger.crons) {
-    const at = nextDue(cron, base);
-    if (at !== undefined && (due === undefined || at < due)) due = at;
-  }
-  return due;
 }
 
 /** Why a poll's command failed, or undefined when it ended with 0. */

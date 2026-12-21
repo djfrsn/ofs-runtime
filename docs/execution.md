@@ -1260,6 +1260,15 @@ poll poll-factory/issues: 2 items, 2 new; started t-k3m9qa (issue-1), t-x7cw2p (
 poll poll-factory/issues failed: the command exited with code 3; nothing started, polled again at its next due time
 ```
 
+**Seeing the triggers.** `ofs triggers` lists each poll trigger with its schedule, its last poll
+and when it is next due, and `ofs triggers <automation>` that trigger's last polls, newest first
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---json)); the control room shows
+the same on the factory's page ([ui.md](ui.md)). Both read the poll log and `trigger_armed`
+read-only and never poll. The next due time they give is the one the scheduler above computes:
+the first time of the schedule after the later of the last poll and when the trigger was armed
+(now, for a trigger `ofs start` has not seen yet). It holds only while an `ofs start` process
+runs; without one they say the triggers are not being polled, and give no due time.
+
 ## Crashes, leases and errors
 
 - Every step is committed before the next starts. `run` on a task left
