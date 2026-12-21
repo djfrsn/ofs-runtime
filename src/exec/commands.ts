@@ -1,5 +1,6 @@
 import { execFile, spawn, type ChildProcessByStdio } from "node:child_process";
 import { join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import type { Readable } from "node:stream";
 import type { ShellArgv } from "./shells.js";
 
@@ -94,9 +95,11 @@ function watch(
       if (output.length > maxOutput * 2) output = output.slice(-maxOutput);
     };
     const limit = options.stdoutLimit;
+    // A character split across two chunks is decoded whole.
+    const decoder = new StringDecoder("utf8");
     const keep = (chunk: Buffer): void => {
       if (limit === undefined || overflow) return;
-      stdout += chunk.toString("utf8");
+      stdout += decoder.write(chunk);
       if (stdout.length <= limit) return;
       overflow = true;
       stdout = stdout.slice(0, limit);
@@ -112,7 +115,11 @@ function watch(
         timedOut,
         output: output.slice(-maxOutput),
       };
-      if (limit !== undefined) result.stdout = { text: stdout, overflow };
+      if (limit !== undefined)
+        result.stdout = {
+          text: overflow ? stdout : stdout + decoder.end(),
+          overflow,
+        };
       resolve(result);
     };
     const timer = setTimeout(() => {

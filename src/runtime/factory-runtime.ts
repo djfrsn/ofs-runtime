@@ -49,6 +49,11 @@ export interface BuildUse {
    * new task the setting as it is now, for an existing task what its log records.
    */
   source: FactorySourceRecord;
+  /**
+   * The folder the build's files were read from: the registered folder for the working tree,
+   * the copy of the commit for a branch. A poll trigger's command runs here (docs/execution.md).
+   */
+  root: string;
 }
 
 /** A factory's files, read and validated, with the machine config they were read with. */

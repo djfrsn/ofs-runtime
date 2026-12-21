@@ -253,6 +253,7 @@ export class Runtime {
     return {
       build,
       source: read.record,
+      root: read.root,
       done: async () => {
         if (ended) return;
         ended = true;

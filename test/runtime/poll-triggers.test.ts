@@ -20,6 +20,7 @@ import { connect, homeEnv } from "../mcp/helpers.js";
 import {
   cli,
   fakeDrivers,
+  gitIn,
   makeRepo,
   taskIdFrom,
   useTemp,
@@ -29,15 +30,15 @@ import {
 const temp = useTemp();
 
 /**
- * The command of the trigger: it notes each run in `polled.txt`, exits with the code in
- * `exit.txt` when there is one, never ends when `hang.txt` exists, and else prints `items.jsonl`.
+ * The command of the trigger: it notes each run in `polled.txt`, prints `items.jsonl`, then ends
+ * with the code in `exit.txt` when there is one, and never ends when `hang.txt` exists.
  */
 const LIST = `import { appendFileSync, existsSync, readFileSync } from "node:fs";
 const here = (name) => new URL(name, import.meta.url);
 appendFileSync(here("polled.txt"), "x");
-if (existsSync(here("exit.txt"))) process.exit(Number(readFileSync(here("exit.txt"), "utf8")));
+process.stdout.write(readFileSync(here("items.jsonl"), "utf8"));
+if (existsSync(here("exit.txt"))) process.exitCode = Number(readFileSync(here("exit.txt"), "utf8"));
 if (existsSync(here("hang.txt"))) setInterval(() => {}, 1000);
-else process.stdout.write(readFileSync(here("items.jsonl"), "utf8"));
 `;
 
 interface Options {
@@ -123,14 +124,16 @@ describe("poll triggers: a poll that fails", () => {
     expect(failed).toContain(
       "poll trigger-factory/inbox failed: the command exited with code 3; nothing started",
     );
+    // The two items it printed before it failed are counted, and nothing started from them.
     expect(t.read((s) => s.polls())).toMatchObject([
       {
         result: "failed",
         reason: "the command exited with code 3",
         exitCode: 3,
-        items: 0,
-        new: 0,
+        items: 2,
+        new: 2,
         started: [],
+        held: [],
       },
     ]);
     expect(t.read((s) => s.listTasks())).toEqual([]);
@@ -149,9 +152,12 @@ describe("poll triggers: a poll that fails", () => {
     expect(failed).toContain(
       "failed: line 2 is not a valid item: `request` is not a non-empty string",
     );
+    // The one valid item before the bad line is counted; nothing started.
     expect(t.read((s) => s.polls())[0]).toMatchObject({
       result: "failed",
       exitCode: 0,
+      items: 1,
+      new: 1,
       started: [],
     });
     expect(t.read((s) => s.listTasks())).toEqual([]);
@@ -288,5 +294,49 @@ describe("poll triggers: only ofs start polls", () => {
     }
     expect(t.runs()).toBe(0);
     expect(t.read((s) => s.polls())).toEqual([]);
+  });
+});
+
+/** A list script that prints one item with `key`. */
+const lister = (key: string) =>
+  `process.stdout.write(${JSON.stringify(`${item(key)}\n`)});\n`;
+
+describe("poll triggers: a factory read from a branch", () => {
+  it("runs the command of the branch's files, never the working tree's", async () => {
+    const home = temp("home");
+    const repo = temp("branch-repo");
+    gitIn(repo, "init", "-q", "-b", "main");
+    const dir = writeFactory(join(repo, "factory"), {
+      name: "branch-polls",
+      repositories: [],
+    });
+    writeFileSync(join(dir, "list.mjs"), lister("from-branch"));
+    mkdirSync(join(dir, "automations", "inbox"), { recursive: true });
+    writeFileSync(
+      join(dir, "automations", "inbox", "automation.md"),
+      `---\ntriggers:\n  - provider: schedule\n    event: cron_fired\n    schedule:\n      cron: "*/5 * * * *"\nx-ofs:\n  poll:\n    run: node list.mjs\n---\nWork on an item.\n`,
+    );
+    gitIn(repo, "add", ".");
+    gitIn(repo, "commit", "-q", "-m", "the factory");
+    // A change of the working tree nobody committed: it must not run.
+    writeFileSync(join(dir, "list.mjs"), lister("from-tree"));
+    const registered = await cli(["register", dir, "--branch", "main"], {
+      home,
+    });
+    expect(registered.code, registered.out + registered.err).toBe(0);
+    let now = Date.parse("2026-03-04T10:00:30Z");
+    const start = () =>
+      cli(["start", "--drain"], {
+        home,
+        driverFactory: fakeDrivers().factory,
+        runtime: { now: () => now, pollMs: 1 },
+      });
+    expect((await start()).code).toBe(0);
+    now += 5 * 60_000;
+    const polled = await start();
+    expect(polled.code, polled.out + polled.err).toBe(0);
+    expect(polled.out).toContain("1 item, 1 new; started t-");
+    expect(polled.out).toContain("(from-branch)");
+    expect(polled.out).not.toContain("from-tree");
   });
 });

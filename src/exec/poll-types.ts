@@ -27,7 +27,7 @@ export interface PollRecord {
   reason?: string;
   /** The command's exit code; null when it was stopped (a timeout) or did not start. */
   exitCode: number | null;
-  /** How many items the command listed (0 for a failed poll). */
+  /** How many valid items the command listed; for a failed poll, those before the first bad line. */
   items: number;
   /** How many of them no task of this automation had started before. */
   new: number;

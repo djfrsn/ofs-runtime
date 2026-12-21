@@ -1180,7 +1180,10 @@ cron this runtime cannot read (`@every 1h`, `@monthly`, names such as `JAN`, a v
 range, a date that never comes) is an error of `ofs validate`
 (`automations/poll-cron-unreadable`), as are a poll without `run`
 (`automations/poll-without-command`) and one without a schedule trigger
-(`automations/poll-without-schedule`); see [validation.md](validation.md).
+(`automations/poll-without-schedule`); see [validation.md](validation.md). The cron code is
+reported also for a cron the spec's own pattern refuses (four fields), beside the schema's
+error. Only `poll` of an automation's `x-ofs` is checked: other keys there are accepted as
+before.
 
 **When it runs.** On the runtime's clock, the same clock the event times and the waits of
 [a command stage](#running-a-command-again-later) use, which a test replaces. The first time
@@ -1190,8 +1193,12 @@ poll. A poll that was due while no runtime ran is run **once** when `ofs start` 
 per missed time. One poll of an automation runs at a time; polls run beside the tasks and hold
 no run slot. The factory's automations are read again at most once a minute of that clock.
 
-**The command** runs like a command stage's: the machine's shell, the factory's folder (its
-registered path) as its directory, and the cleaned command environment
+**The command** runs like a command stage's: the machine's shell, the folder the factory's files
+are read from as its directory, and the cleaned command environment. For a factory read from
+the working tree that is its registered folder; for one read from a branch it is the copy of
+the branch's commit, never the working tree, so a script there that nobody committed does not
+run. The poll reads its trigger from that same copy, holds it until the command ends, and
+creates its tasks on that commit
 ([config.md](config.md)), with nothing of a task. Its output is data and never an instruction:
 only the fields below are read from it. It prints one JSON object per line on standard output:
 
@@ -1207,7 +1214,8 @@ Blank lines are left out. A key listed twice in one poll is one item.
 **A poll that fails** — a non-zero exit, a timeout, more than a million characters of output, or
 one line that is not a valid item — starts nothing, not even the valid items of the same
 listing, is logged with the reason and the tail of its output, and is tried again at the next
-due time. No item of a failed poll is marked seen.
+due time. No item of a failed poll is marked seen. Its record still counts what it listed: the
+valid items it printed (up to the first line that is not one) and how many of them were new.
 
 **What a poll starts.** The items whose key no task of the automation carries yet are new. Each
 new one is started as `ofs run --detach` starts a task: created `queued` at the blueprint's

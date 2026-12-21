@@ -164,18 +164,18 @@ export function checkWorkerXOfs(data: JsonObject, file: string): Diagnostic[] {
   ];
 }
 
-/** `x-ofs` in an automation's frontmatter (`poll`, docs/execution.md); its rules are in `rules/automations.ts`. */
+/**
+ * `x-ofs.poll` in an automation's frontmatter (docs/execution.md); its rules are in
+ * `rules/automations.ts`. Only `poll` is checked: the other keys of an automation's `x-ofs` were
+ * accepted before poll triggers existed, and still are.
+ */
 export function checkAutomationXOfs(
   data: JsonObject,
   file: string,
 ): Diagnostic[] {
   const value = data[KEY];
-  if (value === undefined) return [];
-  const at = pointer("", KEY);
-  return [
-    ...validateXOfs("automation", value, file, at),
-    ...refuseFinally(value, "an automation", file, at),
-  ];
+  if (!isObject(value) || value["poll"] === undefined) return [];
+  return validateXOfs("poll", value["poll"], file, pointer("", KEY, "poll"));
 }
 
 /** `x-ofs` in a benchmark task file (outcome checks, scripted gate answers). */

@@ -43,7 +43,9 @@ describe("poll items", () => {
       "`criteria` is not a list of strings",
     ],
   ])("refuses %s", (line, reason) => {
+    // The valid items before the line are kept, for the poll log's counts.
     expect(pollItems(`{"key":"ok","request":"fine"}\n${line}\n`)).toEqual({
+      items: [{ key: "ok", request: "fine" }],
       problem: `line 2 is not a valid item: ${reason}`,
     });
   });

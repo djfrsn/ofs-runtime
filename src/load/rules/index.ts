@@ -1,11 +1,11 @@
 /**
  * Cross-file invariants of SPEC §4–5 that can be checked before shared components are
  * resolved. Each document-level rule runs only on schema-valid documents, so one mistake
- * does not cascade. Stage-reference checks live in `checkEffective` (post-expansion).
+ * does not cascade; the rules of a poll trigger (`x-ofs.poll`) are the one exception. Stage-reference checks live in `checkEffective` (post-expansion).
  */
 import type { Diagnostic, JsonObject } from "../../model/types.js";
 import type { FactoryTree } from "../loader.js";
-import { checkAutomation } from "./automations.js";
+import { checkAutomation, pollProblems } from "./automations.js";
 import { checkSuite, checkSuiteNames } from "./benchmarks.js";
 import type { RuleContext } from "./context.js";
 import { checkHooks } from "./hooks.js";
@@ -63,6 +63,9 @@ function checkWorkersAndAutomations(
   }
 
   for (const automation of Object.values(tree.automations)) {
+    // The one rule that also runs on a file the schema refused: a poll trigger's cron that does
+    // not fit the spec's pattern (four fields) is still reported in its own words.
+    out.push(...pollProblems(automation.data, automation.file));
     if (!ctx.isValid(automation.file)) continue;
     out.push(...checkAutomation(automation.data, automation.file, ctx));
     out.push(

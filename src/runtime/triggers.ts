@@ -15,6 +15,8 @@ import type { PollRecord } from "../exec/poll-types.js";
 import type { Store } from "../exec/store.js";
 import { nextDue, type PollTrigger, pollTriggers } from "../load/poll.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import type { BranchCommit } from "../registry/factory-source.js";
+import type { BuildUse } from "./factory-runtime.js";
 import { startTask, type StartOptions } from "./api.js";
 import { type PollItem, pollItems } from "./poll-items.js";
 import type { Runtime } from "./runtime.js";
@@ -30,6 +32,29 @@ const OUTPUT_TAIL_CHARS = 2000;
 interface Known {
   readAt: number;
   triggers: PollTrigger[];
+}
+
+/** One poll that ran: its trigger, its record so far, and the commit of a branch factory. */
+interface Polled {
+  trigger: PollTrigger;
+  record: PollRecord;
+  at: BranchCommit | undefined;
+}
+
+/**
+ * The listed items no task of the automation carries the key of, in order. A key listed twice in
+ * one poll is one item: the first line wins.
+ */
+function freshItems(
+  store: Store,
+  trigger: PollTrigger,
+  items: readonly PollItem[],
+): PollItem[] {
+  const seen = store.triggerKeys(trigger.automation);
+  const fresh = new Map<string, PollItem>();
+  for (const item of items)
+    if (!seen.has(item.key) && !fresh.has(item.key)) fresh.set(item.key, item);
+  return [...fresh.values()];
 }
 
 /** When the trigger is next due: the first of its schedules after `base`. */
@@ -180,22 +205,30 @@ export class PollScheduler {
     return triggers;
   }
 
-  /** Runs one poll, starts a task for each new item it may, and records the poll. */
+  /**
+   * Runs one poll, starts a task for each new item it may, and records the poll. The command
+   * runs in the folder the factory's files are read from — the copy of the commit for a factory
+   * read from a branch, never the working tree then — and that source is held until it ends.
+   */
   private async poll(
     entry: RegisteredFactory,
     store: Store,
-    trigger: PollTrigger,
+    scheduled: PollTrigger,
     at: number,
   ): Promise<void> {
-    const result = await runCommand(trigger.run, {
-      cwd: entry.path,
-      timeoutMs: trigger.timeoutMs,
-      env: buildCommandEnv({
-        parent: this.runtime.env,
-        pass: this.runtime.config().commands.env.pass,
-      }),
-      stdoutLimit: MAX_STDOUT_CHARS,
-    });
+    const use = await this.runtime.use(entry);
+    let ran: { trigger: PollTrigger; result: CommandResult } | undefined;
+    try {
+      ran = await this.runOn(use, scheduled);
+    } finally {
+      await use.done();
+    }
+    // Gone from the files since they were read: read them again at the next look.
+    if (ran === undefined) {
+      this.known.delete(entry.id);
+      return;
+    }
+    const { trigger, result } = ran;
     const record: PollRecord = {
       automation: trigger.automation,
       at: new Date(at).toISOString(),
@@ -207,46 +240,67 @@ export class PollScheduler {
       held: [],
       refused: [],
     };
+    // What the command listed is counted for every poll, also one that failed.
     const listed = pollItems(result.stdout?.text ?? "");
-    const failure =
-      commandFailure(result, trigger.timeoutMs) ??
-      ("problem" in listed ? listed.problem : undefined);
-    if (failure === undefined && "items" in listed) {
-      await this.start(entry, store, trigger, listed.items, record);
+    const fresh = freshItems(store, trigger, listed.items);
+    record.items = listed.items.length;
+    record.new = fresh.length;
+    const failure = commandFailure(result, trigger.timeoutMs) ?? listed.problem;
+    if (failure === undefined) {
+      const commit =
+        use.source.source === "branch" ? use.source.commit : undefined;
+      await this.start(entry, store, fresh, {
+        trigger,
+        record,
+        at: commit === undefined ? undefined : { commit },
+      });
     } else {
       // Nothing of a failed poll starts, and none of its items is marked seen.
       record.result = "failed";
-      record.reason = failure ?? "";
+      record.reason = failure;
       record.output = result.output.slice(-OUTPUT_TAIL_CHARS);
     }
     store.recordPoll(record);
     this.log(pollLine(entry, trigger, record));
   }
 
+  /** The trigger as the held build has it, and the run of its command in that build's folder. */
+  private async runOn(
+    use: BuildUse,
+    scheduled: PollTrigger,
+  ): Promise<{ trigger: PollTrigger; result: CommandResult } | undefined> {
+    const trigger = pollTriggers(use.build.effective.loaded.automations).find(
+      (t) => t.automation === scheduled.automation,
+    );
+    if (trigger === undefined) return undefined;
+    const result = await runCommand(trigger.run, {
+      cwd: use.root,
+      timeoutMs: trigger.timeoutMs,
+      env: buildCommandEnv({
+        parent: this.runtime.env,
+        pass: this.runtime.config().commands.env.pass,
+      }),
+      stdoutLimit: MAX_STDOUT_CHARS,
+    });
+    return { trigger, result };
+  }
+
   /** Starts the new items, up to `maxItems`; holds the rest and notes the refused ones. */
   private async start(
     entry: RegisteredFactory,
     store: Store,
-    trigger: PollTrigger,
-    items: readonly PollItem[],
-    record: PollRecord,
+    fresh: readonly PollItem[],
+    poll: Polled,
   ): Promise<void> {
-    record.items = items.length;
-    const seen = store.triggerKeys(trigger.automation);
-    // A key listed twice in one poll is one item: the first line wins.
-    const fresh = new Map<string, PollItem>();
-    for (const item of items)
-      if (!seen.has(item.key) && !fresh.has(item.key))
-        fresh.set(item.key, item);
-    record.new = fresh.size;
+    const { trigger, record } = poll;
     const said = this.refusalsOf(entry, store, trigger.automation);
-    for (const item of fresh.values()) {
+    for (const item of fresh) {
       if (record.started.length >= trigger.maxItems) {
         record.held.push(item.key);
         continue;
       }
       try {
-        const taskId = await this.startOne(entry, trigger, item);
+        const taskId = await this.startOne(entry, poll, item);
         record.started.push({ key: item.key, taskId });
         said.delete(item.key);
       } catch (error) {
@@ -280,13 +334,15 @@ export class PollScheduler {
   /** Queues the task of one item, as `ofs run --detach` would; throws when it is refused. */
   private async startOne(
     entry: RegisteredFactory,
-    trigger: PollTrigger,
+    poll: Polled,
     item: PollItem,
   ): Promise<string> {
+    const { trigger } = poll;
     const options: StartOptions = {
       request: requestOf(trigger, item),
       detach: true,
-      chosen: { entry },
+      // A branch factory's tasks are created on the commit the poll ran on, not a newer one.
+      chosen: { entry, at: poll.at },
       trigger: { automation: trigger.automation, key: item.key },
     };
     if (trigger.stage !== undefined) options.entryStage = trigger.stage;

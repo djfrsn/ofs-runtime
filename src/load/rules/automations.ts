@@ -77,8 +77,6 @@ export function checkAutomation(
       names.set(name, i);
     }
   }
-  // A poll trigger (`x-ofs.poll`) is fired by `ofs start`, so what it needs is checked here.
-  out.push(...pollProblems(automation, file));
   return out;
 }
 

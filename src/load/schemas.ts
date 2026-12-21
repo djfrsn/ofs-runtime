@@ -27,7 +27,7 @@ export type XOfsKind =
   | "scorer"
   | "benchmarkTask"
   | "worker"
-  | "automation";
+  | "poll";
 
 const OFS_SCHEMA_FILES = [
   "common",

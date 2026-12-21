@@ -108,6 +108,31 @@ export const RESOURCE_CASES: Case[] = [
     expect: [["automations/poll-without-schedule", INTAKE]],
   },
   {
+    name: "a poll trigger whose cron does not fit the spec's pattern still gets its own code",
+    base: "full",
+    mutate: (f) =>
+      f
+        .set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh" } })
+        .set(NIGHTLY, ["triggers", 0, "schedule", "cron"], "* * * *"),
+    expect: [
+      ["schema/pattern", NIGHTLY],
+      ["automations/poll-cron-unreadable", NIGHTLY],
+    ],
+  },
+  {
+    name: "a poll trigger with a setting it does not have",
+    base: "full",
+    mutate: (f) =>
+      f.set(NIGHTLY, ["x-ofs"], { poll: { run: "./list.sh", every: 5 } }),
+    expect: [["schema/unknown-property", NIGHTLY]],
+  },
+  {
+    name: "an automation's other x-ofs keys are accepted as before",
+    base: "full",
+    mutate: (f) => f.set(NIGHTLY, ["x-ofs"], { owner: "team" }),
+    expect: [],
+  },
+  {
     name: "an automation without x-ofs.poll keeps a cron no poll could read",
     base: "full",
     mutate: (f) =>
