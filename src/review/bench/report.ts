@@ -29,11 +29,13 @@ export function renderReviewerMarkdown(report: ReviewerBenchReport): string {
     "",
     `Run started ${report.startedAt}. A catch: verdict changes_requested and a finding at the planted file, within ${report.tolerance} lines of the planted range. On a clean case anything but approved is a false alarm. A replayed case (plain files) has no expected outcome and counts as neither.`,
     "",
+    "A cost with `~` is an estimate: the adapter reported tokens and no cost, and the tokens were priced at the built-in price of the model.",
+    "",
     "| config | adapter / model | caught / planted | false alarms / clean | errors | time (s) | input tokens | output tokens | cost (USD) |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ...report.configs.map(
       (c) =>
-        `| ${c.config} | ${c.adapter} / ${c.model} | ${c.caught} / ${c.planted} | ${c.falseAlarms} / ${c.clean} | ${c.errors} | ${(c.durationMs / 1000).toFixed(1)} | ${num(c.usage.inputTokens)} | ${num(c.usage.outputTokens)} | ${num(c.usage.costUsd, 4)} |`,
+        `| ${c.config} | ${c.adapter} / ${c.model} | ${c.caught} / ${c.planted} | ${c.falseAlarms} / ${c.clean} | ${c.errors} | ${(c.durationMs / 1000).toFixed(1)} | ${num(c.usage.inputTokens)} | ${num(c.usage.outputTokens)} | ${c.usage.costEstimated ? "~" : ""}${num(c.usage.costUsd, 4)} |`,
     ),
     "",
     "## Per case",

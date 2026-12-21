@@ -366,6 +366,7 @@ describe("ofs bench reviewers with the fake agent", () => {
       inputTokens: 400,
       outputTokens: 40,
       costUsd: expect.closeTo(0.004, 6) as number,
+      costEstimated: false,
     });
     expect(report.reviews.map((x) => [x.case, x.outcome])).toEqual([
       ["paginate-offset", "caught"],

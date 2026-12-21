@@ -85,7 +85,9 @@ function machineReviewerBenchDeps(env: NodeJS.ProcessEnv): ReviewerBenchDeps {
 
 function line(r: ReviewRecord): string {
   const cost =
-    r.usage.costUsd === null ? "" : `, $${r.usage.costUsd.toFixed(4)}`;
+    r.usage.costUsd === null
+      ? ""
+      : `, ${r.usage.costEstimated ? "about " : ""}$${r.usage.costUsd.toFixed(4)}`;
   return `${r.config} / ${r.case}${r.run > 1 ? ` (run ${r.run})` : ""}: ${r.outcome}${r.error ? ` (${r.error})` : ""} in ${(r.durationMs / 1000).toFixed(1)} s${cost}\n`;
 }
 

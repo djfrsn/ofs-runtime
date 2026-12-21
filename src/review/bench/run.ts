@@ -14,7 +14,6 @@ import type {
   AgentDriver,
   EffectiveHarness,
   EffectiveWorker,
-  TurnResult,
 } from "../../model/types.js";
 import { git } from "../../registry/git.js";
 import {
@@ -29,14 +28,9 @@ import {
   prepareSuiteCase,
   type PreparedCase,
 } from "./case.js";
+import { addUsage, addUsageTotals, NO_USAGE, type Usage } from "./usage.js";
 import { scoreReview, type ReviewOutcome } from "./score.js";
 import type { BenchCase, ReviewerConfig, ReviewerSuite } from "./suite.js";
-
-interface Usage {
-  inputTokens: number | null;
-  outputTokens: number | null;
-  costUsd: number | null;
-}
 
 export interface ReviewRecord {
   config: string;
@@ -106,33 +100,6 @@ export interface ReviewerBenchInput {
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validateResult = ajv.compile<ReviewResult>(REVIEW_RESULT_SCHEMA);
-
-function addCount(a: number | null, b: number | undefined): number | null {
-  return b === undefined ? a : (a ?? 0) + b;
-}
-
-function addUsage(total: Usage, turn: TurnResult["usage"]): Usage {
-  return {
-    inputTokens: addCount(total.inputTokens, turn?.inputTokens),
-    outputTokens: addCount(total.outputTokens, turn?.outputTokens),
-    costUsd: addCount(total.costUsd, turn?.costUsd),
-  };
-}
-
-/** Adds a review's totals; a count the review does not know (null) leaves the total as it is. */
-function addUsageTotals(total: Usage, more: Usage): Usage {
-  return {
-    inputTokens: addCount(total.inputTokens, more.inputTokens ?? undefined),
-    outputTokens: addCount(total.outputTokens, more.outputTokens ?? undefined),
-    costUsd: addCount(total.costUsd, more.costUsd ?? undefined),
-  };
-}
-
-const NO_USAGE: Usage = {
-  inputTokens: null,
-  outputTokens: null,
-  costUsd: null,
-};
 
 /** The prompt a review stage would build for this case: no proof plan, no evidence. */
 export async function casePrompt(
@@ -288,7 +255,7 @@ async function askReviewer(
       meta: { stage: "review", attempt },
     });
     asked.turns += 1;
-    asked.usage = addUsage(asked.usage, turn.usage);
+    asked.usage = addUsage(asked.usage, turn.usage, ask.config);
     const parsed = readReviewReply(turn.text, ask.item.criteria);
     if (parsed.ok) asked.judged = parsed.value;
     else {

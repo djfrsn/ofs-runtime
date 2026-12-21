@@ -1192,7 +1192,9 @@ on stderr, and makes the command exit 1. See [`measure.md`](measure.md).
 Measures reviewer models: each configuration reviews each case (a change with one planted bug,
 or a clean control) in a new session, with the prompt a review stage builds. Catches and false
 alarms are decided in code. Prints, per configuration, catches / planted, false alarms / clean,
-errors, time, tokens and cost, and the outcome of every case. Needs no factory; uses this
+errors, time, tokens and cost, and the outcome of every case. An adapter that reports tokens
+and no cost (Codex) gets an estimate at the built-in price of the model, marked `~` in the
+table and "about" in the progress lines; a model without a price shows `n/a`. Needs no factory; uses this
 machine's adapters and permission policy. `--suite` is a directory with `cases.yaml` and
 `configs.yaml` (default: the suite shipped in `examples/bench/reviewers`); `--repo` reuses a
 fixture repository built earlier (default: build one in a temp directory). Every pinned SHA is
