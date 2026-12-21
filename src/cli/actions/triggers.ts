@@ -26,11 +26,14 @@ import { json } from "../shared.js";
 export interface TriggersFlags {
   factory?: string;
   limit?: string;
+  failed?: boolean;
   json?: boolean;
 }
 
 const NOT_POLLED =
   "no ofs start process is running: the triggers are not being polled (start one with: ofs start)";
+
+const NONE_FAILED = "no trigger's last poll failed";
 
 /** The counts of a poll, as `ofs start` names them. */
 function counts(poll: PollRecord): string {
@@ -70,11 +73,43 @@ function triggerLines(
   now: string,
 ): string[] {
   const stage = trigger.stage === undefined ? "" : `, stage ${trigger.stage}`;
-  return [
+  const lines = [
     `  ${trigger.automation}  schedule ${trigger.schedule.join(", ")}  (run: ${trigger.run}; maxItems ${trigger.maxItems}${stage})`,
     `    last poll: ${trigger.lastPoll === undefined ? "never" : pollSummary(trigger.lastPoll)}`,
-    `    ${dueLine(trigger, polling, now)}`,
   ];
+  if (trigger.failedInRow > 0) lines.push(`    ${failedLine(trigger)}`);
+  lines.push(`    ${dueLine(trigger, polling, now)}`);
+  return lines;
+}
+
+/** How many polls in a row the trigger failed, "at least" when every kept poll failed. */
+function failedLine(trigger: TriggerView): string {
+  const n = trigger.failedInRow;
+  const atLeast = trigger.failedInRowAtLeast ? "at least " : "";
+  return `failed ${atLeast}${n} poll${n === 1 ? "" : "s"} in a row`;
+}
+
+/** Only the triggers whose last poll failed, and only the factories that have one. */
+function onlyFailed(view: TriggersView): TriggersView {
+  const factories = view.factories
+    .map((f) => ({
+      ...f,
+      triggers: f.triggers.filter((t) => t.lastPoll?.result === "failed"),
+    }))
+    .filter((f) => f.triggers.length > 0);
+  return { ...view, factories };
+}
+
+function printFailed(io: CliIO, view: TriggersView): void {
+  const out: string[] = [];
+  if (!view.polling) out.push(NOT_POLLED);
+  if (view.factories.length === 0) out.push(NONE_FAILED);
+  for (const f of view.factories) {
+    out.push(f.factory.name);
+    for (const t of f.triggers)
+      out.push(...triggerLines(t, view.polling, view.now));
+  }
+  io.stdout(`${out.join("\n")}\n`);
 }
 
 function printList(io: CliIO, view: TriggersView): void {
@@ -139,17 +174,57 @@ async function chosen(
   });
 }
 
+/** Why the arguments cannot be run, or undefined when they can. */
+function usageProblem(
+  automation: string | undefined,
+  opts: TriggersFlags,
+): string | undefined {
+  if (opts.failed === true && automation !== undefined)
+    return `--failed cannot be combined with an automation (${automation}): --failed lists every trigger whose last poll failed; use one or the other`;
+  if (Number.isNaN(limitOf(opts.limit)))
+    return `--limit takes a whole number of at least 1, not ${opts.limit ?? ""}`;
+  return undefined;
+}
+
+/** Prints what the arguments ask for and returns the exit code. */
+async function show(
+  io: CliIO,
+  home: ReadHome,
+  automation: string | undefined,
+  opts: TriggersFlags,
+  only: RegisteredFactory | undefined,
+): Promise<number> {
+  if (opts.failed === true) {
+    const view = onlyFailed(await listTriggers(home, only));
+    if (opts.json === true) json(io, view);
+    else printFailed(io, view);
+    return view.factories.length > 0 ? EXIT.failed : EXIT.ok;
+  }
+  if (automation === undefined) {
+    const view = await listTriggers(home, only);
+    if (opts.json === true) json(io, view);
+    else printList(io, view);
+    return EXIT.ok;
+  }
+  const options: TriggerPollsOptions = {};
+  if (only !== undefined) options.only = only;
+  const limit = limitOf(opts.limit);
+  if (limit !== undefined) options.limit = limit;
+  const view = await triggerPolls(home, automation, options);
+  if (opts.json === true) json(io, view);
+  else printPolls(io, view);
+  return EXIT.ok;
+}
+
 export async function triggersAction(
   context: CliContext,
   automation: string | undefined,
   opts: TriggersFlags,
 ): Promise<void> {
   const { io } = context;
-  const limit = limitOf(opts.limit);
-  if (limit !== undefined && Number.isNaN(limit)) {
-    io.stderr(
-      `error: --limit takes a whole number of at least 1, not ${opts.limit ?? ""}\n`,
-    );
+  const problem = usageProblem(automation, opts);
+  if (problem !== undefined) {
+    io.stderr(`error: ${problem}\n`);
     context.setExitCode(EXIT.usage);
     return;
   }
@@ -161,19 +236,7 @@ export async function triggersAction(
   const home = openReadHome(readOptions);
   try {
     const only = await chosen(context, home, opts.factory);
-    if (automation === undefined) {
-      const view = await listTriggers(home, only);
-      if (opts.json === true) json(io, view);
-      else printList(io, view);
-    } else {
-      const options: TriggerPollsOptions = {};
-      if (only !== undefined) options.only = only;
-      if (limit !== undefined) options.limit = limit;
-      const view = await triggerPolls(home, automation, options);
-      if (opts.json === true) json(io, view);
-      else printPolls(io, view);
-    }
-    context.setExitCode(EXIT.ok);
+    context.setExitCode(await show(io, home, automation, opts, only));
   } catch (error) {
     if (error instanceof NoSuchTriggerError) {
       io.stderr(`error: ${error.message}\n`);

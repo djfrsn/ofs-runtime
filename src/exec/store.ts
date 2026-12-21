@@ -37,7 +37,12 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
-import type { PollKeep, PollRecord, RecentPolls } from "./poll-types.js";
+import type {
+  FailedInRow,
+  PollKeep,
+  PollRecord,
+  RecentPolls,
+} from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -1304,6 +1309,26 @@ export class Store {
         .get(automation)?.["n"],
     );
     return { polls: rows.map((r) => parse<PollRecord>(r["body"])), total };
+  }
+
+  /**
+   * How many of `automation`'s newest kept polls failed in a row, and whether every kept poll
+   * failed (then the run may be longer: older polls were removed). Reads only.
+   */
+  failedInRow(automation: string): FailedInRow {
+    if (!this.hasPollLog()) return { polls: 0, everyKept: false };
+    const rows = this.db
+      .prepare(
+        "SELECT body FROM trigger_polls WHERE automation = ? ORDER BY seq DESC",
+      )
+      .iterate(automation);
+    let polls = 0;
+    for (const row of rows) {
+      if (parse<PollRecord>(row["body"]).result !== "failed")
+        return { polls, everyKept: false };
+      polls += 1;
+    }
+    return { polls, everyKept: polls > 0 };
   }
 
   /** The polls of the factory, or of one automation, oldest first. */

@@ -38,6 +38,10 @@ export interface TriggerView {
   lastPoll?: PollRecord;
   /** When it is next due, ISO 8601; absent when no runtime process polls. */
   nextDue?: string;
+  /** How many of its newest kept polls failed in a row; 0 when its last poll did not fail. */
+  failedInRow: number;
+  /** Every kept poll failed, so the run of failures is at least `failedInRow`. */
+  failedInRowAtLeast: boolean;
 }
 
 interface FactoryTriggersView {
@@ -153,10 +157,17 @@ function triggerView(
     run: trigger.run,
     maxItems: trigger.maxItems,
     timeoutSeconds: trigger.timeoutMs / 1000,
+    failedInRow: 0,
+    failedInRowAtLeast: false,
   };
   if (trigger.stage !== undefined) view.stage = trigger.stage;
   const last = store?.recentPolls(trigger.automation, 1).polls[0];
   if (last !== undefined) view.lastPoll = last;
+  if (last?.result === "failed" && store !== undefined) {
+    const failed = store.failedInRow(trigger.automation);
+    view.failedInRow = failed.polls;
+    view.failedInRowAtLeast = failed.everyKept;
+  }
   if (polling) {
     const due = nextDueOf(trigger, store, now);
     if (due !== undefined) view.nextDue = new Date(due).toISOString();

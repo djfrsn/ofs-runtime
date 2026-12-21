@@ -242,7 +242,7 @@ count says what it counts — *2 unfinished tasks of this factory* — beside th
 194). Both follow the event stream: a task that moves shows within about a second, with no reload.
 
 The panel **Triggers** lists the factory's poll triggers, as `ofs triggers --factory` prints them
-([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---json)): each automation with its
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)): each automation with its
 schedule, the time and result of its last poll (`ok` or `failed` with the reason) and its counts,
 a link to each task that poll started, and when it is next due. When no `ofs start` process runs
 it says the triggers are not being polled and gives no due time; a factory without one says so.

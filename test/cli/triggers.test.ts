@@ -41,7 +41,7 @@ afterEach(() => {
 });
 
 /** A registered factory with one poll trigger every five minutes, armed at 10:00:30. */
-async function setup(options: { trigger?: boolean } = {}) {
+async function setup(options: { trigger?: boolean; quiet?: boolean } = {}) {
   const home = temp("home");
   const repo = makeRepo(
     join(temp("app"), "demo-app"),
@@ -57,6 +57,15 @@ async function setup(options: { trigger?: boolean } = {}) {
     writeFileSync(
       join(dir, "automations", "inbox", "automation.md"),
       AUTOMATION,
+    );
+  }
+  if (options.quiet === true) {
+    // A second trigger whose command lists nothing and never fails.
+    writeFileSync(join(dir, "quiet.mjs"), "");
+    mkdirSync(join(dir, "automations", "quiet"), { recursive: true });
+    writeFileSync(
+      join(dir, "automations", "quiet", "automation.md"),
+      AUTOMATION.replace("node list.mjs", "node quiet.mjs"),
     );
   }
   await registerFactory(dir, {
@@ -267,6 +276,134 @@ describe("ofs triggers <automation>: the polls", () => {
     const r = await t.triggers("inbox", "--limit", "0");
     expect(r.code).toBe(2);
     expect(r.err).toContain("--limit takes a whole number of at least 1");
+  });
+});
+
+/** Makes the next polls of `inbox` fail (exit code 3) or succeed. */
+const failing = (dir: string, fail: boolean) =>
+  writeFileSync(join(dir, "exit.txt"), fail ? "3" : "0");
+
+describe("ofs triggers --failed: the triggers whose last poll failed", () => {
+  it("lists only the trigger whose last poll failed and exits with 1, also with --json (X-triggers-failed AC1)", async () => {
+    const t = await setup({ quiet: true });
+    t.items(item("a"));
+    failing(t.dir, true);
+    await t.poll();
+    const all = await t.triggers();
+    expect(all.out).toContain("  quiet  schedule");
+    expect(all.out).toContain("  inbox  schedule");
+
+    const r = await t.triggers("--failed");
+    expect(r.code, r.err).toBe(1);
+    expect(r.out).toContain("trigger-factory\n");
+    expect(r.out).toContain("  inbox  schedule */5 * * * *");
+    expect(r.out).toContain("failed: the command exited with code 3");
+    expect(r.out).not.toContain("quiet");
+    expect(r.out).not.toContain("no trigger's last poll failed");
+
+    const j = await t.triggers("--failed", "--json");
+    expect(j.code, j.err).toBe(1);
+    const view = JSON.parse(j.out);
+    expect(view.factories).toHaveLength(1);
+    expect(
+      view.factories[0].triggers.map(
+        (x: { automation: string }) => x.automation,
+      ),
+    ).toEqual(["inbox"]);
+  });
+
+  it("says no trigger's last poll failed and exits with 0 when every last poll succeeded or none polled (X-triggers-failed AC2)", async () => {
+    const t = await setup({ quiet: true });
+    const never = await t.triggers("--failed");
+    expect(never.code, never.err).toBe(0);
+    expect(never.out).toContain("no trigger's last poll failed\n");
+    expect(never.out).not.toContain("schedule");
+
+    t.items(item("a"));
+    failing(t.dir, true);
+    await t.poll();
+    failing(t.dir, false);
+    await t.poll();
+    const ok = await t.triggers("--failed");
+    expect(ok.code, ok.err).toBe(0);
+    expect(ok.out).toContain("no trigger's last poll failed\n");
+    const j = await t.triggers("--failed", "--json");
+    expect(j.code, j.err).toBe(0);
+    expect(JSON.parse(j.out).factories).toEqual([]);
+  });
+
+  it("says how many polls in a row failed, and 'at least' when every kept poll failed (X-triggers-failed AC3)", async () => {
+    const t = await setup();
+    t.items(item("a"));
+    await t.poll();
+    failing(t.dir, true);
+    await t.poll();
+    await t.poll();
+    await t.poll();
+    for (const args of [[], ["--failed"]]) {
+      const r = await t.triggers(...args);
+      expect(r.out).toContain(
+        "    last poll: 2026-03-04T10:20:30.000Z  failed: the command exited with code 3",
+      );
+      expect(r.out).toContain("\n    failed 3 polls in a row\n");
+      expect(r.out).not.toContain("at least");
+      const j = JSON.parse((await t.triggers(...args, "--json")).out);
+      expect(j.factories[0].triggers[0]).toMatchObject({
+        failedInRow: 3,
+        failedInRowAtLeast: false,
+      });
+    }
+
+    const all = await setup();
+    failing(all.dir, true);
+    all.items(item("a"));
+    await all.poll();
+    await all.poll();
+    const r = await all.triggers();
+    expect(r.out).toContain("\n    failed at least 2 polls in a row\n");
+    const j = JSON.parse((await all.triggers("--json")).out);
+    expect(j.factories[0].triggers[0]).toMatchObject({
+      failedInRow: 2,
+      failedInRowAtLeast: true,
+    });
+  });
+
+  it("gives a trigger whose last poll succeeded, or that never polled, a count of 0 and no line", async () => {
+    const t = await setup({ quiet: true });
+    t.items(item("a"));
+    await t.poll();
+    const r = await t.triggers();
+    expect(r.out).not.toContain("in a row");
+    const j = JSON.parse((await t.triggers("--json")).out);
+    for (const trigger of j.factories[0].triggers)
+      expect(trigger).toMatchObject({
+        failedInRow: 0,
+        failedInRowAtLeast: false,
+      });
+  });
+
+  it("keeps the exit code 0 without --failed when a last poll failed (X-triggers-failed AC4)", async () => {
+    const t = await setup();
+    t.items(item("a"));
+    failing(t.dir, true);
+    await t.poll();
+    for (const args of [[], ["--json"]]) {
+      const r = await t.triggers(...args);
+      expect(r.code, r.err).toBe(0);
+    }
+    expect((await t.triggers()).out).toContain(
+      "failed at least 1 poll in a row",
+    );
+  });
+
+  it("refuses --failed with an automation's name (X-triggers-failed AC5)", async () => {
+    const t = await setup();
+    const r = await t.triggers("inbox", "--failed");
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(
+      "error: --failed cannot be combined with an automation (inbox)",
+    );
+    expect(r.out).toBe("");
   });
 });
 

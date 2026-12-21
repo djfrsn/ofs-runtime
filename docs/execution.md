@@ -1262,7 +1262,7 @@ poll poll-factory/issues failed: the command exited with code 3; nothing started
 
 **Seeing the triggers.** `ofs triggers` lists each poll trigger with its schedule, its last poll
 and when it is next due, and `ofs triggers <automation>` that trigger's last polls, newest first
-([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---json)); the control room shows
+([cli.md](cli.md#ofs-triggers-automation---factory-f---limit-n---failed---json)); the control room shows
 the same on the factory's page ([ui.md](ui.md)). Both read the poll log and `trigger_armed`
 read-only and never poll. The next due time they give is the one the scheduler above computes:
 the first time of the schedule after the later of the last poll and when the trigger was armed

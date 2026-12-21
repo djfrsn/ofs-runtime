@@ -577,9 +577,9 @@ web-factory t-p4n8vd waiting_gate at gate ship (g-m2qa7c)
 runtime stopped: 2 runs, 0 with errors
 ```
 
-What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---json).
+What is armed and what it did: [`ofs triggers`](#ofs-triggers-automation---factory-f---limit-n---failed---json).
 
-### `ofs triggers [<automation>] [--factory F] [--limit N] [--json]`
+### `ofs triggers [<automation>] [--factory F] [--limit N] [--failed] [--json]`
 
 The poll triggers `ofs start` runs, read only: it never runs a poll command, starts no task,
 arms no trigger and writes no store (it opens `$OFS_HOME` read-only, as `ofs ui` does). The
@@ -591,7 +591,16 @@ Without an automation it lists every poll trigger of every registered factory (o
 `--factory` names): the automation, its schedule (each `cron` as written), its command and
 `maxItems`, the time and result of its **last poll** with its counts (items listed, new, started,
 held, refused), or `never`, and when it is **next due**. A factory without a poll trigger says it
-has none; the exit code is 0.
+has none; the exit code is 0, also when a trigger's last poll failed. A trigger whose last poll
+failed has a line `failed N polls in a row`, counted from its kept polls
+([`execution.md`](execution.md#poll-triggers) says how long a poll is kept); when every kept poll
+failed, older ones may have been removed, so it says `failed at least N polls in a row`.
+
+With `--failed` it lists only the triggers whose last poll failed, in the same form, and only the
+factories that have one; a factory whose triggers could not be read is left out. With none it
+prints `no trigger's last poll failed`. Its exit code is for a monitor or a cron job: **0** when
+no trigger's last poll failed (a trigger that never polled has not failed), **1** when at least
+one did, and 2 for a usage error. `--failed` with an automation's name is refused (exit code 2).
 
 "Next due" is when `ofs start` polls it next: the first time of its schedule after the later of
 its last poll and when `ofs start` first saw it (`(due now)` when that time has passed and the
@@ -612,6 +621,14 @@ web-factory
   issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
     last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused
     next due: not polled (no ofs start process is running)
+
+$ ofs triggers --failed; echo "exit $?"
+web-factory
+  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
+    last poll: 2026-03-04T10:15:00.000Z  failed: the command exited with code 3; 0 items, 0 new, 0 started, 0 held, 0 refused
+    failed 3 polls in a row
+    next due: 2026-03-04T10:30:00.000Z
+exit 1
 ```
 
 With an automation it shows that trigger's last polls, newest first, `--limit` of them (default
@@ -648,6 +665,11 @@ With `--json`, the list is one object:
 | `triggers[].stage` | The stage its tasks start at; absent for the blueprint's start. |
 | `triggers[].lastPoll` | Its last poll, a poll as below; absent when it never polled. |
 | `triggers[].nextDue` | When it is next due; absent when `polling` is false (or no time of its schedule comes). |
+| `triggers[].failedInRow` | How many of its newest kept polls failed in a row; 0 when its last poll did not fail or it never polled. |
+| `triggers[].failedInRowAtLeast` | `true` when every kept poll failed, so the run of failures is at least `failedInRow`. |
+
+With `--failed`, the object is the same with only the triggers whose last poll failed, and
+`factories[]` holds only the factories that have one (empty when none did).
 
 With an automation, `--json` prints `now`, `polling`, `factory` (`id`, `name`), `trigger` (as
 in `triggers[]` above), `polls[]` (newest first, at most `--limit`) and `total` (how many polls
