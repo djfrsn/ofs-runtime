@@ -254,13 +254,19 @@ field out, the last `config_option_update` the agent sent while it loaded. While
 configured the driver keeps whichever came last, a `config_option_update` (an agent may announce
 a level while it answers `session/set_mode`, whose answer carries no options) or the answer to
 `session/set_config_option`; every selection step compares with those, and the model and level
-are read from them (`ConfigWatch` in `turn.ts`). So when the agent moves its level while it
-switches mode, the worker's level is selected again. When it opens or loads a session, before
+are read from them (`ConfigWatch` in `turn.ts`). An answer does not replace an update that
+reached the driver while the answer was awaited: the update is newer. An update the agent sends
+for a session before the driver has claimed it (right after the `session/new` answer) is held
+by the process and handed over when the driver attaches to the session. So when the agent moves
+its level while it switches mode, the worker's level is selected again. When it opens or loads a session, before
 the prompt, the driver calls `TurnRequest.onSession` with the session id, the action, the
 model and the level, and the executor writes `session.configured` at once, so a turn that
 fails still leaves its level. A reused session calls it (action `reuse`) only when its level
 differs from the one last recorded for it, by a report or a turn's result: the agent changed
-it between turns. When selecting the session's settings fails, the driver calls it with
+it between turns, or it changes it during the turn, which is reported at once, so a turn that
+then fails still leaves the new level. A `config_option_update` on a live session also replaces
+the model (unless the worker pins it in the environment), and a level it changes is the
+agent's own, `default`, even when its name matches the level the worker asked for. When selecting the session's settings fails, the driver calls it with
 `configured` false and the model and level the agent last gave, the level never `selected`
 (the level is selected last, so the selection did not stand), then fails the session: a new
 one fails the turn, a load may be followed by a fresh session. The

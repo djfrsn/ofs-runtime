@@ -131,6 +131,12 @@ export class AcpAgentProcess {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly connection: ClientConnection;
   private readonly sessions = new Map<string, SessionHandlers>();
+  /**
+   * The last `config_option_update` of a session no handler was attached to yet: an agent may
+   * announce its settings right after it answers `session/new`, before the driver attaches; the
+   * update is handed to the handlers `attach` installs (D-effort-1).
+   */
+  private readonly unclaimed = new Map<string, SessionNotification>();
   /** Per session, the last thing the agent sent; the running turn's stall clock reads it. */
   private readonly activity = new Map<string, Activity>();
   private readonly requestTimeoutMs: number;
@@ -172,7 +178,10 @@ export class AcpAgentProcess {
     const app = acpClient({ name: "ofs-runtime" })
       .onNotification("session/update", ({ params }) => {
         this.note(params.sessionId, describeUpdate(params.update));
-        this.sessions.get(params.sessionId)?.onUpdate(params);
+        const handlers = this.sessions.get(params.sessionId);
+        if (handlers) handlers.onUpdate(params);
+        else if (params.update.sessionUpdate === "config_option_update")
+          this.unclaimed.set(params.sessionId, params);
       })
       .onRequest("session/request_permission", async ({ params }) => {
         this.note(
@@ -358,9 +367,13 @@ export class AcpAgentProcess {
   /** Routes updates and permission requests of a session to `handlers` (replacing earlier ones). */
   attach(sessionId: string, handlers: SessionHandlers): void {
     this.sessions.set(sessionId, handlers);
+    const waiting = this.unclaimed.get(sessionId);
+    this.unclaimed.delete(sessionId);
+    if (waiting) handlers.onUpdate(waiting);
   }
 
   detach(sessionId: string): void {
+    this.unclaimed.delete(sessionId);
     this.sessions.delete(sessionId);
     this.activity.delete(sessionId);
   }

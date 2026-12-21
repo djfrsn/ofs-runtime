@@ -107,6 +107,26 @@ export function sessionModes() {
   return { modes };
 }
 
+/**
+ * `MOCK_AFTER_SET=<level>`: after it answers a change of its reasoning level (`step` `effort`),
+ * the agent moves to `<level>` and announces it; `MOCK_AFTER_NEW=<level>`: the same after it
+ * answers `session/new` (`step` `new`). The update to send right after the answer, if any.
+ */
+export function changeAfter(
+  config: MockConfig,
+  step: string,
+): SessionUpdate | undefined {
+  const name = step === "new" ? "MOCK_AFTER_NEW" : "MOCK_AFTER_SET";
+  const level = process.env[name];
+  if (level === undefined || (step !== "new" && step !== "effort"))
+    return undefined;
+  config["effort"] = level;
+  return {
+    sessionUpdate: "config_option_update",
+    configOptions: configOptions(config),
+  };
+}
+
 /** Switches a session's mode; the update to send for the level it changed with it, if any. */
 export function switchMode(
   config: MockConfig,

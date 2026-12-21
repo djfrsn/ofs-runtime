@@ -108,7 +108,7 @@ export class ConfigWatch {
       ...this.base,
       process: this.process,
       sessionId: opened.sessionId,
-      configOptions: this.start(answer.configOptions),
+      configOptions: this.start(answer.configOptions, opened.action),
       modes: answer.modes ?? null,
       // Every step sees what the agent last gave, so a level it announced while it switched
       // mode is the one the selection compares with, and the model is read from the same.
@@ -126,34 +126,50 @@ export class ConfigWatch {
   /** The session's handlers until its turn takes over: settings kept, history ignored, tools refused. */
   readonly handlers: SessionHandlers = {
     onUpdate: ({ update }) => {
-      if (update.sessionUpdate === "config_option_update")
-        this.latest = update.configOptions;
+      if (update.sessionUpdate !== "config_option_update") return;
+      this.latest = update.configOptions;
+      this.updates += 1;
     },
     onPermission: () => ({ outcome: { outcome: "cancelled" } }),
   };
 
-  /** The calls the configuration makes: each answer's options are the latest. */
+  /** How many `config_option_update`s the agent has sent so far. */
+  private updates = 0;
+
+  /**
+   * The calls the configuration makes. An answer's options are the latest unless an update came
+   * while it was awaited: that update is newer than the answer, so the answer must not undo it.
+   */
   readonly process: ConfigureContext["process"] = {
     setConfigOption: async (sessionId, configId, value) => {
+      const before = this.updates;
       const options = await this.proc.setConfigOption(
         sessionId,
         configId,
         value,
       );
-      this.latest = options;
+      if (this.updates === before) this.latest = options;
       return options;
     },
     setMode: (sessionId, modeId) => this.proc.setMode(sessionId, modeId),
   };
 
   /**
-   * The options configuration starts from: those of the open or load answer, else (a load
-   * answer may leave its optional `configOptions` out) the last ones the agent sent meanwhile.
+   * The options configuration starts from. A load: those of its answer, else (an answer may
+   * leave its optional `configOptions` out) the last ones the agent sent meanwhile; the history
+   * it replays comes before its answer. A new session: the last ones the agent sent for it, else
+   * those of its answer; its id exists only once the agent answered, so an update for it comes
+   * with or after the answer (`AcpAgentProcess` keeps one that comes before the driver attaches).
    */
   private start(
     given: SessionConfigOption[] | null | undefined,
+    action: "new" | "load",
   ): SessionConfigOption[] {
-    this.latest = given ?? this.latest ?? [];
+    const answered = given ?? undefined;
+    this.latest =
+      (action === "new"
+        ? (this.latest ?? answered)
+        : (answered ?? this.latest)) ?? [];
     return this.latest;
   }
 
@@ -201,20 +217,29 @@ export class ConfigWatch {
 
 /**
  * A `config_option_update` the agent sends on a live session, during a turn or between turns:
- * the reasoning level it reports now replaces the one read when the session opened, so the next
- * turn records the level as it is (decision D-effort-1). Any other update changes nothing here.
+ * the model and reasoning level it reports now replace the ones read when the session opened,
+ * so the next turn records them as they are (decision D-effort-1). A level the agent moved to is
+ * its own (`default`), even when it has the name of the one the worker asked for: the runtime
+ * selected nothing; an unchanged level keeps who decided it. The model is left as it is when the
+ * adapter was started with it in its environment (`pinnedModel`), as `configureSession` does.
+ * True when the update was a config update; any other changes nothing.
  */
 export function noteConfigUpdate(
-  live: LiveSession,
+  live: SessionSettings,
   update: SessionUpdate,
   adapter: AdapterConfig,
-  requested: string | undefined,
-): void {
-  if (update.sessionUpdate !== "config_option_update") return;
-  const option = findOption(update.configOptions, adapter.reasoningVia);
-  const reasoning = reportedReasoning(option, requested);
+  pinnedModel: boolean,
+): boolean {
+  if (update.sessionUpdate !== "config_option_update") return false;
+  const options = update.configOptions;
+  const model = currentValue(findOption(options, adapter.modelVia));
+  if (!pinnedModel && model !== undefined && model !== "") live.model = model;
+  const option = findOption(options, adapter.reasoningVia);
+  const reasoning = reportedReasoning(option, undefined);
   if (reasoning === undefined) delete live.reasoning;
-  else live.reasoning = reasoning;
+  else if (reasoning.level !== live.reasoning?.level)
+    live.reasoning = reasoning;
+  return true;
 }
 
 type ToolInfo = Partial<ToolCall> | ToolCallUpdate;

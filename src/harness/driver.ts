@@ -385,9 +385,9 @@ export class AcpAgentDriver implements AgentDriver {
     const { live } = opened;
     const proc = live.process;
     reportOpened(request, opened);
-    const wanted = request.worker.harness.reasoningLevel;
+    const pinned = Object.keys(modelEnvOf(adapter, request.worker)).length > 0;
     const noteConfig = (update: SessionUpdate) =>
-      noteConfigUpdate(live, update, adapter, wanted);
+      noteConfigUpdate(live, update, adapter, pinned);
 
     const collector = new TurnCollector(
       request.sessionKey,
@@ -397,7 +397,9 @@ export class AcpAgentDriver implements AgentDriver {
     );
     proc.attach(live.sessionId, {
       onUpdate: (n) => {
-        noteConfig(n.update);
+        // A level changed during the turn is told at once: the turn may yet fail (D-effort-1).
+        if (noteConfig(n.update))
+          reportOpened(request, { ...opened, action: "reuse" });
         collector.onUpdate(n.update);
       },
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),

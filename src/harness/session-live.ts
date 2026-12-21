@@ -7,8 +7,9 @@ import type { SessionSettings } from "./session-setup.js";
 
 /**
  * `model` and `reasoning` are what the agent reported when the session was opened or loaded (a
- * loaded session reports them again), and a `config_option_update` it sends later replaces the
- * reasoning level (decision D-effort-1).
+ * loaded session reports them again), and a `config_option_update` it sends later replaces both
+ * (a model the worker pins in the environment stays); a level it changes so is its own, `default`
+ * (decision D-effort-1).
  */
 export interface LiveSession extends SessionSettings {
   processKey: string;

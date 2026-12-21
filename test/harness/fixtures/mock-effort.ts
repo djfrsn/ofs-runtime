@@ -1,6 +1,7 @@
 /**
- * `@effort <level> [later]` of the scripted agent in `mock-agent.ts`: the agent changes its own
- * reasoning level and says so with a `config_option_update`, as an agent may on a live session.
+ * `@effort <level> [later|crash]` of the scripted agent in `mock-agent.ts`: the agent changes its
+ * own reasoning level and says so with a `config_option_update`, as an agent may on a live session.
+ * `crash`: it then dies before the turn ends.
  * `later`: the turn ends first, and the change comes about 20 ms after it, between turns; once it
  * is sent the agent writes `effort-sent` (holding the level) in its state folder, so a test can
  * wait for it before the next turn.
@@ -63,6 +64,12 @@ export async function changeEffort(
 ): Promise<void> {
   const change: EffortChange = { level: args[0], when: args[1], save };
   const stateDir = process.env["MOCK_STATE_DIR"] ?? "";
+  if (change.when === "crash") {
+    await switchLevel(client, session, change);
+    // Let the update reach the driver before the agent dies mid-turn.
+    setTimeout(() => process.exit(3), 50);
+    return new Promise(() => undefined);
+  }
   if (change.when !== "later") {
     await switchLevel(client, session, change);
     await say(client, session.id, "EFFORT");

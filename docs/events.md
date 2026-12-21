@@ -17,10 +17,11 @@ transaction. Types: [`src/exec/events.ts`](../src/exec/events.ts).
   time the next run of a waiting command stage is due from its events alone.
   Tests compare it with the cached state, also after crashes.
 - **One transaction per step.** An executor step appends its events and a
-  `step.committed` checkpoint together, or nothing. The one exception is
+  `step.committed` checkpoint together, or nothing. The exceptions are
   `turn.started`, appended on its own before the turn the step waits for (see
-  below); the step's own events, `turn.completed` among them, still come
-  together at its end.
+  below), and `session.configured`, appended on its own as the turn's session
+  is opened, loaded or found with a changed level; the step's own events,
+  `turn.completed` among them, still come together at its end.
 - **No secrets.** The runtime never writes environment values or credentials.
   Check output and agent text are kept as produced: a command or agent that
   prints a secret puts it in a blob, and possibly in the event's excerpt.
@@ -171,7 +172,7 @@ edge the limited stage names, and `how` is `limit`.
 | --- | --- | --- |
 | `session.started` | `sessionKey`, `sessionId` (or null), `replayed` | first turn on a conversation key, or a turn the driver ran in a new session (`replayed`: it got the replay context) |
 | `session.resumed` | `sessionKey`, `sessionId` | a resumed turn whose adapter session id differs from the last one recorded for the key |
-| `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it; written before the prompt in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision D-effort-1) |
+| `session.configured` | `kind` (of the turn it was opened for: `stage` / `edge` / `gate` / `judge`), `sessionKey`, `sessionId`, `action` (`new` / `load` / `reuse`: a session the driver kept, whose level the agent changed between turns or during one), `configured?` (`false`: the session opened but selecting its mode, model or reasoning level failed. A failed new session fails the turn; a failed load may be followed by a fresh session for the same turn, with its own `session.configured`) | the driver opened or loaded the agent session for a turn (a judge's too) and configured it, or kept one whose level differs from the last one recorded for it (before the prompt, or at once when the agent changes it during the turn); written in its own transaction, so a turn that fails still leaves it; the envelope carries the adapter, model and `reasoning` the agent last gave for the session (with `configured: false`, what it last gave, which may follow selections that succeeded before the one that failed, and never `selected`); a kept session whose level is unchanged writes none; information only, not in a deterministic trace, and a `judge` one is not counted in where the task's time went (decision D-effort-1) |
 | `turn.started` | `kind` (`stage` / `edge` / `gate` / `judge`), `sessionKey`, `attempt`, `visit?`, `trees?` (a turn that may not change files: each git worktree of the task before it — `repository`, `dir`, `head` (or null), `branch` (null: detached), and `tree` and `index`, git tree ids of its content and index, only when it had changes), `deliver?` (`true` for a turn of a delivering stage, which may not change files either), `readOnly?` (`true` for a turn of a stage declared `x-ofs.readOnly`, for the same reason) | right before the runtime asks an agent for a turn |
 | `turn.completed` | `kind` (`stage` / `edge` / `gate`), `sessionKey`, `attempt`, `visit?`, `gate?` (gate decided), `afterGate?` (gate answered before this stage turn), `prompt`, `reply` (TextRefs), `toolCalls` (count), `usage?` ("What a turn cost", below), `stopReason?`, `durationMs?`, `toolMs?`, `toolCallsTimed?` ("Where a turn's time went", below) | an agent turn returned |
 | `permission.decided` | `tool`, `toolKind`, `command?`, `decision` (`allowed` / `denied`), `decidedAt?` (ISO 8601: when the policy answered; the event's own `time` is when it was appended, at the end of the turn's step) | one per tool call in the turn result that carried a permission answer |
@@ -314,8 +315,9 @@ that command again by itself (the crash rule in
 `task.retried` after a dangling start lets the command run again. For the same
 reason `renderTrace` keeps it, unlike `turn.started`.
 
-`turn.started` is **the one event written before its step ends**, in a
-transaction of its own. Every other event of a step is written when the step
+`turn.started` is **written before its step ends**, in a transaction of its own,
+and so is `session.configured` (its row above), information only like it. Every
+other event of a step is written when the step
 ends, which is right for its result but leaves a turn of twenty minutes
 invisible: nothing in the log, the timeline or the live stream would say whether
 the task is working or stuck, or on which worker, adapter and model. Its

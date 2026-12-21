@@ -57,7 +57,11 @@ const turn = lenient(
   }),
 );
 const configured = lenient(
-  z.object({ sessionKey: z.string().catch(""), action: text }),
+  z.object({
+    sessionKey: z.string().catch(""),
+    action: text,
+    configured: z.boolean().optional().catch(undefined),
+  }),
 );
 const permission = lenient(
   z.object({ decision: text, toolKind: named, command: text, tool: text }),
@@ -212,10 +216,17 @@ function Usage(props: { readonly usage: z.infer<typeof usage> }) {
   );
 }
 
-/** What became of the session: opened, loaded, or kept with a level the agent changed. */
-function sessionHow(action: string | undefined): string {
-  if (action === "load") return "loaded";
-  return action === "reuse" ? "kept, level changed" : "opened";
+/**
+ * What became of the session: opened, loaded, or kept with a level the agent changed; and when
+ * selecting its settings failed (`configured: false`), that it did.
+ */
+function sessionHow(
+  action: string | undefined,
+  settled: boolean | undefined,
+): string {
+  if (action === "reuse") return "kept, level changed";
+  const how = action === "load" ? "loaded" : "opened";
+  return settled === false ? `${how}, configuring it failed` : how;
 }
 
 /** A session opened, loaded or kept for a turn, and the level its agent reported for it. */
@@ -224,7 +235,7 @@ function SessionConfigured(props: BodyProps) {
   return (
     <>
       <Title>
-        Session {sessionHow(p.action)}
+        Session {sessionHow(p.action, p.configured)}
         <Aside mono> {p.sessionKey}</Aside>
       </Title>
       <p className="m-0 mt-3xs text-sm text-muted">

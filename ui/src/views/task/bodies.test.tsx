@@ -138,6 +138,17 @@ test("a session the runtime opened names the effort its agent reported as it ope
       }),
     ),
   ).toContain("Session kept, level changed t-1:planner");
+  // A session that opened, but selecting its settings then failed.
+  expect(
+    shown(
+      ev("session.configured", {
+        sessionKey: "t-1:planner",
+        sessionId: "s-1",
+        action: "new",
+        configured: false,
+      }),
+    ),
+  ).toContain("Session opened, configuring it failed t-1:planner");
 });
 
 test("a turn whose cost the runtime estimated says it is an estimate", () => {

@@ -17,6 +17,10 @@
  *   MOCK_SET_MODE   `<level>`: session modes in place of a `mode` option; switching mode also
  *                   switches the reasoning level to `<level>` and announces it (`mock-config.ts`);
  *                   `MOCK_SET_MODE_MODEL=<model>` makes it switch the model too
+ *   MOCK_AFTER_SET  `<level>`: as it answers a reasoning level change, the agent moves to
+ *                   `<level>` and announces it, the update sent just before the answer, which
+ *                   still holds the level it was asked for (`mock-config.ts`); MOCK_AFTER_NEW:
+ *                   the same as it answers `session/new`
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -31,7 +35,7 @@
  *   @history         reply with the prompts of earlier turns in this session
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
- *   @effort <level> [later]  switch its own reasoning level and report it, `later` between turns (`mock-effort.ts`)
+ *   @effort <level> [later|crash]  switch its own reasoning level and report it, `later` between turns, `crash` then die (`mock-effort.ts`)
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
  *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
@@ -62,6 +66,7 @@ import {
   mockCapabilities,
   openingConfig,
   resolveModel,
+  changeAfter,
   sessionModes,
   switchMode,
 } from "./mock-config.ts";
@@ -238,7 +243,7 @@ const app = agent({ name: "mock-agent" })
     agentCapabilities: mockCapabilities(),
     authMethods: [],
   }))
-  .onRequest("session/new", ({ params }) => {
+  .onRequest("session/new", async ({ params, client }) => {
     if (process.env["MOCK_AUTH"] === "required")
       throw RequestError.authRequired();
     const session: MockSession = {
@@ -252,11 +257,14 @@ const app = agent({ name: "mock-agent" })
     };
     sessions.set(session.id, session);
     save(session);
-    return {
+    const answer = {
       sessionId: session.id,
       configOptions: configOptions(session.config),
       ...sessionModes(),
     };
+    const after = changeAfter(session.config, "new");
+    if (after) await update(client, session.id, after);
+    return answer;
   })
   .onRequest("session/set_mode", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
@@ -299,7 +307,7 @@ const app = agent({ name: "mock-agent" })
     }
     return { configOptions: configOptions(session.config) };
   })
-  .onRequest("session/set_config_option", ({ params }) => {
+  .onRequest("session/set_config_option", async ({ params, client }) => {
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     const option = configOptions(session.config).find(
@@ -320,7 +328,10 @@ const app = agent({ name: "mock-agent" })
     // `sticky`: answer a **model** change as if it was taken, and keep the value it had.
     if (!(keepsItsModel() && params.configId === "model"))
       session.config[params.configId] = value;
-    return { configOptions: configOptions(session.config) };
+    const answer = { configOptions: configOptions(session.config) };
+    const after = changeAfter(session.config, params.configId);
+    if (after) await update(client, session.id, after);
+    return answer;
   })
   .onNotification("session/cancel", ({ params }) => {
     cancels.get(params.sessionId)?.();
