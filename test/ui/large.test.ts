@@ -49,7 +49,10 @@ describe("response times", () => {
 
   it("first view of the fixture home (page, overview, task list) in well under 1 s", async () => {
     const port = ui.server.port;
-    const { ms } = await timed(() =>
+    const {
+      ms,
+      value: [, overview, tasks],
+    } = await timed(() =>
       Promise.all([
         http(port, "/"),
         json<OverviewResponse>(port, "/api/overview"),
@@ -58,6 +61,8 @@ describe("response times", () => {
     );
     console.log(`fixture home: first view data ${ms} ms`);
     expect(ms).toBeLessThan(1000);
+    expect(overview.factories).toHaveLength(3);
+    expect(tasks.tasks).toHaveLength(12);
   });
 
   it("a factory with 500 tasks and a task with 5,000 events stay fast", async () => {

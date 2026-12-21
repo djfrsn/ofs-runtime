@@ -11,24 +11,30 @@ import { Store } from "../../src/exec/store.js";
 import { collectEvidence, type TaskRepo } from "../../src/proof/collect.js";
 import type { FactoryProofSettings } from "../../src/proof/settings.js";
 import type { PlanCriterion, Proof } from "../../src/proof/types.js";
+import { copyGitFixture } from "../helpers/repo-template.js";
 import { gitIn, makeRepo, useProofTemp } from "./helpers.js";
 
 const t = useProofTemp();
 
 /** A repository whose head commit adds `out/` (a folder) and `report.txt` to the base commit. */
 function taskRepo(): TaskRepo {
-  const dir = makeRepo(join(t.dir("repo"), "app"), { "value.txt": "1\n" });
-  const baseCommit = gitIn(dir, "rev-parse", "HEAD");
-  mkdirSync(join(dir, "out"));
-  writeFileSync(join(dir, "out/keep.txt"), "kept\n");
-  writeFileSync(join(dir, "report.txt"), "report\n");
-  writeFileSync(join(dir, "value.txt"), "2\n");
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "head");
+  const dir = copyGitFixture(
+    join(t.dir("repo"), "app"),
+    "collect-branches",
+    (seed) => {
+      makeRepo(seed, { "value.txt": "1\n" });
+      mkdirSync(join(seed, "out"));
+      writeFileSync(join(seed, "out/keep.txt"), "kept\n");
+      writeFileSync(join(seed, "report.txt"), "report\n");
+      writeFileSync(join(seed, "value.txt"), "2\n");
+      gitIn(seed, "add", ".");
+      gitIn(seed, "commit", "-q", "-m", "head");
+    },
+  );
   return {
     repository: "example-org/app",
     dir,
-    baseCommit,
+    baseCommit: gitIn(dir, "rev-parse", "HEAD^"),
     headCommit: gitIn(dir, "rev-parse", "HEAD"),
   };
 }
