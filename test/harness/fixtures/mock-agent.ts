@@ -7,7 +7,7 @@
  *   MOCK_LOAD       `0` to not advertise `loadSession`
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
- *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_MODELS     `0` to report no `model` option; `sticky` to answer a change and ignore it
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -332,13 +332,12 @@ const app = agent({ name: "mock-agent" })
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     const option = configOptions(session).find((o) => o.id === params.configId);
     const value = String(params.value);
-    const allowed =
-      option && option.type === "select"
-        ? option.options.map((o) => ("value" in o ? o.value : ""))
-        : [];
-    if (!allowed.includes(value))
+    const choices = option?.type === "select" ? option.options : [];
+    if (!choices.some((o) => "value" in o && o.value === value))
       throw RequestError.invalidParams({ value }, `unknown value ${value}`);
-    session.config[params.configId] = value;
+    // `sticky`: answer as if the change was taken, and keep the value it had.
+    if (process.env["MOCK_MODELS"] !== "sticky")
+      session.config[params.configId] = value;
     return { configOptions: configOptions(session) };
   })
   .onNotification("session/cancel", ({ params }) => {

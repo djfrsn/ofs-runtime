@@ -24,8 +24,10 @@ interface AdapterModel {
   name?: string;
   /** The group the agent listed it under, when it groups its models. */
   group?: string;
-  /** The agent reports this one as the session's current model. */
+  /** The session is on this one and nobody selected it: the agent's own default. */
   default: boolean;
+  /** The session is on this one because `ofs models --model <id>` selected it. */
+  selected?: boolean;
 }
 
 export interface AdapterModels {
@@ -33,13 +35,14 @@ export interface AdapterModels {
   /** The ACP config option the list came from. Absent when the agent reports none. */
   option?: string;
   /**
-   * The model the session was on when the lists below were read: the one the agent starts with,
-   * or the one `selected` asked for.
+   * The model a session gets when nothing selects one. Absent when `selected` names one: a model
+   * this inspection chose is not the agent's default, and no reader may take it for one.
    */
   default?: string;
   /**
-   * The model this inspection selected itself (`ofs models --model <id>`), when one was asked
-   * for. Absent otherwise, and then `default` is the agent's own choice.
+   * The model the session was put on by `ofs models --model <id>`: what the agent reports after
+   * the switch (it may resolve the id to a name of its own), else the id that was asked for when
+   * the adapter takes the model in its environment and reports no option.
    */
   selected?: string;
   models: AdapterModel[];
@@ -136,10 +139,10 @@ export async function listAdapterModels(
         options: created.configOptions ?? [],
       };
       if (options.model !== undefined) ask.model = options.model;
-      const found = modelList(name, adapter, await selectedOptions(ask));
-      // `selectedOptions` threw unless the session is really on the asked-for model.
-      if (options.model !== undefined) found.selected = options.model;
-      return found;
+      const configOptions = await selectedOptions(ask);
+      // `selectedOptions` threw unless the session is really on the asked-for model, so from
+      // here the current model is the selected one and is reported as that, never as a default.
+      return modelList(name, adapter, configOptions, options.model);
     } finally {
       await started.closeSession(created.sessionId);
     }
@@ -249,28 +252,44 @@ function levelList(
   return { option: option.id, values, current: String(option.currentValue) };
 }
 
-/** The models an agent's session config options offer, through the adapter's `modelVia` route. */
+/**
+ * The models an agent's session config options offer, through the adapter's `modelVia` route.
+ * `asked` is the model `--model` selected: the one the session is on is then reported as
+ * `selected`, and as `default` only when nothing selected it.
+ */
 function modelList(
   name: string,
   adapter: AdapterConfig,
   configOptions: SessionConfigOption[],
+  asked?: string,
 ): AdapterModels {
   const result: AdapterModels = { adapter: name, models: [] };
   const levels = levelList(adapter, configOptions);
   if (levels !== undefined) result.levels = levels;
   if (adapter.modelVia.env) result.env = adapter.modelVia.env;
   const option = findOption(configOptions, adapter.modelVia);
-  if (!option) return result;
+  // No model option: with `--model` the adapter took it in the environment (`selectedOptions`
+  // refused otherwise), so the id asked for is all this session can say about its model.
+  if (!option) {
+    if (asked !== undefined) result.selected = asked;
+    return result;
+  }
   result.option = option.id;
   const current = String(option.currentValue);
   const choices = optionChoices(option);
-  if (choices.length === 0) return result;
-  result.default = current;
+  if (choices.length === 0) {
+    if (asked !== undefined) result.selected = asked;
+    return result;
+  }
+  if (asked === undefined) result.default = current;
+  else result.selected = current;
   result.models = choices.map((choice) => {
+    const isCurrent = choice.value === current;
     const model: AdapterModel = {
       id: choice.value,
-      default: choice.value === current,
+      default: asked === undefined && isCurrent,
     };
+    if (asked !== undefined && isCurrent) model.selected = true;
     if (choice.name && choice.name !== choice.value) model.name = choice.name;
     if (choice.group !== undefined) model.group = choice.group;
     return model;

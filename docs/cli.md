@@ -261,7 +261,9 @@ takes it that way (`ANTHROPIC_MODEL` for Claude) and then through the model conf
 printed is always for a model a turn could really get, so it is an error (exit 1) when the adapter
 offers no way to select one, when the agent rejects the id — the message lists the ids it offers —
 and when the agent answers but still reports the model it had. The model it selected is marked
-`(selected)` instead of `(default)`, and is the `selected` field with `--json`.
+`(selected)` instead of `(default)`, and with `--json` it is the `selected` field and the
+`selected` flag of its entry: a run with `--model` reports no `default` at all, since a model
+this command chose is not the one the agent would have used.
 
 ```console
 $ ofs models <adapter> --model careful-model
@@ -310,8 +312,9 @@ every machine, the level included ([`review.md`](review.md#workers-without-a-rol
 The level itself is **not** checked against a list: each agent offers its own words for it, and a
 new one must not need a new release of the runtime. `ofs run` refuses (exit 2), before the task
 exists, only a level that is empty or is not a plain word — a letter or digit first, then letters,
-digits, `-` and `_`, at most 32 characters in all — and a role name that is not one (a role name
-has the same shape). A level the agent does not offer fails the first turn of that worker with the
+digits, `-` and `_`, at most 32 characters in all — and a role name that is not one (the role
+names of [`review.md`](review.md#roles): a letter or digit, then letters, digits, `-` and `_`, of
+any length). A level the agent does not offer fails the first turn of that worker with the
 list the agent does offer, as a model it does not offer does
 ([`harness.md`](harness.md#sessions)); `ofs models <adapter> --model <id>` prints that list, for
 the model the role runs on, before a task is started.

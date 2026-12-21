@@ -153,27 +153,11 @@ describe("ofs run --effort", () => {
     expect(levels(calls, "reviewer")).toEqual(["low"]);
     // The foreman declares no role in this factory, so no role of the task names it.
     expect(levels(calls, "foreman")).toEqual([null]);
-
-    // What the task asked for is on its record, its log and the JSON forms.
-    const shown = await cli(["show", taskId, "--json"], { home });
-    expect(
-      parseJson(
-        z.looseObject({ effort: z.record(z.string(), z.string()) }),
-        shown.out,
-      ).effort,
-    ).toEqual({ worker: "high" });
-    const text = await cli(["show", taskId], { home });
-    expect(text.out).toContain("effort: worker=high");
-    const log = await cli(["log", taskId], { home });
-    expect(log.out).toContain("task created:");
-    expect(log.out).toContain("(effort worker=high)");
+    // What the task asked for is on its record: `effort-record.test.ts` reads every form of it.
     expect(
       (await logOf(home, taskId)).find((e) => e.type === "task.created")
         ?.payload["effort"],
     ).toEqual({ worker: "high" });
-    // The level is in the log only: no cached row holds it, so the rebuild still agrees.
-    const verified = await cli(["verify", taskId], { home });
-    expect(verified.code, verified.out + verified.err).toBe(0);
   });
 
   it("names another role, and may be given several times", async () => {
@@ -280,9 +264,10 @@ describe("the precedence of a reasoning level", () => {
     expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
   });
 
-  // A level settled for one model is not lent to another: an escalation model that names none
-  // runs at the agent's default, and only an effort the task asks for raises it.
-  it("another entry's model inherits no level from the role's own", async () => {
+  // The escalation model of a high-risk review is another entry: it does not take the level of
+  // the role's own mapping, but the level the worker declares in the factory is the worker's and
+  // follows it, and an effort the task asks for wins over both.
+  it("an escalation model takes the factory's level, not the role mapping's", async () => {
     const roles = {
       ...ANTHROPIC_ONLY,
       reviewer: {
@@ -293,13 +278,19 @@ describe("the precedence of a reasoning level", () => {
       },
     } satisfies Roles;
     const high = { risk: { default: "high" } };
-    const escalated = await runTask(roles, [], high);
-    expect(
-      await assignedLevel(escalated.home, escalated.taskId),
-    ).toBeUndefined();
-    expect(levels(escalated.calls, "reviewer")).toEqual([null]);
+    const declared = { ...high, ...FACTORY_LEVEL };
 
-    const asked = await runTask(roles, ["--effort", "reviewer=high"], high);
+    const withFactory = await runTask(roles, [], declared);
+    expect(await assignedLevel(withFactory.home, withFactory.taskId)).toBe(
+      "medium",
+    );
+    expect(levels(withFactory.calls, "reviewer")).toEqual(["medium"]);
+
+    const neither = await runTask(roles, [], high);
+    expect(await assignedLevel(neither.home, neither.taskId)).toBeUndefined();
+    expect(levels(neither.calls, "reviewer")).toEqual([null]);
+
+    const asked = await runTask(roles, ["--effort", "reviewer=high"], declared);
     expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
     expect(levels(asked.calls, "reviewer")).toEqual(["high"]);
   });

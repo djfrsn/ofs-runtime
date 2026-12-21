@@ -49,6 +49,17 @@ function home(stateDir: string): string {
       ...mock({ MOCK_STATE_DIR: stateDir }),
       reasoningVia: { configOptions: [], category: "no-such-category" },
     },
+    // An agent that answers `session/set_config_option` and keeps the model it had.
+    "mock-sticky": mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "sticky" }),
+    // An adapter that takes the model in the environment and whose agent reports no option.
+    "mock-env-model": {
+      ...mock({ MOCK_STATE_DIR: stateDir, MOCK_MODELS: "0" }),
+      modelVia: {
+        configOptions: [],
+        category: "no-such-category",
+        env: "MOCK_MODEL",
+      },
+    },
     "mock-exits": mock({ MOCK_EXIT: "7" }),
     "mock-signed-out": mock({ MOCK_AUTH: "required" }),
     "mock-missing": {
@@ -110,19 +121,26 @@ describe("ofs models --model", () => {
       ["models", "mock", "--model", "mock-large", "--json"],
       { home: home(temp("state")) },
     );
-    expect(
-      parseJson(
-        z.looseObject({
-          default: z.string(),
-          selected: z.string(),
-          levels: z.looseObject({ values: z.array(z.string()) }),
-        }),
-        asJson.out,
-      ),
-    ).toMatchObject({
-      default: "mock-large",
+    // The JSON has no `default` at all: a model this command selected is not the agent's own
+    // default, so no reader can take it for one.
+    expect(JSON.parse(asJson.out)).toEqual({
+      adapter: "mock",
+      option: "model",
       selected: "mock-large",
-      levels: { values: ["low", "high", "extra"] },
+      models: [
+        { id: "mock-small", name: "Mock Small", default: false },
+        {
+          id: "mock-large",
+          name: "Mock Large",
+          default: false,
+          selected: true,
+        },
+      ],
+      levels: {
+        option: "effort",
+        values: ["low", "high", "extra"],
+        current: "low",
+      },
     });
   });
 
@@ -136,25 +154,58 @@ describe("ofs models --model", () => {
 
   // An agent that answers the request and still reports the model it had selected nothing: the
   // levels read after that answer would be another model's, so the command fails as a turn does.
-  it("refuses an agent that answers without switching", () => {
+  it("refuses an agent that answers the request without switching", async () => {
+    const run = await cli(["models", "mock-sticky", "--model", "mock-large"], {
+      home: home(temp("state")),
+    });
+    expect(run.code).toBe(1);
+    expect(run.err).toContain(
+      "did not switch to model `mock-large` (it reports `mock-small`)",
+    );
+    // Nothing of the session was printed: no level list for a model it is not on.
+    expect(run.out).toBe("");
+  });
+
+  it("takes a model the agent resolved to a name of its own as selected", () => {
     const ask = {
       name: "mock",
       optionId: "model",
       before: "mock-small",
       model: "mock-large",
     };
-    expect(() =>
-      switchedModel({ ...ask, updated: [modelOption("mock-small")] }),
-    ).toThrow(
-      /did not switch to model `mock-large` \(it reports `mock-small`\)/,
-    );
-    expect(() => switchedModel({ ...ask, updated: [] })).toThrow(
-      /it reports `nothing`/,
-    );
-    // The agent resolving the id to a name of its own still counts as a switch.
     expect(
       switchedModel({ ...ask, updated: [modelOption("large")] }),
     ).toHaveLength(1);
+    expect(() => switchedModel({ ...ask, updated: [] })).toThrow(
+      /it reports `nothing`/,
+    );
+  });
+
+  // An adapter that passes the model in the environment has it from the moment the process
+  // starts, so there is nothing to select and nothing to refuse — but the lines must still name
+  // the model they are about, and not call it "the agent's own".
+  it("names the model it was given when the adapter takes it in the environment", async () => {
+    const run = await cli(
+      ["models", "mock-env-model", "--model", "mock-large"],
+      { home: home(temp("state")) },
+    );
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain("it takes the model from MOCK_MODEL");
+    expect(run.out).toContain("for model mock-large (selected)");
+    expect(run.out).not.toContain("the agent's own");
+    const asJson = await cli(
+      ["models", "mock-env-model", "--model", "mock-large", "--json"],
+      { home: home(temp("state")) },
+    );
+    const record = parseJson(
+      z.looseObject({
+        selected: z.string(),
+        default: z.string().optional(),
+      }),
+      asJson.out,
+    );
+    expect(record.selected).toBe("mock-large");
+    expect(record.default).toBeUndefined();
   });
 
   it("refuses when the agent offers no model option to select one with", async () => {

@@ -28,7 +28,12 @@ function printLevels(io: CliIO, found: AdapterModels): void {
     );
     return;
   }
-  const model = `${found.default ?? "the agent's own"}${found.selected === undefined ? "" : " (selected)"}`;
+  // Whichever of the two the session is on; `selected` also names the model of an adapter that
+  // takes it in the environment and reports no option of its own.
+  const model =
+    found.selected === undefined
+      ? (found.default ?? "the agent's own")
+      : `${found.selected} (selected)`;
   io.stdout(
     `reasoning levels (option \`${levels.option}\`, for model ${model}): ${levels.values.join(", ")}; now ${levels.current}\n`,
   );
@@ -54,13 +59,13 @@ function printModels(io: CliIO, found: AdapterModels): void {
     `adapter ${found.adapter}: ${found.models.length} model${found.models.length === 1 ? "" : "s"}${found.option ? ` (option \`${found.option}\`)` : ""}\n`,
   );
   const width = Math.max(...found.models.map((m) => m.id.length));
-  // The model the session is on is the agent's own default, unless `--model` chose it.
-  const marker = found.selected === undefined ? "(default)" : "(selected)";
   for (const model of found.models) {
     const parts = [
       model.name,
       model.group ? `in ${model.group}` : undefined,
-      model.default ? marker : undefined,
+      // The session is on this one: the agent's own default, or what `--model` selected.
+      model.selected ? "(selected)" : undefined,
+      model.default ? "(default)" : undefined,
     ].filter((p) => p !== undefined);
     io.stdout(
       `  ${model.id.padEnd(width)}${parts.length > 0 ? `  ${parts.join("  ")}` : ""}\n`,
