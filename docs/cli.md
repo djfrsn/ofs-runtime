@@ -588,46 +588,45 @@ commit as last fetched, offline. A factory whose files do not validate polls not
 listed with the reason.
 
 Without an automation it lists every poll trigger of every registered factory (of the one
-`--factory` names): the automation, its schedule (each `cron` as written), its command and
-`maxItems`, the time and result of its **last poll** with its counts (items listed, new, started,
-held, refused), or `never`, and when it is **next due**. A factory without a poll trigger says it
-has none; the exit code is 0, also when a trigger's last poll failed. A trigger whose last poll
-failed has a line `failed N polls in a row`, counted from its kept polls
-([`execution.md`](execution.md#poll-triggers) says how long a poll is kept); when every kept poll
+`--factory` names), **one line per trigger**: `<factory>/<automation>`, its schedule (each `cron`
+as written), its command and `maxItems`, the time and result of its **last poll** with its counts
+(items listed, new, started, held, refused), or `never`, and when it is **next due**. A failed
+poll's reason is on the line, cut to 60 terminal columns with `…` when it is wider; `--json`
+and `ofs triggers <automation>` give it whole. A factory without a poll trigger says it has none on
+a line of its own; the exit code is 0, also when a trigger's last poll failed. Every line of
+standard output is a trigger or such a factory, so a script counts the triggers by their lines.
+
+A trigger whose last poll failed says on its line, before its due time, for how many polls in a
+row it has failed: `failed N polls in a row`, counted from its kept polls
+([`execution.md`](execution.md#poll-triggers) says how long a poll is kept). When every kept poll
 failed, older ones may have been removed, so it says `failed at least N polls in a row`.
 
-With `--failed` it lists only the triggers whose last poll failed, in the same form, and only the
-factories that have one; a factory whose triggers could not be read is left out. With none it
-prints `no trigger's last poll failed`. Its exit code is for a monitor or a cron job: **0** when
-no trigger's last poll failed (a trigger that never polled has not failed), **1** when at least
-one did, and 2 for a usage error. `--failed` with an automation's name is refused (exit code 2).
+With `--failed` it lists only the triggers whose last poll failed, one line each in the same form;
+a factory whose triggers could not be read is left out. With none, standard output is empty and
+standard error says `no trigger's last poll failed`. Its exit code is for a monitor or a cron job:
+**0** when no trigger's last poll failed (a trigger that never polled has not failed), **1** when
+at least one did, and 2 for a usage error. `--failed` with an automation's name is refused (exit
+code 2).
 
 "Next due" is when `ofs start` polls it next: the first time of its schedule after the later of
 its last poll and when `ofs start` first saw it (`(due now)` when that time has passed and the
 poll is about to run). It means something only while an `ofs start` process runs: without one,
-the output says the triggers are not being polled and gives no due time.
+each line says `not polled` in place of a due time, and standard error says the triggers are not
+being polled and how to start them.
 
 ```console
 $ ofs triggers
-web-factory
-  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
-    last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused
-    next due: 2026-03-04T10:30:00.000Z
+web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)  last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused  next due: 2026-03-04T10:30:00.000Z
+web-factory/alerts  schedule 0 * * * *  (run: node alerts.mjs; maxItems 10)  last poll: 2026-03-04T10:00:00.000Z  failed: line 1 is not a valid item: `key` is longer than 256 charac…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed 3 polls in a row  next due: 2026-03-04T11:00:00.000Z
+web-factory/triage  schedule 0 9 * * 1  (run: node triage.mjs; maxItems 10)  last poll: never  next due: 2026-03-09T09:00:00.000Z
 docs-factory: no poll triggers
 
-$ ofs triggers            # no ofs start running
+$ ofs triggers            # no ofs start running; the first line is on standard error
 no ofs start process is running: the triggers are not being polled (start one with: ofs start)
-web-factory
-  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
-    last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused
-    next due: not polled (no ofs start process is running)
+web-factory/issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)  last poll: 2026-03-04T10:15:00.000Z  ok; 3 items, 1 new, 1 started, 0 held, 0 refused  next due: not polled (no ofs start process is running)
 
 $ ofs triggers --failed; echo "exit $?"
-web-factory
-  issues  schedule */15 * * * *  (run: node inbox/list.mjs; maxItems 10)
-    last poll: 2026-03-04T10:15:00.000Z  failed: the command exited with code 3; 0 items, 0 new, 0 started, 0 held, 0 refused
-    failed 3 polls in a row
-    next due: 2026-03-04T10:30:00.000Z
+web-factory/alerts  schedule 0 * * * *  (run: node alerts.mjs; maxItems 10)  last poll: 2026-03-04T10:00:00.000Z  failed: line 1 is not a valid item: `key` is longer than 256 charac…; 0 items, 0 new, 0 started, 0 held, 0 refused  failed 3 polls in a row  next due: 2026-03-04T11:00:00.000Z
 exit 1
 ```
 
