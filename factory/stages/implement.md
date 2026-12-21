@@ -31,7 +31,9 @@ area. Use `npm run pins` for changes to the controls. Report the commands and re
 
 Leave the implementation checkpoint and the full gate to the runtime. This overrides any
 end-of-turn gate in CLAUDE.md. Never run the whole suite or `npm run check` during this stage.
-After review, delivery runs clean installs and the full gate. A failed delivery check starts
+When you end your turn the runtime runs the checkpoint and then `npm run check` on the packages
+you installed. If that fails you get its output in this same conversation and fix what it names.
+After review, delivery runs clean installs and the full gate again. A failed delivery check starts
 a new implementation visit with the output. Fix the failure and expect a fresh review.
 
 If the runtime's run failed in a test your change cannot have touched, run that test file alone.

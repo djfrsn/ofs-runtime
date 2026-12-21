@@ -95,7 +95,7 @@ export function factoryCopy(dir: string, log: string): string {
   );
   // The checks this replaces, so a rename of either is noticed here and not silently skipped.
   expect(settings.checks).toMatchObject([
-    { name: "checkpoint", run: "npm run checkpoint" },
+    { name: "checkpoint", run: "npm run checkpoint && npm run check" },
   ]);
   const delivery = present(
     doc.blueprint.stages["deliver"]?.["x-ofs"],
