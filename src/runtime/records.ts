@@ -13,7 +13,11 @@ import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { answererText } from "../exec/answerer.js";
-import { factoryHolds, factoryState } from "../exec/factory-digest.js";
+import {
+  factoryHolds,
+  factoryState,
+  type FactoryState,
+} from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
@@ -31,8 +35,13 @@ import {
   type TaskStatus,
 } from "../exec/store.js";
 import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
+import {
+  gateNoteView,
+  type GateNoteView,
+  type StaleMinutes,
+} from "../exec/gate-note.js";
 import type { Json } from "../model/types.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 
 /**
@@ -42,6 +51,13 @@ import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 export interface StoreSource {
   factories(): RegisteredFactory[];
   store(entry: RegisteredFactory): Store;
+  /** The machine config; a reader takes the staleness limit of gate notes from it. */
+  config(): MachineConfig;
+}
+
+/** How old a gate's note may be on this machine before every reader shows it as stale. */
+export function noteStaleMinutes(source: StoreSource): number {
+  return source.config().gateNotes.staleMinutes;
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */
@@ -142,6 +158,13 @@ export interface GateSummary {
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
   answeredAt?: string;
+  /**
+   * The note that stands on the gate: who is looking at it, what they are doing, when they said
+   * so and whether that is stale by this reader's clock (`ofs gate note`, docs/cli.md). Absent
+   * for a gate nobody noted, for one whose note was withdrawn, and for an answered gate: the
+   * answer ends the note. A note is not an answer and holds nobody back from answering.
+   */
+  note?: GateNoteView;
 }
 
 interface TaskPosition {
@@ -198,10 +221,10 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
-  const holds = taskHolds(store, task);
+  const state = factoryState(store, task.id);
+  const holds = taskHolds(store, task, state);
   if (holds.length > 0) out.holds = holds;
-  const { digest } = factoryState(store, task.id);
-  if (digest !== undefined) out.factoryDigest = digest;
+  if (state.digest !== undefined) out.factoryDigest = state.digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
@@ -219,9 +242,16 @@ export function taskSummary(
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */
-export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
+export function taskHolds(
+  store: Store,
+  task: TaskRecord,
+  state?: FactoryState,
+): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
-  return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
+  return [
+    ...gateHolds(store, task.id),
+    ...factoryHolds(state ?? factoryState(store, task.id)),
+  ];
 }
 
 /**
@@ -281,6 +311,7 @@ export function gateSummary(
   entry: RegisteredFactory,
   gate: GateRecord,
   now: number,
+  note?: GateNoteView,
 ): GateSummary {
   const out: GateSummary = {
     factory: factoryRef(entry),
@@ -306,7 +337,22 @@ export function gateSummary(
   }
   if (gate.delegate !== undefined) out.delegate = gate.delegate;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
+  if (note !== undefined) out.note = note;
   return out;
+}
+
+/** What a caller of `taskDetail` (and of `getTask`, which passes them on) may choose. */
+export interface TaskDetailOptions {
+  /** `false` skips the cost sum, which reads every turn's full transcript. */
+  transcriptCost?: boolean;
+  /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
+  noteStaleMinutes?: StaleMinutes;
+  /**
+   * The reader's clock in ms, for gate ages and the staleness of a gate's note. The store's own
+   * clock without it; a server that answers several endpoints from one clock passes that clock,
+   * so the note it shows on a task page is as stale as the one it shows in the inbox.
+   */
+  now?: number;
 }
 
 /**
@@ -317,12 +363,22 @@ export function taskDetail(
   entry: RegisteredFactory,
   store: Store,
   task: TaskRecord,
-  options: { transcriptCost?: boolean } = {},
+  options: TaskDetailOptions = {},
 ): TaskDetail {
   const position = store.getPosition(task.id);
+  const stale = options.noteStaleMinutes;
+  const now = options.now ?? store.now();
+  // Only an open gate can carry a note (the answer ends it), so an answered one is not read for.
   const gates = store
     .listGates({ taskId: task.id })
-    .map((g) => gateSummary(entry, g, store.now()));
+    .map((g) =>
+      gateSummary(
+        entry,
+        g,
+        now,
+        g.status === "open" ? gateNoteView(store, g, now, stale) : undefined,
+      ),
+    );
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),

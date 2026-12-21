@@ -72,7 +72,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         `ofs answer ${gate.gateId} approve`,
         `ofs answer ${gate.gateId} reject`,
       ]);
-      expect(gate.note).toContain("Do not run it yourself");
+      expect(gate.humanAnswersOnly).toContain("Do not run it yourself");
 
       const gates = GateList.parse((await mcp.call("list_gates")).json);
       expect(gates.openGates).toHaveLength(1);

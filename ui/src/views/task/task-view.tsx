@@ -15,7 +15,7 @@ import { ErrorBox } from "../../kit/alert.tsx";
 import { ViewTitle } from "../../kit/text.tsx";
 import type { Route } from "../../shell/routes.ts";
 import { useDocumentTitle } from "../../shell/title.tsx";
-import { GateCard } from "../shared/gate-card.tsx";
+import { GATE_REFRESH, GateCard } from "../shared/gate-card.tsx";
 import { Documents } from "./documents.tsx";
 import type { BodyContext } from "./event-parts.tsx";
 import { sheetState } from "./evidence.tsx";
@@ -125,7 +125,8 @@ function TaskPage(props: {
   const task = useResource(
     `/api/task/${encodeURIComponent(props.taskId)}`,
     taskResponseSchema,
-    { filter: { taskId: props.taskId } },
+    // Its own events, and the minute's re-read a gate's note needs (`GATE_REFRESH`).
+    { filter: { taskId: props.taskId }, ...GATE_REFRESH },
   );
   switch (task.kind) {
     case "loading":

@@ -4,7 +4,8 @@
  * `exec/resolve-task.ts`, directly or through another module. Also: the real detached spawn
  * leaves nothing attached.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,10 @@ const FORBIDDEN = [
   "runtime/human.ts",
   // Answering a gate as a delegate of a person (`ofs answer --as`, 331): the CLI only.
   "runtime/delegate.ts",
+  // Writing the note on an open gate (`ofs gate note`, 391): the CLI only. Reading one back
+  // (`exec/gate-note.ts`) is not here: the gate records this server sends carry the note.
+  "runtime/gate-note.ts",
+  "exec/gate-note-write.ts",
   "exec/gates.ts",
   "exec/interventions.ts",
   // Accepting a change of a factory's files for a task (decision 257).
@@ -85,6 +90,9 @@ describe("import graph of the MCP server", () => {
     expect(reach([join(SRC, "cli/report-error.ts")])).toContain(
       "exec/gates.ts",
     );
+    const fromGate = reach([join(SRC, "cli/commands/gate.ts")]);
+    expect(fromGate).toContain("runtime/gate-note.ts");
+    expect(fromGate).toContain("exec/gate-note-write.ts");
     const fromResolve = reach([join(SRC, "cli/commands/resolve.ts")]);
     expect(fromResolve).toContain("runtime/resolve.ts");
     expect(fromResolve).toContain("exec/resolve-task.ts");
@@ -92,11 +100,22 @@ describe("import graph of the MCP server", () => {
 });
 
 describe("spawnDetached", () => {
-  it("starts a detached process with no stdio that runs on its own", async () => {
+  it("starts a detached process with no stdio that runs on its own", async ({
+    onTestFinished,
+  }) => {
+    const cwd = mkdtempSync(join(tmpdir(), "ofs-detached-"));
+    onTestFinished(() => rmSync(cwd, { recursive: true, force: true }));
     const started = spawnDetached({
       command: process.execPath,
-      args: ["-e", "setTimeout(() => {}, 200)"],
-      cwd: process.cwd(),
+      args: [
+        "-e",
+        // Resolve the marker from the requested cwd, then release the Windows
+        // directory handle before publishing completion and exiting.
+        `const done = require("node:path").resolve("done");
+         process.chdir("..");
+         setImmediate(() => require("node:fs").writeFileSync(done, String(process.pid)));`,
+      ],
+      cwd,
       env: process.env,
     });
     expect(started.pid).toBeGreaterThan(0);
@@ -106,5 +125,6 @@ describe("spawnDetached", () => {
     while (pidAlive(pid) && Date.now() < deadline)
       await new Promise((r) => setTimeout(r, 50));
     expect(pidAlive(pid)).toBe(false);
+    expect(readFileSync(join(cwd, "done"), "utf8")).toBe(String(pid));
   });
 });

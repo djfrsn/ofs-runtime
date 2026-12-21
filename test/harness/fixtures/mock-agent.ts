@@ -1,6 +1,5 @@
 /**
- * A scripted ACP agent for deterministic harness tests. Run by Node with type stripping;
- * it imports only the ACP SDK.
+ * A scripted ACP agent for deterministic harness tests. Run by Node with type stripping.
  *
  * Environment:
  *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
@@ -23,11 +22,11 @@
  *   @meta            reply with the `_meta` and MCP server names of session/new or session/load
  *   @config          reply with the current config option values
  *   @tool <kind> <command-or-path>   ask permission for a tool call, then reply ALLOWED or DENIED
- *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart, then end the turn
+ *   @tick <count> <gapMs>      send <count> session updates (a different kind each time) <gapMs> apart until finished or cancelled
  *   @calls <step>...           tool calls over time: `+a` reports call `a` as pending, `-a` as completed, `!a` as failed, a number waits that many ms
  *   @tool-hang <title>         report an `execute` tool call as pending, then wait for ever (a command that hangs)
  *   @permission-hang <command> ask permission for an `execute` tool call (nothing else), then wait for ever
- *   @sleep           wait until cancelled
+ *   @sleep [ready]   wait until cancelled, optionally sending a readiness message
  *   @hang            ignore cancellation and never answer
  *   @crash           exit with code 3
  *   @auth            reply like an agent that is not signed in
@@ -46,6 +45,7 @@ import {
   type SessionConfigOption,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
+import { ticks } from "./mock-ticks.ts";
 
 /** A session as the mock agent saves it in its state folder. */
 const mockSessionSchema = z.object({
@@ -144,56 +144,6 @@ async function say(
   });
 }
 
-/** One update of `@tick`, a different kind each time: every kind is activity in a turn. */
-async function tick(
-  client: AgentContext,
-  sessionId: string,
-  i: number,
-): Promise<void> {
-  switch (i % 5) {
-    case 0:
-      await say(client, sessionId, `tick ${i}`);
-      break;
-    case 1:
-      await update(client, sessionId, {
-        sessionUpdate: "agent_thought_chunk",
-        content: { type: "text", text: `thinking ${i}` },
-      });
-      break;
-    case 2:
-      await update(client, sessionId, {
-        sessionUpdate: "tool_call",
-        toolCallId: `tick-${i}`,
-        title: `tick ${i}`,
-        kind: "other",
-        status: "pending",
-      });
-      break;
-    case 3:
-      await update(client, sessionId, {
-        sessionUpdate: "tool_call_update",
-        toolCallId: `tick-${i - 1}`,
-        status: "completed",
-      });
-      break;
-    default:
-      await update(client, sessionId, { sessionUpdate: "plan", entries: [] });
-  }
-}
-
-/** `@tick <count> <gapMs>`: an agent that keeps working, however long the turn runs. */
-async function ticks(
-  client: AgentContext,
-  sessionId: string,
-  rest: string[],
-): Promise<void> {
-  const [count = "5", gap = "50"] = rest;
-  for (let i = 0; i < Number(count); i += 1) {
-    if (i > 0) await new Promise((resolve) => setTimeout(resolve, Number(gap)));
-    await tick(client, sessionId, i);
-  }
-}
-
 /** `@calls <step>...`: tool calls that start and end when the prompt says, so two can overlap. */
 async function calls(
   client: AgentContext,
@@ -258,6 +208,22 @@ async function permissionHang(
     ],
   });
   await new Promise(() => undefined);
+}
+
+async function sleepUntilCancelled(
+  client: AgentContext,
+  sessionId: string,
+  readiness: string | undefined,
+): Promise<void> {
+  const cancelled = new Promise<void>((resolve) =>
+    cancels.set(sessionId, resolve),
+  );
+  try {
+    if (readiness !== undefined) await say(client, sessionId, readiness);
+    await cancelled;
+  } finally {
+    cancels.delete(sessionId);
+  }
 }
 
 /**
@@ -439,7 +405,7 @@ const app = agent({ name: "mock-agent" })
         break;
       }
       case "@tick":
-        await ticks(client, session.id, rest);
+        stopReason = await ticks(client, session.id, rest, cancels);
         break;
       case "@calls":
         await calls(client, session.id, rest);
@@ -451,7 +417,7 @@ const app = agent({ name: "mock-agent" })
         await permissionHang(client, session.id, rest.join(" "));
         break;
       case "@sleep":
-        await new Promise<void>((resolve) => cancels.set(session.id, resolve));
+        await sleepUntilCancelled(client, session.id, rest[0]);
         stopReason = "cancelled";
         break;
       case "@hang":

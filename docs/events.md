@@ -189,7 +189,7 @@ zero:
 | Field | Meaning |
 | --- | --- |
 | `durationMs` | How long the driver's turn took, from the request to its result, measured by the executor as a check's `durationMs` is. The model's share of a turn is `durationMs` minus `toolMs` |
-| `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them). A call the permission policy refused is in no time, however the agent's adapter closed it: nothing of it ran (D-live-turn-1) |
+| `toolMs` | Wall time covered by **at least one** tool call of the turn: two calls that overlap are counted once, not added. 0 for a turn with no tool call. Absent when no call of the turn carries a time (the scripted agent, unless its script gives them). A call the permission policy refused is in no time, however the agent's adapter closed it: nothing of it ran (394) |
 | `toolCallsTimed` | How many of the turn's `toolCalls` have a start and an end and so are in `toolMs`. A call that never reached a final status has no end and is in no time, and neither is a refused one |
 
 The times of each call (`startedAt`, `endedAt`, `permissionAt`) are stored with the turn, in the
@@ -204,7 +204,7 @@ The runner records the turn and the tool calls it has reported so far in a row o
 store's `live_turns` table — the task, the conversation, the **id of that `turn.started`**, the
 runner (the owner of the task's lease), when the turn started and when the row was last written
 (both from the machine's clock, as a turn's `durationMs` is), and the calls with their times
-(D-live-turn-1). The row is written when the turn starts and then at most once every two seconds
+(394). The row is written when the turn starts and then at most once every two seconds
 while the calls change (`LIVE_TURN_WRITE_MS`): the runner's process writes it synchronously, so
 the agent's messages must not wait for the store's writer on every tool call. The write never
 waits for another process at all (its busy timeout is zero), and one that did not happen is tried
@@ -430,6 +430,29 @@ event.
 | `gate.answer_rejected` | `gateId`, `gate`, `choice?`, `text?`, `by`, `channel`, `delegate?`, `reason` (`invalid-choice`, `empty-answer`, `already-answered`, `task-closed`) | `answerGate` refused an answer (an unknown gate id has no task to log it on) |
 | `gate.reopened` | `gateId`, `gate`, `differences` (the kinds `ofs verify` reported for the gate, e.g. `gate-answered-without-event`), `found` (`ofs verify`'s sentence for each, as it was before the row was cleared; a text by length and digest only), `reason` (which gate, and the commands a person runs) | the next `run` found the gate's row saying answered while the log does not hold that answer; the row's answer is cleared, the gate is open again and the task waits (decision 254). Its own step, `step.committed` with step `gate.reopened` and status `waiting_gate` |
 | `gate.resumed` | `gateId`, `gate`, `mode` | the next `run` picked up the answer |
+| `gate.noted` | `gateId`, `gate`, `text` (one line, at most 200 characters), `by` (`human` / `delegate`), `channel`, `interactive?`, `delegate?`, `rule?` (as in `gate.answered`) | someone said they are looking at this open gate (`ofs gate note`, `391`). It answers nothing and holds nobody back from answering |
+| `gate.note_cleared` | `gateId`, `gate`, `text` (the note that was withdrawn), `by`, `channel`, `interactive?`, `delegate?`, `rule?` | the note of an open gate was withdrawn (`ofs gate note <gate> --clear`) |
+
+A gate's note is kept in the log and nowhere else: no row and no column holds one, so a reader
+folds `gate.noted`, `gate.note_cleared` and `gate.answered` and shows the newest note nothing
+ended (`391`). A newer note replaces the older one for readers while the log keeps every one;
+an answered gate shows none. Whether a note is **stale** is computed when it is read, from the
+event's time and the reader's clock against `gateNotes.staleMinutes`
+([config.md](config.md#fields)), and is never written. A note **holds no task back and decides
+nothing about an answer**: the only place the executor meets these two events is the check it makes
+before a task leaves a gate (`verifyGateAnswer`, decision 254), which replays the whole log and so
+folds them with the rest; a note that the replay accepts changes neither who may answer the gate
+nor whether the task may go on. A note the replay **cannot** accept is a log nobody could have
+written through the runtime, and that keeps the task at its gate exactly as any other log that
+does not rebuild does (decision 254) — which is what a tampered log is supposed to do.
+
+`ofs verify` replays both. The rebuild it compares the rows against folds them exactly as a reader
+does — the gate it rebuilds carries the note that stands on it — and compares none of it against
+the tables, because no row and no column of a note exists to disagree with: a task whose gate was
+noted, noted again and cleared verifies clean. What the replay does report is a log that cannot
+have been written by this runtime: a note on a gate the log never opened, or on one the log says
+was already answered, is reported as `log-unrebuildable`, like an answer before its gate
+(`391`).
 
 `mode: limit` is the gate the runtime opens itself when an edge would enter a
 stage past its `maxVisits` and the stage asks for a gate

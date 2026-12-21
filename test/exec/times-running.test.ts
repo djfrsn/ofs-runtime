@@ -1,6 +1,6 @@
 /**
  * The turn a runner is running now, as the report of `ofs show <task> --times` reads it
- * (`src/exec/times-running.ts`, D-live-turn-1): the record the runner writes while its turn runs,
+ * (`src/exec/times-running.ts`, 394): the record the runner writes while its turn runs,
  * and what tells that record from one a runner left behind when it was killed — the task's lease.
  */
 import { DatabaseSync } from "node:sqlite";

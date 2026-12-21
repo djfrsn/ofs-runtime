@@ -265,7 +265,7 @@ adapter may report the tool's name first and the command it runs in an update), 
 answered its permission request — the answer is on the record before the call is published, so a
 refused call is never published as one that is running — and when it reaches a final status. The
 executor uses it to record the turn while it runs, so that a report of where the task's time went
-can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), D-live-turn-1). The
+can split a turn that has not ended ([cli.md](cli.md#a-turn-that-is-running), 394). The
 listener keeps the calls in memory and writes them to the store at most once every two seconds and
 never waits for another process's writer, so an agent's messages and the cancel watcher never wait
 on a call of their own; a write that did not happen is tried again. A listener that throws is
@@ -439,9 +439,20 @@ refused one by one; what such a command changed is caught after the turn by the 
 ([execution.md](execution.md#turns-that-may-not-change-files)), which also covers an agent that
 never asks (284).
 
+### Which model a name means
+
+A worker's `model` goes to the agent as written, and the agent decides what a short name means.
+The Claude adapter bundles its own Claude Code, so `opus` is whatever that bundled version maps
+it to, not what the Claude Code installed on the machine does: adapter 0.66.0 (Claude Code
+2.1.220) ran `opus` as `claude-opus-5` and refused `claude-opus-5-5` outright, and this went
+unseen for days because the log held the name that was asked for. **Write the full model id**
+(`claude-opus-5-5`) where the exact model matters. The agent may report it back under its own
+name (`opus`); the driver accepts that when the agent took the id without an error (it refuses
+an id it does not know), and the turn's record keeps the id that was asked for (390).
+
 ### What each adapter asks about
 
-**Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
+**Claude (`claude-agent-acp` 0.118.1; decision 390).** The preset sends, on `session/new` and `session/load`:
 
 ```json
 { "claudeCode": { "options": {

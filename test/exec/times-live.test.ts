@@ -1,6 +1,6 @@
 /**
  * The report of `ofs show <task> --times` for a task whose turn is running at the moment the
- * report is made (D-live-turn-1): what it says of that turn, its split and its commands, and what
+ * report is made (394): what it says of that turn, its split and its commands, and what
  * it does with a record that is not the turn the log holds open — one of an earlier turn of the
  * same conversation, or none at all because the runner that wrote one is gone.
  */

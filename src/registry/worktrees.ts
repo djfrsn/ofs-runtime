@@ -75,6 +75,20 @@ export interface TaskWorktree {
 
 /** The worktrees recorded for a task (empty for a plain folder or a task never run). */
 export function taskWorktrees(taskDir: string): TaskWorktree[] {
+  return recordedWorktrees(taskDir).map((out) => {
+    const head = gitSync(out.checkout ?? out.path, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${out.branch}`,
+    ]);
+    if (head !== undefined) out.headCommit = head;
+    return out;
+  });
+}
+
+/** The worktree locations, including the checkout inferred for older manifests. */
+function recordedWorktrees(taskDir: string): TaskWorktree[] {
   return readManifest(taskDir).repos.map((e) => {
     const path = join(taskDir, e.dir);
     const present = existsSync(path);
@@ -96,13 +110,6 @@ export function taskWorktrees(taskDir: string): TaskWorktree[] {
       baseCommit: e.baseCommit,
     };
     if (checkout !== undefined) out.checkout = checkout;
-    const head = gitSync(checkout ?? path, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `refs/heads/${e.branch}`,
-    ]);
-    if (head !== undefined) out.headCommit = head;
     return out;
   });
 }
@@ -418,7 +425,7 @@ export async function removeTaskWorktrees(
   options: { force?: boolean } = {},
 ): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
-  for (const wt of taskWorktrees(taskDir)) {
+  for (const wt of recordedWorktrees(taskDir)) {
     const base = {
       repository: wt.repository,
       path: wt.path,

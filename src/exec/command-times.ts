@@ -5,7 +5,7 @@
  *
  * These are read from the turns stored with the task, not from the event log, which holds only
  * each turn's total (decision 384), and from the record of the turn a runner is running now,
- * whose calls that have not ended are counted to the moment of the report (D-live-turn-1).
+ * whose calls that have not ended are counted to the moment of the report (394).
  */
 import type { ToolCallRecord, TurnKind } from "../model/types.js";
 import { intervalOf, isOpenCall, isRefusedCall } from "./turn-times.js";
@@ -19,7 +19,7 @@ export interface CommandTime {
   ms: number;
   /**
    * Runs of this command that the turn running now has started and not ended, when the report was
-   * given that turn (D-live-turn-1). Their time so far, to the moment of the report, is in `ms`.
+   * given that turn (394). Their time so far, to the moment of the report, is in `ms`.
    * Absent when there is none.
    */
   runningRuns?: number;

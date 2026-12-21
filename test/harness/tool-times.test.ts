@@ -169,7 +169,7 @@ describe("TurnCollector with a clock of its own", () => {
     ]);
   });
 
-  it("tells a reader of the turn when a call starts and when it ends, and not of other updates", () => {
+  it("tells a reader of the turn when a call is announced, when it begins and when it ends, and not of other updates", () => {
     const reports: ToolCallRecord[][] = [];
     const { clock, turn: t } = collector((calls) => reports.push([...calls]));
     const update = (status: "in_progress" | "completed") =>
@@ -186,16 +186,23 @@ describe("TurnCollector with a clock of its own", () => {
       status: "pending",
     });
     clock.at += 1000;
-    update("in_progress"); // neither a start nor an end: nothing is reported
-    clock.at += 4000;
+    update("in_progress"); // the call has begun: a reader counts it as running from here
+    clock.at += 1000;
+    update("in_progress"); // nothing new: nothing is reported
+    clock.at += 3000;
     update("completed");
     clock.at += 1000;
     update("completed"); // a later update of a finished call changes nothing
-    // The start, with the call still open, and the end.
+    // Announced, begun, with the call still open, and the end.
     expect(reports.map((calls) => calls.map((c) => c.endedAt))).toEqual([
+      [undefined],
       [undefined],
       ["2026-01-01T00:00:05.000Z"],
     ]);
+    const begun = reports[1]?.[0];
+    if (begun === undefined) throw new Error("the start was not published");
+    expect(begun.status).toBe("in_progress");
+    expect(isOpenCall(begun)).toBe(true);
     const first = reports[0]?.[0];
     if (first === undefined) throw new Error("no call was published");
     expect(first.startedAt).toBe("2026-01-01T00:00:00.000Z");
@@ -318,8 +325,11 @@ describe("what the collector tells a reader of the running turn", () => {
       status: "in_progress",
     });
     expect(t.result().toolCalls[0]?.command).toBe("npx vitest run test");
-    // Nothing changed, so the running turn was told once.
-    expect(reports).toHaveLength(1);
+    // The running turn was told twice: of the call, and that it began. The command never changed.
+    expect(reports.map((calls) => calls[0]?.command)).toEqual([
+      "npx vitest run test",
+      "npx vitest run test",
+    ]);
   });
 
   it("starts a call at its permission request when no tool_call came first", () => {

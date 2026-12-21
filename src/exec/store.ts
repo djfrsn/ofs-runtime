@@ -121,7 +121,7 @@ export type NewTurn = Omit<TurnRecord, "id" | "createdAt">;
 /**
  * The turn a runner is running at this moment, as that runner's process records it: one row per
  * task and conversation, written when the turn starts and whenever one of its tool calls starts
- * or ends, deleted when the turn returns (D-live-turn-1). It is not part of the log: a report
+ * or ends, deleted when the turn returns (394). It is not part of the log: a report
  * made by another process reads it to split a turn that has not ended, and a row left behind by
  * a runner that died is recognised by its `runner` no longer holding the task's lease.
  */
@@ -299,7 +299,7 @@ export const SCHEMA_VERSION = MIGRATIONS.length;
 /**
  * The turn each runner is running right now, with the tool calls it has reported so far, so that
  * `ofs show <task> --times` made by another process can split a turn that has not ended
- * (D-live-turn-1). It is **not** a migration and does not raise `SCHEMA_VERSION`: it holds no
+ * (394). It is **not** a migration and does not raise `SCHEMA_VERSION`: it holds no
  * state of a task, nothing is rebuilt from it, and a store without it reads exactly as before.
  * Were it a migration, every store on the machine would be a version behind until a writable
  * command opened it, and the control room, which opens stores read-only, would show no task at
@@ -1009,7 +1009,7 @@ export class Store {
    * injectable and counted (recording a turn must not move the times of a task's events), and a
    * runner whose lease has expired with no successor is still the runner of the task and still
    * records the truth about what it is doing. Whether that record is a *running* turn is decided
-   * where a clock is at hand: in the report (`runningTurnOf`, D-live-turn-1).
+   * where a clock is at hand: in the report (`runningTurnOf`, 394).
    *
    * The write **never waits** for another process's writer: the busy timeout is zero for the
    * length of it, and a database another runner is writing to gives up at once and returns false.

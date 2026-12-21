@@ -1,6 +1,6 @@
 /**
  * The turn that is running at the moment a report of where a task's time went is made
- * (`ofs show <task> --times`, D-live-turn-1).
+ * (`ofs show <task> --times`, 394).
  *
  * A turn's events are written when its step ends, so for a turn that has run for forty minutes
  * the log alone says only that it started. The runner's own process records the turn and the

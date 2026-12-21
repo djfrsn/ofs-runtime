@@ -11,13 +11,19 @@ import type { ChildProcess } from "node:child_process";
 import { appendFileSync, statSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { basename, delimiter, join } from "node:path";
+import { promisify } from "node:util";
 import { expect } from "vitest";
 import { z } from "zod";
 
 const log = process.env["OFS_SPAWN_LOG"];
 const WithPath = z.object({ env: z.object({ PATH: z.string() }) });
 type Launched = ChildProcess | Buffer | string | undefined;
-type Launch = (...a: unknown[]) => Launched;
+interface Launch {
+  (
+    ...a: unknown[]
+  ): Launched | Promise<{ stdout: string | Buffer; stderr: string | Buffer }>;
+  [promisify.custom]?: Launch;
+}
 /** The runtime's own sources, as a stack frame names them (a path or a `file:` URL). */
 const SRC = `${process.cwd().replaceAll("\\", "/")}/src/`;
 
@@ -110,11 +116,22 @@ function pathOf(args: unknown[]): string {
 
 /** The same launcher, noting each launch first. */
 function counted(logFile: string, original: Launch): Launch {
-  return (...a) => {
-    const path = pathOf(a);
-    record(logFile, a[0], a[1], path);
-    return original(...a);
-  };
+  const wrap =
+    (fn: Launch): Launch =>
+    (...a) => {
+      record(logFile, a[0], a[1], pathOf(a));
+      return fn(...a);
+    };
+  const launch = wrap(original);
+  // Node's custom exec/execFile promises return { stdout, stderr } and expose the
+  // child. Without the hook, promisify would resolve to stdout alone.
+  const custom = original[promisify.custom];
+  if (custom) {
+    Object.defineProperty(launch, promisify.custom, {
+      value: wrap(custom),
+    });
+  }
+  return launch;
 }
 
 if (log !== undefined && log !== "") {

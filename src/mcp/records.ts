@@ -54,11 +54,48 @@ export interface AgentGate {
   openedAt: string;
   /** The commands the human runs, one per allowed answer. */
   humanRunsOneOf: string[];
-  note: string;
+  /**
+   * The standing statement that only the human answers a gate. It was called `note` until the
+   * note of `ofs gate note` took that name (decision 393): one record cannot have two fields
+   * called `note`, and the note is the one a reader looks for under that name.
+   */
+  humanAnswersOnly: string;
+  /**
+   * Who is looking at this gate and what they are doing, when someone said so (`ofs gate note`,
+   * docs/cli.md). It is a record, not a claim on the gate: it neither answers it nor keeps anyone
+   * from answering, and **this server cannot write one** — only the CLI does.
+   */
+  note?: AgentGateNote;
+}
+
+/** The note on a gate, as an agent-facing record carries it. */
+interface AgentGateNote {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  delegate?: string;
+  text: string;
+  at: string;
+  /** True when the note is older than the machine's limit (docs/config.md). */
+  stale: boolean;
+}
+
+/** The gate's note for an agent, or nothing when no note stands on it. */
+function agentGateNote(gate: GateSummary): AgentGateNote | undefined {
+  const { note } = gate;
+  if (note === undefined) return undefined;
+  const out: AgentGateNote = {
+    by: note.by,
+    text: cut(note.text, 500),
+    at: note.at,
+    stale: note.stale,
+  };
+  if (note.delegate !== undefined) out.delegate = note.delegate;
+  return out;
 }
 
 export function agentGate(gate: GateSummary): AgentGate {
-  return {
+  const note = agentGateNote(gate);
+  const out: AgentGate = {
     gateId: gate.id,
     factory: gate.factory.name,
     taskId: gate.taskId,
@@ -73,8 +110,10 @@ export function agentGate(gate: GateSummary): AgentGate {
     ageSeconds: gate.ageSeconds,
     openedAt: gate.openedAt,
     humanRunsOneOf: gate.answerCommands,
-    note: HUMAN_ONLY_NOTE,
+    humanAnswersOnly: HUMAN_ONLY_NOTE,
   };
+  if (note !== undefined) out.note = note;
+  return out;
 }
 
 export interface AgentTask {

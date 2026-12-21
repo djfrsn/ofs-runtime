@@ -10,6 +10,7 @@
  */
 import type { ReactNode } from "react";
 import type { GateView } from "../../../../src/ui/server/api-types.ts";
+import type { ResourceOptions } from "../../data/services.tsx";
 import { age } from "../../format.ts";
 import { Badge } from "../../kit/badge.tsx";
 import { Card } from "../../kit/card.tsx";
@@ -138,6 +139,46 @@ function answerLabel(gate: GateView, command: string): string {
   return `${command} (answers gate ${gate.gate} of task ${gate.taskId})`;
 }
 
+/**
+ * What a view that shows gates passes `useResource`: it reads them again every minute, besides
+ * the events it follows. A gate nobody touches sends no event, and the note on it goes stale, is
+ * withdrawn or is replaced meanwhile; the server decides all three when it reads (`ofs gate note`,
+ * docs/ui.md), so the page asks it again rather than deciding anything of its own here.
+ */
+export const GATE_REFRESH: ResourceOptions = { refreshMs: 60_000 };
+
+/**
+ * Who is looking at this gate and what they said they are doing (`ofs gate note`). It is a note,
+ * not a claim: the gate is still answered by whoever answers it, and this page writes no note.
+ *
+ * Whether the note is stale is the server's answer, by its own clock and the machine's limit, as
+ * it is for every other reader. The page shows what it was told and asks again (`GATE_REFRESH`).
+ */
+function GateNoteLine(props: {
+  readonly note: NonNullable<GateView["note"]>;
+  readonly now: string;
+}) {
+  const { note } = props;
+  const who =
+    note.delegate === undefined ? note.by : `${note.delegate} (delegate)`;
+  return (
+    <p
+      data-slot="gate-note"
+      data-stale={note.stale ? "true" : undefined}
+      className="m-0 mt-xs flex flex-wrap items-baseline gap-xs text-sm text-ink-2"
+    >
+      <span className="font-semibold">{who}</span>
+      <span className="text-muted">
+        is looking at this gate ({age(note.at, props.now)} ago
+        {note.stale ? ", stale" : ""})
+      </span>
+      <span className="min-w-0 break-words" data-verbatim="true">
+        {note.text}
+      </span>
+    </p>
+  );
+}
+
 export function GateCard(props: {
   readonly gate: GateView;
   readonly now: string;
@@ -156,6 +197,9 @@ export function GateCard(props: {
         now={props.now}
         showStage={props.showStage === true}
       />
+      {gate.note === undefined ? null : (
+        <GateNoteLine note={gate.note} now={props.now} />
+      )}
       <Question id={titleId} text={first} level={props.level} />
       {rest === "" ? null : <TextBlock>{rest}</TextBlock>}
       <Answers gate={gate} />

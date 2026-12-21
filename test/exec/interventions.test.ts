@@ -12,7 +12,10 @@ import {
 import { renderTrace } from "../../src/exec/log.js";
 import { rebuildTaskState } from "../../src/exec/rebuild.js";
 import { Store } from "../../src/exec/store.js";
-import type { WorkspaceProvider } from "../../src/exec/workspace.js";
+import {
+  headCommit,
+  type WorkspaceProvider,
+} from "../../src/exec/workspace.js";
 import { drive, useTempHome } from "./helpers.js";
 import { sampleFactory, sampleScript } from "./sample.js";
 
@@ -32,6 +35,27 @@ function git(cwd: string, ...args: string[]): string {
     { cwd, encoding: "utf8" },
   ).trim();
 }
+
+describe("workspace HEAD", () => {
+  it("reports no commit before the first commit and follows later changes", async () => {
+    git(ctx.home, "init", "-q", "-b", "main");
+    expect(await headCommit(ctx.home)).toBeNull();
+    for (const message of ["first", "second"]) {
+      git(
+        ctx.home,
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        message,
+      );
+      expect(await headCommit(ctx.home)).toBe(
+        git(ctx.home, "rev-parse", "HEAD"),
+      );
+    }
+  });
+});
 
 describe("cancel and retry", () => {
   it("cancels a task waiting at a gate", async () => {

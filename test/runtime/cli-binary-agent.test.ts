@@ -3,19 +3,16 @@
  * in the machine config. Each command must exit with its documented code and leave stderr
  * empty (no "unsettled top-level await", no exit code 13).
  */
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
 import { MOCK_AGENT } from "../harness/helpers.js";
+import { useBuiltCli } from "../helpers/built-cli.js";
 import { gitIn, makeRepo, personEnv, useTemp, present } from "./helpers.js";
 
-const REPO = fileURLToPath(new URL("../..", import.meta.url));
-/** A build of its own (see cli-binary.test.ts). */
-const PKG = join(REPO, "node_modules", ".cache", "ofs-m5-cli-agent-test");
-const OUT = join(PKG, "dist");
+const { entry: main } = useBuiltCli("modules");
 const temp = useTemp();
 
 interface Ran {
@@ -31,7 +28,7 @@ function bin(
   extra: NodeJS.ProcessEnv = { OFS_HUMAN_NON_INTERACTIVE: "1" },
 ): Ran {
   const env = personEnv({ OFS_HOME: home, ...extra });
-  const r = spawnSync(process.execPath, [join(OUT, "cli/main.js"), ...args], {
+  const r = spawnSync(process.execPath, [main(), ...args], {
     cwd,
     encoding: "utf8",
     env,
@@ -154,24 +151,6 @@ const taskIdOf = (out: string) =>
 // Each test starts the built CLI and an agent child two or three times: on the Windows runner
 // one such start takes 5 to 11 s, beyond the default 20 s for a test.
 describe("ofs (built CLI, real ACP child process)", { timeout: 60_000 }, () => {
-  beforeAll(() => {
-    rmSync(PKG, { recursive: true, force: true });
-    mkdirSync(PKG, { recursive: true });
-    symlinkSync(join(REPO, "schemas"), join(PKG, "schemas"), "dir");
-    symlinkSync(join(REPO, "package.json"), join(PKG, "package.json"));
-    execFileSync(
-      process.execPath,
-      [
-        join(REPO, "node_modules/typescript/bin/tsc"),
-        "-p",
-        "tsconfig.build.json",
-        "--outDir",
-        OUT,
-      ],
-      { cwd: REPO, stdio: "pipe" },
-    );
-  }, 120_000);
-
   it("a task that completes exits 0, commits the work and points at the branch", () => {
     const { home, repo } = setup(
       `Write the file.\n@write change.txt ready\n${done({ summary: "wrote change.txt" })}\n`,

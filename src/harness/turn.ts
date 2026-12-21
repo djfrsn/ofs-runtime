@@ -103,8 +103,7 @@ export class TurnCollector {
   private readonly emit: HarnessEventListener | undefined;
   private readonly now: () => number;
   private readonly onCalls:
-    | ((calls: readonly ToolCallRecord[]) => void)
-    | undefined;
+    ((calls: readonly ToolCallRecord[]) => void) | undefined;
 
   /**
    * `now` is the clock the times of tool calls are read from, in milliseconds (tests inject one).
@@ -165,7 +164,7 @@ export class TurnCollector {
 
   /**
    * The call as this report leaves it, and whether anything a reader of the turn while it runs
-   * needs changed: the call is new, it has just ended, or its command is another one than before —
+   * needs changed: the call is new, it has left `pending`, it has just ended, or its command is another one than before —
    * an adapter may report the call under its tool's name and the command it runs only in a later
    * update, and the report of a turn in flight is about that command.
    */
@@ -173,6 +172,7 @@ export class TurnCollector {
     const known = this.calls.get(id);
     const endedBefore = known?.endedAt;
     const commandBefore = known?.command;
+    const waitedBefore = known?.status === "pending";
     // The first report of a call is its start, whatever it was: a call, an update or a request.
     const record: ToolCallRecord = known ?? {
       kind: "other",
@@ -184,7 +184,9 @@ export class TurnCollector {
     const news =
       known === undefined ||
       (endedBefore === undefined && record.endedAt !== undefined) ||
-      commandBefore !== record.command;
+      commandBefore !== record.command ||
+      // A call the agent had only announced has begun: from here on it is running.
+      (waitedBefore && record.status !== "pending");
     return { record, news };
   }
 

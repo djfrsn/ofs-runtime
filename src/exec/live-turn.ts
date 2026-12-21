@@ -1,7 +1,7 @@
 /**
  * Keeps the record of the turn a runner is running (`LiveTurnRecord`) up to date while the turn
  * runs, so that `ofs show <task> --times` made in another process can say what the agent is doing
- * with its time (docs/cli.md, D-live-turn-1).
+ * with its time (docs/cli.md, 394).
  *
  * The record is written by the runner's own process, and `node:sqlite` writes synchronously: a
  * write inside a turn holds the event loop while it waits for the database's writer. So the calls

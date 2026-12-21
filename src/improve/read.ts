@@ -102,10 +102,10 @@ export async function improveReport(
     workspaceOf: (taskId) => taskWorkspaceSpellings(paths, taskId),
     includeUnvalidated: request.includeUnvalidated === true,
   });
-  const records = readProposals(stateDir(entry, env));
+  const proposals = listProposals(entry, env);
   const options: ReportOptions = {
     settings: config.settings,
-    used: usedEventIds(records),
+    used: usedEventIds(proposals),
   };
   if (request.since !== undefined) options.since = request.since;
   if (request.task !== undefined) options.task = request.task;
@@ -113,7 +113,7 @@ export async function improveReport(
   const openProposals: Record<string, string[]> = {};
   // A pattern has an open proposal when one was made on it, or on a pattern that shares its
   // signals (a roll-up and its members).
-  for (const r of records.map(viewProposal)) {
+  for (const r of proposals) {
     if (r.current !== "open") continue;
     const events = new Set(r.pattern.eventIds);
     for (const p of report.patterns) {

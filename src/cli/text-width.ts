@@ -1,5 +1,5 @@
 /**
- * How wide a text is in a terminal, and cutting one to a width (D-command-width-1).
+ * How wide a text is in a terminal, and cutting one to a width (395).
  *
  * A terminal draws most characters in one cell, the characters Unicode gives the East Asian
  * **Wide** and **Fullwidth** classes and the pictographs in two, and a combining mark or a

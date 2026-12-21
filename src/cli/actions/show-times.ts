@@ -4,7 +4,7 @@
  * (`src/exec/times.ts`); with `--json` they are printed as they are.
  *
  * A command an agent wrote as a page of shell is one line here, cut so that the line fits a
- * terminal, with `…` where it was cut; `--wide` and `--json` print it whole (D-command-width-1).
+ * terminal, with `…` where it was cut; `--wide` and `--json` print it whole (395).
  */
 import type { CommandTime } from "../../exec/command-times.js";
 import type { TaskTimes, TimesRow } from "../../exec/times.js";
@@ -16,7 +16,7 @@ const TOP_COMMANDS = 10;
 /**
  * A command's line is cut to this many cells of a terminal, the indent and what follows the
  * command included. Cells, not characters: a command written in letters a terminal draws two
- * cells wide is cut to half as many of them (`text-width.ts`, D-command-width-1).
+ * cells wide is cut to half as many of them (`text-width.ts`, 395).
  */
 const LINE_WIDTH = 80;
 
@@ -50,7 +50,7 @@ function caret(character: string): string {
  * every other control character written as `^[` instead of sent to the terminal. A command is
  * text an agent wrote, and a report of a task that is running prints it **before** anything ran
  * it: an escape sequence in it must not move the cursor, colour the table or clear the screen
- * (D-command-width-1). `--json` carries the command as it was, byte for byte.
+ * (395). `--json` carries the command as it was, byte for byte.
  */
 function printable(command: string): string {
   return command.replaceAll(/\s+/g, " ").trim().replaceAll(CONTROL, caret);
@@ -169,7 +169,7 @@ function commandLine(c: CommandTime, wide: boolean): OneLine {
  * The commands the text lists: the `TOP_COMMANDS` that took the most time, and **every command
  * the running turn has not ended**, however little time it has taken so far. A person looking at
  * a task that is running came for exactly those, and ten finished commands can each have taken
- * longer than the one that has been going for a minute (D-live-turn-1).
+ * longer than the one that has been going for a minute (394).
  */
 function listed(commands: readonly CommandTime[]): CommandTime[] {
   const top = commands.slice(0, TOP_COMMANDS);
@@ -194,7 +194,7 @@ function commandLines(commands: readonly CommandTime[], wide: boolean): string {
 
 /**
  * The runtime's checks. Their commands are printed whole: a check's command is written in the
- * factory file by a person, not by an agent in the middle of a turn (D-command-width-1).
+ * factory file by a person, not by an agent in the middle of a turn (395).
  */
 function checkLines(times: TaskTimes): string {
   if (!times.checks.length) return "";
@@ -211,7 +211,7 @@ function checkLines(times: TaskTimes): string {
 
 /**
  * The turn that was running when the report was made: since when, how long so far, and the tool
- * calls its runner had recorded by then (D-live-turn-1). Everything that has ended is still
+ * calls its runner had recorded by then (394). Everything that has ended is still
  * counted to the event that ended it (decision 384); this turn alone is counted to now.
  */
 function runningLine(times: TaskTimes): string {

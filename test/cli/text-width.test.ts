@@ -1,6 +1,6 @@
 /**
  * How wide a text is in a terminal and how it is cut to a width (`src/cli/text-width.ts`,
- * D-command-width-1): the report of `ofs show <task> --times` cuts a command with it.
+ * 395): the report of `ofs show <task> --times` cuts a command with it.
  */
 import { describe, expect, it } from "vitest";
 import { cutToWidth, displayWidth } from "../../src/cli/text-width.js";

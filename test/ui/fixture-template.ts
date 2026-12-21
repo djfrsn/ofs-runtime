@@ -4,6 +4,7 @@
  * Building one runs three factories task by task, with a git repository and a worktree per task:
  * several hundred `git` processes, and a dozen test files used to build their own. Now the first
  * file to ask builds it (under a lock, so the others wait for it), and every file copies it.
+ * A large fixture adds its bulk factory and tasks to one of those copies.
  *
  * `test/helpers/global-setup.ts` makes the run folder `OFS_FIXTURE_RUN` and removes it at the end.
  * Without it (another config, a file run on its own through a tool) every call builds its own,
@@ -26,11 +27,12 @@ import {
   readFileSync,
   readdirSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { parse } from "yaml";
 import { factoryId } from "../../src/exec/home.js";
@@ -77,18 +79,13 @@ function until(done: () => boolean): Promise<void> {
   });
 }
 
-/** Builds the template of `key` under the run folder, or waits for the process that does. */
-async function templateOf(
-  run: string,
-  key: string,
-  options: FixtureOptions,
-  layout: Layout,
-): Promise<string> {
-  const ready = join(run, `${key}.ready`);
-  const failed = join(run, `${key}.failed`);
+/** Builds the template under the run folder, or waits for the process that does. */
+async function templateOf(run: string, layout: Layout): Promise<string> {
+  const ready = join(run, "small.ready");
+  const failed = join(run, "small.failed");
   let mine = false;
   try {
-    mkdirSync(join(run, `${key}.lock`));
+    mkdirSync(join(run, "small.lock"));
     mine = true;
   } catch {
     // Somebody else builds it.
@@ -97,9 +94,10 @@ async function templateOf(
     try {
       const dir = mkdtempSync(join(layout.base, layout.prefix));
       const root = join(dir, layout.folder);
-      await makeFixtureHome(root, options);
+      await makeFixtureHome(root);
       settleDatabases(root);
-      const pending = join(run, `${key}.pending`);
+      indexPaths(dir, root);
+      const pending = join(run, "small.pending");
       writeFileSync(pending, dir);
       renameSync(pending, ready);
     } catch (error) {
@@ -127,10 +125,29 @@ function* files(dir: string): Generator<string> {
   }
 }
 
-/** Swaps each `[from, to]` (the same length) in every file that holds it. */
-function repath(root: string, swaps: Array<[string, string]>): void {
-  const pairs = swaps.map(([from, to]) => [Buffer.from(from), Buffer.from(to)]);
+/** Scan the settled template once. Keep the index outside the copied tree. */
+function indexPaths(dir: string, root: string): void {
+  const ids = registryOf(join(root, "home")).map((entry) => entry.id);
+  const needles = [basename(dir), ...ids].map((value) => Buffer.from(value));
+  const paths: string[] = [];
   for (const path of files(root)) {
+    const bytes = readFileSync(path);
+    if (needles.some((needle) => bytes.includes(needle)))
+      paths.push(relative(root, path));
+  }
+  writeFileSync(join(dir, "paths"), paths.join("\0"));
+}
+
+/** Swaps each `[from, to]` (the same length) in every file that holds it. */
+function repath(
+  template: string,
+  root: string,
+  swaps: Array<[string, string]>,
+): void {
+  const pairs = swaps.map(([from, to]) => [Buffer.from(from), Buffer.from(to)]);
+  const paths = readFileSync(join(template, "paths"), "utf8").split("\0");
+  for (const name of paths) {
+    const path = join(root, name);
     const bytes = readFileSync(path);
     let changed = false;
     for (const [needle, swap] of pairs) {
@@ -177,39 +194,56 @@ function registryOf(
   return config.factories ?? [];
 }
 
-/** A fixture home of its own, made by copying the run's template. */
-export async function copyFixture(
-  options: FixtureOptions,
-  layout: Layout = serverLayout,
-): Promise<FixtureCopy> {
-  const run = process.env["OFS_FIXTURE_RUN"];
-  if (run === undefined || run === "") {
-    const dir = mkdtempSync(join(layout.base, layout.prefix));
-    const manifest = await makeFixtureHome(join(dir, layout.folder), options);
-    return { dir, manifest };
-  }
-  const key = options.large === true ? "large" : "small";
-  const template = await templateOf(run, key, options, layout);
-  const dir = mkdtempSync(join(layout.base, layout.prefix));
-  cpSync(join(template, layout.folder), join(dir, layout.folder), {
-    recursive: true,
-  });
+/** Fixes the copied registry, state, worktrees and manifest to use the copy's paths. */
+function movePaths(template: string, dir: string, layout: Layout): void {
+  const root = join(dir, layout.folder);
   // A factory's id holds a hash of its path, and its state lives in a folder of that name.
   const from = basename(template);
   const to = basename(dir);
   const swaps: Array<[string, string]> = [[from, to]];
-  const home = join(dir, layout.folder, "home");
+  const home = join(root, "home");
   for (const entry of registryOf(home)) {
     const id = factoryId({
       name: entry.name,
       root: entry.path.replace(from, to),
     });
     swaps.push([entry.id, id]);
-    renameSync(join(home, "factories", entry.id), join(home, "factories", id));
   }
-  repath(join(dir, layout.folder), swaps);
-  const manifest: FixtureManifest = JSON.parse(
-    readFileSync(join(dir, layout.folder, "fixture.json"), "utf8"),
-  );
-  return { dir, manifest };
+  // Indexed paths still name the original factory folders until this pass is complete.
+  repath(template, root, swaps);
+  for (const [oldId, id] of swaps.slice(1))
+    renameSync(join(home, "factories", oldId), join(home, "factories", id));
+}
+
+/** A fixture home of its own, made by copying the run's template. */
+export async function copyFixture(
+  options: FixtureOptions,
+  layout: Layout = serverLayout,
+): Promise<FixtureCopy> {
+  const run = process.env["OFS_FIXTURE_RUN"];
+  const template = run ? await templateOf(run, layout) : undefined;
+  const dir = mkdtempSync(join(layout.base, layout.prefix));
+  const root = join(dir, layout.folder);
+  try {
+    const manifest = await makeFixtureHome(
+      root,
+      options,
+      template === undefined
+        ? undefined
+        : (destination) => {
+            cpSync(join(template, layout.folder), destination, {
+              recursive: true,
+            });
+            movePaths(template, dir, layout);
+            const copy: FixtureManifest = JSON.parse(
+              readFileSync(join(destination, "fixture.json"), "utf8"),
+            );
+            return copy;
+          },
+    );
+    return { dir, manifest };
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
 }

@@ -3,7 +3,7 @@
  * for each stage visit, the wall time and what it was spent on. `ofs show <task> --times` prints
  * it (docs/cli.md). Nothing here reads a clock of its own: the answer for a log is always the
  * same, except for a turn that is running at the moment the report is made, which is counted to
- * the clock the caller gives (`TimesOptions` and `times-running.ts`, D-live-turn-1).
+ * the clock the caller gives (`TimesOptions` and `times-running.ts`, 394).
  *
  * The time between two events of the task is one of three things, decided by what the log said
  * before it: a **gate was open**; else **no runner** held the task (it waited for a slot, for the
@@ -94,7 +94,7 @@ export interface TaskTimes {
   startedAt?: string;
   endedAt?: string;
   /**
-   * The turn running at the moment the report was made, when one was (D-live-turn-1). Everything
+   * The turn running at the moment the report was made, when one was (394). Everything
    * that has ended is still counted to the event that ended it (decision 384); this turn alone is
    * counted to `running.reportedAt`, and so is the task's `wallMs`.
    */
@@ -377,7 +377,7 @@ export interface TimesOptions {
    * without one the report of a log is the same whenever it is made (decision 384).
    */
   now?: number;
-  /** The turn a live runner is running now, from the store (`runningTurnOf`, D-live-turn-1). */
+  /** The turn a live runner is running now, from the store (`runningTurnOf`, 394). */
   running?: RunningTurn;
 }
 

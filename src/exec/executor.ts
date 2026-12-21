@@ -2729,7 +2729,7 @@ export class Executor {
       context,
     );
     // The turn is recorded while it runs, so that `ofs show <task> --times` made in another
-    // process can split it instead of showing one line of forty minutes (D-live-turn-1). The
+    // process can split it instead of showing one line of forty minutes (394). The
     // record names the event above, so a row an earlier turn left behind is never read as this
     // one. Its times are the machine's clock, as the turn's own duration is: the store's may be a
     // test's, and recording a turn must move nothing in the task's log.
@@ -2794,7 +2794,7 @@ export class Executor {
   }
 
   /**
-   * The writer of the record of the turn in flight (`live-turn.ts`, D-live-turn-1). It keeps the
+   * The writer of the record of the turn in flight (`live-turn.ts`, 394). It keeps the
    * tool calls in memory and writes them at most once every `LIVE_TURN_WRITE_MS`, so that the
    * agent's messages and the cancel watcher never wait for the store's writer on every call, and
    * nothing is written after the run was stopped.

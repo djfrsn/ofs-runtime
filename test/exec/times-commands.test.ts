@@ -1,7 +1,7 @@
 /**
  * The table of the agents' commands under the report of `ofs show <task> --times`: the grouping
  * by the whole command line, and the one line each is printed as — cut so that it fits a terminal,
- * whole with `--wide` and in `--json` (D-command-width-1).
+ * whole with `--wide` and in `--json` (395).
  */
 import { describe, expect, it } from "vitest";
 import { renderTaskTimes } from "../../src/cli/actions/show-times.js";

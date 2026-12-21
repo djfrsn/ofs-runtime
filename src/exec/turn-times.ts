@@ -31,7 +31,7 @@ export function intervalOf(
 /**
  * A call the permission policy refused. The runtime stopped it itself, so it ran for no time at
  * all: the report of a task's time counts no second of it, whether the agent's adapter left it
- * open or followed the refusal with a failed status of its own (D-live-turn-1).
+ * open or followed the refusal with a failed status of its own (394).
  */
 export function isRefusedCall(call: ToolCallRecord): boolean {
   return call.permission === "denied";
@@ -87,7 +87,7 @@ export interface ToolTime {
  *
  * A call the policy **refused** is in no time, even when the agent's adapter closed it as failed
  * of its own accord: nothing of it ran, and the log must not say the tools took time the report
- * of the same task gives to nobody (`isRefusedCall`, D-live-turn-1).
+ * of the same task gives to nobody (`isRefusedCall`, 394).
  */
 export function toolTime(
   calls: readonly ToolCallRecord[],
