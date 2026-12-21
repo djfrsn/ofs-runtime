@@ -7,7 +7,7 @@
  */
 import { taskTicket } from "../../deliver/state.js";
 import { renderLogJsonl, renderLogText } from "../../exec/log.js";
-import { readTaskLog } from "../../runtime/api.js";
+import { readTaskLog } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { withRuntime } from "../shared.js";
