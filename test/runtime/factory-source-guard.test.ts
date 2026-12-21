@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
 import { factorySnapshotPath } from "../../src/exec/home.js";
 import { improveReport } from "../../src/improve/read.js";
 import { readConfig, updateConfig } from "../../src/registry/config.js";
-import { viewedSourceFolder } from "../../src/registry/factory-repositories.js";
+import { viewedSourceFolder } from "../../src/registry/git.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { commitAll, writeTestRegistry } from "../helpers/registry.js";

@@ -20,7 +20,6 @@ import {
   snapshotRoot,
   type SourceEntry,
 } from "./source-snapshot.js";
-import { worktreeRecord } from "./worktree-state.js";
 
 export { FactorySourceError, type SourceEntry } from "./source-snapshot.js";
 
@@ -213,15 +212,16 @@ async function sourceNow(
   options: ReadOptions,
 ): Promise<SourceRead> {
   const branch = entry.source?.branch;
-  if (branch === undefined)
-    return {
-      key: "worktree",
-      root: entry.path,
-      record:
-        options.withState === false
-          ? { source: "worktree" }
-          : await worktreeRecord(entry.path),
-    };
+  if (branch === undefined) {
+    // Loaded when a task records the state: a build no task is created on reads none (373).
+    const record: FactorySourceRecord =
+      options.withState === false
+        ? { source: "worktree" }
+        : await (await import("./worktree-state.js")).worktreeRecord(
+            entry.path,
+          );
+    return { key: "worktree", root: entry.path, record };
+  }
   const { commit, fetchFailed } =
     options.at ?? (await resolveBranch(entry, branch, options.fetch !== false));
   const record: FactorySourceRecord = { source: "branch", branch, commit };

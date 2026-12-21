@@ -8,7 +8,7 @@ import { factoryPaths, taskWorkspaceSpellings } from "../exec/home.js";
 import type { OfsEvent } from "../exec/events.js";
 import { loadFactory } from "../load/index.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { viewedSourceFolder } from "../registry/factory-repositories.js";
+import { viewedSourceFolder } from "../registry/git.js";
 import type { StoreSource } from "../runtime/records.js";
 import {
   buildReport,

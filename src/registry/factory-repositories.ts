@@ -1,47 +1,14 @@
 /**
  * The repositories a registered factory declares, read from its source without validating it:
- * `selectFactory` and the checkout mapping use them to choose and to warn. Also the folder a
- * viewer reads a factory's files from (`viewedSourceFolder`).
+ * `selectFactory` and the checkout mapping use them to choose and to warn. The registry loads this
+ * module when it reads them, not before (373).
  */
 
 import { parse } from "yaml";
 import { z } from "zod";
-import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
-import { readFactoryTree } from "../load/loader.js";
 import type { RepoRef } from "../model/types.js";
 import type { RegisteredFactory } from "./config.js";
 import type { BranchCommit } from "./factory-source.js";
-import { gitSync, unlinkedFolder } from "./git.js";
-
-/**
- * The folder a viewer reads a registered factory's files from, synchronously and without
- * writing (the control room's overview; 417): the registered folder for the working tree,
- * else the copy of the commit the source branch names as last fetched. Nothing is fetched and
- * nothing is copied: undefined when the branch names no commit or no task or `ofs register`
- * wrote the copy of its commit yet.
- */
-export function viewedSourceFolder(
-  entry: RegisteredFactory,
-  env: NodeJS.ProcessEnv,
-): string | undefined {
-  const branch = entry.source?.branch;
-  if (branch === undefined) return entry.path;
-  // Run from the nearest folder there is: the checkout may not hold the factory's folder.
-  // A link the checkout put on the way is not followed, as the runtime does not follow it.
-  const cwd = unlinkedFolder(entry.path);
-  if (cwd === undefined) return undefined;
-  // A local branch of that name first, as git and the runtime resolve it, and an alias of a
-  // branch (a symbolic ref) is no source at all, as the runtime refuses it (417).
-  const commitOf = (ref: string) =>
-    gitSync(cwd, ["symbolic-ref", "--quiet", ref]) === undefined
-      ? gitSync(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])
-      : null;
-  const local = commitOf(`refs/heads/${branch}`);
-  const commit =
-    local === undefined ? commitOf(`refs/remotes/${branch}`) : local;
-  if (commit === undefined || commit === null) return undefined;
-  return snapshotFactoryRoot(factorySnapshotPath(entry.path, commit, env));
-}
 
 /** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
 const declaredRepoSchema = z.object({
@@ -89,7 +56,9 @@ function repositoriesIn(data: unknown): RepoRef[] {
 }
 
 /** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
-function declaredRepositories(root: string): RepoRef[] {
+async function declaredRepositories(root: string): Promise<RepoRef[]> {
+  // Loaded here: a command that chooses no factory by its repositories reads no factory tree.
+  const { readFactoryTree } = await import("../load/loader.js");
   return repositoriesIn(readFactoryTree(root).loaded?.factory.data);
 }
 

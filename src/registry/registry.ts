@@ -13,7 +13,6 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "./config.js";
-import { factoryRepositories } from "./factory-repositories.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
 import type { BranchCommit } from "./factory-source.js";
 import type { SourceChoice } from "./register-source.js";
@@ -71,6 +70,12 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
  */
 const validator = () => import("../load/index.js");
 
+/**
+ * The repositories a factory declares, read from its source: loaded when a command chooses a
+ * factory by them or maps a checkout, as the loader they read with is (373).
+ */
+const declared = () => import("./factory-repositories.js");
+
 // ---------------------------------------------------------------------------
 // Checkouts
 // ---------------------------------------------------------------------------
@@ -87,6 +92,7 @@ async function refuseSeveralForges(
   config: MachineConfig,
 ): Promise<void> {
   const forges = new Set<string>();
+  const { factoryRepositories } = await declared();
   for (const f of config.factories) {
     for (const repo of await factoryRepositories(f)) {
       if (keyMatches(key, repo) && repo.codeForge !== undefined)
@@ -146,6 +152,7 @@ async function replacedMappingWarning(
   const old = currentCheckout(config, formatCheckoutKey(key));
   if (old === undefined || old === next) return undefined;
   const users: string[] = [];
+  const { factoryRepositories } = await declared();
   for (const f of config.factories) {
     if (f.path === exceptFactoryPath) continue;
     const repos = await factoryRepositories(f);
@@ -447,6 +454,7 @@ export async function selectFactory(
 
   const matches: RegisteredFactory[] = [];
   const problems: string[] = [];
+  const { factoryRepositories } = await declared();
   for (const f of factories) {
     const repos = await factoryRepositories(f, options.fetched, problems);
     const hit = repos.some(

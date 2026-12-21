@@ -6,6 +6,8 @@
 import { execFile, execFileSync, spawn } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { factorySnapshotPath, snapshotFactoryRoot } from "../exec/home.js";
+import type { RegisteredFactory } from "./config.js";
 import { parseRemoteUrl, type RemoteRepo } from "./remote.js";
 
 export interface GitResult {
@@ -177,6 +179,37 @@ export function unlinkedFolder(path: string): string | undefined {
     at = up === at ? undefined : nearestFolder(up);
   }
   return at;
+}
+
+/**
+ * The folder a viewer reads a registered factory's files from, synchronously and without
+ * writing (the control room's overview; 417): the registered folder for the working tree,
+ * else the copy of the commit the source branch names as last fetched. Nothing is fetched and
+ * nothing is copied: undefined when the branch names no commit or no task or `ofs register`
+ * wrote the copy of its commit yet. It is here, with the git reads it makes, because every
+ * read command loads this module already (373).
+ */
+export function viewedSourceFolder(
+  entry: RegisteredFactory,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
+  const branch = entry.source?.branch;
+  if (branch === undefined) return entry.path;
+  // Run from the nearest folder there is: the checkout may not hold the factory's folder.
+  // A link the checkout put on the way is not followed, as the runtime does not follow it.
+  const cwd = unlinkedFolder(entry.path);
+  if (cwd === undefined) return undefined;
+  // A local branch of that name first, as git and the runtime resolve it, and an alias of a
+  // branch (a symbolic ref) is no source at all, as the runtime refuses it (417).
+  const commitOf = (ref: string) =>
+    gitSync(cwd, ["symbolic-ref", "--quiet", ref]) === undefined
+      ? gitSync(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`])
+      : null;
+  const local = commitOf(`refs/heads/${branch}`);
+  const commit =
+    local === undefined ? commitOf(`refs/remotes/${branch}`) : local;
+  if (commit === undefined || commit === null) return undefined;
+  return snapshotFactoryRoot(factorySnapshotPath(entry.path, commit, env));
 }
 
 /** The (real) top-level directory of the work tree that holds `dir`, or undefined when `dir` is not in one. */

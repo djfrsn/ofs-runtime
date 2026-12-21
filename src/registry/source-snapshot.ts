@@ -31,7 +31,6 @@ import {
   factorySnapshotPath,
   snapshotFactoryRoot,
 } from "../exec/home.js";
-import { BlobWriter } from "./blob-writer.js";
 import { git, gitStream, unlinkedFolder } from "./git.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
@@ -217,6 +216,8 @@ async function copyFiles(
   files: readonly TreeFile[],
 ): Promise<void> {
   mkdirSync(tmp, { recursive: true });
+  // Loaded when a commit is copied: a commit copied already, and a read of it, write nothing (373).
+  const { BlobWriter } = await import("./blob-writer.js");
   const writer = new BlobWriter(tmp, files);
   const code = await gitStream(
     at.repo,

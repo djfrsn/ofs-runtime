@@ -31,7 +31,7 @@ import type {
 import { findCheckout, findFactory } from "../registry/registry.js";
 import type { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
-import { BuildPool } from "./build-pool.js";
+import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
 // Types only: the class is loaded when a factory is built, as the executor is (373).
@@ -107,7 +107,7 @@ export class Runtime {
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
   /** The builds of each factory and source of its files, by `buildKey` (414, decision 260). */
-  private readonly pool = new BuildPool<FactoryRuntime>();
+  private pool: BuildPool<FactoryRuntime> | undefined;
   /** The last `use` of each build key: one at a time reads the files and rebuilds. */
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
 
@@ -198,7 +198,8 @@ export class Runtime {
     const from =
       read ?? (await this.source(entry, undefined, { withState: false }));
     const key = buildKey(entry, from);
-    return this.pool.get(key) ?? this.pool.newest(key, this.build(entry, from));
+    const pool = await this.builds();
+    return pool.get(key) ?? pool.newest(key, this.build(entry, from));
   }
 
   /**
@@ -225,15 +226,17 @@ export class Runtime {
     taskId?: string,
     at?: BranchCommit,
   ): Promise<BuildUse> {
+    // Before the source is read: the key is held in the same step in which it is known.
+    const pool = await this.builds();
     const read = await this.source(entry, taskId, { at });
     const key = buildKey(entry, read);
     // Held until the run is done: releasing idle builds leaves this key's build alone.
-    this.pool.hold(key);
+    pool.hold(key);
     const next = (this.using.get(key) ?? Promise.resolve(undefined))
       .catch(() => undefined)
       .then(async () => {
         const build = await this.current(entry, key, read);
-        this.pool.use(build);
+        pool.use(build);
         return build;
       });
     this.using.set(key, next);
@@ -241,7 +244,7 @@ export class Runtime {
     try {
       build = await next;
     } catch (error) {
-      this.pool.drop(key);
+      pool.drop(key);
       throw error;
     } finally {
       // Settled, the chain holds nothing a later `use` must wait for: no build is kept by it.
@@ -254,15 +257,15 @@ export class Runtime {
       done: async () => {
         if (ended) return;
         ended = true;
-        this.pool.drop(key);
-        await this.pool.unuse(key, build);
+        pool.drop(key);
+        await pool.unuse(key, build);
       },
     };
   }
 
   /** Closes the drivers of a prepared factory (stopping its agent processes); the next `prepare` builds new ones. */
   async release(entry: RegisteredFactory): Promise<void> {
-    await this.pool.release(entry.id, false);
+    await this.pool?.release(entry.id, false);
   }
 
   /**
@@ -270,14 +273,22 @@ export class Runtime {
    * the working tree's build between runs. A build a run uses is left alone.
    */
   async releaseIdle(entry: RegisteredFactory): Promise<void> {
-    await this.pool.release(entry.id, true);
+    await this.pool?.release(entry.id, true);
   }
 
   async close(): Promise<void> {
-    await this.pool.close();
+    await this.pool?.close();
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
+  }
+
+  /** The pool of builds, made with the first build: a command that reads state keeps none (373). */
+  private async builds(): Promise<BuildPool<FactoryRuntime>> {
+    const { BuildPool } = await import("./build-pool.js");
+    // After the load, in one step: two first builds at once share one pool.
+    this.pool ??= new BuildPool<FactoryRuntime>();
+    return this.pool;
   }
 
   /** The newest build when the files are still the ones it was built from, else a new build. */
@@ -286,13 +297,14 @@ export class Runtime {
     key: string,
     read: SourceRead,
   ): Promise<FactoryRuntime> {
-    const newest = await this.pool.get(key)?.catch(() => undefined);
+    const pool = await this.builds();
+    const newest = await pool.get(key)?.catch(() => undefined);
     if (newest === undefined) return this.prepare(entry, read);
     const loaded = await this.load(entry, read);
     if (factoryDigest(loaded.validated) === newest.digest) return newest;
     // The files changed since the newest build: it is kept only for the runs that use it.
-    await this.pool.replace(key, newest);
-    return this.pool.newest(key, this.assemble(entry, loaded));
+    await pool.replace(key, newest);
+    return pool.newest(key, this.assemble(entry, loaded));
   }
 
   private async build(
