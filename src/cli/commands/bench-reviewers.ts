@@ -29,6 +29,16 @@ export function createBenchReviewersCommand(
         )
         .option("--case <id>", "only this case (repeatable)", collect, [])
         .option(
+          "--case-dir <dir>",
+          "a case given as plain files, to replay a recorded review round: request.txt, change.diff, and optionally criteria.txt, repair.diff and earlier.json (repeatable; with it the suite's cases run only when --case names them)",
+          collect,
+          [],
+        )
+        .option(
+          "--repeat <n>",
+          "review each case this many times per configuration (default 1)",
+        )
+        .option(
           "--suite <dir>",
           "directory with cases.yaml and configs.yaml (default: the suite shipped with ofs)",
         )

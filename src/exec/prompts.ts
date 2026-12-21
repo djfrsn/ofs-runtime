@@ -99,6 +99,8 @@ export function stagePrompt(input: {
   requestable: Gate[];
   /** The "Documents attached to this task" section, or "" (`src/documents/prompt.ts`). */
   documents?: string;
+  /** The "Acceptance criteria" section, or "" (`criteria.ts`): the criteria given with the request. */
+  criteria?: string;
 }): string {
   const { stage } = input;
   const title = stage.displayName
@@ -108,10 +110,16 @@ export function stagePrompt(input: {
     input.documents === undefined || input.documents === ""
       ? []
       : [input.documents, ""];
+  const criteria =
+    input.criteria === undefined || input.criteria === ""
+      ? []
+      : [input.criteria, ""];
   return [
     `# Stage ${title}`,
     "",
     ...heading("Task request", input.request),
+    // What the request must make true, right after it; a task given none has no such section.
+    ...criteria,
     // Material of the task, next to the request and apart from the stage's own instructions.
     ...documents,
     ...heading("About this stage", stage.description),

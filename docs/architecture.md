@@ -65,7 +65,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | stage | `x-ofs.outputSchema` | JSON Schema for the stage's structured outputs. Invalid outputs are rejected and the stage is asked again. |
 | stage | `x-ofs.session` | `worker` (default): one conversation per task and worker. `fresh`: a new conversation for each visit. |
 | stage | `x-ofs.readOnly` | `true`: the stage's turn may not change files, as a review stage's may not — it writes the stage's outputs and the stage that follows makes the change. Not combinable with `run` or nested stages. See [`execution.md`](execution.md#turns-that-may-not-change-files). |
-| stage | `x-ofs.review` | `true` or `{ author?, maxDiffBytes? }`: the stage is a review. Risk tier, the most independent reviewer, a fresh session, a prompt of criteria, diff and evidence only, and a fixed result shape. See [`review.md`](review.md). |
+| stage | `x-ofs.review` | `true` or `{ author?, maxDiffBytes? }`: the stage is a review. Risk tier, the most independent reviewer, a fresh session, a prompt of criteria, diff and evidence only, an answer per acceptance criterion, and a verdict the runtime derives. See [`review.md`](review.md). |
 | stage | `x-ofs.proofPlan` | `{ gate, approve? }`: the stage returns an `x-proof` plan (how each acceptance criterion will be proven); a person approves it at `gate`. See [`proof.md`](proof.md). |
 | stage | `x-ofs.evidence` | `collect`: after the stage's checks and the runtime's commit, the runtime proves the approved plan in clean checkouts and records the evidence. Refuses to start without an approved plan. |
 | gate | `x-ofs.answers` | Allowed answers. `ofs answer` rejects anything else. |
@@ -80,6 +80,7 @@ The spec lets tools add fields with an `x-` prefix. This runtime reads only the
 | MCP server entry | `x-ofs.transport` | `http` or `sse`: how a remote MCP server (one with a `url`) is reached. On entries of the factory, `workerDefaults` and workers. |
 | factory | `x-ofs.defaults` | Defaults for `maxAttempts` and `maxVisits`; `commit`: `auto` (default, the runtime commits a leaf stage's uncommitted work in the task's git worktrees when the stage ends) or `off`. |
 | factory | `x-ofs.proof` | `{ allowUnproven?, mutation?, setup? }`: carry criteria without a proof as unproven; the mutation check; a command run in each clean checkout before a proof. |
+| factory | `x-ofs.request` | `{ criteria?: optional \| required }`: what a request must come with. `criteria: required` refuses a task without acceptance criteria (`ofs run --criteria`, `start_task`'s `criteria`) before it exists; `optional` is the default. See [`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---criteria-file---ticket-k---onto-t---attach-file---detach---json). |
 | factory | `x-ofs.tracker` | `{ name, url }`: the factory's issue tracker and the https address of a key, with `{key}` where the key goes. A task's ticket (`ofs run --ticket`) becomes one line of the pull request's description. See [`delivery.md`](delivery.md). |
 | scorer | `x-ofs.validation` | `{ minSamples, minAgreement }`: when human-label agreement validates the scorer (defaults 20 and 0.8). See [`measure.md`](measure.md). |
 | scorer | `x-ofs.maxAttempts` | Re-asks after a judge answer that is not one of the labels. |

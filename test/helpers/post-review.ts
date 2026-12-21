@@ -118,7 +118,7 @@ ${asLine(spec.deliverAs)}          draft: true
       to: review
     review:
       worker: reviewer
-      prompt: Pay attention to inputs the tests do not cover.
+      prompt: For each criterion, name the test that shows it, or say that no test does.
       x-ofs:
         review: true
         maxVisits: 3

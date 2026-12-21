@@ -68,12 +68,14 @@ function rules(deliver: FakeRule[]): FakeRule[] {
       stage: "review",
       reply: reply.done({
         verdict: "approved",
+        criteria: [{ id: "request", met: true, evidence: "scripted" }],
         findings: [
           {
             file: "greet.js",
             line: 1,
             severity: "low",
             description: "a name of its own would read better",
+            blocks: "none",
           },
         ],
       }),

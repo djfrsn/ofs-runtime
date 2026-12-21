@@ -297,7 +297,7 @@ fails the stage's attempt, like a failing `gh pr edit`: the pull request is open
 attempt finds it.
 
 `examples/post-review-factory` is the whole shape: `implement` → `deliver` (a draft) → `review`
-(which the runtime posts) → `publish` (`ready: true`), with the review's own verdict deciding
+(which the runtime posts) → `publish` (`ready: true`), with the review's verdict deciding
 between `implement` and `publish`.
 
 ### The description
@@ -334,6 +334,7 @@ left for a later task; the test covers it as skipped.
 
 Verdict: approved, after 2 review(s).
 What the last review found (1):
+Notes, which did not block (1):
 - low, src/greet.js:12: a name of its own would read better
 
 Written by the ofs runtime for task t-k3m9qa: the summary, the approach and the key functions are the delivering stage's own words; the test plan is the runtime's own record.
@@ -349,7 +350,7 @@ Where each part comes from:
 | **Approach** | The stage's `approach` output, escaped |
 | **Key functions** | The stage's `keyFunctions`, each checked against the delivered commit and written as a link to its line |
 | **Test plan** | The runtime's log: the checks it ran on the delivered commit, the target sync of that commit when the stage syncs ([below](#syncing-with-the-target-branch)), and the criteria of the approved proof plan |
-| **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last |
+| **Review** | The log of the task's review stage; only with `x-ofs.deliver.review: true`, and last. The last review's findings are listed as `Blocking (n):` and `Notes, which did not block (n):`, from what each finding says it blocks as ([review.md](review.md#the-review-stage)); a review recorded before findings said so is listed as one list |
 | The footer | The runtime, with the task id |
 
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of

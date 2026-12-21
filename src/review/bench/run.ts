@@ -1,47 +1,57 @@
 /**
  * `ofs bench reviewers`: every reviewer configuration reviews every case, each in a new session
  * and a clean detached worktree at the change, with the same prompt a review stage builds
- * (criteria = the case's request, the diff, no evidence). Results are scored in code.
+ * (the case's criteria or its request, the diff, no evidence) and the verdict a review stage
+ * derives (`judge.ts`). Results are scored in code. A case given as plain files (`case.ts`) is a
+ * recorded round replayed: it has no repository and no expected outcome.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Ajv } from "ajv";
-import { stageProtocol } from "../../exec/prompts.js";
 import { parseStageReply } from "../../exec/protocol.js";
 import type {
   AgentDriver,
   EffectiveHarness,
   EffectiveWorker,
-  TurnResult,
 } from "../../model/types.js";
 import { git } from "../../registry/git.js";
-import { gitDiff, renderDiff } from "../diff.js";
-import type { ReviewContext } from "../evidence.js";
 import {
+  judgeReview,
   REVIEW_RESULT_SCHEMA,
-  REVIEWER_SYSTEM_PROMPT,
-  reviewPrompt,
-  type ReviewResult,
-} from "../prompt.js";
+  type JudgedReview,
+} from "../judge.js";
+import { REVIEWER_SYSTEM_PROMPT, type ReviewResult } from "../prompt.js";
 import { DEFAULT_MAX_DIFF_BYTES } from "../settings.js";
+import {
+  BENCH_PROTOCOL as PROTOCOL,
+  prepareSuiteCase,
+  type PreparedCase,
+} from "./case.js";
+import { addUsage, addUsageTotals, NO_USAGE, type Usage } from "./usage.js";
 import { scoreReview, type ReviewOutcome } from "./score.js";
 import type { BenchCase, ReviewerConfig, ReviewerSuite } from "./suite.js";
-
-interface Usage {
-  inputTokens: number | null;
-  outputTokens: number | null;
-  costUsd: number | null;
-}
 
 export interface ReviewRecord {
   config: string;
   adapter: string;
   model: string;
   case: string;
+  /** Which run of this configuration on this case, from 1 (`--repeat`). */
+  run: number;
   planted: boolean;
+  /** True for a plain-files case: a recorded round, with no expected outcome. */
+  replay: boolean;
   outcome: ReviewOutcome;
+  /** The verdict the runtime derived from the answers, as a review stage does. */
   verdict: ReviewResult["verdict"] | null;
+  /** True when the reviewer's own verdict was another one. */
+  corrected: boolean;
+  /** The answer per criterion; empty without a valid result. */
+  criteria: JudgedReview["criteria"];
+  /** Findings that block (`blocks` other than `none`), and notes. */
+  blocking: number;
+  notes: number;
   findings: ReviewResult["findings"];
   /** Why there is no valid result (outcome `error`). */
   error?: string;
@@ -66,17 +76,21 @@ interface ConfigSummary {
 export interface ReviewerBenchReport {
   startedAt: string;
   tolerance: number;
-  cases: Array<{ id: string; planted: boolean }>;
+  cases: Array<{ id: string; planted: boolean; replay: boolean }>;
   configs: ConfigSummary[];
   reviews: ReviewRecord[];
 }
 
 export interface ReviewerBenchInput {
   suite: ReviewerSuite;
-  /** The fixture repository (see `buildSuiteRepo`). */
-  repoDir: string;
+  /** The fixture repository (see `buildSuiteRepo`); needed only when `cases` is not empty. */
+  repoDir?: string;
   configs: ReviewerConfig[];
   cases: BenchCase[];
+  /** Cases given as plain files (`loadFileCase`), reviewed after the suite's. */
+  fileCases?: PreparedCase[];
+  /** How many times each configuration reviews each case (default 1). */
+  repeat?: number;
   /** One driver per configuration; closed by the benchmark. */
   driverFor: (config: ReviewerConfig) => AgentDriver;
   maxDiffBytes?: number;
@@ -86,34 +100,6 @@ export interface ReviewerBenchInput {
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validateResult = ajv.compile<ReviewResult>(REVIEW_RESULT_SCHEMA);
-const PROTOCOL = stageProtocol({ name: "review" }, REVIEW_RESULT_SCHEMA, []);
-
-function addCount(a: number | null, b: number | undefined): number | null {
-  return b === undefined ? a : (a ?? 0) + b;
-}
-
-function addUsage(total: Usage, turn: TurnResult["usage"]): Usage {
-  return {
-    inputTokens: addCount(total.inputTokens, turn?.inputTokens),
-    outputTokens: addCount(total.outputTokens, turn?.outputTokens),
-    costUsd: addCount(total.costUsd, turn?.costUsd),
-  };
-}
-
-/** Adds a review's totals; a count the review does not know (null) leaves the total as it is. */
-function addUsageTotals(total: Usage, more: Usage): Usage {
-  return {
-    inputTokens: addCount(total.inputTokens, more.inputTokens ?? undefined),
-    outputTokens: addCount(total.outputTokens, more.outputTokens ?? undefined),
-    costUsd: addCount(total.costUsd, more.costUsd ?? undefined),
-  };
-}
-
-const NO_USAGE: Usage = {
-  inputTokens: null,
-  outputTokens: null,
-  costUsd: null,
-};
 
 /** The prompt a review stage would build for this case: no proof plan, no evidence. */
 export async function casePrompt(
@@ -121,33 +107,7 @@ export async function casePrompt(
   benchCase: BenchCase,
   maxDiffBytes = DEFAULT_MAX_DIFF_BYTES,
 ): Promise<string> {
-  const diff = await gitDiff(repoDir, benchCase.before, benchCase.after);
-  const context: ReviewContext = {
-    criteriaSource: "request",
-    criteria: [{ text: benchCase.request }],
-    proof: [],
-    checks: [],
-  };
-  const rendered = renderDiff(
-    {
-      available: true,
-      repos: [
-        {
-          repository: null,
-          base: benchCase.before,
-          head: benchCase.after,
-          ...diff,
-        },
-      ],
-    },
-    maxDiffBytes,
-  );
-  return reviewPrompt({
-    title: `case \`${benchCase.id}\``,
-    context,
-    diff: rendered,
-    protocol: PROTOCOL,
-  });
+  return (await prepareSuiteCase(repoDir, benchCase, maxDiffBytes)).prompt;
 }
 
 function reviewerWorker(config: ReviewerConfig): EffectiveWorker {
@@ -171,10 +131,15 @@ function reviewerWorker(config: ReviewerConfig): EffectiveWorker {
   };
 }
 
-/** Parses and checks a review reply; the error says what to fix. */
+/**
+ * Parses and checks a review reply as a review stage does: the result schema, then the answers
+ * per criterion (`criteria`: the ids the review must answer) and the derived verdict. The error
+ * says what to fix.
+ */
 export function readReviewReply(
   text: string,
-): { ok: true; value: ReviewResult } | { ok: false; error: string } {
+  criteria: readonly string[],
+): { ok: true; value: JudgedReview } | { ok: false; error: string } {
   const reply = parseStageReply(text);
   if (!reply.ok) return reply;
   if (reply.value.status !== "done")
@@ -187,83 +152,161 @@ export function readReviewReply(
       ok: false,
       error: `outputs do not match the output schema: ${ajv.errorsText(validateResult.errors, { dataVar: "outputs" })}`,
     };
-  return { ok: true, value: reply.value.outputs };
+  return judgeReview(reply.value.outputs, criteria);
 }
 
-/** A case of the run with the review prompt built for it. */
-interface PromptedCase {
-  benchCase: BenchCase;
-  prompt: string;
+/** One review to make: the case, which run of it this is, and the benchmark run's id. */
+interface ReviewAsk {
+  item: PreparedCase;
+  run: number;
+  runId: string;
+}
+
+/** The directory the reviewer works in: the fixture repository at the change, or an empty one. */
+async function workspaceFor(
+  input: ReviewerBenchInput,
+  item: PreparedCase,
+  cwd: string,
+): Promise<void> {
+  if (item.checkout === undefined) {
+    mkdirSync(cwd, { recursive: true });
+    return;
+  }
+  const repo = item.checkoutRepo ?? input.repoDir;
+  if (repo === undefined)
+    throw new Error(`case ${item.id} needs the fixture repository`);
+  const add = await git(repo, [
+    "worktree",
+    "add",
+    "--detach",
+    cwd,
+    item.checkout,
+  ]);
+  if (add.code !== 0)
+    throw new Error(`git worktree add failed: ${add.stderr.trim()}`);
 }
 
 async function reviewOne(
   input: ReviewerBenchInput,
   driver: AgentDriver,
   config: ReviewerConfig,
-  { benchCase, prompt }: PromptedCase,
-  runId: string,
+  { item, run, runId }: ReviewAsk,
 ): Promise<ReviewRecord> {
   const workDir = mkdtempSync(join(tmpdir(), "ofs-review-bench-"));
   const cwd = join(workDir, "repo");
   const started = Date.now();
-  let usage = NO_USAGE;
-  let turns = 0;
-  let result: ReviewResult | undefined;
-  let error: string | undefined;
+  const asked: Asked = { usage: NO_USAGE, turns: 0 };
   try {
-    const add = await git(input.repoDir, [
-      "worktree",
-      "add",
-      "--detach",
+    await workspaceFor(input, item, cwd);
+    await askReviewer(asked, driver, {
+      item,
+      config,
       cwd,
-      benchCase.after,
-    ]);
-    if (add.code !== 0)
-      throw new Error(`git worktree add failed: ${add.stderr.trim()}`);
-    const sessionKey = `bench-reviewers:${runId}:${config.name}:${benchCase.id}`;
-    let next = prompt;
-    // The first answer, and one more when it is not a valid review result.
-    for (let attempt = 1; attempt <= 2 && result === undefined; attempt += 1) {
-      const turn = await driver.runTurn({
-        taskId: `bench-reviewers-${runId}`,
-        kind: "stage",
-        review: true,
-        worker: reviewerWorker(config),
-        sessionKey,
-        cwd,
-        prompt: next,
-        meta: { stage: "review", attempt },
-      });
-      turns += 1;
-      usage = addUsage(usage, turn.usage);
-      const parsed = readReviewReply(turn.text);
-      if (parsed.ok) result = parsed.value;
-      else {
-        error = parsed.error;
-        next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${PROTOCOL}`;
-      }
-    }
+      taskId: `bench-reviewers-${runId}`,
+      sessionKey: `bench-reviewers:${runId}:${config.name}:${item.id}:${run}`,
+    });
   } catch (e) {
-    error = (e as Error).message;
+    asked.error = e instanceof Error ? e.message : String(e);
   } finally {
-    await git(input.repoDir, ["worktree", "remove", "--force", cwd]);
+    const repo = item.checkoutRepo ?? input.repoDir;
+    if (item.checkout !== undefined && repo !== undefined)
+      await git(repo, ["worktree", "remove", "--force", cwd]);
     rmSync(workDir, { recursive: true, force: true });
   }
+  return recordOf(input, config, { item, run }, asked, Date.now() - started);
+}
+
+/** What a review that gave no valid result is recorded with. */
+const NOT_JUDGED: Pick<
+  JudgedReview,
+  "corrected" | "criteria" | "blocking" | "notes"
+> = { corrected: false, criteria: [], blocking: 0, notes: 0 };
+
+/** What asking a reviewer gave, kept as it comes so that a turn that throws loses nothing. */
+interface Asked {
+  usage: Usage;
+  turns: number;
+  judged?: JudgedReview;
+  error?: string;
+}
+
+/** The first answer, and one more when it is not a valid review result. */
+async function askReviewer(
+  asked: Asked,
+  driver: AgentDriver,
+  ask: {
+    item: PreparedCase;
+    config: ReviewerConfig;
+    cwd: string;
+    taskId: string;
+    sessionKey: string;
+  },
+): Promise<void> {
+  let next = ask.item.prompt;
+  for (let attempt = 1; attempt <= 2 && !asked.judged; attempt += 1) {
+    const turn = await driver.runTurn({
+      taskId: ask.taskId,
+      kind: "stage",
+      review: true,
+      worker: reviewerWorker(ask.config),
+      sessionKey: ask.sessionKey,
+      cwd: ask.cwd,
+      prompt: next,
+      meta: { stage: "review", attempt },
+    });
+    asked.turns += 1;
+    asked.usage = addUsage(asked.usage, turn.usage, ask.config);
+    const parsed = readReviewReply(turn.text, ask.item.criteria);
+    if (parsed.ok) asked.judged = parsed.value;
+    else {
+      asked.error = parsed.error;
+      next = `Your result was not accepted: ${parsed.error}\nReply again, ending with the ofs-result block.\n\n${PROTOCOL}`;
+    }
+  }
+}
+
+function recordOf(
+  input: ReviewerBenchInput,
+  config: ReviewerConfig,
+  { item, run }: { item: PreparedCase; run: number },
+  { judged, error, turns, usage }: Asked,
+  durationMs: number,
+): ReviewRecord {
+  const result = judged && validResult(judged.outputs);
+  const answers = judged ?? NOT_JUDGED;
   const scored = {
     config: config.name,
     adapter: config.adapter,
     model: config.model,
-    case: benchCase.id,
-    planted: benchCase.bug !== undefined,
-    outcome: scoreReview(benchCase, result, input.suite.tolerance),
+    case: item.id,
+    run,
+    planted: item.bug !== undefined,
+    replay: item.replay,
+    outcome: item.replay
+      ? replayOutcome(result)
+      : scoreReview(item, result, input.suite.tolerance),
     verdict: result?.verdict ?? null,
+    corrected: answers.corrected,
+    criteria: answers.criteria,
+    blocking: answers.blocking,
+    notes: answers.notes,
     findings: result?.findings ?? [],
   };
-  const spent = { turns, durationMs: Date.now() - started, usage };
+  const spent = { turns, durationMs, usage };
   // `error` sits between the result and the cost, as the report has always printed it.
   return result === undefined && error !== undefined
     ? { ...scored, error, ...spent }
     : { ...scored, ...spent };
+}
+
+/** The outputs the runtime accepted, as a review result; they passed the schema before. */
+function validResult(outputs: unknown): ReviewResult | undefined {
+  return validateResult(outputs) ? outputs : undefined;
+}
+
+/** A replayed round has no expected outcome: it was reviewed, or it gave no valid result. */
+function replayOutcome(result: ReviewResult | undefined): ReviewOutcome {
+  return result === undefined ? "error" : "replayed";
 }
 
 function summarize(
@@ -273,7 +316,8 @@ function summarize(
   let usage = NO_USAGE;
   for (const r of reviews) usage = addUsageTotals(usage, r.usage);
   const planted = reviews.filter((r) => r.planted);
-  const clean = reviews.filter((r) => !r.planted);
+  // A replayed round is neither: nothing says what its review should have found.
+  const clean = reviews.filter((r) => !r.planted && !r.replay);
   return {
     config: config.name,
     adapter: config.adapter,
@@ -293,20 +337,31 @@ export async function runReviewerBench(
 ): Promise<ReviewerBenchReport> {
   const startedAt = (input.now ?? (() => new Date()))();
   const runId = startedAt.getTime().toString(36);
-  const prompted: PromptedCase[] = [];
-  for (const c of input.cases)
-    prompted.push({
-      benchCase: c,
-      prompt: await casePrompt(input.repoDir, c, input.maxDiffBytes),
-    });
+  const prepared: PreparedCase[] = [];
+  for (const c of input.cases) {
+    if (input.repoDir === undefined)
+      throw new Error(`case ${c.id} needs the fixture repository`);
+    prepared.push(
+      await prepareSuiteCase(
+        input.repoDir,
+        c,
+        input.maxDiffBytes ?? DEFAULT_MAX_DIFF_BYTES,
+      ),
+    );
+  }
+  prepared.push(...(input.fileCases ?? []));
+  const repeat = Math.max(1, input.repeat ?? 1);
+  const asks: ReviewAsk[] = prepared.flatMap((item) =>
+    Array.from({ length: repeat }, (_, i) => ({ item, run: i + 1, runId })),
+  );
   const reviews: ReviewRecord[] = [];
   const configs: ConfigSummary[] = [];
   for (const config of input.configs) {
     const driver = input.driverFor(config);
     const mine: ReviewRecord[] = [];
     try {
-      for (const item of prompted) {
-        const record = await reviewOne(input, driver, config, item, runId);
+      for (const ask of asks) {
+        const record = await reviewOne(input, driver, config, ask);
         mine.push(record);
         input.onReview?.(record);
       }
@@ -319,41 +374,12 @@ export async function runReviewerBench(
   return {
     startedAt: startedAt.toISOString(),
     tolerance: input.suite.tolerance,
-    cases: input.cases.map((c) => ({ id: c.id, planted: c.bug !== undefined })),
+    cases: prepared.map((c) => ({
+      id: c.id,
+      planted: c.bug !== undefined,
+      replay: c.replay,
+    })),
     configs,
     reviews,
   };
-}
-
-const num = (n: number | null, digits = 0) =>
-  n === null ? "n/a" : digits > 0 ? n.toFixed(digits) : String(n);
-
-export function renderReviewerMarkdown(report: ReviewerBenchReport): string {
-  const lines = [
-    "# Reviewer catch rate",
-    "",
-    `Run started ${report.startedAt}. A catch: verdict changes_requested and a finding at the planted file, within ${report.tolerance} lines of the planted range. On a clean case anything but approved is a false alarm.`,
-    "",
-    "| config | adapter / model | caught / planted | false alarms / clean | errors | time (s) | input tokens | output tokens | cost (USD) |",
-    "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-    ...report.configs.map(
-      (c) =>
-        `| ${c.config} | ${c.adapter} / ${c.model} | ${c.caught} / ${c.planted} | ${c.falseAlarms} / ${c.clean} | ${c.errors} | ${(c.durationMs / 1000).toFixed(1)} | ${num(c.usage.inputTokens)} | ${num(c.usage.outputTokens)} | ${num(c.usage.costUsd, 4)} |`,
-    ),
-    "",
-    "## Per case",
-    "",
-    `| case | ${report.configs.map((c) => c.config).join(" | ")} |`,
-    `| --- |${report.configs.map(() => " --- |").join("")}`,
-    ...report.cases.map((c) => {
-      const cells = report.configs.map(
-        (cfg) =>
-          report.reviews.find((r) => r.config === cfg.config && r.case === c.id)
-            ?.outcome ?? "-",
-      );
-      return `| ${c.id}${c.planted ? "" : " (clean)"} | ${cells.join(" | ")} |`;
-    }),
-    "",
-  ];
-  return lines.join("\n");
 }

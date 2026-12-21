@@ -28,9 +28,25 @@ function findingText(f: Finding): string {
   return `${f.severity}, ${escapeAsLine(`${f.file}:${f.line}`, DELIVER_WHY_MAX)}: ${escapeAsCutLine(f.description, DELIVER_FINDING_MAX)}`;
 }
 
-/** One finding on one line: the file and line it names, its severity and its text, escaped. */
+/**
+ * The findings of the last review, one line each: the file and line a finding names, its severity
+ * and its text, escaped. A review says of each finding whether it blocked
+ * (docs/review.md), and then the blocking ones and the notes are listed apart.
+ */
 function findingLines(review: EarlierReview): string[] {
-  return review.findings.map((f) => `- ${findingText(f)}`);
+  const line = (f: Finding): string => `- ${findingText(f)}`;
+  if (!review.findings.some((f) => f.blocks !== undefined))
+    return review.findings.map(line);
+  const notes = review.findings.filter((f) => f.blocks === "none");
+  const blocking = review.findings.filter((f) => f.blocks !== "none");
+  return [
+    ...(blocking.length > 0 ? [`Blocking (${blocking.length}):`] : []),
+    ...blocking.map(line),
+    ...(notes.length > 0
+      ? [`Notes, which did not block (${notes.length}):`]
+      : []),
+    ...notes.map(line),
+  ];
 }
 
 /**
@@ -90,14 +106,18 @@ function stageLines(
   const of = several ? ` of stage \`${stage}\`` : "";
   if (last === undefined)
     return [`No review${of} of this change is in the task's log.`];
-  const found = findingLines(last);
+  const found = last.findings.length === 0 ? [] : findingLines(last);
   const lines = [
     `Verdict: ${last.verdict === "approved" ? "approved" : "changes requested"}, after ${reviews.length} review(s)${of}.`,
     ...earlierLines(reviews),
   ];
   if (found.length === 0)
     return [...lines, "The last review found nothing to report."];
-  return [...lines, `What the last review found (${found.length}):`, ...found];
+  return [
+    ...lines,
+    `What the last review found (${last.findings.length}):`,
+    ...found,
+  ];
 }
 
 /**

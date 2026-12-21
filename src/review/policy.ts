@@ -31,7 +31,8 @@ import type {
 import type { AdapterConfig } from "../harness/adapters.js";
 import { diffStats, renderDiff, taskDiff } from "./diff.js";
 import { readReviewContext } from "./evidence.js";
-import { reviewPrompt } from "./prompt.js";
+import { reviewPrompt, type ReviewPromptInput } from "./prompt.js";
+import { previousReviewHead, repairDiff } from "./repair.js";
 import { earlierReviews } from "./rounds.js";
 import { computeRisk, riskConfig, type ModelTier } from "./risk.js";
 import { deriveFamily, workerRole, type RoleMapping } from "./roles.js";
@@ -341,19 +342,25 @@ export class ReviewPolicy {
       }),
     );
 
-    const prompt = reviewPrompt({
+    const earlier = earlierReviews(events, stage.name, visit);
+    const ask: ReviewPromptInput = {
       title: `stage \`${stage.name}\``,
       context: readReviewContext(events, input.request),
       diff: renderDiff(diff, settings.maxDiffBytes),
       instructions: stage.prompt,
-      standing: {
-        visit,
-        maxVisits: input.maxVisits,
-        earlier: earlierReviews(events, stage.name, visit),
-      },
+      standing: { visit, maxVisits: input.maxVisits, earlier },
       protocol: input.protocol,
-    });
-    return { kind: "review", prompt, events: out };
+    };
+    // From the second review on, the thing under review is the repair (docs/review.md).
+    if (earlier.length > 0)
+      ask.repair = await repairDiff({
+        workspace: input.workspace,
+        diff,
+        since: previousReviewHead(events, stage.name, visit),
+        review: earlier.length,
+        maxBytes: settings.maxDiffBytes,
+      });
+    return { kind: "review", prompt: reviewPrompt(ask), events: out };
   }
 
   /** The reviewer recorded for a visit of a review stage, read from the log. */

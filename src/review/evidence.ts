@@ -37,9 +37,15 @@ interface CheckEvidence {
 }
 
 export interface ReviewContext {
-  /** `proof-plan` when the task has an approved proof plan; otherwise the task's request is the criterion. */
-  criteriaSource: "proof-plan" | "request";
+  /**
+   * `proof-plan` when the task has an approved proof plan; else `request-criteria` when criteria
+   * were given with the request (`ofs run --criteria`); otherwise the task's request is the
+   * criterion.
+   */
+  criteriaSource: "proof-plan" | "request-criteria" | "request";
   criteria: Criterion[];
+  /** `request-criteria`: the request's own text, shown as context beside its criteria. */
+  request?: string;
   /** Latest evidence per criterion; empty when the runtime collected none. */
   proof: ProofEvidence[];
   /** Latest result of each check command, per stage and check name. */
@@ -54,6 +60,17 @@ const CheckRan = z.object({
   exitCode: z.number().nullable().catch(null),
   timedOut: z.unknown().optional(),
 });
+
+/** The criteria `task.created` carries, as a reader of any log sees them: odd values give none. */
+const Created = z.object({
+  criteria: z.array(z.object({ id: z.string(), text: z.string() })).catch([]),
+});
+
+/** The criteria given with the task's request (`src/exec/criteria.ts`); empty without any. */
+function requestCriteria(events: readonly LooseEvent[]): Criterion[] {
+  const created = events.find((e) => e.type === "task.created");
+  return Created.safeParse(created?.payload).data?.criteria ?? [];
+}
 
 /** Reads the criteria and evidence of a task from its events. */
 export function readReviewContext(
@@ -94,6 +111,15 @@ export function readReviewContext(
       checks: [...checks.values()],
     };
   }
+  const given = requestCriteria(events);
+  if (given.length > 0)
+    return {
+      criteriaSource: "request-criteria",
+      criteria: given,
+      request,
+      proof: [],
+      checks: [...checks.values()],
+    };
   return {
     criteriaSource: "request",
     criteria: [{ text: request }],

@@ -391,7 +391,7 @@
           "description": "true: this leaf stage's turn may not change files, as a review stage's turn may not. It writes the stage's outputs and a later stage makes the change. Not combinable with run or nested stages (docs/execution.md)."
         },
         "review": {
-          "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema.",
+          "description": "Marks a review stage (docs/review.md): true, or a mapping. Its worker must declare a role; its session is always fresh and its outputs follow the review result schema: an answer per acceptance criterion and findings that each say what they block as; the runtime derives the verdict.",
           "oneOf": [
             {
               "type": "boolean"
@@ -702,6 +702,21 @@
                 "$ref": "#/$defs/nonEmptyString"
               },
               "description": "Globs of test files, for testFilesChanged (default: *.test.*, *.spec.*, test/**, tests/**, **/__tests__/**)."
+            }
+          }
+        },
+        "request": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "What a request must come with before a task is created from it (docs/config.md).",
+          "properties": {
+            "criteria": {
+              "type": "string",
+              "enum": [
+                "optional",
+                "required"
+              ],
+              "description": "optional (default): a task may be started with or without acceptance criteria. required: a task without acceptance criteria (ofs run --criteria, start_task's criteria) is refused before it exists."
             }
           }
         },

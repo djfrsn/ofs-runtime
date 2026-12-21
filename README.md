@@ -378,8 +378,10 @@ Try it with [`examples/proof-factory`](examples/proof-factory). Details:
   different model family first, then a different model, then the same model in a new session.
   The level is recorded in the log and on the evidence sheet. Model names are examples: use the
   ones your account offers.
-- **The reviewer sees only the criteria, the diff and the runtime's evidence**, under an
-  adversarial brief, always in a new session. It never sees the author's conversation or summary.
+- **The reviewer sees only the criteria, the diff and the runtime's evidence**, always in a new
+  session. It answers each acceptance criterion as met or not met; beyond the criteria only a
+  security hole, lost data or a regression sends a change back, and the runtime derives the
+  verdict. It never sees the author's conversation or summary.
 - **Risk tiers** are computed from factory rules (paths touched, diff size, whether tests
   changed) and a tier you declare with `ofs run --risk`. Low: machine checks only. Medium: the
   reviewer. High: an escalation model, chosen for independence among the entries that have one

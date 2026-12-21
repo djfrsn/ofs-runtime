@@ -52,12 +52,15 @@ export function parseNumstat(text: string): ChangedFile[] {
   return out;
 }
 
-/** `git diff base head` in `cwd`: the patch and the changed files. */
+/** `git diff base head` in `cwd`: the patch and the changed files, of `paths` only when given. */
 export async function gitDiff(
   cwd: string,
   base: string,
   head: string,
+  paths: readonly string[] = [],
 ): Promise<{ text: string; files: ChangedFile[] }> {
+  const only =
+    paths.length > 0 ? ["--", ...paths.map((p) => `:(literal)${p}`)] : [];
   // Git prints numstat, one blank line, then the patch. Paths containing newlines
   // are quoted by Git, so the first blank line cannot be inside a numstat row.
   const args = [...CONFIG, "diff", ...DIFF_FLAGS];
@@ -68,6 +71,7 @@ export async function gitDiff(
       "--patch",
       base,
       head,
+      ...only,
     ]);
     if (combined.code !== 0)
       throw new Error(
@@ -92,7 +96,7 @@ export async function gitDiff(
     )
       throw error;
   }
-  const patch = await git(cwd, [...args, base, head]);
+  const patch = await git(cwd, [...args, base, head, ...only]);
   if (patch.code !== 0)
     throw new Error(
       `git diff ${base.slice(0, 12)} ${head.slice(0, 12)} failed: ${patch.stderr.trim()}`,
@@ -104,6 +108,7 @@ export async function gitDiff(
     "--no-renames",
     base,
     head,
+    ...only,
   ]);
   if (numstat.code !== 0)
     throw new Error(`git diff --numstat failed: ${numstat.stderr.trim()}`);

@@ -33,6 +33,7 @@ import type {
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
+  TaskCriteriaPayload,
   TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
@@ -46,9 +47,8 @@ import type {
 export * from "./event-payloads.js";
 
 /**
- * The event log: one append-only log per factory, the source of truth of every run.
- * Every type and payload is documented in `docs/events.md`. Bump `EVENT_SCHEMA_VERSION` on any
- * incompatible change and keep readers able to read older versions.
+ * The event log: one append-only log per factory, the source of truth of every run (`docs/events.md`).
+ * Bump `EVENT_SCHEMA_VERSION` on any incompatible change and keep readers able to read older versions.
  */
 export const EVENT_SCHEMA_VERSION = 1;
 
@@ -77,7 +77,7 @@ type ModulePayloads = HoldPayloadMap &
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
-  "task.created": {
+  "task.created": TaskCriteriaPayload & {
     request: string;
     entryStage?: string;
     risk?: RiskTier;

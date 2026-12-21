@@ -89,7 +89,7 @@ export function commitOnRemote(
 /** The `review` stage of a factory that has its change reviewed before it delivers. */
 const REVIEW_STAGE = `    review:
       worker: reviewer
-      prompt: Pay attention to inputs the tests do not cover.
+      prompt: For each criterion, name the test that shows it, or say that no test does.
       x-ofs:
         review: true
       to: deliver

@@ -19,6 +19,7 @@ import {
   reviewRules,
   writeReviewFactory,
   writeRoles,
+  reviewResult,
 } from "./helpers.js";
 import { ANTHROPIC_ONLY, MIXED } from "./machines.js";
 
@@ -50,12 +51,9 @@ describe("the author", () => {
 
   it("a reviewer that edits a file is never the author of the next review", async () => {
     const { home, repo } = await registered(temp, ANTHROPIC_ONLY);
-    const findings = {
-      verdict: "changes_requested",
-      findings: [
-        { file: "src/greet.js", line: 1, severity: "low", description: "x" },
-      ],
-    };
+    const findings = reviewResult([
+      { file: "src/greet.js", line: 1, severity: "low", description: "x" },
+    ]);
     const drivers = fakeDrivers(
       reviewRules({
         extra: [

@@ -35,7 +35,12 @@ import {
 } from "../helpers/fake-gh.js";
 import { readConfig } from "../../src/registry/config.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
-import { factoryCopy, ownFactoryRules } from "./own-factory-yaml.js";
+import {
+  factoryCopy,
+  OWN_CRITERIA,
+  ownCriteriaFile,
+  ownFactoryRules,
+} from "./own-factory-yaml.js";
 import {
   cli,
   fakeDrivers,
@@ -112,19 +117,31 @@ async function setup(options: {
       visit,
       reply: reply.done({
         verdict: "changes_requested",
+        criteria: [{ id: "AC1", met: false, evidence: "scripted" }],
         findings: [
           {
             severity: "high",
             file: "docs/note1.md",
             line: 1,
             description: "needs correction",
+            blocks: "criterion",
           },
         ],
       }),
     });
   }
   const drivers = fakeDrivers(script);
+  const criteria = ownCriteriaFile(temp("criteria"));
+  const opts = {
+    home,
+    cwd: checkout,
+    driverFactory: drivers.factory,
+    env: gh.env,
+  };
   return {
+    /** Starts a task; this factory refuses a request without acceptance criteria. */
+    run: (request: string) =>
+      cli(["run", request, "--criteria", criteria], opts),
     home,
     factory,
     remote,
@@ -136,12 +153,7 @@ async function setup(options: {
         .split("\n")
         .filter((line) => line.trim() !== "")
         .map((line) => parseJson(CheckRunLine, line)),
-    opts: {
-      home,
-      cwd: checkout,
-      driverFactory: drivers.factory,
-      env: gh.env,
-    },
+    opts,
   };
 }
 
@@ -235,7 +247,7 @@ describe("a task of factory/", () => {
       gh: [...noPrThen(42, PR_URL), createsPr(PR_URL), editsPr(PR_URL)],
     });
     const before = refsOf(s.remote);
-    const run = await cli(["run", "Add greet()."], s.opts);
+    const run = await s.run("Add greet().");
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     const branch = `ofs/${taskId}`;
@@ -321,7 +333,7 @@ describe("a task of factory/", () => {
       files: DOCS_ONLY,
       gh: [NO_OPEN_PR, createsPr(PR_URL)],
     });
-    const run = await cli(["run", "Write a note."], s.opts);
+    const run = await s.run("Write a note.");
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
     expect(run.out).toContain(`task ${taskId} completed`);
@@ -346,7 +358,7 @@ describe("factory verification", () => {
       kickbacks: 2,
       gh: [NO_OPEN_PR, createsPr(PR_URL)],
     });
-    const run = await cli(["run", "Revise a note."], s.opts);
+    const run = await s.run("Revise a note.");
     const events = logOf(s, taskIdFrom(run.out));
     expect(
       events.filter((e) => e.type === "check.ran").map((e) => e.stage),
@@ -359,7 +371,7 @@ describe("factory verification", () => {
       files: (visit) => (visit === 1 ? { broken: "bad" } : { broken: "fixed" }),
       gh: [NO_OPEN_PR, createsPr(PR_URL)],
     });
-    const run = await cli(["run", "Fix it."], s.opts);
+    const run = await s.run("Fix it.");
     const events = logOf(s, taskIdFrom(run.out));
     expect(stagesOf(events)).toEqual([
       "implement",
@@ -393,7 +405,7 @@ describe("factory verification", () => {
       files: () => ({ dirty: "test" }),
       gh: [NO_OPEN_PR, createsPr(PR_URL)],
     });
-    const run = await cli(["run", "Check for generated changes."], s.opts);
+    const run = await s.run("Check for generated changes.");
     const events = logOf(s, taskIdFrom(run.out));
     const results = events.flatMap((e) =>
       e.type === "check.ran" && e.stage === "deliver" ? [e.payload] : [],
@@ -427,7 +439,9 @@ describe("factory verification", () => {
       const prepared = await runtime.prepare(
         present(readConfig(env).factories[0], "registered factory"),
       );
-      const task = prepared.executor.createTask("Write a note.");
+      const task = prepared.executor.createTask("Write a note.", {
+        criteria: OWN_CRITERIA,
+      });
       id = task.id;
       prepared.onStep(({ step }) => {
         if (

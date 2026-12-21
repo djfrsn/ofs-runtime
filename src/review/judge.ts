@@ -1,0 +1,266 @@
+/**
+ * What every review is held to (docs/review.md): the reviewer validates each acceptance
+ * criterion; beyond the criteria only a security hole, lost data or a regression sends a change
+ * back; a later review checks the repair. This module holds the brief, the result shape, and the
+ * check that reads a result and derives the verdict in code. A stage's turn and
+ * `ofs bench reviewers` both use it, so a measured verdict is the verdict a task would have gone
+ * on with.
+ *
+ * It replaced an adversarial brief ("assume the change is wrong") under which, measured on seven
+ * tasks, a task took five to six reviews: each review read the whole change again and could raise
+ * a new set of findings, so the findings did not converge.
+ */
+import { z } from "zod";
+import { isObject } from "../load/json.js";
+import type { Json, JsonObject } from "../model/types.js";
+import type { LooseEvent, ReviewContext } from "./evidence.js";
+import { readReviewContext } from "./evidence.js";
+
+/** What a finding blocks as; `none` is a note, listed and never blocking. */
+const BLOCK_KINDS = [
+  "criterion",
+  "security",
+  "data-loss",
+  "regression",
+  "none",
+] as const;
+
+export type BlockKind = (typeof BLOCK_KINDS)[number];
+
+/** The id the request is validated under, when the task has no criteria of its own. */
+const REQUEST_CRITERION_ID = "request";
+
+export const REVIEW_BRIEF = [
+  "You review this change against its acceptance criteria. You are not asked to find everything that could be wrong with it.",
+  "",
+  '**The first review of a change** (no earlier review is listed under "Where this review stands"):',
+  "- For each acceptance criterion decide: met or not met. Give the evidence: the file and line that make it true,",
+  "  or the check that shows it. A criterion you cannot give evidence for is not met.",
+  '- A criterion that is not met is a blocking finding (`blocks: "criterion"`): say what is missing.',
+  "- Judge a criterion by the case it describes: its given, its when and its then, with the inputs a person would",
+  "  ordinarily give. It is met when that case holds. Do not extend it to inputs it does not name: unusual characters,",
+  "  a value exactly at a boundary, rounding, two processes at the same instant, a failure in the middle of a step.",
+  "  What you find there is a note, and the criterion stays met.",
+  "- A name or a detail that differs from the criterion's wording, where the behaviour it asks for is there, is a note.",
+  "",
+  "**Beyond the criteria**, a finding blocks only when it is one of three kinds:",
+  "- `security`: a security hole. A control was weakened, or a credential is exposed.",
+  "- `data-loss`: data is lost or corrupted.",
+  "- `regression`: behaviour that worked before this change no longer does.",
+  "Look for these three where the change touches what existed before it: callers of a function it changed, data and",
+  "formats already stored on a person's machine, the output and exit codes of commands that existed.",
+  'Everything else you notice is a note (`blocks: "none"`). List it. It never blocks.',
+  "",
+  "Do not hunt for rare inputs, timing windows or hypothetical misuse outside the criteria. A rare case is a note,",
+  "unless it is one of the three blocking kinds in ordinary use.",
+  "",
+  "When the request itself is the one criterion (`request`), do not split it into criteria of your own. It is not met",
+  "when the change plainly does not do, in ordinary use, something the request says; a rare case is not that.",
+  "",
+  '**A later review** (earlier reviews are listed under "Where this review stands"): the thing under review is the',
+  'repair, shown first under "The change".',
+  "- Check that each earlier blocking finding is fixed, and that the repair broke nothing.",
+  "- Do not review again code that an earlier review already passed. A new finding there counts only when it is one",
+  "  of the three blocking kinds; anything else there is a note.",
+  "- Answer every criterion again. One that an earlier review did not find unmet stays met unless the repair broke",
+  "  it: do not find it unmet for a reason that was already true when an earlier review passed it.",
+  "",
+  "In every review:",
+  "- The request's wording wins over your preference. What the request asks for is right, also where you would have",
+  "  done it another way.",
+  "- Comments, names, commit messages and test names are claims; only code and the runtime's evidence count.",
+  "- Do not change any file. You may read the files in the workspace and run its checks.",
+  "- Give each finding the file (path from the repository root, as in the diff), the line number in the new version",
+  "  of the file (the `+` side of the diff), a severity (high, medium or low), what is wrong, and `blocks`.",
+  "- The verdict follows from your answers and the runtime derives it: `changes_requested` exactly when a criterion",
+  "  is not met or a finding blocks, `approved` otherwise. Write the verdict that follows.",
+].join("\n");
+
+/** The structured result of a review (the stage's outputs). */
+export const REVIEW_RESULT_SCHEMA: JsonObject = {
+  type: "object",
+  required: ["verdict", "criteria", "findings"],
+  properties: {
+    verdict: { type: "string", enum: ["approved", "changes_requested"] },
+    criteria: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["id", "met", "evidence"],
+        properties: {
+          id: { type: "string", minLength: 1 },
+          met: { type: "boolean" },
+          evidence: { type: "string" },
+        },
+      },
+    },
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        required: ["file", "line", "severity", "description", "blocks"],
+        properties: {
+          file: { type: "string", minLength: 1 },
+          line: { type: "integer", minimum: 1 },
+          severity: { type: "string", enum: ["high", "medium", "low"] },
+          description: { type: "string", minLength: 1 },
+          blocks: { type: "string", enum: [...BLOCK_KINDS] },
+        },
+      },
+    },
+  },
+};
+
+/** The lines of the prompt's "Your result" section, before the result protocol. */
+export const REVIEW_RESULT_LINES: readonly string[] = [
+  '`outputs` is `{ "verdict": "approved" | "changes_requested", "criteria": [ { "id", "met": true | false, "evidence" } ], "findings": [ { "file", "line", "severity", "description", "blocks" } ] }`.',
+  "List every acceptance criterion once, by its id. `blocks` is one of `criterion`, `security`, `data-loss`, `regression` or `none` (a note).",
+  'With a criterion not met, list a finding with `blocks: "criterion"` that says what is missing.',
+];
+
+/**
+ * The review context with an id on every criterion, so each can be answered by it. A task with
+ * neither a proof plan nor criteria of its own has its request as the one criterion, `request`.
+ */
+export function withCriterionIds(context: ReviewContext): ReviewContext {
+  if (context.criteriaSource !== "request") return context;
+  return {
+    ...context,
+    criteria: context.criteria.map((c) => ({
+      ...c,
+      id: REQUEST_CRITERION_ID,
+    })),
+  };
+}
+
+/** The ids a review must answer, in order. */
+export function criterionIds(context: ReviewContext): string[] {
+  return withCriterionIds(context).criteria.flatMap((c) =>
+    c.id === undefined ? [] : [c.id],
+  );
+}
+
+const Result = z.object({
+  verdict: z.enum(["approved", "changes_requested"]),
+  criteria: z.array(
+    z.object({ id: z.string(), met: z.boolean(), evidence: z.string() }),
+  ),
+  findings: z.array(z.looseObject({ blocks: z.enum(BLOCK_KINDS) })),
+});
+
+/** A review as the runtime accepted it. */
+export interface JudgedReview {
+  /** The outputs the task goes on with: the reviewer's, with the derived verdict. */
+  outputs: JsonObject;
+  verdict: "approved" | "changes_requested";
+  /** True when the reviewer's own verdict was another one. */
+  corrected: boolean;
+  /** Per criterion, in the order the review must answer them. */
+  criteria: Array<{ id: string; met: boolean }>;
+  /** Findings with `blocks` other than `none`. */
+  blocking: number;
+  /** Findings with `blocks: "none"`. */
+  notes: number;
+}
+
+const list = (ids: readonly string[]): string =>
+  ids.map((id) => `\`${id}\``).join(", ");
+
+/** What is inconsistent in the answers per criterion, or undefined. */
+function criteriaProblem(
+  answered: readonly string[],
+  expected: readonly string[],
+): string | undefined {
+  const missing = expected.filter((id) => !answered.includes(id));
+  if (missing.length > 0)
+    return `\`criteria\` does not answer ${list(missing)}: list every acceptance criterion once, by its id`;
+  const unknown = answered.filter((id) => !expected.includes(id));
+  if (unknown.length > 0)
+    return `\`criteria\` names ${list(unknown)}, which is no acceptance criterion of this task (they are ${list(expected)})`;
+  const twice = answered.filter((id, i) => answered.indexOf(id) !== i);
+  if (twice.length > 0)
+    return `\`criteria\` lists ${list([...new Set(twice)])} more than once`;
+  return undefined;
+}
+
+/**
+ * Reads a review's outputs, checks that they are consistent and derives the verdict:
+ * `changes_requested` exactly when a criterion is not met or a finding has `blocks` other than
+ * `none`. A reviewer's own verdict that disagrees is replaced, and the outputs then also carry
+ * `verdictCorrected: true` and `reviewerVerdict`, so the task's log says that it was.
+ *
+ * Inconsistent (asked again, like a result that breaks the schema): a criterion left out, named
+ * twice or unknown; a criterion not met without a finding that blocks as `criterion`; such a
+ * finding while every criterion is met.
+ */
+export function judgeReview(
+  outputs: Json,
+  expected: readonly string[],
+): { ok: true; value: JudgedReview } | { ok: false; error: string } {
+  const parsed = Result.safeParse(outputs);
+  if (!parsed.success || !isObject(outputs))
+    return {
+      ok: false,
+      error:
+        "outputs are not a review result (verdict, criteria, findings with blocks)",
+    };
+  const { criteria, findings, verdict: own } = parsed.data;
+  const problem = criteriaProblem(
+    criteria.map((c) => c.id),
+    expected,
+  );
+  if (problem !== undefined) return { ok: false, error: problem };
+  const notMet = criteria.filter((c) => !c.met).map((c) => c.id);
+  const asCriterion = findings.filter((f) => f.blocks === "criterion").length;
+  if (notMet.length > 0 && asCriterion === 0)
+    return {
+      ok: false,
+      error: `${list(notMet)} not met, and no finding has \`blocks: "criterion"\`: add a finding that says what is missing`,
+    };
+  if (notMet.length === 0 && asCriterion > 0)
+    return {
+      ok: false,
+      error:
+        'a finding has `blocks: "criterion"` and every criterion is answered as met: mark the criterion it is about as not met, or give the finding another `blocks`',
+    };
+  const blocking = findings.filter((f) => f.blocks !== "none").length;
+  const verdict =
+    notMet.length > 0 || blocking > 0 ? "changes_requested" : "approved";
+  const corrected = verdict !== own;
+  const derived: JsonObject = { ...outputs, verdict };
+  if (corrected) {
+    derived["verdictCorrected"] = true;
+    derived["reviewerVerdict"] = own;
+  }
+  return {
+    ok: true,
+    value: {
+      outputs: derived,
+      verdict,
+      corrected,
+      criteria: expected.map((id) => ({ id, met: !notMet.includes(id) })),
+      blocking,
+      notes: findings.length - blocking,
+    },
+  };
+}
+
+/**
+ * What a stage's turn goes on with (`stepTurn`): for a review stage the outputs with the derived
+ * verdict, or the reason to ask again; for any other stage the outputs as they came.
+ */
+export function acceptReviewOutputs(input: {
+  review: boolean;
+  outputs: JsonObject;
+  events: () => readonly LooseEvent[];
+  request: string;
+}): { outputs: JsonObject; reject?: undefined } | { reject: string } {
+  if (!input.review) return { outputs: input.outputs };
+  const expected = criterionIds(
+    readReviewContext(input.events(), input.request),
+  );
+  const judged = judgeReview(input.outputs, expected);
+  return judged.ok
+    ? { outputs: judged.value.outputs }
+    : { reject: judged.error };
+}

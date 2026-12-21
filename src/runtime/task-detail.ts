@@ -5,6 +5,8 @@
  * control room's task page are built from.
  */
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
+import { taskCriteria } from "../exec/criteria.js";
+import type { TaskCriterion } from "../exec/events.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-log.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
@@ -62,6 +64,8 @@ export interface TaskDetail extends TaskSummary {
   outputs: Record<string, { visit: number; outputs: Json }>;
   visits: Record<string, number>;
   result?: Json;
+  /** The acceptance criteria given with the request (`ofs run --criteria`); absent without any. */
+  criteria?: TaskCriterion[];
   /** The task's workspace folder. */
   workspace: string;
   /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
@@ -196,6 +200,8 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
+  const criteria = taskCriteria(store.eventsOf(task.id, ["task.created"]));
+  if (criteria.length > 0) detail.criteria = criteria;
   if (options.reportedEffort !== false)
     detail.reportedEffort = turnEfforts(
       store.eventsOf(task.id, ["turn.completed"]),

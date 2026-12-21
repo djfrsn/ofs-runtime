@@ -45,9 +45,6 @@
     "src/resolve/params.ts": {
       "type assertion": 1
     },
-    "src/review/bench/run.ts": {
-      "type assertion": 1
-    },
     "src/review/diff.ts": {
       "type assertion": 1
     }
@@ -181,17 +178,11 @@
     "src/resolve/refs.ts": {
       "typescript(no-non-null-assertion)": 2
     },
-    "src/review/bench/run.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
     "src/review/diff.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/review/policy.ts": {
       "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/review/prompt.ts": {
-      "unicorn(no-thenable)": 1
     },
     "src/review/risk.ts": {
       "anti-slop(no-runtime-typeof)": 4

@@ -327,7 +327,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--criteria <file>] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -339,6 +339,34 @@ asks for something this machine cannot enforce (for example hooks), or has a wor
 machine does not map. `--stage` is also refused (exit 2) when the stage delivers, or reaches a
 delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
+
+**`--criteria <file>`** gives the request its **acceptance criteria**: what must be true when the
+work is done, best written as given/when/then. The file is plain text in one of two forms:
+
+- **a numbered list**, when any line starts with a number and `.` or `)`: each such line starts a
+  criterion, and the lines up to the next numbered line belong to it;
+- **paragraphs** otherwise: each block of lines between blank lines is one criterion.
+
+A line that starts with `#` is a heading and is left out. The numbers in the file are not kept:
+the criteria are recorded on `task.created` as `{ id, text }` with the ids `AC1`, `AC2`, ... in
+the order of the file (decision 418). `ofs show` lists them (field `criteria` with
+`--json`). Every implementing stage's prompt carries them as a section after the request, so the
+implementer builds and tests against the list, and a review answers each one by its id
+([`review.md`](review.md#the-review-stage)). A file that is missing, holds no criterion, holds
+more than 50, holds one longer than 4000 characters, or has text before the first item of a
+numbered list is a usage error (exit 2) before the task exists.
+
+```console
+$ cat criteria.txt
+1. Given a name, when greet is called, then it returns "Hello, <name>!".
+2. Given no name, when greet is called, then it returns "Hello, world!".
+$ ofs run "Add greet to src/greet.js" --criteria criteria.txt
+```
+
+A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
+request without criteria is refused before the task exists (exit 2), in the same words for
+`ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
+(decision 419).
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
@@ -1159,17 +1187,36 @@ on stderr, and makes the command exit 1. See [`measure.md`](measure.md).
 
 `ofs bench report <run-id> [--json] [--out <file.md>]` prints a stored report again.
 
-### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
+### `ofs bench reviewers [--config <name> ...] [--case <id> ...] [--case-dir <dir> ...] [--repeat N] [--suite <dir>] [--repo <dir>] [--json] [--out <file.md>]`
 
 Measures reviewer models: each configuration reviews each case (a change with one planted bug,
 or a clean control) in a new session, with the prompt a review stage builds. Catches and false
 alarms are decided in code. Prints, per configuration, catches / planted, false alarms / clean,
-errors, time, tokens and cost, and the outcome of every case. Needs no factory; uses this
+errors, time, tokens and cost, and the outcome of every case. An adapter that reports tokens
+and no cost (Codex) gets an estimate at the built-in price of the model, marked `~` in the
+table and "about" in the progress lines; a model without a price shows `n/a`. Needs no factory; uses this
 machine's adapters and permission policy. `--suite` is a directory with `cases.yaml` and
 `configs.yaml` (default: the suite shipped in `examples/bench/reviewers`); `--repo` reuses a
 fixture repository built earlier (default: build one in a temp directory). Every pinned SHA is
 checked before the first turn. Exit 1 on an unknown configuration, case or adapter, or a
 fixture that does not hold the pinned commits. See [`review.md`](review.md).
+
+`--case-dir <dir>` (repeatable) reviews a case given as **plain files**, which is how a recorded
+review round is replayed: `request.txt` and `change.diff`, and optionally `criteria.txt` (the
+format of `ofs run --criteria`), `repair.diff` (what changed since the previous review) and
+`earlier.json` (the earlier reviews' results, oldest first). With `checkout.txt` (a repository's
+path on the first line, a commit of it on the second) the reviewer works in a worktree of that
+commit and can read the code as a stage's reviewer can; without it, in an empty directory with
+the change in the prompt only. The case's id is the directory's name. Such a case needs no fixture repository, has no expected outcome (`replayed`) and counts as
+neither planted nor clean; with `--case-dir`, the suite's own cases run only when `--case` names
+them. `--repeat N` (1 to 50) reviews each case N times per configuration, each in a session of its
+own. The report has one line per review: the verdict the runtime derives from the answers (marked
+when the reviewer's own was another), the blocking findings, the notes, and each criterion as met
+or not met ([`review.md`](review.md#measuring-reviewers-ofs-bench-reviewers)).
+
+```console
+$ ofs bench reviewers --case-dir rounds/t-k3m9qa-review-3 --config sonnet --repeat 3
+```
 
 The summary of a real run (three planted cases and one clean case; see [`status.md`](status.md)):
 

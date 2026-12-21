@@ -14,7 +14,7 @@ import {
   deliverSettings,
   type DeliverSpec,
 } from "../deliver/settings.js";
-import { REVIEW_RESULT_SCHEMA } from "../review/prompt.js";
+import { REVIEW_RESULT_SCHEMA } from "../review/judge.js";
 import {
   postReviewSettings,
   type PostReviewSpec,

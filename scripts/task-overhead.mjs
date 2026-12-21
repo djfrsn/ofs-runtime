@@ -171,16 +171,22 @@ function verificationRules(reply) {
         turn.meta.visit < 3
           ? reply.done({
               verdict: "changes_requested",
+              criteria: [{ id: "request", met: false, evidence: "scripted" }],
               findings: [
                 {
                   file: "docs/note.md",
                   line: 1,
                   severity: "medium",
                   description: "Revise the note.",
+                  blocks: "criterion",
                 },
               ],
             })
-          : reply.done({ verdict: "approved", findings: [] }),
+          : reply.done({
+              verdict: "approved",
+              criteria: [{ id: "request", met: true, evidence: "scripted" }],
+              findings: [],
+            }),
     },
   ];
 }
@@ -198,7 +204,11 @@ function rules(reply) {
       { summary: "wrote a note" },
       { files: { "docs/note.md": "# a note\n" } },
     ),
-    stage("review", { verdict: "approved", findings: [] }),
+    stage("review", {
+      verdict: "approved",
+      criteria: [{ id: "request", met: true, evidence: "scripted" }],
+      findings: [],
+    }),
     stage("deliver", {
       title: "Add a note",
       summary: "Adds docs/note.md.",
