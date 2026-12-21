@@ -80,9 +80,10 @@ The level a **review** runs at is resolved when the visit starts and recorded in
 1. the level the task asked for for that role (`ofs run --effort reviewer=<level>`);
 2. the `reasoningLevel` of the entry the reviewer was chosen from — its `escalation`'s at high
    risk, since the escalation decides which **model** reviews and the entry decides its level;
-3. the review worker's own `harness.reasoningLevel`, which the role mapping keeps when it names
-   none — only when the chosen reviewer runs on that worker's own adapter, because a level means
-   nothing on an adapter that was never asked whether it offers it;
+3. the level the review worker itself runs at (the mapping's, or the factory worker's where the
+   mapping names none), but only when the chosen reviewer **is** that worker as this machine
+   mapped it: the same adapter and the same model. A level was settled for one model, so another
+   entry's model — an escalation, or a candidate — inherits nothing from it;
 4. else the level the agent uses by default.
 
 A role the machine does not map, or a mapping that names an adapter the machine does not have,

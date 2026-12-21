@@ -102,8 +102,9 @@ describe("the reasoning level of a session", () => {
       ),
     );
     expect(error.code).toBe("config");
+    // The list is the one that model offers: `mock-large` has the extra level, `mock-small` not.
     expect(error.message).toContain(
-      "does not offer reasoning level `ultra`. It offers: low, high.",
+      "does not offer reasoning level `ultra`. It offers: low, high, extra.",
     );
   });
 });

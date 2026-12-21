@@ -92,7 +92,8 @@ of the levels the machine config gives the roles — the same forms as `ofs run 
 ([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)):
 `["high"]` is the level of the role `worker` (the one that does the work) and `["reviewer=high"]`
 names another role. One entry per role; the same role twice, an empty level, a level that is not
-a plain word and a role name that is not one are tool errors before the task is created. The level
+a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
+all) and a role name that is not one are tool errors before the task is created. The level
 holds for the whole task and is on its record (`effort`), which `get_task` returns. Pass it only
 when the user asks for a level: which levels an agent offers is the agent's own business, and
 nothing in the runtime chooses one.

@@ -32,13 +32,21 @@ export interface AdapterModels {
   adapter: string;
   /** The ACP config option the list came from. Absent when the agent reports none. */
   option?: string;
-  /** The model a session gets when none is selected. */
+  /**
+   * The model the session was on when the lists below were read: the one the agent starts with,
+   * or the one `selected` asked for.
+   */
   default?: string;
+  /**
+   * The model this inspection selected itself (`ofs models --model <id>`), when one was asked
+   * for. Absent otherwise, and then `default` is the agent's own choice.
+   */
+  selected?: string;
   models: AdapterModel[];
   /** The environment variable this adapter passes `harness.model` in, when it has one. */
   env?: string;
   /**
-   * The reasoning levels the agent offers for the session's default model, through the adapter's
+   * The reasoning levels the agent offers for the model the session is on, through the adapter's
    * `reasoningVia` route: what a role's `reasoningLevel` and `ofs run --effort` may be
    * (decision D-run-4). Absent when the agent reports no such option (another model may offer
    * one).
@@ -128,7 +136,10 @@ export async function listAdapterModels(
         options: created.configOptions ?? [],
       };
       if (options.model !== undefined) ask.model = options.model;
-      return modelList(name, adapter, await selectedOptions(ask));
+      const found = modelList(name, adapter, await selectedOptions(ask));
+      // `selectedOptions` threw unless the session is really on the asked-for model.
+      if (options.model !== undefined) found.selected = options.model;
+      return found;
     } finally {
       await started.closeSession(created.sessionId);
     }
@@ -151,7 +162,9 @@ interface SelectModelAsk {
 /**
  * The session's config options after the asked-for model was selected, so the reasoning levels
  * are read for that model and not for the agent's default (a run selects the model first too).
- * A model the agent rejects throws a `config` error that lists the ids it offers, as a run does.
+ * Every way this can fail is the way a run fails on the same model (`configureSession`): an
+ * adapter that cannot select one at all, an id the agent rejects, and an agent that answers but
+ * reports the old model — so what this command prints is never for a model a turn could not get.
  */
 async function selectedOptions(
   ask: SelectModelAsk,
@@ -159,12 +172,20 @@ async function selectedOptions(
   const { model } = ask;
   if (model === undefined) return ask.options;
   const option = findOption(ask.options, ask.adapter.modelVia);
-  // No model option: for an adapter with an environment route the process already carries the
-  // model, and for any other one the agent decides its model itself.
-  if (!option) return ask.options;
-  if (String(option.currentValue) === model) return ask.options;
+  if (!option) {
+    // The process was started with the model in its environment, so the session has it already.
+    if (ask.adapter.modelVia.env) return ask.options;
+    throw new HarnessError(
+      "config",
+      ask.name,
+      `Agent \`${ask.name}\` offers no model option, so model \`${model}\` cannot be selected.`,
+    );
+  }
+  const before = String(option.currentValue);
+  if (before === model) return ask.options;
+  let updated: SessionConfigOption[];
   try {
-    return await ask.agent.setConfigOption(ask.sessionId, option.id, model);
+    updated = await ask.agent.setConfigOption(ask.sessionId, option.id, model);
   } catch (error) {
     const values = optionChoices(option)
       .map((choice) => choice.value)
@@ -176,6 +197,44 @@ async function selectedOptions(
       { cause: error },
     );
   }
+  return switchedModel({
+    name: ask.name,
+    optionId: option.id,
+    before,
+    model,
+    updated,
+  });
+}
+
+/** What `switchedModel` checks: the answer of `session/set_config_option` against what was asked. */
+export interface ModelSwitch {
+  name: string;
+  /** Id of the model config option, to find in the answer. */
+  optionId: string;
+  /** The value the option had before the request. */
+  before: string;
+  /** The model that was asked for. */
+  model: string;
+  /** The config options the agent answered with. */
+  updated: SessionConfigOption[];
+}
+
+/**
+ * The answered options, or a `config` error when the agent answered without switching. The agent
+ * may resolve the id itself (`claude-haiku-4-5` -> `haiku`), so what it reports need not equal
+ * what was asked for — but it must have changed, or nothing was selected and the levels read
+ * after it would be another model's (the turn driver refuses the same answer).
+ */
+export function switchedModel(ask: ModelSwitch): SessionConfigOption[] {
+  const now = ask.updated.find((o) => o.id === ask.optionId)?.currentValue;
+  if (now === undefined || String(now) === ask.before) {
+    throw new HarnessError(
+      "config",
+      ask.name,
+      `Agent \`${ask.name}\` did not switch to model \`${ask.model}\` (it reports \`${now === undefined ? "nothing" : String(now)}\`).`,
+    );
+  }
+  return ask.updated;
 }
 
 /** The reasoning levels of a session, through the adapter's `reasoningVia` route. */

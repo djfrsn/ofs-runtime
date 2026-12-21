@@ -20,12 +20,12 @@ const DEFAULT_EFFORT_ROLE = "worker";
  * offers its own, and `ofs models <adapter>` lists them), so only the shape is checked here.
  */
 const EFFORT_LEVEL_RULE =
-  "a plain word: letters, digits, `-` and `_`, at most 32 characters";
+  "a plain word: a letter or digit, then letters, digits, `-` and `_`, at most 32 characters in all";
 const LEVEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
 
 function pairProblem(role: string, level: string): string | undefined {
   if (!ROLE_NAME.test(role))
-    return `${JSON.stringify(role)} is not a role name: letters, digits, \`-\` and \`_\``;
+    return `${JSON.stringify(role)} is not a role name: a letter or digit, then letters, digits, \`-\` and \`_\``;
   if (!LEVEL_PATTERN.test(level))
     return `the level of role \`${role}\` is ${JSON.stringify(level)}, which is not ${EFFORT_LEVEL_RULE}`;
   return undefined;

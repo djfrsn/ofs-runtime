@@ -256,12 +256,20 @@ none.
 **`--model <id>`** selects that model in the session before the lists are read, the way a run
 does (the driver selects the model first, because the reasoning levels can depend on it). Use it
 to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
-one the agent happens to start with. A model the agent rejects is an error (exit 1) that lists
-the ids it offers; the model also goes into the agent's environment when the adapter takes it
-that way (`ANTHROPIC_MODEL` for Claude).
+one the agent happens to start with. The model goes into the agent's environment when the adapter
+takes it that way (`ANTHROPIC_MODEL` for Claude) and then through the model config option; what is
+printed is always for a model a turn could really get, so it is an error (exit 1) when the adapter
+offers no way to select one, when the agent rejects the id — the message lists the ids it offers —
+and when the agent answers but still reports the model it had. The model it selected is marked
+`(selected)` instead of `(default)`, and is the `selected` field with `--json`.
 
 ```console
 $ ofs models <adapter> --model careful-model
+adapter <adapter>: 2 models (option `model`)
+  fast-model     Fast model
+  careful-model  Careful model  (selected)
+use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+reasoning levels (option `effort`, for model careful-model (selected)): low, medium, high, highest; now medium
 ```
 
 An agent that reports no model list says so and exits 0 (for such an adapter the model is
@@ -301,11 +309,12 @@ every machine, the level included ([`review.md`](review.md#workers-without-a-rol
 
 The level itself is **not** checked against a list: each agent offers its own words for it, and a
 new one must not need a new release of the runtime. `ofs run` refuses (exit 2), before the task
-exists, only a level that is empty or is not a plain word (letters, digits, `-` and `_`, at most
-32 characters) and a role name that is not one. A level the agent does not offer fails the first
-turn of that worker with the list the agent does offer, as a model it does not offer does
-([`harness.md`](harness.md#sessions)); `ofs models <adapter>` prints that list before a task is
-started.
+exists, only a level that is empty or is not a plain word — a letter or digit first, then letters,
+digits, `-` and `_`, at most 32 characters in all — and a role name that is not one (a role name
+has the same shape). A level the agent does not offer fails the first turn of that worker with the
+list the agent does offer, as a model it does not offer does
+([`harness.md`](harness.md#sessions)); `ofs models <adapter> --model <id>` prints that list, for
+the model the role runs on, before a task is started.
 
 The level holds for the whole task: every session of that role, a session resumed in a later run,
 a task continued with `ofs resume`, a `ofs retry` and every rework round. It is recorded on

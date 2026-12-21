@@ -279,6 +279,30 @@ describe("the precedence of a reasoning level", () => {
     expect(levels(asked.calls, "reviewer")).toEqual(["high"]);
     expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
   });
+
+  // A level settled for one model is not lent to another: an escalation model that names none
+  // runs at the agent's default, and only an effort the task asks for raises it.
+  it("another entry's model inherits no level from the role's own", async () => {
+    const roles = {
+      ...ANTHROPIC_ONLY,
+      reviewer: {
+        adapter: "claude-code",
+        model: "sonnet",
+        reasoningLevel: "low",
+        escalation: { model: "claude-fable-5" },
+      },
+    } satisfies Roles;
+    const high = { risk: { default: "high" } };
+    const escalated = await runTask(roles, [], high);
+    expect(
+      await assignedLevel(escalated.home, escalated.taskId),
+    ).toBeUndefined();
+    expect(levels(escalated.calls, "reviewer")).toEqual([null]);
+
+    const asked = await runTask(roles, ["--effort", "reviewer=high"], high);
+    expect(await assignedLevel(asked.home, asked.taskId)).toBe("high");
+    expect(levels(asked.calls, "reviewer")).toEqual(["high"]);
+  });
 });
 
 describe("a level the person gave wrongly", () => {
@@ -289,7 +313,10 @@ describe("a level the person gave wrongly", () => {
       ["", "is not a plain word"],
       ["worker=", "is not a plain word"],
       ["very high", "is not a plain word"],
+      // A word starts with a letter or a digit, as the rule in the message says.
+      ["_high", "is not a plain word"],
       ["=high", "is not a role name"],
+      ["-reviewer=high", "is not a role name"],
       ["code reviewer=high", "is not a role name"],
     ]) {
       const run = await cli(

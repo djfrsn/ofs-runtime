@@ -16,9 +16,9 @@ export interface ModelsFlags {
 }
 
 /**
- * The reasoning levels the agent offers for the session's default model: what a role's
+ * The reasoning levels the agent offers for the model the session is on: what a role's
  * `reasoningLevel` and `ofs run --effort` may name. Another model may offer other levels, so the
- * line says which model these came from.
+ * line says which model these came from, and whether `--model` chose it.
  */
 function printLevels(io: CliIO, found: AdapterModels): void {
   const levels = found.levels;
@@ -28,8 +28,9 @@ function printLevels(io: CliIO, found: AdapterModels): void {
     );
     return;
   }
+  const model = `${found.default ?? "the agent's own"}${found.selected === undefined ? "" : " (selected)"}`;
   io.stdout(
-    `reasoning levels (option \`${levels.option}\`, for model ${found.default ?? "the agent's own"}): ${levels.values.join(", ")}; now ${levels.current}\n`,
+    `reasoning levels (option \`${levels.option}\`, for model ${model}): ${levels.values.join(", ")}; now ${levels.current}\n`,
   );
   io.stdout(
     "use one as a role's `reasoningLevel` in the machine config, or with `ofs run --effort`.\n",
@@ -53,11 +54,13 @@ function printModels(io: CliIO, found: AdapterModels): void {
     `adapter ${found.adapter}: ${found.models.length} model${found.models.length === 1 ? "" : "s"}${found.option ? ` (option \`${found.option}\`)` : ""}\n`,
   );
   const width = Math.max(...found.models.map((m) => m.id.length));
+  // The model the session is on is the agent's own default, unless `--model` chose it.
+  const marker = found.selected === undefined ? "(default)" : "(selected)";
   for (const model of found.models) {
     const parts = [
       model.name,
       model.group ? `in ${model.group}` : undefined,
-      model.default ? "(default)" : undefined,
+      model.default ? marker : undefined,
     ].filter((p) => p !== undefined);
     io.stdout(
       `  ${model.id.padEnd(width)}${parts.length > 0 ? `  ${parts.join("  ")}` : ""}\n`,

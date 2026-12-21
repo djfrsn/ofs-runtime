@@ -11,10 +11,26 @@ import {
   writeConfig,
   type MachineConfig,
 } from "../../src/registry/config.js";
+import { switchedModel } from "../../src/harness/models.js";
 import { MOCK_AGENT } from "../harness/helpers.js";
 import { cli, useTemp, parseJson, present } from "./helpers.js";
 
 const temp = useTemp();
+
+/** The model config option of a session, reporting this value as the current one. */
+function modelOption(value: string) {
+  return {
+    id: "model",
+    name: "model",
+    category: "model",
+    type: "select" as const,
+    currentValue: value,
+    options: [
+      { value: "mock-small", name: "mock-small" },
+      { value: "mock-large", name: "mock-large" },
+    ],
+  };
+}
 
 /** An adapter that runs the mock agent with the given environment. */
 function mock(env: Record<string, string>) {
@@ -78,14 +94,17 @@ describe("ofs models", () => {
 // Some agents offer the levels only for the model in use (Codex offers them after a model is
 // chosen), so a person must be able to ask for the model their task will really run on.
 describe("ofs models --model", () => {
+  // The scripted agent offers `extra` for `mock-large` only, so a command that read the levels
+  // from the session's first answer (before the model was selected) would fail here.
   it("selects the model first, so the levels are the ones that model offers", async () => {
     const run = await cli(["models", "mock", "--model", "mock-large"], {
       home: home(temp("state")),
     });
     expect(run.code, run.err).toBe(0);
-    expect(run.out).toContain("mock-large  Mock Large  (default)");
+    // The marker says this model was selected for the inspection, not that the agent prefers it.
+    expect(run.out).toContain("mock-large  Mock Large  (selected)");
     expect(run.out).toContain(
-      "reasoning levels (option `effort`, for model mock-large): low, high",
+      "reasoning levels (option `effort`, for model mock-large (selected)): low, high, extra",
     );
     const asJson = await cli(
       ["models", "mock", "--model", "mock-large", "--json"],
@@ -95,14 +114,58 @@ describe("ofs models --model", () => {
       parseJson(
         z.looseObject({
           default: z.string(),
+          selected: z.string(),
           levels: z.looseObject({ values: z.array(z.string()) }),
         }),
         asJson.out,
       ),
     ).toMatchObject({
       default: "mock-large",
-      levels: { values: ["low", "high"] },
+      selected: "mock-large",
+      levels: { values: ["low", "high", "extra"] },
     });
+  });
+
+  it("leaves the session on the agent's own model without it, and says so", async () => {
+    const run = await cli(["models", "mock"], { home: home(temp("state")) });
+    expect(run.code, run.err).toBe(0);
+    expect(run.out).toContain("mock-small  Mock Small  (default)");
+    expect(run.out).toContain("for model mock-small): low, high;");
+    expect(run.out).not.toContain("(selected)");
+  });
+
+  // An agent that answers the request and still reports the model it had selected nothing: the
+  // levels read after that answer would be another model's, so the command fails as a turn does.
+  it("refuses an agent that answers without switching", () => {
+    const ask = {
+      name: "mock",
+      optionId: "model",
+      before: "mock-small",
+      model: "mock-large",
+    };
+    expect(() =>
+      switchedModel({ ...ask, updated: [modelOption("mock-small")] }),
+    ).toThrow(
+      /did not switch to model `mock-large` \(it reports `mock-small`\)/,
+    );
+    expect(() => switchedModel({ ...ask, updated: [] })).toThrow(
+      /it reports `nothing`/,
+    );
+    // The agent resolving the id to a name of its own still counts as a switch.
+    expect(
+      switchedModel({ ...ask, updated: [modelOption("large")] }),
+    ).toHaveLength(1);
+  });
+
+  it("refuses when the agent offers no model option to select one with", async () => {
+    const run = await cli(
+      ["models", "mock-no-models", "--model", "mock-large"],
+      { home: home(temp("state")) },
+    );
+    expect(run.code).toBe(1);
+    expect(run.err).toContain(
+      "offers no model option, so model `mock-large` cannot be selected",
+    );
   });
 
   it("reports a model the agent does not offer, listing the ids it does", async () => {

@@ -94,34 +94,34 @@ function restore(id: string): MockSession | undefined {
   }
 }
 
+/** The reasoning levels of a model: `mock-large` offers `extra`, as an agent may per model. */
+const effortLevels = (model: string | undefined): string[] =>
+  model === "mock-large" ? ["low", "high", "extra"] : ["low", "high"];
+
 function configOptions(session: MockSession): SessionConfigOption[] {
   const select = (
     id: string,
     category: string,
     values: string[],
+    names: string[] = values,
   ): SessionConfigOption => ({
     id,
     name: id,
     category,
     type: "select",
     currentValue: session.config[id] ?? values[0] ?? "",
-    options: values.map((value) => ({ value, name: value })),
+    options: values.map((value, i) => ({ value, name: names[i] ?? value })),
   });
-  const models: SessionConfigOption = {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: session.config["model"] ?? "mock-small",
-    options: [
-      { value: "mock-small", name: "Mock Small" },
-      { value: "mock-large", name: "Mock Large" },
-    ],
-  };
+  const models = select(
+    "model",
+    "model",
+    ["mock-small", "mock-large"],
+    ["Mock Small", "Mock Large"],
+  );
   return [
     select("mode", "mode", ["auto", "ask"]),
     ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
-    select("effort", "thought_level", ["low", "high"]),
+    select("effort", "thought_level", effortLevels(session.config["model"])),
   ];
 }
 

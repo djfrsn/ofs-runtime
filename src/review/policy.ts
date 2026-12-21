@@ -152,10 +152,14 @@ function modelTiers(events: readonly OfsEvent[]): ModelTier[] {
 
 /**
  * The reasoning level the reviewer runs at, highest first (docs/review.md, decision D-run-3):
- * the level the task asked for for this role (`ofs run --effort`), the level of the entry the
- * reviewer came from (its `reasoningLevel`, or its escalation's at high risk), then the review
- * worker's own — which the role mapping keeps when it names none, and which only means anything
- * on the adapter that worker runs on, so another adapter's candidate does not inherit it.
+ *
+ * 1. the level the task asked for for this role (`ofs run --effort`);
+ * 2. the `reasoningLevel` of the entry the reviewer came from (its `escalation`'s at high risk);
+ * 3. the level the review worker itself runs at, but only when the chosen reviewer **is** that
+ *    worker as this machine mapped it — the same adapter and the same model. That level is the
+ *    role mapping's, or the factory worker's where the mapping names none (`mappedHarness`), and
+ *    it was settled for that one model: another entry's model inherits nothing from it and keeps
+ *    the agent's default, as it did before a level was resolved here at all.
  *
  * It is resolved here, so `review.assigned.reasoningLevel` is the level the turns of that visit
  * really use: the reviewer's harness is built from the assignment and from nothing else.
@@ -166,11 +170,14 @@ function reviewerLevel(
   effort: TaskEffort,
   role: string | undefined,
 ): string | undefined {
-  const own =
-    candidate.adapter === reviewWorker.harness.type
-      ? reviewWorker.harness.reasoningLevel
-      : undefined;
-  return effortLevel(effort, role) ?? candidate.reasoningLevel ?? own;
+  const harness = reviewWorker.harness;
+  const asMapped =
+    candidate.adapter === harness.type && candidate.model === harness.model;
+  return (
+    effortLevel(effort, role) ??
+    candidate.reasoningLevel ??
+    (asMapped ? harness.reasoningLevel : undefined)
+  );
 }
 
 export class ReviewPolicy {
