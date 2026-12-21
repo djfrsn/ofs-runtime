@@ -29,7 +29,6 @@ import type {
   SourceRead,
 } from "../registry/factory-source.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
-import type { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import type { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";

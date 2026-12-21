@@ -86,9 +86,8 @@ export interface PayloadMap extends ModulePayloads {
     /**
      * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
      * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
-     * by a version before the one that records it (the published 0.2.5 included), and
-     * such a task is on `ofs/<task id>` whenever its workspace is first
-     * prepared, key or no key (decision 404).
+     * by a version before the one that records it (the published 0.2.5 included), and such a
+     * task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key (404).
      */
     branch?: string;
     /**
