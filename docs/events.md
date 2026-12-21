@@ -99,6 +99,13 @@ cache table; the task's digest and a change waiting are read from the log.
 | `factory.changed` | `from` (the digest the task runs under), `to` (the digest of the factory's files as they are when the run starts, read again when the process's build differs; never that of a build the process kept), `reason` (which task, and the `ofs accept` commands) | a run found the factory's files changed; the run stops and the task does not continue. Once per new digest |
 | `factory.accepted` | `from?`, `digest`, `by`, `channel`, `interactive?` | `ofs accept` (human): the task runs under `digest` from its next run |
 
+`task.created` also holds `factorySource?`: where the task's factory was read from —
+`{ source: "worktree" | "branch", branch?, commit?, fetchFailed?, checkedOut?, upstream?,
+behind?, dirty? }` ([`execution.md`](execution.md#where-the-files-come-from), decisions 414
+to 417). Every later run of the task reads the factory from that source: a branch task from
+its `commit`. Absent in a log written before the field was added; such a task reads the working
+tree, and its record reads "not recorded".
+
 ### Runners
 
 | Type | Payload | When |

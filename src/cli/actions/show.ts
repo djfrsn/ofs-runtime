@@ -1,6 +1,7 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
 import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
+import { factorySourceText } from "../../exec/factory-source-types.js";
 import {
   costTotalsText,
   turnEffortLine,
@@ -169,6 +170,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
     `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
   );
   io.stdout(`  factory digest: ${factoryLine(t)}\n`);
+  io.stdout(`  factory read from: ${factorySourceText(t.factorySource)}\n`);
   io.stdout(effortLine(t));
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);

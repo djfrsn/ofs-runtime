@@ -240,12 +240,22 @@ async function checkFactory(
   add: AddCheck,
 ): Promise<void> {
   const name = `factory ${entry.name} (${entry.id})`;
-  if (!existsSync(entry.path)) {
+  // A factory read from a branch needs no folder in the checkout (417).
+  if (entry.source === undefined && !existsSync(entry.path)) {
     add("fail", name, `the factory folder is gone: ${entry.path}`);
     return;
   }
   try {
-    const prepared = await runtime.prepare(entry);
+    // `--offline` reaches no remote: a branch source is read as it was last fetched (417).
+    const prepared = await runtime.prepare(
+      entry,
+      state.offline
+        ? await runtime.source(entry, undefined, {
+            withState: false,
+            fetch: false,
+          })
+        : undefined,
+    );
     for (const w of Object.values(prepared.effective.workers))
       state.used.add(w.harness.type);
     // Warnings are printed in full: one of them says which workers run on the factory's

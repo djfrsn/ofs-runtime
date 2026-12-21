@@ -5,7 +5,7 @@ function collect(value: string, previous: string[]): string[] {
   return [...previous, value];
 }
 
-/** `ofs register <path> [--checkout owner/name=<dir> ...] [--json]` */
+/** `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]` */
 export const registerCommand: CliCommand = {
   register(program, context) {
     program
@@ -17,6 +17,14 @@ export const registerCommand: CliCommand = {
         "map a repository of the factory to a local checkout (repeatable)",
         collect,
         [],
+      )
+      .option(
+        "--branch <name>",
+        "read the factory from this branch of its folder's repository (origin/main, main) instead of the working tree",
+      )
+      .option(
+        "--worktree",
+        "read the factory from the files in its folder (the default; undoes --branch)",
       )
       .option("--json", "print the result as JSON")
       .action(async (path: string, opts: RegisterFlags) => {

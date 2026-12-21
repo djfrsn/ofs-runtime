@@ -4,9 +4,8 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
-import { z } from "zod";
 import { factoryId } from "../exec/home.js";
-import type { Diagnostic, Json, RepoRef } from "../model/types.js";
+import type { Diagnostic, RepoRef } from "../model/types.js";
 import {
   componentSourceOptions,
   readConfig,
@@ -15,6 +14,8 @@ import {
   type RegisteredFactory,
 } from "./config.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
+import type { BranchCommit } from "./factory-source.js";
+import type { SourceChoice } from "./register-source.js";
 import {
   checkoutFor,
   describeRemote,
@@ -60,31 +61,6 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
   return `Registered factories:\n${factories.map((f) => `  ${describeFactory(f)}`).join("\n")}`;
 }
 
-// ---------------------------------------------------------------------------
-// Repositories of a registered factory
-// ---------------------------------------------------------------------------
-
-/** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
-const declaredRepoSchema = z.object({
-  owner: z.string(),
-  name: z.string(),
-  codeForge: z.string().optional().catch(undefined),
-  deferred: z.literal(true).optional().catch(undefined),
-});
-
-/** `codeForges` naming exactly one forge. */
-const singleForgeSchema = z.tuple([z.string()]);
-
-function asRepo(value: Json): RepoRef | undefined {
-  const parsed = declaredRepoSchema.safeParse(value);
-  if (!parsed.success) return undefined;
-  const { owner, name, codeForge, deferred } = parsed.data;
-  const repo: RepoRef = { owner, name };
-  if (codeForge !== undefined) repo.codeForge = codeForge;
-  if (deferred === true) repo.deferred = true;
-  return repo;
-}
-
 /**
  * The validator, loaded when a factory is validated and not when this module is: selecting a
  * registered factory (`selectFactory`, which every command does) does not validate anything, and
@@ -94,25 +70,11 @@ function asRepo(value: Json): RepoRef | undefined {
  */
 const validator = () => import("../load/index.js");
 
-/** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
-export async function declaredRepositories(root: string): Promise<RepoRef[]> {
-  const { readFactoryTree } = await import("../load/loader.js");
-  const { loaded } = readFactoryTree(root);
-  const list = loaded?.factory.data["repositories"];
-  if (!Array.isArray(list)) return [];
-  const forges = singleForgeSchema.safeParse(
-    loaded?.factory.data["codeForges"],
-  );
-  const onlyForge = forges.success ? forges.data[0] : undefined;
-  return list
-    .map(asRepo)
-    .filter((r): r is RepoRef => r !== undefined)
-    .map((r) =>
-      r.codeForge === undefined && onlyForge !== undefined
-        ? { ...r, codeForge: onlyForge }
-        : r,
-    );
-}
+/**
+ * The repositories a factory declares, read from its source: loaded when a command chooses a
+ * factory by them or maps a checkout, as the loader they read with is (373).
+ */
+const declared = () => import("./factory-repositories.js");
 
 // ---------------------------------------------------------------------------
 // Checkouts
@@ -130,8 +92,9 @@ async function refuseSeveralForges(
   config: MachineConfig,
 ): Promise<void> {
   const forges = new Set<string>();
+  const { factoryRepositories } = await declared();
   for (const f of config.factories) {
-    for (const repo of await declaredRepositories(f.path)) {
+    for (const repo of await factoryRepositories(f)) {
       if (keyMatches(key, repo) && repo.codeForge !== undefined)
         forges.add(repo.codeForge.toLowerCase());
     }
@@ -189,9 +152,10 @@ async function replacedMappingWarning(
   const old = currentCheckout(config, formatCheckoutKey(key));
   if (old === undefined || old === next) return undefined;
   const users: string[] = [];
+  const { factoryRepositories } = await declared();
   for (const f of config.factories) {
     if (f.path === exceptFactoryPath) continue;
-    const repos = await declaredRepositories(f.path);
+    const repos = await factoryRepositories(f);
     if (repos.some((r) => keyMatches(key, r)))
       users.push(`${f.name} (${f.id})`);
   }
@@ -282,18 +246,34 @@ export interface RegisterResult {
   repositories: Array<{ repo: string; checkout?: string }>;
 }
 
-/** Validates the factory at `path` and records it. `checkouts` maps `owner/name` keys to directories. */
+/**
+ * Validates the factory at `path`, from the source it will be read from (414), and records
+ * it. `checkouts` maps `owner/name` keys to directories; `source` sets or resets the source.
+ */
 export async function registerFactory(
   path: string,
-  options: { checkouts?: Record<string, string>; env?: NodeJS.ProcessEnv } = {},
+  options: {
+    checkouts?: Record<string, string>;
+    env?: NodeJS.ProcessEnv;
+    source?: SourceChoice;
+    /** Called before the source of a factory registered already changes; throws to refuse. */
+    confirmSourceChange?: () => void | Promise<void>;
+  } = {},
 ): Promise<RegisterResult> {
   const env = options.env ?? process.env;
-  if (!existsSync(path) || !statSync(path).isDirectory())
-    throw new RegistryError(`${path} is not a directory`);
-  const root = realPath(path);
+  // Loaded here: selecting a factory reads no git source (373).
+  const sources = await import("./register-source.js");
   const config = readConfig(env);
+  // A factory read from a branch needs no folder in the checkout (417).
+  const at = sources.registeredFolder(path, config.factories, options.source);
+  if ("refused" in at) throw new RegistryError(at.refused);
+  const { root, existing, source } = at;
+  if (sources.changesSource(existing, options.source))
+    await options.confirmSourceChange?.();
+  const chosen = await sources.registerSource(root, existing, source, env);
+  if ("refused" in chosen) throw new RegistryError(chosen.refused);
   const { validateFactory } = await validator();
-  const { effective, diagnostics } = await validateFactory(root, {
+  const { effective, diagnostics } = await validateFactory(chosen.read.root, {
     defaultHarnessType: config.defaultHarness,
     ...componentSourceOptions(config, env),
   });
@@ -302,7 +282,14 @@ export async function registerFactory(
       `the factory at ${root} is not valid; fix it and register again (see: ofs validate ${root})`,
       diagnostics,
     );
+  const renamed = sources.renameProblem(
+    existing,
+    options.source,
+    effective.name,
+  );
+  if (renamed !== undefined) throw new RegistryError(renamed);
   // Every role a worker declares (`x-role`) must be mapped on this machine (docs/review.md).
+  // Loaded here, with the validator: choosing a factory checks no roles (373).
   const { roleDiagnostics } = await import("../review/machine.js");
   const roleErrors = roleDiagnostics(effective, config).filter(
     (d) => d.severity === "error",
@@ -319,11 +306,16 @@ export async function registerFactory(
     name: effective.name,
     path: root,
   };
+  if (chosen.source !== undefined) entry.source = chosen.source;
   const warnings: string[] = [];
   let created = true;
   updateConfig(env, (c) => {
     const same = c.factories.find((f) => f.path === root);
+    // The entry checked and validated against must still be the one replaced (414).
+    const changed = sources.replacedProblem(same, existing);
+    if (changed !== undefined) throw new RegistryError(changed);
     if (same) {
+      delete same.source;
       created = false;
       if (same.id !== entry.id) {
         warnings.push(
@@ -417,12 +409,20 @@ export interface SelectOptions {
   factory?: string;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
+  /**
+   * A task is created on the choice: a factory read from a remote-tracking branch is fetched
+   * before its `repositories` are read, and the commit they were read at is put here by factory
+   * id, so the task is created on the commit whose declaration chose it. Absent, the branch is
+   * read as last fetched (417).
+   */
+  fetched?: Map<string, BranchCommit>;
 }
 
 /**
  * The factory a command acts on: `--factory` when given; else the registered factory whose root
  * holds the current directory; else the factory whose `repositories` hold the repository checked
- * out in the current directory (by its git remotes, or by a mapped checkout path).
+ * out in the current directory (by its git remotes, or by a mapped checkout path), read from the
+ * factory's source.
  */
 export async function selectFactory(
   options: SelectOptions = {},
@@ -453,8 +453,10 @@ export async function selectFactory(
     .filter((k): k is CheckoutKey => k !== undefined);
 
   const matches: RegisteredFactory[] = [];
+  const problems: string[] = [];
+  const { factoryRepositories } = await declared();
   for (const f of factories) {
-    const repos = await declaredRepositories(f.path);
+    const repos = await factoryRepositories(f, options.fetched, problems);
     const hit = repos.some(
       (r) =>
         found.some((x) => remoteMatches(r, x.repo)) ||
@@ -469,8 +471,10 @@ export async function selectFactory(
       ? found.map((r) => describeRemote(r.repo)).join(", ")
       : `the checkout at ${top}`;
   if (matches.length === 0) {
+    // A factory whose source branch could not be read may be the one: say why (417).
+    const unread = problems.map((p) => `\nnot read: ${p}`).join("");
     throw new RegistryError(
-      `no registered factory drives ${what}; pass --factory <name | id | path>.\n${candidatesText(factories)}`,
+      `no registered factory drives ${what}; pass --factory <name | id | path>.${unread}\n${candidatesText(factories)}`,
     );
   }
   throw new RegistryError(

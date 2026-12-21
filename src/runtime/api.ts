@@ -14,6 +14,7 @@ import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import type { RiskTier } from "../exec/events.js";
+import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -24,6 +25,8 @@ import {
   type TaskWorktree,
 } from "../registry/task-worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import type { BranchCommit } from "../registry/factory-source.js";
 import { TASK_ID_PATTERN } from "../exec/ids.js";
 import {
   LookupError,
@@ -155,6 +158,23 @@ export interface StartOptions extends RunHooks {
    * A batch that breaks a rule of docs/execution.md throws before the task is created.
    */
   documents?: readonly DocumentCandidate[];
+  /**
+   * The factory a caller already chose (the MCP `start_task` chooses it before it starts the
+   * task), with the commit its branch was read at when its declarations chose it: the task is
+   * created from that entry, with its source setting as read then, on that commit, and nothing
+   * is chosen or fetched again (417). `factory` is not read when this is given.
+   */
+  chosen?: { entry: RegisteredFactory; at?: BranchCommit | undefined };
+}
+
+/** The factory a new task is created in, chosen once: its branch is fetched before it chooses. */
+async function chooseForTask(
+  runtime: Runtime,
+  factory?: string,
+): Promise<NonNullable<StartOptions["chosen"]>> {
+  const fetched = new Map<string, BranchCommit>();
+  const entry = await chooseFactory(runtime, factory, fetched);
+  return { entry, at: fetched.get(entry.id) };
 }
 
 export interface StartResult {
@@ -172,11 +192,14 @@ export async function startTask(
   runtime: Runtime,
   options: StartOptions,
 ): Promise<StartResult> {
-  const entry = await chooseFactory(runtime, options.factory);
-  // The factory as its files are now, also in a process that built it before (260).
-  const use = await runtime.use(entry);
+  const { entry, at } =
+    options.chosen ?? (await chooseForTask(runtime, options.factory));
+  // The factory as its files are now, also in a process that built it before (260), read from
+  // the source the chosen entry names; the task records it (414). A branch whose
+  // declarations chose the factory is not resolved again: the task is on that commit (417).
+  const use = await runtime.use(entry, undefined, at);
   try {
-    return await startOn(runtime, use.build, options);
+    return await startOn(runtime, use.build, options, use.source);
   } finally {
     await use.done();
   }
@@ -281,12 +304,13 @@ async function startOn(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
+  factorySource: FactorySourceRecord,
 ): Promise<StartResult> {
   const { entry } = prepared;
   refuseStart(prepared, options);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
-  > = {};
+  > = { factorySource };
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
@@ -322,7 +346,8 @@ export async function continueTask(
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
   const { entry, store, task } = locateTask(runtime, named);
-  const use = await runtime.use(entry);
+  // The task's own source: a branch task stays on its commit (415).
+  const use = await runtime.use(entry, task.id);
   try {
     const out = await runTask(
       runtime,
