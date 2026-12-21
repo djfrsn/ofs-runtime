@@ -18,7 +18,12 @@ import { z } from "zod";
 const log = process.env["OFS_SPAWN_LOG"];
 const WithPath = z.object({ env: z.object({ PATH: z.string() }) });
 type Launched = ChildProcess | Buffer | string | undefined;
-type Launch = (...a: unknown[]) => Launched;
+interface Launch {
+  (
+    ...a: unknown[]
+  ): Launched | Promise<{ stdout: string | Buffer; stderr: string | Buffer }>;
+  [promisify.custom]?: Launch;
+}
 /** The runtime's own sources, as a stack frame names them (a path or a `file:` URL). */
 const SRC = `${process.cwd().replaceAll("\\", "/")}/src/`;
 
@@ -118,11 +123,10 @@ function counted(logFile: string, original: Launch): Launch {
   };
   // Node's custom exec/execFile promises return { stdout, stderr } and expose the
   // child. Without the hook, promisify would resolve to stdout alone.
-  const custom = Object.getOwnPropertyDescriptor(original, promisify.custom);
-  if (custom && typeof custom.value === "function") {
+  const custom = original[promisify.custom];
+  if (custom) {
     Object.defineProperty(launch, promisify.custom, {
-      ...custom,
-      value: counted(logFile, custom.value),
+      value: counted(logFile, custom),
     });
   }
   return launch;
