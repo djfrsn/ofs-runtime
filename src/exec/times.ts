@@ -11,7 +11,7 @@
  * is then split by the durations the events carry: the **agent**'s turns (`turn.completed`, and
  * the time of a turn that never returned), split into the model's share and the tools' share
  * where the turn says so; the runtime's
- * **checks** (`check.ran`); its **commands** (`command.ended`, `finally.ended`); and the rest,
+ * **checks** (`check.ran`); its **commands** (`command.ended`, `finally.ended`, `setup.ran`); and the rest,
  * which is the **runtime**'s own.
  *
  * Each stretch of time belongs to one row: the visit of the latest `stage.started` or
@@ -296,6 +296,7 @@ function applyDurations(fold: Fold, event: OfsEvent, at: number): void {
       break;
     case "command.ended":
     case "finally.ended":
+    case "setup.ran":
       row.commandsMs += event.payload.durationMs;
       break;
     default:

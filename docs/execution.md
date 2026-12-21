@@ -20,7 +20,7 @@ choice the spec does not make is marked **Choice**.
 | `hold-types.ts`, `hold-log.ts` | The events that hold a task until a person acts, and their lines in the text log |
 | `commands.ts`, `shells.ts`, `command-stage.ts` | Running a command: checks and `openIf` through this machine's shell, a command stage through the shell its factory names |
 | `retry.ts` | When the next run of a command stage is due and which limit ends the waiting (`x-ofs.run.retry`) |
-| `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally`: reading them, their environment, and running the ones an end still owes |
+| `finally-steps.ts`, `finally-run.ts` | The steps of `x-ofs.finally` and `x-ofs.setup`: reading them, their environment, running the ones an end still owes, and the setup steps a task still owes before its first stage |
 | `edge-when.ts` | `x-ofs.when` on an edge, as the runtime reads it |
 | `edge-output.ts` | Edges the runtime follows from a stage's outputs or from a gate's answer |
 | `edge-gate.ts` | The gate answers such an edge reads, taken from the log alone (decision 254) |
@@ -1014,6 +1014,60 @@ logged on the task: a factory that gains a step does not run it for every task i
 finished. `ofs cancel` follows the same rule when it runs the steps itself: a task cancelled
 while the factory's files are changed and not accepted is cancelled, and its steps are not run
 (decision 282).
+
+### Steps that run once before the first stage (`x-ofs.setup`)
+
+The blueprint can carry a second list of steps, which the runtime runs **once per task**,
+after it prepared the task's workspace and before the first stage starts — the place for what
+every agent of the factory would otherwise do itself in its first minute, such as installing
+dependencies:
+
+```yaml
+blueprint:
+  worker: foreman
+  x-ofs:
+    setup:
+      - name: install
+        shell: sh
+        command: npm ci --no-audit --no-fund
+        timeoutSeconds: 900
+  start: { to: implement }
+  stages: ...
+```
+
+**Declared as `x-ofs.finally` is.** The same keys, the same validation (with codes of its own,
+`x-ofs/setup-*`, whose messages name the step), the same place (the blueprint and nowhere
+else), the same command environment, the same default folder (the task's workspace) and the
+same variables; `OFS_TASK_STATUS` is `running` and `OFS_TASK_REASON` is empty. The runtime
+knows nothing about what a step does. An agent is sent nothing about the setup.
+
+**When they run.** In order, once, after `workspace.prepared` and before the first
+`stage.started`. Never again for the same task: not after a gate is answered, not after the
+runtime restarts, not on a later visit of a stage. Each step that ran is one `setup.ran` event
+([events.md](events.md)) with its result, exit code, duration and its output kept as a check's
+is; the log is what says the setup is done, and a later run of the task reads it from there.
+`ofs log` shows each step with whether it passed and how long it took, and the time it took is
+counted as the runtime's commands in a task's times.
+
+**A failure ends the setup and fails the task.** A step that exits non-zero, passes its
+`timeoutSeconds` or cannot be started stops the setup: the steps after it do not run, no stage
+starts, and the task fails with a reason that names the step, says what happened (the exit
+code, or that it timed out) and holds the tail of its output. The steps of `x-ofs.finally`
+run for that task as for any other failed task. `ofs retry` runs the setup again **from its
+first step**; when it passes, the first stage starts. A process that dies while a step runs
+leaves no `setup.ran` for it, so the next run runs that step again (decision D-setup-1).
+
+A factory without `x-ofs.setup` runs nothing and logs no new event.
+
+**What it costs**, and what this does not solve:
+
+- **Every task pays the setup**, also one that changes only documents: the steps run before
+  anything is known about the task's change.
+- **It is not repeated when the task changes what a step read.** A task that edits a lockfile
+  still works on the packages installed before its first stage; a check of the stage, not the
+  setup, is what judges the change.
+- **A clean install in a delivery check stays what it is.** The setup does not replace it, and
+  the delivery check does not reuse what the setup installed.
 
 ### Gates
 

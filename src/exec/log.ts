@@ -9,6 +9,7 @@ import { describeGateNoteEvent } from "./gate-note.js";
 import { describeHoldEvent } from "./hold-log.js";
 import { describePostReviewEvent } from "../review/post-log.js";
 import { resolvedLogText } from "./resolution.js";
+import { describeStepEvent, quote, stepDurationSuffix } from "./finally-log.js";
 import type { Store } from "./store.js";
 import { describeSessionConfigured, turnLineSuffix } from "./turn-cost.js";
 
@@ -68,7 +69,9 @@ export function renderLogText(
     const text = describe(event, sessionKeyPrefix(event.taskId));
     if (text === undefined) continue;
     const prefix = options.deterministic ? "" : `${event.time} #${event.seq} `;
-    const cost = options.deterministic ? "" : turnLineSuffix(event); // decision 363
+    const cost = options.deterministic
+      ? ""
+      : `${stepDurationSuffix(event)}${turnLineSuffix(event)}`; // decision 363
     lines.push(`${prefix}${"  ".repeat(depth)}${text}${cost}`);
     if (event.type === "scope.entered") depth += 1;
   }
@@ -82,13 +85,6 @@ export function renderTrace(events: readonly OfsEvent[]): string {
 
 function compact(value: Json): string {
   return JSON.stringify(value);
-}
-
-function quote(text: string, max = 160): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return JSON.stringify(
-    flat.length > max ? `${flat.slice(0, max - 1)}…` : flat,
-  );
 }
 
 function textOf(ref: TextRef): string {
@@ -265,7 +261,7 @@ function describeOutputEvent(
   }
 }
 
-/** The command of a command stage, the wait it asks for, and the steps of `x-ofs.finally`. */
+/** The command of a command stage and the wait it asks for. */
 function describeCommandEvent(
   e: OfsEvent,
   _labels: EventLabels,
@@ -278,10 +274,6 @@ function describeCommandEvent(
     // The due time itself is left out: a trace holds no times, and the interval says the same.
     case "command.retry_scheduled":
       return `command asks to run again in ${e.payload.intervalSeconds}s (run ${e.payload.run}${e.payload.maxRuns === undefined ? "" : ` of ${e.payload.maxRuns}`})`;
-    case "finally.started":
-      return `finally ${e.payload.step} started (${e.payload.shell}, after ${e.payload.end}): ${quote(e.payload.command)}`;
-    case "finally.ended":
-      return `finally ${e.payload.step} ended: ${e.payload.result}${e.payload.result === "success" ? "" : ` (exit ${e.payload.exitCode ?? "none"})`}`;
     default:
       return undefined;
   }
@@ -424,6 +416,7 @@ const DESCRIBERS = [
   describeTurnEvent,
   describeOutputEvent,
   describeCommandEvent,
+  describeStepEvent,
   describeGateEvent,
   describeAnswerEvent,
   describeGateNoteEvent,

@@ -18,6 +18,7 @@ import { checkEdgeList } from "./xofs-edge.js";
 import { checkStageDocuments } from "./xofs-documents.js";
 import {
   checkFinally,
+  NOT_ON_BLUEPRINT_CODES,
   refuseFinally,
   refuseFinallyElsewhere,
 } from "./xofs-finally.js";
@@ -306,7 +307,7 @@ export function checkAllXOfs(factory: JsonObject, file: string): Diagnostic[] {
   // Every other `x-ofs` of the document, so a place nobody listed is still refused.
   const reported = new Set(
     out
-      .filter((d) => d.code === "x-ofs/finally-not-on-blueprint")
+      .filter((d) => NOT_ON_BLUEPRINT_CODES.has(d.code))
       .map((d) => d.pointer ?? ""),
   );
   out.push(...refuseFinallyElsewhere(factory, file, reported));

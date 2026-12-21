@@ -437,6 +437,24 @@ died while that step ran, and the runtime never runs that step again. The next
 process that looks at the factory runs the steps of that end that have neither
 event.
 
+### The steps of `x-ofs.setup`
+
+The steps the runtime runs once per task, before its first stage
+([execution.md](execution.md#steps-that-run-once-before-the-first-stage-x-ofssetup)).
+Like the steps of `x-ofs.finally` they belong to the task, so their envelope carries no `stage`.
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `setup.ran` | `step` (its name), `index` (position in the list), `shell`, `command`, `cwd?`, `exitCode`, `timedOut`, `durationMs`, `result` (`success`, `fail`, `timeout` or `not-started`), `output` (TextRef, always a blob with its head and tail, as a check's), `reason?` | the step ended, however it ended |
+
+The log is what says the setup is done: a later run of the task runs no step that has a
+`setup.ran` with `success` since the last one without it, and none at all once a `stage.started`
+is in the log. A step that did not succeed is followed by the `task.failed` it caused
+(`step: "setup"`), so `rebuildTaskState` reads the task's status from that event as from any
+other end; `setup.ran` itself changes nothing in the cache tables. A process that dies while a
+step runs leaves no `setup.ran` for it, so the next run runs that step again. A factory without
+`x-ofs.setup` writes none.
+
 ### Gates
 
 | Type | Payload | When |
