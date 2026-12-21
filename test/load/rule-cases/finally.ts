@@ -260,4 +260,98 @@ export const FINALLY_CASES: Case[] = [
       ["x-ofs/finally-not-on-blueprint", BENCH_TASK],
     ],
   },
+
+  // ----- `x-ofs.setup`: declared and checked as the steps of `x-ofs.finally` ------------
+  {
+    name: "setup: steps on the blueprint are valid",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [
+          {
+            name: "install",
+            shell: "sh",
+            command: "npm ci",
+            timeoutSeconds: 600,
+          },
+          { ...STEP, env: { TASK: "{{task.id}}" } },
+        ],
+        finally: FINALLY,
+      }),
+    expect: [],
+  },
+  {
+    name: "setup: an unknown key in a step",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [{ ...STEP, retry: { intervalSeconds: 30 } }],
+      }),
+    expect: [["x-ofs/setup-unknown-key", F]],
+  },
+  {
+    name: "setup: a step without a command",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [{ name: "install", shell: "sh" }],
+      }),
+    expect: [["x-ofs/setup-missing-field", F]],
+  },
+  {
+    name: "setup: two steps with the same name",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], { setup: [STEP, { ...STEP }] }),
+    expect: [["x-ofs/setup-duplicate-name", F]],
+  },
+  {
+    name: "setup: a placeholder in a step's command",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [{ ...STEP, command: "install {{task.id}}" }],
+      }),
+    expect: [["x-ofs/setup-placeholder-in-command", F]],
+  },
+  {
+    name: "setup: a step's env entry that names a variable the runtime sets",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [{ ...STEP, env: { OFS_TASK_ID: "x" } }],
+      }),
+    expect: [["x-ofs/run-reserved-env-name", F]],
+  },
+  {
+    name: "setup: a step's env reference to a stage the blueprint does not have",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], {
+        setup: [{ ...STEP, env: { RISK: "{{outputs.no_such_stage.key}}" } }],
+      }),
+    expect: [["x-ofs/run-unknown-env-stage", F]],
+  },
+  {
+    name: "setup: a step named end",
+    base: "full",
+    mutate: (f) =>
+      f.set(F, ["blueprint", "x-ofs"], { setup: [{ ...STEP, name: "end" }] }),
+    expect: [["schema/not", F]],
+  },
+  {
+    name: "setup: on a stage",
+    base: "full",
+    mutate: (f) => f.set(F, [...STAGES, "wrapup", "x-ofs"], { setup: FINALLY }),
+    expect: [
+      ["schema/unknown-property", F],
+      ["x-ofs/setup-not-on-blueprint", F],
+    ],
+  },
+  {
+    name: "setup: on worker defaults",
+    base: "full",
+    mutate: (f) => f.set(F, ["workerDefaults", "x-ofs"], { setup: FINALLY }),
+    expect: [["x-ofs/setup-not-on-blueprint", F]],
+  },
 ];

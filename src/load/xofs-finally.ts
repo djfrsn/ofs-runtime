@@ -1,21 +1,64 @@
 /**
- * Checks of `x-ofs.finally`, the steps the runtime runs when a task reaches an end: the keys and
- * fields of one step, names unique in the list, nothing of the task spliced into a command, and
- * the one place the list may be declared (docs/execution.md, docs/validation.md).
+ * Checks of `x-ofs.finally`, the steps the runtime runs when a task reaches an end, and of
+ * `x-ofs.setup`, the steps it runs once before a task's first stage. The two lists are declared
+ * the same way and checked by the same code, each with its own codes: the keys and fields of one
+ * step, names unique in the list, nothing of the task spliced into a command, and the one place
+ * the list may be declared (docs/execution.md, docs/validation.md).
  */
 import { envValue } from "../exec/command-stage.js";
-import { FINALLY_RESERVED_ENV_NAMES } from "../exec/finally-steps.js";
+import {
+  FINALLY_RESERVED_ENV_NAMES,
+  type StepList,
+} from "../exec/finally-steps.js";
 import type {
   Diagnostic,
   EffectiveFactory,
   Json,
   JsonObject,
 } from "../model/types.js";
-import { diag } from "./codes.js";
+import { diag, type Code } from "./codes.js";
 import { isObject, isString, pointer } from "./json.js";
 import { referencedStage, stageNames } from "./xofs-run.js";
 
 const KEY = "x-ofs";
+
+/** The lists, in the order they are checked. */
+const LISTS: readonly StepList[] = ["finally", "setup"];
+
+/** What differs between the two lists: their codes, and when their steps run. */
+interface ListRules {
+  unknownKey: Code;
+  missingField: Code;
+  duplicateName: Code;
+  placeholder: Code;
+  notOnBlueprint: Code;
+  /** Why the list is declared once, on the blueprint. */
+  runs: string;
+}
+
+const RULES = {
+  finally: {
+    unknownKey: "x-ofs/finally-unknown-key",
+    missingField: "x-ofs/finally-missing-field",
+    duplicateName: "x-ofs/finally-duplicate-name",
+    placeholder: "x-ofs/finally-placeholder-in-command",
+    notOnBlueprint: "x-ofs/finally-not-on-blueprint",
+    runs: "the steps run when the task reaches an end, whatever stage it was in",
+  },
+  setup: {
+    unknownKey: "x-ofs/setup-unknown-key",
+    missingField: "x-ofs/setup-missing-field",
+    duplicateName: "x-ofs/setup-duplicate-name",
+    placeholder: "x-ofs/setup-placeholder-in-command",
+    notOnBlueprint: "x-ofs/setup-not-on-blueprint",
+    runs: "the steps run once for the task, before its first stage",
+  },
+} as const satisfies Record<StepList, ListRules>;
+
+/** The codes that refuse a list declared somewhere other than the blueprint. */
+export const NOT_ON_BLUEPRINT_CODES: ReadonlySet<string> = new Set(
+  LISTS.map((list) => RULES[list].notOnBlueprint),
+);
 
 /** The keys one step may carry; everything else is refused by name. */
 const STEP_KEYS: readonly string[] = [
@@ -30,43 +73,82 @@ const STEP_KEYS: readonly string[] = [
 /** The fields a step cannot do without. */
 const REQUIRED: readonly string[] = ["name", "shell", "command"];
 
-/** `x-ofs.finally` of a raw object, or undefined when it declares none. */
-function listOf(value: Json | undefined): Json[] | undefined {
+/** One step of one list, and how a message names it. */
+interface StepAt {
+  list: StepList;
+  file: string;
+  /** Pointer of the step. */
+  at: string;
+  /**
+   * The step in a message. A step of `x-ofs.setup` is named (or numbered when it has no name),
+   * so the error says which one; the words for `x-ofs.finally` are as they were.
+   */
+  label: string;
+  /** The label with its article, at the head of a sentence. */
+  subject: string;
+  /** What an `env` entry's message names. */
+  envLabel: string;
+}
+
+function stepAt(
+  list: StepList,
+  item: Json,
+  index: number,
+  file: string,
+  at: string,
+): StepAt {
+  if (list === "finally") {
+    const label = "x-ofs.finally step";
+    return {
+      list,
+      file,
+      at,
+      label,
+      subject: `an ${label}`,
+      envLabel: "x-ofs.finally",
+    };
+  }
+  const name = isObject(item) ? item["name"] : undefined;
+  const label = `x-ofs.setup step ${isString(name) ? JSON.stringify(name) : index}`;
+  return { list, file, at, label, subject: label, envLabel: label };
+}
+
+/** The list of a raw object, or undefined when it declares none. */
+function listOf(value: Json | undefined, list: StepList): Json[] | undefined {
   const x = isObject(value) ? value[KEY] : undefined;
-  const list = isObject(x) ? x["finally"] : undefined;
-  return Array.isArray(list) ? list : undefined;
+  const given = isObject(x) ? x[list] : undefined;
+  return Array.isArray(given) ? given : undefined;
 }
 
 /** `{{` in a command or a folder: the author meant a value of the task, which `env` carries. */
 function placeholder(
   entry: JsonObject,
   key: "command" | "cwd",
-  file: string,
-  at: string,
+  step: StepAt,
 ): Diagnostic[] {
   const value = entry[key];
   if (!isString(value) || !value.includes("{{")) return [];
   return [
     diag(
-      "x-ofs/finally-placeholder-in-command",
-      `x-ofs.finally step ${key} holds \`{{\`: a value of the task never becomes part of the command's text; pass it in the step's env, which the command reads as a variable`,
-      { file, pointer: pointer(at, key) },
+      RULES[step.list].placeholder,
+      `${step.label} ${key} holds \`{{\`: a value of the task never becomes part of the command's text; pass it in the step's env, which the command reads as a variable`,
+      { file: step.file, pointer: pointer(step.at, key) },
     ),
   ];
 }
 
 /** Each `env` entry of a step: a name the runtime does not own, and a value it can resolve. */
-function envValues(entry: JsonObject, file: string, at: string): Diagnostic[] {
+function envValues(entry: JsonObject, step: StepAt): Diagnostic[] {
   const env = entry["env"];
   if (!isObject(env)) return [];
   const out: Diagnostic[] = [];
   for (const [name, value] of Object.entries(env)) {
-    const where = { file, pointer: pointer(at, "env", name) };
+    const where = { file: step.file, pointer: pointer(step.at, "env", name) };
     if (FINALLY_RESERVED_ENV_NAMES.includes(name)) {
       out.push(
         diag(
           "x-ofs/run-reserved-env-name",
-          `x-ofs.finally env.${name} is set by the runtime for every step (${FINALLY_RESERVED_ENV_NAMES.join(", ")}); a step adds variables and cannot replace these`,
+          `${step.envLabel} env.${name} is set by the runtime for every step (${FINALLY_RESERVED_ENV_NAMES.join(", ")}); a step adds variables and cannot replace these`,
           where,
         ),
       );
@@ -76,7 +158,7 @@ function envValues(entry: JsonObject, file: string, at: string): Diagnostic[] {
     out.push(
       diag(
         "x-ofs/run-invalid-env-reference",
-        `x-ofs.finally env.${name} is neither a literal string nor exactly one reference ({{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}), written with no spaces inside the braces`,
+        `${step.envLabel} env.${name} is neither a literal string nor exactly one reference ({{task.id}}, {{task.branch}} or {{outputs.<stage>.<key>}}), written with no spaces inside the braces`,
         where,
       ),
     );
@@ -85,16 +167,15 @@ function envValues(entry: JsonObject, file: string, at: string): Diagnostic[] {
 }
 
 /** One step: its keys, its required fields, its command and its env. */
-function checkStep(item: Json, file: string, at: string): Diagnostic[] {
+function checkStep(item: Json, step: StepAt): Diagnostic[] {
+  const rules = RULES[step.list];
+  const { file, at } = step;
   if (!isObject(item)) {
     return [
       diag(
-        "x-ofs/finally-missing-field",
-        "an x-ofs.finally step is a mapping with a name, a shell and a command",
-        {
-          file,
-          pointer: at,
-        },
+        rules.missingField,
+        `${step.subject} is a mapping with a name, a shell and a command`,
+        { file, pointer: at },
       ),
     ];
   }
@@ -103,8 +184,8 @@ function checkStep(item: Json, file: string, at: string): Diagnostic[] {
     if (STEP_KEYS.includes(key)) continue;
     out.push(
       diag(
-        "x-ofs/finally-unknown-key",
-        `x-ofs.finally step key ${JSON.stringify(key)} is not one of ${STEP_KEYS.join(", ")}`,
+        rules.unknownKey,
+        `${step.label} key ${JSON.stringify(key)} is not one of ${STEP_KEYS.join(", ")}`,
         { file, pointer: pointer(at, key) },
       ),
     );
@@ -112,44 +193,41 @@ function checkStep(item: Json, file: string, at: string): Diagnostic[] {
   for (const key of REQUIRED) {
     if (item[key] !== undefined) continue;
     out.push(
-      diag(
-        "x-ofs/finally-missing-field",
-        `an x-ofs.finally step needs a ${key}`,
-        { file, pointer: at },
-      ),
+      diag(rules.missingField, `${step.subject} needs a ${key}`, {
+        file,
+        pointer: at,
+      }),
     );
   }
-  out.push(...placeholder(item, "command", file, at));
-  out.push(...placeholder(item, "cwd", file, at));
-  out.push(...envValues(item, file, at));
+  out.push(...placeholder(item, "command", step));
+  out.push(...placeholder(item, "cwd", step));
+  out.push(...envValues(item, step));
   return out;
 }
 
-/**
- * `x-ofs.finally` on the blueprint object of factory.yaml: each step, and no two steps with the
- * same name. `blueprintPointer` points at the blueprint.
- */
-export function checkFinally(
+/** One list on the blueprint: each step, and no two steps with the same name. */
+function checkList(
   blueprint: Json | undefined,
+  list: StepList,
   file: string,
   blueprintPointer: string,
 ): Diagnostic[] {
-  const list = listOf(blueprint);
-  if (list === undefined) return [];
-  const at = pointer(blueprintPointer, KEY, "finally");
+  const given = listOf(blueprint, list);
+  if (given === undefined) return [];
+  const at = pointer(blueprintPointer, KEY, list);
   const out: Diagnostic[] = [];
   const seen = new Set<string>();
-  for (const [i, item] of list.entries()) {
-    const stepAt = pointer(at, i);
-    out.push(...checkStep(item, file, stepAt));
+  for (const [i, item] of given.entries()) {
+    const stepPointer = pointer(at, i);
+    out.push(...checkStep(item, stepAt(list, item, i, file, stepPointer)));
     const name = isObject(item) ? item["name"] : undefined;
     if (!isString(name)) continue;
     if (seen.has(name)) {
       out.push(
         diag(
-          "x-ofs/finally-duplicate-name",
-          `step name ${JSON.stringify(name)} is used twice in x-ofs.finally`,
-          { file, pointer: pointer(stepAt, "name") },
+          RULES[list].duplicateName,
+          `step name ${JSON.stringify(name)} is used twice in x-ofs.${list}`,
+          { file, pointer: pointer(stepPointer, "name") },
         ),
       );
     }
@@ -159,47 +237,64 @@ export function checkFinally(
 }
 
 /**
- * On the expanded graph: every `{{outputs.<stage>.<key>}}` of an `x-ofs.finally[].env` names a
- * stage the blueprint has. A reference to a stage that does not exist can never resolve, unlike
- * one to a stage that exists but never ran in this task, which resolves to the empty string
- * (docs/execution.md) — that case is not an error. Mirrors `checkRunEnvStages`
- * (`src/load/xofs-run.ts`), which checks the same thing for `x-ofs.run.env`.
+ * `x-ofs.finally` and `x-ofs.setup` on the blueprint object of factory.yaml: each step, and no
+ * two steps of a list with the same name. `blueprintPointer` points at the blueprint.
+ */
+export function checkFinally(
+  blueprint: Json | undefined,
+  file: string,
+  blueprintPointer: string,
+): Diagnostic[] {
+  return LISTS.flatMap((list) =>
+    checkList(blueprint, list, file, blueprintPointer),
+  );
+}
+
+/**
+ * On the expanded graph: every `{{outputs.<stage>.<key>}}` of an `x-ofs.finally[].env` or
+ * `x-ofs.setup[].env` names a stage the blueprint has. A reference to a stage that does not exist
+ * can never resolve, unlike one to a stage that exists but never ran in this task, which resolves
+ * to the empty string (docs/execution.md) — that case is not an error. Mirrors
+ * `checkRunEnvStages` (`src/load/xofs-run.ts`), which checks the same thing for `x-ofs.run.env`.
  */
 export function checkFinallyEnvStages(
   effective: EffectiveFactory,
   file = "factory.yaml",
 ): Diagnostic[] {
-  if (!effective.blueprint) return [];
-  const list = listOf(effective.blueprint.ext);
-  if (list === undefined) return [];
-  const names = stageNames(effective.blueprint.root, new Set());
-  const at = pointer("/blueprint", KEY, "finally");
+  const blueprint = effective.blueprint;
+  if (!blueprint) return [];
+  const names = stageNames(blueprint.root, new Set());
   const out: Diagnostic[] = [];
-  for (const [i, item] of list.entries()) {
-    if (!isObject(item)) continue;
-    const env = item["env"];
-    if (!isObject(env)) continue;
-    const stepAt = pointer(at, i);
-    for (const [name, value] of Object.entries(env)) {
-      const referenced = referencedStage(value);
-      if (referenced === undefined || names.has(referenced)) continue;
-      out.push(
-        diag(
-          "x-ofs/run-unknown-env-stage",
-          `x-ofs.finally env.${name} reads the outputs of stage ${JSON.stringify(referenced)}, which the blueprint does not have`,
-          { file, pointer: pointer(stepAt, "env", name) },
-        ),
-      );
+  for (const list of LISTS) {
+    const given = listOf(blueprint.ext, list) ?? [];
+    const at = pointer("/blueprint", KEY, list);
+    for (const [i, item] of given.entries()) {
+      if (!isObject(item)) continue;
+      const env = item["env"];
+      if (!isObject(env)) continue;
+      const step = stepAt(list, item, i, file, pointer(at, i));
+      for (const [name, value] of Object.entries(env)) {
+        const referenced = referencedStage(value);
+        if (referenced === undefined || names.has(referenced)) continue;
+        out.push(
+          diag(
+            "x-ofs/run-unknown-env-stage",
+            `${step.envLabel} env.${name} reads the outputs of stage ${JSON.stringify(referenced)}, which the blueprint does not have`,
+            { file, pointer: pointer(step.at, "env", name) },
+          ),
+        );
+      }
     }
   }
   return out;
 }
 
 /**
- * `x-ofs.finally` anywhere the runtime does not read it: a stage, a gate, an edge, an MCP server
- * entry, the factory itself, a worker, a scorer or a benchmark task. The steps belong to the whole
- * task, so they are declared once, on the blueprint. `where` names the place in the message.
- * Refused rather than ignored in silence: a cleanup step that never runs is worse than an error.
+ * `x-ofs.finally` or `x-ofs.setup` anywhere the runtime does not read it: a stage, a gate, an
+ * edge, an MCP server entry, the factory itself, a worker, a scorer or a benchmark task. The
+ * steps belong to the whole task, so they are declared once, on the blueprint. `where` names the
+ * place in the message. Refused rather than ignored in silence: a step that never runs is worse
+ * than an error.
  */
 export function refuseFinally(
   value: Json | undefined,
@@ -207,22 +302,22 @@ export function refuseFinally(
   file: string,
   xofsPointer: string,
 ): Diagnostic[] {
-  if (!isObject(value) || value["finally"] === undefined) return [];
-  return [
+  if (!isObject(value)) return [];
+  return LISTS.filter((list) => value[list] !== undefined).map((list) =>
     diag(
-      "x-ofs/finally-not-on-blueprint",
-      `x-ofs.finally on ${where}: the steps run when the task reaches an end, whatever stage it was in, so they are declared once, as x-ofs.finally on the blueprint`,
-      { file, pointer: pointer(xofsPointer, "finally") },
+      RULES[list].notOnBlueprint,
+      `x-ofs.${list} on ${where}: ${RULES[list].runs}, so they are declared once, as x-ofs.${list} on the blueprint`,
+      { file, pointer: pointer(xofsPointer, list) },
     ),
-  ];
+  );
 }
 
 /**
- * `x-ofs.finally` on any `x-ofs` of the factory document that the checks by place did not name.
- * The schema lets an `x-` key through in more places than the runtime reads (defaults, entries
- * of lists), and each review of this rule found one more of them: so the whole document is
- * walked, and every `x-ofs` but the blueprint's is refused. A value inside an `x-ofs` is the
- * factory's own data (an output schema, an environment) and is not walked.
+ * `x-ofs.finally` or `x-ofs.setup` on any `x-ofs` of the factory document that the checks by
+ * place did not name. The schema lets an `x-` key through in more places than the runtime reads
+ * (defaults, entries of lists), and each review of this rule found one more of them: so the whole
+ * document is walked, and every `x-ofs` but the blueprint's is refused. A value inside an `x-ofs`
+ * is the factory's own data (an output schema, an environment) and is not walked.
  */
 export function refuseFinallyElsewhere(
   document: Json,

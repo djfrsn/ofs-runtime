@@ -261,6 +261,13 @@
             "$ref": "#/$defs/finallyStep"
           },
           "description": "Steps the runtime runs once each time the task reaches an end (completed, failed or cancelled), in order. A step that fails is logged and changes nothing about the task (docs/execution.md)."
+        },
+        "setup": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finallyStep"
+          },
+          "description": "Steps the runtime runs once per task, in order, after it prepared the task's workspace and before the first stage; declared as the steps of finally are. A step that fails ends the setup and fails the task (docs/execution.md)."
         }
       }
     },

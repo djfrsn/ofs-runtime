@@ -10,6 +10,7 @@ import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
+import type { StepPayloadMap } from "./step-types.js";
 import type { Position } from "./position.js";
 import type {
   ProofAgentEvidenceIgnoredPayload,
@@ -28,7 +29,6 @@ import type {
   DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
-  FinallyOutcome,
   GateMode,
   ReviewIndependence,
   RiskTier,
@@ -72,7 +72,8 @@ type ModulePayloads = HoldPayloadMap &
   ArtifactPayloadMap &
   PostReviewPayloadMap &
   SessionConfigPayloadMap &
-  GateNotePayloadMap;
+  GateNotePayloadMap &
+  StepPayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
@@ -272,37 +273,6 @@ export interface PayloadMap extends ModulePayloads {
     firstStartedAt: string;
     maxRuns?: number;
     timeoutSeconds?: number;
-  };
-  // --- the steps of `x-ofs.finally` (docs/execution.md) --------------------
-  /**
-   * Written on its own right before one step starts, so a log that holds it without a
-   * `finally.ended` says the process died while the step ran: that step is not run again.
-   */
-  "finally.started": {
-    /** The end the step belongs to, and the sequence number of the event of that end. */
-    end: TaskStatusValue;
-    endSeq: number;
-    step: string;
-    /** Position of the step in `x-ofs.finally` (0-based). */
-    index: number;
-    shell: string;
-    command: string;
-    cwd?: string;
-  };
-  /** One step ended, however it ended. Nothing about the task's status or result changes. */
-  "finally.ended": {
-    end: TaskStatusValue;
-    endSeq: number;
-    step: string;
-    index: number;
-    exitCode: number | null;
-    timedOut: boolean;
-    durationMs: number;
-    result: FinallyOutcome;
-    /** Standard output and error, as a check's output: a blob. */
-    output: TextRef;
-    /** What went wrong; absent when `result` is `success`. */
-    reason?: string;
   };
   // --- gates -------------------------------------------------------------------
   "gate.evaluated": {

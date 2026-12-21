@@ -55,11 +55,12 @@ import {
   TARGET_MOVED,
 } from "./delivery-sync.js";
 import { retryDecision, waitingFor } from "./retry.js";
-import { runFinallySteps } from "./finally-run.js";
+import { runFinallySteps, runSetupSteps } from "./finally-run.js";
 import {
   finallySteps,
   FINALLY_LOG_TYPES,
   pendingFinally,
+  setupSteps,
   type FinallyStep,
 } from "./finally-steps.js";
 import { stoppedByCancel, watchRun, workStopped } from "./cancel-watch.js";
@@ -754,6 +755,7 @@ export class Executor {
     const branch = taskCreatedBranch(created);
     if (branch !== undefined) ask.branch = branch;
     const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
+    if (!(await this.setup(taskId, runner, signal, at))) return;
     for (;;) {
       const task = this.taskRecord(taskId);
       if (TERMINAL_STATUSES.includes(task.status)) return;
@@ -776,6 +778,54 @@ export class Executor {
       this.steps += 1;
       this.onStep?.({ taskId, step: commit.step, count: this.steps });
     }
+  }
+
+  /**
+   * The steps of `x-ofs.setup` the task still owes, after its workspace is prepared and before its
+   * first stage (docs/execution.md). Returns false when the task does not go on: a step failed it,
+   * or it was cancelled while a step ran.
+   */
+  private async setup(
+    taskId: string,
+    runner: RunnerState,
+    signal: AbortSignal,
+    at: { during: string },
+  ): Promise<boolean> {
+    const steps = setupSteps(this.factory);
+    if (steps.length === 0) return true;
+    at.during = "setup";
+    const result = await runSetupSteps({
+      store: this.store,
+      taskId,
+      steps,
+      commands: this.commands,
+      signal,
+      onStep: () =>
+        this.store.transaction(() => {
+          const lease = this.store.leaseOwner(taskId);
+          if (!lease || lease.owner !== runner.owner)
+            throw new LeaseLostError(taskId);
+          if (!runner.started)
+            this.appendRunnerEvent(taskId, runner, "started");
+        }),
+    });
+    if (result.kind === "done") return true;
+    if (result.kind === "failed") {
+      // The task fails where it stands, so `ofs retry` resumes there and runs the setup again.
+      const pos = this.store.getPosition(taskId);
+      const failed = newEvent(
+        "task.failed",
+        { reason: result.reason, step: "setup" },
+        this.scopeContext(pos),
+      );
+      this.commit(taskId, runner, pos, {
+        step: "task.failed",
+        position: pos,
+        status: "failed",
+        events: [failed],
+      });
+    }
+    return false;
   }
 
   /**
