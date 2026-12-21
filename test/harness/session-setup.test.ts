@@ -25,7 +25,11 @@ function modelOption(current: string): SessionConfigOption {
     category: "model",
     type: "select",
     currentValue: current,
-    options: [...NAMES.keys()].map((value) => ({ value, name: value })),
+    // The picker lists the agent's own names, not every id it resolves to one (as Claude's does).
+    options: [...new Set(NAMES.values())].map((value) => ({
+      value,
+      name: value,
+    })),
   };
 }
 

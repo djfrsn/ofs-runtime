@@ -238,20 +238,71 @@ async function selectMode(
 }
 
 /**
- * An agent that took the model from its environment already reports it, under its own name
- * (`claude-opus-5-5` in the environment reads back as `opus`). It accepted the request for the
- * same id, and what it reports did not move: the environment had selected it.
+ * Whether a failed `session/set_config_option` is about the **value** that was asked for, and may
+ * therefore be reported as one the agent rejected. A value an agent refuses comes back as its
+ * answer to the request (a `protocol` error); an exit, a timeout, a missing sign-in and a
+ * cancellation are the agent's own state. Reporting those as a rejected model would hide the
+ * cause and tell a caller a fresh session could help, when the process is already gone
+ * (decision 401).
  */
-function keptEnvModel(
-  ctx: ConfigureContext,
-  before: SessionConfigOption,
-  selected: string | undefined,
-): selected is string {
-  return (
-    ctx.modelInEnv &&
-    selected !== undefined &&
-    selected === currentValue(before)
-  );
+export function aboutTheValue(error: unknown): boolean {
+  return !(error instanceof HarnessError) || error.code === "protocol";
+}
+
+/** What `selectedModel` decides on: the agent's answer to a model `session/set_config_option`. */
+export interface ModelSwitch {
+  adapterName: string;
+  /** Id of the model config option, to find in the answer. */
+  optionId: string;
+  /** The value the option had before the request. */
+  before: string;
+  /** The model that was asked for. */
+  wanted: string;
+  /** The config options the agent answered with. */
+  answered: SessionConfigOption[];
+  /**
+   * The adapter also put the model in the agent's environment before the session opened, and the
+   * id is not one the option lists: the agent knows it under a name of its own.
+   */
+  inEnv: boolean;
+}
+
+/**
+ * The model the session is on after a model request the agent **answered** (an id it refuses
+ * comes back as a rejection, with the ids it offers, before this). The agent may resolve the id
+ * to a name of its own (`claude-haiku-4-5` to `haiku`), so what it reports need not be the id
+ * asked for: it is the model asked for when the agent reports that id, and when it reports
+ * another name than the option held — the agent moved the session, under a name of its own.
+ *
+ * An answer that leaves the value the option already had is a `config` error, with one exception.
+ * Such an answer proves nothing was selected, and the turn and the reasoning levels read after it
+ * would be another model's. The exception is an adapter that put the model in the agent's
+ * environment before the session opened (decision 390): that agent opened on the model and
+ * reports it under its own name (`claude-opus-5-5` reads back as `opus`), and it has now also
+ * accepted a request for the same id, which it rejects for an id it does not know. The exception
+ * holds only for an id the option does not list: a listed id is the option's own name for a
+ * model, and an option that does not move to it was not selected. An agent that
+ * ignores both the variable and the request cannot be told apart from it by this answer; the
+ * model id the agent reports with each turn is what shows that (399). Without the variable,
+ * the message names the value the agent does report, which is the one to configure instead.
+ *
+ * The turn driver and `ofs models --model` decide this here, together: the command never reports
+ * a model a turn would refuse, and never refuses one a turn would take.
+ */
+export function selectedModel(ask: ModelSwitch): string {
+  const now = ask.answered.find((o) => o.id === ask.optionId)?.currentValue;
+  const selected = now === undefined ? undefined : String(now);
+  if (
+    selected === undefined ||
+    (selected === ask.before && selected !== ask.wanted && !ask.inEnv)
+  ) {
+    throw new HarnessError(
+      "config",
+      ask.adapterName,
+      `Agent \`${ask.adapterName}\` did not switch to model \`${ask.wanted}\` (it reports \`${selected ?? "nothing"}\`).`,
+    );
+  }
+  return selected;
 }
 
 async function selectModel(
@@ -279,7 +330,8 @@ async function selectModel(
       `Agent \`${ctx.adapterName}\` offers no model option, so model \`${wanted}\` cannot be selected.`,
     );
   }
-  if (currentValue(option) === wanted) {
+  const before = String(option.currentValue);
+  if (before === wanted) {
     ctx.emit?.({
       type: "config",
       sessionKey: ctx.sessionKey,
@@ -298,6 +350,9 @@ async function selectModel(
       wanted,
     );
   } catch (error) {
+    // An agent that is gone, timed out or not signed in did not reject this model: that failure
+    // is reported as it is, so nobody reads it as a model to fix (decision 401).
+    if (!aboutTheValue(error)) throw error;
     const values = optionValues(option).join(", ");
     throw new HarnessError(
       "config",
@@ -306,8 +361,16 @@ async function selectModel(
       { cause: error },
     );
   }
-  const selected = currentValue(updated.find((o) => o.id === option.id));
-  if (keptEnvModel(ctx, option, selected)) {
+  const selected = selectedModel({
+    adapterName: ctx.adapterName,
+    optionId: option.id,
+    before,
+    wanted,
+    answered: updated,
+    inEnv: ctx.modelInEnv && !optionValues(option).includes(wanted),
+  });
+  if (selected === before) {
+    // The environment had selected it before the session opened (decision 390).
     ctx.emit?.({
       type: "config",
       sessionKey: ctx.sessionKey,
@@ -317,13 +380,6 @@ async function selectModel(
       via: "env",
     });
     return updated;
-  }
-  if (selected === undefined || selected === currentValue(option)) {
-    throw new HarnessError(
-      "config",
-      ctx.adapterName,
-      `Agent \`${ctx.adapterName}\` did not switch to model \`${wanted}\` (it reports \`${selected}\`).`,
-    );
   }
   // The agent resolved the request itself (e.g. `claude-haiku-4-5` -> `haiku`); report what it chose.
   ctx.emit?.({
@@ -387,8 +443,11 @@ async function selectReasoning(
 
 /**
  * Selects the adapter's permission mode, then the worker's model, then its reasoning level (which can depend on the model).
- * Returns the model in use: the requested id when it went through the environment, else the value the agent
- * reports for its model option (its own name, e.g. `haiku`), when it reports one.
+ * Returns the model in use. `selectModel` has confirmed it by then, or thrown, so this is the id
+ * the turn really ran on: the exact one when the adapter passed it in the environment, which
+ * selects a version a picker's name can stand for several of (`claude-haiku-4-5`, which the
+ * built-in prices have an entry for, against the `haiku` the option reports); else the value the
+ * agent reports for its model option, when it reports one.
  */
 export async function configureSession(
   ctx: ConfigureContext,
@@ -397,7 +456,6 @@ export async function configureSession(
   options = await selectMode(ctx, options);
   options = await selectModel(ctx, options);
   await selectReasoning(ctx, options);
-  // A model passed in the environment selects the exact id; a config option may hold an alias.
   const model =
     ctx.modelInEnv && ctx.worker.harness.model
       ? ctx.worker.harness.model

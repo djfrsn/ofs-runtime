@@ -39,6 +39,7 @@ import {
   startedWithoutEnd,
   type OutputsFile,
 } from "./command-stage.js";
+import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { taskBaseCommit, withTaskBase } from "./task-base.js";
 import { retryDecision, waitingFor } from "./retry.js";
 import { runFinallySteps } from "./finally-run.js";
@@ -119,7 +120,7 @@ import {
   stageProtocol,
   stagePrompt,
 } from "./prompts.js";
-import { ReviewPolicy } from "../review/policy.js";
+import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
 import {
   parseEdgeReply,
   parseGateReply,
@@ -523,6 +524,11 @@ export class Executor {
       /** The ticket key of the task; checked against the pattern before this is called. */
       ticket?: string;
       /**
+       * The reasoning level the task asks for, per role (`ofs run --effort`); checked against
+       * the rules of `effort.ts` before this is called.
+       */
+      effort?: TaskEffort;
+      /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
        */
@@ -566,6 +572,7 @@ export class Executor {
         created.entryStage = options.entryStage;
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
+      if (options.effort !== undefined) created.effort = options.effort;
       if (options.onto !== undefined) created.onto = options.onto;
       this.store.append(
         taskId,
@@ -1037,7 +1044,7 @@ export class Executor {
     const maxAttempts = from
       ? this.settings(from).maxAttempts
       : this.defaults().maxAttempts;
-    const worker = this.worker(frame.worker);
+    const worker = this.worker(frame.worker, rs.task.id);
     const promptInput: Parameters<typeof edgePrompt>[0] = {
       request: rs.task.request,
       scope: scope.name,
@@ -1552,9 +1559,7 @@ export class Executor {
     const assigned = settings.review
       ? this.reviews.assigned(this.store, rs.task.id, stage.name, phase.visit)
       : undefined;
-    const worker = assigned
-      ? this.reviews.reviewer(this.worker(stage.worker), assigned)
-      : this.worker(stage.worker);
+    const worker = this.stageWorker(stage.worker, rs.task.id, assigned);
     const stageCtx = this.stageContext(rs.task.id, pos, stage, phase.visit);
     const ctx = assigned
       ? { ...stageCtx, adapter: assigned.adapter, model: assigned.model }
@@ -2399,7 +2404,7 @@ export class Executor {
     } else if (condition === undefined) {
       evaluated = { gate: gate.name, open: true, how: "unconditional" };
     } else {
-      const worker = this.worker(frame.worker);
+      const worker = this.worker(frame.worker, rs.task.id);
       const promptInput: Parameters<typeof gateDecisionPrompt>[0] = {
         request: rs.task.request,
         stage,
@@ -2934,10 +2939,38 @@ export class Executor {
     return stage;
   }
 
-  private worker(id: string): EffectiveWorker {
+  /**
+   * The worker as this task runs it: the factory's worker with the reasoning level the task
+   * asked for for its role (`ofs run --effort`), when it asked for one. Read from the task's own
+   * `task.created`, so it holds for every session of the task, a resumed one, a retry and a
+   * rework round alike.
+   */
+  private worker(id: string, taskId: string): EffectiveWorker {
     const worker = this.factory.workers[id];
     if (!worker) throw new ConfigError(`unknown worker ${id}`);
-    return worker;
+    return withTaskEffort(worker, this.effort(taskId));
+  }
+
+  /** The reasoning effort the task asked for, per role, from its `task.created`. */
+  private effort(taskId: string): TaskEffort {
+    return taskEffort(this.store.eventsOf(taskId, ["task.created"]));
+  }
+
+  /**
+   * The worker a stage's turn runs on: its own, or — for a review stage — the reviewer recorded
+   * when the visit started. The whole harness of a reviewer comes from that assignment, its
+   * reasoning level included: the review policy resolved the level when it wrote
+   * `review.assigned`, so the event and the turn cannot disagree (decision 398).
+   */
+  private stageWorker(
+    id: string,
+    taskId: string,
+    assigned: ReviewAssignment | undefined,
+  ): EffectiveWorker {
+    const worker = this.worker(id, taskId);
+    return assigned === undefined
+      ? worker
+      : this.reviews.reviewer(worker, assigned);
   }
 
   /** The task's record; a task this store does not hold is an `UnknownTaskError`. */

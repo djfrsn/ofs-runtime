@@ -3,10 +3,15 @@
  *
  * Environment:
  *   MOCK_STATE_DIR  directory where sessions are persisted (so `session/load` works across processes)
- *   MOCK_LOAD       `0` to not advertise `loadSession`
+ *   MOCK_LOAD       `0` to not advertise `loadSession`; `no-effort` to omit `effort` from a load
  *   MOCK_HTTP_MCP   `0` to not advertise HTTP MCP servers
  *   MOCK_AUTH       `required` to fail `session/new` with `auth_required`
- *   MOCK_MODELS     `0` to report no `model` config option at all
+ *   MOCK_MODEL      the model the session opens on; `<id>-alias` names `<id>` (as Claude's
+ *                   `claude-sonnet-4-5` names `sonnet`), and an id it cannot resolve to one of
+ *                   its models leaves its own default selected
+ *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
+ *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
+ *                   `mock-large` offers an extra reasoning level, as agents may do per model
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -42,9 +47,16 @@ import {
   ndJsonStream,
   RequestError,
   type AgentContext,
-  type SessionConfigOption,
   type SessionUpdate,
 } from "@agentclientprotocol/sdk";
+import {
+  configOptions,
+  keepsItsModel,
+  LOADED_KEY,
+  mockCapabilities,
+  openingConfig,
+  resolveModel,
+} from "./mock-config.ts";
 import { ticks } from "./mock-ticks.ts";
 
 /** A session as the mock agent saves it in its state folder. */
@@ -92,37 +104,6 @@ function restore(id: string): MockSession | undefined {
   } catch {
     return undefined;
   }
-}
-
-function configOptions(session: MockSession): SessionConfigOption[] {
-  const select = (
-    id: string,
-    category: string,
-    values: string[],
-  ): SessionConfigOption => ({
-    id,
-    name: id,
-    category,
-    type: "select",
-    currentValue: session.config[id] ?? values[0] ?? "",
-    options: values.map((value) => ({ value, name: value })),
-  });
-  const models: SessionConfigOption = {
-    id: "model",
-    name: "Model",
-    category: "model",
-    type: "select",
-    currentValue: session.config["model"] ?? "mock-small",
-    options: [
-      { value: "mock-small", name: "Mock Small" },
-      { value: "mock-large", name: "Mock Large" },
-    ],
-  };
-  return [
-    select("mode", "mode", ["auto", "ask"]),
-    ...(process.env["MOCK_MODELS"] === "0" ? [] : [models]),
-    select("effort", "thought_level", ["low", "high"]),
-  ];
 }
 
 async function update(
@@ -245,13 +226,7 @@ function reportedUsage(tokensOnly: boolean) {
 const app = agent({ name: "mock-agent" })
   .onRequest("initialize", () => ({
     protocolVersion: 1,
-    agentCapabilities: {
-      loadSession: process.env["MOCK_LOAD"] !== "0",
-      mcpCapabilities: {
-        http: process.env["MOCK_HTTP_MCP"] !== "0",
-        sse: false,
-      },
-    },
+    agentCapabilities: mockCapabilities(),
     authMethods: [],
   }))
   .onRequest("session/new", ({ params }) => {
@@ -261,14 +236,17 @@ const app = agent({ name: "mock-agent" })
       id: randomUUID(),
       cwd: params.cwd,
       prompts: [],
-      config: {},
+      config: openingConfig(),
       meta: params._meta ?? null,
       mcp: params.mcpServers.map((s) => s.name),
       cost: 0,
     };
     sessions.set(session.id, session);
     save(session);
-    return { sessionId: session.id, configOptions: configOptions(session) };
+    return {
+      sessionId: session.id,
+      configOptions: configOptions(session.config),
+    };
   })
   .onRequest("session/load", async ({ params, client }) => {
     if (process.env["MOCK_LOAD"] === "0")
@@ -277,7 +255,9 @@ const app = agent({ name: "mock-agent" })
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
     session.meta = params._meta ?? null;
     session.mcp = params.mcpServers.map((s) => s.name);
-    session.config = {};
+    // The session is continued from disk: `MOCK_LOAD=no-effort` leaves its reasoning option
+    // out from here on, as ACP lets a load report fewer options than `session/new` did.
+    session.config = { ...openingConfig(), [LOADED_KEY]: "1" };
     sessions.set(session.id, session);
     // Replay the history, as ACP requires.
     for (const prompt of session.prompts) {
@@ -291,21 +271,30 @@ const app = agent({ name: "mock-agent" })
         `(replayed answer to: ${prompt.slice(0, 20)})`,
       );
     }
-    return { configOptions: configOptions(session) };
+    return { configOptions: configOptions(session.config) };
   })
   .onRequest("session/set_config_option", ({ params }) => {
     const session = sessions.get(params.sessionId);
     if (!session) throw RequestError.resourceNotFound(params.sessionId);
-    const option = configOptions(session).find((o) => o.id === params.configId);
-    const value = String(params.value);
-    const allowed =
-      option && option.type === "select"
-        ? option.options.map((o) => ("value" in o ? o.value : ""))
-        : [];
-    if (!allowed.includes(value))
-      throw RequestError.invalidParams({ value }, `unknown value ${value}`);
-    session.config[params.configId] = value;
-    return { configOptions: configOptions(session) };
+    const option = configOptions(session.config).find(
+      (o) => o.id === params.configId,
+    );
+    // A model may be asked for under another name, which this agent resolves to the one it
+    // reports; any other option takes the value as it is. An id it cannot resolve is refused.
+    const value =
+      params.configId === "model"
+        ? resolveModel(String(params.value))
+        : String(params.value);
+    const choices = option?.type === "select" ? option.options : [];
+    if (!choices.some((o) => "value" in o && o.value === value))
+      throw RequestError.invalidParams(
+        { value: params.value },
+        `unknown value ${String(params.value)}`,
+      );
+    // `sticky`: answer a **model** change as if it was taken, and keep the value it had.
+    if (!(keepsItsModel() && params.configId === "model"))
+      session.config[params.configId] = value;
+    return { configOptions: configOptions(session.config) };
   })
   .onNotification("session/cancel", ({ params }) => {
     cancels.get(params.sessionId)?.();

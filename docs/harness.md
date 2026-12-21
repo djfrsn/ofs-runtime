@@ -198,17 +198,46 @@ Per `sessionKey`, in order:
 2. A `SessionTable` record for the same adapter and workspace, and the adapter declares and
    the agent reports `loadSession`: `session/load` with the same `_meta` and MCP servers as
    `session/new`, `resumed: true`. History the agent replays during the load is ignored.
-   If the load fails with a protocol error (for example the session is gone) the driver
-   reports a `load-failed` event and goes on with step 3.
+   If the load fails with a protocol error (for example the session is gone), or the loaded
+   session cannot be configured as the turn asks (a `config` error: ACP lets `session/load`
+   report fewer config options than `session/new` did, so a model or a reasoning level the agent
+   offered then may be unselectable now), the driver reports a `load-failed` event and goes on
+   with step 3 — a task that asked for a reasoning level (`ofs run --effort`) is continued in a
+   new conversation rather than failed on being resumed (decision 400). The abandoned session
+   is left to the process rather than closed: `session/close` is a tidy-up, and one whose timeout
+   takes the process down would cost the task the very recovery this is. Anything else —
+   the agent exited, a timeout, nobody signed in — fails the turn, since another session would not
+   answer it, and so does any failure on a process that has already exited: asking a dead process
+   for a session would replace the real cause with a closed-connection error (401).
 3. `session/new`; the first prompt gets the worker prompt (for `prompt` adapters) and the
    executor's `replayContext`. `resumed: false`.
 
 After a session opens the driver selects the adapter's `mode`, then `harness.model`, then
 `harness.reasoningLevel`, and checks each value the agent reports back. A model or reasoning
 level the agent does not offer fails the turn with a `config` error that lists what it
-offers. When the agent resolves a model name itself (Claude turns `claude-haiku-4-5` into
-`haiku` through the config option) the event reports what it chose. For Claude the model is
-also passed as `ANTHROPIC_MODEL`, which selects the exact id.
+offers — but only when the agent answered the request: one that exited, timed out or is not
+signed in while it was asked is reported as that, and not as a model to fix (401). When the
+agent resolves a model name itself (Claude turns `claude-haiku-4-5` into `haiku` through the
+config option) the event reports what it chose: an option that moves to a name it did not hold is
+the agent saying it took the request. An answer that leaves the name the option already held
+fails the turn, whatever the agent lists and however the id reached it, because that reply is
+the same from an agent that resolved the id and from one that ignored it — and no turn may run
+on a model nobody asked for (399). For
+Claude the model is also passed as `ANTHROPIC_MODEL`, which selects the exact id — and that id is
+what the turn is recorded as running on, because a picker's name can stand for several versions
+of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the built-in table, the
+`haiku` the option reports is not).
+
+The driver reads the level off the worker it is given; which level that is, the executor
+decides, highest first: the level the task asked for for the worker's role
+(`ofs run --effort`,
+[`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)),
+the role's `reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel`
+from the factory files, and last the level the agent uses by default. No list of levels is kept
+anywhere, because every agent has its own: whether the agent offers the word is settled here and
+only here. What is checked earlier is the **shape** of a level a person types — `ofs run
+--effort` and `start_task` refuse one that is empty or is not a plain word, before the task is
+created (decision 397) — and nothing else about it.
 
 Which ids an agent accepts depends on the account and changes over time, so the list belongs
 to the machine, not to this document. `ofs models <adapter>` prints it: `listAdapterModels`
@@ -216,8 +245,20 @@ starts the agent the way the driver does (same `stripEnv`, `env` and `sessionMet
 runtime signs nobody in), opens one session in an empty temporary directory, reads the
 `modelVia` config option of that session — ids, labels, groups and the current value as the
 default — and closes the session (`session/close` when the agent offers it) and the process.
-It sends no prompt and no MCP server, selects no mode, model or reasoning level, and removes
-the directory afterwards. An agent that reports no such option has no model list.
+It sends no prompt and no MCP server, selects no mode, and removes the directory afterwards. An
+agent that reports no such option has no model list. The same session's `reasoningVia` option is
+read in the same pass, so the command also prints the reasoning levels the agent offers for that
+session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
+`ofs models <adapter> --model <id>` the model is given to the session first — in the process
+environment when the adapter has one, **and** through the model config option when the agent
+reports one — because an agent may offer its reasoning levels only for the model in use. A turn
+decides the same way, with the same function (`selectedModel`) and the same messages, so the
+command neither reports a model a turn could not get nor refuses one a turn would take. The
+environment is a request and never proof: an agent that ignores the variable, or cannot resolve
+what it holds, keeps the model it had, so its picker is asked too and has to move for the id.
+Only an agent that reports no picker is taken at its word; the command then prints the id it was
+given beside the fact that the agent reports no model, never one for the other
+([`cli.md`](cli.md#ofs-models-adapter---model-id---json)).
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and
 model-environment value. Turns of the same `sessionKey` run one after another. After each
