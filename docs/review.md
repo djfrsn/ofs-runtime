@@ -202,7 +202,10 @@ wrong with a change. The brief says, and the runtime holds every review to it:
   or the check that shows it. A criterion not met is a blocking finding (`blocks: "criterion"`).
 - **Beyond the criteria, a finding blocks only when it is one of three kinds**: a security hole
   (`security`: a control weakened, a credential exposed), lost or corrupted data (`data-loss`),
-  or a regression (`regression`: behaviour that worked before the change and no longer does).
+  or a regression (`regression`: behaviour that worked before the change and no longer does, where someone who
+  relied on it is worse off in a way they would report: a wrong result, a failure, lost work, a
+  command or a record they can no longer use). A difference they would not notice or mind, and a
+  change to behaviour the same change adds, is a note (decision 437).
 - **Everything else is a note** (`blocks: "none"`): listed, never blocking. The reviewer does not
   hunt for rare inputs, timing windows or hypothetical misuse outside the criteria; a rare case
   is a note unless it is one of the three kinds in ordinary use.
