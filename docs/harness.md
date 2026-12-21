@@ -218,12 +218,13 @@ level the agent does not offer fails the turn with a `config` error that lists w
 offers — but only when the agent answered the request: one that exited, timed out or is not
 signed in while it was asked is reported as that, and not as a model to fix (D-run-6). When the
 agent resolves a model name itself (Claude turns `claude-haiku-4-5` into `haiku` through the
-config option) the event reports what it chose, and so does the turn's record: the model the
-**agent** reports for the session is the only account of what the turn ran on, and the id that
-was asked for is recorded only when the agent reports no model option at all. For Claude the
-model is also passed as `ANTHROPIC_MODEL`; a session that got it that way is not asked for it
-again, since an agent that ignores the variable would answer the request just the same, and the
-`config` event carries the requested id and the agent's own answer side by side (D-run-4).
+config option) the event reports what it chose. An answer that leaves the option on a model the
+agent **does** list is a failure to select and fails the turn, so no turn is sent on a model
+nobody asked for; an answer on an id the agent does not list is one it resolved (D-run-4). For
+Claude the model is also passed as `ANTHROPIC_MODEL`, which selects the exact id — and that id is
+what the turn is recorded as running on, because a picker's name can stand for several versions
+of a model and the prices are keyed by the id (`claude-haiku-4-5` is in the built-in table, the
+`haiku` the option reports is not).
 
 The driver reads the level off the worker it is given; which level that is, the executor
 decides, highest first: the level the task asked for for the worker's role
@@ -244,16 +245,14 @@ agent that reports no such option has no model list. The same session's `reasoni
 read in the same pass, so the command also prints the reasoning levels the agent offers for that
 session's model ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)). With
 `ofs models <adapter> --model <id>` the model is given to the session first — in the process
-environment when the adapter has one, else through the model config option — because an agent may
-offer its reasoning levels only for the model in use. A turn decides the same way, with the same
-function (`selectedModel`) and the same messages, so the command neither reports a model a turn
-could not get nor refuses one a turn would take: an id the agent rejects fails with the ids it
-offers, an answer under a name of its own (`claude-haiku-4-5` to `haiku`) is that model, and an
-answer that leaves the old value standing is a failure to select. A session whose model went
-through the environment is **not** asked again: an agent that ignores the variable, or cannot
-resolve what it holds, keeps the model it had and would answer a request for the id just the
-same, so nothing is learnt by asking. What the agent reports for its model option is then read as
-the model in use, and the command prints that beside the id it was given, never one for the other
+environment when the adapter has one, **and** through the model config option when the agent
+reports one — because an agent may offer its reasoning levels only for the model in use. A turn
+decides the same way, with the same function (`selectedModel`) and the same messages, so the
+command neither reports a model a turn could not get nor refuses one a turn would take. The
+environment is a request and never proof: an agent that ignores the variable, or cannot resolve
+what it holds, keeps the model it had, so its picker is asked too and has to answer for the id.
+Only an agent that reports no picker is taken at its word; the command then prints the id it was
+given beside the fact that the agent reports no model, never one for the other
 ([`cli.md`](cli.md#ofs-models-adapter---model-id---json)).
 
 One agent process serves all sessions of the same adapter, workspace (realpath) and

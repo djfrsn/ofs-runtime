@@ -348,23 +348,19 @@ describe("ofs models --model, the way the adapter selects one", () => {
   // which model that is, so the levels are labelled with the agent's own answer and not with
   // the id that was requested.
   it("labels the levels with the model a picker reports even when it lists no choices", async () => {
-    // The alias tells the two apart: the agent reports `mock-large` for it, so a label built
-    // from the request would read `mock-large-alias` and a discarded value `the agent's own`.
-    const run = await cli(
-      ["models", "mock-one-model", "--model", "mock-large-alias"],
-      { home: home(temp("state")) },
-    );
+    const run = await cli(["models", "mock-one-model"], {
+      home: home(temp("state")),
+    });
     expect(run.code, run.err).toBe(0);
-    expect(run.out).toContain(
-      "for model mock-large, which the agent reports for the requested mock-large-alias",
-    );
-    const asJson = await cli(
-      ["models", "mock-one-model", "--model", "mock-large-alias", "--json"],
-      { home: home(temp("state")) },
-    );
+    // Not `the agent's own`: the option carries the name, with nothing to choose from.
+    expect(run.out).toContain("for model mock-small): low, high;");
+    expect(run.out).not.toContain("the agent's own");
+    const asJson = await cli(["models", "mock-one-model", "--json"], {
+      home: home(temp("state")),
+    });
     expect(
-      parseJson(z.looseObject({ selected: z.string() }), asJson.out).selected,
-    ).toBe("mock-large");
+      parseJson(z.looseObject({ default: z.string() }), asJson.out).default,
+    ).toBe("mock-small");
   });
 
   // The same adapter with an agent that reports no levels either: the only line it prints must
@@ -417,45 +413,34 @@ describe("ofs models --model, the id asked for and the model reported", () => {
     expect(record.default).toBeUndefined();
   });
 
-  // The other side of the same adapter: an id the variable cannot resolve leaves the agent's own
-  // model in place, and the picker would answer a request for that id just the same (the sticky
-  // case below). So the command reports what the agent says it is on, and names the id beside it
-  // — never as the model — and the levels are the ones that model really offers.
-  it("reports the agent's own model when the environment could not place the id", async () => {
+  // The other side of the same adapter: the variable could not place the id, so the picker is
+  // asked for it as well and refuses it. The command fails on the id rather than listing the
+  // levels of the model the agent kept — which is the model the user did not ask about.
+  it("refuses an id the picker will not take, though the variable carried it", async () => {
     const run = await cli(
       ["models", "mock-env-option", "--model", "mock-hoge"],
       { home: home(temp("state")) },
     );
-    expect(run.code, run.err).toBe(0);
-    expect(run.out).toContain("mock-small  Mock Small  (selected)");
-    expect(run.out).toContain(
-      "for model mock-small, which the agent reports for the requested mock-hoge): low, high;",
-    );
-    expect(run.out).not.toContain("mock-hoge (selected)");
-    expect(run.out).not.toContain("extra");
+    expect(run.code).toBe(1);
+    expect(run.err).toContain("rejected model `mock-hoge`");
+    expect(run.err).toContain("mock-small, mock-large");
+    // Nothing of the session was printed: no levels of a model it was not asked about.
+    expect(run.out).toBe("");
   });
 
-  // The reason the environment is never read as proof: an agent that ignores the variable and
-  // answers its picker while keeping the model it had is indistinguishable, from the outside,
-  // from one that resolved an alias. Neither is reported as the model that was asked for.
-  it("never takes a passed id for the model when the agent keeps its own", async () => {
+  // The reason the environment is never read as proof: this agent ignores the variable *and*
+  // answers its picker while keeping the model it had. The id is one the picker lists, so an
+  // unchanged answer is a failure to select — the command says so rather than printing a model.
+  it("refuses when the agent keeps its own model, variable or not", async () => {
     const run = await cli(
-      ["models", "mock-sticky-env", "--model", "mock-large", "--json"],
+      ["models", "mock-sticky-env", "--model", "mock-large"],
       { home: home(temp("state")) },
     );
-    expect(run.code, run.err).toBe(0);
-    const record = parseJson(
-      z.looseObject({
-        asked: z.string(),
-        selected: z.string(),
-        levels: z.looseObject({ values: z.array(z.string()) }),
-      }),
-      run.out,
+    expect(run.code).toBe(1);
+    expect(run.err).toContain(
+      "did not switch to model `mock-large` (it reports `mock-small`)",
     );
-    expect(record.asked).toBe("mock-large");
-    // The model the agent kept, not the one the variable asked for, and its levels with it.
-    expect(record.selected).toBe("mock-small");
-    expect(record.levels.values).toEqual(["low", "high"]);
+    expect(run.out).toBe("");
   });
 
   it("refuses when the agent offers no model option to select one with", async () => {

@@ -13,6 +13,7 @@
  *   MOCK_MODELS     `0` for no `model` option; `sticky` to answer a model change and keep the old
  *                   value, `sticky-blind` to do that and ignore `MOCK_MODEL` too;
  *                   `mock-large` offers an extra reasoning level, as agents may do per model
+ *   MOCK_CLOSE      advertise `session/close`; `hang` to never answer that request
  *   MOCK_EXIT       an exit code to exit with at once, before answering anything
  *   MOCK_CHILD      `1` to start a long-lived child process in the agent's process group (like the
  *                   Claude adapter's agent CLI), which outlives the agent unless it is signalled
@@ -54,6 +55,7 @@ import {
   configOptions,
   keepsItsModel,
   LOADED_KEY,
+  mockCapabilities,
   openingConfig,
   resolveModel,
 } from "./mock-config.ts";
@@ -259,13 +261,7 @@ function reportedUsage(tokensOnly: boolean) {
 const app = agent({ name: "mock-agent" })
   .onRequest("initialize", () => ({
     protocolVersion: 1,
-    agentCapabilities: {
-      loadSession: process.env["MOCK_LOAD"] !== "0",
-      mcpCapabilities: {
-        http: process.env["MOCK_HTTP_MCP"] !== "0",
-        sse: false,
-      },
-    },
+    agentCapabilities: mockCapabilities(),
     authMethods: [],
   }))
   .onRequest("session/new", ({ params }) => {
@@ -311,6 +307,12 @@ const app = agent({ name: "mock-agent" })
       );
     }
     return { configOptions: configOptions(session.config) };
+  })
+  .onRequest("session/close", async () => {
+    // `hang`: the request a client waits for and never gets an answer to.
+    if (process.env["MOCK_CLOSE"] === "hang")
+      await new Promise(() => undefined);
+    return {};
   })
   .onRequest("session/set_config_option", ({ params }) => {
     const session = sessions.get(params.sessionId);

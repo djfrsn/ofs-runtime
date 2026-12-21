@@ -151,6 +151,29 @@ describe("the reasoning level of a session", () => {
     expect(earlier).toContain("<earlier-context>");
   });
 
+  // The abandoned session is closed before the replacement is opened, and an agent that
+  // advertises `session/close` and never answers it must not take the recovery down with it: the
+  // request times out, the client closes the process, and there is then nothing to open a fresh
+  // session on. What the person is told is the configuration failure, not a closed connection.
+  it("reports the configuration failure when closing the old session kills the process", async () => {
+    const table = new MemorySessionTable();
+    const asked = worker({}, { model: "mock-large", reasoningLevel: "extra" });
+    const first = makeDriver({ sessions: table }, { MOCK_CLOSE: "hang" });
+    await first.runTurn(turn(work.dir, "@config", { worker: asked }));
+    await first.close();
+
+    const second = makeDriver(
+      // The close request is the one that hangs; a short timeout keeps the test quick.
+      { sessions: table, requestTimeoutMs: 300 },
+      { MOCK_LOAD: "no-effort", MOCK_CLOSE: "hang" },
+    );
+    const error = await rejection(
+      second.runTurn(turn(work.dir, "@config", { worker: asked })),
+    );
+    expect(error.code).toBe("config");
+    expect(error.message).toContain("offers no reasoning level option");
+  });
+
   it("fails the turn with the list the agent offers when it does not offer it", async () => {
     const error = await rejection(
       makeDriver().runTurn(

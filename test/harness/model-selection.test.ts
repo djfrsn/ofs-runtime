@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AdapterConfig } from "../../src/harness/adapters.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { HarnessError } from "../../src/harness/errors.js";
-import type { HarnessEvent } from "../../src/harness/events.js";
 import { mockAdapter, tempDir, turn, worker } from "./helpers.js";
 
 let work: ReturnType<typeof tempDir>;
@@ -79,23 +78,26 @@ describe("the model of a turn's session", () => {
     });
   });
 
-  // The same adapter, with an id the variable cannot resolve: the agent keeps its own model, and
-  // what it reports is what the turn runs on. The driver records **that**, not the id it asked
-  // for: an agent that answered the picker while keeping the model it had would look the same
-  // from the outside, so the request is never taken for a model in use (D-run-4).
-  it("records the model the agent reports, not the id the environment was given", async () => {
-    const result = await makeDriver(envModelAdapter()).runTurn(
-      turn(work.dir, "@config", {
-        worker: worker({}, { model: "mock-hoge" }),
-      }),
+  // A variable the agent cannot resolve leaves its own model selected, so the picker is asked for
+  // the id as well and refuses it. The turn fails on the id, rather than running quietly on a
+  // model nobody asked for — the thing an environment read as proof would hide (D-run-4).
+  it("fails on an id the picker refuses, though the variable carried it", async () => {
+    const error = await rejection(
+      makeDriver(envModelAdapter()).runTurn(
+        turn(work.dir, "@config", {
+          worker: worker({}, { model: "mock-hoge" }),
+        }),
+      ),
     );
-    expect(result.model).toBe("mock-small");
+    expect(error.code).toBe("config");
+    expect(error.message).toContain("rejected model `mock-hoge`");
+    expect(error.message).toContain("mock-small, mock-large");
   });
 
   // An agent nothing can move: it ignores the variable and answers its picker while keeping the
-  // model it had. The event reports both, so the two can be told apart in the log.
-  it("reports the request and the agent's model apart when the agent keeps its own", async () => {
-    const events: HarnessEvent[] = [];
+  // model it had. The id is one the picker lists, so an unchanged answer is a failure to select
+  // and not an alias the agent resolved — and the turn is not sent on the model it kept.
+  it("fails when the agent keeps its own model, variable or not", async () => {
     const blind = mockAdapter(
       state.dir,
       {
@@ -107,33 +109,20 @@ describe("the model of a turn's session", () => {
       },
       { MOCK_MODELS: "sticky-blind" },
     );
-    const driver = new AcpAgentDriver({
-      adapters: { mock: blind },
-      env: { PATH: process.env["PATH"] ?? "", HOME: process.env["HOME"] ?? "" },
-      onEvent: (event) => events.push(event),
-    });
-    drivers.push(driver);
-    const result = await driver.runTurn(
-      turn(work.dir, "@config", {
-        worker: worker({}, { model: "mock-large" }),
-      }),
+    const error = await rejection(
+      makeDriver(blind).runTurn(
+        turn(work.dir, "@config", {
+          worker: worker({}, { model: "mock-large" }),
+        }),
+      ),
     );
-    // `@config` lists what was set on the session; nothing was, because the picker was not
-    // asked. What the driver read off it is the model it recorded for the turn.
-    expect(result.model).toBe("mock-small");
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: "config",
-        setting: "model",
-        requested: "mock-large",
-        selected: "mock-small",
-        via: "env",
-      }),
+    expect(error.code).toBe("config");
+    expect(error.message).toContain(
+      "did not switch to model `mock-large` (it reports `mock-small`)",
     );
   });
 
-  // Without a variable there is no second route, so an agent that answers the request and keeps
-  // the model it had selected nothing: the turn would run on a model nobody asked for.
+  // The same without a variable, which is how the check has always read a sticky agent.
   it("fails when the agent answers the request without switching", async () => {
     const sticky = mockAdapter(state.dir, {}, { MOCK_MODELS: "sticky" });
     const error = await rejection(
@@ -147,5 +136,19 @@ describe("the model of a turn's session", () => {
     expect(error.message).toContain(
       "did not switch to model `mock-large` (it reports `mock-small`)",
     );
+  });
+
+  // The exact id a variable selects is what the turn is recorded as running on, because a
+  // picker's name can stand for several versions of a model and the prices are keyed by the
+  // id: the built-in table has `claude-haiku-4-5`, not the `haiku` Claude's option reports.
+  it("records the exact id the environment selected, not the picker's name for it", async () => {
+    const result = await makeDriver(envModelAdapter()).runTurn(
+      turn(work.dir, "@config", {
+        worker: worker({}, { model: "mock-large-alias" }),
+      }),
+    );
+    // The session is on `mock-large`, which is the name the agent has for the id it was given.
+    expect(JSON.parse(result.text)).toMatchObject({ model: "mock-large" });
+    expect(result.model).toBe("mock-large-alias");
   });
 });

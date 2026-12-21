@@ -261,19 +261,23 @@ one the agent happens to start with.
 It is selected the way a run selects it, and by the same code, so what is printed is always for a
 model a turn could really get and never refused when a turn would take it. An adapter with a
 model environment variable (`ANTHROPIC_MODEL` for Claude) has the agent process **started** with
-the id, and nothing more is asked of the session: an agent that does not read the variable, or
-cannot resolve what it holds, keeps the model it had and would answer a request for the id just
-the same, so asking would settle nothing. An adapter without such a variable asks the session's
-model option, where the agent rejects an id it does not know — the message lists the ids it
-offers (exit 1) — and an answer that leaves the model it had is a failure to select (exit 1), as
-it is for a turn. An adapter with neither route cannot select a model at all (exit 1).
+the id, and the session's own model option is asked for it as well: the variable is a request and
+not proof, since an agent that does not read it, or cannot resolve what it holds, keeps the model
+it had. Only an agent that reports no model option at all is taken at its word, because there is
+nothing else to ask.
 
-**What is printed is what the agent reports**, never the id it was given. The two are named
-apart: the model is the value of the agent's own model option, and the id `--model` passed is
-named beside it when the agent answers with another name (`claude-sonnet-4-5` reported back as
-`sonnet`) or keeps a different model altogether. An agent that reports no model option confirms
-nothing, and the line then says only which id it was given and that it reports no model — a
-reader must be able to tell an id passed to an agent from a model the agent confirmed.
+It is an error (exit 1) when the agent rejects the id — the message lists the ids it offers, which
+is what a mistyped one runs into — when it answers the request and the option still holds a model
+it does list, since nothing was selected, and when the adapter has neither an option nor a
+variable to select with. An agent that answers an id it does **not** list resolved it to a name of
+its own (`claude-sonnet-4-5` reported back as `sonnet`): that name is the model, and the command
+prints it.
+
+**What is printed is what the agent reports**, never the id it was given. The two are named apart:
+the model is the value of the agent's own model option, and the id `--model` passed is named
+beside it when the agent answers with another name. An agent that reports no model option confirms
+nothing, and the line then says only which id it was given and that it reports no model — a reader
+must be able to tell an id passed to an agent from a model the agent confirmed.
 
 With `--json` the id is the `asked` field and the agent's own answer is `selected` (absent when
 the agent reports no model option), with the `selected` flag on the entry of that model. A run

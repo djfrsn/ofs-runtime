@@ -41,6 +41,7 @@ import {
 import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
+import { freshAnswers } from "./session-retry.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -98,20 +99,6 @@ interface OpenedSession {
   resumed: boolean;
   /** True when this turn opens a new conversation (system prompt and replay go into the prompt). */
   fresh: boolean;
-}
-
-/**
- * Whether a failure of `session/load` (or of configuring the loaded session) is one a **new**
- * session on this process may answer: the recorded session is gone (`protocol`), or the loaded
- * session does not offer a setting the turn asks for (`config`), which ACP allows a load to do
- * and a fresh session may not (D-run-5, docs/harness.md). Anything else, and any failure on a
- * process that has already exited, is reported as it is: another session would not answer it,
- * and asking a dead process for one replaces the real cause with a closed connection (D-run-6).
- */
-function freshAnswers(error: unknown, proc: AcpAgentProcess): boolean {
-  if (proc.exited) return false;
-  if (!(error instanceof HarnessError)) return true;
-  return error.code === "protocol" || error.code === "config";
 }
 
 export class AcpAgentDriver implements AgentDriver {
@@ -309,9 +296,11 @@ export class AcpAgentDriver implements AgentDriver {
       } catch (error) {
         proc.detach(record.sessionId);
         if (!freshAnswers(error, proc)) throw error;
-        // Give the loaded session up for good: an agent that keeps a live query per session
-        // would hold this one until the process ends. `session/close` when it offers one.
+        // Give the abandoned session up for good (`session/close` when the agent offers one), and
+        // report the configuration failure when that request is what took the process down: there
+        // is then nothing left to open a fresh session on (D-run-5).
         await proc.closeSession(record.sessionId);
+        if (proc.exited) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,

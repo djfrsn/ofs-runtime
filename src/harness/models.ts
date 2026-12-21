@@ -183,11 +183,11 @@ interface SelectModelAsk {
  * without selecting anything each fail here as they fail there, so this command neither reports
  * a model a turn could not get nor refuses one a turn would take (decision D-run-4).
  *
- * An adapter with a model environment variable had it from the moment the process started, so
- * its session is not asked for the model again: an agent that ignores the variable, or cannot
- * resolve what it holds, keeps the model it had and would answer the picker just the same. What
- * the picker reports is read as the model in use and printed as that, beside the id that was
- * asked for — which is the only honest account of such a session.
+ * An adapter with a model environment variable had it from the moment the process started, and
+ * its session's picker is asked for it as well: the variable is a request and not proof, so an
+ * agent that ignores it, or cannot resolve what it holds, must still refuse the id or move to it
+ * — otherwise this command would list the levels of a model nobody asked about. Only an agent
+ * that reports no picker at all is taken at its word, because nothing else is there to ask.
  */
 async function selectedOptions(
   ask: SelectModelAsk,
@@ -207,9 +207,6 @@ async function selectedOptions(
   }
   const before = String(option.currentValue);
   if (before === model) return ask.options;
-  // The process was started with the model: the session already opened on whatever the agent
-  // made of it, and asking the picker now would prove nothing either way.
-  if (ask.adapter.modelVia.env !== undefined) return ask.options;
   let updated: SessionConfigOption[];
   try {
     updated = await ask.agent.setConfigOption(ask.sessionId, option.id, model);
@@ -232,6 +229,7 @@ async function selectedOptions(
     before,
     wanted: model,
     answered: updated,
+    offered: optionChoices(option).map((choice) => choice.value),
   });
   return updated;
 }
