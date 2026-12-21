@@ -5,7 +5,7 @@
  * time is under a bound: a loaded machine is slow, and order and relations hold on it all the same.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { toolTime } from "../../src/exec/turn-times.js";
+import { isOpenCall, toolTime } from "../../src/exec/turn-times.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { TurnCollector } from "../../src/harness/turn.js";
 import type { ToolCallRecord } from "../../src/model/types.js";
@@ -119,10 +119,13 @@ describe("the times of a turn's tool calls, with the mock agent", () => {
   });
 });
 
-/** A collector whose clock the test moves. */
-function collector() {
+/** A collector whose clock the test moves, and that tells `onCalls` of the calls so far. */
+function collector(onCalls?: (calls: readonly ToolCallRecord[]) => void) {
   const clock = { at: Date.parse("2026-01-01T00:00:00.000Z") };
-  return { clock, turn: new TurnCollector("k", undefined, () => clock.at) };
+  return {
+    clock,
+    turn: new TurnCollector("k", undefined, () => clock.at, onCalls),
+  };
 }
 
 describe("TurnCollector with a clock of its own", () => {
@@ -163,6 +166,169 @@ describe("TurnCollector with a clock of its own", () => {
         startedAt: "2026-01-01T00:00:00.000Z",
         endedAt: "2026-01-01T00:00:05.000Z",
       },
+    ]);
+  });
+
+  it("tells a reader of the turn when a call is announced, when it begins and when it ends, and not of other updates", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    const update = (status: "in_progress" | "completed") =>
+      t.onUpdate({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "c",
+        status,
+      });
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "npm test",
+      kind: "execute",
+      status: "pending",
+    });
+    clock.at += 1000;
+    update("in_progress"); // the call has begun: a reader counts it as running from here
+    clock.at += 1000;
+    update("in_progress"); // nothing new: nothing is reported
+    clock.at += 3000;
+    update("completed");
+    clock.at += 1000;
+    update("completed"); // a later update of a finished call changes nothing
+    // Announced, begun, with the call still open, and the end.
+    expect(reports.map((calls) => calls.map((c) => c.endedAt))).toEqual([
+      [undefined],
+      [undefined],
+      ["2026-01-01T00:00:05.000Z"],
+    ]);
+    const begun = reports[1]?.[0];
+    if (begun === undefined) throw new Error("the start was not published");
+    expect(begun.status).toBe("in_progress");
+    expect(isOpenCall(begun)).toBe(true);
+    const first = reports[0]?.[0];
+    if (first === undefined) throw new Error("no call was published");
+    expect(first.startedAt).toBe("2026-01-01T00:00:00.000Z");
+    // That first report says `pending`: the agent has begun nothing, so no reader of the running
+    // turn counts the call as one that is running (`isOpenCall`).
+    expect(first.status).toBe("pending");
+    expect(isOpenCall(first)).toBe(false);
+  });
+
+  it("reports a call whose permission was asked before it was reported", () => {
+    const reports: number[] = [];
+    const { turn: t } = collector((calls) => reports.push(calls.length));
+    t.recordPermission(
+      { toolCallId: "p", title: "npm test", kind: "execute" },
+      "allowed",
+    );
+    expect(reports).toEqual([1]);
+  });
+});
+
+describe("what the collector tells a reader of the running turn", () => {
+  it("publishes a refused call with the refusal on it, so no reader reads it as running", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { turn: t } = collector((calls) => reports.push([...calls]));
+    t.recordPermission(
+      {
+        toolCallId: "p",
+        title: "rm -rf /",
+        kind: "execute",
+        rawInput: { command: "rm -rf /" },
+      },
+      "denied",
+    );
+    // The first thing a reader of the running turn is told of this call already says `denied`:
+    // it is not an open call whose seconds are the tools' (`isOpenCall`).
+    expect(reports).toHaveLength(1);
+    const refused = reports[0]?.[0];
+    if (refused === undefined) throw new Error("no call was published");
+    expect(refused).toMatchObject({
+      command: "rm -rf /",
+      permission: "denied",
+    });
+    expect(refused.endedAt).toBeUndefined();
+    expect(isOpenCall(refused)).toBe(false);
+  });
+
+  it("publishes a call again when an update brings the command the first report had not", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "pending",
+    });
+    clock.at += 500;
+    // The adapter reports the command itself only in an update: without a second report the
+    // running turn would show no command at all until the call ended.
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "in_progress",
+      rawInput: { command: "npm run check" },
+    });
+    expect(reports.map((calls) => calls[0]?.command)).toEqual([
+      "Bash",
+      "npm run check",
+    ]);
+  });
+
+  it("replaces a title that stood in for a command with a later one, until the call states its own", () => {
+    const { clock, turn: t } = collector();
+    const report = (title: string, status: "pending" | "in_progress") =>
+      t.onUpdate({
+        sessionUpdate: title === "Bash" ? "tool_call" : "tool_call_update",
+        toolCallId: "c",
+        title,
+        kind: "execute",
+        status,
+      });
+    // Nothing but the tool's name at first; the command arrives in the title of a later update.
+    report("Bash", "pending");
+    expect(t.result().toolCalls[0]?.command).toBe("Bash");
+    clock.at += 100;
+    report("npm run check", "in_progress");
+    expect(t.result().toolCalls[0]?.command).toBe("npm run check");
+    // Once the call states its command, no title replaces it again.
+    clock.at += 100;
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      status: "in_progress",
+      rawInput: { command: "npm run check --silent" },
+    });
+    clock.at += 100;
+    report("Bash", "in_progress");
+    expect(t.result().toolCalls[0]?.command).toBe("npm run check --silent");
+  });
+
+  it("never puts the tool's name in place of the command the call stated", () => {
+    const reports: ToolCallRecord[][] = [];
+    const { clock, turn: t } = collector((calls) => reports.push([...calls]));
+    t.onUpdate({
+      sessionUpdate: "tool_call",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "pending",
+      rawInput: { command: "npx vitest run test" },
+    });
+    clock.at += 500;
+    // An update of the running call that carries no `rawInput`: its title must not replace the
+    // command a reader of the turn is watching.
+    t.onUpdate({
+      sessionUpdate: "tool_call_update",
+      toolCallId: "c",
+      title: "Bash",
+      kind: "execute",
+      status: "in_progress",
+    });
+    expect(t.result().toolCalls[0]?.command).toBe("npx vitest run test");
+    // The running turn was told twice: of the call, and that it began. The command never changed.
+    expect(reports.map((calls) => calls[0]?.command)).toEqual([
+      "npx vitest run test",
+      "npx vitest run test",
     ]);
   });
 

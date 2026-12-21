@@ -23,7 +23,7 @@ export function logAction(
   opts: LogFlags,
 ): Promise<void> {
   return withRuntime(context, async (runtime) => {
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const log = readTaskLog(runtime, await taskIdOf(runtime, taskId, runtime));
     const { events } = log;
     if (opts.json) {

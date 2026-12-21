@@ -34,7 +34,7 @@ export class RegistryError extends Error {
   /**
    * The factories the current directory identifies, when it identifies **several** rather than
    * none. A caller that would otherwise go on without a factory — the ticket key lookup of the
-   * CLI (`src/cli/task-ref.ts`, decision D-key-2) — must refuse instead, and says which ones
+   * CLI (`src/cli/task-ref.ts`, decision 403) — must refuse instead, and says which ones
    * these are: a name of one of several factories may not be guessed.
    */
   readonly ambiguous?: readonly RegisteredFactory[];

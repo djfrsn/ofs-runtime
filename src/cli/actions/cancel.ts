@@ -27,7 +27,7 @@ export function cancelAction(
     // holds the task, so the command can take as long as they do (docs/cli.md).
     cancellation.onFinallyStep = (step) =>
       context.io.stdout(`  finally ${step.name}: ${step.command}\n`);
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     const task = await cancelTask(runtime, named, cancellation);
     context.io.stdout(

@@ -199,15 +199,37 @@ async function scoreAndBench(
 export async function makeFixtureHome(
   dir: string,
   options: FixtureOptions = {},
+  // A prepared copy may supply the standard histories. Both paths apply the same
+  // size option and write the manifest here, including for the --large command.
+  copyBase?: (root: string) => FixtureManifest,
 ): Promise<FixtureManifest> {
   mkdirSync(dir, { recursive: true });
   if (readdirSync(dir).length > 0) throw new Error(`${dir} is not empty`);
   const root = realpathSync.native(dir);
   const home = join(root, "home");
-  mkdirSync(home);
   const clock = new Clock();
   const script = new Script();
   const env = operatorEnv({ OFS_HOME: home, OFS_NO_OPEN: "1" });
+  const manifest = copyBase
+    ? copyBase(root)
+    : await populateHome(root, home, env, clock, script);
+  if (options.large)
+    manifest.large = await makeLarge(root, env, clock, script, manifest);
+  writeFileSync(
+    join(root, "fixture.json"),
+    JSON.stringify(manifest, null, 2) + "\n",
+  );
+  return manifest;
+}
+
+async function populateHome(
+  root: string,
+  home: string,
+  env: NodeJS.ProcessEnv,
+  clock: Clock,
+  script: Script,
+): Promise<FixtureManifest> {
+  mkdirSync(home);
   const runtimeOptions = {
     env,
     driverFactory: script.driver,
@@ -261,7 +283,7 @@ export async function makeFixtureHome(
     },
   });
 
-  const manifest: FixtureManifest = {
+  return {
     home,
     now: new Date(FIXTURE_NOW).toISOString(),
     factories: {
@@ -274,13 +296,6 @@ export async function makeFixtureHome(
     injected,
     improve,
   };
-  if (options.large)
-    manifest.large = await makeLarge(root, env, clock, script, manifest);
-  writeFileSync(
-    join(root, "fixture.json"),
-    JSON.stringify(manifest, null, 2) + "\n",
-  );
-  return manifest;
 }
 
 function injectEvents(

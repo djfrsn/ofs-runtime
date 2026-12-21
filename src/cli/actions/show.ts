@@ -1,4 +1,5 @@
 /** The work of `ofs show`; `src/cli/commands/show.ts` declares the command. */
+import { effortText } from "../../exec/effort.js";
 import { shortDigest } from "../../exec/factory-digest.js";
 import { costTotalsText } from "../../exec/turn-cost.js";
 import { getTask, readTaskTimes, type TaskDetail } from "../../runtime/api.js";
@@ -13,12 +14,14 @@ import {
 } from "../shared.js";
 import { taskIdOf } from "../task-ref.js";
 import { resolutionLine } from "./resolve-task.js";
-import { renderTaskTimes } from "./show-times.js";
+import { renderTaskTimes, type TimesTextOptions } from "./show-times.js";
 
 export interface ShowFlags {
   json?: boolean;
   /** Print where the task's time went instead of the task (`show-times.ts`). */
   times?: boolean;
+  /** With `--times`: print every command whole instead of cut to one line that fits. */
+  wide?: boolean;
 }
 
 /** The short digest of the factory the task runs under, and whether a change waits. */
@@ -89,10 +92,15 @@ function costLine(t: TaskDetail): string {
 function printTimes(
   io: CliIO,
   times: TaskTimes & { taskId: string; ticket?: string },
-  asJson: boolean,
+  opts: ShowFlags,
 ): number {
-  if (asJson) json(io, times);
-  else io.stdout(renderTaskTimes(times.taskId, times, times.ticket));
+  if (opts.json === true) {
+    json(io, times);
+    return EXIT.ok;
+  }
+  const text: TimesTextOptions = { wide: opts.wide === true };
+  if (times.ticket !== undefined) text.ticket = times.ticket;
+  io.stdout(renderTaskTimes(times.taskId, times, text));
   return EXIT.ok;
 }
 
@@ -103,12 +111,20 @@ export function showAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     return opts.times
-      ? printTimes(io, readTaskTimes(runtime, named), opts.json === true)
+      ? printTimes(io, readTaskTimes(runtime, named), opts)
       : printTask(io, getTask(runtime, named), opts.json === true);
   });
+}
+
+/**
+ * The reasoning level the task asked for, when it asked for one. What the task asked for, not
+ * what a turn used: a level the agent resolved itself is in the log.
+ */
+function effortLine(t: TaskDetail): string {
+  return t.effort === undefined ? "" : `  effort: ${effortText(t.effort)}\n`;
 }
 
 /** The task as `ofs show` prints it. */
@@ -137,6 +153,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
     `  position: ${t.position.scopes.join(" > ")}: ${t.position.phase}${t.position.stage ? ` ${t.position.stage}` : ""}\n`,
   );
   io.stdout(`  factory digest: ${factoryLine(t)}\n`);
+  io.stdout(effortLine(t));
   for (const hold of t.holds ?? []) io.stdout(`  held: ${hold.message}\n`);
   io.stdout(`  workspace: ${t.workspace}\n`);
   io.stdout(deliveryLine(t));

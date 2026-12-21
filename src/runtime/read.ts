@@ -11,7 +11,9 @@ import { join } from "node:path";
 import { parse } from "yaml";
 import { z } from "zod";
 import type { OfsEvent } from "../exec/events.js";
-import { taskTimes, type TaskTimes } from "../exec/times.js";
+import { gateNoteView } from "../exec/gate-note.js";
+import { taskTimes, type TaskTimes, type TimesOptions } from "../exec/times.js";
+import { runningTurnOf } from "../exec/times-running.js";
 import { factoryPaths, ofsHome } from "../exec/home.js";
 import {
   Store,
@@ -32,6 +34,7 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  noteStaleMinutes,
   noTaskNamed,
   storedTicket,
   storeOf,
@@ -42,7 +45,11 @@ import {
   type StoreSource,
   type TaskSummary,
 } from "./records.js";
-import { taskDetail, type TaskDetail } from "./task-detail.js";
+import {
+  taskDetail,
+  type TaskDetail,
+  type TaskDetailOptions,
+} from "./task-detail.js";
 
 export type { GateSummary, StoreSource, TaskSummary } from "./records.js";
 export type { TaskDetail } from "./task-detail.js";
@@ -110,25 +117,40 @@ export function listTasks(
 
 /**
  * One task, looked up across every registered factory by its id or its ticket key (decision
- * D-key-2). `transcriptCost: false` leaves out the transcript-based cost.
+ * 403). `transcriptCost: false` leaves out the transcript-based cost.
  */
 export function getTask(
   runtime: StoreSource,
   named: string,
-  options: { transcriptCost?: boolean } = {},
+  options: Omit<TaskDetailOptions, "noteStaleMinutes"> = {},
 ): TaskDetail {
   const { entry, store, task } = locateTask(runtime, named);
-  return taskDetail(entry, store, task, options);
+  return taskDetail(entry, store, task, {
+    ...options,
+    noteStaleMinutes: () => noteStaleMinutes(runtime),
+  });
 }
 
-/** Open gates of every registered factory, oldest first, each with its task's ticket key. */
+/**
+ * Open gates of every registered factory, oldest first, each with its task's ticket key and the
+ * note that stands on it.
+ */
 export function listOpenGates(runtime: StoreSource): GateSummary[] {
   const out: GateSummary[] = [];
+  const stale = () => noteStaleMinutes(runtime);
   for (const { entry, store } of allStores(runtime)) {
-    for (const gate of answerableGates(store))
+    for (const gate of answerableGates(store)) {
+      const now = store.now();
       out.push(
-        gateSummary(entry, gate, store.now(), storedTicket(store, gate.taskId)),
+        gateSummary(
+          entry,
+          gate,
+          now,
+          storedTicket(store, gate.taskId),
+          gateNoteView(store, gate, now, stale),
+        ),
       );
+    }
   }
   return out.toSorted((a, b) => a.openedAt.localeCompare(b.openedAt));
 }
@@ -164,22 +186,37 @@ export function readTaskLog(runtime: StoreSource, named: string): TaskLog {
 }
 
 /**
- * Where the task's time went, from its log and its stored turns (docs/cli.md, `ofs show --times`),
- * with the task's own id and its ticket key: the caller may have named it by that key, and the
- * report says which task it got (decision D-key-2).
+ * Where the task's time went, from its log, its stored turns and the turn a runner is running at
+ * this moment (docs/cli.md, `ofs show --times`), with the task's own id and its ticket key: the
+ * caller may have named it by that key, and the report says which task it got (decision
+ * 403). A turn is running only while the runner that recorded it still holds the task's
+ * lease: a record left by a runner that died is not one (`times-running.ts`, 394).
+ *
+ * The lease, the record and the log are read in one snapshot of the store, so a task that is
+ * running cannot be read as one turn's tool calls beside the next turn's start. The clock is read
+ * inside that snapshot, after its first read has fixed it, so the moment of the report is never
+ * before the state the report describes.
  */
 export function readTaskTimes(
   runtime: StoreSource,
   named: string,
 ): TaskTimes & { taskId: string; ticket?: string } {
+  // The store is read by the task's own id: `named` may be its ticket key.
   const { store, task } = locateTask(runtime, named);
-  const out = {
-    taskId: task.id,
-    ...taskTimes(store.events(task.id), store.turns(task.id)),
-  };
-  const ticket = storedTicket(store, task.id);
-  if (ticket === undefined) return out;
-  return { ...out, ticket };
+  return store.snapshot(() => {
+    const events = store.events(task.id);
+    const turns = store.turns(task.id);
+    const lease = store.leaseOwner(task.id);
+    const live = store.liveTurns(task.id);
+    const now = store.now();
+    const options: TimesOptions = { now };
+    const running = runningTurnOf(lease, live, now);
+    if (running !== undefined) options.running = running;
+    const out = { taskId: task.id, ...taskTimes(events, turns, options) };
+    const ticket = storedTicket(store, task.id);
+    if (ticket === undefined) return out;
+    return { ...out, ticket };
+  });
 }
 
 /** A page of a task's events as stored (raw JSON text), after `afterSeq`, at most `limit`. */
@@ -225,7 +262,7 @@ function verified(
 /**
  * One task's cache tables compared with the state its events lead to. Looked up across every
  * registered factory, or in `factory` when one is given. The task is named by its id or by a
- * ticket key only one task carries (decision D-key-2). Reads only.
+ * ticket key only one task carries (decision 403). Reads only.
  */
 export function verifyTask(
   runtime: StoreSource,

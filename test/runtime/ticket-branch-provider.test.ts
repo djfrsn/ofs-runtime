@@ -1,6 +1,6 @@
 /**
  * The branch the git worktree provider puts a task's worktrees on, and what a reader of those
- * worktrees reports (decision D-key-3): the name the task's creation recorded, never the workspace
+ * worktrees reports (decision 404): the name the task's creation recorded, never the workspace
  * manifest, which is a file an agent can write; and no shared task branch when the worktrees of
  * one task are on different branches.
  *
@@ -84,7 +84,7 @@ describe("what a reader of a task's worktrees reports", () => {
       "ofs/written-by-an-agent",
     ]);
     // With the log, every worktree is the log's: its repositories, folders and branches. The
-    // rewritten manifest changes nothing a reader shows (decision D-key-3).
+    // rewritten manifest changes nothing a reader shows (decision 404).
     expect(taskWorktrees(dir, { logged })).toMatchObject([
       { repository: "acme-test/reader", branch: `ofs/${KEY}-${taskId}` },
     ]);
@@ -131,7 +131,7 @@ describe("what a reader of a task's worktrees reports", () => {
     });
     // The worktree is made and the manifest written, and then the process dies before
     // `workspace.prepared`: the log records no workspace, and the manifest is all there is. The
-    // name the task's **creation** recorded is still better than the file's (decision D-key-3).
+    // name the task's **creation** recorded is still better than the file's (decision 404).
     const dir = taskWorkspacePath(paths, taskId);
     setManifestBranch(dir, "ofs/written-by-an-agent");
     expect(taskWorktrees(dir).map((w) => w.branch)).toEqual([
@@ -141,7 +141,7 @@ describe("what a reader of a task's worktrees reports", () => {
       branch,
     ]);
     // A task created before the name was recorded is read on the branch a run would make for it,
-    // `ofs/<task id>`, and not on the manifest's either (decision D-key-3).
+    // `ofs/<task id>`, and not on the manifest's either (decision 404).
     expect(
       taskWorktrees(dir, { branch: `ofs/${taskId}` }).map((w) => w.branch),
     ).toEqual([`ofs/${taskId}`]);

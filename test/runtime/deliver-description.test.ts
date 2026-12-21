@@ -186,7 +186,7 @@ describe("the description of a delivered pull request", () => {
     });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    // The confirmation names the task's ticket key beside its id (decision D-key-2).
+    // The confirmation names the task's ticket key beside its id (decision 403).
     expect(run.out).toContain(`task ${taskId} (ticket OFS-13) completed`);
     const body = bodyOf(s.gh);
     expect(headings(body)).toEqual([
@@ -200,7 +200,7 @@ describe("the description of a delivered pull request", () => {
     expect(body).toContain(
       "Jira: [OFS-13](https://example.atlassian.net/browse/OFS-13)",
     );
-    // The branch pushed carries the key, so it is recognised on the forge (decision D-key-3).
+    // The branch pushed carries the key, so it is recognised on the forge (decision 404).
     const pushed = refsOf(s.remote).filter((r) =>
       r.startsWith("refs/heads/ofs/"),
     );

@@ -252,7 +252,7 @@ describe("ofs score: naming the task", () => {
       driver: new FakeAgent(() => reply.done({ summary: "fixed" })),
     });
     // `agreement` is a valid ticket key and is also this command's subcommand, so only `--task`
-    // can name that task (decision D-key-2).
+    // can name that task (decision 403).
     const collides = executor.createTask("Fix tasks/fix-median/.", {
       ticket: "agreement",
     });

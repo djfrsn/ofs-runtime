@@ -27,7 +27,7 @@ const TICKET = "0.2.5-2";
 
 /**
  * `list_gates` holds exactly this gate, with the ticket key of its task beside the task id
- * (decision D-key-2), and holds nothing for the factory the task is not of.
+ * (decision 403), and holds nothing for the factory the task is not of.
  */
 async function expectOneOpenGate(
   mcp: Connected,
@@ -103,7 +103,7 @@ describe("ofs MCP server: a task started through MCP reaches a gate only the hum
         `ofs answer ${gate.gateId} approve`,
         `ofs answer ${gate.gateId} reject`,
       ]);
-      expect(gate.note).toContain("Do not run it yourself");
+      expect(gate.humanAnswersOnly).toContain("Do not run it yourself");
 
       expect(gate.ticket).toBe(TICKET);
       await expectOneOpenGate(mcp, { gateId: gate.gateId, taskId });

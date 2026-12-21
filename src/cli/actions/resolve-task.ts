@@ -38,7 +38,7 @@ export function resolveTaskAction(
     const terminal = humanTerminal(context, runtime, "resolve a task");
     const options: ResolveOptions = { ...terminal, note: flags.note ?? "" };
     if (flags.commit !== undefined) options.commit = flags.commit;
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     const task = await resolveTask(runtime, named, options);
     if (flags.json) {

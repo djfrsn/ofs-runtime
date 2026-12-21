@@ -1,5 +1,5 @@
 /**
- * The branch of a task that carries a ticket key: `ofs/<key>-<task id>` (decision D-key-3), in
+ * The branch of a task that carries a ticket key: `ofs/<key>-<task id>` (decision 404), in
  * the user's checkout and in every reader of it — cleaning, `--onto`, `ofs show`'s hint — each of
  * which takes the name from the task's log rather than rebuilding it from the task id.
  *
@@ -59,7 +59,7 @@ interface Checkout {
 
 /**
  * A task's `task.created` as its log holds it, with the branch name this version records and
- * without it — which is what a log written before this version looks like (decision D-key-3).
+ * without it — which is what a log written before this version looks like (decision 404).
  */
 function createdEvent(taskId: string, branch?: string): OfsEvent {
   const payload: PayloadMap["task.created"] = {
@@ -237,7 +237,7 @@ describe("the branch of a task with a ticket key", () => {
     const answered = await s.run(["answer", gateIdFrom(parent.out), "approve"]);
     expect(answered.code, answered.err).toBe(0);
     // Another registered factory carries the same key: the lookup is of the factory this task
-    // starts in, so that task must not make the key ambiguous (decision D-key-2).
+    // starts in, so that task must not make the key ambiguous (decision 403).
     const [elsewhere, onlyElsewhere] = await otherFactoryWith(s, [
       KEY,
       "0.9.9-9",
@@ -318,7 +318,7 @@ describe("a checkout several factories drive", () => {
     ).toBe(0);
 
     // A key cannot be looked up here, and the refusal is one a person can act on: `ofs show`
-    // takes no `--factory`, so it names the factories and the two ways out (D-key-2).
+    // takes no `--factory`, so it names the factories and the two ways out (403).
     const byKey = await s.run(["show", KEY]);
     expect(byKey.code).toBe(2);
     expect(byKey.err).toContain(`${JSON.stringify(KEY)} names no task here`);

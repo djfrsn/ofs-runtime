@@ -18,9 +18,11 @@ import type { OfsEvent } from "../../../exec/events.js";
 import type { GateAnswerFact } from "../../../numbers/gates.js";
 import type { RegisteredFactory } from "../../../registry/config.js";
 import type { GateRecord, Store } from "../../../exec/store.js";
+import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
   gateSummary,
+  noteStaleMinutes,
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
@@ -174,12 +176,24 @@ function inbox(ctx: UiContext, url: URL): InboxResponse {
   const limit = intParam(url, "answered", ANSWERED_PAGE, MAX_ANSWERED_PAGE);
   const offset = intParam(url, "offset", 0);
   const now = ctx.now();
+  const stale = () => noteStaleMinutes(ctx.home);
   const open: InboxGateView[] = [];
   const answered: AnsweredGateView[] = [];
   for (const entry of ctx.home.factories()) {
     const store = ctx.home.store(entry);
     for (const gate of answerableGates(store))
-      open.push(openGateView(store, gateSummary(entry, gate, now)));
+      open.push(
+        openGateView(
+          store,
+          gateSummary(
+            entry,
+            gate,
+            now,
+            undefined,
+            gateNoteView(store, gate, now, stale),
+          ),
+        ),
+      );
     for (const gate of store.listGates({ status: "answered" }))
       answered.push(answeredView(ctx, entry, store, gate));
   }

@@ -35,6 +35,22 @@ export interface CostView {
   outputTokens: number | null;
 }
 
+/** Who is looking at a gate and what they are doing (`ofs gate note`, docs/cli.md). */
+export interface GateNoteView {
+  /** `human` for a person, `delegate` for a delegate of one. */
+  by: string;
+  delegate?: string;
+  text: string;
+  /** When the note was written. */
+  at: string;
+  /**
+   * True when it is older than the machine's limit; computed when the server read it, never
+   * stored. A gate nobody touches sends no event, so a view that shows gates reads them again
+   * every minute (`GATE_REFRESH`) and this answer is never older than that.
+   */
+  stale: boolean;
+}
+
 export interface GateView {
   factory: FactoryRefView;
   id: string;
@@ -53,6 +69,8 @@ export interface GateView {
   openedAt: string;
   /** The exact `ofs answer` commands (one per allowed answer, or one with free text). */
   answerCommands: string[];
+  /** The note that stands on the gate; absent when nobody noted it. The page cannot write one. */
+  note?: GateNoteView;
 }
 
 export interface FailedTaskView {
@@ -390,6 +408,12 @@ export interface TaskDetailView extends TaskRowView {
    * for a task that stands on its own.
    */
   onto?: { task: string; branch: string };
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`): the level its
+   * workers of that role run at in place of the configured one. Absent for a task that asked
+   * for none (docs/cli.md).
+   */
+  effort?: Record<string, string>;
   /** An `ofs start` process holds the lock: a task shown as `running` really has one running it. */
   runtimeAlive: boolean;
 }

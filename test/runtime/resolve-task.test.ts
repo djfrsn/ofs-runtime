@@ -255,7 +255,7 @@ describe("ofs resolve <task>: what it refuses", () => {
     );
 
     // An unknown id, and a word that is neither an id nor a key: with `--note`, which only a
-    // task takes, both are read as a task and refused as one (decisions 336, D-key-2).
+    // task takes, both are read as a task and refused as one (decisions 336, 403).
     const unknown = await s.run(["resolve", "t-zzzzzz", "--note", "done"]);
     expect(unknown.code).toBe(2);
     expect(unknown.err).toContain("no task t-zzzzzz in any registered factory");

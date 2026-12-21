@@ -107,7 +107,7 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
       });
       const taskId = StartResult.parse(started.json).task.taskId;
       // The record carries the key, and both readers take the key in place of the id and answer
-      // with the task it resolved to, never with the word that was passed (decision D-key-2).
+      // with the task it resolved to, never with the word that was passed (decision 403).
       const task = TaskDetail.parse(
         (await mcp.call("get_task", { task: "0.2.5-2" })).json,
       );

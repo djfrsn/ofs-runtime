@@ -1,9 +1,10 @@
 /**
  * `AcpAgentDriver`: the `AgentDriver` the executor uses for real agents. It maps the
  * executor's `sessionKey` to an ACP session: a live session is reused; otherwise a recorded
- * session is loaded (`session/load`) when the agent can; otherwise a new session is opened
- * with the worker's system prompt and the executor's `replayContext`. One agent process
- * serves every session of the same adapter and workspace.
+ * session is loaded (`session/load`) when the agent can; otherwise — and when the loaded
+ * session is gone or cannot be configured as the turn asks — a new session is opened with the
+ * worker's system prompt and the executor's `replayContext`. One agent process serves every
+ * session of the same adapter and workspace.
  */
 import type {
   RequestPermissionRequest,
@@ -40,6 +41,7 @@ import {
 import { decideTurnPermission } from "./permissions-turn.js";
 import { resolvePrices, type PriceTable, type PricesConfig } from "./prices.js";
 import { AgentProcessPool } from "./process-pool.js";
+import { freshAnswers } from "./session-retry.js";
 import { MemorySessionTable } from "./session-table.js";
 import {
   composeFirstPrompt,
@@ -292,9 +294,11 @@ export class AcpAgentDriver implements AgentDriver {
         });
         return { live: session, resumed: true, fresh: false };
       } catch (error) {
+        // The handlers are dropped, and the session itself is left to the process: no tidying up
+        // is attempted here, because `session/close` can take the process with it and the turn
+        // this is recovering needs a live one (400).
         proc.detach(record.sessionId);
-        if (error instanceof HarnessError && error.code !== "protocol")
-          throw error;
+        if (!freshAnswers(error, proc)) throw error;
         this.emit?.({
           type: "load-failed",
           sessionKey: request.sessionKey,
@@ -405,7 +409,12 @@ export class AcpAgentDriver implements AgentDriver {
     const { live } = opened;
     const proc = live.process;
 
-    const collector = new TurnCollector(request.sessionKey, this.emit);
+    const collector = new TurnCollector(
+      request.sessionKey,
+      this.emit,
+      Date.now,
+      request.onToolCalls,
+    );
     proc.attach(live.sessionId, {
       onUpdate: (n) => collector.onUpdate(n.update),
       onPermission: (p) => this.answerPermission(request, cwd, collector, p),

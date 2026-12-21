@@ -1,7 +1,7 @@
 import type { ShowFlags } from "../actions/show.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs show <task> [--json] [--times]`: status, position, open gate, outputs; or where its time went. */
+/** `ofs show <task> [--json] [--times] [--wide]`: status, position, open gate, outputs; or where its time went. */
 export const showCommand: CliCommand = {
   register(program, context) {
     program
@@ -14,6 +14,10 @@ export const showCommand: CliCommand = {
       .option(
         "--times",
         "print where the task's time went instead: per stage visit, the agent's model and tools, checks, gates, waiting, and the commands that took the most time",
+      )
+      .option(
+        "--wide",
+        "with --times: print every command whole instead of cut to one line that fits a terminal",
       )
       .action(async (taskId: string, opts: ShowFlags) => {
         const { showAction } = await import("../actions/show.js");

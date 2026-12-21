@@ -12,7 +12,9 @@ import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
+import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import type { RiskTier } from "../exec/events.js";
+import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
@@ -30,6 +32,7 @@ import {
   factoryRef,
   gateSummary,
   locateTask,
+  noteStaleMinutes,
   storedTicket,
   taskHolds,
   taskNamed,
@@ -51,7 +54,7 @@ export interface RunSummary {
   taskId: string;
   /**
    * The ticket key of the task, beside its id: which slice of the plan the run was of
-   * (`ofs run --ticket`, decision D-key-2). Absent when the task carries none.
+   * (`ofs run --ticket`, decision 403). Absent when the task carries none.
    */
   ticket?: string;
   status: TaskSummary["status"];
@@ -72,15 +75,23 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   const now = store.now();
   // The gate a run stops at names the task's ticket key beside its id, as the inbox does.
   const ticket = storedTicket(store, out.taskId);
+  // Asked for only when a gate carries a note: the machine config is read from disk each time.
+  const stale = () => noteStaleMinutes(runtime);
   const summary: RunSummary = {
     factory: factoryRef(out.factory),
     taskId: out.taskId,
     status: out.status,
     openGates: out.openGates.map((g) =>
-      gateSummary(out.factory, g, now, ticket),
+      gateSummary(
+        out.factory,
+        g,
+        now,
+        ticket,
+        gateNoteView(store, g, now, stale),
+      ),
     ),
     followed: out.followed,
-    // Where the result is, with each branch as the task's log records it (decision D-key-3).
+    // Where the result is, with each branch as the task's log records it (decision 404).
     repositories: taskWorktrees(
       taskWorkspacePath(store.paths, out.taskId),
       loggedWorktrees(store, out.taskId),
@@ -137,10 +148,16 @@ export interface StartOptions extends RunHooks {
    */
   ticket?: string;
   /**
+   * The reasoning level this task asks for, per role (`ofs run --effort`, the `effort` field of
+   * `start_task`). It replaces the `reasoningLevel` of that role for this task only; a level
+   * whose role or value breaks a rule of `src/exec/effort.ts` is refused before the task exists.
+   */
+  effort?: TaskEffort;
+  /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
    * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
-   * ticket key only one task of that factory carries (decision D-key-2).
+   * ticket key only one task of that factory carries (decision 403).
    */
   onto?: string;
   /**
@@ -178,7 +195,7 @@ export async function startTask(
 /**
  * The parent task `--onto` names: a **task id**, looked up across every registered factory so
  * that one of another factory is refused in those words, or a **ticket key**, which is resolved
- * in the factory this task starts in — the only factory a parent may belong to (decision D-key-2).
+ * in the factory this task starts in — the only factory a parent may belong to (decision 403).
  * A key several of its tasks carry refuses here and lists them.
  */
 function ontoTask(
@@ -233,22 +250,20 @@ function ontoFor(
   return resolved.onto;
 }
 
-async function startOn(
-  runtime: Runtime,
-  prepared: FactoryRuntime,
-  options: StartOptions,
-): Promise<StartResult> {
-  const { entry } = prepared;
-  if (
-    options.entryStage !== undefined &&
-    !stageNames(prepared.effective).includes(options.entryStage)
-  ) {
-    throw new LookupError(
-      `${options.entryStage} is not a stage of ${entry.name}; stages: ${stageNames(prepared.effective).join(", ")}`,
-    );
-  }
-  // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
+/**
+ * What a task may not be started with, each refused before the task exists (`LookupError`): an
+ * entry stage the blueprint does not have or that is past a delivery's guard, a ticket key
+ * nothing may link to, and an effort whose role or level breaks a rule.
+ */
+function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (options.entryStage !== undefined) {
+    const stages = stageNames(prepared.effective);
+    if (!stages.includes(options.entryStage)) {
+      throw new LookupError(
+        `${options.entryStage} is not a stage of ${prepared.entry.name}; stages: ${stages.join(", ")}`,
+      );
+    }
+    // A task cannot be steered past the review or the gate that guards a delivery (roadmap E6).
     const refused = deliveryEntryRefusal(
       prepared.effective,
       options.entryStage,
@@ -265,6 +280,20 @@ async function startOn(
       `ticket ${JSON.stringify(options.ticket)} is not a ticket key: ${keyProblem}`,
     );
   }
+  // A level is checked here too: one recorded on `task.created` is used by every session of the
+  // task, so a role that is not a role name or a level that is not a word would travel with it.
+  const effort =
+    options.effort === undefined ? undefined : effortProblem(options.effort);
+  if (effort !== undefined) throw new LookupError(`effort: ${effort}`);
+}
+
+async function startOn(
+  runtime: Runtime,
+  prepared: FactoryRuntime,
+  options: StartOptions,
+): Promise<StartResult> {
+  const { entry } = prepared;
+  refuseStart(prepared, options);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
   > = {};
@@ -272,6 +301,8 @@ async function startOn(
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
+  if (options.effort !== undefined && Object.keys(options.effort).length > 0)
+    createOptions.effort = options.effort;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)

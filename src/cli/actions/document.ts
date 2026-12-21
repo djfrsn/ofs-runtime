@@ -31,7 +31,7 @@ export function documentAction(
       );
       return EXIT.usage;
     }
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const { store, task } = locateTask(
       runtime,
       await taskIdOf(runtime, named, runtime),

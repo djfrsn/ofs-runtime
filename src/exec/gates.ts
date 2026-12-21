@@ -175,7 +175,7 @@ function writeAnswer(
 }
 
 /** The context (run, stage, worker) of the event that opened the gate. */
-function openedContext(store: Store, gate: GateRecord): EventContext {
+export function openedContext(store: Store, gate: GateRecord): EventContext {
   const opened = store
     .events(gate.taskId)
     .find((e) => e.type === "gate.opened" && e.payload.gateId === gate.id);

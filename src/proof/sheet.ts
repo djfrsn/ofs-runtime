@@ -399,7 +399,7 @@ ${planCommandsHtml(s)}
 
 /**
  * A short text summary for a task without a proof plan. `named` is how the caller names the task
- * — its id with its ticket key beside it (`ofs evidence`, decision D-key-2) — and defaults to the
+ * — its id with its ticket key beside it (`ofs evidence`, decision 403) — and defaults to the
  * id the events hold.
  */
 export function renderTextSummary(

@@ -24,7 +24,7 @@ export function retryAction(
     const terminal = humanTerminal(context, runtime, "retry a task");
     const retry: Retry = { ...terminal };
     if (opts.note !== undefined) retry.note = opts.note;
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     const task = retryTask(runtime, named, retry);
     if (!opts.json)

@@ -1,6 +1,6 @@
 /**
- * A task's ticket key, shown wherever the task is and used to name it (decisions D-key-1 to
- * D-key-3): the key in every reader (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the MCP
+ * A task's ticket key, shown wherever the task is and used to name it (decisions 402 to
+ * 404): the key in every reader (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the MCP
  * record), `ofs tasks --ticket`, a command naming a task by its key, a key several tasks carry,
  * a key shaped like a task id, and `ofs verify` clean.
  *

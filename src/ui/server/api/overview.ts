@@ -5,15 +5,18 @@ import {
   standardRanges,
   TASK_STATUSES,
 } from "../../../numbers/index.js";
+import { gateNoteView } from "../../../exec/gate-note.js";
 import {
   answerableGates,
   gateSummary,
+  noteStaleMinutes,
   type GateSummary,
 } from "../../../runtime/records.js";
 import type {
   CostView,
   FactoryCardView,
   FailedTaskView,
+  GateNoteView,
   GateView,
   OverviewResponse,
 } from "../api-types.js";
@@ -42,12 +45,25 @@ export function gateView(
   };
   if (ticket !== undefined) view.ticket = ticket;
   if (gate.answers !== undefined) view.answers = gate.answers;
+  // Who is looking at the gate, when someone said so (`ofs gate note`). The page shows it and
+  // cannot write one: only the CLI writes a note.
+  if (gate.note !== undefined) {
+    const note: GateNoteView = {
+      by: gate.note.by,
+      text: gate.note.text,
+      at: gate.note.at,
+      stale: gate.note.stale,
+    };
+    if (gate.note.delegate !== undefined) note.delegate = gate.note.delegate;
+    view.note = note;
+  }
   return view;
 }
 
 function overview(ctx: UiContext): OverviewResponse {
   const { home } = ctx;
   const now = ctx.now();
+  const stale = () => noteStaleMinutes(home);
   const ranges = standardRanges(now, ctx.offsetMinutes());
   const gates: GateView[] = [];
   const failed: FailedTaskView[] = [];
@@ -67,7 +83,13 @@ function overview(ctx: UiContext): OverviewResponse {
     for (const g of open)
       gates.push(
         gateView(
-          gateSummary(entry, g, now),
+          gateSummary(
+            entry,
+            g,
+            now,
+            undefined,
+            gateNoteView(store, g, now, stale),
+          ),
           store.getTask(g.taskId)?.request ?? "",
           index.task(g.taskId).ticket,
         ),

@@ -222,7 +222,7 @@ With `--json`: `{ ok, home: { path, from }, sessions: [{ adapter, ok, models?, e
 checks: [{ status, check, detail }], commandEnv: [name] }`. `sessions` is empty with
 `--no-sessions` and with `--offline`.
 
-### `ofs models <adapter> [--json]`
+### `ofs models <adapter> [--model <id>] [--json]`
 
 The models that adapter's agent offers **on this machine**, with the one it uses by default.
 Model ids differ per account and change over time, so this answers which ids a worker's
@@ -243,6 +243,66 @@ adapter <adapter>: 2 models (option `model`)
   fast-model     Fast model     (default)
   careful-model  Careful model
 use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+reasoning levels (option `effort`, for model fast-model): low, medium, high; now medium
+use one as a role's `reasoningLevel` in the machine config, or with `ofs run --effort`.
+```
+
+The **reasoning levels** are the ones the agent offers for that session's model, read the same
+way through the adapter's `reasoningVia` route; they are the words a role's `reasoningLevel` and
+`ofs run --effort` may use. Which they are depends on the agent and, for some agents, on the
+model, so the line names the model they came from; an agent that reports no such option says so.
+With `--json` they are the `levels` field (`option`, `values`, `current`), absent when there are
+none.
+
+**`--model <id>`** selects that model in the session before the lists are read, the way a run
+does (the driver selects the model first, because the reasoning levels can depend on it). Use it
+to see the levels of the model a role is mapped to, or of an escalation model, rather than of the
+one the agent happens to start with.
+
+It is selected the way a run selects it, and by the same code, so what is printed is always for a
+model a turn could really get and never refused when a turn would take it. An adapter with a
+model environment variable (`ANTHROPIC_MODEL` for Claude) has the agent process **started** with
+the id, and the session's own model option is asked for it as well: the variable is a request and
+not proof, since an agent that does not read it, or cannot resolve what it holds, keeps the model
+it had. Only an agent that reports no model option at all is taken at its word, because there is
+nothing else to ask.
+
+It is an error (exit 1) when the agent rejects the id — the message lists the ids it offers, which
+is what a mistyped one runs into — when the adapter has neither an option nor a variable to select
+with, and when the agent answers the request while its option still holds the name it already had,
+since nothing was selected. An agent that **moves** its option to a name of its own
+(`claude-sonnet-4-5` reported back as `sonnet`) took the id: that name is the model, and the
+command prints it. An agent whose option already reads the name it would resolve the id to cannot
+be told from one that ignored the request, so that is refused too, and the message names the value
+it reports — which is the one to ask for instead.
+
+**What is printed is what the agent reports**, never the id it was given. The two are named apart:
+the model is the value of the agent's own model option, and the id `--model` passed is named
+beside it when the agent answers with another name. An agent that reports no model option confirms
+nothing, and the line then says only which id it was given and that it reports no model — a reader
+must be able to tell an id passed to an agent from a model the agent confirmed.
+
+With `--json` the id is the `asked` field and the agent's own answer is `selected` (absent when
+the agent reports no model option), with the `selected` flag on the entry of that model. A run
+with `--model` reports no top-level `default` field at all, since the model of such a session is
+not the one the agent would have used; every entry still carries `default: false`, so the flag is
+there to read on each one.
+
+```console
+$ ofs models <adapter> --model careful-model
+adapter <adapter>: 2 models (option `model`)
+  fast-model     Fast model
+  careful-model  Careful model  (selected)
+use an id as a worker's `model` (or `workerDefaults.model`) in the factory.
+reasoning levels (option `effort`, for model careful-model (selected)): low, medium, high; now medium
+```
+
+The agent above answered with the id it was given. One that answers with a name of its own, or
+keeps another model, says so:
+
+```console
+$ ofs models <adapter> --model careful-model-20260101
+reasoning levels (option `effort`, for model careful-model, which the agent reports for the requested careful-model-20260101): low, medium, high; now medium
 ```
 
 An agent that reports no model list says so and exits 0 (for such an adapter the model is
@@ -250,7 +310,7 @@ whatever the agent itself is configured with, unless the adapter passes it in an
 variable). Exit 2 for an unknown adapter, which lists the known ones; exit 1 when the agent is
 not installed, is not signed in, or stops with an error — each naming what to do about it.
 
-### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
+### `ofs run "<request>" [--factory F] [--stage S] [--risk low|medium|high] [--effort L] [--ticket K] [--onto T] [--attach <file>] [--detach] [--json]`
 
 Creates a task and runs it here until it completes, fails or waits at a gate, printing each
 step as it is committed. At a gate it prints the gate id, the question, the allowed answers and
@@ -263,18 +323,64 @@ machine does not map. `--stage` is also refused (exit 2) when the stage delivers
 delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
+**`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
+config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
+have a high level without every task paying for it.
+
+`--effort high` is the level of the role **`worker`** — the one that does the work — and of that
+role only: the reviewer, the routing worker (the foreman) and the reporter keep their configured
+levels. `--effort <role>=<level>` names another role, and the option may be given more than once
+(the same role twice is a usage error, not a silent last word):
+
+```console
+$ ofs run "Rewrite the pricing rules" --effort high --effort reviewer=high
+```
+
+A worker that declares **no role** (`x-role`) is reached by no form of `--effort`, plain or named:
+a level is asked for by role, and a worker without one runs on what the factory files give it on
+every machine, the level included ([`review.md`](review.md#workers-without-a-role)).
+
+The level itself is **not** checked against a list: each agent offers its own words for it, and a
+new one must not need a new release of the runtime. `ofs run` refuses (exit 2), before the task
+exists, only a level that is empty or is not a plain word — a letter or digit first, then letters,
+digits, `-` and `_`, at most 32 characters in all — and a role name that is not one (the role
+names of [`review.md`](review.md#roles): a letter or digit, then letters, digits, `-` and `_`, of
+any length). A level the agent does not offer fails the first turn of that worker with the
+list the agent does offer, as a model it does not offer does
+([`harness.md`](harness.md#sessions)); `ofs models <adapter> --model <id>` prints that list, for
+the model the role runs on, before a task is started.
+
+The level holds for the whole task: every session of that role, a session resumed in a later run,
+a task continued with `ofs resume`, an `ofs retry` and every rework round. A session the runtime
+reopens that no longer offers the level is given up on and the work goes on in a new conversation
+with the earlier context replayed, rather than failing a task that only had to be resumed
+([`harness.md`](harness.md#sessions)). It is recorded on
+`task.created`, so it is in the task's log, in `ofs show` (`effort: worker=high`, field `effort`
+with `--json`), in the MCP task record and in the control room's API. A task started with
+`--onto` does **not** inherit the parent's level; give it its own. The runtime never sets a level
+itself: it is not computed from the risk tier, the files changed or anything else.
+
+Precedence, highest first: the task's level for that role (`--effort`), the role's
+`reasoningLevel` in the machine config, the worker's own `harness.reasoningLevel` from the factory
+files, and last the level the agent uses by default. The same four steps hold for a **reviewer**,
+whose entry in the mapping (or its `escalation` at high risk) stands in for the role's own level:
+at high risk the escalation chooses the **model** and `--effort reviewer=<level>` still chooses
+the level it runs at ([`review.md`](review.md#the-most-independent-reviewer)). The level a review
+really runs at is in its `review.assigned` event, resolved when the visit started
+([`events.md`](events.md)).
+
 **`--ticket <key>`** records the ticket — or the slice of the plan — this task belongs to. The key
 is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the line a run
 ends with — `task t-k3m9qa (ticket 0.2.5-2) completed` — and the field `ticket` of the outcome
 `--json` prints, the MCP task record and the control room), **names the task** wherever a task id
 does
 ([below](#naming-a-task-by-its-ticket-key)), and is in the name of the task's branch
-(`ofs/<key>-<task>`, decision D-key-3). The description of the pull request the runtime opens
+(`ofs/<key>-<task>`, decision 404). The description of the pull request the runtime opens
 carries one line with it, as a link when the factory names its tracker (`x-ofs.tracker`) and as
 text when it does not ([`delivery.md`](delivery.md#the-description)).
 
 A key is letters, digits, `.`, `-`, `_` and `#`, at most 64 characters, with no leading `.` and no
-`..`; `/` is not a key character (decision D-key-1). A key **shaped like a task id** (`t-` and 4 to
+`..`; `/` is not a key character (decision 402). A key **shaped like a task id** (`t-` and 4 to
 16 **lower-case** letters or digits) is refused too: that shape is how a key is told from a task
 id, so such a key could never name its own task — `t-ABCD` is not that shape and is a key. A key
 whose first dot-separated word is a reserved device name of Windows (`CON.`, `NUL.`, `COM1.`, …) is
@@ -354,7 +460,7 @@ Ctrl-C (or `--detach` from the start) leaves the task where it is: `ofs start` o
 
 **Results are commits.** When a stage ends with uncommitted changes in a worktree of the task,
 the runtime commits them on the task branch — `ofs/<task>`, or `ofs/<key>-<task>` when the task
-carries a ticket key (decision D-key-3) — (`ofs: <stage> (task <id>)`; turn it
+carries a ticket key (decision 404) — (`ofs: <stage> (task <id>)`; turn it
 off with `x-ofs.defaults.commit: off`). A completed task ends with where to find them:
 
 ```console
@@ -415,7 +521,9 @@ runtime stopped: 1 run, 0 with errors
 The open gates of every factory, each labelled with its factory, task, stage, gate name,
 question, allowed answers and age. The task's **ticket key** is named beside its id when it carries
 one (`web-factory / task t-k3m9qa (ticket 0.2.5-2) / stage implement / gate ship`; field `ticket`
-with `--json`), so a person can tell which slice of the plan each gate belongs to.
+with `--json`), so a person can tell which slice of the plan each gate belongs to. A gate someone said they are looking at carries a
+`note: ...` line with who, how long ago and what they are doing, marked `(stale)` past the
+machine's limit (`ofs gate note`); it says nothing about who may answer.
 
 ### `ofs answer <gate-id> [choice] [--text "..."] [--as <delegate>] [--no-run] [--json]`
 
@@ -439,6 +547,53 @@ answered gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as foreman-bot (de
   gate ship resumed
   ...
 task t-k3m9qa completed
+```
+
+### `ofs gate note <gate-id> --text "<text>" [--as <delegate>] [--json]`, `ofs gate note <gate-id> --clear [--as <delegate>] [--json]`
+
+Says on an **open** gate that you are looking at it and what you are doing, so a gate someone is
+already checking does not look like a gate nobody has seen. It **answers nothing** and **stops
+nobody**: `ofs answer` behaves on a noted gate exactly as it does on any other, for anyone who may
+answer it.
+
+The two forms are alternatives and exactly one of them is given: `--text` writes a note, `--clear`
+withdraws the one the gate carries now. Neither, or both, is a usage error. The text is one line of
+plain text, not empty, at most 200 characters: a line break of any kind, a control character, and a
+character that changes the direction of what follows are refused **as given**, and not trimmed away
+(the spaces around the text are). A newer
+note replaces the older one in what readers show, and the log keeps every one; the command reports
+the note it wrote, whatever someone else does to the gate next. Answering the gate ends its note: an
+answered gate shows none. A gate that was already answered, or whose task has finished, takes no
+note (exit 2).
+
+Who may write one follows [Who can answer a gate](#who-can-answer-a-gate), with two differences a
+note earns by not being an answer (decision `392`): a delegate needs a rule that covers the
+gate, but the rule's `answers` are not looked at, and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note. Without `--as` the command goes through
+the human channel, as `ofs answer` does; with `--as` it does not, and it is refused inside an agent
+session the runtime itself started. The MCP server and every other agent-facing interface can
+**read** a note and cannot write one: only this command does.
+
+A note **older** than `gateNotes.staleMinutes` ([`config.md`](config.md), default 30 minutes) is
+shown as stale by every reader. Staleness is computed when the note is read, from the event's time
+and the reader's clock, on the elapsed time and not on the age a reader prints; nothing of it is
+written to the log or the store (`391`). A reader that keeps an answer and shows it for a
+while reads again rather than ageing it itself: the control room's gate views re-read every minute
+([`ui.md`](ui.md)), because a gate nobody touches sends no event while its note goes stale.
+
+```console
+$ ofs gate note g-x7cw2p --text "verifying the branch, checks running"
+noted gate ship (g-x7cw2p) of task t-k3m9qa in web-factory as human: verifying the branch, checks running
+
+$ ofs inbox
+gate g-x7cw2p  web-factory / task t-k3m9qa / stage implement / gate ship  (open 42m)
+  question: Ship the change?
+  note: human, 5m ago: verifying the branch, checks running
+  answers: approve, reject
+  answer with: ofs answer g-x7cw2p approve   or   ofs answer g-x7cw2p reject
+
+$ ofs gate note g-x7cw2p --clear
+withdrew the note on gate ship (g-x7cw2p) of task t-k3m9qa in web-factory
 ```
 
 ### `ofs tasks [--factory F] [--ticket K] [--json]`
@@ -468,7 +623,7 @@ tool), a **ticket key** is accepted in its place.
 
 The two are told apart by the task id pattern alone: an argument of the shape `t-` followed by 4 to
 16 **lower-case** letters or digits is a **task id**, and anything else is a **ticket key**
-(decision D-key-2) — so `t-ABCD`, which the pattern does not match, is a key. A key of the task id
+(decision 403) — so `t-ABCD`, which the pattern does not match, is a key. A key of the task id
 shape is refused at `ofs run --ticket` and at `start_task`, before the task exists.
 
 A key is looked up **in the factory the current directory chooses** — the one `ofs tasks` and
@@ -503,7 +658,7 @@ task and meaningless for a factory — is what says the argument is a task:
 `agreement`, which the argument parser reads first, so that one key names its task through the
 flag instead: `ofs score --task agreement`.
 
-### `ofs show <task> [--json] [--times]`
+### `ofs show <task> [--json] [--times] [--wide]`
 
 The **ticket key** of the task on a line of its own when it carries one (`ticket: 0.2.5-2`, field
 `ticket` with `--json`, and the same field in `ofs tasks --json`, the MCP task record and the
@@ -511,7 +666,8 @@ control room's API); status, position (scope and phase), the digest of the facto
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 what holds the task until a person acts (a line `held: ...` for each, field `holds` with
-`--json`), workspace, and for each repository the task
+`--json`), the reasoning level the task asked for when it asked for one
+(`effort: worker=high`, field `effort`), workspace, and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the
 workspace manifest, which an agent can write), the worktree path, the
 base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
@@ -538,7 +694,9 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 #### Where a task's time went: `ofs show <task> --times`
 
 With `--times` the command prints, in place of the task, where its time went (384): a row
-for the task, one for the time before its first stage, and one for each stage visit.
+for the task, one for the time before its first stage, and one for each stage visit. It answers
+the question while the task runs, too: a turn that has not ended is named as running ("A turn
+that is running", below). `--wide` prints the commands whole instead of cut to one line.
 
 ```text
 task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.000Z (its first and last event)
@@ -561,10 +719,10 @@ fixed rule.)
 
 | Column | What it is |
 | --- | --- |
-| `wall` | Time between the events of the row. For the task: from its first event to its last, so a task that is still running is counted up to its last event, not up to now |
+| `wall` | Time between the events of the row. For the task: from its first event to its last, so everything that has ended is counted up to its last event, not up to now. The one exception is a turn that is running at the moment of the report ("A turn that is running", below) |
 | `agent` | The agent turns that returned in the row (`turn.completed.durationMs`), and the time of every turn that was started and did not return |
 | `model`, `tools` | The agent time split: `tools` is the wall time covered by at least one tool call (`toolMs`), `model` the rest of the turn |
-| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return |
+| `not split` | Shown when there is any: agent time of turns that do not say how long their tool calls took, and of turns that did not return. A turn that is **running** is not here when its tool calls carry times: it is split into `model` and `tools` like a turn that returned ("A turn that is running", below) |
 | `checks` | The runtime's checks (`check.ran.durationMs`) |
 | `commands` | Shown when there is any: commands of command stages and of `x-ofs.finally` steps (`command.ended`, `finally.ended`) |
 | `gate open` | Time with a gate of the task open, from `gate.opened` to `gate.answered` |
@@ -584,16 +742,92 @@ time first. `--times --json` includes `checks[].runs[]` with the event id, visit
 exit code, timeout, duration and the checked commit when recorded. Follow the event id to the
 output. A later attempt in the same visit and a new visit have separate records.
 
-Next are the commands of the agents' tool calls that took the most time, at most ten:
+Next are the commands of the agents' tool calls that took the most time, at most ten, and beside
+them every command a turn that is running has not ended ("A turn that is running", below):
 the same command line is one entry with its runs counted, however many turns ran it, and blanks
 are not told apart. The time of an entry is the sum of its runs. These are read from the turns
-stored with the task (the transcript), not from the event log.
+stored with the task (the transcript) and from the record of the turn running now, not from the
+event log.
+
+A command an agent wrote as a page of shell is **one line**: its blanks are made one, as they
+are for the grouping, and the line is cut with `…` so that the whole line, the runs and the time
+after it included, is at most 80 **cells of a terminal** (395). Cells, not
+characters: a command written in letters a terminal draws two cells wide, or in pictures (`❤️` is
+one character and two cells), is cut to half as many of them, and nothing a terminal draws as one
+thing is cut in half. A **control character** of a command is written in caret notation (`^[` for
+the escape character) instead of being sent to the terminal: a command is text an agent wrote, and
+the report prints it before anything has run it, so an escape sequence in it must not move the
+cursor or colour the table. The grouping is by the whole command, so two commands that differ only
+after the cut are two entries with the same visible text; a note says the lines are cut. `--wide`
+prints every command whole, however long. `--times --json` never cuts: its `command` is the whole
+command line **as the grouping holds it** — its runs of blanks made one, and every other character
+as the agent wrote it, control characters included (JSON writes those escaped (`\u001b`), so
+printing the JSON sends nothing to the terminal). The original line breaks and runs of spaces are
+in the stored turn, not here. A runtime check's command is not cut: it is written in the factory
+file by a person, not by an agent in the middle of a turn.
+
+#### A turn that is running
+
+A turn's events are written when its step ends, so for a turn that has run for forty minutes the
+log says only that it started. The runner records that turn and the tool calls it has reported so
+far in the state store while it runs ([events.md](events.md#the-turn-a-runner-is-running-now)),
+and the report reads it (394):
+
+```text
+task t-live: 48 min 0 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:48:01.000Z (its first event and the time of this report: a turn is running)
+  ...
+  0 agent turns, 1 running, 0 check runs
+  a turn is running: it started at 2026-03-01T10:08:01.000Z in session t-live:implementer and has run 40 min 0 s so far, measured to the time of this report (2026-03-01T10:48:01.000Z); 2 tool calls recorded so far, 1 not ended, 37 min 20 s of it in tool calls, and its commands are in the table below. Everything that has ended is counted to the event that ended it
+  commands of the agents' tool calls, by time:
+    npx vitest run test: 1 run, 35 min 0 s, 1 still running
+    npm run check: 1 run, 2 min 20 s
+```
+
+Its time is the agent time of the visit it runs in, counted from its `turn.started` to the
+moment the report was made, and split by the calls the runner has recorded: a call that has not
+ended is counted to that same moment, since it is still running and no end is invented for it
+(381), unless the permission policy **refused** it: a refused call never ran, so none of its time
+is counted and it is among no call that has not ended, however the agent's adapter left it — open,
+or closed as failed after the refusal. A call the agent reported and left **waiting** (`pending`,
+which is what an agent sends before it asks for permission) is counted the same way: it has begun
+nothing, so it is a run with no time and is not among the calls that are running. Both are in the
+count of the calls recorded so far.
+
+**Its commands are in the table** beside those of the turns that returned: a run of the command
+the turn is in the middle of is counted to the moment of the report and says `1 still running`, so
+the command that is taking the time is named, which is what the report is for. Those commands are
+always listed, even when ten finished commands each took longer than the one that started a minute
+ago, and the line above the table says they are there only when there is one — a turn that has
+just started has no command to point at yet. A turn that did not return has no such record and no
+commands in the table (below).
+
+What a report says about everything else does not depend on when it is made (384): only this one
+turn and the task's own `wall` are counted to the moment of the report, which is printed in the
+head line and in `running.reportedAt`.
+
+A turn whose runner was **killed** is not a running turn. The record its runner left behind names
+that runner, and a runner holds the task's lease only while it renews it; once that lease is gone
+or expired, or another runner has taken the task over, the record is ignored and the turn is
+reported as every turn that did not return is (below). A runner that was killed a moment ago
+still holds an unexpired lease, so its turn reads as running until the lease runs out (60 s by
+default: a runner renews it while it works, and `ofs resume` takes a task over once it has
+expired). The lease also decides who may write: only its **owner** does, so a runner that was
+paused and lost the task to a successor writes nothing, and deletes no record but its own; a
+runner whose lease merely expired with no successor is still the task's runner and still records
+what it is doing, and the report is where that record stops counting as running.
+
+Two more rules keep a report from pairing one turn with another's record. The record names the
+`turn.started` it belongs to, and the report uses it only for that same event, so a row left
+behind by a delete that failed is not read as the next turn of the conversation. And the lease,
+the record and the log are read in one snapshot of the store, with the clock read inside it, so
+the moment of the report is never before the state it describes.
 
 A turn that was cut by a limit, failed or was stopped has a `turn.started` and no
 `turn.completed`. Its time, up to the `error`, `work.stopped` or `runner.stopped` that ended it,
 is agent time and `not split`, and a line under the table counts such turns (`1 turn did not
 return ...`). Its tool calls are stored nowhere, because a turn that did not return has no
-result: the commands it ran are not in the list. A turn that died with its process is counted up
+result and its runner's record of it was deleted or is no longer live: the commands it ran are not
+in the list. A turn that died with its process is counted up
 to the next turn's start, which includes the time until the task was run again, since the log
 does not say when a process died.
 
@@ -604,9 +838,14 @@ were not recorded for 3 of 3 turns ...`. A log older than `turn.started` has no 
 to read, and its turns get no time.
 
 With `--json` the same as data: `taskId`, `startedAt`, `endedAt`, `turnsWithoutTimes`, the rows
-`task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`, `agentMs`,
+`task`, `beforeFirstStage` and `visits` (`stage`, `visit`, `wallMs`, `turns`, `turnsUnfinished`,
+`turnsRunning`, `agentMs`,
 `modelMs`, `toolMs`, `unsplitMs`, `checks`, `checksMs`, `commandsMs`, `gateMs`, `noRunnerMs`,
-`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`), every one of them, not ten.
+`runtimeMs`), and `commands` (`command`, `runs`, `timedRuns`, `ms`, `runningRuns?`), every one of
+them, not ten, each with the whole command line. A task with a turn running carries `running` as
+well (`sessionKey`, `startedAt`, `reportedAt`, `ms`, `toolCalls`, `openToolCalls`, `toolMs?`), and
+the entries of the commands that turn has started and not ended carry `runningRuns`; a task with
+no running turn has neither field.
 
 A task is held when the executor opened one of its gates again because the gate's row said
 answered and the log did not hold that answer (decision 254); the line names the gate and
@@ -1087,6 +1326,17 @@ delegates:
 What `--as` **is**: a record of who answered, and your own list of what may be answered for you.
 What it is **not**: proof of identity. A process running as you can claim any name, as it can
 remove the markers of the person's path.
+
+### Saying you are looking at a gate: `ofs gate note`
+
+A **note** is not an answer: it records who is looking at an open gate and what they are doing, and
+it holds nobody back from answering ([`ofs gate note`](#ofs-gate-note-gate-id---text-text---as-delegate---json-ofs-gate-note-gate-id---clear---as-delegate---json)).
+Who may write one follows the two paths above — a person through the human channel, a delegate
+under a rule of its own — with two differences, because a note answers nothing (decision
+`392`): the rule's `answers` are not looked at, and a gate that declares
+`x-ofs.answeredBy: person` still takes a delegate's note, since only answering it is a person's.
+Like an answer, a note is refused inside an agent session the runtime started, and only the CLI
+writes one: no MCP tool and no other agent-facing interface can.
 
 Other commands and the limits of both paths:
 

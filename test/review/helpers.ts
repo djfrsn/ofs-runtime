@@ -28,6 +28,8 @@ export interface ReviewFactorySpec {
   foremanRole?: string | null;
   /** `x-ofs.defaults` of the factory. Default: none. */
   defaults?: JsonObject;
+  /** `workerDefaults` of the factory. Default: `{ model: "test-model" }`. */
+  workerDefaults?: JsonObject;
 }
 
 /** The `x-role` frontmatter line of a worker: the given role, else the fallback; none for null. */
@@ -51,7 +53,7 @@ export function writeReviewFactory(
     schemaVersion: "0.2.0",
     name: "review-test",
     repositories: [{ owner: "example-test", name: "app" }],
-    workerDefaults: { model: "test-model" },
+    workerDefaults: spec.workerDefaults ?? { model: "test-model" },
     "x-ofs": {
       risk: spec.risk ?? { default: "medium" },
       defaults: spec.defaults ?? {},

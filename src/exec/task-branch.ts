@@ -2,7 +2,7 @@
  * The name of a task's branch. A task that carries a ticket key carries it in the branch name
  * (`ofs/<key>-<task id>`), so the branch and its pull request can be recognised on the forge by
  * the slice of the plan they belong to; a task without a key is on `ofs/<task id>`
- * (decision D-key-3).
+ * (decision 404).
  *
  * The name is chosen **once, when the task is created**, and written into its `task.created`
  * event. A task created before this version has no name in its log and is on `ofs/<task id>`,
@@ -18,7 +18,7 @@ import type { OfsEvent } from "./events.js";
  * The branch a task's worktrees are put on. The key is checked again here: a key that does not
  * fit the pattern (a log written by another version) is left out rather than put into a ref. The
  * pattern is what makes the name one git accepts on every platform — no leading dot, no `..`, and
- * no Windows device name before a dot (decision D-key-1).
+ * no Windows device name before a dot (decision 402).
  */
 export function taskBranchName(taskId: string, ticket?: string): string {
   return ticket !== undefined && isTicketKey(ticket)

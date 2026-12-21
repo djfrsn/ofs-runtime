@@ -38,7 +38,7 @@ export function resumeAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const task = getTask(runtime, await taskIdOf(runtime, taskId, runtime));
     // Every line names the task as a run does: its id with its ticket key beside it.
     const named = taskName(task.id, task.ticket);

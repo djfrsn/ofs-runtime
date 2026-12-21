@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import type { RepoRef } from "../model/types.js";
 import type { PreparedRepo } from "./events.js";
-import { runCommand } from "./commands.js";
+import { runShellCommand } from "./commands.js";
 import { taskWorkspacePath, type FactoryPaths } from "./home.js";
 import type { TreeChange, TreeSnapshot } from "./turn-guard-types.js";
 
@@ -24,7 +24,7 @@ export interface WorkspaceRequest {
    * The name of the task's branch, as its own `task.created` records it (`task-branch.ts`): it
    * carries the task's ticket key when it has one. Absent for a task created before the version that records it (the published 0.2.5 included), and a
    * provider that makes branches then uses `ofs/<task id>`. A provider that already has a branch
-   * in `recorded` keeps that one, whatever this says (decision D-key-3).
+   * in `recorded` keeps that one, whatever this says (decision 404).
    */
   branch?: string;
   /**
@@ -105,10 +105,11 @@ export class DirectoryWorkspaces implements WorkspaceProvider {
 
 /** `git rev-parse HEAD` in `cwd`, or null when there is no commit (or no git). */
 export async function headCommit(cwd: string): Promise<string | null> {
-  const result = await runCommand("git rev-parse HEAD", {
-    cwd,
-    timeoutMs: 15_000,
-  });
+  // The arguments are fixed. Run Git directly under the same timeout and process supervision.
+  const result = await runShellCommand(
+    { file: "git", args: ["rev-parse", "HEAD"] },
+    { cwd, timeoutMs: 15_000 },
+  );
   const sha = result.output.trim();
   return result.exitCode === 0 && /^[0-9a-f]{40,64}$/.test(sha) ? sha : null;
 }

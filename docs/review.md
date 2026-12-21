@@ -69,6 +69,27 @@ The machine config's `roles` section maps each role to an adapter and a model
 mapped adapter supports one; a `reasoningLevel` in the mapping wins. Workers without a role run
 exactly as before.
 
+A role is also how one task asks for another reasoning level: `ofs run --effort high` is the
+level of the role `worker` for that task only, and `--effort reviewer=high` the reviewer's
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)).
+A worker without a role is reached by no `--effort`: the level is asked for by role.
+
+The level a **review** runs at is resolved when the visit starts and recorded in its
+`review.assigned`, so the event and the turns cannot disagree. Highest first:
+
+1. the level the task asked for for that role (`ofs run --effort reviewer=<level>`);
+2. the `reasoningLevel` of the entry the reviewer was chosen from — its `escalation`'s at high
+   risk, since the escalation decides which **model** reviews and the entry decides its level;
+3. the level the review worker declares in the **factory files** (its own `harness`, `model` or
+   `workerDefaults`), which belongs to the worker and not to one entry, so whichever model
+   reviews keeps it — on an adapter that can select a level at all, the condition the mapping
+   keeps it under;
+4. else the level the agent uses by default.
+
+The level of the role's own mapping is **not** lent to another entry: it was chosen for the model
+that mapping names, so an escalation or a candidate that names none falls through to the factory
+level or to the agent's default, never to the primary model's level.
+
 A role the machine does not map, or a mapping that names an adapter the machine does not have,
 is an error. It names the role, the worker and the config key to add:
 
@@ -294,6 +315,8 @@ Logged in the review stage's run (see [`events.md`](events.md)):
 
 - `risk.computed {visit, tier, mechanicalTier, declaredTier, modelTier, reasons}`
 - `review.assigned {visit, role, adapter, model, reasoningLevel?, author, authorAdapter, authorModel, independence, escalated, escalationMissing}`
+  — `reasoningLevel` is the level the turns of that visit run at, resolved as above (absent when
+  nothing names one and the agent's own default stands)
 - `review.skipped {visit, tier, reason}`
 
 A factory that delivers can close the pull request's description with the outcome of its own

@@ -232,7 +232,7 @@ declares for it and whether that source answers, and prints no token
   created** and written into its `task.created`, so a task whose `task.created` holds no branch name
   — one created by any version before the one that ships this, the published 0.2.5 included — is on
   `ofs/<task id>` however long after the change it is first run, and a task whose workspace already
-  exists keeps the branch its commits are on (decision D-key-3).
+  exists keeps the branch its commits are on (decision 404).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
   the task's log names, and in it the remote `origin`; a checkout with no `origin` and exactly one
   remote uses that one, and a checkout with several remotes and no `origin` is refused. When the
@@ -353,7 +353,7 @@ Where each part comes from:
 **The ticket.** The key belongs to the task: `ofs run --ticket <key>` or the `ticket` field of
 the MCP tool `start_task`, recorded with `task.created`. A key is letters, digits, `.`, `-`, `_`
 and `#`, at most 64 characters, with no leading `.`, no `..`, no reserved Windows device name
-before a dot (`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision D-key-1); a key that does not fit is a usage error before the task exists (exit 2, an
+before a dot (`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision 402); a key that does not fit is a usage error before the task exists (exit 2, an
 error result for `start_task`; decision 306), and it is percent-encoded where it goes into the
 tracker's address. The line reads `Jira: [OFS-13](https://…/browse/OFS-13)` with a tracker
 declared, and `Ticket: OFS-13` — text, with no link — without one.
@@ -586,7 +586,7 @@ ofs run "Add the gift message to the order form" --onto t-k3m9qa
 ```
 
 and the `onto` field of the MCP tool `start_task` does the same. The parent is named by its **task
-id**, or by a **ticket key** only one task of that factory carries (decision D-key-2), and never by
+id**, or by a **ticket key** only one task of that factory carries (decision 403), and never by
 a branch name a caller types: the runtime reads the branch from the parent's own
 `workspace.prepared` event, which no agent can write (decision 307, the rule of
 decision 235). It is recorded with `task.created` (`onto: { task, branch }`), by the parent's task

@@ -63,8 +63,8 @@ jobs:
       - name: Unit tests
         if: always()
         run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json
-      - name: Failures by file
-        if: failure()
+      - name: Summarize unit test results
+        if: always()
         run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows"
       - name: The gate rejects what it exists to reject
         if: always()
@@ -73,8 +73,10 @@ jobs:
         if: always()
         run: npm run build
       - name: The ui package's check
+        id: ui-check
         if: always()
         run: npm run check:ui
+      # The check builds ui/dist on success. Keep the independent build as a fallback.
       - name: The ui package's build
-        if: always()
+        if: always() && steps.ui-check.outcome != 'success'
         run: npm --prefix ui run build

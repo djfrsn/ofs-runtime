@@ -69,7 +69,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | Tool | Input | Returns |
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
-| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
+| `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `effort?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
 | `get_task` | `task` | The task's `ticket` when it carries one, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `ticket` when it carries one, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
@@ -87,6 +87,17 @@ blueprint's start. It is refused, as a tool error that names the stage, when the
 ([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
 review to a pull request.
 
+**The reasoning effort** (`start_task`): `effort` is a list of levels this task runs at, in place
+of the levels the machine config gives the roles — the same forms as `ofs run --effort`
+([`cli.md`](cli.md#ofs-run-request---factory-f---stage-s---risk-lowmediumhigh---effort-l---ticket-k---onto-t---attach-file---detach---json)):
+`["high"]` is the level of the role `worker` (the one that does the work) and `["reviewer=high"]`
+names another role. One entry per role; the same role twice, an empty level, a level that is not
+a plain word (a letter or digit first, then letters, digits, `-` and `_`, at most 32 characters in
+all) and a role name that is not one are tool errors before the task is created. The level
+holds for the whole task and is on its record (`effort`), which `get_task` returns. Pass it only
+when the user asks for a level: which levels an agent offers is the agent's own business, and
+nothing in the runtime chooses one.
+
 **The ticket** (`start_task`): `ticket` is the key of the ticket — or of the slice of the plan —
 the task belongs to. It is in the task record of every tool that returns one (field `ticket`),
 **names the task** wherever a task id does (below), and is in the name of the task's branch,
@@ -94,7 +105,7 @@ the task belongs to. It is in the task record of every tool that returns one (fi
 it, as a link when the factory names its tracker
 ([`delivery.md`](delivery.md#the-description)). A key is letters, digits, `.`, `-`, `_` and `#`, at
 most 64 characters, with no leading `.`, no `..`, no reserved Windows device name before a dot
-(`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision D-key-1); anything else is a
+(`CON.`, `NUL.`, `COM1.`, …) and never the shape of a task id (decision 402); anything else is a
 tool error before the task is created.
 
 **Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
@@ -102,11 +113,11 @@ the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **tick
 Neither tool takes a factory, so a key is looked up across **every registered factory**: a key
 exactly one task carries names that task, and a key several carry — in one factory or in two —
 names none of them and is a tool error that lists them
-([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision D-key-2). Both tools answer with the
+([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision 403). Both tools answer with the
 task's own id and its `ticket`, so the agent sees which task a key resolved to.
 
 **On top of another task** (`start_task`): `onto` names a task of the same factory this one starts
-on top of — its task id, or a ticket key only one task of that factory carries (decision D-key-2).
+on top of — its task id, or a ticket key only one task of that factory carries (decision 403).
 Its workspace is prepared from that task's branch and its pull request
 is opened against it and stacked on it
 ([`delivery.md`](delivery.md#a-task-on-top-of-another-task)). A parent that does not exist, one of
@@ -125,7 +136,13 @@ page of the control room shows them and every stage of the task is given their t
 the gate's task, when it carries one), `stage`, `gate`,
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
-`ofs answer g-x7cw2p approve`) and `note`, which tells the agent that only the human runs them.
+`ofs answer g-x7cw2p approve`) and `humanAnswersOnly`, which tells the agent that only the human
+runs them. When someone said they are looking at the gate, it also carries `note` (`by`,
+`delegate?`, `text`, `at`, `stale`): the note of `ofs gate note`. A note answers nothing and keeps
+nobody from answering, and **this server cannot write one**: only the CLI does, as for a delegate's
+answer. The standing statement was called `note` until the note took that name (decision
+`393`); `list_gates` still carries its own `note` beside `openGates`, which is that statement
+for the list as a whole.
 
 **Runtime process.** `start_task` only queues the task. If no `ofs start` process is alive it
 starts one in the background: the same Node binary running this package's CLI with

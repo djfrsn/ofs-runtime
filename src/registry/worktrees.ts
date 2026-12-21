@@ -151,7 +151,7 @@ export class GitWorktreeWorkspaces implements WorkspaceProvider {
     const manifest =
       logged.length > 0 ? checkManifest(dir, logged) : readManifest(dir);
     // The name the task's own `task.created` recorded when it was created; a task created before
-    // that was recorded is on the task id alone, key or no key (decision D-key-3). The manifest
+    // that was recorded is on the task id alone, key or no key (decision 404). The manifest
     // never decides it: an agent can write that file, and the name goes on to be the ref a
     // delivery pushes (decision 235).
     const fresh = request.branch ?? taskBranchName(request.taskId);

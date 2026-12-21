@@ -3,11 +3,14 @@
  * JSON or has a corrupt entry gives no worktrees (never a crash); a recorded worktree that was
  * removed, or is not a git checkout, is listed without a head commit.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { taskWorktrees } from "../../src/registry/task-worktrees.js";
-import { gitIn, useTemp } from "./helpers.js";
+import {
+  removeTaskWorktrees,
+  taskWorktrees,
+} from "../../src/registry/task-worktrees.js";
+import { gitIn, makeRepo, useTemp } from "./helpers.js";
 
 const temp = useTemp();
 const MANIFEST = ".ofs-workspace.json";
@@ -147,5 +150,28 @@ describe("a task's workspace manifest", () => {
     expect(w?.checkout).toBe(checkout);
     expect(w?.present).toBe(false);
     expect(w?.headCommit).toBe(head);
+  });
+
+  it("removes a worktree described by a manifest that predates checkout paths", async () => {
+    const checkout = makeRepo(
+      temp("checkout"),
+      "https://github.com/example-test/app.git",
+    );
+    const head = gitIn(checkout, "rev-parse", "HEAD");
+    const manifest = entry("app", { baseCommit: head });
+    const dir = taskDir(JSON.stringify({ repos: [manifest] }));
+    const path = join(dir, manifest.dir);
+    gitIn(checkout, "worktree", "add", "-b", manifest.branch, path);
+
+    expect(await removeTaskWorktrees(dir)).toEqual([
+      {
+        repository: manifest.repo,
+        path,
+        branch: manifest.branch,
+        result: "removed",
+      },
+    ]);
+    expect(existsSync(path)).toBe(false);
+    expect(gitIn(checkout, "rev-parse", manifest.branch)).toBe(head);
   });
 });

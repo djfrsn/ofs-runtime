@@ -182,7 +182,7 @@ A worker's `harness.type` (or the machine's default) selects the adapter.
 
 | `harness.type` | Program | Tested with | Result |
 | --- | --- | --- | --- |
-| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.66.0 (bundled) | Haiku, Sonnet | **Tested.** A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
+| `claude-code` | `@agentclientprotocol/claude-agent-acp` 0.118.1 (bundled, with Claude Code 2.1.347) | Haiku 4.5, Opus 5.5 | **Tested.** On 0.118.1: the adapter test (a bug fix with a check, session resume, a denied command). The rest of this row was run on 0.66.0 and not again: A bug fix with a check, session resume, a denied command, a gate and its answer (entered by the test or the test operator, not by a person), a benchmark. Permission requests go through the runtime's policy. |
 | `codex` | `codex-acp` 1.1.7 with Codex CLI 0.156.1 (install it yourself) | `gpt-5.6-luna` | **Partly tested.** The whole-runtime run passed twice (fix, check, gate, an answer entered by the test, report). Codex ran in its own sandbox and sent no permission request, so the runtime's policy was not exercised; the preset says so (`permissionRequests: false`), and `ofs validate` and `ofs doctor` warn for every worker that can run on it. Session resume and reasoning levels: not tested. |
 | `opencode` | `opencode acp` 1.18.30 (install it yourself) | one free hosted model | **Partly tested.** Same run as Codex, passed twice. It sent no permission request either: its own permission settings applied. Session resume: not tested. |
 | anything else | any ACP agent, added under `adapters:` in the machine config | none | **Untested.** |
@@ -196,11 +196,12 @@ All of these runs were on macOS. The table says what was run, not what should wo
 | `ofs validate <dir>` | Checks a factory folder against the spec's schemas and cross-file rules. |
 | `ofs resolve <dir>` | Prints the factory after every `extends` is expanded. With a task id instead, it marks a task a person finished by hand (below). |
 | `ofs register <dir>`, `unregister`, `checkout`, `list`, `doctor` | The machine's registry of factories and repository checkouts. |
-| `ofs models <adapter>` | The models that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
+| `ofs models <adapter>` | The models and reasoning levels that agent offers on this machine, and its default. Sends no prompt, spends nothing. |
 | `ofs run "<request>"` | Creates a task and runs it here until it completes, fails or waits at a gate. |
 | `ofs start [--drain]` | One long-running process for every registered factory, with a global parallel limit. |
 | `ofs inbox` | The open gates of every factory. |
 | `ofs answer <gate> [choice]` | Answers a gate. Human only. |
+| `ofs gate note <gate> --text "..."` | Says on an open gate who is looking at it and what they are doing. It answers nothing and stops nobody from answering. |
 | `ofs tasks`, `show <task>`, `log <task>` | What is running, a task's state, and its full event log. |
 | `ofs verify <task>`, `verify --all` | Rebuilds a task from its events and reports where the state rows the runtime reads no longer agree with them. Reads only. |
 | `ofs cancel`, `retry`, `resume`, `clean` | Stop a task (human only), retry a failed one (human only), continue one, remove finished worktrees. |

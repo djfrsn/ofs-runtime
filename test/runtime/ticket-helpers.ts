@@ -93,7 +93,7 @@ export function setManifestBranch(taskDir: string, branch: string): void {
  * Rewrites the task's `task.created` as a version before this one wrote it: without the name of
  * the task's branch. The log is append-only, so the fixture drops the trigger that says so, edits
  * the one event and puts the trigger back — nothing the runtime does can write such an event, and
- * a task queued before the upgrade is exactly what this makes (decision D-key-3).
+ * a task queued before the upgrade is exactly what this makes (decision 404).
  */
 export function dropBranchFromCreated(db: string, taskId: string): void {
   tamper(db, [

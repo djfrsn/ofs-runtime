@@ -21,7 +21,7 @@ import { readManifest } from "./manifest.js";
 
 /**
  * One worktree of a task, with the branch's current head. Every field but the checkout comes from
- * the task's log when the caller read it (decision D-key-3): the manifest is a file an agent can
+ * the task's log when the caller read it (decision 404): the manifest is a file an agent can
  * write, so a reader that has the log reports what the log says.
  */
 export interface TaskWorktree {
@@ -55,7 +55,7 @@ export interface TaskWorktreeSource {
    * The branch the runtime would put the task's worktrees on, for a task whose workspace the log
    * does not record yet (its preparation was cut short): the name its `task.created` records, or
    * `ofs/<task id>` for a task created before that name was recorded — which is the name a run
-   * would use. Either is better than the manifest's, which an agent can write (decision D-key-3).
+   * would use. Either is better than the manifest's, which an agent can write (decision 404).
    */
   branch?: string;
 }
@@ -163,6 +163,26 @@ export function taskWorktrees(
   taskDir: string,
   source: TaskWorktreeSource = {},
 ): TaskWorktree[] {
+  return recordedWorktrees(taskDir, source).map((out) => {
+    const head = gitSync(out.checkout ?? out.path, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${out.branch}`,
+    ]);
+    if (head !== undefined) out.headCommit = head;
+    return out;
+  });
+}
+
+/**
+ * The worktrees of a task and where each is, with the checkout verified or inferred, and without
+ * the head of its branch: what `ofs clean` needs, which reads no branch head.
+ */
+function recordedWorktrees(
+  taskDir: string,
+  source: TaskWorktreeSource,
+): TaskWorktree[] {
   return worktreeFacts(taskDir, source).map((e) => {
     const path = join(taskDir, e.dir);
     const present = existsSync(path);
@@ -178,13 +198,6 @@ export function taskWorktrees(
       baseCommit: e.baseCommit,
     };
     if (checkout !== undefined) out.checkout = checkout;
-    const head = gitSync(checkout ?? path, [
-      "rev-parse",
-      "--verify",
-      "--quiet",
-      `refs/heads/${e.branch}`,
-    ]);
-    if (head !== undefined) out.headCommit = head;
     return out;
   });
 }
@@ -210,8 +223,9 @@ export async function removeTaskWorktrees(
 ): Promise<RemovedWorktree[]> {
   const out: RemovedWorktree[] = [];
   // The worktrees and the branch of each are the ones the task's log records, so cleaning acts on
-  // the same worktrees the delivery and `ofs show` name (decision D-key-3).
-  for (const wt of taskWorktrees(taskDir, options)) {
+  // the same worktrees the delivery and `ofs show` name (decision 404). The head of a branch
+  // is not read: removing a worktree does not need it.
+  for (const wt of recordedWorktrees(taskDir, options)) {
     const base = {
       repository: wt.repository,
       path: wt.path,

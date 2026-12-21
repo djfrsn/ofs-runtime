@@ -77,7 +77,7 @@ export async function runImprove(
   const entry = await chooseFactory(runtime, options.factory);
   const request: ReportRequest = {};
   if (options.since !== undefined) request.since = options.since;
-  // `task` is a task id or a ticket key only one task of this factory carries (D-key-2); the
+  // `task` is a task id or a ticket key only one task of this factory carries (403); the
   // factory is known only here, so a key is resolved in its store. A task id needs no lookup.
   if (options.task !== undefined) {
     request.task = TASK_ID_PATTERN.test(options.task)

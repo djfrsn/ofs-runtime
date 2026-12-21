@@ -256,7 +256,7 @@ function since(text: string | undefined): number | undefined {
 
 /**
  * The task `--task` names, as the signals of the report are filtered by: a task id, or a ticket
- * key only one task of this factory carries (decision D-key-2). `store` is asked **only** for a
+ * key only one task of this factory carries (decision 403). `store` is asked **only** for a
  * key, and a factory registered and never run has none: a report of it by task id stays the empty
  * report it has always been, and a key of it names no task — a usage error, not a missing store.
  */

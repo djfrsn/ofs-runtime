@@ -86,7 +86,7 @@ async function withFactory(
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
     // A task this factory does not have, or a ticket key several of its tasks carry, is a usage
-    // error as it is everywhere else: exit 2 (docs/cli.md, decision D-key-2).
+    // error as it is everywhere else: exit 2 (docs/cli.md, decision 403).
     setExitCode(error instanceof LookupError ? EXIT.usage : EXIT.failed);
   } finally {
     await opened?.close();
@@ -125,7 +125,7 @@ export async function scoreAction(
     deps ?? notWiredMeasureDeps,
     opts.factory,
     async (f) => {
-      // A task id, or a ticket key only one task of this factory carries (decision D-key-2).
+      // A task id, or a ticket key only one task of this factory carries (decision 403).
       const taskId = taskNamed(f.store, named, f.factory.name).id;
       // What the result calls the task: its id with its key beside it, as every reader does.
       const label = taskName(taskId, storedTicket(f.store, taskId));

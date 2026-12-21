@@ -1,5 +1,5 @@
 /**
- * The task a command's argument names, as a **task id** (decision D-key-2).
+ * The task a command's argument names, as a **task id** (decision 403).
  *
  * A task id is returned unchanged, so a command that is given one costs nothing extra. A **ticket
  * key** is looked up in the factory the current directory identifies, when it identifies one: a

@@ -6,6 +6,7 @@ import type { WorkStoppedPayloadMap } from "./cancel-watch.js";
 import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
+import type { GateNotePayloadMap } from "./gate-note-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { Position } from "./position.js";
 import type {
@@ -22,6 +23,7 @@ import type {
 import type {
   BenchCheckPayload,
   CommandOutcome,
+  DelegateRulePayload,
   EdgeChoice,
   EdgeOption,
   FinallyOutcome,
@@ -66,17 +68,8 @@ type ModulePayloads = HoldPayloadMap &
   DeliverPayloadMap &
   StackPayloadMap &
   ArtifactPayloadMap &
-  PostReviewPayloadMap;
-/**
- * One rule of the machine config's `delegates` as it was declared (`src/registry/delegates.ts`):
- * the record of why a delegate's answer was allowed. The executor never reads it.
- */
-export interface DelegateRulePayload {
-  factory: string;
-  gate: string;
-  stage?: string;
-  answers?: string[];
-}
+  PostReviewPayloadMap &
+  GateNotePayloadMap;
 
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
@@ -92,9 +85,15 @@ export interface PayloadMap extends ModulePayloads {
      * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
      * by a version before the one that records it (the published 0.2.5 included), and
      * such a task is on `ofs/<task id>` whenever its workspace is first
-     * prepared, key or no key (decision D-key-3).
+     * prepared, key or no key (decision 404).
      */
     branch?: string;
+    /**
+     * The reasoning level this task asked for, per role (`ofs run --effort`, `start_task`'s
+     * `effort`): it replaces the role's configured `reasoningLevel` for this task only
+     * (docs/cli.md, `src/exec/effort.ts`).
+     */
+    effort?: Record<string, string>;
     /**
      * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
      * that task's branch as its own log records it: docs/delivery.md.

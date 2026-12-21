@@ -17,7 +17,7 @@ export interface EvidenceFlags {
   json?: boolean;
 }
 
-/** What every result of this command names the task by (decision D-key-2). */
+/** What every result of this command names the task by (decision 403). */
 interface EvidenceTask {
   task: string;
   ticket?: string | undefined;
@@ -30,13 +30,13 @@ export function evidenceAction(
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, async (runtime) => {
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const { entry, store, task } = locateTask(
       runtime,
       await taskIdOf(runtime, named, runtime),
     );
     const taskId = task.id;
-    // The key beside the id, so a sheet asked for by key says which task it is of (D-key-2).
+    // The key beside the id, so a sheet asked for by key says which task it is of (403).
     const ticket = storedTicket(store, taskId);
     const whose: EvidenceTask = { task: taskId, ticket };
     const events = store.events(taskId);

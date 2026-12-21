@@ -145,7 +145,7 @@ export function answerGate(
   if (answer.choice !== undefined) input.choice = answer.choice;
   if (answer.text !== undefined) input.text = answer.text;
   const gate = writeAnswer(store, gateId, input, who.by ?? "human");
-  // The answer names the task's ticket key beside its id, as every other reader does (D-key-2).
+  // The answer names the task's ticket key beside its id, as every other reader does (403).
   return gateSummary(
     entry,
     gate,
@@ -168,7 +168,7 @@ export async function cancelTask(
   } = {},
 ): Promise<TaskSummary> {
   assertHuman(runtime, "cancel a task");
-  // The task is named by its id or by a ticket key only one task carries (decision D-key-2);
+  // The task is named by its id or by a ticket key only one task carries (decision 403);
   // everything after this point uses the task's own id.
   const { entry, store, task } = locateTask(runtime, named);
   const taskId = task.id;

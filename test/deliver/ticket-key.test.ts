@@ -1,6 +1,6 @@
 /**
- * What a ticket key may be (decision D-key-1) and the branch name a key gives a task
- * (decision D-key-3). Pure: no home, no store, no agent. `git check-ref-format` is asked whether
+ * What a ticket key may be (decision 402) and the branch name a key gives a task
+ * (decision 404). Pure: no home, no store, no agent. `git check-ref-format` is asked whether
  * each branch name is one git accepts, so the rule and git cannot drift apart.
  */
 import { execFileSync } from "node:child_process";
@@ -78,7 +78,7 @@ describe("what a ticket key may be", () => {
 
   it("refuses a key whose first word before a dot is a Windows device name", () => {
     // The branch of such a key is a loose ref whose file name starts with `CON.`, and Windows
-    // reserves that name with any extension, so git could not make the ref (decision D-key-1).
+    // reserves that name with any extension, so git could not make the ref (decision 402).
     for (const key of ["CON.slice", "con.1", "NUL.x", "com1.a", "LPT9.b"]) {
       expect(isTicketKey(key), key).toBe(false);
       expect(ticketKeyProblem(key), key).toBe(TICKET_KEY_RULE);

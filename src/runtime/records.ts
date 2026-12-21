@@ -1,7 +1,7 @@
 /**
  * Plain records the runtime API returns (no store or executor handles) — a task's summary and a
  * gate's — and finding a task or a gate across every registered factory. A task is found by its
- * id or by its **ticket key** (decision D-key-2). One task's full record is in `task-detail.ts`.
+ * id or by its **ticket key** (decision 403). One task's full record is in `task-detail.ts`.
  */
 import {
   DELIVER_LOG_TYPES,
@@ -15,7 +15,12 @@ import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { answererText } from "../exec/answerer.js";
-import { factoryHolds, factoryState } from "../exec/factory-digest.js";
+import { taskEffort, type TaskEffort } from "../exec/effort.js";
+import {
+  factoryHolds,
+  factoryState,
+  type FactoryState,
+} from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
@@ -28,7 +33,8 @@ import {
   type TaskRecord,
   type TaskStatus,
 } from "../exec/store.js";
-import type { RegisteredFactory } from "../registry/config.js";
+import type { GateNoteView } from "../exec/gate-note.js";
+import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 
 /**
  * Where the lookups find factories and their stores: the `Runtime` (read-write) or the read-only
@@ -43,6 +49,8 @@ export interface StoreSource {
    * an undefined. A source that creates the store it is asked for (the `Runtime`) leaves this out.
    */
   storeOrNone?(entry: RegisteredFactory): Store | undefined;
+  /** The machine config; a reader takes the staleness limit of gate notes from it. */
+  config(): MachineConfig;
 }
 
 /**
@@ -57,6 +65,11 @@ export function storeOf(
   return source.storeOrNone === undefined
     ? source.store(entry)
     : source.storeOrNone(entry);
+}
+
+/** How old a gate's note may be on this machine before every reader shows it as stale. */
+export function noteStaleMinutes(source: StoreSource): number {
+  return source.config().gateNotes.staleMinutes;
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */
@@ -77,7 +90,7 @@ export interface TaskSummary {
   /**
    * The ticket key of the task, read from its `task.created` (`ofs run --ticket`, `start_task`).
    * It names the slice of the plan the task is, is shown wherever the task is, and names the task
-   * wherever a task id does (decision D-key-2). Absent for a task started without one.
+   * wherever a task id does (decision 403). Absent for a task started without one.
    */
   ticket?: string;
   /**
@@ -110,6 +123,11 @@ export interface TaskSummary {
    * for a task that stands on its own (docs/delivery.md).
    */
   onto?: TaskOnto;
+  /**
+   * The reasoning level the task asked for, per role (`ofs run --effort`, `start_task`'s
+   * `effort`), read from its log. Absent for a task that asked for none (docs/cli.md).
+   */
+  effort?: TaskEffort;
   /**
    * The stack the task's pull request is in, read from its log. Absent when it is in none.
    */
@@ -154,6 +172,13 @@ export interface GateSummary {
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
   answeredAt?: string;
+  /**
+   * The note that stands on the gate: who is looking at it, what they are doing, when they said
+   * so and whether that is stale by this reader's clock (`ofs gate note`, docs/cli.md). Absent
+   * for a gate nobody noted, for one whose note was withdrawn, and for an answered gate: the
+   * answer ends the note. A note is not an answer and holds nobody back from answering.
+   */
+  note?: GateNoteView;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -177,15 +202,16 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
-  const holds = taskHolds(store, task);
+  const state = factoryState(store, task.id);
+  const holds = taskHolds(store, task, state);
   if (holds.length > 0) out.holds = holds;
-  const { digest } = factoryState(store, task.id);
-  if (digest !== undefined) out.factoryDigest = digest;
+  if (state.digest !== undefined) out.factoryDigest = state.digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all four: the ticket key, the pull request, the task this one is on top of, and its
-  // stack — `task.created` is among the types read, and the key is written with it.
+  // answers all of them: the ticket key, the pull request, the task this one is on top of, its
+  // stack, and the effort it asked for — `task.created` is among the types read, and the key and
+  // the effort are written with it.
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
   const ticket = taskTicket(events);
   if (ticket !== undefined) out.ticket = ticket;
@@ -193,6 +219,8 @@ export function taskSummary(
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
   if (onto !== undefined) out.onto = onto;
+  const effort = taskEffort(events);
+  if (Object.keys(effort).length > 0) out.effort = effort;
   const stack = taskStack(events);
   if (stack !== undefined) out.stack = stack;
   const artifacts = taskArtifacts(events);
@@ -201,9 +229,16 @@ export function taskSummary(
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */
-export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
+export function taskHolds(
+  store: Store,
+  task: TaskRecord,
+  state?: FactoryState,
+): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
-  return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
+  return [
+    ...gateHolds(store, task.id),
+    ...factoryHolds(state ?? factoryState(store, task.id)),
+  ];
 }
 
 /** An argument quoted for a POSIX shell, unless it needs no quoting. */
@@ -229,6 +264,8 @@ export function gateSummary(
   now: number,
   /** The ticket key of the gate's task, when the caller has read it. */
   ticket?: string,
+  /** The note that stands on the gate, when the caller has read it. */
+  note?: GateNoteView,
 ): GateSummary {
   const out: GateSummary = {
     factory: factoryRef(entry),
@@ -255,6 +292,7 @@ export function gateSummary(
   }
   if (gate.delegate !== undefined) out.delegate = gate.delegate;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
+  if (note !== undefined) out.note = note;
   return out;
 }
 
@@ -291,7 +329,7 @@ export function noTaskNamed(named: string, where: string): LookupError {
 
 /**
  * The task of **one** factory's store that `named` names: a task id, or a ticket key exactly one
- * of its tasks carries (decision D-key-2). `where` names the factory in the refusals. For the
+ * of its tasks carries (decision 403). `where` names the factory in the refusals. For the
  * commands that act on one chosen factory (`ofs verify --factory`, `ofs score`, `ofs improve
  * --task`, `ofs run --onto`) and for every CLI command whose current directory chooses one; the
  * readers that take no factory at all (the MCP tools, the control room) use `locateTask`.
@@ -324,7 +362,7 @@ export function taskNamed(
  * The factory holding the task a person named, looked up across every registered factory. The
  * name is a **task id** when it fits the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and
  * a **ticket key** otherwise, which is the whole of the rule telling the two apart: a key shaped
- * like a task id is refused at `ofs run` (decision D-key-2). A key several tasks carry names none
+ * like a task id is refused at `ofs run` (decision 403). A key several tasks carry names none
  * of them, and the refusal lists them.
  */
 export function locateTask(

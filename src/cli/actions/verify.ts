@@ -140,7 +140,7 @@ export async function verifyAction(
       return;
     }
     // Without `--factory` a task id is looked up in every registered factory, and a ticket key in
-    // the factory the current directory chooses (`taskIdOf`, decision D-key-2).
+    // the factory the current directory chooses (`taskIdOf`, decision 403).
     const factory =
       opts.factory === undefined
         ? undefined

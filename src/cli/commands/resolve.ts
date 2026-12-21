@@ -23,7 +23,7 @@ export function withSourceFlags(command: Command): Command {
  * expanded factory is printed. A factory folder whose own name looks like a task id is named as a
  * path (`./t-k3m9qa`).
  *
- * A task may also be named by its **ticket key** (decision D-key-2); `--note`, which only a task
+ * A task may also be named by its **ticket key** (decision 403); `--note`, which only a task
  * takes, is what says the argument is a task (`../actions/resolve.ts`).
  */
 export const resolveCommand: CliCommand = {

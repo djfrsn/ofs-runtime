@@ -21,7 +21,7 @@ type GateAnswer = Parameters<typeof answerGate>[2];
 export async function continueAfter(
   runtime: Runtime,
   io: CliIO,
-  /** The task: its id, and its ticket key when it carries one, as every line names it (D-key-2). */
+  /** The task: its id, and its ticket key when it carries one, as every line names it (403). */
   task: NamedTask,
   how: { run: boolean; json: boolean },
 ): Promise<number> {

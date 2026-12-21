@@ -4,7 +4,7 @@
  * (docs/delivery.md).
  *
  * The parent reaches this module as a **task id**: a caller may name it by a ticket key, which
- * `src/runtime/api.ts` resolves in the factory the task starts in (decision D-key-2). Its branch is
+ * `src/runtime/api.ts` resolves in the factory the task starts in (decision 403). Its branch is
  * read from the parent's own `workspace.prepared` event, never from a branch name a caller types
  * and never from a file an agent can write (decision 307, the rule of decision 235).
  */

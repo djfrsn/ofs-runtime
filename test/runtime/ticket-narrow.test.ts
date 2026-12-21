@@ -1,6 +1,6 @@
 /**
  * The commands that narrow their work to one task, given that task by its **ticket key**
- * (decision D-key-2): `ofs show --times`, `ofs improve --task` in both of its forms (the report
+ * (decision 403): `ofs show --times`, `ofs improve --task` in both of its forms (the report
  * and a proposal), and what `ofs run` takes as a key.
  *
  * The key in every reader is in `ticket-key.test.ts`; the task's branch in

@@ -7,6 +7,7 @@
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
 import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { taskWorkspacePath } from "../exec/home.js";
+import { gateNoteView, type StaleMinutes } from "../exec/gate-note.js";
 import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import {
   TERMINAL_STATUSES,
@@ -67,7 +68,7 @@ export interface TaskDetail extends TaskSummary {
   /**
    * What the task's agent turns cost: what the adapters reported, what the runtime estimated for
    * turns that reported none, and how many turns reported neither. Absent when the caller asked
-   * for no transcript cost (`transcriptCost`).
+   * for no transcript cost (`TaskDetailOptions.transcriptCost`).
    */
   cost?: TurnCostTotals;
 }
@@ -113,6 +114,20 @@ function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
   return [...out.values()];
 }
 
+/** What a caller of `taskDetail` (and of `getTask`, which passes them on) may choose. */
+export interface TaskDetailOptions {
+  /** `false` skips the cost sum, which reads every turn's full transcript. */
+  transcriptCost?: boolean;
+  /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
+  noteStaleMinutes?: StaleMinutes;
+  /**
+   * The reader's clock in ms, for gate ages and the staleness of a gate's note. The store's own
+   * clock without it; a server that answers several endpoints from one clock passes that clock,
+   * so the note it shows on a task page is as stale as the one it shows in the inbox.
+   */
+  now?: number;
+}
+
 /**
  * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
  * transcript (the control room computes cost from the events instead).
@@ -121,14 +136,25 @@ export function taskDetail(
   entry: RegisteredFactory,
   store: Store,
   task: TaskRecord,
-  options: { transcriptCost?: boolean } = {},
+  options: TaskDetailOptions = {},
 ): TaskDetail {
   const position = store.getPosition(task.id);
+  const stale = options.noteStaleMinutes;
+  const now = options.now ?? store.now();
   const summary = taskSummary(entry, task, store);
-  // Each gate of the task names the task's key beside its id, as the inbox does (D-key-2).
+  // Each gate of the task names the task's key beside its id, as the inbox does (403). Only
+  // an open gate can carry a note (the answer ends it), so an answered one is not read for.
   const gates = store
     .listGates({ taskId: task.id })
-    .map((g) => gateSummary(entry, g, store.now(), summary.ticket));
+    .map((g) =>
+      gateSummary(
+        entry,
+        g,
+        now,
+        summary.ticket,
+        g.status === "open" ? gateNoteView(store, g, now, stale) : undefined,
+      ),
+    );
   const stage = phaseStage(position.phase);
   const taskPosition: TaskPosition = {
     scopes: position.stack.map((f: Frame) => f.scope),
@@ -147,7 +173,7 @@ export function taskDetail(
     visits: store.visits(task.id),
     workspace: taskWorkspacePath(store.paths, task.id),
     // The worktrees and the branch of each as the task's own log records them, never the
-    // manifest's: the hint `ofs show` prints must name the branch the delivery pushes (D-key-3).
+    // manifest's: the hint `ofs show` prints must name the branch the delivery pushes (404).
     repositories: taskWorktrees(
       taskWorkspacePath(store.paths, task.id),
       loggedWorktrees(store, task.id),

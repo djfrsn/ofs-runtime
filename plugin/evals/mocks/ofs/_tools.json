@@ -45,6 +45,14 @@
             "type": "string",
             "minLength": 1
           },
+          "effort": {
+            "description": "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
           "ticket": {
             "type": "string",
             "minLength": 1,

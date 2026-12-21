@@ -22,7 +22,7 @@ export function cleanAction(
   const { io } = context;
   return withRuntime(context, async (runtime) => {
     const selection: CleanSelection = {};
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     if (taskId !== undefined)
       selection.taskId = await taskIdOf(runtime, taskId, runtime);
     if (opts.finished) selection.finished = true;

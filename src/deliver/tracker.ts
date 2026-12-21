@@ -15,7 +15,7 @@ const TICKET_KEY_MAX = 64;
 
 /**
  * What a ticket key may be: letters, digits, `.`, `-`, `_` and `#`. The dot was added so a key
- * can name a slice of a plan (`0.2.5-2`, decision D-key-1); it may not start the key and may not
+ * can name a slice of a plan (`0.2.5-2`, decision 402); it may not start the key and may not
  * be doubled, because the key is part of the task's branch name (`src/exec/task-branch.ts`) and
  * git refuses a ref whose component starts with a dot or holds `..`.
  */
@@ -24,7 +24,7 @@ const TICKET_KEY = /^[A-Za-z0-9_#.-]+$/;
 /**
  * A key whose first dot-separated word is one of Windows' reserved device names. The branch of
  * such a key would be a loose ref whose file name starts with `CON.`, `NUL.` and so on, which
- * Windows reserves with any extension, so git cannot make the ref there (decision D-key-1). Only a
+ * Windows reserves with any extension, so git cannot make the ref there (decision 402). Only a
  * key that holds a dot can run into it: `CON` alone gives the file `CON-t-k3m9qa`, which is a name
  * like any other, and keys without a dot were already valid before the dot was allowed.
  */
@@ -49,7 +49,7 @@ export function isTicketKey(key: string): boolean {
  * `ofs run` and at `start_task`, before the task exists.
  *
  * A key shaped like a task id is refused outright: a key names a task wherever a task id does,
- * and the two are told apart by the task id pattern alone (decision D-key-2), so such a key could
+ * and the two are told apart by the task id pattern alone (decision 403), so such a key could
  * never name its own task.
  */
 export function ticketKeyProblem(key: string): string | undefined {

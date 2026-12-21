@@ -31,7 +31,7 @@ export function acceptAction(
       return EXIT.usage;
     }
     // `--factory` belongs to `--all`: with a task it would name a factory the task need not be
-    // of, and a ticket key would then be looked up in two places at once (decision D-key-2).
+    // of, and a ticket key would then be looked up in two places at once (decision 403).
     if (taskId !== undefined && opts.factory !== undefined) {
       io.stderr(
         "error: ofs accept takes --factory only with --all; a task is named by its id, or by a ticket key of the factory the current directory chooses\n",
@@ -58,7 +58,7 @@ export function acceptAction(
       }
       return EXIT.ok;
     }
-    // A task id, or a ticket key of the factory the current directory chooses (D-key-2).
+    // A task id, or a ticket key of the factory the current directory chooses (403).
     const named = await taskIdOf(runtime, taskId, runtime);
     const accepted = await acceptFactoryChange(runtime, named, terminal);
     if (opts.json && !opts.run) {
