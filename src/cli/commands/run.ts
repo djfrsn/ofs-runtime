@@ -1,7 +1,7 @@
 import type { RunOptions } from "../actions/run.js";
 import type { CliCommand } from "../context.js";
 
-/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
+/** `ofs run "<request>" [--factory F] [--stage S] [--risk T] [--effort L] [--criteria F] [--ticket K] [--onto T] [--attach F] [--detach] [--json]` */
 export const runCommand: CliCommand = {
   register(program, context) {
     program
@@ -26,6 +26,10 @@ export const runCommand: CliCommand = {
         "--effort <level>",
         "reasoning level for this task only, in place of the configured one: `<level>` for the role `worker` (the implementer), or `<role>=<level>` for another role; repeatable (docs/cli.md)",
         (value: string, all: string[] = []) => [...all, value],
+      )
+      .option(
+        "--criteria <file>",
+        "a text file with the acceptance criteria of the request: a numbered list, or paragraphs separated by a blank line (docs/cli.md). They are recorded with the task as AC1, AC2, ..., given to the implementing stages and validated by a review",
       )
       .option(
         "--ticket <key>",

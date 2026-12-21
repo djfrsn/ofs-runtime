@@ -16,6 +16,36 @@ export const IMPLEMENTER_SUMMARY = "IMPLEMENTER-SUMMARY-7f3a";
 export const IMPLEMENTER_CHAT = "IMPLEMENTER-CHAT-91bc";
 export const REVIEW_INSTRUCTIONS = "Check the greeting text carefully.";
 
+/** A finding as a test scripts it; one without `blocks` blocks as a criterion not met. */
+type ScriptedFinding = JsonObject;
+
+/**
+ * A review result in the shape every review has (docs/review.md), from the findings a test
+ * scripts: each blocks as `criterion` unless it says otherwise, the first of `ids` is not met
+ * when one does, and the verdict is the one the runtime derives. `ids` are the criteria of the
+ * task; a task given none has its request as the one criterion, `request`.
+ */
+export function reviewResult(
+  findings: readonly ScriptedFinding[] = [],
+  ids: readonly string[] = ["request"],
+): JsonObject {
+  const all = findings.map((f) => ({ blocks: "criterion", ...f }));
+  const unmet = all.some((f) => f.blocks === "criterion");
+  const blocking = all.some((f) => f.blocks !== "none");
+  return {
+    verdict: blocking ? "changes_requested" : "approved",
+    criteria: ids.map((id, i) => ({
+      id,
+      met: !(unmet && i === 0),
+      evidence: "scripted",
+    })),
+    findings: all,
+  };
+}
+
+/** A review that finds the request done and nothing else. */
+export const APPROVED: JsonObject = reviewResult();
+
 export interface ReviewFactorySpec {
   /** `x-ofs.risk` of the factory. Default: medium for every change. */
   risk?: JsonObject;
@@ -30,6 +60,8 @@ export interface ReviewFactorySpec {
   defaults?: JsonObject;
   /** `workerDefaults` of the factory. Default: `{ model: "test-model" }`. */
   workerDefaults?: JsonObject;
+  /** More keys of the factory's `x-ofs` (e.g. `request`). Default: none. */
+  xofs?: JsonObject;
 }
 
 /** The `x-role` frontmatter line of a worker: the given role, else the fallback; none for null. */
@@ -57,6 +89,7 @@ export function writeReviewFactory(
     "x-ofs": {
       risk: spec.risk ?? { default: "medium" },
       defaults: spec.defaults ?? {},
+      ...spec.xofs,
     },
     blueprint: {
       worker: "foreman",
@@ -135,7 +168,7 @@ export function reviewRules(
       reply: {
         result: {
           status: "done",
-          outputs: options.review ?? { verdict: "approved", findings: [] },
+          outputs: options.review ?? APPROVED,
         },
       },
     },

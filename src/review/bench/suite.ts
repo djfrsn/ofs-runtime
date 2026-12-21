@@ -34,6 +34,12 @@ const caseSchema = z.strictObject({
   after: SHA,
   request: z.string().min(1),
   bug: bugSchema.optional(),
+  /** Acceptance criteria given with the request, one statement each (`AC1`, `AC2`, ...). */
+  criteria: z.array(z.string().min(1)).min(1).optional(),
+  /** A later review: the commit the previous review saw; the repair is the diff from it to `after`. */
+  repairFrom: SHA.optional(),
+  /** A later review: the results of the earlier reviews, oldest first (`case.ts`). */
+  earlier: z.array(z.unknown()).min(1).optional(),
 });
 
 const casesFileSchema = z.strictObject({
@@ -170,7 +176,14 @@ export async function checkSuiteRepo(
   suite: ReviewerSuite,
   dir: string,
 ): Promise<void> {
-  const shas = [suite.base, ...suite.cases.flatMap((c) => [c.before, c.after])];
+  const shas = [
+    suite.base,
+    ...suite.cases.flatMap((c) => [
+      c.before,
+      c.after,
+      ...(c.repairFrom === undefined ? [] : [c.repairFrom]),
+    ]),
+  ];
   const missing: string[] = [];
   for (const sha of shas) {
     const r = await git(dir, ["cat-file", "-e", `${sha}^{commit}`]);

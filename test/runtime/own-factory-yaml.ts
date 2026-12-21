@@ -140,7 +140,11 @@ export function ownFactoryRules(
     {
       kind: "stage",
       stage: "review",
-      reply: reply.done({ verdict: "approved", findings: [] }),
+      reply: reply.done({
+        verdict: "approved",
+        criteria: [{ id: "request", met: true, evidence: "scripted" }],
+        findings: [],
+      }),
     },
     {
       kind: "stage",

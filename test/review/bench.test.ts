@@ -87,8 +87,12 @@ describe("the benchmark cases", () => {
   it("builds the same prompt as a review stage: brief, the request as the criterion, the diff, no evidence", async () => {
     const c = suite.cases[0] as BenchCase;
     const prompt = await casePrompt(repo, c);
-    expect(prompt).toContain("You are an adversarial code reviewer");
-    expect(prompt).toContain("The task has no proof plan.");
+    expect(prompt).toContain(
+      "You review this change against its acceptance criteria.",
+    );
+    expect(prompt).toContain(
+      "The request itself is the one criterion, `request`: the change does what the request asks.",
+    );
     expect(prompt).toContain("> Add paginate(items, page, size)");
     expect(prompt).toContain("+  const start = page * size;");
     expect(prompt).toContain(
@@ -110,6 +114,7 @@ const finding = (file: string, line: number) => ({
   line,
   severity: "high" as const,
   description: "x",
+  blocks: "criterion" as const,
 });
 
 describe("scoring", () => {
@@ -124,6 +129,7 @@ describe("scoring", () => {
         planted,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("src/list.mjs", 18)],
         },
         3,
@@ -134,6 +140,7 @@ describe("scoring", () => {
         planted,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("src/list.mjs", 22)],
         },
         3,
@@ -144,6 +151,7 @@ describe("scoring", () => {
         planted,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("src/list.mjs", 15)],
         },
         3,
@@ -154,6 +162,7 @@ describe("scoring", () => {
         planted,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("src/list.mjs", 23)],
         },
         3,
@@ -164,6 +173,7 @@ describe("scoring", () => {
         planted,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("test/list.test.mjs", 18)],
         },
         3,
@@ -172,7 +182,11 @@ describe("scoring", () => {
     expect(
       scoreReview(
         planted,
-        { verdict: "approved", findings: [finding("src/list.mjs", 18)] },
+        {
+          verdict: "approved",
+          criteria: [],
+          findings: [finding("src/list.mjs", 18)],
+        },
         3,
       ),
     ).toBe("missed");
@@ -180,14 +194,19 @@ describe("scoring", () => {
   });
 
   it("on a clean case anything but approved is a false alarm", () => {
-    expect(scoreReview(clean, { verdict: "approved", findings: [] }, 3)).toBe(
-      "clean-approved",
-    );
+    expect(
+      scoreReview(
+        clean,
+        { verdict: "approved", criteria: [], findings: [] },
+        3,
+      ),
+    ).toBe("clean-approved");
     expect(
       scoreReview(
         clean,
         {
           verdict: "changes_requested",
+          criteria: [],
           findings: [finding("src/math.mjs", 10)],
         },
         3,
@@ -205,29 +224,32 @@ describe("scoring", () => {
     expect(sameFile("src/mylist.mjs", "list.mjs")).toBe(false);
   });
 
-  it("reads a review reply against the review schema", () => {
-    expect(
-      readReviewReply(
-        block({
-          status: "done",
-          outputs: { verdict: "approved", findings: [] },
-        }),
-      ),
-    ).toEqual({ ok: true, value: { verdict: "approved", findings: [] } });
-    expect(
-      readReviewReply(
-        block({
-          status: "done",
-          outputs: { verdict: "changes_requested", findings: [] },
-        }),
-      ).ok,
-    ).toBe(false);
-    expect(
-      readReviewReply(
-        block({ status: "done", outputs: { verdict: "maybe", findings: [] } }),
-      ).ok,
-    ).toBe(false);
-    expect(readReviewReply("no block").ok).toBe(false);
+  it("reads a review reply against the review schema and derives the verdict, as a review stage does", () => {
+    const read = (outputs: unknown) =>
+      readReviewReply(block({ status: "done", outputs }), ["request"]);
+    const approved = read(result([]));
+    expect(approved.ok && approved.value).toMatchObject({
+      verdict: "approved",
+      corrected: false,
+      criteria: [{ id: "request", met: true }],
+      blocking: 0,
+      notes: 0,
+    });
+    // A reviewer that approves with a blocking finding is corrected, not believed.
+    const corrected = read({
+      ...result([f("src/list.mjs", 18)]),
+      verdict: "approved",
+    });
+    expect(corrected.ok && corrected.value).toMatchObject({
+      verdict: "changes_requested",
+      corrected: true,
+      blocking: 1,
+    });
+    // The shape reviews had before: no answer per criterion, so it is asked again.
+    expect(read({ verdict: "approved", findings: [] }).ok).toBe(false);
+    expect(read({ ...result([]), criteria: [] }).ok).toBe(false);
+    expect(read({ ...result([]), verdict: "maybe" }).ok).toBe(false);
+    expect(readReviewReply("no block", ["request"]).ok).toBe(false);
   });
 });
 
@@ -242,33 +264,33 @@ const f = (file: string, line: number) => ({
   line,
   severity: "high",
   description: "planted?",
+  blocks: "criterion",
+});
+/** A review of a suite case (its request is the one criterion) with these blocking findings. */
+const result = (findings: Array<ReturnType<typeof f>>) => ({
+  verdict: findings.length > 0 ? "changes_requested" : "approved",
+  criteria: [
+    { id: "request", met: findings.length === 0, evidence: "scripted" },
+  ],
+  findings,
 });
 
 /** Catches paginate, misses escape-order, the wrong file on retry-swallow, a false alarm on clean-clamp; a bad first answer on clean-slugify. */
 function script(turn: TurnRequest): FakeReply {
   switch (caseOf(turn)) {
     case "paginate-offset":
-      return done({
-        verdict: "changes_requested",
-        findings: [f("src/list.mjs", 18)],
-      });
+      return done(result([f("src/list.mjs", 18)]));
     case "escape-order":
-      return done({ verdict: "approved", findings: [] });
+      return done(result([]));
     case "retry-swallow":
-      return done({
-        verdict: "changes_requested",
-        findings: [f("src/other.mjs", 23)],
-      });
+      return done(result([f("src/other.mjs", 23)]));
     case "clean-clamp":
-      return done({
-        verdict: "changes_requested",
-        findings: [f("src/math.mjs", 10)],
-      });
+      return done(result([f("src/math.mjs", 10)]));
     case "clean-slugify":
-      return done({ verdict: "approved", findings: [] });
+      return done(result([]));
     default:
       // The re-ask after an invalid answer does not repeat the case title.
-      return done({ verdict: "approved", findings: [] });
+      return done(result([]));
   }
 }
 
@@ -389,7 +411,7 @@ describe("ofs bench reviewers with the fake agent", () => {
       (t) => {
         n += 1;
         // clean-slugify: invalid, then valid. paginate-offset: invalid twice.
-        if (n === 2) return done({ verdict: "approved", findings: [] });
+        if (n === 2) return done(result([]));
         void t;
         return { raw: "I think it is fine." };
       },

@@ -40,6 +40,7 @@ import {
   type OutputsFile,
 } from "./command-stage.js";
 import { LiveTurnWriter } from "./live-turn.js";
+import { storedCriteriaSection } from "./criteria.js";
 import { taskEffort, withTaskEffort, type TaskEffort } from "./effort.js";
 import { taskBaseCommit, withTaskBase } from "./task-base.js";
 import { retryDecision, waitingFor } from "./retry.js";
@@ -109,6 +110,7 @@ import {
   type OfsEvent,
   type PayloadMap,
   type RiskTier,
+  type TaskCriterion,
   type TurnCutPayload,
 } from "./events.js";
 import { BlueprintIndex } from "./graph.js";
@@ -123,6 +125,7 @@ import {
   stageProtocol,
   stagePrompt,
 } from "./prompts.js";
+import { acceptReviewOutputs } from "../review/judge.js";
 import { ReviewPolicy, type ReviewAssignment } from "../review/policy.js";
 import {
   parseEdgeReply,
@@ -541,6 +544,8 @@ export class Executor {
        * the rules of `effort.ts` before this is called.
        */
       effort?: TaskEffort;
+      /** The acceptance criteria given with the request (`criteria.ts`). */
+      criteria?: readonly TaskCriterion[];
       /**
        * The task this one starts on top of, with that task's branch: checked and resolved from
        * the parent's own log before this is called (docs/delivery.md).
@@ -589,6 +594,8 @@ export class Executor {
       if (options.risk !== undefined) created.risk = options.risk;
       if (options.ticket !== undefined) created.ticket = options.ticket;
       if (options.effort !== undefined) created.effort = options.effort;
+      if (options.criteria !== undefined && options.criteria.length > 0)
+        created.criteria = [...options.criteria];
       if (options.onto !== undefined) created.onto = options.onto;
       this.store.append(
         taskId,
@@ -1610,6 +1617,7 @@ export class Executor {
           outputSchema: settings.outputSchema,
           requestable,
           documents,
+          criteria: storedCriteriaSection(this.store, rs.task.id),
         }) +
         proofPrompt(this.factory, stage, () => this.store.events(rs.task.id)) +
         deliverPrompt(settings.deliver !== undefined);
@@ -1668,14 +1676,18 @@ export class Executor {
         );
       }
     }
+    // A review: the answers must be consistent, and the verdict the task goes on with is the
+    // one the runtime derives from them (docs/review.md).
+    const judged = acceptReviewOutputs({
+      review: settings.review !== undefined,
+      outputs: reply.outputs,
+      events: () => this.store.events(rs.task.id),
+      request: rs.task.request,
+    });
+    if (judged.reject !== undefined) return reject(judged.reject);
+    const { outputs } = judged;
     // Proof: agent-supplied evidence is logged as ignored; a plan stage's plan must be valid.
-    const proof = checkStageOutputs(
-      this.factory,
-      stage,
-      reply.outputs,
-      phase,
-      ctx,
-    );
+    const proof = checkStageOutputs(this.factory, stage, outputs, phase, ctx);
     const turnEvents = [...asked.events, ...proof.events];
     if (proof.reject !== undefined)
       return this.reject(rs, pos, {
@@ -1694,7 +1706,7 @@ export class Executor {
         attempt: phase.attempt,
         requested: phase.requested,
         index: 0,
-        outputs: reply.outputs,
+        outputs,
       });
       return {
         step: "turn",
@@ -1707,7 +1719,7 @@ export class Executor {
       stage,
       visit: phase.visit,
       attempt: phase.attempt,
-      outputs: reply.outputs,
+      outputs,
       requested: phase.requested,
       events: turnEvents,
     });

@@ -143,6 +143,16 @@ function reportedEffortLines(t: TaskDetail): string {
   return `  reported effort: ${turnEffortsText(turns)}\n${each}`;
 }
 
+/** The acceptance criteria given with the request, one per line under their id. */
+function criteriaLines(t: TaskDetail): string {
+  const criteria = t.criteria ?? [];
+  if (criteria.length === 0) return "";
+  const each = criteria.map(
+    (c) => `    ${c.id}: ${c.text.split("\n").join("\n      ")}\n`,
+  );
+  return `  acceptance criteria:\n${each.join("")}`;
+}
+
 /** The task as `ofs show` prints it. */
 function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   if (asJson) {
@@ -153,6 +163,7 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
   // Which slice of the plan the task is, when a person named one (`ofs run --ticket`).
   if (t.ticket !== undefined) io.stdout(`  ticket: ${t.ticket}\n`);
   io.stdout(`  request: ${t.request}\n`);
+  io.stdout(criteriaLines(t));
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,
   );

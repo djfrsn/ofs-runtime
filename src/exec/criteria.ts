@@ -1,0 +1,138 @@
+/**
+ * The acceptance criteria given with a task's request (`ofs run --criteria <file>`, the `criteria`
+ * field of the MCP tool `start_task`): a numbered list of statements the change must make true,
+ * usually written as given/when/then. They are recorded on `task.created` as `{ id, text }` with
+ * the ids `AC1`, `AC2`, ... and reach every stage: an implementing stage builds and tests against
+ * them, and a review validates each one (docs/review.md).
+ *
+ * A factory can require them (`x-ofs.request.criteria: required`); a task without them is then
+ * refused before it exists (`criteriaRefusal`).
+ */
+import { isObject } from "../load/json.js";
+import type { EffectiveFactory } from "../model/types.js";
+import type { OfsEvent, TaskCriterion } from "./events.js";
+import type { Store } from "./store.js";
+
+/** Most criteria one task carries. */
+const MAX_CRITERIA = 50;
+/** Longest text of one criterion, in characters. */
+const MAX_CRITERION_CHARS = 4000;
+
+/** The criteria of a request, or the one problem that refuses them. */
+export type ParsedCriteria =
+  | { criteria: TaskCriterion[]; problem?: undefined }
+  | { problem: string; criteria?: undefined };
+
+/** A numbered item: `1.` or `1)` and the text after it. */
+const NUMBERED = /^\s*\d+[.)]\s+(.*)$/;
+/** A heading line (`# Acceptance criteria`): left out wherever it stands. */
+const HEADING = /^\s*#/;
+
+/**
+ * The texts of a criteria file. Two forms, and a file is read as one of them:
+ *
+ * - **a numbered list**, when any line starts with `1.` or `1)` (any number): each such line
+ *   starts a criterion, and the lines up to the next numbered line belong to it;
+ * - **paragraphs** otherwise: each block of lines between blank lines is one criterion.
+ *
+ * A line that starts with `#` is a heading and is left out. The numbers written in the file are
+ * not kept: the ids are `AC1`, `AC2`, ... in the order of the file. Text before the first
+ * numbered item of a numbered list is refused, because it would belong to no criterion.
+ */
+function criteriaTexts(text: string): string[] | { problem: string } {
+  const lines = text
+    .split(/\r?\n/)
+    .filter((line) => !HEADING.test(line))
+    .map((line) => line.trimEnd());
+  if (!lines.some((line) => NUMBERED.test(line)))
+    return lines
+      .join("\n")
+      .split(/\n\s*\n/)
+      .map((block) => block.trim());
+  const items: string[][] = [];
+  for (const line of lines) {
+    const first = NUMBERED.exec(line)?.[1];
+    const current = items.at(-1);
+    if (first !== undefined) items.push([first]);
+    else if (current !== undefined) current.push(line);
+    else if (line.trim() !== "")
+      return {
+        problem: `the text ${JSON.stringify(line.trim())} stands before the first numbered item and belongs to no criterion`,
+      };
+  }
+  return items.map((item) => item.join("\n").trim());
+}
+
+/**
+ * The criteria of a list of texts, in order, with the ids `AC1`, `AC2`, ...: what `start_task`'s
+ * `criteria` gives, and what a file is turned into. Empty texts are dropped; none left, too many,
+ * or one that is too long is the problem returned.
+ */
+export function criteriaOf(texts: readonly string[]): ParsedCriteria {
+  const kept = texts.map((t) => t.trim()).filter((t) => t !== "");
+  if (kept.length === 0) return { problem: "holds no criterion" };
+  if (kept.length > MAX_CRITERIA)
+    return {
+      problem: `holds ${kept.length} criteria, and a task carries at most ${MAX_CRITERIA}`,
+    };
+  const long = kept.findIndex((t) => t.length > MAX_CRITERION_CHARS);
+  if (long >= 0)
+    return {
+      problem: `criterion ${long + 1} has ${kept[long]?.length} characters, and a criterion has at most ${MAX_CRITERION_CHARS}`,
+    };
+  return { criteria: kept.map((text, i) => ({ id: `AC${i + 1}`, text })) };
+}
+
+/** The criteria a criteria file holds (the format is above), or the problem that refuses it. */
+export function parseCriteria(text: string): ParsedCriteria {
+  const texts = criteriaTexts(text);
+  return Array.isArray(texts) ? criteriaOf(texts) : texts;
+}
+
+/** The criteria the task was given, from its `task.created`. Empty for a task without any. */
+export function taskCriteria(events: readonly OfsEvent[]): TaskCriterion[] {
+  for (const event of events)
+    if (event.type === "task.created") return event.payload.criteria ?? [];
+  return [];
+}
+
+/** Whether the factory requires criteria with every request (`x-ofs.request.criteria`). */
+function criteriaRequired(factory: Pick<EffectiveFactory, "ext">): boolean {
+  const x = factory.ext["x-ofs"];
+  const request = isObject(x) ? x["request"] : undefined;
+  return isObject(request) && request["criteria"] === "required";
+}
+
+/**
+ * Why a task may not be created: the factory requires acceptance criteria and the request has
+ * none. Undefined otherwise. The same words for every way a task is started.
+ */
+export function criteriaRefusal(
+  factory: Pick<EffectiveFactory, "ext" | "name">,
+  criteria: readonly TaskCriterion[] | undefined,
+): string | undefined {
+  if (!criteriaRequired(factory) || (criteria?.length ?? 0) > 0)
+    return undefined;
+  return `${factory.name} requires acceptance criteria with every request (x-ofs.request.criteria: required in its factory.yaml): give them with \`ofs run --criteria <file>\`, or with the \`criteria\` field of start_task`;
+}
+
+/**
+ * The section of an implementing stage's prompt that lists the criteria, or "" when the task has
+ * none: the implementer builds and tests against the same list the review validates.
+ */
+function criteriaPromptSection(criteria: readonly TaskCriterion[]): string {
+  if (criteria.length === 0) return "";
+  return [
+    "## Acceptance criteria",
+    "Given with the task's request. The change is done when every one of them holds; build and test against this list, and a review checks each of them by its id:",
+    "",
+    ...criteria.map((c) => `- \`${c.id}\` ${c.text.split("\n").join("\n  ")}`),
+  ].join("\n");
+}
+
+/** The criteria section of a task's implementing stages, read from its log ("" without criteria). */
+export function storedCriteriaSection(store: Store, taskId: string): string {
+  return criteriaPromptSection(
+    taskCriteria(store.eventsOf(taskId, ["task.created"])),
+  );
+}

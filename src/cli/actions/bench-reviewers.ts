@@ -11,11 +11,10 @@ import {
 import { MemorySessionTable } from "../../harness/session-table.js";
 import type { AgentDriver } from "../../model/types.js";
 import { readConfig } from "../../registry/config.js";
-import {
-  renderReviewerMarkdown,
-  runReviewerBench,
-  type ReviewRecord,
-} from "../../review/bench/run.js";
+import { loadFileCase } from "../../review/bench/case.js";
+import { renderReviewerMarkdown } from "../../review/bench/report.js";
+import { runReviewerBench, type ReviewRecord } from "../../review/bench/run.js";
+import { DEFAULT_MAX_DIFF_BYTES } from "../../review/settings.js";
 import {
   buildSuiteRepo,
   checkSuiteRepo,
@@ -37,6 +36,10 @@ export interface ReviewerBenchDeps {
 export interface ReviewerBenchFlags {
   config: string[];
   case: string[];
+  /** Directories of plain-files cases (`src/review/bench/case.ts`). */
+  caseDir?: string[];
+  /** How many times each case is reviewed per configuration. */
+  repeat?: string;
   suite?: string;
   repo?: string;
   json?: boolean;
@@ -78,7 +81,18 @@ function machineReviewerBenchDeps(env: NodeJS.ProcessEnv): ReviewerBenchDeps {
 function line(r: ReviewRecord): string {
   const cost =
     r.usage.costUsd === null ? "" : `, $${r.usage.costUsd.toFixed(4)}`;
-  return `${r.config} / ${r.case}: ${r.outcome}${r.error ? ` (${r.error})` : ""} in ${(r.durationMs / 1000).toFixed(1)} s${cost}\n`;
+  return `${r.config} / ${r.case}${r.run > 1 ? ` (run ${r.run})` : ""}: ${r.outcome}${r.error ? ` (${r.error})` : ""} in ${(r.durationMs / 1000).toFixed(1)} s${cost}\n`;
+}
+
+/** `--repeat <n>`: a whole number from 1 to 50; 1 without the flag. */
+function repeatOf(value: string | undefined): number {
+  if (value === undefined) return 1;
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 50)
+    throw new Error(
+      `--repeat must be a whole number from 1 to 50, not ${JSON.stringify(value)}`,
+    );
+  return n;
 }
 
 /** Measures how often reviewer models catch planted bugs. */
@@ -93,7 +107,16 @@ export async function benchReviewersAction(
   try {
     const suite = loadReviewerSuite(opts.suite ?? defaultSuiteDir());
     const configs = pick(suite.configs, own.config, (c) => c.name, "config");
-    const cases = pick(suite.cases, own.case, (c) => c.id, "case");
+    const dirs = own.caseDir ?? [];
+    const repeat = repeatOf(own.repeat);
+    // With plain-files cases the suite's own run only when `--case` names them.
+    const cases =
+      dirs.length > 0 && own.case.length === 0
+        ? []
+        : pick(suite.cases, own.case, (c) => c.id, "case");
+    const fileCases = dirs.map((dir) =>
+      loadFileCase(dir, DEFAULT_MAX_DIFF_BYTES),
+    );
     const machine =
       deps ?? machineReviewerBenchDeps(options.env ?? process.env);
     const adapters = machine.adapters();
@@ -104,16 +127,20 @@ export async function benchReviewersAction(
         );
     }
     let repoDir = opts.repo;
-    if (repoDir === undefined) {
+    // Plain-files cases need no fixture repository.
+    if (cases.length === 0) repoDir = undefined;
+    else if (repoDir === undefined) {
       tempRepo = mkdtempSync(join(tmpdir(), "ofs-review-fixture-"));
       repoDir = join(tempRepo, "repo");
       await buildSuiteRepo(suite, repoDir);
     } else await checkSuiteRepo(suite, repoDir);
     const report = await runReviewerBench({
       suite,
-      repoDir,
       configs,
       cases,
+      fileCases,
+      repeat,
+      ...(repoDir === undefined ? {} : { repoDir }),
       driverFor: (c) => machine.driverFor(c),
       onReview: (r) => io.stderr(line(r)),
     });

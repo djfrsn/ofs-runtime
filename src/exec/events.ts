@@ -32,6 +32,7 @@ import type {
   ReviewIndependence,
   RiskTier,
   ScoreTarget,
+  TaskCriteriaPayload,
   TaskResolvedPayload,
   TextRef,
   TurnCutPayload,
@@ -76,7 +77,7 @@ type ModulePayloads = HoldPayloadMap &
 export interface PayloadMap extends ModulePayloads {
   // --- task lifecycle ------------------------------------------------------
   /** `risk`: docs/review.md. `factoryDigest`: decision 256, absent before 0.2.3. */
-  "task.created": {
+  "task.created": TaskCriteriaPayload & {
     request: string;
     entryStage?: string;
     risk?: RiskTier;

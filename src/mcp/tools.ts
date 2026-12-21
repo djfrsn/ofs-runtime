@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
 import { documentsProblem } from "../documents/attach.js";
+import { criteriaOf } from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
@@ -115,6 +116,12 @@ export const schemas = {
       .optional()
       .describe(
         "Reasoning level for this task only, in place of the level the machine config gives the role: `high` for the role `worker` (the one that does the work), or `reviewer=high` for another role. One entry per role. Only when the user asks for it; which levels an agent offers is its own business.",
+      ),
+    criteria: z
+      .array(z.string().min(1))
+      .optional()
+      .describe(
+        "The acceptance criteria of the request, one statement per entry, when the user gives them or the factory requires them (x-ofs.request.criteria: required): what must be true when the work is done, best written as given/when/then. They are recorded with the task as AC1, AC2, ... in this order, given to the implementing stages, and validated one by one by a review.",
       ),
     ticket: z
       .string()
@@ -336,6 +343,12 @@ function startOptionsOf(
     const effort = parseEffort(args.effort);
     if ("problem" in effort) throw new Error(`effort: ${effort.problem}`);
     start.effort = effort.effort;
+  }
+  if (args.criteria !== undefined && args.criteria.length > 0) {
+    const parsed = criteriaOf(args.criteria);
+    if (parsed.criteria === undefined)
+      throw new Error(`criteria: the list ${parsed.problem}`);
+    start.criteria = parsed.criteria;
   }
   if (args.documents !== undefined && args.documents.length > 0) {
     const documents = args.documents.map((d) => ({

@@ -23,6 +23,8 @@ const Finding = z.object({
   line: z.number(),
   severity: z.enum(["high", "medium", "low"]),
   description: z.string(),
+  /** Absent in a review made before findings said it (`judge.ts`): what the finding blocked as, `none` for a note. */
+  blocks: z.string().optional(),
 });
 
 const Accepted = z.object({
@@ -30,6 +32,11 @@ const Accepted = z.object({
   outputs: z.object({
     verdict: z.enum(["approved", "changes_requested"]),
     findings: z.array(Finding).catch([]),
+    /** Absent in a review made before reviews answered per criterion. */
+    criteria: z
+      .array(z.object({ id: z.string(), met: z.boolean() }))
+      .optional()
+      .catch(undefined),
     skipped: z.unknown().optional(),
   }),
 });
@@ -38,6 +45,8 @@ export interface EarlierReview {
   visit: number;
   verdict: "approved" | "changes_requested";
   findings: z.infer<typeof Finding>[];
+  /** The criteria it answered as not met; absent in a review made before reviews answered per criterion. */
+  notMet?: string[];
 }
 
 export interface ReviewStanding {
@@ -81,11 +90,14 @@ export function earlierReviews(
     const { outputs, visit: at } = parsed.data;
     if (at >= visit || outputs.skipped === true) continue;
     // The last accepted result of an entry is the one the task went on with.
-    byVisit.set(at, {
+    const review: EarlierReview = {
       visit: at,
       verdict: outputs.verdict,
       findings: outputs.findings,
-    });
+    };
+    if (outputs.criteria !== undefined)
+      review.notMet = outputs.criteria.filter((c) => !c.met).map((c) => c.id);
+    byVisit.set(at, review);
   }
   return [...byVisit.values()].toSorted((a, b) => a.visit - b.visit);
 }
@@ -97,13 +109,27 @@ const oneLine = (text: string): string => {
     : flat;
 };
 
+/** Whether a finding blocked; "" for a review that does not say. */
+function blockedText(blocks: string | undefined): string {
+  if (blocks === undefined) return "";
+  return blocks === "none" ? ", a note: did not block" : `, blocked: ${blocks}`;
+}
+
+/** What a review answered per criterion; "" for a review that does not say. */
+function notMetText(notMet: readonly string[] | undefined): string {
+  if (notMet === undefined) return "";
+  return notMet.length === 0
+    ? "; every criterion met"
+    : `; not met: ${notMet.join(", ")}`;
+}
+
 function reviewLines(review: EarlierReview, number: number): string[] {
   const lines = [
-    `- Review ${number} (entry ${review.visit}): ${review.verdict}, ${review.findings.length} finding(s)`,
+    `- Review ${number} (entry ${review.visit}): ${review.verdict}, ${review.findings.length} finding(s)${notMetText(review.notMet)}`,
   ];
   for (const f of review.findings.slice(0, MAX_LISTED))
     lines.push(
-      `  - \`${f.file}:${f.line}\` (${f.severity}): ${oneLine(f.description)}`,
+      `  - \`${f.file}:${f.line}\` (${f.severity}${blockedText(f.blocks)}): ${oneLine(f.description)}`,
     );
   if (review.findings.length > MAX_LISTED)
     lines.push(`  - and ${review.findings.length - MAX_LISTED} more`);

@@ -14,10 +14,8 @@ import { resolveAdapters } from "../../src/harness/adapters.js";
 import { AcpAgentDriver } from "../../src/harness/driver.js";
 import { defaultPermissionPolicy } from "../../src/harness/permissions.js";
 import { MemorySessionTable } from "../../src/harness/session-table.js";
-import {
-  renderReviewerMarkdown,
-  runReviewerBench,
-} from "../../src/review/bench/run.js";
+import { renderReviewerMarkdown } from "../../src/review/bench/report.js";
+import { runReviewerBench } from "../../src/review/bench/run.js";
 import {
   buildSuiteRepo,
   defaultSuiteDir,

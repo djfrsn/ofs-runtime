@@ -19,6 +19,7 @@ import {
   setupPostReview,
 } from "../helpers/post-review.js";
 import { cli, present, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import { reviewResult } from "./helpers.js";
 
 const temp = useTemp();
 
@@ -26,31 +27,28 @@ const temp = useTemp();
  * A review that asks for changes: one finding on a line the diff holds, one on a line of the same
  * file that it does not, and one on a file the change never touched.
  */
-const CHANGES = {
-  verdict: "changes_requested",
-  findings: [
-    {
-      file: "greet.js",
-      line: 2,
-      severity: "high",
-      description: "the greeting drops an empty name",
-    },
-    {
-      file: "greet.js",
-      line: 99,
-      severity: "medium",
-      description: "a line the diff does not hold",
-    },
-    {
-      file: "README.md",
-      line: 2,
-      severity: "low",
-      description: "the README does not mention greet()",
-    },
-  ],
-};
+const CHANGES = reviewResult([
+  {
+    file: "greet.js",
+    line: 2,
+    severity: "high",
+    description: "the greeting drops an empty name",
+  },
+  {
+    file: "greet.js",
+    line: 99,
+    severity: "medium",
+    description: "a line the diff does not hold",
+  },
+  {
+    file: "README.md",
+    line: 2,
+    severity: "low",
+    description: "the README does not mention greet()",
+  },
+]);
 
-const APPROVED = { verdict: "approved", findings: [] };
+const APPROVED = reviewResult();
 
 describe("a review stage that posts its review", () => {
   it("sends one request with the commit, the event and one comment per finding in the diff", async () => {

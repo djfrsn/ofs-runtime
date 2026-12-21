@@ -233,6 +233,8 @@ interface AnsweredGate {
 
 /** A task, what its status means, where it is and the gate it waits at. */
 interface AgentTaskState extends AgentTask {
+  /** The acceptance criteria given with the request (`start_task`'s `criteria`), when it has any. */
+  criteria?: TaskDetail["criteria"];
   meaning: string;
   position: TaskDetail["position"];
   openGate: AgentGate | null;
@@ -294,6 +296,8 @@ function answeredGate(g: GateSummary): AnsweredGate {
 }
 
 export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
+  const criteria =
+    task.criteria === undefined ? {} : { criteria: task.criteria };
   const outputs: TaskDetail["outputs"] = {};
   for (const [stage, o] of Object.entries(task.outputs))
     outputs[stage] = { visit: o.visit, outputs: bounded(o.outputs) };
@@ -303,6 +307,7 @@ export function agentTaskDetail(task: TaskDetail): AgentTaskDetail {
   const [firstOpen, ...moreOpen] = task.openGates;
   const state: AgentTaskState = {
     ...agentTask(task, 2000),
+    ...criteria,
     meaning: statusMeaning(task.status),
     position: task.position,
     openGate: firstOpen ? agentGate(firstOpen) : null,

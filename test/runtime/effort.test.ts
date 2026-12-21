@@ -37,12 +37,14 @@ function reworkRules(): FakeRule[] {
             status: "done",
             outputs: {
               verdict: "changes_requested",
+              criteria: [{ id: "request", met: false, evidence: "scripted" }],
               findings: [
                 {
                   file: "src/greet.js",
                   line: 1,
                   severity: "low",
                   description: "say hello properly",
+                  blocks: "criterion",
                 },
               ],
             },

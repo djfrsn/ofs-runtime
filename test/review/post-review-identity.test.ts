@@ -17,23 +17,21 @@ import {
 } from "../helpers/post-review.js";
 import { holding } from "../helpers/identity.js";
 import { cli, present, taskIdFrom, useTemp } from "../runtime/helpers.js";
+import { reviewResult } from "./helpers.js";
 
 const temp = useTemp();
 
-const CHANGES = {
-  verdict: "changes_requested",
-  findings: [
-    {
-      file: "greet.js",
-      line: 2,
-      severity: "high",
-      description: "the greeting drops an empty name",
-    },
-  ],
-};
+const CHANGES = reviewResult([
+  {
+    file: "greet.js",
+    line: 2,
+    severity: "high",
+    description: "the greeting drops an empty name",
+  },
+]);
 
 /** The second entry approves, so every task of this file ends after one round of rework. */
-const APPROVED = { verdict: "approved", findings: [] };
+const APPROVED = reviewResult();
 
 const ROUNDS = [CHANGES, APPROVED];
 

@@ -70,12 +70,14 @@ const RULES: FakeRule[] = [
     stage: "review",
     reply: reply.done({
       verdict: "changes_requested",
+      criteria: [{ id: "request", met: false, evidence: "scripted" }],
       findings: [
         {
           file: "greet.js",
           line: 1,
           severity: "medium",
           description: "an empty name is not handled",
+          blocks: "criterion",
         },
       ],
     }),

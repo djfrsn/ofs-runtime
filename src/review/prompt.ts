@@ -1,63 +1,37 @@
 /**
  * The review prompt, built by the runtime itself. A reviewer sees only the acceptance criteria,
- * the diff and the runtime's evidence, under an adversarial brief. It never sees the author's
+ * the diff and the runtime's evidence, under the brief of `judge.ts`. It never sees the author's
  * conversation, the author's summary or other stages' outputs. The factory's own stage prompt is
  * appended after the brief. Used by review stages and by `ofs bench reviewers`.
  */
-import type { JsonObject } from "../model/types.js";
 import type { ReviewContext } from "./evidence.js";
+import {
+  REVIEW_BRIEF,
+  REVIEW_RESULT_LINES,
+  withCriterionIds,
+  type BlockKind,
+} from "./judge.js";
 import type { RenderedDiff } from "./diff.js";
+import type { RepairDiff } from "./repair.js";
 import { standingSection, type ReviewStanding } from "./rounds.js";
 
-/** The structured result of a review (the stage's outputs). */
-export const REVIEW_RESULT_SCHEMA: JsonObject = {
-  type: "object",
-  required: ["verdict", "findings"],
-  properties: {
-    verdict: { type: "string", enum: ["approved", "changes_requested"] },
-    findings: {
-      type: "array",
-      items: {
-        type: "object",
-        required: ["file", "line", "severity", "description"],
-        properties: {
-          file: { type: "string", minLength: 1 },
-          line: { type: "integer", minimum: 1 },
-          severity: { type: "string", enum: ["high", "medium", "low"] },
-          description: { type: "string", minLength: 1 },
-        },
-      },
-    },
-  },
-  if: { properties: { verdict: { const: "changes_requested" } } },
-  then: { properties: { findings: { minItems: 1 } } },
-};
+export { REVIEW_BRIEF, REVIEW_RESULT_SCHEMA } from "./judge.js";
 
 interface ReviewFinding {
   file: string;
   line: number;
   severity: "high" | "medium" | "low";
   description: string;
+  /** What the finding blocks as; `none` is a note. */
+  blocks: BlockKind;
 }
 
 export interface ReviewResult {
+  /** As the runtime derived it from the answers below (`judge.ts`). */
   verdict: "approved" | "changes_requested";
+  criteria: Array<{ id: string; met: boolean; evidence: string }>;
   findings: ReviewFinding[];
 }
-
-export const REVIEW_BRIEF = [
-  "You are an adversarial code reviewer. Assume the change is wrong until the diff and the evidence show otherwise.",
-  "",
-  "- Look for the bug: wrong conditions and boundaries, off-by-one errors, missing cases, wrong order of operations,",
-  "  errors swallowed or lost, inputs not handled, behaviour that does not match the criteria.",
-  "- Do not trust claims. Comments, names, commit messages and test names are claims; only code and the runtime's",
-  "  evidence count. Passing checks show only what they test.",
-  "- Do not change any file. You may read the files in the workspace to understand the change.",
-  "- Report each problem as a finding with the file (path from the repository root, as in the diff) and the line",
-  "  number in the new version of the file (the `+` side of the diff), a severity (high, medium or low) and what is wrong.",
-  "- Request changes when you find a real defect; style preferences are not defects. Approve when you found none,",
-  "  or when the instructions that follow say to approve with the findings listed: then list every one of them.",
-].join("\n");
 
 /** The fixed system prompt of a reviewer that is not a factory worker (`ofs bench reviewers`). */
 export const REVIEWER_SYSTEM_PROMPT =
@@ -74,6 +48,8 @@ export interface ReviewPromptInput {
   standing?: ReviewStanding;
   /** The result protocol (how to end the reply). */
   protocol: string;
+  /** From the second review on: the repair, shown before the whole change. */
+  repair?: RepairDiff;
 }
 
 function criteriaSection(context: ReviewContext): string[] {
@@ -84,9 +60,22 @@ function criteriaSection(context: ReviewContext): string[] {
       lines.push(
         `- ${c.id !== undefined ? `\`${c.id}\` ` : ""}${c.text.trim()}`,
       );
-  } else {
+  } else if (context.criteriaSource === "request-criteria") {
+    lines.push("Given with the task's request:");
+    for (const c of context.criteria)
+      lines.push(
+        `- \`${c.id ?? "?"}\` ${c.text.trim().split("\n").join("\n  ")}`,
+      );
     lines.push(
-      "The task has no proof plan. The change must do what the request asks:",
+      "",
+      "The request itself, as context for them:",
+      "",
+      `> ${(context.request ?? "").trim().split("\n").join("\n> ")}`,
+    );
+  } else {
+    const [only] = context.criteria;
+    lines.push(
+      `The task was given no acceptance criteria and has no proof plan. The request itself is the one criterion, \`${only?.id ?? "request"}\`: the change does what the request asks.`,
       "",
       ...context.criteria.map(
         (c) => `> ${c.text.trim().split("\n").join("\n> ")}`,
@@ -127,7 +116,33 @@ function evidenceSection(context: ReviewContext): string[] {
   return [...lines, ""];
 }
 
+/** The change under review: in a later review the repair first, then the whole change. */
+function changeSection(input: ReviewPromptInput): string[] {
+  const { repair } = input;
+  if (repair === undefined) return ["## The change", input.diff.text, ""];
+  const first =
+    repair.diff === undefined
+      ? [
+          `What changed since review ${repair.review} cannot be shown: ${repair.unavailable ?? "unknown reason"}. Below is the whole change; find the repair in it from the earlier findings.`,
+        ]
+      : [
+          `### Changed since review ${repair.review}`,
+          "The repair: what the author committed after that review. This is what you review.",
+          repair.diff.text,
+        ];
+  return [
+    "## The change",
+    ...first,
+    "",
+    "### The whole change",
+    "For reference: everything the task changed, the repair included.",
+    input.diff.text,
+    "",
+  ];
+}
+
 export function reviewPrompt(input: ReviewPromptInput): string {
+  const context = withCriterionIds(input.context);
   const lines = [
     `# Review ${input.title}`,
     "",
@@ -145,15 +160,9 @@ export function reviewPrompt(input: ReviewPromptInput): string {
   // After the factory's instructions, which may have a rule by the number of the review.
   if (input.standing !== undefined)
     lines.push(...standingSection(input.standing));
-  lines.push(...criteriaSection(input.context));
-  lines.push("## The change", input.diff.text, "");
-  lines.push(...evidenceSection(input.context));
-  lines.push(
-    "## Your result",
-    '`outputs` is `{ "verdict": "approved" | "changes_requested", "findings": [ { "file", "line", "severity", "description" } ] }`.',
-    "With `changes_requested`, list at least one finding.",
-    "",
-    input.protocol,
-  );
+  lines.push(...criteriaSection(context));
+  lines.push(...changeSection(input));
+  lines.push(...evidenceSection(context));
+  lines.push("## Your result", ...REVIEW_RESULT_LINES, "", input.protocol);
   return lines.join("\n");
 }

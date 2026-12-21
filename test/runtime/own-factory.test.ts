@@ -109,12 +109,14 @@ async function setup(options: {
       visit,
       reply: reply.done({
         verdict: "changes_requested",
+        criteria: [{ id: "request", met: false, evidence: "scripted" }],
         findings: [
           {
             severity: "high",
             file: "docs/note1.md",
             line: 1,
             description: "needs correction",
+            blocks: "criterion",
           },
         ],
       }),

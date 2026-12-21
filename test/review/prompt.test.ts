@@ -102,7 +102,9 @@ describe("criteria and evidence", () => {
       diff: renderDiff(oneRepo(patch(3)), 10_000),
       protocol: "PROTOCOL",
     });
-    expect(prompt).toContain("The task has no proof plan.");
+    expect(prompt).toContain(
+      "The task was given no acceptance criteria and has no proof plan. The request itself is the one criterion, `request`",
+    );
     expect(prompt).toContain(
       "The runtime collected no proof evidence for this task.",
     );
@@ -207,7 +209,8 @@ describe("criteria and evidence", () => {
     });
     const at = (s: string) => prompt.indexOf(s);
     expect(at(REVIEW_BRIEF)).toBeGreaterThan(0);
-    expect(at("Assume the change is wrong")).toBeGreaterThan(0);
+    expect(at("Assume the change is wrong")).toBe(-1);
+    expect(at("For each acceptance criterion decide")).toBeGreaterThan(0);
     const order = [
       "## Your brief",
       "## Additional instructions from the factory",

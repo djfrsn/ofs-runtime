@@ -12,8 +12,9 @@ import { resolveOnto, type OntoAsk } from "../deliver/onto.js";
 import type { TaskOnto } from "../deliver/stack-types.js";
 import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
+import { criteriaRefusal } from "../exec/criteria.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
-import type { RiskTier } from "../exec/events.js";
+import type { RiskTier, TaskCriterion } from "../exec/events.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -144,6 +145,12 @@ export interface StartOptions extends RunHooks {
    */
   effort?: TaskEffort;
   /**
+   * The acceptance criteria given with the request (`ofs run --criteria`, the `criteria` field
+   * of `start_task`), already parsed (`src/exec/criteria.ts`). A factory that requires them
+   * (`x-ofs.request.criteria: required`) refuses a task without any before it exists.
+   */
+  criteria?: readonly TaskCriterion[];
+  /**
    * Start this task on top of another task of the same factory (`ofs run --onto`, the `onto`
    * field of `start_task`): its workspace is prepared from that task's branch, and its pull
    * request is opened against it (docs/delivery.md). The parent is named by its task id, or by a
@@ -243,7 +250,8 @@ function ontoFor(
 /**
  * What a task may not be started with, each refused before the task exists (`LookupError`): an
  * entry stage the blueprint does not have or that is past a delivery's guard, a ticket key
- * nothing may link to, and an effort whose role or level breaks a rule.
+ * nothing may link to, an effort whose role or level breaks a rule, and a request without
+ * acceptance criteria in a factory that requires them.
  */
 function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   if (options.entryStage !== undefined) {
@@ -275,6 +283,10 @@ function refuseStart(prepared: FactoryRuntime, options: StartOptions): void {
   const effort =
     options.effort === undefined ? undefined : effortProblem(options.effort);
   if (effort !== undefined) throw new LookupError(`effort: ${effort}`);
+  // Here, on the one path every request takes (`ofs run`, `start_task`), so each is refused in
+  // the same words. A benchmark trial creates its task from a suite and is not a request.
+  const criteria = criteriaRefusal(prepared.effective, options.criteria);
+  if (criteria !== undefined) throw new LookupError(criteria);
 }
 
 async function startOn(
@@ -293,6 +305,7 @@ async function startOn(
   if (options.ticket !== undefined) createOptions.ticket = options.ticket;
   if (options.effort !== undefined && Object.keys(options.effort).length > 0)
     createOptions.effort = options.effort;
+  if (options.criteria !== undefined) createOptions.criteria = options.criteria;
   if (options.onto !== undefined)
     createOptions.onto = ontoFor(runtime, prepared, options, options.onto);
   if (options.documents !== undefined)

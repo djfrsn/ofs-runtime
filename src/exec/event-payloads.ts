@@ -22,6 +22,23 @@ export interface TextRef {
   excerpt?: { head: string; tail: string };
 }
 
+/** One acceptance criterion given with a task's request (`src/exec/criteria.ts`). */
+export interface TaskCriterion {
+  /** `AC1`, `AC2`, ... in the order they were given. */
+  id: string;
+  text: string;
+}
+
+/** The part of `task.created` that carries the request's acceptance criteria. */
+export interface TaskCriteriaPayload {
+  /**
+   * The acceptance criteria given with the request (`ofs run --criteria`, `start_task`'s
+   * `criteria`). Absent for a task that was given none, and in every log written before the
+   * version that records them.
+   */
+  criteria?: TaskCriterion[];
+}
+
 export interface EdgeOption {
   to: string;
   when?: string;

@@ -28,6 +28,7 @@ import {
   writeReviewFactory,
   type LogEvent,
   type ReviewFactorySpec,
+  APPROVED,
 } from "./helpers.js";
 import { ANTHROPIC_ONLY } from "./machines.js";
 
@@ -122,7 +123,7 @@ describe("the permission rules of a turn's kind, through the runtime", () => {
         reply: {
           result: {
             status: "done",
-            outputs: { verdict: "approved", findings: [] },
+            outputs: APPROVED,
           },
           asks: EDIT,
         },
@@ -252,7 +253,7 @@ describe("the guard by result: a turn that may not change files and changes them
         reply: {
           result: {
             status: "done",
-            outputs: { verdict: "approved", findings: [] },
+            outputs: APPROVED,
           },
           files: { "src/greet.js": "export const greet = () => 'fixed';\n" },
         },
