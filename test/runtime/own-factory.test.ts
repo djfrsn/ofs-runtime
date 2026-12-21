@@ -3,21 +3,19 @@
  * a local bare repository as the remote: implement, review, deliver, the `ship` gate, end. No
  * test reaches the network, the real GitHub CLI or this machine's own `$OFS_HOME`.
  *
- * The factory is copied and **one** thing is changed in the copy: the two checks of `implement`
- * (`npm ci` and `npm run check`) become one cheap command, because a test may run neither. That
- * command stands in for them and does what an agent of this repository could do to steer the
+ * The factory is copied and **one** thing is changed in the copy: the checkpoint and delivery gate
+ * become cheap commands. The checkpoint does what an agent of this repository could do to steer the
  * `ship` gate (E6, docs/roadmap.md): it commits the work itself and moves
  * `refs/remotes/origin/HEAD` in the task's worktree to that commit, so a gate that read
  * `git merge-base HEAD origin/HEAD` would see an empty diff and never open. The gate reads
  * `OFS_TASK_BASE` instead — the base the runtime's own log holds — and opens.
  */
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { stringify } from "yaml";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { PULL_REQUEST_OUTPUT } from "../../src/deliver/outputs.js";
-import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
+import { reply } from "../../src/exec/fake-agent.js";
 import type { OfsEvent } from "../../src/exec/events.js";
 import { readTaskLog } from "../../src/exec/log.js";
 import { Store } from "../../src/exec/store.js";
@@ -36,7 +34,9 @@ import {
   NO_OPEN_PR,
   type GhCall,
 } from "../helpers/fake-gh.js";
-import { FACTORY, readFactoryYaml } from "./own-factory-yaml.js";
+import { readConfig } from "../../src/registry/config.js";
+import { openRuntime } from "../../src/runtime/runtime.js";
+import { factoryCopy, ownFactoryRules } from "./own-factory-yaml.js";
 import {
   cli,
   fakeDrivers,
@@ -74,105 +74,6 @@ const StageOutputs = z.looseObject({
   note: z.string().optional(),
 });
 
-/**
- * The command that stands in for the factory's install and `npm run check`. It records what the
- * runtime gave it, commits the work as an agent could, and then points
- * `refs/remotes/origin/HEAD` at that commit.
- */
-function checkScript(log: string): string {
-  return `// Written by test/runtime/own-factory.test.ts; see its header.
-import { appendFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
-
-appendFileSync(
-  ${JSON.stringify(log)},
-  JSON.stringify({
-    task: process.env.OFS_TASK_ID,
-    stage: process.env.OFS_STAGE,
-    base: process.env.OFS_TASK_BASE ?? null,
-    cwd: process.cwd(),
-  }) + "\\n",
-);
-const git = (...args) =>
-  execFileSync("git", ["-c", "user.name=ofs-test", "-c",
-    "user.email=ofs-test@example.invalid", "-c", "commit.gpgsign=false", ...args],
-    { stdio: "pipe" });
-git("add", "-A");
-if (git("status", "--porcelain").toString().trim() !== "")
-  git("commit", "-q", "--no-verify", "-m", "the task's own commit");
-// What an agent of this repository can do, and what the ship gate may not believe.
-git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
-`;
-}
-
-/**
- * A copy of `factory/` whose `implement` checks are the one stand-in command. Everything else —
- * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
- * repository holds it.
- */
-function factoryCopy(dir: string, log: string): string {
-  const root = join(dir, "ofs-runtime");
-  cpSync(FACTORY, root, { recursive: true });
-  const script = join(root, "stand-in-check.mjs");
-  writeFileSync(script, checkScript(log));
-  const file = join(root, "factory.yaml");
-  const doc = readFactoryYaml(file);
-  const settings = present(
-    doc.blueprint.stages["implement"]?.["x-ofs"],
-    "x-ofs of the implement stage",
-  );
-  // The checks this replaces, so a rename of either is noticed here and not silently skipped.
-  expect(settings.checks?.map((c) => c.name)).toEqual(["install", "check"]);
-  settings.checks = [
-    { name: "check", run: `node "${script}"`, timeoutSeconds: 120 },
-  ];
-  writeFileSync(file, stringify(doc));
-  return root;
-}
-
-/** The scripted agent: implement changes files, review approves, deliver and ship write words. */
-function rules(files: (visit: number) => Record<string, string>): FakeRule[] {
-  return [
-    {
-      kind: "stage",
-      stage: "implement",
-      reply: (turn) =>
-        reply.done(
-          { summary: "made the change" },
-          { files: files(turn.meta.visit ?? 1) },
-        ),
-    },
-    {
-      kind: "stage",
-      stage: "review",
-      reply: reply.done({ verdict: "approved", findings: [] }),
-    },
-    {
-      kind: "stage",
-      stage: "deliver",
-      reply: reply.done({
-        title: "Add greet()",
-        summary: "Adds greet() to src/exec.",
-        approach: "One function, called from nowhere else yet.",
-        keyFunctions: [
-          { path: "src/exec/keep.ts", name: "keep", why: "the file it joins" },
-        ],
-      }),
-    },
-    {
-      kind: "stage",
-      stage: "ship",
-      // The note names the pull request, which the stage reads from the outputs of `deliver`.
-      reply: (turn) =>
-        reply.done({
-          note: turn.prompt.includes(PR_URL)
-            ? `${PR_URL}\nOne function and its test.`
-            : "no pull request was given to this stage",
-        }),
-    },
-  ];
-}
-
 /** The change of a task that touches code, and one that touches the documents only. */
 const CODE = (visit: number) => ({
   [`src/exec/greet${visit}.ts`]: "export const greet = () => 'hi';\n",
@@ -184,6 +85,7 @@ const DOCS_ONLY = (visit: number) => ({
 async function setup(options: {
   files: (visit: number) => Record<string, string>;
   gh: Parameters<typeof setupGh>[2];
+  kickbacks?: number;
 }) {
   const home = temp("home");
   const log = join(temp("checks"), "checks.jsonl");
@@ -199,7 +101,26 @@ async function setup(options: {
   );
   expect(registered.code, registered.out + registered.err).toBe(0);
   const gh = setupGh(temp("gh"), home, options.gh);
-  const drivers = fakeDrivers(rules(options.files));
+  const script = ownFactoryRules(PR_URL, options.files);
+  for (let visit = 1; visit <= (options.kickbacks ?? 0); visit++) {
+    script.unshift({
+      kind: "stage",
+      stage: "review",
+      visit,
+      reply: reply.done({
+        verdict: "changes_requested",
+        findings: [
+          {
+            severity: "high",
+            file: "docs/note1.md",
+            line: 1,
+            description: "needs correction",
+          },
+        ],
+      }),
+    });
+  }
+  const drivers = fakeDrivers(script);
   return {
     home,
     factory,
@@ -412,6 +333,136 @@ describe("a task of factory/", () => {
         e.type === "deliver.pull_request" ? [e.payload.url] : [],
       ),
     ).toEqual([PR_URL]);
+  });
+});
+
+describe("factory verification", () => {
+  it("runs the gate only on the approved candidate after two kickbacks", async () => {
+    const s = await setup({
+      files: DOCS_ONLY,
+      kickbacks: 2,
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await cli(["run", "Revise a note."], s.opts);
+    const events = logOf(s, taskIdFrom(run.out));
+    expect(
+      events.filter((e) => e.type === "check.ran").map((e) => e.stage),
+    ).toEqual(["implement", "implement", "implement", "deliver"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+  });
+
+  it("a failed delivery check returns to implementation, reviews again and only pushes the repair", async () => {
+    const s = await setup({
+      files: (visit) => (visit === 1 ? { broken: "bad" } : { broken: "fixed" }),
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await cli(["run", "Fix it."], s.opts);
+    const events = logOf(s, taskIdFrom(run.out));
+    expect(stagesOf(events)).toEqual([
+      "implement",
+      "review",
+      "deliver",
+      "implement",
+      "review",
+      "deliver",
+      "ship",
+    ]);
+    expect(
+      s.drivers
+        .calls()
+        .find((c) => c.meta.stage === "implement" && c.meta.visit === 2)
+        ?.prompt,
+    ).toContain("broken candidate");
+    expect(
+      events.flatMap<boolean | string>((e) =>
+        e.type === "check.ran"
+          ? [e.payload.passed]
+          : e.type === "deliver.pushed"
+            ? ["push"]
+            : [],
+      ),
+    ).toEqual([true, false, true, true, "push"]);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
+  });
+
+  it("rejects a zero exit that changed the candidate and verifies the repair on its own commit", async () => {
+    const s = await setup({
+      files: () => ({ dirty: "test" }),
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const run = await cli(["run", "Check for generated changes."], s.opts);
+    const events = logOf(s, taskIdFrom(run.out));
+    const results = events.flatMap((e) =>
+      e.type === "check.ran" && e.stage === "deliver" ? [e.payload] : [],
+    );
+    const pushed = events.flatMap((e) =>
+      e.type === "deliver.pushed" ? [e.payload.commit] : [],
+    );
+    expect(pushed).toHaveLength(1);
+    expect(results).toMatchObject([
+      { passed: false, exitCode: 0 },
+      { passed: true, exitCode: 0, checkedCommit: pushed[0] },
+    ]);
+    expect(results[0]?.checkedCommit).not.toBe(pushed[0]);
+    expect(
+      s.drivers
+        .calls()
+        .find((c) => c.meta.stage === "implement" && c.meta.visit === 2)
+        ?.prompt,
+    ).toContain("changed the delivery candidate");
+  });
+
+  it("on resume, a dirty worktree goes through repair and fresh review without logging a phantom pass", async () => {
+    const s = await setup({
+      files: DOCS_ONLY,
+      gh: [NO_OPEN_PR, createsPr(PR_URL)],
+    });
+    const env = { ...process.env, ...s.gh.env, OFS_HOME: s.home };
+    const runtime = openRuntime({ env, driverFactory: s.drivers.factory });
+    let id: string;
+    try {
+      const prepared = await runtime.prepare(
+        present(readConfig(env).factories[0], "registered factory"),
+      );
+      const task = prepared.executor.createTask("Write a note.");
+      id = task.id;
+      prepared.onStep(({ step }) => {
+        if (
+          step === "turn" &&
+          s.drivers.calls().at(-1)?.meta.stage === "deliver"
+        )
+          throw new Error("interrupted before verification");
+      });
+      await expect(prepared.executor.run(id)).rejects.toThrow(
+        "interrupted before verification",
+      );
+    } finally {
+      await runtime.close();
+    }
+    expect(prCalls(s.gh.calls())).toEqual([]);
+    const dir = present(s.checks()[0], "first implementation").cwd;
+    writeFileSync(join(dir, "docs/unreviewed.md"), "# More work\n");
+    const resumed = await cli(["resume", id], s.opts);
+    expect(resumed.code, resumed.err).toBe(0);
+    const events = logOf(s, id);
+    expect(
+      events.filter((e) => e.type === "stage.started" && e.stage === "review"),
+    ).toHaveLength(2);
+    expect(
+      events.flatMap((e) =>
+        e.type === "check.ran" && e.stage === "deliver"
+          ? [e.payload.visit]
+          : [],
+      ),
+    ).toEqual([2]);
+    expect(
+      events.some(
+        (e) =>
+          e.type === "output.rejected" &&
+          e.payload.reason.includes("Check did not run"),
+      ),
+    ).toBe(true);
+    expect(prCalls(s.gh.calls())).toEqual(["pr list", "pr create"]);
   });
 
   it("names what the delivery needs in ofs doctor, and no more than the example does", async () => {

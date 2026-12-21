@@ -78,6 +78,8 @@ export interface ArtifactsSpec {
 }
 
 export interface DeliverSpec {
+  /** A failed delivery check sends the work back to this stage for a new visit. */
+  rework?: string;
   /**
    * The pull request's target branch. Absent: the default branch the remote reports
    * (`refs/remotes/<remote>/HEAD`). It is never pushed.
@@ -118,6 +120,7 @@ const ArtifactsValue = z.union([
 ]);
 
 const DeliverValue = z.strictObject({
+  rework: z.string().min(1).optional(),
   base: z.string().min(1).optional(),
   draft: z.boolean().optional(),
   review: z.boolean().optional(),
@@ -154,7 +157,7 @@ export function deliverSettings(
   const parsed = DeliverValue.safeParse(value);
   if (!parsed.success) {
     throw new Error(
-      `${where}: x-ofs.deliver must be true or a mapping with an optional base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
+      `${where}: x-ofs.deliver must be true or a mapping with an optional rework (a stage name), base (the target branch), draft (true or false), review (true or false), ready (true or false), as (the name of an identity: letters, digits, - and _) and artifacts (true, or a mapping of evidence, review and documents)`,
     );
   }
   const spec: DeliverSpec = {
@@ -162,6 +165,7 @@ export function deliverSettings(
     review: parsed.data.review ?? false,
     ready: parsed.data.ready ?? false,
   };
+  if (parsed.data.rework !== undefined) spec.rework = parsed.data.rework;
   if (parsed.data.base !== undefined) spec.base = parsed.data.base;
   if (parsed.data.as !== undefined) spec.as = parsed.data.as;
   const artifacts = artifactSettings(parsed.data.artifacts);

@@ -16,12 +16,14 @@ function checkRan(
   name: string,
   passed: boolean,
   visit = 1,
+  checkedCommit?: string,
 ): LogEvent {
   return {
     type: "check.ran",
     stage,
     payload: {
       visit,
+      checkedCommit,
       attempt: 1,
       name,
       command: `npm run ${name}`,
@@ -132,6 +134,16 @@ describe("the check lines of a test plan", () => {
     ]);
   });
 
+  it("uses the candidate recorded by a delivery check even when the worker committed", () => {
+    const events = [
+      committed("implement", EARLIER),
+      checkRan("deliver", "gate", true, 1, DELIVERED),
+    ];
+    expect(testPlan(events, EARLIER)).toEqual([]);
+    expect(testPlan(events, DELIVERED)).toEqual([
+      { done: true, text: "check gate: `npm run gate` — passed, exit 0" },
+    ]);
+  });
   it("leave out a check that ran on another commit", () => {
     const lines = testPlan(
       [

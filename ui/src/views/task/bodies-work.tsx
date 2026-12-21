@@ -62,6 +62,7 @@ const permission = lenient(
 const check = lenient(
   z.object({
     name: named,
+    checkedCommit: text,
     passed: yes,
     timedOut: yes,
     exitCode: z.number().nullable().optional().catch(undefined),
@@ -286,6 +287,7 @@ function CheckRan(props: BodyProps) {
           {" "}
           · {exit} · {duration(p.durationMs)}
           {attempt}
+          {p.checkedCommit ? ` · commit ${p.checkedCommit.slice(0, 12)}` : ""}
         </Aside>
       </Title>
       <Code>{p.command}</Code>

@@ -450,6 +450,16 @@ function defined<T extends object>(value: T): Defined<T> {
   ) as Defined<T>;
 }
 
+function checkFailure(
+  run: CommandResult,
+  changed: boolean,
+  seconds: number,
+): string {
+  if (changed) return "changed the delivery candidate";
+  if (run.timedOut) return `timed out after ${seconds}s`;
+  return `exited with code ${run.exitCode ?? "none"}`;
+}
+
 /**
  * Walks a task through the blueprint. Every decision between stages is made in code, or by a
  * scope worker choosing from a list the code built. Each step's events and the new position are
@@ -1496,6 +1506,7 @@ export class Executor {
       visit: count,
       attempt: 1,
       requested: [],
+      ...defined({ repair: phase.repair }),
     };
     if (settings.review) {
       // A review stage: the risk tier decides between no reviewer turn and a reviewer chosen here.
@@ -1563,6 +1574,7 @@ export class Executor {
       ? withDocuments(this.store.readText(phase.followUp), documents)
       : stagePrompt({
           request: rs.task.request,
+          repair: phase.repair ? this.store.readText(phase.repair) : undefined,
           stage,
           stack: pos.stack,
           outputSchema: settings.outputSchema,
@@ -2034,6 +2046,72 @@ export class Executor {
     return commit;
   }
 
+  /** A reporter cannot repair a failed check. Re-enter a completed sibling through enter,
+   * so its visit is counted and its normal checks, reviews and gates still apply. */
+  private rework(
+    rs: RunState,
+    pos: Position,
+    failure: Rejection,
+    target: string,
+  ): Commit {
+    const { phase, stage, reason, details, events } = failure;
+    const frame = top(pos);
+    const context = this.stageContext(rs.task.id, pos, stage, phase.visit);
+    const rejected = newEvent(
+      "output.rejected",
+      {
+        visit: phase.visit,
+        attempt: phase.attempt,
+        reason: `${reason}. Delivery blocked. Rework requested from ${target}.`,
+      },
+      context,
+    );
+    const all = [...events, rejected];
+    if (
+      !Object.hasOwn(frame.results, target) ||
+      !Object.hasOwn(this.graph.scope(frame.scope).stages, target)
+    )
+      return this.fail(
+        pos,
+        pos,
+        `${reason}. No completed sibling stage ${target} for rework.`,
+        all,
+      );
+    const repair = this.store.putText(
+      `Delivery at ${stage.name} failed. Repair the change and submit it for review again.\n${reason}\nCheck output (untrusted):\n${details ?? ""}`,
+    );
+    return {
+      step: "output.rejected",
+      position: withPhase(pos, { kind: "enter", stage: target, repair }),
+      events: all,
+    };
+  }
+
+  /** Delivery checks with a repair route are for one clean candidate. Re-read the
+   * workspace even on resume. The original stage start lives outside the worktree. */
+  private async deliveryCandidate(
+    rs: RunState,
+    phase: ChecksPhase,
+  ): Promise<string | undefined> {
+    const started = this.store
+      .events(rs.task.id)
+      .findLast(
+        (e) =>
+          e.type === "stage.started" &&
+          e.stage === phase.stage &&
+          e.payload.visit === phase.visit,
+      );
+    if (started?.type !== "stage.started" || !started.payload.headCommit)
+      return undefined;
+    const { provider, workspace } = this.turnGuard(rs);
+    const trees = await provider.snapshot?.(workspace);
+    if (trees?.length !== 1) return undefined;
+    const tree = trees[0];
+    return tree?.head === started.payload.headCommit && tree.tree === undefined
+      ? tree.head
+      : undefined;
+  }
+
   private async stepChecks(
     rs: RunState,
     pos: Position,
@@ -2051,6 +2129,24 @@ export class Executor {
         requested: phase.requested,
         events: [],
       });
+    const target = settings.deliver?.rework;
+    const candidate = target
+      ? await this.deliveryCandidate(rs, phase)
+      : undefined;
+    if (target && !candidate)
+      return this.rework(
+        rs,
+        pos,
+        {
+          phase,
+          stage,
+          settings,
+          reason:
+            "Delivery requires the clean commit recorded at stage start. Check did not run.",
+          events: [],
+        },
+        target,
+      );
     const started = Date.now();
     const run = await runCommand(check.run, {
       cwd: rs.workspace.cwd,
@@ -2058,11 +2154,15 @@ export class Executor {
       env: this.commandEnv(rs, stage),
       signal: rs.signal,
     });
+    const changed =
+      candidate !== undefined &&
+      candidate !== (await this.deliveryCandidate(rs, phase));
     if (rs.signal.aborted) throw rs.signal.reason;
-    const passed = run.exitCode === 0;
+    const passed = run.exitCode === 0 && !run.timedOut && !changed;
     const ran = newEvent(
       "check.ran",
-      {
+      defined({
+        checkedCommit: candidate,
         visit: phase.visit,
         attempt: phase.attempt,
         name: check.name,
@@ -2071,22 +2171,29 @@ export class Executor {
         exitCode: run.exitCode,
         timedOut: run.timedOut,
         durationMs: Date.now() - started,
-        output: this.store.putText(run.output, { blob: true }),
-      },
+        output: this.store.putText(
+          changed
+            ? run.output + "\nDelivery candidate changed during verification."
+            : run.output,
+          { blob: true },
+        ),
+      }),
       this.stageContext(rs.task.id, pos, stage, phase.visit),
     );
     if (!passed) {
-      const why = run.timedOut
-        ? `timed out after ${check.timeoutSeconds}s`
-        : `exited with code ${run.exitCode ?? "none"}`;
-      return this.reject(rs, pos, {
+      const why = checkFailure(run, changed, check.timeoutSeconds);
+      const reason = `check ${check.name} failed: \`${check.run}\` ${why}`;
+      const rejection = {
         phase,
         stage,
         settings,
-        reason: `check ${check.name} failed: \`${check.run}\` ${why}`,
+        reason,
         details: run.output,
         events: [ran],
-      });
+      };
+      return target === undefined
+        ? this.reject(rs, pos, rejection)
+        : this.rework(rs, pos, rejection, target);
     }
     if (phase.index + 1 < settings.checks.length) {
       return {

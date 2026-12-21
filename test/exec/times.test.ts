@@ -82,13 +82,30 @@ describe("taskTimes", () => {
     );
     // The wait for the first runner is before the first stage, and it is no runner's time.
     expect(times.beforeFirstStage.noRunnerMs).toBeGreaterThanOrEqual(5000);
+    expect(times.checks).toMatchObject([
+      {
+        stage: "implement",
+        name: "ok",
+        ms: 30000,
+        runs: [
+          { visit: 1, attempt: 1, passed: false },
+          { visit: 1, attempt: 2, passed: true },
+          { visit: 2, attempt: 1, passed: true },
+        ],
+      },
+    ]);
+    expect(times.checks[0]?.runs.map((r) => r.eventId)).toEqual(
+      run.events.filter((e) => e.type === "check.ran").map((e) => e.id),
+    );
     expect(times.commands).toEqual([
       { command: "npm run check", runs: 3, timedRuns: 3, ms: 90_000 },
       { command: "git status", runs: 1, timedRuns: 1, ms: 15_000 },
       { command: "npm test", runs: 1, timedRuns: 0, ms: 0 },
     ]);
   });
+});
 
+describe("the times report", () => {
   it("prints the report", async () => {
     const run = await runTimesSample(ctx.home);
     const text = renderTaskTimes(
@@ -103,6 +120,8 @@ describe("taskTimes", () => {
         implement #1             7 min 46 s  2 min 0 s      55.0 s   1 min 5 s  20.0 s   5 min 2 s      5.0 s   19.0 s
         implement #2             6 min 32 s  1 min 0 s      30.0 s      30.0 s  10.0 s   5 min 2 s      5.0 s   15.0 s
         3 agent turns, 3 check runs
+        runtime checks, by time:
+          implement/ok: 3 runs, 1 failed, 30.0 s (node -e "require('node:fs').accessSync('ok.txt')")
         commands of the agents' tool calls, by time:
           npm run check: 3 runs, 1 min 30 s
           git status: 1 run, 15.0 s

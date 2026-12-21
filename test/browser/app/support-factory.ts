@@ -13,7 +13,7 @@ import {
   makeFixtureHome,
 } from "../../../src/ui/fixture/make-fixture-home.js";
 import { startUiServer } from "../../../src/ui/server/server.js";
-import { APP_ROOT, TEMP_BASE, type Setup } from "../helpers.js";
+import { APP_ROOT, browserFixture, TEMP_BASE, type Setup } from "../helpers.js";
 
 /** The fixture's clock, for a server of a test's own. */
 const now = () => FIXTURE_NOW;
@@ -47,13 +47,13 @@ export async function ownHome(
     readonly before?: (home: ReadHome) => void;
   } = {},
 ): Promise<Setup> {
-  const root = mkdtempSync(join(TEMP_BASE, "ofs-control-room-own-"));
+  const copy = options.large ? undefined : await browserFixture();
+  const root =
+    copy?.dir ?? mkdtempSync(join(TEMP_BASE, "ofs-control-room-own-"));
   try {
     const dir = join(root, "fixture");
-    const manifest = await makeFixtureHome(
-      dir,
-      options.large === true ? { large: true } : {},
-    );
+    const manifest =
+      copy?.manifest ?? (await makeFixtureHome(dir, { large: true }));
     const env = { ...process.env, OFS_HOME: manifest.home };
     const home = new ReadHome({ env, now });
     options.before?.(home);

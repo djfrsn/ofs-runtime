@@ -27,6 +27,7 @@ export interface PlanLine {
 }
 
 const CheckRan = z.object({
+  checkedCommit: z.string().optional(),
   visit: z.number(),
   name: z.string(),
   command: z.string(),
@@ -80,7 +81,7 @@ function checkRuns(events: readonly LogEvent[]): CheckRun[] {
       runs.push({ at, run: { ...parsed.data, stage: event.stage ?? "" } });
   });
   return runs.map(({ at, run }) => {
-    const commit = commitOfCheck(run, at, commits);
+    const commit = run.checkedCommit ?? commitOfCheck(run, at, commits);
     return commit === undefined ? run : { ...run, commit };
   });
 }

@@ -4,6 +4,7 @@
  * remote that refuses the push as not fast-forward fails the stage's attempt (decision 234; the
  * force push with lease at a gate belongs to the part of 0.2.4 that needs it).
  */
+import type { NewEvent } from "../exec/events.js";
 import { tail } from "./programs.js";
 import type { DeliveryTarget, RunTool, Step } from "./target.js";
 
@@ -22,7 +23,8 @@ export async function branchCommit(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
-): Promise<Step<{ commit: string }>> {
+  guarded?: readonly NewEvent[],
+): Promise<Step<{ commit: string; source: string }>> {
   const result = await run(
     git,
     ["-C", target.dir, "rev-parse", "--verify", `refs/heads/${target.branch}`],
@@ -37,20 +39,31 @@ export async function branchCommit(
       },
     };
   }
-  return { commit };
+  if (guarded) {
+    // The final check belongs to this still-pending step. Never consult an older pass.
+    const check = guarded.findLast((event) => event.type === "check.ran");
+    if (!check?.payload.passed || check.payload.checkedCommit !== commit)
+      return {
+        problem: {
+          cause: "push-failed",
+          reason:
+            "The task branch does not match this delivery's verified commit.",
+        },
+      };
+  }
+  return { commit, source: guarded ? commit : `refs/heads/${target.branch}` };
 }
 
 /**
- * Pushes the task's branch and nothing else. The refspec names the one ref on both sides, so
- * neither git's push default nor a configured upstream can widen it.
+ * Pushes only to the task's branch. For guarded deliveries pin the source to the verified
+ * commit so that even a branch move during description generation cannot change it.
  */
 export async function pushTaskBranch(
   git: string,
   target: DeliveryTarget,
   run: RunTool,
-  commit: string,
+  head: { commit: string; source: string },
 ): Promise<Step<{ commit: string }>> {
-  const head = { commit };
   const ref = `refs/heads/${target.branch}`;
   const pushed = await run(
     git,
@@ -61,11 +74,11 @@ export async function pushTaskBranch(
       "push",
       "--no-verify",
       target.remote,
-      `${ref}:${ref}`,
+      `${head.source}:${ref}`,
     ],
     target.dir,
   );
-  if (pushed.code === 0) return head;
+  if (pushed.code === 0) return { commit: head.commit };
   const output = `${pushed.stdout}\n${pushed.stderr}`;
   if (NOT_FAST_FORWARD.test(output)) {
     return {

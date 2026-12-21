@@ -146,6 +146,10 @@
               "$ref": "#/$defs/nonEmptyString",
               "description": "The pull request's target branch. Default: the default branch the remote reports (refs/remotes/<remote>/HEAD in the checkout). It is never pushed."
             },
+            "rework": {
+              "$ref": "#/$defs/nonEmptyString",
+              "description": "On a failed stage check, revisit this previously completed writable sibling stage with the failure output. The delivery is rejected before any push."
+            },
             "draft": {
               "type": "boolean",
               "description": "Open the pull request as a draft (default false). An update never changes the draft state of a pull request that exists."

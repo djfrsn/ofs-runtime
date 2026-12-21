@@ -306,7 +306,12 @@ async function deliver(
   };
   // The commit and the description come before the push: a key function the delivered commit
   // does not hold still fails the attempt, and nothing has reached the remote yet.
-  const head = await branchCommit(tools.git, target, tools.run);
+  const head = await branchCommit(
+    tools.git,
+    target,
+    tools.run,
+    ask.spec.rework ? ask.pending : undefined,
+  );
   if (stopped(head)) return head;
   const described = await describe(ask, parsed.data, target, {
     commit: head.commit,
@@ -325,12 +330,7 @@ async function deliver(
   };
   if (deliveryStartedWithoutEnd(ask.events)) started.again = true;
   ask.start(started);
-  const pushed = await pushTaskBranch(
-    tools.git,
-    target,
-    tools.run,
-    head.commit,
-  );
+  const pushed = await pushTaskBranch(tools.git, target, tools.run, head);
   if (stopped(pushed)) return pushed;
   const opened = await pullRequest({
     gh: tools.gh,

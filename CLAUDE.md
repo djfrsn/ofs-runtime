@@ -6,7 +6,8 @@ beyond them.
 ## Tests
 
 - While working, run the tests of what you changed (`npx vitest run <files or folders>`), the
-  typecheck and the formatter. Run the whole gate (`npm run check`) once, at the end.
+  typecheck and the formatter. For work outside the factory, run the whole gate (`npm run check`) once, at the end.
+  Inside this factory, leave the checkpoint and delivery gate to the runtime.
 - A test that fails in the whole run and passes alone failed because of the machine. Do not run
   the whole suite again to make it pass, and never raise a timeout, add a retry or skip a test
   for it. Say which test it was.

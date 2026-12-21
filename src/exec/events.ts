@@ -202,6 +202,8 @@ export interface PayloadMap extends ModulePayloads {
   "output.rejected": { visit: number; attempt: number; reason: string };
   "output.accepted": { visit: number; attempt: number; outputs: Json };
   "check.ran": {
+    /** Clean candidate at the start of a guarded delivery check. */
+    checkedCommit?: string;
     visit: number;
     attempt: number;
     name: string;

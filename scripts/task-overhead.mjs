@@ -5,15 +5,19 @@
  *
  *   npm run build && node scripts/task-overhead.mjs [--runs 3]
  *
+ * Add --verify to exercise the real factory checks, including npm installs, on a local
+ * copy of HEAD with two review kickbacks. Use a trusted checkout. This mode can access
+ * the npm registry. Both modes use only a fake forge and scripted workers.
+ *
  * The setup is the one of `test/runtime/own-factory.test.ts`, made here from `dist/`: a copy of
- * `factory/` whose two checks of `implement` (the install and `npm run check`) are one cheap
+ * `factory/` whose checkpoint and delivery check each use a cheap
  * stand-in command, a local bare repository as the remote, a clone of it as the checkout, a fake
  * `gh` in front of `PATH`, and a scratch `OFS_HOME`. The task changes one document, so the
  * `ship` gate stays shut and the task ends by itself: implement, review, deliver, ship. No model,
- * no network and no sign-in are used; everything is in one temp folder, removed at the end.
+ * no network (by default) and no sign-in are used; everything is in one temp folder, removed at the end.
  *
  * It prints the time between the task's events grouped by the step that committed them, and the
- * total with and without the stand-in check. **It fails nothing**: a wall-clock time depends on
+ * total with and without the checks. **It fails nothing**: a wall-clock time depends on
  * the machine's load, so no check may rest on it (docs/quality.md). Report the numbers with the
  * load average it prints. The fake `gh` is a shell script, so this does not run on Windows.
  */
@@ -38,12 +42,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
 const REPOSITORY = "djfrsn/ofs-runtime";
 const PR_URL = `https://github.com/${REPOSITORY}/pull/42`;
-/** The name of the stand-in check, as the factory's own check is named. */
-const CHECK = "check";
+const verify = process.argv.includes("--verify");
+const CHECKS = { implement: "checkpoint", deliver: "check" };
 
 function stop(message) {
-  process.stderr.write(`task-overhead: ${message}\n`);
-  process.exit(1);
+  throw new Error(`task-overhead: ${message}`);
 }
 
 function arg(name, fallback) {
@@ -72,27 +75,46 @@ function repositories(dir) {
   const seed = join(dir, "seed");
   const remote = join(dir, "ofs-runtime.git");
   const checkout = join(dir, "ofs-runtime");
-  mkdirSync(join(seed, "docs"), { recursive: true });
-  writeFileSync(join(seed, "README.md"), "# ofs-runtime\n");
-  writeFileSync(join(seed, "docs", "dogfood.md"), "# Dogfood record\n");
-  git(seed, "init", "-q", "-b", "main");
-  git(seed, "add", "-A");
-  git(seed, "commit", "-q", "-m", "seed");
+  if (verify) {
+    // Use only committed files, with no links to the caller's worktrees or remote.
+    git(
+      dir,
+      "clone",
+      "-q",
+      "--no-local",
+      "--single-branch",
+      "--no-tags",
+      root,
+      seed,
+    );
+    git(seed, "checkout", "-q", "-B", "main");
+    git(seed, "remote", "remove", "origin");
+  } else {
+    mkdirSync(join(seed, "docs"), { recursive: true });
+    writeFileSync(join(seed, "README.md"), "# ofs-runtime\n");
+    writeFileSync(join(seed, "docs", "dogfood.md"), "# Dogfood record\n");
+    git(seed, "init", "-q", "-b", "main");
+    git(seed, "add", "-A");
+    git(seed, "commit", "-q", "-m", "seed");
+  }
   git(dir, "clone", "-q", "--bare", seed, remote);
   git(dir, "clone", "-q", remote, checkout);
   return checkout;
 }
 
-/** A copy of `factory/` whose `implement` checks are one command that only starts `node`. */
-function factoryCopy(dir) {
+/** A copy of `factory/` whose checks each only start `node`. */
+function factoryCopy(dir, checkout) {
   const copy = join(dir, "factory", "ofs-runtime");
-  cpSync(join(root, "factory"), copy, { recursive: true });
+  cpSync(join(verify ? checkout : root, "factory"), copy, { recursive: true });
+  if (verify) return copy;
   const file = join(copy, "factory.yaml");
   const doc = parse(readFileSync(file, "utf8"));
-  const settings = doc.blueprint.stages.implement["x-ofs"];
-  if (settings.checks.length !== 2)
-    stop("factory/factory.yaml: implement no longer has its two checks");
-  settings.checks = [{ name: CHECK, run: 'node -e "0"', timeoutSeconds: 120 }];
+  for (const [stage, name] of Object.entries(CHECKS)) {
+    const settings = doc.blueprint.stages[stage]["x-ofs"];
+    if (settings.checks.length !== 1 || settings.checks[0].name !== name)
+      stop(`factory/factory.yaml: unexpected checks of ${stage}`);
+    settings.checks = [{ name, run: 'node -e "0"', timeoutSeconds: 120 }];
+  }
   writeFileSync(file, stringify(doc));
   return copy;
 }
@@ -108,6 +130,59 @@ function fakeGh(dir) {
   );
   chmodSync(gh, 0o755);
   return bin;
+}
+
+/** Exercise the two visits which should cost only a checkpoint before approval. */
+function verificationRules(reply) {
+  return [
+    {
+      kind: "stage",
+      stage: "implement",
+      reply: (turn) => {
+        const visit = turn.meta.visit;
+        if (visit > 3 || turn.meta.attempt > 1)
+          throw new Error(
+            "Unexpected verification failure on implementation visit " + visit,
+          );
+        if (visit === 1) {
+          const start = Date.now();
+          for (const prefix of [["--prefix", "ui"], []]) {
+            const r = spawnSync(
+              "npm",
+              ["ci", "--no-audit", "--no-fund", ...prefix],
+              { cwd: turn.cwd, encoding: "utf8" },
+            );
+            if (r.status !== 0) throw new Error(r.stderr);
+          }
+          process.stdout.write(
+            `  worker preparation ${Date.now() - start} ms\n`,
+          );
+        }
+        return reply.done(
+          { summary: "wrote a note" },
+          { files: { "docs/note.md": `# Note ${visit}\n` } },
+        );
+      },
+    },
+    {
+      kind: "stage",
+      stage: "review",
+      reply: (turn) =>
+        turn.meta.visit < 3
+          ? reply.done({
+              verdict: "changes_requested",
+              findings: [
+                {
+                  file: "docs/note.md",
+                  line: 1,
+                  severity: "medium",
+                  description: "Revise the note.",
+                },
+              ],
+            })
+          : reply.done({ verdict: "approved", findings: [] }),
+    },
+  ];
 }
 
 /** The scripted agent: each stage of the factory answers at once; `implement` writes one document. */
@@ -165,7 +240,7 @@ async function runTask(m, dir) {
   const home = join(dir, "home");
   mkdirSync(home, { recursive: true });
   const checkout = repositories(dir);
-  const factory = factoryCopy(dir);
+  const factory = factoryCopy(dir, checkout);
   const env = personEnv(m, home, fakeGh(dir));
   // The roles the factory's workers declare, mapped as docs/review.md does.
   const machine = m.readConfig({ OFS_HOME: home });
@@ -179,7 +254,11 @@ async function runTask(m, dir) {
 
   let text = "";
   const io = { stdout: (t) => (text += t), stderr: (t) => (text += t) };
-  const script = m.scriptTable(rules(m.reply));
+  const script = m.scriptTable(
+    verify
+      ? [...verificationRules(m.reply), ...rules(m.reply)]
+      : rules(m.reply),
+  );
   const runtime = {
     pollMs: 20,
     driverFactory: (ctx) => new m.FakeAgent(script, { sessions: ctx.sessions }),
@@ -206,6 +285,15 @@ async function runTask(m, dir) {
   try {
     const events = store.events(taskId);
     if (events.length === 0) stop(`no event of task ${taskId} was found`);
+    if (verify) {
+      const checks = events.filter((e) => e.type === "check.ran");
+      const stages = checks.map((e) => e.stage).join(",");
+      if (
+        stages !== "implement,implement,implement,deliver" ||
+        checks.some((e) => !e.payload.passed)
+      )
+        stop(`unexpected verification sequence: ${stages}`);
+    }
     return events;
   } finally {
     store.close();
@@ -225,8 +313,13 @@ function measure(events) {
     const at = Date.parse(event.time);
     pending += previous === undefined ? 0 : at - previous;
     previous = at;
-    if (event.type === "check.ran" && event.payload.name === CHECK)
+    if (event.type === "check.ran") {
       check += event.payload.durationMs;
+      if (verify)
+        process.stdout.write(
+          `  ${event.stage} #${event.payload.visit} ${event.payload.name} ${event.payload.durationMs} ms\n`,
+        );
+    }
     if (event.type !== "step.committed") continue;
     const step = event.payload.step;
     const seen = steps.get(step) ?? { count: 0, ms: 0 };
@@ -268,16 +361,16 @@ function report(runs) {
   process.stdout.write(
     line(TOTAL, totals) +
       line(
-        "the stand-in check",
+        verify ? "the runtime checks" : "the stand-in checks",
         runs.map((r) => r.check),
       ) +
-      line("the task without the check", without),
+      line("the task without checks", without),
   );
 }
 
 if (process.platform === "win32")
   stop("the fake gh is a shell script: this script does not run on Windows");
-const count = Number(arg("runs", "3"));
+const count = Number(arg("runs", verify ? "1" : "3"));
 const modules = await runtimeModules();
 // The real path (macOS: /private/var/...): the store of a factory is found by its folder.
 const scratch = realpathSync.native(

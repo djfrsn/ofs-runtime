@@ -91,6 +91,7 @@ export function stageProtocol(
 }
 
 export function stagePrompt(input: {
+  repair?: string | undefined;
   request: string;
   stage: LeafStage;
   stack: Frame[];
@@ -116,6 +117,7 @@ export function stagePrompt(input: {
     ...heading("About this stage", stage.description),
     ...heading("Inputs", stage.inputs),
     ...contextSection(input.stack),
+    ...heading("Delivery verification", input.repair),
     ...heading("Instructions", stage.prompt),
     ...heading("Expected outputs", stage.outputs),
     stageProtocol(stage, input.outputSchema, input.requestable),

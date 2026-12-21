@@ -458,6 +458,8 @@ task t-sample: 14 min 29 s from 2026-03-01T10:00:01.000Z to 2026-03-01T10:14:30.
   implement #1             7 min 46 s  2 min 0 s      55.0 s   1 min 5 s  20.0 s   5 min 2 s      5.0 s   19.0 s
   implement #2             6 min 32 s  1 min 0 s      30.0 s      30.0 s  10.0 s   5 min 2 s      5.0 s   15.0 s
   3 agent turns, 3 check runs
+  runtime checks, by time:
+    implement/ok: 3 runs, 1 failed, 30.0 s (node -e "require('node:fs').accessSync('ok.txt')")
   commands of the agents' tool calls, by time:
     npm run check: 3 runs, 1 min 30 s
     git status: 1 run, 15.0 s
@@ -487,7 +489,12 @@ and its stages have theirs. The task's workspace is prepared before its first ru
 logged, so that time is `no runner` in the row before the first stage. A runner that died without a `runner.stopped` counts as running until
 the next one starts. Judge turns and scores, written after a task's run, are left out.
 
-Under the table are the commands of the agents' tool calls that took the most time, at most ten:
+The runtime checks below the table are grouped by stage, name and exact command, largest total
+time first. `--times --json` includes `checks[].runs[]` with the event id, visit, attempt, result,
+exit code, timeout, duration and the checked commit when recorded. Follow the event id to the
+output. A later attempt in the same visit and a new visit have separate records.
+
+Next are the commands of the agents' tool calls that took the most time, at most ten:
 the same command line is one entry with its runs counted, however many turns ran it, and blanks
 are not told apart. The time of an entry is the sum of its runs. These are read from the turns
 stored with the task (the transcript), not from the event log.

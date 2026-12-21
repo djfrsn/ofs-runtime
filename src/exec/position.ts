@@ -74,6 +74,8 @@ export type Phase =
   /** Enter a stage: count the visit, then run a leaf or open a nested scope. */
   | {
       kind: "enter";
+      /** Delivery check failure for the first turn of a new repair visit. */
+      repair?: TextRef | undefined;
       stage: string;
       /**
        * For a task created with an entry stage inside nested scopes: the stages still to descend
@@ -91,6 +93,7 @@ export type Phase =
   /** Issue a stage turn for a leaf stage. */
   | ({
       kind: "turn";
+      repair?: TextRef | undefined;
       stage: string;
       visit: number;
       /** Gates the stage asked for (and got answered) during this visit. */
