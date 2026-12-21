@@ -469,6 +469,33 @@ Other things these tasks showed:
 The foreman answered the two `0.2.5` gates as a declared delegate (`ofs answer --as foreman`);
 the log says `by: delegate`.
 
+## How many tasks at once
+
+The number the foreman's procedure (`CLAUDE.md`) points to. `limits.parallelRuns` in the home's
+`config.yaml` is 6; that is a ceiling the runtime enforces, not a number that was shown to work.
+
+| Tasks at once | Shown | Where |
+| --- | --- | --- |
+| 1 to 3 | held | The tasks of 2026-12-19 above |
+| 4, 5 | on trial from 2026-12-21, not tried before | The table below |
+| 6 to 8 | broke on 2026-12-20, when agents ran the whole suite themselves and a run took 70 to 150 s | "0.2.5 and the tasks beside it" above |
+
+Since then the suite takes about 30 s, the implementer may not run the whole gate, and the
+runtime runs it after each implementation turn and again at delivery. One task alone on
+2026-12-21 (`t-k999kv`): the install and the gate after implementing took about 60 s together.
+
+**A batch holds when** no check fails on a test the change did not touch, no check step is
+killed, the checks stay near their time with one task running, and no turn passes the limits of
+the procedure. When a batch held, the owner raises the number by one. When it did not, no more
+tasks are started, one affected turn is read from start to end, and that cause is fixed before
+the next batch; a queue for the runtime's own check steps (key `X-check-queue`) is one possible
+answer and is not built.
+
+| Batch | Date | At once | Highest load (1 min) | Checks: time and result | Held |
+| --- | --- | --- | --- | --- | --- |
+
+No batch has ended yet.
+
 ## Not run
 
 - No gate in this record was answered by a person at a terminal.
