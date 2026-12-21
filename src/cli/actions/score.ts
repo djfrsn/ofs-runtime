@@ -13,10 +13,13 @@ import {
   type ScoreResult,
   type ScoreTaskOptions,
 } from "../../measure/index.js";
-import { taskNamed } from "../../runtime/records.js";
+import { LookupError, taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
+import { EXIT } from "../exit.js";
 
 export interface ScoreFlags {
+  /** The task, when it is given as a flag instead of the argument (`--task`). */
+  task?: string;
   scorer?: string;
   factory?: string;
   ignoreSampling?: boolean;
@@ -81,20 +84,32 @@ async function withFactory(
     await fn(opened);
   } catch (error) {
     io.stderr(`${error instanceof Error ? error.message : String(error)}\n`);
-    setExitCode(1);
+    // A task this factory does not have, or a ticket key several of its tasks carry, is a usage
+    // error as it is everywhere else: exit 2 (docs/cli.md, decision D-key-2).
+    setExitCode(error instanceof LookupError ? EXIT.usage : EXIT.failed);
   } finally {
     await opened?.close();
   }
 }
 
-/** Scores a finished task with the factory's scorers (LLM judges). */
+/**
+ * Scores a finished task with the factory's scorers (LLM judges). The task is the argument, or
+ * `--task` when it is given: a ticket key this command reads as a subcommand of its own
+ * (`agreement`) can only be passed as a flag.
+ */
 export async function scoreAction(
   context: CliContext,
   deps: MeasureDeps | undefined,
-  task: string,
+  task: string | undefined,
   opts: ScoreFlags,
 ): Promise<void> {
   const { io, setExitCode } = context;
+  const named = opts.task ?? task;
+  if (named === undefined) {
+    io.stderr("error: ofs score needs a task (an argument or --task)\n");
+    setExitCode(EXIT.usage);
+    return;
+  }
   await withFactory(
     io,
     setExitCode,
@@ -102,7 +117,7 @@ export async function scoreAction(
     opts.factory,
     async (f) => {
       // A task id, or a ticket key only one task of this factory carries (decision D-key-2).
-      const taskId = taskNamed(f.store, task, f.factory.name).id;
+      const taskId = taskNamed(f.store, named, f.factory.name).id;
       const driver = f.createDriver({ kind: "judge" });
       try {
         const scoring: ScoreTaskOptions = {

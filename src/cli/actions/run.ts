@@ -9,7 +9,7 @@ import {
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { EventPrinter } from "../continue.js";
-import { json, reportOutcome, withRuntime } from "../shared.js";
+import { json, reportOutcome, taskName, withRuntime } from "../shared.js";
 
 /** What `ofs run` takes from the command line. */
 export interface RunOptions {
@@ -70,7 +70,10 @@ export function runAction(
     if (!outcome) {
       if (opts.json) json(io, result);
       else {
-        io.stdout(`queued task ${task.id} in ${task.factory.name}\n`);
+        // The key beside the id, so a queued task says which slice of the plan it is (D-key-2).
+        io.stdout(
+          `queued ${taskName(task.id, task.ticket)} in ${task.factory.name}\n`,
+        );
         if (!runtimeProcessAlive(runtime))
           io.stdout(
             "no runtime process is running; start one with: ofs start (or run it here with: ofs resume " +

@@ -116,7 +116,9 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
       const log = TaskLog.parse(
         (await mcp.call("get_task_log", { task: "0.2.5-2" })).json,
       );
+      // The log result names the task as every other reader does: its id and its key.
       expect(log.taskId).toBe(taskId);
+      expect(log.ticket).toBe("0.2.5-2");
     } finally {
       await mcp.close();
     }

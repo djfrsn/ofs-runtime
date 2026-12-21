@@ -47,6 +47,18 @@ const OpenGate = z.looseObject({
   taskId: z.string(),
   ticket: z.string().optional(),
 });
+/** `ofs improve --report --json`: the signals it counted and the task it is of. */
+const Report = z.looseObject({
+  task: z.string().optional(),
+  signals: z.number(),
+  excluded: z.looseObject({ otherTasks: z.number() }),
+});
+/** How a run ended, as `ofs resume --json` prints it (`RunSummary`). */
+const Outcome = z.looseObject({
+  taskId: z.string(),
+  ticket: z.string().optional(),
+  status: z.string(),
+});
 
 /** The key the owner names a slice of the plan by. */
 const KEY = "0.2.5-2";
@@ -170,6 +182,47 @@ describe("the key in every reader", () => {
     );
     expect(verified.differences).toEqual([]);
   });
+});
+
+describe("the key beside the id in what a run reports", () => {
+  it("names it when a task is queued, resumed and completed", async () => {
+    const s = await scratch("outcome");
+    // Queued: the confirmation of `--detach` names the key.
+    const queued = await s.run([
+      "run",
+      "the slice",
+      "--factory",
+      s.factory,
+      "--ticket",
+      KEY,
+      "--detach",
+    ]);
+    expect(queued.code, queued.err).toBe(0);
+    const taskId = taskIdFrom(queued.out);
+    expect(queued.out).toContain(`queued task ${taskId} (ticket ${KEY}) in`);
+
+    // Resumed: the run that stops at the gate, as JSON, carries the key in the outcome.
+    const resumed = await s.run(["resume", taskId, "--json"]);
+    expect(resumed.code, resumed.err).toBe(0);
+    const outcome = parseJson(Outcome, resumed.out);
+    expect(outcome).toMatchObject({
+      taskId,
+      ticket: KEY,
+      status: "waiting_gate",
+    });
+
+    // Completed: the run that finishes the task names the key, not the id alone.
+    const gateId = gateIdFrom((await s.run(["show", taskId])).out);
+    const answered = await s.run(["answer", gateId, "approve"]);
+    expect(answered.code, answered.err).toBe(0);
+    expect(answered.out).toContain(`task ${taskId} (ticket ${KEY}) completed`);
+    // A task without a key is still named by its id alone.
+    const plain = await start(s, "no slice of its own");
+    const plainGate = gateIdFrom((await s.run(["show", plain])).out);
+    expect((await s.run(["answer", plainGate, "approve"])).out).toContain(
+      `task ${plain} completed`,
+    );
+  });
 
   it("shows a long key in full, so the column can always be typed back", async () => {
     const s = await scratch("long");
@@ -275,7 +328,9 @@ describe("naming a task by its ticket key", () => {
     expect(run.err).toContain("shaped like a task id");
     expect((await s.run(["tasks", "--json"])).out.trim()).toBe("[]");
   });
+});
 
+describe("the commands that narrow by a task", () => {
   it("names the key in the header of ofs show --times, in text and in JSON", async () => {
     const s = await scratch("times");
     const taskId = await start(s, "the slice", KEY);
@@ -296,16 +351,63 @@ describe("naming a task by its ticket key", () => {
 
   it("narrows ofs improve --report to one task named by its key", async () => {
     const s = await scratch("improve");
-    const taskId = await start(s, "the slice", KEY);
-    const byKey = ["improve", "--report", "--factory", s.factory, "--json"];
-    const report = await s.run([...byKey, "--task", KEY]);
-    expect(report.code, report.err).toBe(0);
-    // The key and the task id narrow the report to the same signals.
-    expect(report.out).toBe((await s.run([...byKey, "--task", taskId])).out);
+    // Two tasks with a signal each (a person cancelled them), so the report counts one and
+    // leaves the other out: an answer that ignored `--task` would count both.
+    const keyed = await start(s, "the slice", KEY);
+    const other = await start(s, "another slice", "0.2.5-3");
+    for (const task of [keyed, other])
+      expect((await s.run(["cancel", task, "--reason", "by hand"])).code).toBe(
+        0,
+      );
+
+    const base = ["improve", "--report", "--factory", s.factory, "--json"];
+    const all = parseJson(Report, (await s.run(base)).out);
+    expect(all.signals).toBe(2);
+    expect(all.task).toBeUndefined();
+
+    const byKey = parseJson(
+      Report,
+      (await s.run([...base, "--task", KEY])).out,
+    );
+    // The report says which task it is of — the id the key resolved to — and counts its signal
+    // alone, with the other task's left out.
+    expect(byKey.task).toBe(keyed);
+    expect(byKey.signals).toBe(1);
+    expect(byKey.excluded.otherTasks).toBe(1);
+    // The task id gives the same report as its key.
+    expect(
+      parseJson(Report, (await s.run([...base, "--task", keyed])).out),
+    ).toEqual(byKey);
+    // Another task's key gives a different one, of that task.
+    const byOther = parseJson(
+      Report,
+      (await s.run([...base, "--task", "0.2.5-3"])).out,
+    );
+    expect(byOther.task).toBe(other);
+
     // A key no task of the factory carries is a usage error that says both halves of the rule.
-    const unknown = await s.run([...byKey, "--task", "0.9.9-9"]);
+    const unknown = await s.run([...base, "--task", "0.9.9-9"]);
     expect(unknown.code).not.toBe(0);
     expect(`${unknown.err}${unknown.out}`).toContain("ticket key");
+
+    // A task id needs no store: a factory registered and never run has none, and its report by
+    // task id is the empty report it has always been.
+    const fresh = "fresh-factory";
+    await registerFactory(
+      writeFactory(temp("fresh"), { name: fresh, repositories: [] }),
+      { env: personEnv({ OFS_HOME: s.home }) },
+    );
+    const empty = await s.run([
+      "improve",
+      "--report",
+      "--factory",
+      fresh,
+      "--task",
+      "t-zzzzzz",
+      "--json",
+    ]);
+    expect(empty.code, empty.err).toBe(0);
+    expect(parseJson(Report, empty.out).signals).toBe(0);
 
     // A proposal (no --report) resolves the key too, in the factory it chooses: the refusal is
     // about the pattern named, so the key reached a task before any model would be asked.

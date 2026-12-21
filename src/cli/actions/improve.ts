@@ -228,10 +228,11 @@ async function printImproveReport(
 ): Promise<void> {
   await readOnly(context, opts.factory, async (entry, home, env) => {
     const s = since(opts.since);
-    const t =
-      opts.task === undefined
-        ? undefined
-        : task(home.store(entry), `${entry.name} (${entry.id})`, opts.task);
+    const t = task(
+      () => home.store(entry),
+      `${entry.name} (${entry.id})`,
+      opts.task,
+    );
     const request: ReportRequest = {};
     if (s !== undefined) request.since = s;
     if (t !== undefined) request.task = t;
@@ -255,18 +256,18 @@ function since(text: string | undefined): number | undefined {
 
 /**
  * The task `--task` names, as the signals of the report are filtered by: a task id, or a ticket
- * key only one task of this factory carries (decision D-key-2). The key is resolved here, where
- * the factory and its store are already open, so the report reads one task's signals by either
- * name. A `LookupError` of the lookup is reported as a usage error, like any other bad flag.
+ * key only one task of this factory carries (decision D-key-2). `store` is opened **only** for a
+ * key: a factory that was registered and never run has no store, and a report of it by task id
+ * stays the empty report it has always been.
  */
 function task(
-  store: Store,
+  store: () => Store,
   where: string,
   text: string | undefined,
 ): string | undefined {
   if (text === undefined) return undefined;
   if (TASK_ID_PATTERN.test(text)) return text;
-  return taskNamed(store, text, where).id;
+  return taskNamed(store(), text, where).id;
 }
 
 /** `ofs improve`: the report, or a proposal session a person starts. */

@@ -264,8 +264,10 @@ delivering stage without passing a review stage or a gate
 ([`delivery.md`](delivery.md#where-a-task-may-start)); the message names the stage.
 
 **`--ticket <key>`** records the ticket — or the slice of the plan — this task belongs to. The key
-is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the MCP task
-record and the control room), **names the task** wherever a task id does
+is shown wherever the task is (`ofs tasks`, `ofs show`, `ofs log`, `ofs inbox`, the line a run
+ends with — `task t-k3m9qa (ticket 0.2.5-2) completed` — and the field `ticket` of the outcome
+`--json` prints, the MCP task record and the control room), **names the task** wherever a task id
+does
 ([below](#naming-a-task-by-its-ticket-key)), and is in the name of the task's branch
 (`ofs/<key>-<task>`, decision D-key-3). The description of the pull request the runtime opens
 carries one line with it, as a link when the factory names its tracker (`x-ofs.tracker`) and as
@@ -273,12 +275,17 @@ text when it does not ([`delivery.md`](delivery.md#the-description)).
 
 A key is letters, digits, `.`, `-`, `_` and `#`, at most 64 characters, with no leading `.` and no
 `..`; `/` is not a key character (decision D-key-1). A key **shaped like a task id** (`t-` and 4 to
-16 letters or digits) is refused too: that shape is how a key is told from a task id, so such a key
-could never name its own task. Anything else is a usage error (exit 2) before the task is created.
+16 **lower-case** letters or digits) is refused too: that shape is how a key is told from a task
+id, so such a key could never name its own task — `t-ABCD` is not that shape and is a key. A key
+whose first dot-separated word is a reserved device name of Windows (`CON.`, `NUL.`, `COM1.`, …) is
+refused as well: the branch of such a key is a file Windows reserves, so git could not make the ref
+there. Anything else is a usage error (exit 2) before the task is created.
 
 The dot is new. Every key that was valid before stays valid, except one: a key shaped like a task
-id, which was accepted and is now refused, for the reason above. A log written before the change
-that holds such a key keeps it, and its ticket line still reads.
+id, which was accepted and is now refused, for the reason above. (The device-name rule only bites
+a key that holds a dot, so it refuses no key that was valid before: `CON` alone is still a key.) A
+log written before the change that holds a task-id-shaped key keeps it, and its ticket line still
+reads.
 Several tasks may carry one key — a slice redone, a rework started as a new task — and all of them
 are listed by `ofs tasks --ticket <key>`.
 
@@ -485,8 +492,8 @@ Two commands need a word about it. **`ofs resolve`** carries two things in one a
 336), and a key is not a shape a factory folder can be told from, so `--note` — required for a
 task and meaningless for a factory — is what says the argument is a task:
 `ofs resolve 0.2.5-2 --note "finished by hand"`. **`ofs score`** has a subcommand called
-`agreement`, which Commander reads first, so a task whose key is `agreement` is scored by its
-task id.
+`agreement`, which the argument parser reads first, so that one key names its task through the
+flag instead: `ofs score --task agreement`.
 
 ### `ofs show <task> [--json] [--times]`
 
@@ -812,7 +819,7 @@ start tasks and read factories, tasks, gates and logs; none answers a gate, canc
 task, registers a factory or changes this config. Stdout carries protocol messages only; logs go
 to stderr. It exits when the client closes its stdin.
 
-### `ofs score <task> [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
+### `ofs score [task] [--task <task>] [--scorer <name>] [--factory F] [--ignore-sampling] [--force] [--json]`
 
 Runs the factory's scorers (LLM judges) on a finished task and records each result in the event
 log. Every score is marked `unvalidated` until the scorer has an agreement record. See
@@ -822,8 +829,10 @@ log. Every score is marked `unvalidated` until the scorer has an agreement recor
 wrote (a YAML or JSON file mapping task ids to labels) and stores the agreement rate.
 
 The task is named by its id or by a ticket key only one task of the factory carries
-([above](#naming-a-task-by-its-ticket-key)), with one exception: the word `agreement` is this
-command's own subcommand, so a task whose key is `agreement` is scored by its task id.
+([above](#naming-a-task-by-its-ticket-key)). A key this command reads as a subcommand of its own —
+`agreement` — is passed as **`--task`**, which names the task instead of the argument:
+`ofs score --task agreement`. A key several of the factory's tasks carry is a usage error (exit 2)
+that lists them, as it is everywhere else.
 
 ### `ofs bench <suite> [--configuration <name> ...] [--task <slug> ...] [--trials N] [--json] [--out <file.md>] [--keep-workspaces] [--factory F]`
 

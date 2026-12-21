@@ -73,7 +73,7 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | `get_task` | `task` | The task's `ticket` when it carries one, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
 | `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `ticket` when it carries one, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
-| `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |
+| `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The task's id and its `ticket` when it carries one, and the last lines of its event log as text, at most 12,000 characters. |
 
 **Choosing the factory** (`start_task`): `factory` (name or id) when given; else from `cwd`, as
 the CLI does from its current directory: inside a registered factory's folder, that factory;
@@ -97,10 +97,12 @@ most 64 characters, with no leading `.` and no `..`, and never shaped like a tas
 D-key-1); anything else is a tool error before the task is created.
 
 **Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
-the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **ticket key** otherwise. A key
-exactly one task of the registered factories carries names that task; a key several tasks carry
+the task id pattern (`t-` and 4 to 16 lower-case letters or digits) and a **ticket key** otherwise.
+Neither tool takes a factory, so a key is looked up across **every registered factory**: a key
+exactly one task carries names that task, and a key several carry — in one factory or in two —
 names none of them and is a tool error that lists them
-([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision D-key-2).
+([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision D-key-2). Both tools answer with the
+task's own id and its `ticket`, so the agent sees which task a key resolved to.
 
 **On top of another task** (`start_task`): `onto` names a task of the same factory this one starts
 on top of — its task id, or a ticket key only one task of that factory carries (decision D-key-2).
@@ -118,7 +120,8 @@ allowed, as an empty file is), and a batch that breaks one is a tool error namin
 the rule, before the task is created. The task
 page of the control room shows them and every stage of the task is given their text.
 
-**A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `stage`, `gate`,
+**A gate** (in `openGate` and `list_gates`): `gateId`, `factory`, `taskId`, `ticket` (the key of
+the gate's task, when it carries one), `stage`, `gate`,
 `question`, `presented` (what the worker presented), `allowedAnswers` (a list, or
 `{ freeText }`), `ageSeconds`, `openedAt`, `humanRunsOneOf` (the exact commands, for example
 `ofs answer g-x7cw2p approve`) and `note`, which tells the agent that only the human runs them.

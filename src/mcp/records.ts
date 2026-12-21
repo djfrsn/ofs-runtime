@@ -44,6 +44,11 @@ export interface AgentGate {
   gateId: string;
   factory: string;
   taskId: string;
+  /**
+   * The ticket key of the gate's task, beside its id: which slice of the plan the gate belongs to
+   * (`ofs run --ticket`). Absent when the task carries none.
+   */
+  ticket?: string;
   stage: string;
   gate: string;
   question: string;
@@ -58,7 +63,7 @@ export interface AgentGate {
 }
 
 export function agentGate(gate: GateSummary): AgentGate {
-  return {
+  const out: AgentGate = {
     gateId: gate.id,
     factory: gate.factory.name,
     taskId: gate.taskId,
@@ -75,6 +80,8 @@ export function agentGate(gate: GateSummary): AgentGate {
     humanRunsOneOf: gate.answerCommands,
     note: HUMAN_ONLY_NOTE,
   };
+  if (gate.ticket !== undefined) out.ticket = gate.ticket;
+  return out;
 }
 
 export interface AgentTask {

@@ -16,6 +16,7 @@ import type { ProposalRecord } from "../improve/records.js";
 import { IMPROVE_SYSTEM_PROMPT } from "../improve/prompt.js";
 import type { Pattern } from "../improve/patterns.js";
 import { improveSettings } from "../improve/settings.js";
+import { TASK_ID_PATTERN } from "../exec/ids.js";
 import { validateFactory } from "../load/index.js";
 import type { EffectiveWorker } from "../model/types.js";
 import { componentSourceOptions } from "../registry/config.js";
@@ -77,13 +78,15 @@ export async function runImprove(
   const request: ReportRequest = {};
   if (options.since !== undefined) request.since = options.since;
   // `task` is a task id or a ticket key only one task of this factory carries (D-key-2); the
-  // factory is known only here, so the key is resolved in its store.
+  // factory is known only here, so a key is resolved in its store. A task id needs no lookup.
   if (options.task !== undefined) {
-    request.task = taskNamed(
-      runtime.store(entry),
-      options.task,
-      `${entry.name} (${entry.id})`,
-    ).id;
+    request.task = TASK_ID_PATTERN.test(options.task)
+      ? options.task
+      : taskNamed(
+          runtime.store(entry),
+          options.task,
+          `${entry.name} (${entry.id})`,
+        ).id;
   }
   if (options.includeUnvalidated) request.includeUnvalidated = true;
   const report = await improveReport(runtime, entry, runtime.env, request);

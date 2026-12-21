@@ -186,7 +186,8 @@ describe("the description of a delivered pull request", () => {
     });
     expect(run.err).toBe("");
     const taskId = taskIdFrom(run.out);
-    expect(run.out).toContain(`task ${taskId} completed`);
+    // The confirmation names the task's ticket key beside its id (decision D-key-2).
+    expect(run.out).toContain(`task ${taskId} (ticket OFS-13) completed`);
     const body = bodyOf(s.gh);
     expect(headings(body)).toEqual([
       "## Summary",

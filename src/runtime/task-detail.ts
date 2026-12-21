@@ -17,7 +17,10 @@ import {
 import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
 import type { Json } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
+import {
+  taskWorktrees,
+  type TaskWorktree,
+} from "../registry/task-worktrees.js";
 import {
   gateSummary,
   taskSummary,

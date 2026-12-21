@@ -76,6 +76,8 @@ const OpenGate = z.looseObject({
   gateId: z.string(),
   factory: z.string(),
   taskId: z.string(),
+  /** The ticket key of the gate's task, when it carries one (`ofs run --ticket`). */
+  ticket: z.string().optional(),
   stage: z.string(),
   gate: z.string(),
   question: z.string(),
@@ -120,6 +122,8 @@ export const TaskDetail = z.looseObject({
 export const TaskLog = z.looseObject({
   /** The task the `task` argument named: its id, also when a ticket key was passed. */
   taskId: z.string(),
+  /** The task's ticket key, when it carries one. */
+  ticket: z.string().optional(),
   log: z.string(),
   totalLines: z.number(),
   shownLines: z.number(),

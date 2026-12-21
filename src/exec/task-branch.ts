@@ -16,7 +16,9 @@ import type { OfsEvent } from "./events.js";
 
 /**
  * The branch a task's worktrees are put on. The key is checked again here: a key that does not
- * fit the pattern (a log written by another version) is left out rather than put into a ref.
+ * fit the pattern (a log written by another version) is left out rather than put into a ref. The
+ * pattern is what makes the name one git accepts on every platform — no leading dot, no `..`, and
+ * no Windows device name before a dot (decision D-key-1).
  */
 export function taskBranchName(taskId: string, ticket?: string): string {
   return ticket !== undefined && isTicketKey(ticket)

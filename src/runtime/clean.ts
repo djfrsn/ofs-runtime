@@ -9,7 +9,7 @@ import { workspaceRecord } from "../exec/workspace-record.js";
 import {
   removeTaskWorktrees,
   type RemovedWorktree,
-} from "../registry/worktrees.js";
+} from "../registry/task-worktrees.js";
 import {
   allStores,
   LookupError,

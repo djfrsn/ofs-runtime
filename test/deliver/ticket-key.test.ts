@@ -76,9 +76,25 @@ describe("what a ticket key may be", () => {
     expect(ticketKeyProblem("t-k3m9qaaaaaaaaaaaaaa")).toBeUndefined();
   });
 
+  it("refuses a key whose first word before a dot is a Windows device name", () => {
+    // The branch of such a key is a loose ref whose file name starts with `CON.`, and Windows
+    // reserves that name with any extension, so git could not make the ref (decision D-key-1).
+    for (const key of ["CON.slice", "con.1", "NUL.x", "com1.a", "LPT9.b"]) {
+      expect(isTicketKey(key), key).toBe(false);
+      expect(ticketKeyProblem(key), key).toBe(TICKET_KEY_RULE);
+    }
+    // Only a key with a dot runs into it: the device name alone was valid before and stays valid,
+    // because its branch file is `CON-t-k3m9qa`, a name like any other.
+    for (const key of ["CON", "NUL", "COM1", "CON-slice", "CONSOLE.x"]) {
+      expect(isTicketKey(key), key).toBe(true);
+      expect(ticketKeyProblem(key), key).toBeUndefined();
+    }
+  });
+
   it("states the rule in one sentence", () => {
     expect(TICKET_KEY_RULE).toContain("at most 64 characters");
     expect(TICKET_KEY_RULE).toContain("not a leading . and no ..");
+    expect(TICKET_KEY_RULE).toContain("reserved device name");
   });
 });
 

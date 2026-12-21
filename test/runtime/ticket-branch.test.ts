@@ -8,7 +8,6 @@
  * already prepared keeps the branch its commits are on. Both are checked against the workspace
  * provider itself, which is where the name is used, and against the reader of the log.
  */
-import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -34,24 +33,19 @@ import {
   writeFactory,
   type CliRun,
 } from "./helpers.js";
-import { tamper, Verification } from "./verify-helpers.js";
+import {
+  dropBranchFromCreated,
+  KEY,
+  setManifestBranch,
+} from "./ticket-helpers.js";
+import { Verification } from "./verify-helpers.js";
 
 const temp = useTemp();
-
-const KEY = "0.2.5-2";
 
 const ShownTask = z.looseObject({
   id: z.string(),
   ticket: z.string().optional(),
   repositories: z.array(z.looseObject({ branch: z.string() })),
-});
-
-/**
- * The workspace manifest as `src/registry/manifest.ts` writes it, read back by the fixture below.
- * Loose, so every other field of an entry survives being written again.
- */
-const Manifest = z.looseObject({
-  repos: z.array(z.looseObject({ branch: z.string() })),
 });
 
 interface Checkout {
@@ -61,34 +55,6 @@ interface Checkout {
   /** The factory's paths under `$OFS_HOME`: its `state.db` and its workspaces. */
   paths: ReturnType<typeof factoryPaths>;
   run: (args: string[]) => Promise<CliRun>;
-}
-
-/**
- * Puts `branch` into every entry of the task's workspace manifest, as an agent that writes the
- * file could: it is in the task folder, one level above the agent's worktree (decision 235).
- */
-function setManifestBranch(taskDir: string, branch: string): void {
-  const file = join(taskDir, ".ofs-workspace.json");
-  const manifest = parseJson(Manifest, readFileSync(file, "utf8"));
-  for (const repo of manifest.repos) repo.branch = branch;
-  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
-}
-
-/**
- * Rewrites the task's `task.created` as a version before this one wrote it: without the name of
- * the task's branch. The log is append-only, so the fixture drops the trigger that says so, edits
- * the one event and puts the trigger back — nothing the runtime does can write such an event, and
- * a task queued before the upgrade is exactly what this makes (decision D-key-3).
- */
-function dropBranchFromCreated(db: string, taskId: string): void {
-  tamper(db, [
-    "DROP TRIGGER events_no_update",
-    // A task id is letters, digits and one dash, so it is safe inside the statement's quotes.
-    `UPDATE events SET body = json_remove(body, '$.payload.branch')
-       WHERE task_id = '${taskId}' AND type = 'task.created'`,
-    `CREATE TRIGGER events_no_update BEFORE UPDATE ON events
-       BEGIN SELECT RAISE(ABORT, 'the event log is append-only'); END`,
-  ]);
 }
 
 /**
@@ -151,6 +117,30 @@ async function homeWithCheckout(prefix: string): Promise<Checkout> {
     { OFS_HOME: home },
   );
   return { home, checkout, paths, run: runner };
+}
+
+/**
+ * Registers a second factory on the same home (no repositories) and gives it a task carrying
+ * `key`, so a key of the first factory is a key two factories use.
+ */
+async function otherFactoryWith(s: Checkout, key: string): Promise<string> {
+  const name = "other-factory";
+  const drivers = fakeDrivers(sampleRules());
+  const dir = writeFactory(temp("other"), { name, repositories: [] });
+  const run = (args: string[]) =>
+    cli(args, { home: s.home, cwd: s.home, driverFactory: drivers.factory });
+  expect((await run(["register", dir])).code).toBe(0);
+  const started = await run([
+    "run",
+    "another factory's slice of the same name",
+    "--factory",
+    name,
+    "--ticket",
+    key,
+    "--detach",
+  ]);
+  expect(started.code, started.err).toBe(0);
+  return taskIdFrom(started.out);
 }
 
 describe("the branch of a task with a ticket key", () => {
@@ -238,6 +228,9 @@ describe("the branch of a task with a ticket key", () => {
     const parentId = taskIdFrom(parent.out);
     const answered = await s.run(["answer", gateIdFrom(parent.out), "approve"]);
     expect(answered.code, answered.err).toBe(0);
+    // Another registered factory carries the same key: the lookup is of the factory this task
+    // starts in, so that task must not make the key ambiguous (decision D-key-2).
+    const elsewhere = await otherFactoryWith(s, KEY);
 
     // The parent is named by its key: the record says which task it is, by task id.
     const child = await s.run([
@@ -273,6 +266,10 @@ describe("the branch of a task with a ticket key", () => {
     expect(refused.err).toContain(`carry the ticket key "${KEY}"`);
     expect(refused.err).toContain(parentId);
     expect(refused.err).toContain(taskIdFrom(second.out));
+    // The task of the other factory is not one of the candidates: the refusal counts the two of
+    // this factory, and names the factory the lookup was of.
+    expect(refused.err).not.toContain(elsewhere);
+    expect(refused.err).toContain("2 tasks of ontokey-factory");
   });
 });
 
@@ -383,95 +380,5 @@ describe("a task created before the rule", () => {
     ).toBe(`ofs/${KEY}-${taskId}`);
     expect(taskCreatedBranch([createdEvent(taskId)])).toBeUndefined();
     expect(taskCreatedBranch([])).toBeUndefined();
-  });
-});
-
-describe("the branch the workspace provider is given", () => {
-  it("takes no branch name from the workspace manifest, which an agent can write", async () => {
-    const home = temp("manifest-home");
-    const checkout = makeRepo(
-      join(temp("manifest-repo"), "manifest"),
-      "git@github.com:acme-test/manifest.git",
-    );
-    const provider = new GitWorktreeWorkspaces({ checkoutFor: () => checkout });
-    const paths = factoryPaths(
-      { name: "manifest-factory", root: join(home, "f") },
-      { OFS_HOME: home },
-    );
-    const taskId = "t-mnfst1";
-    const repositories = [{ owner: "acme-test", name: "manifest" }];
-    const ask = { paths, repositories, taskId, request: "x" };
-    const first = await provider.prepare(ask);
-    const old = `ofs/${taskId}`;
-    expect(first.branch).toBe(old);
-
-    // An agent rewrites the manifest to name another branch. The task's log records no workspace
-    // yet (an older task whose first stage started without one), so the next prepare has nothing
-    // in `recorded`: it must still use the name the runtime decides, not the file's.
-    setManifestBranch(
-      taskWorkspacePath(paths, taskId),
-      "ofs/written-by-an-agent",
-    );
-    const again = await provider.prepare(ask);
-    expect(again.branch).toBe(old);
-    expect(present(again.repos, "the prepared repositories")[0]?.branch).toBe(
-      old,
-    );
-    expect(
-      gitIn(checkout, "branch", "--list", "ofs/*", "--format=%(refname:short)"),
-    ).toBe(old);
-  });
-
-  it("names no task branch for several worktrees whose logged branches differ", async () => {
-    const home = temp("several-home");
-    const first = makeRepo(
-      join(temp("several-a"), "alpha"),
-      "git@github.com:acme-test/alpha.git",
-    );
-    const second = makeRepo(
-      join(temp("several-b"), "beta"),
-      "git@github.com:acme-test/beta.git",
-    );
-    const provider = new GitWorktreeWorkspaces({
-      checkoutFor: (repo) => (repo.name === "alpha" ? first : second),
-    });
-    const paths = factoryPaths(
-      { name: "several-factory", root: join(home, "f") },
-      { OFS_HOME: home },
-    );
-    const taskId = "t-svrl22";
-    const repositories = [
-      { owner: "acme-test", name: "alpha" },
-      { owner: "acme-test", name: "beta" },
-    ];
-    const made = await provider.prepare({
-      paths,
-      repositories,
-      taskId,
-      request: "x",
-      branch: `ofs/${KEY}-${taskId}`,
-    });
-    // Both worktrees are on the one branch the task's creation chose, so that is the task branch
-    // a command stage is given (`OFS_TASK_BRANCH`, docs/execution.md).
-    expect(made.branch).toBe(`ofs/${KEY}-${taskId}`);
-    const repos = present(made.repos, "the prepared repositories");
-    expect(repos.map((r) => r.branch)).toEqual([
-      `ofs/${KEY}-${taskId}`,
-      `ofs/${KEY}-${taskId}`,
-    ]);
-
-    // A log that holds a different branch per worktree names no shared branch at all: a name that
-    // holds in one worktree of two is no task branch.
-    const mixed = await provider.prepare({
-      paths,
-      repositories,
-      taskId,
-      request: "x",
-      recorded: [
-        { ...repos[0]!, branch: `ofs/${KEY}-${taskId}` },
-        { ...repos[1]!, branch: `ofs/${taskId}` },
-      ],
-    });
-    expect(mixed.branch).toBeUndefined();
   });
 });

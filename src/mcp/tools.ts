@@ -4,6 +4,7 @@
  * only in the CLI (`src/runtime/human.ts`), which this module does not import.
  */
 import { z } from "zod";
+import { taskTicket } from "../deliver/state.js";
 import { documentsProblem } from "../documents/attach.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
@@ -75,7 +76,7 @@ const taskId = z
   .string()
   .min(1)
   .describe(
-    "Task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries, e.g. 0.2.5-2",
+    "Task id, e.g. t-k3m9qa, or a ticket key that exactly one task of the registered factories carries, e.g. 0.2.5-2 (these tools take no factory, so a key two factories use names neither task)",
   );
 
 export const schemas = {
@@ -242,6 +243,8 @@ interface GateListResult {
 
 interface TaskLogResult {
   taskId: string;
+  /** The ticket key of the task, beside its id; absent when it carries none. */
+  ticket?: string;
   factory: string;
   totalLines: number;
   shownLines: number;
@@ -439,13 +442,17 @@ export function getTaskLogTool(
   let shown = lines.slice(-tail);
   while (shown.length > 1 && shown.join("\n").length > LOG_MAX_CHARS)
     shown = shown.slice(1);
-  return {
+  const out: TaskLogResult = {
     taskId: log.taskId,
     factory: factory.name,
     totalLines: lines.length,
     shownLines: shown.length,
     log: shown.join("\n"),
   };
+  // The key beside the id, so the result names the task as every other reader does.
+  const ticket = taskTicket(events);
+  if (ticket !== undefined) out.ticket = ticket;
+  return out;
 }
 
 /** No factory is registered: `start_task` cannot choose one. */

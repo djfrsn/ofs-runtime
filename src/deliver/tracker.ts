@@ -21,8 +21,17 @@ const TICKET_KEY_MAX = 64;
  */
 const TICKET_KEY = /^[A-Za-z0-9_#.-]+$/;
 
+/**
+ * A key whose first dot-separated word is one of Windows' reserved device names. The branch of
+ * such a key would be a loose ref whose file name starts with `CON.`, `NUL.` and so on, which
+ * Windows reserves with any extension, so git cannot make the ref there (decision D-key-1). Only a
+ * key that holds a dot can run into it: `CON` alone gives the file `CON-t-k3m9qa`, which is a name
+ * like any other, and keys without a dot were already valid before the dot was allowed.
+ */
+const DEVICE_PREFIX = /^(?:CON|PRN|AUX|NUL|COM[0-9¹²³]|LPT[0-9¹²³])\./i;
+
 /** The rule a key that does not fit is refused with, in one sentence for a person. */
-export const TICKET_KEY_RULE = `a ticket key is letters, digits, ., -, _ and # (not a leading . and no ..), at most ${TICKET_KEY_MAX} characters, and is not shaped like a task id`;
+export const TICKET_KEY_RULE = `a ticket key is letters, digits, ., -, _ and # (not a leading . and no ..), at most ${TICKET_KEY_MAX} characters, is not shaped like a task id, and does not start with a reserved device name and a dot (CON., NUL., COM1., ...)`;
 
 /** Whether `key` may be used as a task's ticket (and put into a tracker's address or a ref). */
 export function isTicketKey(key: string): boolean {
@@ -30,7 +39,8 @@ export function isTicketKey(key: string): boolean {
     key.length <= TICKET_KEY_MAX &&
     TICKET_KEY.test(key) &&
     !key.startsWith(".") &&
-    !key.includes("..")
+    !key.includes("..") &&
+    !DEVICE_PREFIX.test(key)
   );
 }
 

@@ -16,7 +16,10 @@ import type { RiskTier } from "../exec/events.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
 import type { TaskHold } from "../exec/hold-types.js";
-import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
+import {
+  taskWorktrees,
+  type TaskWorktree,
+} from "../registry/task-worktrees.js";
 import type { EffectiveFactory, Scope } from "../model/types.js";
 import { selectFactory, type SelectOptions } from "../registry/registry.js";
 import type { RegisteredFactory } from "../registry/config.js";
@@ -45,6 +48,11 @@ export * from "./read.js";
 export interface RunSummary {
   factory: FactoryRef;
   taskId: string;
+  /**
+   * The ticket key of the task, beside its id: which slice of the plan the run was of
+   * (`ofs run --ticket`, decision D-key-2). Absent when the task carries none.
+   */
+  ticket?: string;
   status: TaskSummary["status"];
   failureReason?: string;
   openGates: GateSummary[];
@@ -78,6 +86,7 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
         ?.repos,
     ),
   };
+  if (ticket !== undefined) summary.ticket = ticket;
   if (out.failureReason !== undefined)
     summary.failureReason = out.failureReason;
   const task = store.getTask(out.taskId);

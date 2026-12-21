@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { taskWorktrees } from "../../src/registry/worktrees.js";
+import { taskWorktrees } from "../../src/registry/task-worktrees.js";
 import { gitIn, useTemp } from "./helpers.js";
 
 const temp = useTemp();
