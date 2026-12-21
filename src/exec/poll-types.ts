@@ -39,3 +39,13 @@ export interface PollRecord {
   /** The tail of the command's output, for a failed poll. */
   output?: string;
 }
+
+/**
+ * How long the poll log keeps a poll's record: a record is removed once it is older than `days`
+ * and is not one of the last `polls` of its automation. The machine config sets both
+ * (`triggers.keepDays`, `triggers.keepPolls`, docs/config.md).
+ */
+export interface PollKeep {
+  days: number;
+  polls: number;
+}

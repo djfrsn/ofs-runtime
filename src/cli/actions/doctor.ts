@@ -428,6 +428,12 @@ export function doctorAction(
       "config",
       `factories: ${config.factories.length}, checkouts: ${Object.keys(config.checkouts).length}, parallel runs: ${config.limits.parallelRuns}`,
     );
+    const { keepDays, keepPolls } = config.triggers;
+    add(
+      "ok",
+      "poll log",
+      `a poll's record is kept ${keepDays} day${keepDays === 1 ? "" : "s"}, and the last ${keepPolls} poll${keepPolls === 1 ? "" : "s"} of each automation whatever their age (triggers.keepDays, triggers.keepPolls)`,
+    );
     const used = new Set<string>();
     const offline = opts.offline === true;
     for (const entry of config.factories)

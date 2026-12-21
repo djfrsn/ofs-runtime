@@ -37,7 +37,7 @@ import {
   type FactoryPaths,
 } from "./home.js";
 import { shortId } from "./ids.js";
-import type { PollRecord } from "./poll-types.js";
+import type { PollKeep, PollRecord } from "./poll-types.js";
 import { projectEvent } from "./projection.js";
 import type { Position } from "./position.js";
 import type { GateState, TaskState } from "./rebuild.js";
@@ -322,11 +322,13 @@ const LIVE_TURNS_TABLE = `
 
 /**
  * The factory's poll log (docs/execution.md, "Poll triggers"): when `ofs start` first saw each
- * poll trigger, and every poll it ran, append-only. Outside the migrations for the reason
- * `LIVE_TURNS_TABLE` gives: it holds no state of a task and nothing of a task is rebuilt from it,
- * so a store without it (one a runtime before poll triggers wrote, opened read-only) reads as one
- * with no poll. Which keys a trigger has started a task for is not kept here: it is read from the
- * event log, the `trigger` of each `task.created`.
+ * poll trigger, the polls it ran, and the reason each item still refused was last logged with.
+ * Outside the migrations for the reason `LIVE_TURNS_TABLE` gives: it holds no state of a task and
+ * nothing of a task is rebuilt from it, so a store without it (one a runtime before poll triggers
+ * wrote, opened read-only) reads as one with no poll. A poll's record is working data: it is
+ * never changed, and `recordPoll` removes the old ones (`PollKeep`), so the trigger that once
+ * kept rows from being deleted is dropped. Which keys a trigger has started a task for is not
+ * kept here: it is read from the event log, the `trigger` of each `task.created`.
  */
 const POLL_TABLES = `
   CREATE TABLE IF NOT EXISTS trigger_armed (
@@ -341,10 +343,17 @@ const POLL_TABLES = `
   );
   CREATE INDEX IF NOT EXISTS trigger_polls_by_automation ON trigger_polls (automation, seq);
   CREATE TRIGGER IF NOT EXISTS trigger_polls_no_update BEFORE UPDATE ON trigger_polls
-    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
-  CREATE TRIGGER IF NOT EXISTS trigger_polls_no_delete BEFORE DELETE ON trigger_polls
-    BEGIN SELECT RAISE(ABORT, 'the poll log is append-only'); END;
+    BEGIN SELECT RAISE(ABORT, 'a poll record is never changed'); END;
+  DROP TRIGGER IF EXISTS trigger_polls_no_delete;
+  CREATE TABLE IF NOT EXISTS trigger_refusals (
+    automation TEXT NOT NULL,
+    key TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    PRIMARY KEY (automation, key)
+  );
 `;
+
+const DAY_MS = 86_400_000;
 
 /** A store opened read-only whose schema this runtime cannot read: none yet, older (not migrated) or newer. */
 export class StoreSchemaError extends Error {
@@ -1125,15 +1134,19 @@ export class Store {
   // The poll log (`POLL_TABLES`)
   // -------------------------------------------------------------------------
 
-  /** Whether the poll log's tables exist: a store opened read-only may have none. */
-  private hasPollLog(): boolean {
+  /** Whether a table of the poll log exists: a store opened read-only may have none. */
+  private hasPollTable(name: string): boolean {
     return (
       this.db
         .prepare(
-          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'trigger_polls'",
+          "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
         )
-        .get() !== undefined
+        .get(name) !== undefined
     );
+  }
+
+  private hasPollLog(): boolean {
+    return this.hasPollTable("trigger_polls");
   }
 
   /**
@@ -1154,14 +1167,63 @@ export class Store {
     );
   }
 
-  /** Appends one poll to the poll log. */
-  recordPoll(poll: PollRecord): void {
+  /**
+   * Appends one poll to the poll log and, in the same transaction, removes the records of its
+   * automation that are older than `keep.days` on the store's clock and not among its last
+   * `keep.polls`. Nothing else is removed: no task, no event, no key. `refusals`, when given,
+   * replaces the reasons the automation's refused items were last logged with (`pollRefusals`),
+   * which are kept apart from the records' lifetime.
+   */
+  recordPoll(
+    poll: PollRecord,
+    options: { keep: PollKeep; refusals?: ReadonlyMap<string, string> },
+  ): void {
     this.assertWritable();
-    this.db
+    const { keep } = options;
+    const { automation } = poll;
+    this.transaction(() => {
+      this.db
+        .prepare(
+          "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
+        )
+        .run(automation, Date.parse(poll.at), JSON.stringify(poll));
+      this.db
+        .prepare(
+          `DELETE FROM trigger_polls WHERE automation = ? AND at < ? AND seq NOT IN
+             (SELECT seq FROM trigger_polls WHERE automation = ? ORDER BY seq DESC LIMIT ?)`,
+        )
+        .run(
+          automation,
+          this.now() - keep.days * DAY_MS,
+          automation,
+          keep.polls,
+        );
+      if (options.refusals === undefined) return;
+      this.db
+        .prepare("DELETE FROM trigger_refusals WHERE automation = ?")
+        .run(automation);
+      const insert = this.db.prepare(
+        "INSERT INTO trigger_refusals (automation, key, reason) VALUES (?, ?, ?)",
+      );
+      for (const [key, reason] of options.refusals)
+        insert.run(automation, key, reason);
+    });
+  }
+
+  /**
+   * The reason each item of `automation` still refused was last logged with, by key: one row per
+   * item, whatever the number of polls behind it.
+   */
+  pollRefusals(automation: string): Map<string, string> {
+    const said = new Map<string, string>();
+    if (!this.hasPollTable("trigger_refusals")) return said;
+    const rows = this.db
       .prepare(
-        "INSERT INTO trigger_polls (automation, at, body) VALUES (?, ?, ?)",
+        "SELECT key, reason FROM trigger_refusals WHERE automation = ? ORDER BY key",
       )
-      .run(poll.automation, Date.parse(poll.at), JSON.stringify(poll));
+      .all(automation);
+    for (const row of rows) said.set(str(row["key"]), str(row["reason"]));
+    return said;
   }
 
   /** When the last poll of `automation` started, in clock ms; undefined when it never polled. */

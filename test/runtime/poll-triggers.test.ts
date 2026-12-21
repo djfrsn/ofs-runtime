@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Store } from "../../src/exec/store.js";
 import { updateConfig } from "../../src/registry/config.js";
 import { registerFactory } from "../../src/registry/registry.js";
@@ -84,6 +84,11 @@ async function setup(options: Options = {}) {
     now += 5 * 60_000;
     return start();
   };
+  /** Moves the clock on by `days` and runs `ofs start --drain`: the trigger is due once. */
+  const pollAfterDays = async (days: number) => {
+    now += days * 86_400_000;
+    return start();
+  };
   const items = (...lines: string[]) =>
     writeFileSync(join(dir, "items.jsonl"), `${lines.join("\n")}\n`);
   const read = <T>(fn: (s: Store) => T): T => {
@@ -103,7 +108,18 @@ async function setup(options: Options = {}) {
       : 0;
   // The first look arms the trigger: nothing is due before 10:05.
   await start();
-  return { home, dir, repo, drivers, start, poll, items, read, runs };
+  return {
+    home,
+    dir,
+    repo,
+    drivers,
+    start,
+    poll,
+    pollAfterDays,
+    items,
+    read,
+    runs,
+  };
 }
 
 /** One line of the listing: an item with a key, a request, and the fields given. */
@@ -256,6 +272,100 @@ describe("poll triggers: what one poll starts", () => {
       "waiting_gate",
       "waiting_gate",
     ]);
+  });
+});
+
+describe("poll triggers: the lifetime of a poll's record", () => {
+  /** A setup whose machine config keeps `keepDays` days and the last `keepPolls` polls. */
+  async function keeping(
+    keepDays: number,
+    keepPolls: number,
+    options: Options = {},
+  ) {
+    const t = await setup(options);
+    updateConfig(homeEnv(t.home), (c) => {
+      c.triggers = { keepDays, keepPolls };
+    });
+    return t;
+  }
+
+  it("removes old records when it records a poll, and no task, event or seen key", async () => {
+    const t = await keeping(1, 2);
+    t.items(item("a"));
+    expect(await t.pollAfterDays(2)).toContain("1 item, 1 new; started t-");
+    const tasks = t.read((s) => s.listTasks());
+    const events = t.read((s) => s.allEvents().length);
+    await t.pollAfterDays(2);
+    await t.pollAfterDays(2);
+    const at = t.read((s) => s.polls("inbox").map((p) => p.at));
+    expect(await t.pollAfterDays(2)).toContain("1 item, 0 new; started none");
+    // The poll that started `a` and the one after it are gone: both old and beyond the last two.
+    const left = t.read((s) => s.polls("inbox"));
+    expect(left.map((p) => p.at).slice(0, 1)).toEqual(at.slice(-1));
+    expect(left).toHaveLength(2);
+    expect(left.flatMap((p) => p.started)).toEqual([]);
+    // Its task, its events and its key are all still there, so `a` starts no second task.
+    expect(t.read((s) => s.listTasks())).toEqual(tasks);
+    expect(t.read((s) => s.allEvents().length)).toBe(events);
+    expect(t.read((s) => [...s.triggerKeys("inbox")])).toEqual(["a"]);
+  });
+
+  it("logs a refusal again only when its reason changes, after the record of the first one is gone", async () => {
+    const t = await keeping(1, 1, {
+      factoryExtra: "x-ofs:\n  request:\n    criteria: required\n",
+    });
+    t.items(item("a"));
+    expect(await t.pollAfterDays(2)).toContain("refused a: trigger-factory");
+    expect(await t.pollAfterDays(2)).not.toContain("refused a");
+    // The record of the first refusal is gone; each `ofs start` is a new process.
+    expect(t.read((s) => s.polls("inbox").flatMap((p) => p.refused))).toEqual(
+      [],
+    );
+    expect(await t.pollAfterDays(2)).not.toContain("refused a");
+    t.items(item("a", { ticket: "../up" }));
+    expect(await t.pollAfterDays(2)).toContain(
+      'refused a: ticket "../up" is not',
+    );
+    expect(await t.pollAfterDays(2)).not.toContain("refused a");
+    expect(t.read((s) => s.listTasks())).toEqual([]);
+  });
+
+  it("reads the refusals at a process's first poll without reading the poll records", async () => {
+    const t = await setup();
+    // Three thousand polls behind it, each refusing an item.
+    t.read((s) =>
+      s.transaction(() => {
+        for (let i = 0; i < 3000; i += 1)
+          s.recordPoll(
+            {
+              automation: "inbox",
+              at: new Date(
+                Date.parse("2026-03-04T10:00:00Z") - i,
+              ).toISOString(),
+              result: "ok",
+              exitCode: 0,
+              items: 1,
+              new: 1,
+              started: [],
+              held: [],
+              refused: [{ key: `old-${i}`, reason: "no" }],
+            },
+            { keep: { days: 10_000, polls: 10_000 } },
+          );
+      }),
+    );
+    const polls = vi.spyOn(Store.prototype, "polls");
+    const refusals = vi.spyOn(Store.prototype, "pollRefusals");
+    try {
+      t.items(item("a"));
+      expect(await t.poll()).toContain("1 item, 1 new; started t-");
+      expect(polls).not.toHaveBeenCalled();
+      expect(refusals).toHaveBeenCalledTimes(1);
+      expect(refusals.mock.results[0]?.value).toEqual(new Map());
+    } finally {
+      polls.mockRestore();
+      refusals.mockRestore();
+    }
   });
 });
 
