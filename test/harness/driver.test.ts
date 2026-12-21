@@ -417,13 +417,20 @@ describe("AcpAgentDriver failures", () => {
   });
 
   it("cancels a turn on AbortSignal", async () => {
-    const driver = makeDriver();
     const controller = new AbortController();
-    setTimeout(() => controller.abort(), 200);
+    const driver = makeDriver(undefined, {
+      onEvent: (event) => {
+        if (event.type === "text" && event.text === "ready") controller.abort();
+      },
+    });
     const error = await rejection(
-      driver.runTurn(turn(work.dir, "@sleep", { signal: controller.signal })),
+      driver.runTurn(
+        turn(work.dir, "@sleep ready", { signal: controller.signal }),
+      ),
     );
     expect(error.code).toBe("cancelled");
+    // The mock acknowledged cancellation and the same live session can take another turn.
+    expect((await driver.runTurn(turn(work.dir, "@echo"))).resumed).toBe(true);
   });
 
   it("reports an agent crash", async () => {
