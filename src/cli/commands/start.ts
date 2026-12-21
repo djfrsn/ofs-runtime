@@ -23,7 +23,7 @@ export const startCommand: CliCommand = {
  * its last poll and when it is next due. `ofs triggers <automation> [--factory F] [--limit N]
  * [--json]`: that trigger's last polls, newest first. It reads only: it never polls, starts
  * nothing and writes no store. Declared here, beside the command that runs the triggers, so that
- * registering it loads no module of its own (`test/cli/startup.test.ts`; decision D-triggers-1).
+ * registering it loads no module of its own (`test/cli/startup.test.ts`; decision 435).
  */
 export const triggersCommand: CliCommand = {
   register(program, context) {
