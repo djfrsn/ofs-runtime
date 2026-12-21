@@ -41,11 +41,29 @@ export async function registerSource(
     const read = await readSource(
       { name: existing?.name ?? root, path: root, source },
       env,
-      false,
+      { withState: false },
     );
     return { source, read };
   } catch (error) {
     if (error instanceof FactorySourceError) return { refused: error.message };
     throw error;
   }
+}
+
+/**
+ * Why a change of the source is refused: the factory it reads is named differently from the
+ * one registered. A new name is a new factory id, and the tasks of the old one would no longer
+ * be found through the registry (D-ref-2). Undefined when the change keeps the name, and when
+ * the source does not change (a rename then works as it always has).
+ */
+export function renameProblem(
+  existing: RegisteredFactory | undefined,
+  choice: SourceChoice,
+  name: string,
+): string | undefined {
+  if (existing === undefined || choice === undefined || name === existing.name)
+    return undefined;
+  const to =
+    choice === "worktree" ? "the working tree" : `branch ${choice.branch}`;
+  return `the factory read from ${to} is named ${name}, but ${existing.path} is registered as ${existing.name}; a change of the source keeps the factory and its tasks, so it cannot rename it. Change the source while the names agree, or unregister it first`;
 }

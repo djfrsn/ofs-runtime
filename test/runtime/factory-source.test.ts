@@ -1,10 +1,10 @@
 /**
- * Where a registered factory is read from (docs/config.md, D-ref-1 to D-ref-3): its working tree,
+ * Where a registered factory is read from (docs/config.md, D-ref-1 to D-ref-4): its working tree,
  * or the commit a branch of its folder's repository names, and the record every task keeps of
  * it. Real git repositories in temporary folders; every `ofs` call opens its own runtime, as a
- * process that resumes a task does.
+ * process that resumes a task does. `factory-source-git.test.ts` has the cases of git itself.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -14,120 +14,32 @@ import type { TaskResponse } from "../../src/ui/server/api-types.js";
 import { startUiServer } from "../../src/ui/server/server.js";
 import { json, PAGE_ROOT } from "../ui/helpers.js";
 import {
-  cli,
-  fakeDrivers,
-  gateIdFrom,
+  EDITED,
+  REPORT,
+  editReport,
+  expectVerified,
+  factoryRepo,
+  machine,
+  register,
+  started,
+} from "./factory-source-helpers.js";
+import {
   gitIn,
   parseJson,
   personEnv,
-  taskIdFrom,
   useTemp,
   writeFactory,
-  type CliRun,
 } from "./helpers.js";
-import { readValue, tamper, Verification } from "./verify-helpers.js";
+import { readValue, tamper } from "./verify-helpers.js";
 
 const temp = useTemp();
-
-const REPORT = "Report what was done.";
-const EDITED = "Report what was done, in one line.";
-
-const Source = z.object({
-  source: z.enum(["worktree", "branch"]),
-  branch: z.string().optional(),
-  commit: z.string().optional(),
-  fetchFailed: z.string().optional(),
-  checkedOut: z.string().optional(),
-  upstream: z.string().optional(),
-  behind: z.number().optional(),
-  dirty: z.boolean().optional(),
-});
-
-const Shown = z.object({
-  status: z.string(),
-  factoryDigest: z.string().optional(),
-  factorySource: Source.optional(),
-});
-
-/** A repository holding a factory in `factory/`, committed on `main`. */
-function factoryRepo(dir: string, name: string): string {
-  gitIn(dir, "init", "-q", "-b", "main");
-  writeFactory(join(dir, "factory"), { name, repositories: [] });
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "the factory");
-  return dir;
-}
-
-/** Changes the `report` prompt of the factory in `repo`, and commits it when `message` is given. */
-function editReport(repo: string, message?: string): void {
-  const file = join(repo, "factory", "factory.yaml");
-  writeFileSync(file, readFileSync(file, "utf8").replace(REPORT, EDITED));
-  if (message === undefined) return;
-  gitIn(repo, "commit", "-q", "-am", message);
-}
-
-interface Machine {
-  home: string;
-  name: string;
-  run: (args: string[]) => Promise<CliRun>;
-  /** The prompts the fake agents were given for the `report` stage. */
-  reportPrompts: () => string[];
-  show: (taskId: string) => Promise<z.infer<typeof Shown>>;
-}
-
-function machine(prefix: string, name: string): Machine {
-  const home = temp(`${prefix}-home`);
-  const drivers = fakeDrivers();
-  const run = (args: string[]) =>
-    cli(args, {
-      home,
-      cwd: home,
-      driverFactory: drivers.factory,
-      env: {},
-      interactive: true,
-    });
-  return {
-    home,
-    name,
-    run,
-    reportPrompts: () =>
-      drivers
-        .calls()
-        .filter((c) => c.meta.stage === "report")
-        .map((c) => c.prompt),
-    show: async (taskId) =>
-      parseJson(Shown, (await run(["show", taskId, "--json"])).out),
-  };
-}
-
-/** Starts a task, which stops at its `ship` gate. */
-async function started(
-  m: Machine,
-): Promise<{ taskId: string; gateId: string }> {
-  const out = await m.run(["run", "a change", "--factory", m.name]);
-  expect(out.code, out.err).toBe(0);
-  return { taskId: taskIdFrom(out.out), gateId: gateIdFrom(out.out) };
-}
-
-async function expectVerified(m: Machine, taskId: string): Promise<void> {
-  const verified = parseJson(
-    Verification,
-    (await m.run(["verify", taskId, "--json"])).out,
-  );
-  expect(verified.differences).toEqual([]);
-}
 
 describe("a factory read from a branch", () => {
   it("ignores an uncommitted edit and another branch checked out, and leaves the checkout alone", async () => {
     const repo = factoryRepo(temp("branch-repo"), "from-branch");
     const main = gitIn(repo, "rev-parse", "main");
-    const m = machine("branch", "from-branch");
-    const registered = await m.run([
-      "register",
-      join(repo, "factory"),
-      "--branch",
-      "main",
-    ]);
+    const m = machine(temp, "branch", "from-branch");
+    const registered = await register(m, repo, "--branch", "main");
     expect(registered.code, registered.err).toBe(0);
     expect(registered.out).toContain("  source: branch main");
 
@@ -165,30 +77,20 @@ describe("a factory read from a branch", () => {
     await expectVerified(m, task.taskId);
   });
 
-  it("keeps a task on its commit when the branch moves or the setting changes; new tasks take the new one", async () => {
+  it("keeps a task on its commit when the branch moves and while another source is set; new tasks take the setting", async () => {
     const repo = factoryRepo(temp("moves-repo"), "moves");
     const first = gitIn(repo, "rev-parse", "main");
-    const m = machine("moves", "moves");
-    expect(
-      (await m.run(["register", join(repo, "factory"), "--branch", "main"]))
-        .code,
-    ).toBe(0);
+    const m = machine(temp, "moves", "moves");
+    expect((await register(m, repo, "--branch", "main")).code).toBe(0);
     const old = await started(m);
 
+    // The branch moves, and then the setting goes to the working tree, which has the new prompt.
     editReport(repo, "a later commit on main");
     const second = gitIn(repo, "rev-parse", "main");
-    // A change of the setting does not move the task either.
-    const reset = await m.run([
-      "register",
-      join(repo, "factory"),
-      "--worktree",
-    ]);
+    const reset = await register(m, repo, "--worktree");
     expect(reset.code, reset.err).toBe(0);
-    expect(
-      (await m.run(["register", join(repo, "factory"), "--branch", "main"]))
-        .code,
-    ).toBe(0);
 
+    // Resumed while the working tree is the setting: the task stays on its commit.
     const answered = await m.run(["answer", old.gateId, "approve"]);
     expect(answered.code, answered.err).toBe(0);
     expect(answered.out).toContain(`task ${old.taskId} completed`);
@@ -197,32 +99,35 @@ describe("a factory read from a branch", () => {
     expect(m.reportPrompts()[0]).not.toContain(EDITED);
     expect((await m.show(old.taskId)).factorySource?.commit).toBe(first);
 
+    // A new task takes the setting as it is now: the working tree.
+    const tree = await started(m);
+    expect((await m.show(tree.taskId)).factorySource?.source).toBe("worktree");
+    // And back to the branch: the working-tree task stays on the working tree.
+    expect((await register(m, repo, "--branch", "main")).code).toBe(0);
     const next = await started(m);
     expect((await m.show(next.taskId)).factorySource?.commit).toBe(second);
-    const done = await m.run(["answer", next.gateId, "approve"]);
-    expect(done.code, done.err).toBe(0);
-    expect(m.reportPrompts()[1]).toContain(EDITED);
-    await expectVerified(m, old.taskId);
-    await expectVerified(m, next.taskId);
+    for (const t of [tree, next]) {
+      const done = await m.run(["answer", t.gateId, "approve"]);
+      expect(done.code, done.err).toBe(0);
+    }
+    expect((await m.show(tree.taskId)).factorySource?.source).toBe("worktree");
+    expect(
+      m
+        .reportPrompts()
+        .slice(1)
+        .every((p) => p.includes(EDITED)),
+    ).toBe(true);
+    for (const t of [old, tree, next]) await expectVerified(m, t.taskId);
   });
 });
 
 describe("a factory read from a remote-tracking branch", () => {
-  it("fetches it, and uses the commit it has when the fetch fails", async () => {
+  it("fetches it, and uses the commit it has when the fetch fails, saying so without the remote's address", async () => {
     const upstream = factoryRepo(temp("fetch-upstream"), "fetched");
     const local = join(temp("fetch-local"), "clone");
     gitIn(upstream, "clone", "-q", upstream, local);
-    const m = machine("fetch", "fetched");
-    expect(
-      (
-        await m.run([
-          "register",
-          join(local, "factory"),
-          "--branch",
-          "origin/main",
-        ])
-      ).code,
-    ).toBe(0);
+    const m = machine(temp, "fetch", "fetched");
+    expect((await register(m, local, "--branch", "origin/main")).code).toBe(0);
 
     // A commit upstream the clone has not fetched: the task fetches it.
     editReport(upstream, "upstream moves");
@@ -233,21 +138,25 @@ describe("a factory read from a remote-tracking branch", () => {
       branch: "origin/main",
       commit: moved,
     });
-    // The clone's own branch and files did not move.
+    // The clone's own branch and files did not move, and no FETCH_HEAD was written.
     expect(
       readFileSync(join(local, "factory", "factory.yaml"), "utf8"),
     ).toContain(REPORT);
     expect(gitIn(local, "rev-parse", "main")).not.toBe(moved);
+    expect(existsSync(join(local, ".git", "FETCH_HEAD"))).toBe(false);
 
     // The remote is gone: the commit already fetched is used, and the record says so.
-    gitIn(local, "remote", "set-url", "origin", join(temp("gone"), "nothing"));
+    const gone = join(temp("gone"), "secret-host-name");
+    gitIn(local, "remote", "set-url", "origin", gone);
     const offline = await started(m);
     const source = (await m.show(offline.taskId)).factorySource;
     expect(source?.commit).toBe(moved);
-    expect(source?.fetchFailed).toBeTruthy();
-    expect((await m.run(["show", offline.taskId])).out).toContain(
-      "so the commit already there was used",
+    expect(source?.fetchFailed).toMatch(
+      /^the fetch from origin failed \(git exit \d+\)$/,
     );
+    const text = (await m.run(["show", offline.taskId])).out;
+    expect(text).toContain("so the commit already there was used");
+    expect(text).not.toContain("secret-host-name");
     await expectVerified(m, offline.taskId);
   });
 });
@@ -255,24 +164,14 @@ describe("a factory read from a remote-tracking branch", () => {
 describe("a source that cannot be read", () => {
   it("refuses a branch that does not exist, a folder outside git, and a commit id, naming the setting", async () => {
     const repo = factoryRepo(temp("missing-repo"), "missing");
-    const m = machine("missing", "missing");
-    const none = await m.run([
-      "register",
-      join(repo, "factory"),
-      "--branch",
-      "nope",
-    ]);
+    const m = machine(temp, "missing", "missing");
+    const none = await register(m, repo, "--branch", "nope");
     expect(none.code).not.toBe(0);
     expect(none.err).toContain("source.branch is nope");
     expect(none.err).toContain("has no branch nope");
 
     const commit = gitIn(repo, "rev-parse", "main");
-    const pinned = await m.run([
-      "register",
-      join(repo, "factory"),
-      "--branch",
-      commit,
-    ]);
+    const pinned = await register(m, repo, "--branch", commit);
     expect(pinned.code).not.toBe(0);
     expect(pinned.err).toContain("a commit id is not accepted");
     expect(() =>
@@ -290,10 +189,7 @@ describe("a source that cannot be read", () => {
 
     // A branch that existed when it was set and was deleted later refuses the next task.
     gitIn(repo, "branch", "-q", "gone");
-    expect(
-      (await m.run(["register", join(repo, "factory"), "--branch", "gone"]))
-        .code,
-    ).toBe(0);
+    expect((await register(m, repo, "--branch", "gone")).code).toBe(0);
     gitIn(repo, "branch", "-q", "-D", "gone");
     const refused = await m.run(["run", "a change", "--factory", "missing"]);
     expect(refused.code).not.toBe(0);
@@ -319,8 +215,8 @@ describe("a factory read from the working tree", () => {
     gitIn(upstream, "clone", "-q", upstream, local);
     editReport(upstream, "upstream moves");
     gitIn(local, "fetch", "-q");
-    const m = machine("tree", "tree");
-    expect((await m.run(["register", join(local, "factory")])).code).toBe(0);
+    const m = machine(temp, "tree", "tree");
+    expect((await register(m, local)).code).toBe(0);
 
     const clean = await started(m);
     const head = gitIn(local, "rev-parse", "HEAD");
@@ -365,8 +261,8 @@ describe("a factory read from the working tree", () => {
     await expectVerified(m, dirty.taskId);
   });
 
-  it("outside git records only the source", async () => {
-    const m = machine("nogit", "nogit");
+  it("outside git records only the source; in a repository with no commit, the branch and the changes", async () => {
+    const m = machine(temp, "nogit", "nogit");
     const dir = writeFactory(temp("nogit"), {
       name: "nogit",
       repositories: [],
@@ -379,18 +275,29 @@ describe("a factory read from the working tree", () => {
     expect((await m.run(["show", task.taskId])).out).toContain(
       "  factory read from: the working tree (not in a git repository)\n",
     );
+
+    const fresh = temp("unborn");
+    gitIn(fresh, "init", "-q", "-b", "main");
+    writeFactory(join(fresh, "factory"), { name: "unborn", repositories: [] });
+    const u = machine(temp, "unborn", "unborn");
+    expect((await register(u, fresh)).code).toBe(0);
+    const first = await started(u);
+    expect((await u.show(first.taskId)).factorySource).toEqual({
+      source: "worktree",
+      checkedOut: "main",
+      dirty: true,
+    });
+    expect((await u.run(["show", first.taskId])).out).toContain(
+      "  factory read from: the working tree, on main (no commit yet), no upstream, uncommitted changes in the factory's folder\n",
+    );
   });
 });
 
 describe("a task created before the source was recorded", () => {
   it("reads as not recorded, verifies clean, and runs on the working tree", async () => {
     const repo = factoryRepo(temp("older-repo"), "older");
-    const m = machine("older", "older");
-    const registered = await m.run([
-      "register",
-      join(repo, "factory"),
-      "--json",
-    ]);
+    const m = machine(temp, "older", "older");
+    const registered = await register(m, repo, "--json");
     expect(registered.code, registered.err).toBe(0);
     const id = parseJson(
       z.object({ factory: z.object({ id: z.string() }) }),

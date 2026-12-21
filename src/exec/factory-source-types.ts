@@ -29,11 +29,14 @@ export interface FactorySourceRecord {
 const SHORT_COMMIT = 12;
 
 function commitText(commit: string | undefined): string {
-  return commit === undefined ? "" : ` at ${commit.slice(0, SHORT_COMMIT)}`;
+  return commit === undefined
+    ? " (no commit yet)"
+    : ` at ${commit.slice(0, SHORT_COMMIT)}`;
 }
 
 function worktreeText(r: FactorySourceRecord): string {
-  if (r.commit === undefined)
+  // In a repository the record always says whether the folder had uncommitted changes.
+  if (r.commit === undefined && r.dirty === undefined)
     return "the working tree (not in a git repository)";
   const parts = [
     `the working tree, ${r.checkedOut === undefined ? "detached" : `on ${r.checkedOut}`}${commitText(r.commit)}`,

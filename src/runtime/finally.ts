@@ -15,7 +15,8 @@ import { z } from "zod";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { runFinallySteps, type FinallyRunResult } from "../exec/finally-run.js";
 import { finallyStepsOf, type FinallyStep } from "../exec/finally-steps.js";
-import { factoryState } from "../exec/factory-digest.js";
+import { factorySource, factoryState } from "../exec/factory-digest.js";
+import { factorySnapshotPath } from "../exec/home.js";
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { Runtime } from "./runtime.js";
@@ -24,6 +25,23 @@ import type { Runtime } from "./runtime.js";
 const blueprintSchema = z.object({
   blueprint: z.record(z.string(), z.json()),
 });
+
+/**
+ * The folder a task's factory is read from, without running git: for a task on a branch the copy
+ * of its recorded commit, which was written when the task was created (D-ref-2); else the
+ * registered folder.
+ */
+export function taskFactoryRoot(
+  entry: RegisteredFactory,
+  store: Store,
+  taskId: string,
+  env: NodeJS.ProcessEnv,
+): string {
+  const recorded = factorySource(store, taskId);
+  return recorded?.source === "branch" && recorded.commit !== undefined
+    ? factorySnapshotPath(entry.path, recorded.commit, env)
+    : entry.path;
+}
 
 /** The file's steps, by factory path and modification time. */
 const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();

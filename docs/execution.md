@@ -180,16 +180,18 @@ under (decisions 256 to 260, roadmap E7):
 ### Where the files come from
 
 A registered factory is read from its **working tree** or from a **branch**
-([`config.md`](config.md#where-a-factory-is-read-from), decisions D-ref-1 to D-ref-3).
+([`config.md`](config.md#where-a-factory-is-read-from), decisions D-ref-1 to D-ref-4).
 `task.created` records which in `factorySource`: the source (`worktree` or `branch`), the
 commit, and
 
 - for a branch: the branch named, and `fetchFailed` when the fetch of a remote-tracking branch
-  failed and the commit already there was used;
+  failed and the commit already there was used (it names the remote and git's exit code, not
+  git's output);
 - for the working tree: the branch checked out (`checkedOut`, absent on a detached HEAD), its
   `upstream` and how many commits it is `behind` that upstream as last fetched (absent without
   one), and whether the factory's folder had uncommitted changes (`dirty`, untracked files
-  included). A folder outside git records only the source.
+  included). A folder outside git records only the source; a repository with no commit yet
+  records no commit and no upstream, and the rest as above.
 
 `ofs show` says it in one line (`factory read from:`), and `--json`, the MCP task record and the
 control room's `/api/task/<id>` carry it as `factorySource`. A task created before this was

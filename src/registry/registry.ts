@@ -4,10 +4,8 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { sep } from "node:path";
-import { z } from "zod";
 import { factoryId } from "../exec/home.js";
-import { readFactoryTree } from "../load/loader.js";
-import type { Diagnostic, Json, RepoRef } from "../model/types.js";
+import type { Diagnostic, RepoRef } from "../model/types.js";
 import {
   componentSourceOptions,
   readConfig,
@@ -15,7 +13,7 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "./config.js";
-import { roleDiagnostics } from "../review/machine.js";
+import { factoryRepositories } from "./factory-repositories.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
 import type { SourceChoice } from "./register-source.js";
 import {
@@ -63,31 +61,6 @@ function candidatesText(factories: readonly RegisteredFactory[]): string {
   return `Registered factories:\n${factories.map((f) => `  ${describeFactory(f)}`).join("\n")}`;
 }
 
-// ---------------------------------------------------------------------------
-// Repositories of a registered factory
-// ---------------------------------------------------------------------------
-
-/** A `repositories` entry as written: owner and name are required; a `codeForge` that is not a string and a `deferred` that is not `true` are ignored. */
-const declaredRepoSchema = z.object({
-  owner: z.string(),
-  name: z.string(),
-  codeForge: z.string().optional().catch(undefined),
-  deferred: z.literal(true).optional().catch(undefined),
-});
-
-/** `codeForges` naming exactly one forge. */
-const singleForgeSchema = z.tuple([z.string()]);
-
-function asRepo(value: Json): RepoRef | undefined {
-  const parsed = declaredRepoSchema.safeParse(value);
-  if (!parsed.success) return undefined;
-  const { owner, name, codeForge, deferred } = parsed.data;
-  const repo: RepoRef = { owner, name };
-  if (codeForge !== undefined) repo.codeForge = codeForge;
-  if (deferred === true) repo.deferred = true;
-  return repo;
-}
-
 /**
  * The validator, loaded when a factory is validated and not when this module is: selecting a
  * registered factory (`selectFactory`, which every command does) does not validate anything, and
@@ -96,25 +69,6 @@ function asRepo(value: Json): RepoRef | undefined {
  * parser and nothing more.
  */
 const validator = () => import("../load/index.js");
-
-/** The `repositories` of a factory as written in its factory.yaml (no validation; empty when unreadable). */
-export async function declaredRepositories(root: string): Promise<RepoRef[]> {
-  const { loaded } = readFactoryTree(root);
-  const list = loaded?.factory.data["repositories"];
-  if (!Array.isArray(list)) return [];
-  const forges = singleForgeSchema.safeParse(
-    loaded?.factory.data["codeForges"],
-  );
-  const onlyForge = forges.success ? forges.data[0] : undefined;
-  return list
-    .map(asRepo)
-    .filter((r): r is RepoRef => r !== undefined)
-    .map((r) =>
-      r.codeForge === undefined && onlyForge !== undefined
-        ? { ...r, codeForge: onlyForge }
-        : r,
-    );
-}
 
 // ---------------------------------------------------------------------------
 // Checkouts
@@ -133,7 +87,7 @@ async function refuseSeveralForges(
 ): Promise<void> {
   const forges = new Set<string>();
   for (const f of config.factories) {
-    for (const repo of await declaredRepositories(f.path)) {
+    for (const repo of await factoryRepositories(f)) {
       if (keyMatches(key, repo) && repo.codeForge !== undefined)
         forges.add(repo.codeForge.toLowerCase());
     }
@@ -193,7 +147,7 @@ async function replacedMappingWarning(
   const users: string[] = [];
   for (const f of config.factories) {
     if (f.path === exceptFactoryPath) continue;
-    const repos = await declaredRepositories(f.path);
+    const repos = await factoryRepositories(f);
     if (repos.some((r) => keyMatches(key, r)))
       users.push(`${f.name} (${f.id})`);
   }
@@ -303,8 +257,13 @@ export async function registerFactory(
   const config = readConfig(env);
   const existing = config.factories.find((f) => f.path === root);
   // Loaded here: selecting a factory reads no git source (373).
-  const { registerSource } = await import("./register-source.js");
-  const chosen = await registerSource(root, existing, options.source, env);
+  const sources = await import("./register-source.js");
+  const chosen = await sources.registerSource(
+    root,
+    existing,
+    options.source,
+    env,
+  );
   if ("refused" in chosen) throw new RegistryError(chosen.refused);
   const { validateFactory } = await validator();
   const { effective, diagnostics } = await validateFactory(chosen.read.root, {
@@ -316,7 +275,15 @@ export async function registerFactory(
       `the factory at ${root} is not valid; fix it and register again (see: ofs validate ${root})`,
       diagnostics,
     );
+  const renamed = sources.renameProblem(
+    existing,
+    options.source,
+    effective.name,
+  );
+  if (renamed !== undefined) throw new RegistryError(renamed);
   // Every role a worker declares (`x-role`) must be mapped on this machine (docs/review.md).
+  // Loaded here, with the validator: choosing a factory checks no roles (373).
+  const { roleDiagnostics } = await import("../review/machine.js");
   const roleErrors = roleDiagnostics(effective, config).filter(
     (d) => d.severity === "error",
   );
@@ -469,7 +436,7 @@ export async function selectFactory(
 
   const matches: RegisteredFactory[] = [];
   for (const f of factories) {
-    const repos = await declaredRepositories(f.path);
+    const repos = await factoryRepositories(f);
     const hit = repos.some(
       (r) =>
         found.some((x) => remoteMatches(r, x.repo)) ||

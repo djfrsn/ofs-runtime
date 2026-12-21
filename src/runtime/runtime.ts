@@ -182,7 +182,7 @@ export class Runtime {
     const sources = await import("../registry/factory-source.js");
     try {
       return taskId === undefined
-        ? await sources.readSource(entry, this.env, withState)
+        ? await sources.readSource(entry, this.env, { withState })
         : await sources.readTaskSource(
             entry,
             factorySource(this.store(entry), taskId),
@@ -239,7 +239,13 @@ export class Runtime {
         return build;
       });
     this.using.set(key, next);
-    const build = await next;
+    let build: FactoryRuntime;
+    try {
+      build = await next;
+    } finally {
+      // Settled, the chain holds nothing a later `use` must wait for: no build is kept by it.
+      if (this.using.get(key) === next) this.using.delete(key);
+    }
     let ended = false;
     return {
       build,

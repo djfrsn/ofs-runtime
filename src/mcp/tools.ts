@@ -9,10 +9,10 @@ import { documentsProblem } from "../documents/attach.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
+import { factoryRepositories } from "../registry/factory-repositories.js";
 import {
   findCheckout,
   selectFactory,
-  declaredRepositories,
   type SelectOptions,
 } from "../registry/registry.js";
 import {
@@ -282,7 +282,8 @@ export async function listFactoriesTool(
       const entry = config.factories.find((e) => e.id === f.id);
       const head: FactoryHead = { name: f.name, id: f.id, path: f.path };
       try {
-        const repos = entry ? await declaredRepositories(entry.path) : [];
+        // From the factory's source: a branch's factory.yaml as last fetched (D-ref-1).
+        const repos = entry ? await factoryRepositories(entry) : [];
         head.repositories = repos.map((r) => ({
           repository: repoText(r),
           checkout: findCheckout(config, r) ?? null,

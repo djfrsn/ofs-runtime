@@ -193,7 +193,7 @@ prices:
 ## Where a factory is read from
 
 A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
-other file of its folder — is read from one of two sources (decisions D-ref-1 to D-ref-3):
+other file of its folder — is read from one of two sources (decisions D-ref-1 to D-ref-4):
 
 - **The working tree** (the default, no `source`): the files in the registered folder as they
   are, whatever branch is checked out and whatever is not committed. This is the way to try a
@@ -201,21 +201,29 @@ other file of its folder — is read from one of two sources (decisions D-ref-1 
 - **A branch** (`source.branch`): the files of the factory's folder at the commit a branch of
   that folder's repository names, never the working tree. Name a local branch (`main`) or a
   remote-tracking one (`origin/main`); a commit id is refused, since the source is a name that
-  moves. This is the way to say "our factory is what is on main".
+  moves. A name is looked up as git looks it up: a local branch of that name first, then a
+  remote-tracking one. This is the way to say "our factory is what is on main".
 
 Set it with `ofs register <path> --branch <name>`, and change it later with the same command:
 `ofs register <path> --branch <other>` names another branch, and `ofs register <path>
 --worktree` goes back to the working tree. Registering again without either keeps the source the
 entry has. `ofs register` validates the factory from the source it sets, so a branch whose
-factory is not valid is refused. `ofs list` shows the source of each registered factory.
+factory is not valid is refused, and so is a change of the source that would rename the factory
+(its id, and so its tasks, follow the name): change the source while the names agree.
+`ofs list` shows the source of each registered factory.
 
 With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
-first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, no tags, no
-hooks), and when that fetch fails the commit already there is used and the task's record says so.
-The files of the factory's folder at that commit are copied out of git's objects (no checkout)
-into `$OFS_HOME/factory-sources/<hash of the path>/<commit>/`, written once and never changed;
-the runtime runs the factory from that copy. Your checkout, index and branch are never touched;
-the fetch updates only that remote-tracking branch. A branch that does not exist, or a folder
+first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, ignoring the
+remote's configured mappings, with no tags, no submodules, no `FETCH_HEAD`, no prune and no
+hooks). When that fetch fails, the commit already there is used and the task's record says so,
+naming the remote and git's exit code (never git's own output, which can hold an address or a
+credential). The files of the factory's folder at that commit are copied out of git's objects
+(no checkout, replace objects ignored) into `$OFS_HOME/factory-sources/<hash of the
+path>/<commit>/`, written once and never changed; the runtime runs the factory from that copy.
+The copy holds plain files only: a symbolic link, a file name that is not a plain relative name,
+or two names that would be one file on a case-insensitive file system refuse the task, and a
+submodule is left out. Your checkout, index and branch are never touched; the fetch updates only
+that remote-tracking branch. A branch that does not exist, or a folder
 that is not in a git repository, refuses the task (and `ofs register`) with a message that names
 `source.branch` and how to change it.
 
@@ -224,7 +232,8 @@ setting, affects new tasks only. A task created before this was recorded, or und
 tree, reads the working tree. What a retry or a resume does when the definition changed is the
 rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task records where
 its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
-`/api/task/<id>`).
+`/api/task/<id>`). Choosing the factory a checkout belongs to, and the control room's map of a
+factory, read a branch factory's files at its branch as last fetched, without fetching.
 
 ## Token prices and the estimated cost of a turn
 

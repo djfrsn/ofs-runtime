@@ -39,6 +39,19 @@ export function factoryId(factory: FactoryIdentity): string {
   return `${slugify(factory.name)}-${hash}`;
 }
 
+/**
+ * `$OFS_HOME/factory-sources/<hash of the folder>/<commit>`: the files of a registered factory's
+ * folder at one commit of its source branch, copied out of git once (docs/config.md, D-ref-1).
+ */
+export function factorySnapshotPath(
+  folder: string,
+  commit: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const hash = createHash("sha256").update(folder).digest("hex").slice(0, 12);
+  return join(ofsHome(env), "factory-sources", hash, commit);
+}
+
 export interface FactoryPaths {
   home: string;
   id: string;

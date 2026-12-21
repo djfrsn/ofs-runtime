@@ -9,6 +9,7 @@ import type { RunOutcome } from "../exec/executor.js";
 import {
   FactoryChangedError,
   StaleBuildError,
+  factorySource,
 } from "../exec/factory-digest.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import {
@@ -17,7 +18,7 @@ import {
   type TaskRecord,
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
-import { readFinallySteps } from "./finally.js";
+import { readFinallySteps, taskFactoryRoot } from "./finally.js";
 import { slotRequest } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
@@ -61,14 +62,32 @@ function leased(store: Store, taskId: string): boolean {
  * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
  * not come is not one: `runnable` says so, and the loop looks again at the next poll.
  */
-function runnableTasks(store: Store, steps: readonly FinallyStep[]) {
+function runnableTasks(
+  store: Store,
+  stepsOf: (taskId: string) => readonly FinallyStep[],
+) {
   return store
     .listTasks()
-    .filter((t) => runnable(store, t.id, steps) && !leased(store, t.id));
+    .filter(
+      (t) => runnable(store, t.id, stepsOf(t.id)) && !leased(store, t.id),
+    );
 }
 
 const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
   `${entry.name} ${task.id}`;
+
+/** Whether the task reads its factory from a commit of a branch, not from the working tree. */
+function onCommit(
+  runtime: Runtime,
+  entry: RegisteredFactory,
+  taskId: string,
+): boolean {
+  try {
+    return factorySource(runtime.store(entry), taskId)?.source === "branch";
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The factories `ofs start` cannot use now (files that do not validate, a store that does not
@@ -89,6 +108,51 @@ function brokenFactories(log: (line: string) => void, delayMs: number) {
   };
 }
 
+/** What `reportFailure` reads and changes of the loop. */
+interface FailureContext {
+  runtime: Runtime;
+  log: (line: string) => void;
+  broken: ReturnType<typeof brokenFactories>;
+  result: StartLoopResult;
+  block: (key: string) => void;
+}
+
+/** Logs why a run stopped; a factory that cannot be used and a failed task both wait before they are looked at again. */
+function reportFailure(
+  ctx: FailureContext,
+  at: { entry: RegisteredFactory; task: TaskRecord; key: string },
+  error: unknown,
+): void {
+  const { entry, task, key } = at;
+  if (error instanceof TaskBusyError) {
+    ctx.log(`${describeTask(entry, task)} is run by another process`);
+  } else if (error instanceof FactoryChangedError) {
+    // Not an error of the run: the task waits for a person (decision 257). It is
+    // looked at again after the delay, when it may have been accepted.
+    ctx.block(key);
+    ctx.log(error.message);
+  } else if (error instanceof StaleBuildError) {
+    // The files changed between the build and the run (decision 260): nothing was
+    // logged, and the next poll runs the task on a build of the files as they are now.
+    ctx.log(error.message);
+  } else if (error instanceof FactoryNotRunnableError) {
+    // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
+    const said = `${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`;
+    // A task on a branch's commit reads files of its own: only it waits (D-ref-2).
+    if (!onCommit(ctx.runtime, entry, task.id)) ctx.broken.skip(entry, said);
+    else {
+      ctx.block(key);
+      ctx.log(`${describeTask(entry, task)} cannot run: ${said}`);
+    }
+  } else {
+    ctx.result.errors += 1;
+    ctx.block(key);
+    ctx.log(
+      `${describeTask(entry, task)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 export async function runStartLoop(
   runtime: Runtime,
   options: StartLoopOptions = {},
@@ -107,44 +171,13 @@ export async function runStartLoop(
     options.drain ? Number.POSITIVE_INFINITY : retryDelayMs,
   );
 
-  /** Logs why a run stopped; a factory that cannot be used and a failed task both wait before they are looked at again. */
-  const reportFailure = (
-    entry: RegisteredFactory,
-    task: TaskRecord,
-    key: string,
-    error: unknown,
-  ) => {
-    if (error instanceof TaskBusyError) {
-      log(`${describeTask(entry, task)} is run by another process`);
-    } else if (error instanceof FactoryChangedError) {
-      // Not an error of the run: the task waits for a person (decision 257). It is
-      // looked at again after the delay, when it may have been accepted.
-      blockedUntil.set(
-        key,
-        options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
-      );
-      log(error.message);
-    } else if (error instanceof StaleBuildError) {
-      // The files changed between the build and the run (decision 260): nothing was
-      // logged, and the next poll runs the task on a build of the files as they are now.
-      log(error.message);
-    } else if (error instanceof FactoryNotRunnableError) {
-      // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
-      broken.skip(
-        entry,
-        `${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`,
-      );
-    } else {
-      result.errors += 1;
-      blockedUntil.set(
-        key,
-        options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
-      );
-      log(
-        `${describeTask(entry, task)} stopped with an error: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  };
+  /** Holds a task back: until the next look after the delay, or for good under `--drain`. */
+  const block = (key: string) =>
+    blockedUntil.set(
+      key,
+      options.drain ? Number.POSITIVE_INFINITY : Date.now() + retryDelayMs,
+    );
+  const failures: FailureContext = { runtime, log, broken, result, block };
 
   const launch = (
     entry: RegisteredFactory,
@@ -173,7 +206,7 @@ export async function runStartLoop(
           `${describeTask(entry, task)} ${outcome.status}${outcome.failureReason ? `: ${outcome.failureReason}` : ""}${gate ? ` at gate ${gate.gate} (${gate.id})` : ""}`,
         );
       } catch (error) {
-        reportFailure(entry, task, key, error);
+        reportFailure(failures, { entry, task, key }, error);
       } finally {
         release();
         inFlight.delete(key);
@@ -204,7 +237,10 @@ export async function runStartLoop(
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
-    for (const task of runnableTasks(store, readFinallySteps(entry.path))) {
+    // Each task's end steps from its own source: a branch task's commit (D-ref-2).
+    const stepsOf = (taskId: string) =>
+      readFinallySteps(taskFactoryRoot(entry, store, taskId, runtime.env));
+    for (const task of runnableTasks(store, stepsOf)) {
       const key = `${entry.id}/${task.id}`;
       if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
         continue;

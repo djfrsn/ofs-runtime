@@ -75,10 +75,11 @@ export function gitBytes(
   cwd: string,
   args: readonly string[],
   input: string,
+  extraEnv: Readonly<Record<string, string>> = {},
 ): Promise<{ code: number; stdout: Buffer; stderr: string }> {
   return new Promise((done, fail) => {
     const child = spawn("git", ["-C", cwd, ...args], {
-      env: gitEnv(),
+      env: { ...gitEnv(), ...extraEnv },
       stdio: ["pipe", "pipe", "pipe"],
     });
     const out: Buffer[] = [];
