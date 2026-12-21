@@ -1,7 +1,7 @@
 /** The work of `ofs resume`; `src/cli/commands/resume.ts` declares the command. */
 import { FINALLY_LOG_TYPES, pendingFinally } from "../../exec/finally-steps.js";
 import { getTask } from "../../runtime/api.js";
-import { readFinallySteps } from "../../runtime/finally.js";
+import { taskFinallySteps } from "../../runtime/finally.js";
 import { locateTask } from "../../runtime/records.js";
 import type { Runtime } from "../../runtime/runtime.js";
 import type { CliContext } from "../context.js";
@@ -28,12 +28,8 @@ async function owesFinally(runtime: Runtime, taskId: string): Promise<boolean> {
   const { entry, store } = locateTask(runtime, taskId);
   // The steps of the task's own source, a branch task's commit (D-ref-2). A source that cannot
   // be read is not taken for "nothing owed": the run goes ahead and says why it cannot.
-  const root = await runtime.source(entry, taskId, false).then(
-    (read) => read.root,
-    () => undefined,
-  );
-  if (root === undefined) return true;
-  const steps = readFinallySteps(root);
+  const steps = await taskFinallySteps(runtime, entry, taskId);
+  if (steps === undefined) return true;
   if (steps.length === 0) return false;
   return pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps);
 }

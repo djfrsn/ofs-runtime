@@ -361,6 +361,8 @@ export async function startTaskTool(
   const select: SelectOptions = {
     cwd: args.cwd ?? runtime.cwd,
     env: runtime.env,
+    // A task is created: a branch source is fetched before its declarations choose (D-ref-4).
+    fetch: true,
   };
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);

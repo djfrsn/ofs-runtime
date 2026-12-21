@@ -202,7 +202,9 @@ other file of its folder — is read from one of two sources (decisions D-ref-1 
   that folder's repository names, never the working tree. Name a local branch (`main`) or a
   remote-tracking one (`origin/main`); a commit id is refused, since the source is a name that
   moves. A name is looked up as git looks it up: a local branch of that name first, then a
-  remote-tracking one. This is the way to say "our factory is what is on main".
+  remote-tracking one. An alias is not a branch: `origin/HEAD`, or any symbolic ref, is refused
+  with the name of the branch it points to. This is the way to say "our factory is what is on
+  main".
 
 Set it with `ofs register <path> --branch <name>`, and change it later with the same command:
 `ofs register <path> --branch <other>` names another branch, and `ofs register <path>
@@ -232,8 +234,15 @@ setting, affects new tasks only. A task created before this was recorded, or und
 tree, reads the working tree. What a retry or a resume does when the definition changed is the
 rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task records where
 its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
-`/api/task/<id>`). Choosing the factory a checkout belongs to, and the control room's map of a
-factory, read a branch factory's files at its branch as last fetched, without fetching.
+`/api/task/<id>`).
+
+When the factory of a new task is chosen by the checkout `ofs run` (or the MCP `start_task`) is
+run in, a remote-tracking source is fetched first and its `factory.yaml` is read there, so a
+repository newly declared upstream chooses its factory. Other commands that choose a factory
+(`ofs tasks`, `ofs show`, …) and `ofs doctor --offline` read the branch as last fetched, without
+fetching. The control room fetches nothing and copies nothing: its map and its overview read the
+copy of the commit the branch names as last fetched, and report a commit not copied yet (a task
+created on it, or `ofs register`, copies it).
 
 ## Token prices and the estimated cost of a turn
 

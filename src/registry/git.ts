@@ -67,25 +67,27 @@ export function git(
 }
 
 /**
- * Runs `git -C <cwd> <args>` with `input` on its standard input, and returns its output as bytes
- * (`git cat-file --batch` writes file contents, which are not always text). Never throws for a
- * non-zero exit; throws when git cannot be started.
+ * Runs `git -C <cwd> <args>` with `input` on its standard input and hands its output to `onData`
+ * chunk by chunk, as bytes (`git cat-file --batch` writes file contents, which are not always
+ * text, and may be larger than is wise to hold). `onData` returning false stops git. Resolves to
+ * git's exit code; never throws for a non-zero exit; throws when git cannot be started.
  */
-export function gitBytes(
+export function gitStream(
   cwd: string,
   args: readonly string[],
-  input: string,
+  io: { input: string; onData: (chunk: Buffer) => boolean },
   extraEnv: Readonly<Record<string, string>> = {},
-): Promise<{ code: number; stdout: Buffer; stderr: string }> {
+): Promise<number> {
   return new Promise((done, fail) => {
     const child = spawn("git", ["-C", cwd, ...args], {
       env: { ...gitEnv(), ...extraEnv },
-      stdio: ["pipe", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "ignore"],
     });
-    const out: Buffer[] = [];
-    const err: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+    child.stdout.on("data", (chunk: Buffer) => {
+      if (!io.onData(chunk)) child.kill();
+    });
+    // A reader that stopped early closes the pipe git writes its input on.
+    child.stdin.on("error", () => undefined);
     child.on("error", (error: NodeJS.ErrnoException) =>
       fail(
         error.code === "ENOENT"
@@ -93,14 +95,8 @@ export function gitBytes(
           : error,
       ),
     );
-    child.on("close", (code) =>
-      done({
-        code: code ?? 1,
-        stdout: Buffer.concat(out),
-        stderr: Buffer.concat(err).toString("utf8"),
-      }),
-    );
-    child.stdin.end(input);
+    child.on("close", (code) => done(code ?? 1));
+    child.stdin.end(io.input);
   });
 }
 

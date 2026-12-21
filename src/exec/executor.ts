@@ -547,7 +547,7 @@ export class Executor {
        */
       onto?: TaskOnto;
       documents?: readonly DocumentCandidate[];
-      /** Where the factory was read from (`src/runtime/factory-read.ts`, D-ref-1). */
+      /** Where the factory was read from (`src/registry/factory-source.ts`, D-ref-1). */
       factorySource?: FactorySourceRecord;
     } = {},
   ): TaskRecord {

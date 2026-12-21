@@ -9,7 +9,9 @@
  * `FETCH_HEAD`, pruning or hooks. The files are read without a checkout
  * (`source-snapshot.ts`), so the user's working tree, index and branch are never touched.
  */
+import { existsSync } from "node:fs";
 import type { FactorySourceRecord } from "../exec/factory-source-types.js";
+import { factorySnapshotPath } from "../exec/home.js";
 import { git } from "./git.js";
 import {
   FactorySourceError,
@@ -36,6 +38,11 @@ export interface ReadOptions {
   withState?: boolean;
   /** Fetch a remote-tracking branch first. Default true; a viewer never fetches. */
   fetch?: boolean;
+  /**
+   * Copy the commit's files out of git when they are not copied yet. Default true; a viewer
+   * writes nothing, so a commit not copied yet is a `FactorySourceError` for it.
+   */
+  copy?: boolean;
 }
 
 const FETCH_TIMEOUT_MS = 60_000;
@@ -61,6 +68,25 @@ async function commitOf(
   );
   const commit = found.stdout.trim();
   return found.code === 0 && commit !== "" ? commit : undefined;
+}
+
+/**
+ * Refuses `ref` when it is a symbolic ref (`origin/HEAD`, an alias of another branch): fetching
+ * it would ask the remote for a branch of that name, and the alias would follow whatever it
+ * points to locally. Names the branch to set instead.
+ */
+async function refuseAlias(
+  entry: SourceEntry,
+  branch: string,
+  ref: string,
+): Promise<void> {
+  const found = await git(entry.path, ["symbolic-ref", "--quiet", ref]);
+  const target = found.stdout.trim();
+  if (found.code !== 0 || target === "") return;
+  const short = target.replace(/^refs\/(?:heads|remotes)\//, "");
+  throw new FactorySourceError(
+    `${settingText(entry, branch)}, but ${branch} is an alias of ${short}, not a branch; name the branch: ofs register ${entry.path} --branch ${short}`,
+  );
 }
 
 /** The remote and branch of a remote-tracking name (`origin/main`), or undefined. */
@@ -129,8 +155,10 @@ async function resolveBranch(
       `${settingText(entry, branch)}, but ${repo} is not in a git repository; ${changeHint(entry)}`,
     );
   // A local branch of that name wins, as it does for git itself.
+  await refuseAlias(entry, branch, `refs/heads/${branch}`);
   const local = await commitOf(repo, `refs/heads/${branch}`);
   if (local !== undefined) return { commit: local };
+  await refuseAlias(entry, branch, `refs/remotes/${branch}`);
   const remote = await remoteOf(repo, branch);
   const fetchFailed =
     remote === undefined || !fetch
@@ -176,7 +204,25 @@ export async function readSource(
   );
   const record: FactorySourceRecord = { source: "branch", branch, commit };
   if (fetchFailed !== undefined) record.fetchFailed = fetchFailed;
-  return { key: commit, root: await snapshotRoot(entry, commit, env), record };
+  const root =
+    options.copy === false
+      ? copiedRoot(entry, branch, commit, env)
+      : await snapshotRoot(entry, commit, env);
+  return { key: commit, root, record };
+}
+
+/** The copy of `commit` when it was written already; a viewer writes none (D-ref-4). */
+function copiedRoot(
+  entry: SourceEntry,
+  branch: string,
+  commit: string,
+  env: NodeJS.ProcessEnv,
+): string {
+  const root = factorySnapshotPath(entry.path, commit, env);
+  if (existsSync(root)) return root;
+  throw new FactorySourceError(
+    `factory ${entry.name}: branch ${branch} names commit ${commit.slice(0, 12)}, whose files are not copied yet; they are copied when a task is created on it or by: ofs register ${entry.path}`,
+  );
 }
 
 /**
@@ -203,16 +249,18 @@ export async function readTaskSource(
 }
 
 /**
- * The text of `factory.yaml` on the factory's source branch as last fetched (no fetch, no copy),
- * for choosing a factory by the repositories it declares; undefined when it cannot be read.
+ * The text of `factory.yaml` on the factory's source branch (no copy), for choosing a factory by
+ * the repositories it declares: fetched first with `fetch`, else as last fetched; undefined when
+ * it cannot be read.
  */
 export async function branchFactoryYaml(
   entry: SourceEntry,
+  fetch = false,
 ): Promise<string | undefined> {
   const branch = entry.source?.branch;
   if (branch === undefined) return undefined;
   try {
-    const { commit } = await resolveBranch(entry, branch, false);
+    const { commit } = await resolveBranch(entry, branch, fetch);
     return await snapshotFactoryYaml(entry, commit);
   } catch {
     return undefined;

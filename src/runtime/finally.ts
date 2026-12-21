@@ -15,8 +15,7 @@ import { z } from "zod";
 import type { CommandEnvRule } from "../exec/command-env.js";
 import { runFinallySteps, type FinallyRunResult } from "../exec/finally-run.js";
 import { finallyStepsOf, type FinallyStep } from "../exec/finally-steps.js";
-import { factorySource, factoryState } from "../exec/factory-digest.js";
-import { factorySnapshotPath } from "../exec/home.js";
+import { factoryState } from "../exec/factory-digest.js";
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { Runtime } from "./runtime.js";
@@ -27,20 +26,22 @@ const blueprintSchema = z.object({
 });
 
 /**
- * The folder a task's factory is read from, without running git: for a task on a branch the copy
- * of its recorded commit, which was written when the task was created (D-ref-2); else the
- * registered folder.
+ * The `x-ofs.finally` steps of the task's own factory (D-ref-2): the registered folder, or a
+ * branch task's commit, whose copy is written again from git when it is gone (no git runs while
+ * the copy is there). Undefined when that source cannot be read, which is not "no steps": the
+ * caller runs the task, and the run says why it cannot.
  */
-export function taskFactoryRoot(
+export async function taskFinallySteps(
+  runtime: Runtime,
   entry: RegisteredFactory,
-  store: Store,
   taskId: string,
-  env: NodeJS.ProcessEnv,
-): string {
-  const recorded = factorySource(store, taskId);
-  return recorded?.source === "branch" && recorded.commit !== undefined
-    ? factorySnapshotPath(entry.path, recorded.commit, env)
-    : entry.path;
+): Promise<FinallyStep[] | undefined> {
+  try {
+    const read = await runtime.source(entry, taskId, { withState: false });
+    return readFinallySteps(read.root);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The file's steps, by factory path and modification time. */
@@ -51,7 +52,7 @@ const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();
  * none, cannot be read, or holds something `ofs validate` refuses. Cached by the file's
  * modification time, as the control room caches the repositories it reads from the same file.
  */
-export function readFinallySteps(path: string): FinallyStep[] {
+function readFinallySteps(path: string): FinallyStep[] {
   const file = join(path, "factory.yaml");
   let mtimeMs: number;
   try {

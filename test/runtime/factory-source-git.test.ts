@@ -2,15 +2,15 @@
  * A factory read from a branch, the cases of git itself (docs/config.md, D-ref-1 to D-ref-4):
  * what a commit may hold, replacement objects, a local branch named like a remote one, the
  * one ref a fetch may write, a change of source that would rename the factory, choosing a factory
- * by the repositories its branch declares, `ofs start` with a task whose commit cannot run, and
- * the control room's map.
+ * by the repositories its branch declares, aliases, commands that stay offline, `ofs accept
+ * --all`, the control room, and the bytes of the copy.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { factorySnapshotPath } from "../../src/exec/home.js";
+import { branchSourceProblem, readConfig } from "../../src/registry/config.js";
 import { selectFactory } from "../../src/registry/registry.js";
-import { taskFactoryRoot } from "../../src/runtime/finally.js";
 import { ReadHome } from "../../src/runtime/read.js";
 import { openRuntime } from "../../src/runtime/runtime.js";
 import type { FactoryMapResponse } from "../../src/ui/server/api-types.js";
@@ -27,9 +27,20 @@ import {
   register,
   started,
 } from "./factory-source-helpers.js";
-import { gitIn, makeRepo, personEnv, taskIdFrom, useTemp } from "./helpers.js";
+import {
+  gitIn,
+  makeRepo,
+  personEnv,
+  present,
+  taskIdFrom,
+  useTemp,
+  writeFactory,
+} from "./helpers.js";
 
 const temp = useTemp();
+
+/** The `repositories` line of a factory that drives `example-org/web`. */
+const DECLARES_WEB = "repositories:\n  - owner: example-org\n    name: web";
 
 /** Replaces `from` by `to` in the factory.yaml of `repo` and commits it. */
 function editYaml(repo: string, from: string, to: string, message: string) {
@@ -138,12 +149,7 @@ describe("the registry", () => {
   it("chooses a factory by the repositories its branch declares", async () => {
     const repo = factoryRepo(temp("declares-repo"), "declares");
     gitIn(repo, "checkout", "-q", "-b", "with-repo");
-    editYaml(
-      repo,
-      "repositories: []",
-      "repositories:\n  - owner: example-org\n    name: web",
-      "declares a repository",
-    );
+    editYaml(repo, "repositories: []", DECLARES_WEB, "declares a repository");
     gitIn(repo, "checkout", "-q", "main");
     const m = machine(temp, "declares", "declares");
     expect((await register(m, repo, "--branch", "with-repo")).code).toBe(0);
@@ -157,64 +163,104 @@ describe("the registry", () => {
     });
     expect(chosen.name).toBe("declares");
   });
+
+  it("fetches a remote-tracking branch before its declarations choose the factory of a new task", async () => {
+    const upstream = factoryRepo(temp("choose-upstream"), "chosen");
+    const local = join(temp("choose-local"), "clone");
+    gitIn(upstream, "clone", "-q", upstream, local);
+    const m = machine(temp, "choose", "chosen");
+    expect((await register(m, local, "--branch", "origin/main")).code).toBe(0);
+    // Upstream now declares the repository; the clone has not fetched it.
+    editYaml(upstream, "repositories: []", DECLARES_WEB, "declares web");
+    const checkout = makeRepo(
+      temp("choose-web"),
+      "https://github.com/example-org/web.git",
+    );
+    const env = personEnv({ OFS_HOME: m.home });
+    await expect(selectFactory({ cwd: checkout, env })).rejects.toThrow(
+      "no registered factory drives",
+    );
+    const run = await m.run(["run", "a change", "--detach"], checkout);
+    expect(run.code, run.err).toBe(0);
+    expect((await m.show(taskIdFrom(run.out))).factorySource?.commit).toBe(
+      gitIn(upstream, "rev-parse", "main"),
+    );
+  });
+
+  it("refuses an alias of a branch and a name git refuses", async () => {
+    expect(branchSourceProblem("origin/HEAD")).toContain("not HEAD");
+    expect(branchSourceProblem("topic.lock/release")).toBe(
+      "is not a branch name",
+    );
+    expect(branchSourceProblem("origin/main")).toBeUndefined();
+    const repo = factoryRepo(temp("alias-repo"), "aliased");
+    gitIn(repo, "symbolic-ref", "refs/heads/alias", "refs/heads/main");
+    const m = machine(temp, "alias", "aliased");
+    const refused = await register(m, repo, "--branch", "alias");
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain("alias is an alias of main, not a branch");
+  });
 });
 
-describe("ofs start and the control room with a factory on a branch", () => {
-  it("backs off only a task whose commit cannot run, and reads end steps from each task's source", async () => {
-    const repo = factoryRepo(temp("start-repo"), "starts");
-    const m = machine(temp, "start", "starts");
+describe("commands that must not reach a remote", () => {
+  it("ofs doctor --offline reads a remote-tracking branch as last fetched", async () => {
+    const upstream = factoryRepo(temp("offline-upstream"), "offline");
+    const local = join(temp("offline-local"), "clone");
+    gitIn(upstream, "clone", "-q", upstream, local);
+    const m = machine(temp, "offline", "offline");
+    expect((await register(m, local, "--branch", "origin/main")).code).toBe(0);
+    const before = gitIn(local, "rev-parse", "refs/remotes/origin/main");
+    editReport(upstream, "upstream moves");
+    const doctor = await m.run(["doctor", "--offline"]);
+    expect(doctor.out).toContain("factory offline");
+    expect(gitIn(local, "rev-parse", "refs/remotes/origin/main")).toBe(before);
+  });
+});
+
+describe("ofs accept --all", () => {
+  it("accepts nothing when the source of one of the tasks cannot be read", async () => {
+    const repo = factoryRepo(temp("accept-repo"), "accepts");
+    const m = machine(temp, "accept", "accepts");
+    expect((await register(m, repo)).code).toBe(0);
+    const tree = await started(m);
     expect((await register(m, repo, "--branch", "main")).code).toBe(0);
-    const queued = await m.run([
-      "run",
-      "pinned",
-      "--factory",
-      "starts",
-      "--detach",
-    ]);
-    expect(queued.code, queued.err).toBe(0);
-    const pinned = taskIdFrom(queued.out);
-    const commit = gitIn(repo, "rev-parse", "main");
-    const snapshot = factorySnapshotPath(
-      join(repo, "factory"),
-      commit,
-      personEnv({ OFS_HOME: m.home }),
+    const pinned = await started(m);
+    const env = personEnv({ OFS_HOME: m.home });
+    const entry = present(readConfig(env).factories[0], "the factory");
+    // The working tree changed (the tree task would be accepted), and the pinned task's copy
+    // no longer validates (its digest cannot be read).
+    editReport(repo);
+    const commit = present(
+      (await m.show(pinned.taskId)).factorySource?.commit,
+      "the pinned commit",
     );
-    // The copy of the pinned task's commit no longer validates.
-    writeFileSync(join(snapshot, "factory.yaml"), "name: [not valid\n");
+    writeFileSync(
+      join(factorySnapshotPath(entry.path, commit, env), "factory.yaml"),
+      "name: [not valid\n",
+    );
 
-    expect((await register(m, repo, "--worktree")).code).toBe(0);
-    const other = await m.run([
-      "run",
-      "tree",
-      "--factory",
-      "starts",
-      "--detach",
-    ]);
-    const tree = taskIdFrom(other.out);
-
-    const runtime = openRuntime({ env: personEnv({ OFS_HOME: m.home }) });
+    const accepted = await m.run(["accept", "--all", "--factory", "accepts"]);
+    expect(accepted.code).not.toBe(0);
+    const runtime = openRuntime({ env });
     try {
-      const entry = runtime.factory("starts");
       const store = runtime.store(entry);
-      expect(taskFactoryRoot(entry, store, pinned, runtime.env)).toBe(snapshot);
-      expect(taskFactoryRoot(entry, store, tree, runtime.env)).toBe(entry.path);
+      expect(store.eventsOf(tree.taskId, ["factory.accepted"])).toEqual([]);
     } finally {
       await runtime.close();
     }
-
-    const drained = await m.run(["start", "--drain"]);
-    expect(drained.out).toContain(`starts ${pinned} cannot run`);
-    expect(drained.out).not.toContain("skipping factory");
-    expect((await m.show(tree)).status).toBe("waiting_gate");
-    expect((await m.show(pinned)).status).toBe("queued");
   });
+});
 
-  it("maps the factory from its branch, not from the working tree", async () => {
+describe("the control room with a factory on a branch", () => {
+  it("maps and lists the factory from its branch, and writes no copy of a commit", async () => {
     const repo = factoryRepo(temp("map-repo"), "mapped");
+    gitIn(repo, "checkout", "-q", "-b", "with-repo");
+    editYaml(repo, "repositories: []", DECLARES_WEB, "declares a repository");
     const m = machine(temp, "map", "mapped");
-    expect((await register(m, repo, "--branch", "main")).code).toBe(0);
+    expect((await register(m, repo, "--branch", "with-repo")).code).toBe(0);
     writeFileSync(join(repo, "factory", "factory.yaml"), "name: [broken\n");
-    const home = new ReadHome({ env: personEnv({ OFS_HOME: m.home }) });
+    const env = personEnv({ OFS_HOME: m.home });
+    const home = new ReadHome({ env });
     const server = await startUiServer({
       home,
       port: 0,
@@ -222,16 +268,64 @@ describe("ofs start and the control room with a factory on a branch", () => {
       offsetMinutes: () => 0,
     });
     try {
-      const entry = home.registered().find((e) => e.name === "mapped");
-      const map = await json<FactoryMapResponse>(
-        server.port,
-        `/api/factory/${entry?.id ?? ""}`,
+      const entry = present(
+        home.registered().find((e) => e.name === "mapped"),
+        "the factory",
       );
+      const mapOf = () =>
+        json<FactoryMapResponse>(server.port, `/api/factory/${entry.id}`);
+      const map = await mapOf();
       expect(map.blueprint).toBeDefined();
       expect(map.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+      // The overview lists the branch's repositories, not the working tree's.
+      expect(home.repositories(entry)).toEqual(["example-org/web"]);
+
+      // The branch moves and no task was created on it: its commit is not copied yet.
+      gitIn(repo, "checkout", "-q", "--", ".");
+      editReport(repo, "a newer commit");
+      const newer = gitIn(repo, "rev-parse", "HEAD");
+      const moved = await mapOf();
+      expect(moved.diagnostics.map((d) => d.code)).toContain("factory/source");
+      expect(moved.diagnostics[0]?.message).toContain("not copied yet");
+      expect(existsSync(factorySnapshotPath(entry.path, newer, env))).toBe(
+        false,
+      );
+      expect(home.repositories(entry)).toEqual([]);
     } finally {
       await server.close();
       home.close();
     }
+  });
+});
+
+describe("what a factory's files look like when copied from a commit", () => {
+  it("copies large, binary and empty files byte for byte, from a folder whose name starts with a space", async () => {
+    const repo = temp("bytes-repo");
+    gitIn(repo, "init", "-q", "-b", "main");
+    const folder = join(repo, " spaced");
+    writeFactory(folder, { name: "bytes", repositories: [] });
+    // Larger than one chunk of git's output, with every byte value and line ends in it.
+    const large = Buffer.alloc(300_000);
+    for (let i = 0; i < large.length; i += 1) large[i] = (i * 31) % 256;
+    writeFileSync(join(folder, "large.bin"), large);
+    writeFileSync(join(folder, "empty.txt"), "");
+    gitIn(repo, "add", ".");
+    gitIn(repo, "commit", "-q", "-m", "the factory");
+    const m = machine(temp, "bytes", "bytes");
+    const registered = await m.run(["register", folder, "--branch", "main"]);
+    expect(registered.code, registered.err).toBe(0);
+
+    const env = personEnv({ OFS_HOME: m.home });
+    const entry = present(readConfig(env).factories[0], "the factory");
+    const copy = factorySnapshotPath(
+      entry.path,
+      gitIn(repo, "rev-parse", "main"),
+      env,
+    );
+    expect(readFileSync(join(copy, "large.bin")).equals(large)).toBe(true);
+    expect(readFileSync(join(copy, "empty.txt"))).toHaveLength(0);
+    expect(readFileSync(join(copy, "factory.yaml"), "utf8")).toBe(
+      readFileSync(join(folder, "factory.yaml"), "utf8"),
+    );
   });
 });

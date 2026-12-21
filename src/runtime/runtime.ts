@@ -30,11 +30,12 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../registry/config.js";
-import type { SourceRead } from "../registry/factory-source.js";
+import type { ReadOptions, SourceRead } from "../registry/factory-source.js";
 import { findCheckout, findFactory } from "../registry/registry.js";
 import { GitWorktreeWorkspaces } from "../registry/worktrees.js";
 import type { ForgeFetch } from "../identity/forge.js";
 import { machineIdentities } from "../identity/machine.js";
+import { BuildPool } from "./build-pool.js";
 import { MachineState, type MachineTiming } from "./machine.js";
 import { reviewPolicyFor } from "../review/policy.js";
 import { applyRoles, workerRoleAdapters } from "../review/roles.js";
@@ -110,12 +111,8 @@ export class Runtime {
   readonly machine: MachineState;
   private readonly options: RuntimeOptions;
   private readonly stores = new Map<string, Store>();
-  /** The newest build of each factory and source of its files, by `buildKey` (D-ref-1). */
-  private readonly prepared = new Map<string, Promise<FactoryRuntime>>();
-  /** Builds a newer one replaced that runs still use, by `buildKey` (decision 260). */
-  private readonly retired = new Map<string, Set<FactoryRuntime>>();
-  /** How many runs use each build (`use`). */
-  private readonly users = new Map<FactoryRuntime, number>();
+  /** The builds of each factory and source of its files, by `buildKey` (D-ref-1, decision 260). */
+  private readonly pool = new BuildPool<FactoryRuntime>();
   /** The last `use` of each build key: one at a time reads the files and rebuilds. */
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
 
@@ -169,20 +166,20 @@ export class Runtime {
 
   /**
    * Where the factory's files are read from (D-ref-1): for an existing task (`taskId`) the source
-   * its log records, for a new task the setting as it is now (a remote-tracking branch is fetched;
-   * `withState` adds the working tree's git state to the record). A source that cannot be read
-   * refuses the factory.
+   * its log records, for a new task the setting as it is now (`read`: a remote-tracking branch is
+   * fetched unless `fetch: false`; `withState: false` leaves out the working tree's git state). A
+   * source that cannot be read refuses the factory.
    */
   async source(
     entry: RegisteredFactory,
     taskId?: string,
-    withState = true,
+    read: ReadOptions = {},
   ): Promise<SourceRead> {
     // Loaded here: reading the state of a task needs no git source (373).
     const sources = await import("../registry/factory-source.js");
     try {
       return taskId === undefined
-        ? await sources.readSource(entry, this.env, { withState })
+        ? await sources.readSource(entry, this.env, read)
         : await sources.readTaskSource(
             entry,
             factorySource(this.store(entry), taskId),
@@ -203,9 +200,10 @@ export class Runtime {
     entry: RegisteredFactory,
     read?: SourceRead,
   ): Promise<FactoryRuntime> {
-    const from = read ?? (await this.source(entry, undefined, false));
+    const from =
+      read ?? (await this.source(entry, undefined, { withState: false }));
     const key = buildKey(entry, from);
-    return this.prepared.get(key) ?? this.newest(key, this.build(entry, from));
+    return this.pool.get(key) ?? this.pool.newest(key, this.build(entry, from));
   }
 
   /**
@@ -216,7 +214,7 @@ export class Runtime {
     entry: RegisteredFactory,
     taskId?: string,
   ): Promise<string> {
-    const read = await this.source(entry, taskId, false);
+    const read = await this.source(entry, taskId, { withState: false });
     return factoryDigest((await this.load(entry, read)).validated);
   }
 
@@ -230,18 +228,22 @@ export class Runtime {
   async use(entry: RegisteredFactory, taskId?: string): Promise<BuildUse> {
     const read = await this.source(entry, taskId);
     const key = buildKey(entry, read);
-    const previous = this.using.get(key);
-    const next = (previous ?? Promise.resolve(undefined))
+    // Held until the run is done: releasing idle builds leaves this key's build alone.
+    this.pool.hold(key);
+    const next = (this.using.get(key) ?? Promise.resolve(undefined))
       .catch(() => undefined)
       .then(async () => {
         const build = await this.current(entry, key, read);
-        this.users.set(build, (this.users.get(build) ?? 0) + 1);
+        this.pool.use(build);
         return build;
       });
     this.using.set(key, next);
     let build: FactoryRuntime;
     try {
       build = await next;
+    } catch (error) {
+      this.pool.drop(key);
+      throw error;
     } finally {
       // Settled, the chain holds nothing a later `use` must wait for: no build is kept by it.
       if (this.using.get(key) === next) this.using.delete(key);
@@ -253,48 +255,30 @@ export class Runtime {
       done: async () => {
         if (ended) return;
         ended = true;
-        await this.unuse(key, build);
+        this.pool.drop(key);
+        await this.pool.unuse(key, build);
       },
     };
   }
 
   /** Closes the drivers of a prepared factory (stopping its agent processes); the next `prepare` builds new ones. */
   async release(entry: RegisteredFactory): Promise<void> {
-    // Deleting the entry a `Map` iteration is on is allowed; the rest are still visited.
-    for (const [key, pending] of this.prepared) {
-      if (!key.startsWith(`${entry.id}\n`)) continue;
-      this.prepared.delete(key);
-      const ready = await pending.catch(() => undefined);
-      await ready?.driver.close();
-    }
+    await this.pool.release(entry.id, false);
+  }
+
+  /**
+   * Closes the builds of a factory that no run holds now: a commit whose last task ended, and
+   * the working tree's build between runs. A build a run uses is left alone.
+   */
+  async releaseIdle(entry: RegisteredFactory): Promise<void> {
+    await this.pool.release(entry.id, true);
   }
 
   async close(): Promise<void> {
-    const all = [...this.prepared.values()];
-    this.prepared.clear();
-    const retired = [...this.retired.values()].flatMap((set) => [...set]);
-    this.retired.clear();
-    for (const pending of all) {
-      const ready = await pending.catch(() => undefined);
-      await ready?.driver.close().catch(() => undefined);
-    }
-    for (const build of retired)
-      await build.driver.close().catch(() => undefined);
+    await this.pool.close();
     for (const store of this.stores.values()) store.close();
     this.stores.clear();
     this.machine.close();
-  }
-
-  /** Makes `pending` the newest build of its key; a failed build is forgotten. */
-  private newest(
-    key: string,
-    pending: Promise<FactoryRuntime>,
-  ): Promise<FactoryRuntime> {
-    this.prepared.set(key, pending);
-    pending.catch(() => {
-      if (this.prepared.get(key) === pending) this.prepared.delete(key);
-    });
-    return pending;
   }
 
   /** The newest build when the files are still the ones it was built from, else a new build. */
@@ -303,31 +287,13 @@ export class Runtime {
     key: string,
     read: SourceRead,
   ): Promise<FactoryRuntime> {
-    const newest = await this.prepared.get(key)?.catch(() => undefined);
+    const newest = await this.pool.get(key)?.catch(() => undefined);
     if (newest === undefined) return this.prepare(entry, read);
     const loaded = await this.load(entry, read);
     if (factoryDigest(loaded.validated) === newest.digest) return newest;
     // The files changed since the newest build: it is kept only for the runs that use it.
-    if ((this.users.get(newest) ?? 0) === 0)
-      await newest.driver.close().catch(() => undefined);
-    else {
-      const set = this.retired.get(key) ?? new Set<FactoryRuntime>();
-      set.add(newest);
-      this.retired.set(key, set);
-    }
-    return this.newest(key, this.assemble(entry, loaded));
-  }
-
-  /** A run ended on `build`: a replaced build no run uses any more is closed. */
-  private async unuse(key: string, build: FactoryRuntime): Promise<void> {
-    const left = (this.users.get(build) ?? 1) - 1;
-    if (left > 0) {
-      this.users.set(build, left);
-      return;
-    }
-    this.users.delete(build);
-    if (this.retired.get(key)?.delete(build))
-      await build.driver.close().catch(() => undefined);
+    await this.pool.replace(key, newest);
+    return this.pool.newest(key, this.assemble(entry, loaded));
   }
 
   private async build(

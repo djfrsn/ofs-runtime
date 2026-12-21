@@ -109,13 +109,19 @@ function runSummary(runtime: Runtime, out: TaskOutcome): RunSummary {
   return summary;
 }
 
-/** The factory a command acts on (`factory`: name, id or path; else the runtime's current directory decides). */
+/**
+ * The factory a command acts on (`factory`: name, id or path; else the runtime's current directory
+ * decides). `fetch` is for a command that creates a task: a branch source is fetched before its
+ * declarations choose (D-ref-4).
+ */
 export function chooseFactory(
   runtime: Runtime,
   factory?: string,
+  fetch = false,
 ): Promise<RegisteredFactory> {
   const options: SelectOptions = { cwd: runtime.cwd, env: runtime.env };
   if (factory !== undefined) options.factory = factory;
+  if (fetch) options.fetch = true;
   return selectFactory(options);
 }
 
@@ -183,7 +189,7 @@ export async function startTask(
   runtime: Runtime,
   options: StartOptions,
 ): Promise<StartResult> {
-  const entry = await chooseFactory(runtime, options.factory);
+  const entry = await chooseFactory(runtime, options.factory, true);
   // The factory as its files are now, also in a process that built it before (260), read from
   // the source the machine config names now; the task records it (D-ref-1).
   const use = await runtime.use(entry);

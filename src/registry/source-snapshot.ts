@@ -11,17 +11,10 @@
  * would take for the same file.
  */
 import { randomBytes } from "node:crypto";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { factorySnapshotPath } from "../exec/home.js";
-import { git, gitBytes, type GitResult } from "./git.js";
+import { BlobWriter } from "./blob-writer.js";
+import { git, gitStream, type GitResult } from "./git.js";
 
 /** The factory's source cannot be read: no repository, no such branch, a file it cannot copy. */
 export class FactorySourceError extends Error {}
@@ -55,6 +48,11 @@ async function gitOrFail(
   return result.stdout;
 }
 
+/** git's one line of output without its line end; a folder name may begin or end with a space. */
+function lineOf(out: string): string {
+  return out.replace(/\r?\n$/, "");
+}
+
 /** One file of the factory's folder at a commit. */
 interface TreeFile {
   mode: string;
@@ -69,7 +67,15 @@ async function treeFiles(
   commit: string,
   prefix: string,
 ): Promise<TreeFile[]> {
-  const args = ["ls-tree", "-r", "-z", "--full-tree", commit];
+  // The folder's name is a path, not a pattern: `[` or `*` in it matches only itself.
+  const args = [
+    "--literal-pathspecs",
+    "ls-tree",
+    "-r",
+    "-z",
+    "--full-tree",
+    commit,
+  ];
   if (prefix !== "") args.push("--", prefix);
   const out = await gitOrFail(
     repo,
@@ -121,50 +127,37 @@ function treeProblem(files: readonly TreeFile[]): string | undefined {
   return undefined;
 }
 
-/** The contents of the blobs `ids`, in order, from one `git cat-file --batch`. */
-async function readBlobs(
+/**
+ * Writes `files` under `tmp` from one `git cat-file --batch`, each file as its bytes arrive;
+ * every file must land inside `tmp`.
+ */
+async function copyFiles(
   repo: string,
-  ids: readonly string[],
-): Promise<Buffer[]> {
-  const result = await gitBytes(
-    repo,
-    ["cat-file", "--batch"],
-    ids.map((id) => `${id}\n`).join(""),
-    NO_REPLACE,
-  );
-  if (result.code !== 0)
-    throw new FactorySourceError(
-      `cannot read the factory's files from git (git exit ${result.code})`,
-    );
-  const out: Buffer[] = [];
-  let at = 0;
-  for (const id of ids) {
-    const end = result.stdout.indexOf(0x0a, at);
-    const header = result.stdout.subarray(at, end).toString("utf8").split(" ");
-    const size = Number(header[2]);
-    if (end < 0 || header[0] !== id || !Number.isInteger(size))
-      throw new FactorySourceError(`cannot read blob ${id} from git`);
-    out.push(result.stdout.subarray(end + 1, end + 1 + size));
-    at = end + 1 + size + 1;
-  }
-  return out;
-}
-
-/** Writes `files` under `tmp`; every file must land inside it. */
-function writeFiles(
   tmp: string,
   files: readonly TreeFile[],
-  contents: readonly Buffer[],
-): void {
-  const base = resolve(tmp) + sep;
-  files.forEach((f, i) => {
-    const file = resolve(tmp, ...f.path.split("/"));
-    if (!file.startsWith(base))
-      throw new FactorySourceError(`${f.path} is outside the factory's folder`);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, contents[i] ?? Buffer.alloc(0), { flag: "wx" });
-    if (f.mode === "100755") chmodSync(file, 0o755);
-  });
+): Promise<void> {
+  mkdirSync(tmp, { recursive: true });
+  const writer = new BlobWriter(tmp, files);
+  const code = await gitStream(
+    repo,
+    ["cat-file", "--batch"],
+    {
+      input: files.map((f) => `${f.id}\n`).join(""),
+      onData: (chunk) => writer.push(chunk),
+    },
+    NO_REPLACE,
+  );
+  try {
+    writer.finish();
+  } catch (error) {
+    throw new FactorySourceError(
+      `cannot copy the factory's files from git: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (code !== 0)
+    throw new FactorySourceError(
+      `cannot read the factory's files from git (git exit ${code})`,
+    );
 }
 
 /** Writes the factory's folder at `commit` to `dest`, whole or not at all. */
@@ -173,13 +166,13 @@ async function writeSnapshot(
   commit: string,
   dest: string,
 ): Promise<void> {
-  const prefix = (
+  const prefix = lineOf(
     await gitOrFail(
       entry.path,
       ["rev-parse", "--show-prefix"],
       `factory ${entry.name}: cannot find its folder in its repository`,
-    )
-  ).trim();
+    ),
+  );
   const files = await treeFiles(entry.path, commit, prefix);
   const where = prefix === "" ? "the top folder" : prefix;
   if (!files.some((f) => f.path === "factory.yaml"))
@@ -191,14 +184,9 @@ async function writeSnapshot(
     throw new FactorySourceError(
       `factory ${entry.name}: commit ${commit} cannot be read: ${problem}`,
     );
-  const contents = await readBlobs(
-    entry.path,
-    files.map((f) => f.id),
-  );
   const tmp = `${dest}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
   try {
-    writeFiles(tmp, files, contents);
-    mkdirSync(dirname(dest), { recursive: true });
+    await copyFiles(entry.path, tmp, files);
     renameSync(tmp, dest);
   } catch (error) {
     rmSync(tmp, { recursive: true, force: true });
@@ -223,10 +211,11 @@ export async function snapshotFactoryYaml(
   entry: SourceEntry,
   commit: string,
 ): Promise<string | undefined> {
-  const prefix = (
-    await git(entry.path, ["rev-parse", "--show-prefix"]).catch(() => undefined)
-  )?.stdout.trim();
-  if (prefix === undefined) return undefined;
+  const found = await git(entry.path, ["rev-parse", "--show-prefix"]).catch(
+    () => undefined,
+  );
+  if (found?.code !== 0) return undefined;
+  const prefix = lineOf(found.stdout);
   const result = await git(
     entry.path,
     ["cat-file", "blob", `${commit}:${prefix}factory.yaml`],

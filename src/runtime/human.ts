@@ -21,7 +21,7 @@ import {
   retryTask as writeRetry,
   type Who,
 } from "../exec/interventions.js";
-import { TERMINAL_STATUSES } from "../exec/store.js";
+import { TERMINAL_STATUSES, type TaskRecord } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import type { FinallyStep } from "../exec/finally-steps.js";
 import { AGENT_SESSION_MARKER } from "../harness/env.js";
@@ -189,7 +189,7 @@ export async function cancelTask(
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
       // The steps of the task's own source: a branch task's commit (D-ref-2).
-      root: (await runtime.source(entry, taskId, false)).root,
+      root: (await runtime.source(entry, taskId, { withState: false })).root,
     };
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
@@ -298,18 +298,23 @@ export async function acceptFactoryChanges(
 ): Promise<AcceptedChange[]> {
   assertHuman(runtime, "accept a factory change");
   const store = runtime.store(entry);
-  // Each task from its own source (D-ref-2); one read per source.
+  // Each task from its own source (D-ref-2), one read per source, and every source read and
+  // validated before the first acceptance is written: a source that fails accepts nothing.
   const digests = new Map<string, Promise<string>>();
-  const out: AcceptedChange[] = [];
+  const changed: { task: TaskRecord; current: string; digest: string }[] = [];
   for (const task of store.listTasks()) {
     if (TERMINAL_STATUSES.includes(task.status)) continue;
     const current = factoryState(store, task.id).digest;
     if (current === undefined) continue;
-    const key = (await runtime.source(entry, task.id, false)).key;
-    const reading = digests.get(key) ?? runtime.freshDigest(entry, task.id);
-    digests.set(key, reading);
+    const read = await runtime.source(entry, task.id, { withState: false });
+    const reading =
+      digests.get(read.key) ?? runtime.freshDigest(entry, task.id);
+    digests.set(read.key, reading);
     const digest = await reading;
-    if (current === undefined || current === digest) continue;
+    if (current !== digest) changed.push({ task, current, digest });
+  }
+  const out: AcceptedChange[] = [];
+  for (const { task, current, digest } of changed) {
     acceptFactory(store, task.id, digest, actorOf(actor));
     out.push({
       task: taskSummary(entry, store.getTask(task.id) ?? task, store),

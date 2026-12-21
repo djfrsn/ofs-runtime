@@ -399,12 +399,19 @@ export interface SelectOptions {
   factory?: string;
   cwd?: string;
   env?: NodeJS.ProcessEnv;
+  /**
+   * A task is created on the choice: a factory read from a remote-tracking branch is fetched
+   * before its `repositories` are read, so the declaration that chooses is the one the task will
+   * run on. Else the branch is read as last fetched (D-ref-4).
+   */
+  fetch?: boolean;
 }
 
 /**
  * The factory a command acts on: `--factory` when given; else the registered factory whose root
  * holds the current directory; else the factory whose `repositories` hold the repository checked
- * out in the current directory (by its git remotes, or by a mapped checkout path).
+ * out in the current directory (by its git remotes, or by a mapped checkout path), read from the
+ * factory's source.
  */
 export async function selectFactory(
   options: SelectOptions = {},
@@ -436,7 +443,7 @@ export async function selectFactory(
 
   const matches: RegisteredFactory[] = [];
   for (const f of factories) {
-    const repos = await factoryRepositories(f);
+    const repos = await factoryRepositories(f, options.fetch === true);
     const hit = repos.some(
       (r) =>
         found.some((x) => remoteMatches(r, x.repo)) ||

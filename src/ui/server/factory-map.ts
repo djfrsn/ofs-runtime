@@ -80,7 +80,8 @@ function missingRoot(entry: RegisteredFactory): DiagnosticView {
 
 /**
  * The folder the map reads the factory from: its working tree, or the commit its source branch
- * names as last fetched (a viewer never fetches; D-ref-1). A source that cannot be read is a
+ * names as last fetched, from the copy a task or `ofs register` wrote (a viewer neither fetches
+ * nor writes a copy; D-ref-4). A source that cannot be read, or a commit not copied yet, is a
  * diagnostic that names the setting.
  */
 async function mapRoot(
@@ -94,6 +95,7 @@ async function mapRoot(
     const read = await sources.readSource(entry, env, {
       withState: false,
       fetch: false,
+      copy: false,
     });
     return { root: read.root };
   } catch (error) {

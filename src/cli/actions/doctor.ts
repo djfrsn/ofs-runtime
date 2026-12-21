@@ -245,7 +245,16 @@ async function checkFactory(
     return;
   }
   try {
-    const prepared = await runtime.prepare(entry);
+    // `--offline` reaches no remote: a branch source is read as it was last fetched (D-ref-4).
+    const prepared = await runtime.prepare(
+      entry,
+      state.offline
+        ? await runtime.source(entry, undefined, {
+            withState: false,
+            fetch: false,
+          })
+        : undefined,
+    );
     for (const w of Object.values(prepared.effective.workers))
       state.used.add(w.harness.type);
     // Warnings are printed in full: one of them says which workers run on the factory's

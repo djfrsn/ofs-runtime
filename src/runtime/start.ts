@@ -10,15 +10,15 @@ import {
   FactoryChangedError,
   StaleBuildError,
   factorySource,
+  factoryState,
 } from "../exec/factory-digest.js";
-import type { FinallyStep } from "../exec/finally-steps.js";
 import {
   TERMINAL_STATUSES,
   type Store,
   type TaskRecord,
 } from "../exec/store.js";
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
-import { readFinallySteps, taskFactoryRoot } from "./finally.js";
+import { taskFinallySteps } from "./finally.js";
 import { slotRequest } from "./machine.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
@@ -62,49 +62,89 @@ function leased(store: Store, taskId: string): boolean {
  * `x-ofs.finally` steps a dead process left unfinished. A task waiting for a due time that has
  * not come is not one: `runnable` says so, and the loop looks again at the next poll.
  */
-function runnableTasks(
+async function runnableTasks(
+  runtime: Runtime,
+  entry: RegisteredFactory,
   store: Store,
-  stepsOf: (taskId: string) => readonly FinallyStep[],
-) {
-  return store
-    .listTasks()
-    .filter(
-      (t) => runnable(store, t.id, stepsOf(t.id)) && !leased(store, t.id),
-    );
+  held: (task: TaskRecord) => boolean,
+): Promise<TaskRecord[]> {
+  const out: TaskRecord[] = [];
+  for (const task of store.listTasks()) {
+    if (held(task) || leased(store, task.id)) continue;
+    if (!TERMINAL_STATUSES.includes(task.status)) {
+      if (runnable(store, task.id)) out.push(task);
+      continue;
+    }
+    // The end steps of the task's own source (D-ref-2). A source that cannot be read is not
+    // "nothing owed": a task that recorded a digest is run, and the run says why it cannot.
+    const steps = await taskFinallySteps(runtime, entry, task.id);
+    const owes =
+      steps === undefined
+        ? factoryState(store, task.id).digest !== undefined
+        : runnable(store, task.id, steps);
+    if (owes) out.push(task);
+  }
+  return out;
 }
 
 const describeTask = (entry: RegisteredFactory, task: TaskRecord) =>
   `${entry.name} ${task.id}`;
 
-/** Whether the task reads its factory from a commit of a branch, not from the working tree. */
-function onCommit(
+/**
+ * The source of the files a task runs on, as a build key (D-ref-1): the commit of a branch task,
+ * else `worktree`.
+ */
+function sourceKeyOf(
   runtime: Runtime,
   entry: RegisteredFactory,
   taskId: string,
-): boolean {
+): string {
   try {
-    return factorySource(runtime.store(entry), taskId)?.source === "branch";
+    const recorded = factorySource(runtime.store(entry), taskId);
+    return recorded?.source === "branch" && recorded.commit !== undefined
+      ? recorded.commit
+      : "worktree";
   } catch {
-    return false;
+    return "worktree";
   }
 }
 
+/** What a skip sets aside: the whole factory, or the tasks of one source of its files. */
+function scope(entry: RegisteredFactory, source?: string): string {
+  return source === undefined ? entry.id : `${entry.id}\n${source}`;
+}
+
+function scopeText(source: string | undefined): string {
+  if (source === undefined) return "";
+  return source === "worktree"
+    ? ", its tasks on the working tree"
+    : `, its tasks on commit ${source.slice(0, 12)}`;
+}
+
 /**
- * The factories `ofs start` cannot use now (files that do not validate, a store that does not
- * open). Each is left alone for `delayMs` and then looked at again: a factory's files are read at
- * every run, so a file caught half-way through an edit must not stop the factory for good. The
- * reason is logged once, and again only when it changes.
+ * What `ofs start` cannot use now: a whole factory (a store that does not open), or the tasks of
+ * one source of its files (files that do not validate, on the working tree or one commit; D-ref-3).
+ * Each is left alone for `delayMs` and then looked at again: a factory's files are read at every
+ * run, so a file caught half-way through an edit must not stop the factory for good. The reason
+ * is logged once, and again only when it changes.
  */
 function brokenFactories(log: (line: string) => void, delayMs: number) {
   const known = new Map<string, { until: number; said: string }>();
+  const skippedScope = (key: string) =>
+    (known.get(key)?.until ?? 0) > Date.now();
   return {
-    skip(entry: RegisteredFactory, said: string): void {
-      if (known.get(entry.id)?.said !== said)
-        log(`skipping factory ${entry.name} (${entry.id}): ${said}`);
-      known.set(entry.id, { until: Date.now() + delayMs, said });
+    skip(entry: RegisteredFactory, said: string, source?: string): void {
+      const key = scope(entry, source);
+      if (known.get(key)?.said !== said)
+        log(
+          `skipping factory ${entry.name} (${entry.id})${scopeText(source)}: ${said}`,
+        );
+      known.set(key, { until: Date.now() + delayMs, said });
     },
-    skipped: (entry: RegisteredFactory): boolean =>
-      (known.get(entry.id)?.until ?? 0) > Date.now(),
+    /** The whole factory is set aside, or (with `source`) the tasks of that source are. */
+    skipped: (entry: RegisteredFactory, source?: string): boolean =>
+      skippedScope(scope(entry)) ||
+      (source !== undefined && skippedScope(scope(entry, source))),
   };
 }
 
@@ -138,12 +178,8 @@ function reportFailure(
   } else if (error instanceof FactoryNotRunnableError) {
     // The list holds the errors that stop the factory and the warnings found with them, so each line says which it is.
     const said = `${error.message}${error.diagnostics.map((d) => `\n  ${d.severity} ${d.code} ${d.message}`).join("")}`;
-    // A task on a branch's commit reads files of its own: only it waits (D-ref-2).
-    if (!onCommit(ctx.runtime, entry, task.id)) ctx.broken.skip(entry, said);
-    else {
-      ctx.block(key);
-      ctx.log(`${describeTask(entry, task)} cannot run: ${said}`);
-    }
+    // Only the tasks on the same files wait: the working tree's, or one commit's (D-ref-3).
+    ctx.broken.skip(entry, said, sourceKeyOf(ctx.runtime, entry, task.id));
   } else {
     ctx.result.errors += 1;
     ctx.block(key);
@@ -210,9 +246,9 @@ export async function runStartLoop(
       } finally {
         release();
         inFlight.delete(key);
-        // Close the factory's agents when none of its tasks runs any more.
-        if (![...inFlight.keys()].some((k) => k.startsWith(`${entry.id}/`)))
-          await runtime.release(entry).catch(() => undefined);
+        // Close the builds no run holds any more: a commit whose last task ended, or every
+        // build of the factory when none of its tasks runs.
+        await runtime.releaseIdle(entry).catch(() => undefined);
         wake?.();
       }
     })();
@@ -220,10 +256,10 @@ export async function runStartLoop(
   };
 
   /** Starts each runnable task of the factory that gets a slot. Returns how many still wait for one. */
-  const scheduleFactory = (
+  const scheduleFactory = async (
     config: MachineConfig,
     entry: RegisteredFactory,
-  ): number => {
+  ): Promise<number> => {
     let store: Store;
     try {
       store = runtime.store(entry);
@@ -237,13 +273,17 @@ export async function runStartLoop(
     const share =
       config.limits.factories[entry.id] ?? config.limits.factories[entry.name];
     let pending = 0;
-    // Each task's end steps from its own source: a branch task's commit (D-ref-2).
-    const stepsOf = (taskId: string) =>
-      readFinallySteps(taskFactoryRoot(entry, store, taskId, runtime.env));
-    for (const task of runnableTasks(store, stepsOf)) {
+    const held = (task: TaskRecord) => {
       const key = `${entry.id}/${task.id}`;
-      if (inFlight.has(key) || (blockedUntil.get(key) ?? 0) > Date.now())
-        continue;
+      return (
+        inFlight.has(key) ||
+        (blockedUntil.get(key) ?? 0) > Date.now() ||
+        broken.skipped(entry, sourceKeyOf(runtime, entry, task.id))
+      );
+    };
+    for (const task of await runnableTasks(runtime, entry, store, held)) {
+      // A run may have ended, or been set aside, while the list was read.
+      if (held(task)) continue;
       pending += 1;
       const slot = runtime.machine.tryAcquireSlot(
         slotRequest(entry.id, task.id, config.limits.parallelRuns, share),
@@ -261,7 +301,7 @@ export async function runStartLoop(
       let pending = 0;
       for (const entry of config.factories) {
         if (broken.skipped(entry)) continue;
-        pending += scheduleFactory(config, entry);
+        pending += await scheduleFactory(config, entry);
       }
       if (options.drain && inFlight.size === 0 && pending === 0) break;
       const pause = sleep(runtime.pollMs, options.signal);

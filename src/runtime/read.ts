@@ -27,6 +27,7 @@ import {
   type MachineConfig,
   type RegisteredFactory,
 } from "../registry/config.js";
+import { viewedSourceFolder } from "../registry/factory-repositories.js";
 import { readMachineStatus, type MachineStatus } from "./machine.js";
 import {
   allStores,
@@ -336,7 +337,7 @@ export class ReadHome implements StoreSource {
   private configCache: { mtimeMs: number; config: MachineConfig } | undefined;
   private readonly repoCache = new Map<
     string,
-    { mtimeMs: number; repos: string[] }
+    { file: string; mtimeMs: number; repos: string[] }
   >();
 
   constructor(options: ReadHomeOptions = {}) {
@@ -438,9 +439,15 @@ export class ReadHome implements StoreSource {
     }
   }
 
-  /** `owner/name` of each repository the factory's factory.yaml declares (read, not validated; empty when unreadable). */
+  /**
+   * `owner/name` of each repository the factory's factory.yaml declares, from its source: the
+   * working tree, or a branch's commit as last fetched (D-ref-4). Read, not validated; empty when
+   * unreadable or when that commit is not copied yet.
+   */
   repositories(entry: RegisteredFactory): string[] {
-    const file = join(entry.path, "factory.yaml");
+    const folder = viewedSourceFolder(entry, this.env);
+    if (folder === undefined) return [];
+    const file = join(folder, "factory.yaml");
     let mtimeMs: number;
     try {
       mtimeMs = statSync(file).mtimeMs;
@@ -448,7 +455,8 @@ export class ReadHome implements StoreSource {
       return [];
     }
     const cached = this.repoCache.get(entry.id);
-    if (cached && cached.mtimeMs === mtimeMs) return cached.repos;
+    if (cached?.file === file && cached.mtimeMs === mtimeMs)
+      return cached.repos;
     let repos: string[] = [];
     try {
       const data = repositoriesSchema.safeParse(
@@ -463,7 +471,7 @@ export class ReadHome implements StoreSource {
     } catch {
       repos = [];
     }
-    this.repoCache.set(entry.id, { mtimeMs, repos });
+    this.repoCache.set(entry.id, { file, mtimeMs, repos });
     return repos;
   }
 

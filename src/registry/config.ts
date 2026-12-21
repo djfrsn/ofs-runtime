@@ -45,8 +45,15 @@ const absolutePath = z
 /** Seven to sixty-four hex digits: an abbreviated or full commit id (SHA-1 or SHA-256). */
 const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
 
-/** Characters and sequences `git check-ref-format` refuses, and a leading `-` (an option to git). */
-const NOT_A_NAME = /[\s~^:?*[\\]|\.\.|\/\/|@\{|^[-/.]|[/.]$|\.lock$|\/\./;
+/**
+ * Characters and sequences `git check-ref-format` refuses (`.lock` at the end of any part), and
+ * a leading `-` (an option to git).
+ */
+const NOT_A_NAME =
+  /[\s~^:?*[\\]|\.\.|\/\/|@\{|^[-/.]|[/.]$|\.lock(?:\/|$)|\/\./;
+
+/** A part named `HEAD`: `origin/HEAD` is an alias of the remote's default branch, not a branch. */
+const HEAD_PART = /(?:^|\/)HEAD$/;
 
 /**
  * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, D-ref-1);
@@ -58,8 +65,8 @@ export function branchSourceProblem(name: string): string | undefined {
     return "must name a branch (for example origin/main or main)";
   if (COMMIT_ID.test(name))
     return "a commit id is not accepted: name a branch, which moves (for example origin/main or main)";
-  if (name === "HEAD" || name === "@" || name.startsWith("refs/"))
-    return "must be the short name of a branch (for example origin/main or main)";
+  if (HEAD_PART.test(name) || name === "@" || name.startsWith("refs/"))
+    return "must be the short name of a branch (for example origin/main or main), not HEAD or an alias";
   const control = [...name].some((c) => c < " " || c === "\u007f");
   if (control || NOT_A_NAME.test(name)) return "is not a branch name";
   return undefined;

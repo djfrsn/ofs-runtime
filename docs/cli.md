@@ -192,6 +192,7 @@ that would, and says so in that check's own line instead of answering it:
 | `<factory> stacks` (`gh extension list`) | the same `gh` run, for the same reason |
 | the installation token of an `app` identity | one request to the forge; the key file is still checked — that it is in an allowed place, can be read and parses as a private key |
 | the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
+| the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
 
 What is left still answers the question that fails most often and needs nothing outside this
