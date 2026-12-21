@@ -1,4 +1,5 @@
-# Every change appends rows to the table of decisions. Union merging keeps the rows of both sides,
-# so two branches that each added rows merge without a conflict. It does not number them: rows
-# arrive with the placeholder ids their branches gave them (`node scripts/number-decisions.mjs`).
+# A change keeps its decisions in a file of its own (docs/decisions/, see the head of
+# docs/decisions.md), so branches do not meet in the table. For a branch that still appends a
+# row to the table, union merging keeps the rows of both sides where git itself merges; the
+# forge does not apply it.
 docs/decisions.md merge=union

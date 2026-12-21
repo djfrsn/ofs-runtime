@@ -53,7 +53,7 @@ It never runs in CI. Choose the adapter and model with `OFS_REAL_ADAPTER` and `O
 - **Design against the principles.** [`docs/principles.md`](docs/principles.md) says what the
   project is (a small core others build on), how it behaves and who it is for. A change that gives one up says so in `docs/decisions.md`.
 - **Follow the spec.** The pinned version is in `schemas/ofs-0.2.0/SOURCE.md`. Where the spec
-  leaves a choice open, take the simplest one and add a row to `docs/decisions.md`.
+  leaves a choice open, take the simplest one and record it as a decision, in a file of your change under `docs/decisions/` (the head of `docs/decisions.md` says how).
 - **Enforce in code.** If the spec says a runtime must reject what it cannot enforce, reject it.
 - **Gates are for people.** Nothing an agent can call may answer a gate, cancel or retry a task.
   A gate may also be answered by a delegate a person declared (`ofs answer --as`,
