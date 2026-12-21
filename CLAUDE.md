@@ -29,7 +29,8 @@ started them read only their stage times.
    number that held. Record every batch there. Give each task a ticket key, and tasks of one
    batch different areas of the code. If a request is broad, split it. "Different areas" is
    judged by files, not by features: before a batch, name the files each task will change, and
-   start two tasks side by side only when those lists do not meet. Tasks that each add a field
+   start two tasks side by side only when those lists do not meet, other than in files where each
+   only appends (the list of events, the table of decisions): say so in both requests. Tasks that each add a field
    to the same records or a section to the same document go one after another. Four tasks that
    met in the task records, the read path and `docs/cli.md` once took 50 minutes to merge, 32
    conflicts in the last of them alone.
