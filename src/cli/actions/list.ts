@@ -1,4 +1,5 @@
 /** The work of `ofs list`; `src/cli/commands/list.ts` declares the command. */
+import { sourceSettingText } from "../../registry/config.js";
 import { listFactories } from "../../runtime/api.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
@@ -24,7 +25,7 @@ export function listAction(
       );
     for (const f of factories) {
       context.io.stdout(
-        `${f.name} (${f.id})\n  path: ${f.path}\n  tasks: ${f.tasks.running} running, ${f.tasks.queued} queued, ${f.tasks.waiting_gate} waiting at a gate, ${f.tasks.waiting_retry} waiting to run a command again; open gates: ${f.openGates}\n`,
+        `${f.name} (${f.id})\n  path: ${f.path}\n  source: ${sourceSettingText(f.source)}\n  tasks: ${f.tasks.running} running, ${f.tasks.queued} queued, ${f.tasks.waiting_gate} waiting at a gate, ${f.tasks.waiting_retry} waiting to run a command again; open gates: ${f.openGates}\n`,
       );
     }
     return EXIT.ok;

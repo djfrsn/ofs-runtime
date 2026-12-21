@@ -157,7 +157,8 @@ export async function runStartLoop(
     const run = (async () => {
       try {
         // A build of the files as they are now; a task still running on an older one keeps it.
-        const use = await runtime.use(entry);
+        // Read from the task's own source: a branch task stays on its commit (D-ref-2).
+        const use = await runtime.use(entry, task.id);
         let outcome: RunOutcome;
         try {
           outcome = await use.build.executor.run(task.id);

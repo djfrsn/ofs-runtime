@@ -21,11 +21,12 @@ import {
   factoryState,
   type FactoryState,
 } from "../exec/factory-digest.js";
+import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
 import type { TaskResolution } from "../exec/resolution.js";
-import type { GateMode } from "../exec/events.js";
+import type { GateMode, OfsEvent } from "../exec/events.js";
 import {
   TERMINAL_STATUSES,
   type GateRecord,
@@ -105,6 +106,12 @@ export interface TaskSummary {
    * task created before 0.2.3 that no process has touched since.
    */
   factoryDigest?: string;
+  /**
+   * Where the task's factory was read from, from its `task.created` (D-ref-1): the source, the
+   * commit, and for the working tree its branch, how far behind and whether it had uncommitted
+   * changes. Absent for a task created before it was recorded.
+   */
+  factorySource?: FactorySourceRecord;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
   /**
@@ -225,7 +232,19 @@ export function taskSummary(
   if (stack !== undefined) out.stack = stack;
   const artifacts = taskArtifacts(events);
   if (artifacts.length > 0) out.artifacts = artifacts;
+  const source = recordedSource(events);
+  if (source !== undefined) out.factorySource = source;
   return out;
+}
+
+/** Where the task's factory was read from, from its `task.created` among `events` (D-ref-1). */
+function recordedSource(
+  events: readonly OfsEvent[],
+): FactorySourceRecord | undefined {
+  const created = events.find((e) => e.type === "task.created");
+  return created?.type === "task.created"
+    ? created.payload.factorySource
+    : undefined;
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */

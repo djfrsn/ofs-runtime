@@ -3,7 +3,7 @@
  * `GIT_DIR`-style variables, and with `core.hooksPath` pointed at nothing for commands that
  * would run the user's hooks.
  */
-import { execFile, execFileSync } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseRemoteUrl, type RemoteRepo } from "./remote.js";
@@ -63,6 +63,43 @@ export function git(
         else fail(error);
       },
     );
+  });
+}
+
+/**
+ * Runs `git -C <cwd> <args>` with `input` on its standard input, and returns its output as bytes
+ * (`git cat-file --batch` writes file contents, which are not always text). Never throws for a
+ * non-zero exit; throws when git cannot be started.
+ */
+export function gitBytes(
+  cwd: string,
+  args: readonly string[],
+  input: string,
+): Promise<{ code: number; stdout: Buffer; stderr: string }> {
+  return new Promise((done, fail) => {
+    const child = spawn("git", ["-C", cwd, ...args], {
+      env: gitEnv(),
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+    child.on("error", (error: NodeJS.ErrnoException) =>
+      fail(
+        error.code === "ENOENT"
+          ? new Error("git is not installed or not on PATH")
+          : error,
+      ),
+    );
+    child.on("close", (code) =>
+      done({
+        code: code ?? 1,
+        stdout: Buffer.concat(out),
+        stderr: Buffer.concat(err).toString("utf8"),
+      }),
+    );
+    child.stdin.end(input);
   });
 }
 

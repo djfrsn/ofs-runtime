@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import { Ajv, type ValidateFunction } from "ajv";
 import type {
   AgentDriver,
@@ -546,6 +547,8 @@ export class Executor {
        */
       onto?: TaskOnto;
       documents?: readonly DocumentCandidate[];
+      /** Where the factory was read from (`src/runtime/factory-read.ts`, D-ref-1). */
+      factorySource?: FactorySourceRecord;
     } = {},
   ): TaskRecord {
     const root = this.graph.root;
@@ -589,6 +592,8 @@ export class Executor {
       if (options.ticket !== undefined) created.ticket = options.ticket;
       if (options.effort !== undefined) created.effort = options.effort;
       if (options.onto !== undefined) created.onto = options.onto;
+      if (options.factorySource !== undefined)
+        created.factorySource = options.factorySource;
       this.store.append(
         taskId,
         [

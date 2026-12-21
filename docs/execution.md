@@ -177,6 +177,38 @@ under (decisions 256 to 260, roadmap E7):
 - A task created before 0.2.3 has no digest. Its first run records the digest it
   sees in `factory.digest_recorded` (`late: true`) and continues.
 
+### Where the files come from
+
+A registered factory is read from its **working tree** or from a **branch**
+([`config.md`](config.md#where-a-factory-is-read-from), decisions D-ref-1 to D-ref-3).
+`task.created` records which in `factorySource`: the source (`worktree` or `branch`), the
+commit, and
+
+- for a branch: the branch named, and `fetchFailed` when the fetch of a remote-tracking branch
+  failed and the commit already there was used;
+- for the working tree: the branch checked out (`checkedOut`, absent on a detached HEAD), its
+  `upstream` and how many commits it is `behind` that upstream as last fetched (absent without
+  one), and whether the factory's folder had uncommitted changes (`dirty`, untracked files
+  included). A folder outside git records only the source.
+
+`ofs show` says it in one line (`factory read from:`), and `--json`, the MCP task record and the
+control room's `/api/task/<id>` carry it as `factorySource`. A task created before this was
+recorded has none: it reads as "not recorded", `ofs verify` finds nothing to say about it, and it
+runs on the working tree.
+
+Every later run of a task — a resume, a retry, an answered gate, `ofs start`, the steps of its
+end — reads the factory from the **task's own source**, not from the setting as it is now. "The
+files as they are now" in the rule above means, for each source:
+
+- **Working tree**: the files in the registered folder at the time of the run. An edit there,
+  committed or not, is a change: it stops the task until a person accepts it, as above.
+- **Branch**: the files of the commit the task recorded. A later commit on the branch does not
+  reach the task, and neither does a change of the setting (another branch, or back to the
+  working tree): they affect new tasks only. The digest of a commit's files changes only when
+  something outside them does — the machine's `defaultHarness`, or a shared component a source
+  resolves to another version — and then the same rule applies: `factory.changed`, a hold,
+  and `ofs accept`, which takes the digest of the task's commit read again.
+
 What the digest covers: the factory as `validateFactory` resolves it from its
 files, before this machine's roles are applied — the effective graph after
 `extends` and imports (scopes, stages, edges, gates, prompts with their files

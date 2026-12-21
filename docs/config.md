@@ -23,6 +23,10 @@ factories:
   - id: docs-factory-8b07d4aa
     name: docs-factory
     path: /path/to/factories/docs
+    # Read the factory from what origin/main holds instead of the files in its folder
+    # (see "Where a factory is read from" below). Written by `ofs register --branch`.
+    source:
+      branch: origin/main
 
 # Repository -> local checkout (a git work tree). Key: owner/name, or forge:owner/name
 # when the factories on this machine declare the same owner/name on several forges.
@@ -150,7 +154,7 @@ prices:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`. |
+| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`, and `source` (optional): where the factory's files are read from. Left out, the working tree of `path`; `{ branch: <name> }`, the commit that branch of `path`'s repository names ([below](#where-a-factory-is-read-from)). A commit id, `HEAD`, a `refs/…` name and anything that is not a branch name are refused with the config's other problems. |
 | `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | `claude-code` | Harness type of the `model:` shorthand. |
@@ -185,6 +189,42 @@ prices:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+
+## Where a factory is read from
+
+A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
+other file of its folder — is read from one of two sources (decisions D-ref-1 to D-ref-3):
+
+- **The working tree** (the default, no `source`): the files in the registered folder as they
+  are, whatever branch is checked out and whatever is not committed. This is the way to try a
+  change to a factory from your own folder.
+- **A branch** (`source.branch`): the files of the factory's folder at the commit a branch of
+  that folder's repository names, never the working tree. Name a local branch (`main`) or a
+  remote-tracking one (`origin/main`); a commit id is refused, since the source is a name that
+  moves. This is the way to say "our factory is what is on main".
+
+Set it with `ofs register <path> --branch <name>`, and change it later with the same command:
+`ofs register <path> --branch <other>` names another branch, and `ofs register <path>
+--worktree` goes back to the working tree. Registering again without either keeps the source the
+entry has. `ofs register` validates the factory from the source it sets, so a branch whose
+factory is not valid is refused. `ofs list` shows the source of each registered factory.
+
+With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
+first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, no tags, no
+hooks), and when that fetch fails the commit already there is used and the task's record says so.
+The files of the factory's folder at that commit are copied out of git's objects (no checkout)
+into `$OFS_HOME/factory-sources/<hash of the path>/<commit>/`, written once and never changed;
+the runtime runs the factory from that copy. Your checkout, index and branch are never touched;
+the fetch updates only that remote-tracking branch. A branch that does not exist, or a folder
+that is not in a git repository, refuses the task (and `ofs register`) with a message that names
+`source.branch` and how to change it.
+
+The task runs on that commit to its end: a later commit on the branch, or a change of the
+setting, affects new tasks only. A task created before this was recorded, or under the working
+tree, reads the working tree. What a retry or a resume does when the definition changed is the
+rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task records where
+its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
+`/api/task/<id>`).
 
 ## Token prices and the estimated cost of a turn
 
@@ -335,6 +375,7 @@ $OFS_HOME/
   config.yaml                          # this file
   runtime.db                           # run slots and the `ofs start` lock and heartbeat
   cache/                               # fetched components (later)
+  factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
   factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
   factories/<id>/blobs/                # long texts of the event log
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)

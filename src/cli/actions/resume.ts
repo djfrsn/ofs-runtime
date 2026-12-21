@@ -24,9 +24,14 @@ export interface ResumeFlags {
  * rule (docs/execution.md). A terminal task with none owed needs no run here; one that does is
  * completed by this process, the same as `ofs start` would (`Executor.run`, `runnable`).
  */
-function owesFinally(runtime: Runtime, taskId: string): boolean {
+async function owesFinally(runtime: Runtime, taskId: string): Promise<boolean> {
   const { entry, store } = locateTask(runtime, taskId);
-  const steps = readFinallySteps(entry.path);
+  // The steps of the task's own source, a branch task's commit (D-ref-2).
+  const root = await runtime.source(entry, taskId, false).then(
+    (read) => read.root,
+    () => entry.path,
+  );
+  const steps = readFinallySteps(root);
   if (steps.length === 0) return false;
   return pendingFinally(store.eventsOf(taskId, FINALLY_LOG_TYPES), steps);
 }
@@ -45,7 +50,7 @@ export function resumeAction(
     if (
       !opts.json &&
       ["completed", "failed", "cancelled"].includes(task.status) &&
-      !owesFinally(runtime, task.id)
+      !(await owesFinally(runtime, task.id))
     ) {
       io.stdout(
         `${named} is ${task.status}${task.status === "failed" ? `; retry it with: ofs retry ${task.id}` : ""}\n`,

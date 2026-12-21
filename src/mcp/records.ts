@@ -3,6 +3,7 @@
  * stays small; every gate carries the command the human runs and the statement that the agent
  * must not run it.
  */
+import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import { costTotalsText } from "../exec/turn-cost.js";
 import type { GateSummary, TaskDetail, TaskSummary } from "../runtime/api.js";
@@ -159,6 +160,12 @@ export interface AgentTask {
    * `effort`), when it asked for one.
    */
   effort?: Record<string, string>;
+  /**
+   * Where the task's factory was read from (the working tree or a branch, the commit, and for
+   * the working tree its state), from its `task.created`; absent for a task created before it
+   * was recorded (D-ref-1).
+   */
+  factorySource?: FactorySourceRecord;
 }
 
 export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
@@ -179,6 +186,8 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.onto !== undefined) out.onto = task.onto.task;
   if (task.effort !== undefined) out.effort = task.effort;
+  if (task.factorySource !== undefined)
+    out.factorySource = { ...task.factorySource };
   if (task.delivery !== undefined) {
     out.pullRequest = {
       url: task.delivery.url,

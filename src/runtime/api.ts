@@ -14,6 +14,7 @@ import { ticketKeyProblem } from "../deliver/tracker.js";
 import type { DocumentCandidate } from "../documents/attach.js";
 import { effortProblem, type TaskEffort } from "../exec/effort.js";
 import type { RiskTier } from "../exec/events.js";
+import type { FactorySourceRecord } from "../exec/factory-source-types.js";
 import { gateNoteView } from "../exec/gate-note.js";
 import { taskWorkspacePath } from "../exec/home.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
@@ -183,10 +184,11 @@ export async function startTask(
   options: StartOptions,
 ): Promise<StartResult> {
   const entry = await chooseFactory(runtime, options.factory);
-  // The factory as its files are now, also in a process that built it before (260).
+  // The factory as its files are now, also in a process that built it before (260), read from
+  // the source the machine config names now; the task records it (D-ref-1).
   const use = await runtime.use(entry);
   try {
-    return await startOn(runtime, use.build, options);
+    return await startOn(runtime, use.build, options, use.source);
   } finally {
     await use.done();
   }
@@ -291,12 +293,13 @@ async function startOn(
   runtime: Runtime,
   prepared: FactoryRuntime,
   options: StartOptions,
+  factorySource: FactorySourceRecord,
 ): Promise<StartResult> {
   const { entry } = prepared;
   refuseStart(prepared, options);
   const createOptions: NonNullable<
     Parameters<typeof prepared.executor.createTask>[1]
-  > = {};
+  > = { factorySource };
   if (options.entryStage !== undefined)
     createOptions.entryStage = options.entryStage;
   if (options.risk !== undefined) createOptions.risk = options.risk;
@@ -332,7 +335,8 @@ export async function continueTask(
   hooks: RunHooks = {},
 ): Promise<RunSummary> {
   const { entry, store, task } = locateTask(runtime, named);
-  const use = await runtime.use(entry);
+  // The task's own source: a branch task stays on its commit (D-ref-2).
+  const use = await runtime.use(entry, task.id);
   try {
     const out = await runTask(
       runtime,

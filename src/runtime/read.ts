@@ -58,6 +58,11 @@ export interface FactorySummary {
   id: string;
   name: string;
   path: string;
+  /**
+   * Where new tasks read the factory from, when it is a branch (`source.branch`, D-ref-1);
+   * absent for the working tree.
+   */
+  source?: { branch: string };
   /** Tasks per status. */
   tasks: Record<TaskStatus, number>;
   openGates: number;
@@ -76,13 +81,15 @@ export function listFactories(runtime: StoreSource): FactorySummary[] {
       cancelled: 0,
     };
     for (const t of store.listTasks()) tasks[t.status] += 1;
-    return {
+    const summary: FactorySummary = {
       id: entry.id,
       name: entry.name,
       path: entry.path,
       tasks,
       openGates: answerableGates(store).length,
     };
+    if (entry.source !== undefined) summary.source = { ...entry.source };
+    return summary;
   });
 }
 

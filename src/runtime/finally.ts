@@ -68,7 +68,7 @@ export async function underOwnFactory(
   const own = factoryState(store, taskId).digest;
   if (own === undefined) return false;
   try {
-    const use = await runtime.use(entry);
+    const use = await runtime.use(entry, taskId);
     try {
       return use.build.executor.digest === own;
     } finally {
@@ -82,6 +82,8 @@ export async function underOwnFactory(
 export interface FinallyForOptions {
   /** The machine's rule for the environment of commands the runtime runs (docs/config.md). */
   commands: CommandEnvRule;
+  /** The folder the task's factory is read from (D-ref-1). Default: the registered folder. */
+  root?: string;
   /** Called before each step runs, so a command can print it. */
   onStep?: (step: FinallyStep) => void;
 }
@@ -96,7 +98,7 @@ export async function runFinallyForTask(
   taskId: string,
   options: FinallyForOptions,
 ): Promise<FinallyRunResult> {
-  const steps = readFinallySteps(entry.path);
+  const steps = readFinallySteps(options.root ?? entry.path);
   if (steps.length === 0) return { ran: [], dangling: [] };
   const run: Parameters<typeof runFinallySteps>[0] = {
     store,

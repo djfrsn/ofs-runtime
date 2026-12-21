@@ -17,6 +17,7 @@ import {
 } from "./config.js";
 import { roleDiagnostics } from "../review/machine.js";
 import { realPath, remotes, workTreeRoot } from "./git.js";
+import type { SourceChoice } from "./register-source.js";
 import {
   checkoutFor,
   describeRemote,
@@ -283,18 +284,30 @@ export interface RegisterResult {
   repositories: Array<{ repo: string; checkout?: string }>;
 }
 
-/** Validates the factory at `path` and records it. `checkouts` maps `owner/name` keys to directories. */
+/**
+ * Validates the factory at `path`, from the source it will be read from (D-ref-1), and records
+ * it. `checkouts` maps `owner/name` keys to directories; `source` sets or resets the source.
+ */
 export async function registerFactory(
   path: string,
-  options: { checkouts?: Record<string, string>; env?: NodeJS.ProcessEnv } = {},
+  options: {
+    checkouts?: Record<string, string>;
+    env?: NodeJS.ProcessEnv;
+    source?: SourceChoice;
+  } = {},
 ): Promise<RegisterResult> {
   const env = options.env ?? process.env;
   if (!existsSync(path) || !statSync(path).isDirectory())
     throw new RegistryError(`${path} is not a directory`);
   const root = realPath(path);
   const config = readConfig(env);
+  const existing = config.factories.find((f) => f.path === root);
+  // Loaded here: selecting a factory reads no git source (373).
+  const { registerSource } = await import("./register-source.js");
+  const chosen = await registerSource(root, existing, options.source, env);
+  if ("refused" in chosen) throw new RegistryError(chosen.refused);
   const { validateFactory } = await validator();
-  const { effective, diagnostics } = await validateFactory(root, {
+  const { effective, diagnostics } = await validateFactory(chosen.read.root, {
     defaultHarnessType: config.defaultHarness,
     ...componentSourceOptions(config, env),
   });
@@ -319,11 +332,13 @@ export async function registerFactory(
     name: effective.name,
     path: root,
   };
+  if (chosen.source !== undefined) entry.source = chosen.source;
   const warnings: string[] = [];
   let created = true;
   updateConfig(env, (c) => {
     const same = c.factories.find((f) => f.path === root);
     if (same) {
+      delete same.source;
       created = false;
       if (same.id !== entry.id) {
         warnings.push(

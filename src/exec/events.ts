@@ -7,6 +7,7 @@ import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { GateNotePayloadMap } from "./gate-note-types.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { Position } from "./position.js";
 import type {
@@ -101,6 +102,8 @@ export interface PayloadMap extends ModulePayloads {
     onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;
+    /** Where the factory was read from (docs/execution.md, D-ref-1); absent before it was recorded. */
+    factorySource?: FactorySourceRecord;
   };
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };

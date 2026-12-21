@@ -382,7 +382,30 @@ export interface TaskDeliveryView {
   stack?: string[];
 }
 
+/**
+ * Where a task's factory was read from, as its `task.created` records it (docs/execution.md,
+ * D-ref-1): the working tree of the registered folder, or the commit a branch named.
+ */
+export interface FactorySourceView {
+  source: "worktree" | "branch";
+  /** `branch`: the branch the machine config named. */
+  branch?: string;
+  /** The commit read (`branch`) or checked out (`worktree`); absent outside a git repository. */
+  commit?: string;
+  /** `branch`: why the fetch failed; the commit already there was used. */
+  fetchFailed?: string;
+  /** `worktree`: the branch checked out; absent on a detached HEAD. */
+  checkedOut?: string;
+  upstream?: string;
+  /** `worktree`: commits behind the upstream, as last fetched. */
+  behind?: number;
+  /** `worktree`: whether the factory's folder had uncommitted changes. */
+  dirty?: boolean;
+}
+
 export interface TaskDetailView extends TaskRowView {
+  /** Where the task's factory was read from; absent for a task created before it was recorded. */
+  factorySource?: FactorySourceView;
   request: string;
   failureReason?: string;
   position: { scopes: string[]; phase: string; stage?: string };

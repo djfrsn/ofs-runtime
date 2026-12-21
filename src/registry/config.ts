@@ -42,6 +42,38 @@ const absolutePath = z
   .min(1)
   .refine((p) => isAbsolute(p), { message: "must be an absolute path" });
 
+/** Seven to sixty-four hex digits: an abbreviated or full commit id (SHA-1 or SHA-256). */
+const COMMIT_ID = /^[0-9a-f]{7,64}$/i;
+
+/** Characters and sequences `git check-ref-format` refuses, and a leading `-` (an option to git). */
+const NOT_A_NAME = /[\s~^:?*[\\]|\.\.|\/\/|@\{|^[-/.]|[/.]$|\.lock$|\/\./;
+
+/**
+ * Why `name` cannot be the branch of a factory's `source.branch` (docs/config.md, D-ref-1);
+ * undefined when it can. A short branch name, local (`main`) or remote-tracking (`origin/main`).
+ * A commit id is refused: the source is a name that moves.
+ */
+export function branchSourceProblem(name: string): string | undefined {
+  if (name === "")
+    return "must name a branch (for example origin/main or main)";
+  if (COMMIT_ID.test(name))
+    return "a commit id is not accepted: name a branch, which moves (for example origin/main or main)";
+  if (name === "HEAD" || name === "@" || name.startsWith("refs/"))
+    return "must be the short name of a branch (for example origin/main or main)";
+  const control = [...name].some((c) => c < " " || c === "\u007f");
+  if (control || NOT_A_NAME.test(name)) return "is not a branch name";
+  return undefined;
+}
+
+/** A registered factory's source setting in words (`ofs register`, `ofs list`). */
+export function sourceSettingText(
+  source: { branch: string } | undefined,
+): string {
+  return source === undefined
+    ? "the working tree"
+    : `branch ${source.branch}, read at the commit it names when a task is created`;
+}
+
 /** `owner/name` (the owner may hold `/`, as GitLab groups do), or `forge:owner/name` when ambiguous. */
 export const CHECKOUT_KEY =
   /^(?:([A-Za-z0-9][A-Za-z0-9_.-]*):)?([^\s:/]+(?:\/[^\s:/]+)*)\/([^\s:/]+)$/;
@@ -53,6 +85,20 @@ const factoryEntrySchema = z
     name: z.string().min(1),
     /** Absolute (real) path of the factory root. */
     path: absolutePath,
+    /**
+     * Where the factory's files are read from (docs/config.md, D-ref-1): absent, the working
+     * tree of `path`; `branch`, the commit that branch of `path`'s repository names.
+     */
+    source: z
+      .object({
+        branch: z.string().superRefine((name, ctx) => {
+          const problem = branchSourceProblem(name);
+          if (problem !== undefined)
+            ctx.addIssue({ code: "custom", message: problem });
+        }),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

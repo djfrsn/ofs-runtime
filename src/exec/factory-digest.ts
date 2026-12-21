@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import type { EffectiveFactory } from "../model/types.js";
 import { newEvent, type PayloadMap } from "./events.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { TaskHold } from "./hold-types.js";
 import { rootRunId } from "./ids.js";
 import type { Store } from "./store.js";
@@ -131,6 +132,20 @@ export function factoryState(store: Store, taskId: string): FactoryState {
   )
     state.pending = pending.change;
   return state;
+}
+
+/**
+ * Where the task's factory was read from, from its `task.created` (D-ref-1); undefined for a
+ * task created before the source was recorded.
+ */
+export function factorySource(
+  store: Store,
+  taskId: string,
+): FactorySourceRecord | undefined {
+  const [created] = store.eventsOf(taskId, ["task.created"]);
+  return created?.type === "task.created"
+    ? created.payload.factorySource
+    : undefined;
 }
 
 /** The run stops because the factory changed since the task started. */

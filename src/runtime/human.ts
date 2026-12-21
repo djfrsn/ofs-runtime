@@ -188,6 +188,8 @@ export async function cancelTask(
     const config = runtime.config();
     const run: Parameters<typeof runFinallyForTask>[3] = {
       commands: { parent: runtime.env, pass: config.commands.env.pass },
+      // The steps of the task's own source: a branch task's commit (D-ref-2).
+      root: (await runtime.source(entry, taskId, false)).root,
     };
     if (options.onFinallyStep !== undefined) run.onStep = options.onFinallyStep;
     await runFinallyForTask(entry, store, taskId, run);
@@ -273,7 +275,8 @@ export async function acceptFactoryChange(
 ): Promise<AcceptedChange> {
   assertHuman(runtime, "accept a factory change");
   const { entry, store, task } = locateTask(runtime, named);
-  const digest = await runtime.freshDigest(entry);
+  // From the task's own source: the working tree as it is now, or the task's commit (D-ref-2).
+  const digest = await runtime.freshDigest(entry, task.id);
   const accepted = acceptFactory(store, task.id, digest, actorOf(actor));
   const out: AcceptedChange = {
     task: taskSummary(entry, store.getTask(task.id) ?? task, store),
@@ -295,11 +298,17 @@ export async function acceptFactoryChanges(
 ): Promise<AcceptedChange[]> {
   assertHuman(runtime, "accept a factory change");
   const store = runtime.store(entry);
-  const digest = await runtime.freshDigest(entry);
+  // Each task from its own source (D-ref-2); one read per source.
+  const digests = new Map<string, Promise<string>>();
   const out: AcceptedChange[] = [];
   for (const task of store.listTasks()) {
     if (TERMINAL_STATUSES.includes(task.status)) continue;
     const current = factoryState(store, task.id).digest;
+    if (current === undefined) continue;
+    const key = (await runtime.source(entry, task.id, false)).key;
+    const reading = digests.get(key) ?? runtime.freshDigest(entry, task.id);
+    digests.set(key, reading);
+    const digest = await reading;
     if (current === undefined || current === digest) continue;
     acceptFactory(store, task.id, digest, actorOf(actor));
     out.push({

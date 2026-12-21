@@ -96,7 +96,7 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`).
 
-### `ofs register <path> [--checkout owner/name=<dir> ...] [--json]`
+### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
 Validates the factory and records it in the machine config. Registering the same folder again
 refreshes its entry. Each `--checkout` maps a repository as `ofs checkout` does.
@@ -105,6 +105,18 @@ refreshes its entry. Each `--checkout` maps a repository as `ofs checkout` does.
 $ ofs register ../factories/web --checkout example-org/web=.
 registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
   repository example-org/web: /path/to/src/web
+```
+
+`--branch <name>` reads the factory from a branch of its folder's repository (`origin/main`,
+`main`) instead of the files in the folder, and validates it from there; `--worktree` goes back to
+the files in the folder. Given again, either one changes the source; without either the entry
+keeps the one it has. A commit id is refused, as is giving both. See
+[`config.md`](config.md#where-a-factory-is-read-from).
+
+```console
+$ ofs register ../factories/web --branch origin/main
+updated web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
+  source: branch origin/main, read at the commit it names when a task is created
 ```
 
 ### `ofs unregister <factory>`
@@ -138,9 +150,11 @@ example-org/web -> /path/to/src/web2
 
 ### `ofs list [--json]`
 
-Registered factories with their path, running and queued tasks, tasks waiting at a gate, tasks
-waiting to run a command again ([`execution.md`](execution.md#running-a-command-again-later)),
-and open gates.
+Registered factories with their path, where new tasks read the factory from (`source: the
+working tree`, or `source: branch origin/main, …`; field `source` with `--json`, present for a
+branch; [`config.md`](config.md#where-a-factory-is-read-from)), running and queued tasks, tasks
+waiting at a gate, tasks waiting to run a command again
+([`execution.md`](execution.md#running-a-command-again-later)), and open gates.
 
 ### `ofs doctor [--no-sessions] [--offline] [--json]`
 
@@ -665,7 +679,11 @@ The **ticket key** of the task on a line of its own when it carries one (`ticket
 control room's API); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
-what holds the task until a person acts (a line `held: ...` for each, field `holds` with
+where the factory was read from in one line (`factory read from: branch origin/main at
+1a2b3c4d5e6f`, or `the working tree, on main at …, 3 commits behind origin/main as last fetched,
+uncommitted changes in the factory's folder`, or `not recorded` for a task from before it was
+recorded; field `factorySource`, also in the MCP task record and the control room's API —
+[`execution.md`](execution.md#where-the-files-come-from)), what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
 (`effort: worker=high`, field `effort`), workspace, and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the
