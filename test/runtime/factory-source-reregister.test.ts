@@ -1,5 +1,5 @@
 /**
- * Unregistering a factory and registering it again (D-reregister-1): its store stays under the
+ * Unregistering a factory and registering it again (426): its store stays under the
  * same id, so an agent may not remove a factory whose store holds tasks, nor register the path
  * again with another source than its tasks were started from. A person may, and a folder that was
  * never registered stays open to an agent. The commands run as `ofs` runs them.

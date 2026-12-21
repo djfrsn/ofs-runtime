@@ -112,7 +112,7 @@ export class Runtime {
   private readonly using = new Map<string, Promise<FactoryRuntime>>();
   /**
    * The copies of commits this runtime verified, with the state of each folder then: a task start
-   * or a poll verifies a copy's contents again only when its folder changed (D-snapcheck-1).
+   * or a poll verifies a copy's contents again only when its folder changed (427).
    */
   private readonly snapshots: CheckedSnapshots = new Map();
 

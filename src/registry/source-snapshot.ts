@@ -4,7 +4,7 @@
  * checked out: `ls-tree` lists the files and `cat-file --batch` reads them, with git's object
  * replacement turned off so the recorded commit is the files that run. The copy is written whole
  * into a temporary folder and renamed into place, once per commit, and verified against the
- * commit before it is reused (`snapshot-check.ts`, D-snapcheck-1).
+ * commit before it is reused (`snapshot-check.ts`, 427).
  *
  * The copy keeps the repository's layout under `tree/`, and `factory-path` names the factory's
  * folder in it: beside the factory's folder it holds each folder of the same repository its
@@ -405,7 +405,7 @@ export interface SnapshotOptions {
 
 /**
  * The folder holding the factory's files at `commit`, copied out of git the first time. Before a
- * copy is reused it is verified against the commit (D-snapcheck-1): the same paths and the same
+ * copy is reused it is verified against the commit (427): the same paths and the same
  * contents by git's object ids. A copy that is not whole (a part removed by hand) or does not
  * match is removed, copied again and the rebuild logged: a copy is only a cache of git's
  * objects. A copy `checked` holds with its folder unchanged is not verified again.

@@ -1,6 +1,6 @@
 /**
  * Whether a copy of a commit (`source-snapshot.ts`) still holds the commit's files, and only them
- * (docs/config.md, D-snapcheck-1): the same paths, and the same contents by git's own object
+ * (docs/config.md, 427): the same paths, and the same contents by git's own object
  * ids, not by size. A copy is verified when a process first uses it and again only when the
  * state of its folder changed (`folderStamp`), so a scheduler's poll reads no file's content.
  */

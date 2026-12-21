@@ -55,7 +55,7 @@ export function factorySnapshotPath(
 
 /**
  * `$OFS_HOME/factory-sources/rebuilt.log`: one line for each copy of a commit that did not match
- * the commit and was rebuilt from git (D-snapcheck-1).
+ * the commit and was rebuilt from git (427).
  */
 export function factorySourcesLog(
   env: NodeJS.ProcessEnv = process.env,

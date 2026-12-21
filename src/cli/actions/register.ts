@@ -55,7 +55,7 @@ export async function registerAction(
       checkouts,
       env,
       // Only a person changes where a registered factory, or the factory of a store's tasks,
-      // is read from (414, D-reregister-1).
+      // is read from (414, 426).
       confirmSourceChange: async (factory) => {
         const { humanTerminal } = await import("../human-terminal.js");
         humanTerminal(

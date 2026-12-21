@@ -52,7 +52,7 @@ export interface ReadOptions {
    * resolution (417).
    */
   at?: BranchCommit | undefined;
-  /** The copies this process verified already (D-snapcheck-1). */
+  /** The copies this process verified already (427). */
   checked?: CheckedSnapshots | undefined;
 }
 

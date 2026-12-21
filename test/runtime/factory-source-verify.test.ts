@@ -1,5 +1,5 @@
 /**
- * The copy of a commit is verified against the commit before it is reused (D-snapcheck-1): an
+ * The copy of a commit is verified against the commit before it is reused (427): an
  * edit that keeps a file's size, or a file added to the copy, makes the copy be rebuilt from git
  * and the rebuild logged; a resumed task runs its committed definition; one process verifies an
  * unchanged copy once; a factory read from its working tree has no copy at all.

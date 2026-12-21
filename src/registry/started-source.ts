@@ -1,5 +1,5 @@
 /**
- * The source a factory's tasks were started from, read from its state store (D-reregister-1).
+ * The source a factory's tasks were started from, read from its state store (426).
  * The registry entry is not the only record of where a factory is read from: unregistering keeps
  * the store, and registering the same name and path again finds it under the same id. So removing
  * an entry whose store holds tasks, and registering a path whose store's newest task was started

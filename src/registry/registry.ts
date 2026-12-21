@@ -256,7 +256,7 @@ export async function registerFactory(
     checkouts?: Record<string, string>;
     env?: NodeJS.ProcessEnv;
     source?: SourceChoice;
-    /** Called with the factory's name before its source changes (414, D-reregister-1); throws to refuse. */
+    /** Called with the factory's name before its source changes (414, 426); throws to refuse. */
     confirmSourceChange?: (factory: string) => void | Promise<void>;
   } = {},
 ): Promise<RegisterResult> {
@@ -366,7 +366,7 @@ export async function registerFactory(
 /**
  * Removes a factory from the registry. Its state under `$OFS_HOME/factories/<id>` is kept.
  * `confirmRemoval` is called first when that state holds tasks, since registering the factory
- * again would find them under the same id (D-reregister-1); it throws to refuse.
+ * again would find them under the same id (426); it throws to refuse.
  */
 export async function unregisterFactory(
   selector: string,

@@ -10,7 +10,7 @@ export async function unregisterAction(
   const { io, setExitCode, options } = context;
   try {
     const env = options.env ?? process.env;
-    // Only a person unregisters a factory whose state holds tasks (D-reregister-1).
+    // Only a person unregisters a factory whose state holds tasks (426).
     const f = await unregisterFactory(selector, env, async (factory) => {
       const { humanTerminal } = await import("../human-terminal.js");
       humanTerminal(
