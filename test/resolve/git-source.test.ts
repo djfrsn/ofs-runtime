@@ -2,7 +2,7 @@
  * The git source against local repositories created in a temp directory (no network):
  * branches, tags, commits, a sub-path, the cache, refresh and offline behaviour.
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -27,13 +27,13 @@ let url: string;
 let first: string;
 const saved: Record<string, string | undefined> = {};
 
-function bumpMaker(version: string): string {
-  new RegistryWriter(repo).worker(
+function bumpMaker(dir: string, version: string): string {
+  new RegistryWriter(dir).worker(
     "crew/maker",
     { version, agentType: "CUSTOM", model: `maker-${version}` },
     "You build.\n",
   );
-  return commitAll(repo, `maker ${version}`);
+  return commitAll(dir, `maker ${version}`);
 }
 
 function source(
@@ -71,7 +71,7 @@ beforeAll(() => {
   first = commitAll(repo, "registry", true); // maker 1.1.0
   git(["tag", "v1"], repo);
   git(["branch", "release"], repo);
-  bumpMaker("1.2.0");
+  bumpMaker(repo, "1.2.0");
   url = pathToFileURL(repo).href;
 });
 
@@ -117,23 +117,19 @@ function fetching(): void {
   });
 
   it("reuses the cache until a refresh is requested", () => {
+    // Only this case advances main. Other cases must always see the 1.2.0 tip.
+    const changing = join(holder, "changing");
+    cpSync(repo, changing, { recursive: true });
+    const spec = { git: pathToFileURL(changing).href, ref: "main" };
     const cache = "cache-reuse";
-    expect(makerVersions(source({ ref: "main" }, cache))).toEqual([
-      "1.2.0",
-      "0.9.0",
-    ]);
-    bumpMaker("1.3.0");
-    expect(makerVersions(source({ ref: "main" }, cache))).toEqual([
-      "1.2.0",
-      "0.9.0",
-    ]);
-    expect(
-      makerVersions(source({ ref: "main" }, cache, { refresh: true })),
-    ).toEqual(["1.3.0", "0.9.0"]);
-    expect(makerVersions(source({ ref: "main" }, cache))).toEqual([
+    expect(makerVersions(source(spec, cache))).toEqual(["1.2.0", "0.9.0"]);
+    bumpMaker(changing, "1.3.0");
+    expect(makerVersions(source(spec, cache))).toEqual(["1.2.0", "0.9.0"]);
+    expect(makerVersions(source(spec, cache, { refresh: true }))).toEqual([
       "1.3.0",
       "0.9.0",
     ]);
+    expect(makerVersions(source(spec, cache))).toEqual(["1.3.0", "0.9.0"]);
   });
 
   it("reads a registry below a sub-path of the repository", () => {
