@@ -1,5 +1,5 @@
 /** The work of `ofs inbox`; `src/cli/commands/inbox.ts` declares the command. */
-import { listOpenGates } from "../../runtime/api.js";
+import { listOpenGates } from "../../runtime/read.js";
 import type { CliContext } from "../context.js";
 import { EXIT } from "../exit.js";
 import { formatGate, json, withRuntime } from "../shared.js";
