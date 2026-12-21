@@ -203,6 +203,15 @@ not seen, and a copy of `node` made per test (the old fake `gh`) cost the machin
 hard link: a link is the machine's own `node`, and decision 386 says what that cost). The counter's last
 column says how many seconds ago the started program was written when that is under a minute.
 
+Windows CI lists the ten slowest files in the job summary, including on passing runs.
+The Vitest JSON report measures from the first test start through the last test finish.
+File spans overlap and omit setup before the first test. Use the job step duration for
+the total. To inspect a local report, run `node .github/windows-summary.mjs vitest-report.json`.
+
+To profile browser accessibility and layout checks, build once with `npm run build`, then run
+`OFS_UI_ACCESS_TIMING=1 npx vitest run --config vitest.browser.config.ts --reporter=default test/browser/app/access.test.ts`.
+The per-case timings are diagnostic only. All themes, schemes, views and widths still run.
+
 To count the launches of a run: `OFS_SPAWN_LOG=/tmp/spawns.tsv npx vitest run [path]`, then
 `node scripts/spawn-report.mjs /tmp/spawns.tsv` (launches per program and per test file; the log
 says whether `src/` or the test asked). `test/helpers/count-spawns.ts` sees the launches of the
