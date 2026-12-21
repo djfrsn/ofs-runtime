@@ -811,6 +811,19 @@ The control room's part of `resolve` is being designed separately.
 
 #### 0.2.6: tasks that meet on the same files
 
+**State on 2026-12-21: built, except the merge queue part.** Built as `x-ofs.deliver.sync`
+(key `X-deliver-sync`, decisions 409 to 413; [`delivery.md`](delivery.md#syncing-with-the-target-branch)):
+before the delivery checks the runtime fetches the target and merges it into the task's branch
+without touching the worktree; a clean merge is checked and pushed; a conflict goes back to the
+implementer with the files named and is reviewed again; nothing is force-pushed. A later review
+is shown the repair without the target's files (decision 423). O13 and O14 are decided
+(decisions 424 and 425). **Left:** the part that sends a task back when the forge's merge queue
+rejects its pull request. There is no queue to build it against until the repository is owned by
+an organization, so it moved to
+[that section](#with-the-new-control-room-and-the-plugin-work-the-repository-moves-to-an-organization).
+The one real run with two tasks that meet is recorded in [`dogfood.md`](dogfood.md) when a batch
+shows it.
+
 This patch is not part of issue 1. It is the owner's design for item D1.
 
 - **The design.** Tasks are not queued and declare no areas of the repository. They run freely,
@@ -1336,6 +1349,9 @@ What the move changes, to be done together:
 - The GitHub App that posts reviews is installed on the organization.
 - The queue is turned on for `main`, with `test` and `test-windows` required and a linear history
   (squash or rebase).
+- What 0.2.6 left: a task whose pull request the queue rejects goes back to its implementer, as
+  for a conflict. It is built then, against the real queue, with a wait step that reads the
+  pull request's state.
 
 Until then the finishing line is kept short by other means: a task's branch is brought up to
 date before the delivery check (key `X-deliver-sync`), the table of decisions merges by union,
@@ -1387,13 +1403,14 @@ code.
 **What there is today.** The runtime gives every task its own git worktree before the first
 agent turn. It runs no setup in it: dependencies are installed inside the check commands, or by
 the agent when it finds them missing. An agent that wants to try the application starts it
-itself. `ofs clean` removes the worktrees of ended tasks when a person runs it; nothing is tied
-to a task ending, and nothing times out.
+itself. A factory can already declare steps that run at every end of a task (`x-ofs.finally`,
+0.2.3), which is where a teardown goes; there is no step after the worktree is made. `ofs clean`
+removes the worktrees of ended tasks when a person runs it, and nothing times out.
 
-**Part 1, in the core: setup and teardown commands.** A factory declares commands that the
-runtime runs once after it made the worktree and once when the task ends, in every end state
-(delivered, cancelled, failed, timed out). The runtime owns the life of the worktree, so it owns
-these two moments. This pays off at once for a factory whose every check installs its
+**Part 1, in the core: a setup command.** A factory declares commands that the runtime runs
+once after it made the worktree, before the first agent turn. The other end exists: `x-ofs.finally`
+runs at every end of a task (completed, failed, cancelled). The runtime owns the life of the
+worktree, so it owns these two moments. This pays off at once for a factory whose every check installs its
 dependencies again.
 
 **Part 2, as a plugin: environments.** A running instance of the application for the agent to
