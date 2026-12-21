@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, test } from "vitest";
 import { sampleNumbers } from "./numbers-sample.ts";
 import { turnsWithNoCost } from "../../format.ts";

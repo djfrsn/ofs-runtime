@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, test } from "vitest";
 import { sheetState } from "./evidence.tsx";
 import { groupEvents } from "./groups.ts";

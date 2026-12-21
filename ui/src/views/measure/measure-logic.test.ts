@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, test } from "vitest";
 import { pointLayout } from "../../kit/chart-layout.ts";
 import { COST_AXES } from "./cost-chart.tsx";

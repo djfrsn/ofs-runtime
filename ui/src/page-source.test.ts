@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The page's own HTML and sources load nothing from another origin and run nothing inline. The
  * server's policy refuses both in the browser; this states it over the source, so a change that

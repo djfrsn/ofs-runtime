@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * Two edges of the Measure chart's layout: a cost that is already round ends the axis, and a run
  * whose one configuration cost nothing still lays out, with no division by zero.

@@ -1,3 +1,4 @@
+// @vitest-environment node
 /**
  * The factory map's layout as a pure function: exact geometry for small graphs (one stage, a
  * loop, a self-loop in a nested scope), the same numbers on every call, no two boxes and no two
