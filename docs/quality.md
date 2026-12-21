@@ -12,7 +12,10 @@ Linux CI runs it on pull requests, merge groups and pushes to main. During imple
 and leave `npm run checkpoint` to the factory. See [Verification](verification.md) for the policy,
 measurements and adoption guide. Once dependencies are installed, the gate needs no model,
 network or sign-in. Linux CI runs the Chromium suite in parallel on a second runner.
-Both runners install both packages and build the app from the same commit. The required
+Both runners install both packages and build the app from the same commit. CI launches
+Playwright's default headless shell. The browser job caches it and FFmpeg by platform,
+Playwright version and browser manifest. Every run installs system dependencies and
+any missing binaries. The required
 `test` check depends on both suites. Locally use `npm run test:browser` for the browser suite.
 
 ## What it checks

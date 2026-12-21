@@ -32,8 +32,16 @@ jobs:
         run: npm run check
       # The control room in a real browser: Playwright's own Chromium on CI (a developer's
       # machine uses its installed Chrome; see docs/ui.md).
+      # The lockfile pins Playwright. Its browser manifest pins the shell and FFmpeg.
+      - name: Cache Playwright headless shell and FFmpeg
+        if: matrix.suite == 'browser'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/playwright-core/package.json', 'node_modules/playwright-core/browsers.json') }}
+      # Always install system dependencies and any missing binaries, even on cache hits.
       - if: matrix.suite == 'browser'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
       # Root prepare already built dist/ui/app on this checkout.
       - if: matrix.suite == 'browser'
         run: npx vitest run --config vitest.browser.config.ts
