@@ -1,6 +1,7 @@
 /**
- * Plain records the runtime API returns (no store or executor handles), and finding a task or
- * gate id across every registered factory.
+ * Plain records the runtime API returns (no store or executor handles) — a task's summary and a
+ * gate's — and finding a task or a gate across every registered factory. A task is found by its
+ * id or by its **ticket key** (decision D-key-2). One task's full record is in `task-detail.ts`.
  */
 import {
   DELIVER_LOG_TYPES,
@@ -8,6 +9,7 @@ import {
   taskDelivery,
   taskOnto,
   taskStack,
+  taskTicket,
 } from "../deliver/state.js";
 import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
@@ -16,11 +18,7 @@ import { answererText } from "../exec/answerer.js";
 import { factoryHolds, factoryState } from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
-import { storedDocuments, type DocumentVersion } from "../documents/log.js";
-import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
 import { GATE_ID_PATTERN, TASK_ID_PATTERN } from "../exec/ids.js";
-import { taskWorkspacePath } from "../exec/home.js";
-import { phaseStage, type Frame, type Phase } from "../exec/position.js";
 import type { TaskResolution } from "../exec/resolution.js";
 import type { GateMode } from "../exec/events.js";
 import {
@@ -30,10 +28,7 @@ import {
   type TaskRecord,
   type TaskStatus,
 } from "../exec/store.js";
-import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
-import type { Json } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
-import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
 
 /**
  * Where the lookups find factories and their stores: the `Runtime` (read-write) or the read-only
@@ -59,6 +54,12 @@ export interface TaskSummary {
   status: TaskStatus;
   entryStage?: string;
   failureReason?: string;
+  /**
+   * The ticket key of the task, read from its `task.created` (`ofs run --ticket`, `start_task`).
+   * It names the slice of the plan the task is, is shown wherever the task is, and names the task
+   * wherever a task id does (decision D-key-2). Absent for a task started without one.
+   */
+  ticket?: string;
   /**
    * What keeps the task where it is until a person acts, read from its log: a gate the
    * executor opened again because its row held an answer the log does not (decision 254),
@@ -102,21 +103,12 @@ export interface TaskSummary {
   updatedAt: string;
 }
 
-/** One run of an `x-ofs.finally` step, as `ofs show` and the control room report it. */
-interface FinallyStepSummary {
-  name: string;
-  /** The end the run belongs to. */
-  end: string;
-  result: "success" | "fail" | "timeout" | "not-started" | "started";
-  exitCode?: number | null;
-  /** Why it did not succeed; absent for a step that succeeded. */
-  reason?: string;
-}
-
 export interface GateSummary {
   factory: FactoryRef;
   id: string;
   taskId: string;
+  /** The ticket key of the gate's task, beside its id; absent when the task carries none. */
+  ticket?: string;
   stage: string;
   gate: string;
   /** What the human is asked (the gate's `prompt`). */
@@ -142,39 +134,6 @@ export interface GateSummary {
   /** Who answered, in words: `foreman-bot (delegate)`, or the plain `answeredBy` for a person. */
   answerer?: string;
   answeredAt?: string;
-}
-
-interface TaskPosition {
-  /** Scope names from the root down. */
-  scopes: string[];
-  /** Step machine phase: edges, enter, turn, checks, gates, wait, done. */
-  phase: Phase["kind"];
-  /** The stage the phase concerns, when there is one. */
-  stage?: string;
-}
-
-export interface TaskDetail extends TaskSummary {
-  position: TaskPosition;
-  openGates: GateSummary[];
-  gates: GateSummary[];
-  /** Latest accepted outputs per stage. */
-  outputs: Record<string, { visit: number; outputs: Json }>;
-  visits: Record<string, number>;
-  result?: Json;
-  /** The task's workspace folder. */
-  workspace: string;
-  /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
-  repositories: TaskWorktree[];
-  /** The newest version of each document attached to the task (docs/execution.md). */
-  documents: DocumentVersion[];
-  /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
-  finallyProblems: FinallyStepSummary[];
-  /**
-   * What the task's agent turns cost: what the adapters reported, what the runtime estimated for
-   * turns that reported none, and how many turns reported neither. Absent when the caller asked
-   * for no transcript cost (`TaskDetailOptions.transcriptCost`).
-   */
-  cost?: TurnCostTotals;
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -205,8 +164,11 @@ export function taskSummary(
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
-  // answers all three: the pull request, the task this one is on top of, and its stack.
+  // answers all four: the ticket key, the pull request, the task this one is on top of, and its
+  // stack — `task.created` is among the types read, and the key is written with it.
   const events = store.eventsOf(task.id, DELIVER_LOG_TYPES);
+  const ticket = taskTicket(events);
+  if (ticket !== undefined) out.ticket = ticket;
   const delivery = taskDelivery(events);
   if (delivery !== undefined) out.delivery = delivery;
   const onto = taskOnto(events);
@@ -224,47 +186,6 @@ export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
   return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
 }
 
-/**
- * The `x-ofs.finally` steps of the task's last end that did not succeed, from the log: a step
- * that failed, timed out or could not be started, and one that started and has no end (the
- * process died while it ran, and it is not run again). A failed cleanup is not silent.
- */
-function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
-  // The task page is polled, so this reads the few types that decide it, not the whole log.
-  const events = store.eventsOf(taskId, FINALLY_LOG_TYPES);
-  const end = lastEnd(events);
-  if (end === undefined) return [];
-  const out = new Map<string, FinallyStepSummary>();
-  for (const event of events) {
-    if (event.type === "finally.started" && event.payload.endSeq === end.seq) {
-      out.set(event.payload.step, {
-        name: event.payload.step,
-        end: end.end,
-        result: "started",
-        reason:
-          "the step started and has no end in the log: the process died while it ran, and the runtime does not run it again",
-      });
-    } else if (
-      event.type === "finally.ended" &&
-      event.payload.endSeq === end.seq
-    ) {
-      if (event.payload.result === "success") out.delete(event.payload.step);
-      else {
-        const step: FinallyStepSummary = {
-          name: event.payload.step,
-          end: end.end,
-          result: event.payload.result,
-          exitCode: event.payload.exitCode,
-        };
-        if (event.payload.reason !== undefined)
-          step.reason = event.payload.reason;
-        out.set(event.payload.step, step);
-      }
-    }
-  }
-  return [...out.values()];
-}
-
 /** An argument quoted for a POSIX shell, unless it needs no quoting. */
 function quote(s: string): string {
   return /^[A-Za-z0-9_.:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
@@ -277,10 +198,17 @@ function answerCommands(gate: Pick<GateRecord, "id" | "answers">): string[] {
   return [`ofs answer ${gate.id} --text "<your answer>"`];
 }
 
+/** The ticket key of a task, read from its `task.created`; undefined when it carries none. */
+export function storedTicket(store: Store, taskId: string): string | undefined {
+  return taskTicket(store.eventsOf(taskId, ["task.created"]));
+}
+
 export function gateSummary(
   entry: RegisteredFactory,
   gate: GateRecord,
   now: number,
+  /** The ticket key of the gate's task, when the caller has read it. */
+  ticket?: string,
 ): GateSummary {
   const out: GateSummary = {
     factory: factoryRef(entry),
@@ -297,6 +225,7 @@ export function gateSummary(
     ageSeconds: Math.max(0, Math.round((now - gate.createdAt) / 1000)),
     answerCommands: answerCommands(gate),
   };
+  if (ticket !== undefined) out.ticket = ticket;
   if (gate.answers !== undefined) out.answers = gate.answers;
   if (gate.choice !== undefined) out.choice = gate.choice;
   if (gate.text !== undefined) out.text = gate.text;
@@ -307,47 +236,6 @@ export function gateSummary(
   if (gate.delegate !== undefined) out.delegate = gate.delegate;
   if (gate.answeredAt !== undefined) out.answeredAt = iso(gate.answeredAt);
   return out;
-}
-
-/**
- * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
- * transcript (the control room computes cost from the events instead).
- */
-export function taskDetail(
-  entry: RegisteredFactory,
-  store: Store,
-  task: TaskRecord,
-  options: { transcriptCost?: boolean } = {},
-): TaskDetail {
-  const position = store.getPosition(task.id);
-  const gates = store
-    .listGates({ taskId: task.id })
-    .map((g) => gateSummary(entry, g, store.now()));
-  const stage = phaseStage(position.phase);
-  const taskPosition: TaskPosition = {
-    scopes: position.stack.map((f: Frame) => f.scope),
-    phase: position.phase.kind,
-  };
-  if (stage !== undefined) taskPosition.stage = stage;
-  const detail: TaskDetail = {
-    ...taskSummary(entry, task, store),
-    position: taskPosition,
-    // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
-    openGates: TERMINAL_STATUSES.includes(task.status)
-      ? []
-      : gates.filter((g) => g.status === "open"),
-    gates,
-    outputs: store.outputs(task.id),
-    visits: store.visits(task.id),
-    workspace: taskWorkspacePath(store.paths, task.id),
-    repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
-    documents: storedDocuments(store, task.id),
-    finallyProblems: finallyProblems(store, task.id),
-  };
-  if (task.result !== undefined) detail.result = task.result;
-  if (options.transcriptCost === false) return detail;
-  detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
-  return detail;
 }
 
 export interface Located {
@@ -367,23 +255,94 @@ function ambiguous(kind: string, id: string, found: Located[]): LookupError {
   );
 }
 
-/** The factory holding task `taskId`, looked up across every registered factory. */
+/** Each task found with the factory it is in, to name them all in a refusal. */
+function taskList(found: readonly (Located & { task: TaskRecord })[]): string {
+  return found
+    .map((f) => `${f.task.id} in ${f.entry.name} (${f.entry.id})`)
+    .join(", ");
+}
+
+/**
+ * The task of **one** factory's store that `named` names: a task id, or a ticket key exactly one
+ * of its tasks carries (decision D-key-2). `where` names the factory in the refusals. For the
+ * commands that act on one chosen factory (`ofs verify --factory`, `ofs score`); the ones that
+ * search every registered factory use `locateTask`.
+ */
+export function taskNamed(
+  store: Store,
+  named: string,
+  where: string,
+): TaskRecord {
+  if (TASK_ID_PATTERN.test(named)) {
+    const task = store.getTask(named);
+    if (task === undefined)
+      throw new LookupError(`no task ${named} in ${where}`);
+    return task;
+  }
+  const found = store
+    .listTasks()
+    .filter((t) => storedTicket(store, t.id) === named);
+  const [hit, ...others] = found;
+  if (hit === undefined) {
+    throw new LookupError(
+      `${JSON.stringify(named)} names no task of ${where}: it is not a task id (task ids look like t-k3m9qa) and no task of that factory carries it as a ticket key`,
+    );
+  }
+  if (others.length > 0) {
+    throw new LookupError(
+      `${found.length} tasks of ${where} carry the ticket key ${JSON.stringify(named)}, so it names none of them: ${found.map((t) => t.id).join(", ")}. Name the one you mean by its task id`,
+    );
+  }
+  return hit;
+}
+
+/**
+ * The factory holding the task a person named, looked up across every registered factory. The
+ * name is a **task id** when it fits the task id pattern (`t-` and 4 to 16 letters or digits) and
+ * a **ticket key** otherwise, which is the whole of the rule telling the two apart: a key shaped
+ * like a task id is refused at `ofs run` (decision D-key-2). A key several tasks carry names none
+ * of them, and the refusal lists them.
+ */
 export function locateTask(
   runtime: StoreSource,
-  taskId: string,
+  named: string,
 ): Located & { task: TaskRecord } {
-  if (!TASK_ID_PATTERN.test(taskId))
-    throw new LookupError(
-      `${JSON.stringify(taskId)} is not a task id (task ids look like t-k3m9qa)`,
-    );
+  if (!TASK_ID_PATTERN.test(named)) return byTicket(runtime, named);
   const found = stores(runtime).flatMap((l) => {
-    const task = l.store.getTask(taskId);
+    const task = l.store.getTask(named);
     return task === undefined ? [] : [{ ...l, task }];
   });
   const [hit, ...others] = found;
   if (hit === undefined)
-    throw new LookupError(`no task ${taskId} in any registered factory`);
-  if (others.length > 0) throw ambiguous("task", taskId, found);
+    throw new LookupError(`no task ${named} in any registered factory`);
+  if (others.length > 0) throw ambiguous("task", named, found);
+  return hit;
+}
+
+/** The one task of the registered factories that carries `key`, or a usage error saying why not. */
+function byTicket(
+  runtime: StoreSource,
+  key: string,
+): Located & { task: TaskRecord } {
+  // A key is not a column of the task table: each task's `task.created` is read, which is one
+  // small query by type, and only when the word a person typed is not a task id.
+  const found = stores(runtime).flatMap((l) =>
+    l.store
+      .listTasks()
+      .filter((task) => storedTicket(l.store, task.id) === key)
+      .map((task) => ({ ...l, task })),
+  );
+  const [hit, ...others] = found;
+  if (hit === undefined) {
+    throw new LookupError(
+      `${JSON.stringify(key)} names no task: it is not a task id (task ids look like t-k3m9qa) and no task of a registered factory carries it as a ticket key (ofs run --ticket)`,
+    );
+  }
+  if (others.length > 0) {
+    throw new LookupError(
+      `${found.length} tasks carry the ticket key ${JSON.stringify(key)}, so it names none of them: ${taskList(found)}. Name the one you mean by its task id`,
+    );
+  }
   return hit;
 }
 

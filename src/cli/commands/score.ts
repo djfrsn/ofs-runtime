@@ -19,7 +19,10 @@ export function createScoreCommand(deps?: MeasureDeps): CliCommand {
         .description(
           "Score a finished task with the factory's scorers (LLM judges; unvalidated until `ofs score agreement` validates them)",
         )
-        .argument("<task>", "task id, e.g. t-k3m9qa")
+        .argument(
+          "<task>",
+          "task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries",
+        )
         .option(
           "--scorer <name>",
           "only this scorer (slug or name); a named scorer ignores samplingRate",

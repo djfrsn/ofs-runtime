@@ -88,6 +88,13 @@ export interface PayloadMap extends ModulePayloads {
     /** The ticket key of the task (`ofs run --ticket`, `start_task`): docs/delivery.md. */
     ticket?: string;
     /**
+     * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
+     * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
+     * before 0.2.5, and such a task is on `ofs/<task id>` whenever its workspace is first
+     * prepared, key or no key (decision D-key-3).
+     */
+    branch?: string;
+    /**
      * The task this one was started on top of (`ofs run --onto`, `start_task`'s `onto`), with
      * that task's branch as its own log records it: docs/delivery.md.
      */

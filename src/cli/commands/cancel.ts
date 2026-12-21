@@ -7,7 +7,7 @@ export const cancelCommand: CliCommand = {
     program
       .command("cancel")
       .description("Cancel a task that has not finished")
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--reason <text>", "why (kept in the log)")
       .action(async (taskId: string, opts: CancelFlags) => {
         const { cancelAction } = await import("../actions/cancel.js");

@@ -21,6 +21,13 @@ export interface WorkspaceRequest {
    */
   recorded?: PreparedRepo[];
   /**
+   * The name of the task's branch, as its own `task.created` records it (`task-branch.ts`): it
+   * carries the task's ticket key when it has one. Absent for a task created before 0.2.5, and a
+   * provider that makes branches then uses `ofs/<task id>`. A provider that already has a branch
+   * in `recorded` keeps that one, whatever this says (decision D-key-3).
+   */
+  branch?: string;
+  /**
    * The task this task was started on top of (`ofs run --onto`, from its own `task.created`):
    * its workspace is prepared from that task's branch instead of the default branch, and that
    * branch's tip is this task's base (docs/delivery.md).

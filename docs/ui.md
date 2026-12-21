@@ -132,10 +132,13 @@ the cards with the reason. Each card links to that factory's **Map**. An empty h
 begin (`ofs register`, `ofs run`).
 
 **Tasks.** A list or a board (columns by stage). Filter by factory, status, stage, or free text
-(id, request, factory). Press `/` to jump to the filter. Each row shows the id, the first line of
+(id, **ticket key**, request, factory). Press `/` to jump to the filter. Each row shows the id with
+the task's ticket key under it when it carries one (`ofs run --ticket`: which slice of the plan the
+task is), the first line of
 the request, the stage, the status with what it means (the meaning wraps over as many lines as it
 needs; nothing is cut off), its age, the time in its current status, when it **finished**, the
-cost, and the rework count. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
+cost, and the rework count. A card of the board names the key beside the id, and the task's own
+page shows it beside the id in its title row. Long lists load in pages as you scroll. `?ids=t-a,t-b` narrows the list
 to exactly those tasks and says so above it, with a button that drops the filter again: that is how
 each number of the **Numbers** view and each pattern of the **Improve** view link to the tasks
 behind them.

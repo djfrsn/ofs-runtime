@@ -22,6 +22,9 @@ export function withSourceFlags(command: Command): Command {
  * person finished by hand (`../actions/resolve-task.ts`); anything else is a factory folder whose
  * expanded factory is printed. A factory folder whose own name looks like a task id is named as a
  * path (`./t-k3m9qa`).
+ *
+ * A task may also be named by its **ticket key** (decision D-key-2); `--note`, which only a task
+ * takes, is what says the argument is a task (`../actions/resolve.ts`).
  */
 export const resolveCommand: CliCommand = {
   register(program, context) {
@@ -33,7 +36,7 @@ export const resolveCommand: CliCommand = {
         )
         .argument(
           "<dir-or-task>",
-          "factory root (the directory holding factory.yaml), or the id of a failed or cancelled task",
+          "factory root (the directory holding factory.yaml), or the id of a failed or cancelled task (its ticket key with --note)",
         )
         .option("--json", "print the expanded factory, or the task, as JSON")
         .option(

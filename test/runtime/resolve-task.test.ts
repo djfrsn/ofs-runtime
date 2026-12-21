@@ -170,7 +170,8 @@ describe("ofs resolve <task>", () => {
 
     // The status is untouched, in the text and in the JSON of both readers.
     const tasks = await s.run(["tasks", "--factory", s.factory]);
-    expect(tasks.out).toContain(`${s.taskId}  failed (resolved)`);
+    // The ticket column sits between the id and the status, empty for a task without a key.
+    expect(tasks.out).toMatch(new RegExp(`${s.taskId} +failed \\(resolved\\)`));
     const shown = await s.run(["show", s.taskId]);
     expect(shown.out).toContain("status: failed");
     expect(shown.out).toContain("  resolved: finished and merged by hand (by");
@@ -219,8 +220,8 @@ describe("ofs resolve <task>", () => {
       "dropped on purpose; the work is on main",
     ]);
     expect(resolved.code, resolved.err).toBe(0);
-    expect((await s.run(["tasks", "--factory", s.factory])).out).toContain(
-      `${s.taskId}  cancelled (resolved)`,
+    expect((await s.run(["tasks", "--factory", s.factory])).out).toMatch(
+      new RegExp(`${s.taskId} +cancelled \\(resolved\\)`),
     );
   });
 });
@@ -253,13 +254,19 @@ describe("ofs resolve <task>: what it refuses", () => {
       `only a failed or cancelled task can be resolved (task ${atGate} is waiting_gate)`,
     );
 
-    // An unknown and a malformed id. A malformed one is a factory folder, not a task.
+    // An unknown id, and a word that is neither an id nor a key: with `--note`, which only a
+    // task takes, both are read as a task and refused as one (decisions 336, D-key-2).
     const unknown = await s.run(["resolve", "t-zzzzzz", "--note", "done"]);
     expect(unknown.code).toBe(2);
     expect(unknown.err).toContain("no task t-zzzzzz in any registered factory");
     const notAnId = await s.run(["resolve", "nonsense", "--note", "done"]);
-    expect(notAnId.code).toBe(1);
-    expect(notAnId.out).toContain("layout/missing-factory");
+    expect(notAnId.code).toBe(2);
+    expect(notAnId.err).toContain("is not a task id");
+    expect(notAnId.err).toContain("ticket key");
+    // Without `--note` the same word is a factory folder, as it has always been.
+    const asFolder = await s.run(["resolve", "nonsense"]);
+    expect(asFolder.code).toBe(1);
+    expect(asFolder.out).toContain("layout/missing-factory");
   });
 });
 

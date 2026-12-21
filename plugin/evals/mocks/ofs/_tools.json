@@ -48,7 +48,7 @@
           "ticket": {
             "type": "string",
             "minLength": 1,
-            "description": "Key of the ticket this task belongs to (for example OFS-13), when the user names one. The pull request's description links it through the factory's tracker."
+            "description": "Key of the ticket or slice of the plan this task belongs to (for example OFS-13 or 0.2.5-2), when the user names one. It is shown wherever the task is, names the task wherever a task id does, and is in the name of the task's branch; the pull request's description links it through the factory's tracker. Letters, digits, ., -, _ and #, at most 64 characters, and never shaped like a task id."
           },
           "onto": {
             "type": "string",
@@ -102,7 +102,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries, e.g. 0.2.5-2"
           }
         },
         "required": [
@@ -187,7 +187,7 @@
           "task": {
             "type": "string",
             "minLength": 1,
-            "description": "Task id, e.g. t-k3m9qa"
+            "description": "Task id, e.g. t-k3m9qa, or a ticket key only one task of the factory carries, e.g. 0.2.5-2"
           },
           "tail": {
             "description": "How many of the last log lines to return (default 40, at most 200).",

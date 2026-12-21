@@ -8,7 +8,14 @@ import { describe, expect, it } from "vitest";
 import { registerFactory } from "../../src/registry/registry.js";
 import { writeDeliverFactory } from "../helpers/delivery.js";
 import { makeRepo, useTemp } from "../runtime/helpers.js";
-import { connect, homeEnv, StartResult, twoFactories } from "./helpers.js";
+import {
+  connect,
+  homeEnv,
+  StartResult,
+  TaskDetail,
+  TaskLog,
+  twoFactories,
+} from "./helpers.js";
 
 const temp = useTemp();
 
@@ -84,6 +91,32 @@ describe("ofs MCP server: the entry stage of a factory that delivers", () => {
       });
       expect(taken.isError).toBeFalsy();
       expect(StartResult.parse(taken.json).task.status).toBe("queued");
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it("names a task by its ticket key, and answers with the task's own id", async () => {
+    const { home, repo } = await registered();
+    const mcp = await connect({ home, spawnPid: process.pid });
+    try {
+      const started = await mcp.call("start_task", {
+        request: "Add a greeting",
+        cwd: repo,
+        ticket: "0.2.5-2",
+      });
+      const taskId = StartResult.parse(started.json).task.taskId;
+      // The record carries the key, and both readers take the key in place of the id and answer
+      // with the task it resolved to, never with the word that was passed (decision D-key-2).
+      const task = TaskDetail.parse(
+        (await mcp.call("get_task", { task: "0.2.5-2" })).json,
+      );
+      expect(task.taskId).toBe(taskId);
+      expect(task.ticket).toBe("0.2.5-2");
+      const log = TaskLog.parse(
+        (await mcp.call("get_task_log", { task: "0.2.5-2" })).json,
+      );
+      expect(log.taskId).toBe(taskId);
     } finally {
       await mcp.close();
     }

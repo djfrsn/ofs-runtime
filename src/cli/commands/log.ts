@@ -7,7 +7,7 @@ export const logCommand: CliCommand = {
     program
       .command("log")
       .description("Print a task's event log")
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option("--json", "one JSON event per line, as stored")
       .action(async (taskId: string, opts: LogFlags) => {
         const { logAction } = await import("../actions/log.js");

@@ -95,6 +95,9 @@ export const GateList = z.looseObject({
 });
 
 export const TaskDetail = z.looseObject({
+  taskId: z.string(),
+  /** The task's ticket key, when it carries one (`ofs run --ticket`). */
+  ticket: z.string().optional(),
   status: z.string(),
   meaning: z.string(),
   position: z.looseObject({ stage: z.string().optional() }),
@@ -115,6 +118,8 @@ export const TaskDetail = z.looseObject({
 });
 
 export const TaskLog = z.looseObject({
+  /** The task the `task` argument named: its id, also when a ticket key was passed. */
+  taskId: z.string(),
   log: z.string(),
   totalLines: z.number(),
   shownLines: z.number(),

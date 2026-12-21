@@ -70,8 +70,8 @@ so. With an empty `$OFS_HOME` every list is empty and comes with a hint to run `
 | --- | --- | --- |
 | `list_factories` | none | Each registered factory: name, id, folder, the repositories it drives (with the mapped checkout or `null`), running / queued / waiting tasks, open gates. |
 | `start_task` | `request`, `factory?`, `cwd?`, `stage?`, `ticket?`, `onto?`, `documents?` | Creates a queued task. Returns the task, the factory, `runtimeProcess` (`already_running`, `started` or `not_running`) and `next`, what happens now. |
-| `get_task` | `task` | Status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
-| `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, factory, status, request. |
+| `get_task` | `task` | The task's `ticket` when it carries one, status and what it means, position (scopes, phase, stage), `openGate` (below), answered gates (`answeredBy` is `human` or `delegate`, `delegate` names the delegate and `answerer` is who answered in words), accepted outputs per stage (long texts cut), visits, result, what the task's agent turns cost — `costUsd` (what the adapters reported), `estimatedCostUsd` (what the runtime estimated for turns that reported none, never part of `costUsd`) and `cost` (the same in words, with the turns that reported neither; [`events.md`](events.md#what-a-turn-cost)) — workspace, and `pullRequest` (url, number, base, draft, and `stack` — the URLs of its stack, bottom to top — when it is in one) when the runtime delivered one, and `onto` (the task this one was started on top of) when it is on top of one ([`delivery.md`](delivery.md)), and `resolved` (`commit?`, `repo?`, `note`, `by`, `at`) when a person finished a failed or cancelled task by hand ([`cli.md`](cli.md), decision 335). |
+| `list_tasks` | `factory?`, `status?` | Up to 50 tasks, newest first: id, `ticket` when it carries one, factory, status, request. |
 | `list_gates` | `factory?` | Open gates, oldest first (below). |
 | `get_task_log` | `task`, `tail?` (1 to 200, default 40) | The last lines of the task's event log as text, at most 12,000 characters. |
 
@@ -87,11 +87,20 @@ blueprint's start. It is refused, as a tool error that names the stage, when the
 ([`delivery.md`](delivery.md#where-a-task-may-start)): a task cannot be steered past its own
 review to a pull request.
 
-**The ticket** (`start_task`): `ticket` is the key of the ticket the task belongs to. The
-description of the pull request the runtime opens carries one line with it, as a link when the
-factory names its tracker ([`delivery.md`](delivery.md#the-description)). A key is letters,
-digits, `-`, `_` and `#`, at most 64 characters; anything else is a tool error before the task is
-created.
+**The ticket** (`start_task`): `ticket` is the key of the ticket — or of the slice of the plan —
+the task belongs to. It is in the task record of every tool that returns one (field `ticket`),
+**names the task** wherever a task id does (below), and is in the name of the task's branch,
+`ofs/<key>-<task id>`. The description of the pull request the runtime opens carries one line with
+it, as a link when the factory names its tracker
+([`delivery.md`](delivery.md#the-description)). A key is letters, digits, `.`, `-`, `_` and `#`, at
+most 64 characters, with no leading `.` and no `..`, and never shaped like a task id (decision
+D-key-1); anything else is a tool error before the task is created.
+
+**Naming a task** (`get_task`, `get_task_log`): the `task` argument is a **task id** when it fits
+the task id pattern (`t-` and 4 to 16 letters or digits) and a **ticket key** otherwise. A key
+exactly one task of the registered factories carries names that task; a key several tasks carry
+names none of them and is a tool error that lists them
+([`cli.md`](cli.md#naming-a-task-by-its-ticket-key), decision D-key-2).
 
 **On top of another task** (`start_task`): `onto` is the task id of a task of the same factory
 this one starts on top of — its workspace is prepared from that task's branch and its pull request

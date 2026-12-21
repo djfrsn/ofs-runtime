@@ -81,15 +81,17 @@ function costLine(t: TaskDetail): string {
   return `  cost: ${costTotalsText(t.cost)}\n`;
 }
 
-/** `--times`: where the task's time went, in place of the task (`show-times.ts`). */
+/**
+ * `--times`: where the task's time went, in place of the task (`show-times.ts`). The task is
+ * named by the id its record carries, also when a person named it by its ticket key.
+ */
 function printTimes(
   io: CliIO,
-  taskId: string,
-  times: TaskTimes,
+  times: TaskTimes & { taskId: string },
   asJson: boolean,
 ): number {
-  if (asJson) json(io, { taskId, ...times });
-  else io.stdout(renderTaskTimes(taskId, times));
+  if (asJson) json(io, times);
+  else io.stdout(renderTaskTimes(times.taskId, times));
   return EXIT.ok;
 }
 
@@ -101,12 +103,7 @@ export function showAction(
   const { io } = context;
   return withRuntime(context, (runtime) =>
     opts.times
-      ? printTimes(
-          io,
-          taskId,
-          readTaskTimes(runtime, taskId),
-          opts.json === true,
-        )
+      ? printTimes(io, readTaskTimes(runtime, taskId), opts.json === true)
       : printTask(io, getTask(runtime, taskId), opts.json === true),
   );
 }
@@ -118,6 +115,8 @@ function printTask(io: CliIO, t: TaskDetail, asJson: boolean): number {
     return EXIT.ok;
   }
   io.stdout(`task ${t.id} in ${t.factory.name} (${t.factory.id})\n`);
+  // Which slice of the plan the task is, when a person named one (`ofs run --ticket`).
+  if (t.ticket !== undefined) io.stdout(`  ticket: ${t.ticket}\n`);
   io.stdout(`  request: ${t.request}\n`);
   io.stdout(
     `  status: ${t.status}${t.failureReason ? ` (${t.failureReason})` : ""}\n`,

@@ -1,5 +1,6 @@
 /**
- * The task's header: where it belongs, its id and status (symbol, word and meaning), the full
+ * The task's header: where it belongs, its id with its ticket key beside it when it carries one,
+ * its status (symbol, word and meaning), the full
  * request, why it failed and the command that retries it, and the facts: position, workspace,
  * repositories with their branches and commits, times, duration (with what it measures), tokens,
  * cost (with the turns that reported none named), rework, events and the evidence sheet.
@@ -261,6 +262,15 @@ export function TaskHeader(props: {
         <ViewTitle verbatim>
           <span className="font-mono">{task.id}</span>
         </ViewTitle>
+        {/* The ticket key beside the id: which slice of the plan this task is. */}
+        {task.ticket === undefined ? null : (
+          <span
+            data-slot="task-ticket"
+            className="font-mono text-md text-ink-2"
+          >
+            {task.ticket}
+          </span>
+        )}
         <StatusBadge
           status={task.status}
           meaning

@@ -9,7 +9,7 @@ export const evidenceCommand: CliCommand = {
       .description(
         "Write a task's evidence sheet (one self-contained HTML file, from the event log) and open it",
       )
-      .argument("<task>", "task id")
+      .argument("<task>", "task id, or a ticket key only one task carries")
       .option(
         "--out <file>",
         "where to write the sheet (default: evidence/<task>.html in the factory state folder)",

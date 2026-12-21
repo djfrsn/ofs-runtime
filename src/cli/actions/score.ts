@@ -13,6 +13,7 @@ import {
   type ScoreResult,
   type ScoreTaskOptions,
 } from "../../measure/index.js";
+import { taskNamed } from "../../runtime/records.js";
 import type { CliContext, CliIO } from "../context.js";
 
 export interface ScoreFlags {
@@ -100,12 +101,14 @@ export async function scoreAction(
     deps ?? notWiredMeasureDeps,
     opts.factory,
     async (f) => {
+      // A task id, or a ticket key only one task of this factory carries (decision D-key-2).
+      const taskId = taskNamed(f.store, task, f.factory.name).id;
       const driver = f.createDriver({ kind: "judge" });
       try {
         const scoring: ScoreTaskOptions = {
           factory: f.factory,
           store: f.store,
-          taskId: task,
+          taskId,
           driver,
         };
         if (opts.scorer !== undefined) scoring.scorer = opts.scorer;
@@ -116,7 +119,7 @@ export async function scoreAction(
         const results = await scoreTask(scoring);
         if (opts.json) io.stdout(`${JSON.stringify(results, null, 2)}\n`);
         else if (results.length === 0)
-          io.stdout(`no scorer applies to task ${task}\n`);
+          io.stdout(`no scorer applies to task ${taskId}\n`);
         else for (const r of results) io.stdout(`${scoreLine(r)}\n`);
         setExitCode(
           results.some((r) => r.status === "failed" || r.status === "no-model")

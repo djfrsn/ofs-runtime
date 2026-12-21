@@ -18,7 +18,7 @@ export interface DocumentFlags {
 
 export function documentAction(
   context: CliContext,
-  taskId: string,
+  named: string,
   name: string,
   opts: DocumentFlags,
 ): Promise<void> {
@@ -30,7 +30,9 @@ export function documentAction(
       );
       return EXIT.usage;
     }
-    const { store } = locateTask(runtime, taskId);
+    // A task id, or a ticket key only one task carries (decision D-key-2).
+    const { store, task } = locateTask(runtime, named);
+    const taskId = task.id;
     const version =
       opts.version === undefined ? undefined : Number(opts.version);
     const found = storedDocument(store, taskId, name, version);

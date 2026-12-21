@@ -52,10 +52,12 @@ export function acceptAction(
       json(io, { accepted });
       return EXIT.ok;
     }
+    // The task's own id, also when a person named it by its ticket key (decision D-key-2).
+    const id = accepted.task.id;
     if (!opts.json)
       io.stdout(
-        `task ${taskId} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
+        `task ${id} in ${accepted.task.factory.name} runs under the factory's files as they are now (${changeText(accepted)})\n`,
       );
-    return continueAfter(runtime, io, taskId, opts.run, opts.json === true);
+    return continueAfter(runtime, io, id, opts.run, opts.json === true);
   });
 }

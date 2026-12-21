@@ -90,6 +90,7 @@ import {
   type VisitLimitEdgePayload,
 } from "./visit-limit-types.js";
 import { shellArgv } from "./shells.js";
+import { taskBranchName, taskCreatedBranch } from "./task-branch.js";
 import {
   isSimulatedCrash,
   LeaseLostError,
@@ -561,6 +562,9 @@ export class Executor {
         request,
         position,
         factoryDigest: this.digest,
+        // The name of the task's branch is decided here, so a task created before this version
+        // keeps `ofs/<task id>` however long after the change it is first run (D-key-3).
+        branch: taskBranchName(taskId, options.ticket),
       };
       if (options.entryStage !== undefined)
         created.entryStage = options.entryStage;
@@ -681,9 +685,15 @@ export class Executor {
       taskId,
       request: this.taskRecord(taskId).request,
     };
-    // A task started on top of another one is prepared from that task's branch (docs/delivery.md).
-    const onto = taskOnto(this.store.eventsOf(taskId, ["task.created"]));
+    // One read of `task.created` answers both: the task this one is started on top of, whose
+    // branch its workspace is prepared from (docs/delivery.md), and the name of its own branch,
+    // decided when it was created. A task created before 0.2.5 has no name there and is prepared
+    // on `ofs/<task id>` (decision D-key-3).
+    const created = this.store.eventsOf(taskId, ["task.created"]);
+    const onto = taskOnto(created);
     if (onto !== undefined) ask.onto = onto;
+    const branch = taskCreatedBranch(created);
+    if (branch !== undefined) ask.branch = branch;
     const workspace = await prepareWorkspace(this.store, this.workspaces, ask);
     for (;;) {
       const task = this.taskRecord(taskId);

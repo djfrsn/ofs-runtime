@@ -18,12 +18,14 @@ export interface EvidenceFlags {
 
 export function evidenceAction(
   context: CliContext,
-  taskId: string,
+  named: string,
   opts: EvidenceFlags,
 ): Promise<void> {
   const { io } = context;
   return withRuntime(context, (runtime) => {
-    const { entry, store } = locateTask(runtime, taskId);
+    // A task id, or a ticket key only one task carries (decision D-key-2).
+    const { entry, store, task } = locateTask(runtime, named);
+    const taskId = task.id;
     const events = store.events(taskId);
     const summary = proofSummary(events);
     if (summary.plan === null) {

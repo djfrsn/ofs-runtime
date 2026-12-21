@@ -1,0 +1,153 @@
+/**
+ * One task's full record: its summary (`records.ts`) with its position, its gates, its accepted
+ * outputs, its workspace and worktrees, its documents, the `x-ofs.finally` steps that did not
+ * succeed, and what its agent turns cost. What `ofs show`, the MCP tool `get_task` and the
+ * control room's task page are built from.
+ */
+import { storedDocuments, type DocumentVersion } from "../documents/log.js";
+import { FINALLY_LOG_TYPES, lastEnd } from "../exec/finally-steps.js";
+import { taskWorkspacePath } from "../exec/home.js";
+import { phaseStage, type Frame, type Phase } from "../exec/position.js";
+import {
+  TERMINAL_STATUSES,
+  type Store,
+  type TaskRecord,
+} from "../exec/store.js";
+import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
+import type { Json } from "../model/types.js";
+import type { RegisteredFactory } from "../registry/config.js";
+import { taskWorktrees, type TaskWorktree } from "../registry/worktrees.js";
+import {
+  gateSummary,
+  taskSummary,
+  type GateSummary,
+  type TaskSummary,
+} from "./records.js";
+
+/** One run of an `x-ofs.finally` step, as `ofs show` and the control room report it. */
+interface FinallyStepSummary {
+  name: string;
+  /** The end the run belongs to. */
+  end: string;
+  result: "success" | "fail" | "timeout" | "not-started" | "started";
+  exitCode?: number | null;
+  /** Why it did not succeed; absent for a step that succeeded. */
+  reason?: string;
+}
+
+interface TaskPosition {
+  /** Scope names from the root down. */
+  scopes: string[];
+  /** Step machine phase: edges, enter, turn, checks, gates, wait, done. */
+  phase: Phase["kind"];
+  /** The stage the phase concerns, when there is one. */
+  stage?: string;
+}
+
+export interface TaskDetail extends TaskSummary {
+  position: TaskPosition;
+  openGates: GateSummary[];
+  gates: GateSummary[];
+  /** Latest accepted outputs per stage. */
+  outputs: Record<string, { visit: number; outputs: Json }>;
+  visits: Record<string, number>;
+  result?: Json;
+  /** The task's workspace folder. */
+  workspace: string;
+  /** The task's git worktrees: repository, branch, worktree path, base and head commits. */
+  repositories: TaskWorktree[];
+  /** The newest version of each document attached to the task (docs/execution.md). */
+  documents: DocumentVersion[];
+  /** `x-ofs.finally` steps of the task's end that did not succeed (empty when all did). */
+  finallyProblems: FinallyStepSummary[];
+  /**
+   * What the task's agent turns cost: what the adapters reported, what the runtime estimated for
+   * turns that reported none, and how many turns reported neither. Absent when the caller asked
+   * for no transcript cost (`transcriptCost`).
+   */
+  cost?: TurnCostTotals;
+}
+
+/**
+ * The `x-ofs.finally` steps of the task's last end that did not succeed, from the log: a step
+ * that failed, timed out or could not be started, and one that started and has no end (the
+ * process died while it ran, and it is not run again). A failed cleanup is not silent.
+ */
+function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
+  // The task page is polled, so this reads the few types that decide it, not the whole log.
+  const events = store.eventsOf(taskId, FINALLY_LOG_TYPES);
+  const end = lastEnd(events);
+  if (end === undefined) return [];
+  const out = new Map<string, FinallyStepSummary>();
+  for (const event of events) {
+    if (event.type === "finally.started" && event.payload.endSeq === end.seq) {
+      out.set(event.payload.step, {
+        name: event.payload.step,
+        end: end.end,
+        result: "started",
+        reason:
+          "the step started and has no end in the log: the process died while it ran, and the runtime does not run it again",
+      });
+    } else if (
+      event.type === "finally.ended" &&
+      event.payload.endSeq === end.seq
+    ) {
+      if (event.payload.result === "success") out.delete(event.payload.step);
+      else {
+        const step: FinallyStepSummary = {
+          name: event.payload.step,
+          end: end.end,
+          result: event.payload.result,
+          exitCode: event.payload.exitCode,
+        };
+        if (event.payload.reason !== undefined)
+          step.reason = event.payload.reason;
+        out.set(event.payload.step, step);
+      }
+    }
+  }
+  return [...out.values()];
+}
+
+/**
+ * A task's detail. `transcriptCost: false` skips the cost sum, which reads every turn's full
+ * transcript (the control room computes cost from the events instead).
+ */
+export function taskDetail(
+  entry: RegisteredFactory,
+  store: Store,
+  task: TaskRecord,
+  options: { transcriptCost?: boolean } = {},
+): TaskDetail {
+  const position = store.getPosition(task.id);
+  const summary = taskSummary(entry, task, store);
+  // Each gate of the task names the task's key beside its id, as the inbox does (D-key-2).
+  const gates = store
+    .listGates({ taskId: task.id })
+    .map((g) => gateSummary(entry, g, store.now(), summary.ticket));
+  const stage = phaseStage(position.phase);
+  const taskPosition: TaskPosition = {
+    scopes: position.stack.map((f: Frame) => f.scope),
+    phase: position.phase.kind,
+  };
+  if (stage !== undefined) taskPosition.stage = stage;
+  const detail: TaskDetail = {
+    ...summary,
+    position: taskPosition,
+    // A gate of a finished task (cancelled at the gate, for example) can no longer be answered.
+    openGates: TERMINAL_STATUSES.includes(task.status)
+      ? []
+      : gates.filter((g) => g.status === "open"),
+    gates,
+    outputs: store.outputs(task.id),
+    visits: store.visits(task.id),
+    workspace: taskWorkspacePath(store.paths, task.id),
+    repositories: taskWorktrees(taskWorkspacePath(store.paths, task.id)),
+    documents: storedDocuments(store, task.id),
+    finallyProblems: finallyProblems(store, task.id),
+  };
+  if (task.result !== undefined) detail.result = task.result;
+  if (options.transcriptCost === false) return detail;
+  detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
+  return detail;
+}

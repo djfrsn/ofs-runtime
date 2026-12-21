@@ -86,6 +86,11 @@ export interface AgentTask {
   updatedAt: string;
   entryStage?: string;
   failureReason?: string;
+  /**
+   * The ticket key of the task (`ofs run --ticket`, `start_task`'s `ticket`): the slice of the
+   * plan it is. It names the task wherever a task id does. Absent when it carries none.
+   */
+  ticket?: string;
   /** `waiting_retry`: when the next run of the waiting command stage is due. */
   retryDueAt?: string;
   /**
@@ -115,6 +120,7 @@ export function agentTask(task: TaskSummary, requestMax = 300): AgentTask {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   };
+  if (task.ticket !== undefined) out.ticket = task.ticket;
   // A waiting task needs nothing done to it; the time says when it goes on by itself.
   if (task.retryDueAt !== undefined) out.retryDueAt = task.retryDueAt;
   if (task.resolved !== undefined) {
