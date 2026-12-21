@@ -3,8 +3,8 @@
  * a local bare repository as the remote: implement, review, deliver, the `ship` gate, end. No
  * test reaches the network, the real GitHub CLI or this machine's own `$OFS_HOME`.
  *
- * The factory is copied and **one** thing is changed in the copy: the checkpoint and delivery gate
- * become cheap commands. The checkpoint does what an agent of this repository could do to steer the
+ * The factory is copied and its commands are changed in the copy: the checkpoint and delivery gate
+ * become cheap commands, and the setup, which installs dependencies, runs nothing. The checkpoint does what an agent of this repository could do to steer the
  * `ship` gate (E6, docs/roadmap.md): it commits the work itself and moves
  * `refs/remotes/origin/HEAD` in the task's worktree to that commit, so a gate that read
  * `git merge-base HEAD origin/HEAD` would see an empty diff and never open. The gate reads

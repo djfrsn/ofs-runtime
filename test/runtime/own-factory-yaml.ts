@@ -27,6 +27,9 @@ const StageSettings = z.looseObject({
 
 const FactoryYaml = z.looseObject({
   blueprint: z.looseObject({
+    "x-ofs": z
+      .looseObject({ setup: z.array(z.looseObject({ name: z.string() })) })
+      .optional(),
     stages: z.record(
       z.string(),
       z.looseObject({ "x-ofs": StageSettings.optional() }),
@@ -78,7 +81,7 @@ git("update-ref", "refs/remotes/origin/HEAD", "HEAD");
 }
 
 /**
- * A copy of `factory/` whose checks are stand-in commands. Everything else —
+ * A copy of `factory/` whose checks are stand-in commands and whose setup is empty. Everything else —
  * the stages, the edges, the `deliver` stage and the `ship` gate's `openIf` — is the file as this
  * repository holds it.
  */
@@ -118,6 +121,12 @@ export function factoryCopy(dir: string, log: string): string {
   settings.checks = [
     { name: "checkpoint", run: `node "${script}"`, timeoutSeconds: 120 },
   ];
+  // The setup installs the repository's dependencies; the copy has none to install.
+  const whole = present(doc.blueprint["x-ofs"], "x-ofs of the blueprint");
+  expect(whole.setup).toMatchObject([
+    { name: "install", command: expect.stringContaining("npm ci") },
+  ]);
+  whole.setup = [];
   writeFileSync(file, stringify(doc));
   return root;
 }

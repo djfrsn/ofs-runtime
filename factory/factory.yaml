@@ -56,6 +56,16 @@ x-ofs:
 
 blueprint:
   worker: foreman
+  x-ofs:
+    # Once per task, after its worktree is made and before the first stage (docs/execution.md):
+    # every implementer used to spend its first minute finding the dependencies missing and
+    # installing them. Not repeated when a task changes a lock file; the delivery check still
+    # installs from clean.
+    setup:
+      - name: install
+        shell: sh
+        command: npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund
+        timeoutSeconds: 900
   start:
     to: implement
   stages:
