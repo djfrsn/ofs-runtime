@@ -41,7 +41,9 @@ afterEach(() => {
 });
 
 /** A registered factory with one poll trigger every five minutes, armed at 10:00:30. */
-async function setup(options: { trigger?: boolean } = {}) {
+async function setup(
+  options: { trigger?: boolean; automations?: string[] } = {},
+) {
   const home = temp("home");
   const repo = makeRepo(
     join(temp("app"), "demo-app"),
@@ -53,11 +55,13 @@ async function setup(options: { trigger?: boolean } = {}) {
   });
   if (options.trigger !== false) {
     writeFileSync(join(dir, "list.mjs"), LIST);
-    mkdirSync(join(dir, "automations", "inbox"), { recursive: true });
-    writeFileSync(
-      join(dir, "automations", "inbox", "automation.md"),
-      AUTOMATION,
-    );
+    for (const name of options.automations ?? ["inbox"]) {
+      mkdirSync(join(dir, "automations", name), { recursive: true });
+      writeFileSync(
+        join(dir, "automations", name, "automation.md"),
+        AUTOMATION,
+      );
+    }
   }
   await registerFactory(dir, {
     env: homeEnv(home),
@@ -112,14 +116,9 @@ describe("ofs triggers: the list", () => {
     t.running();
     const r = await t.triggers();
     expect(r.code, r.err).toBe(0);
-    expect(r.out).toContain("trigger-factory\n");
-    expect(r.out).toContain(
-      "  inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)",
+    expect(r.out).toBe(
+      "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  ok; 3 items, 3 new, 2 started, 1 held, 0 refused  next due: 2026-03-04T10:10:00.000Z\n",
     );
-    expect(r.out).toContain(
-      "    last poll: 2026-03-04T10:05:30.000Z  ok; 3 items, 3 new, 2 started, 1 held, 0 refused",
-    );
-    expect(r.out).toContain("    next due: 2026-03-04T10:10:00.000Z\n");
     expect(r.out).not.toContain("not being polled");
 
     const j = await t.triggers("--json");
@@ -163,8 +162,9 @@ describe("ofs triggers: the list", () => {
     const t = await setup();
     t.running();
     const r = await t.triggers();
-    expect(r.out).toContain("    last poll: never\n");
-    expect(r.out).toContain("    next due: 2026-03-04T10:05:00.000Z\n");
+    expect(r.out).toBe(
+      "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: never  next due: 2026-03-04T10:05:00.000Z\n",
+    );
   });
 
   it("says a factory without a poll trigger has none, and exits with 0 (AC2)", async () => {
@@ -185,14 +185,82 @@ describe("ofs triggers: the list", () => {
     expect(r.out).toContain(
       "no ofs start process is running: the triggers are not being polled",
     );
-    expect(r.out).toContain(
-      "    next due: not polled (no ofs start process is running)\n",
+    expect(r.out.split("\n")[1]).toMatch(
+      /^trigger-factory\/inbox .* last poll: \S+ {2}ok; .* {2}next due: not polled$/,
     );
     expect(r.out).not.toMatch(/next due: \d/);
     const j = JSON.parse((await t.triggers("--json")).out);
     expect(j.polling).toBe(false);
     expect(j.factories[0].triggers[0]).not.toHaveProperty("nextDue");
     expect(j.factories[0].triggers[0].lastPoll.result).toBe("ok");
+  });
+});
+
+describe("ofs triggers: one line per trigger (X-triggers-oneline)", () => {
+  it("prints exactly one line for each of three triggers, with schedule, last poll, counts and due time (AC1)", async () => {
+    const names = ["fixes", "inbox", "reviews"];
+    const t = await setup({ automations: names });
+    t.items(item("a"));
+    await t.poll();
+    t.running();
+    const r = await t.triggers();
+    expect(r.code, r.err).toBe(0);
+    const lines = r.out.trimEnd().split("\n");
+    expect(lines).toHaveLength(3);
+    expect(lines.map((l) => l.split("  ")[0]).toSorted()).toEqual(
+      names.map((n) => `trigger-factory/${n}`),
+    );
+    for (const line of lines)
+      expect(line).toMatch(
+        /^trigger-factory\/\w+ {2}schedule \*\/5 \* \* \* \* {2}\(run: node list\.mjs; maxItems 2\) {2}last poll: 2026-03-04T10:05:30\.000Z {2}ok; 1 item, [01] new, [01] started, 0 held, 0 refused {2}next due: 2026-03-04T10:10:00\.000Z$/,
+      );
+  });
+
+  it("puts a long failure reason on the trigger's line cut with a mark, and keeps it whole in --json and the polls (AC2, AC3)", async () => {
+    const t = await setup();
+    t.items(JSON.stringify({ key: "k".repeat(300), request: "Do it." }));
+    await t.poll();
+    t.running();
+    const whole =
+      "line 1 is not a valid item: `key` is longer than 256 characters";
+
+    const r = await t.triggers();
+    expect(r.code, r.err).toBe(0);
+    expect(r.out).toBe(
+      `trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: 2026-03-04T10:05:30.000Z  failed: ${whole.slice(0, 59)}…; 0 items, 0 new, 0 started, 0 held, 0 refused  next due: 2026-03-04T10:10:00.000Z\n`,
+    );
+    expect(r.out).not.toContain(whole);
+
+    const j = JSON.parse((await t.triggers("--json")).out);
+    expect(j.factories[0].triggers[0].lastPoll).toMatchObject({
+      result: "failed",
+      reason: whole,
+    });
+
+    // `ofs triggers <automation>` prints as before: a head, the due time, and each poll whole.
+    const polls = await t.triggers("inbox");
+    expect(polls.code, polls.err).toBe(0);
+    expect(polls.out).toBe(
+      [
+        "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs)",
+        "next due: 2026-03-04T10:10:00.000Z",
+        "last 1 of 1 poll, newest first:",
+        `  2026-03-04T10:05:30.000Z  failed: ${whole}; 0 items, 0 new, 0 started, 0 held, 0 refused`,
+        "",
+      ].join("\n"),
+    );
+    const pj = JSON.parse((await t.triggers("inbox", "--json")).out);
+    expect(pj.polls[0]).toMatchObject({ result: "failed", reason: whole });
+  });
+
+  it("says on the one line that a trigger never polled (AC4)", async () => {
+    const t = await setup();
+    const r = await t.triggers();
+    expect(r.out.split("\n")).toEqual([
+      "no ofs start process is running: the triggers are not being polled (start one with: ofs start)",
+      "trigger-factory/inbox  schedule */5 * * * *  (run: node list.mjs; maxItems 2)  last poll: never  next due: not polled",
+      "",
+    ]);
   });
 });
 
