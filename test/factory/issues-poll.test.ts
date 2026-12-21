@@ -4,10 +4,9 @@
  * An issue's text reaches an agent, so who may cause that is what these tests hold.
  */
 import { describe, expect, it } from "vitest";
-// @ts-expect-error a plain script of the factory, without types
-import { itemsOf, splitBody } from "../../factory/poll/issues.mjs";
+import { type Issue, itemsOf, splitBody } from "../../factory/poll/issues.mjs";
 
-function issue(over: Record<string, unknown> = {}): Record<string, unknown> {
+function issue(over: Partial<Issue> = {}): Issue {
   return {
     number: 7,
     title: "Refresh the list",
@@ -48,7 +47,7 @@ describe("factory/poll/issues.mjs", () => {
   it("lists an issue without criteria with none, for the factory to refuse", () => {
     const [item] = itemsOf([issue({ body: "Only a wish." })]);
     expect(item).not.toHaveProperty("criteria");
-    expect(item.request).toContain("Only a wish.");
+    expect(item?.request).toContain("Only a wish.");
   });
 
   it("reads the criteria only from their own section", () => {
