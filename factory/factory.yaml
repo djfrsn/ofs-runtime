@@ -64,6 +64,9 @@ blueprint:
     setup:
       - name: install
         shell: sh
+        # A step runs in the task's workspace folder, which holds the worktree as a folder of
+        # the repository's name; the first real task failed here without this line.
+        cwd: ofs-runtime
         command: npm ci --no-audit --no-fund --prefix ui && npm ci --no-audit --no-fund
         timeoutSeconds: 900
   start:
