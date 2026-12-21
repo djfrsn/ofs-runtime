@@ -502,6 +502,7 @@ answer and is not built.
 | Batch | Date | At once | Highest load (1 min) | Checks: time and result | Held |
 | --- | --- | --- | --- | --- | --- |
 | 1 | 2026-12-21 | 4 | 48 | After implementing: 26 runs, 5 to 72 s, mean 52 s; 23 passed, and the 3 that failed were the change's own. At delivery: 8 runs, 51 to 98 s, all passed. No step was killed. | yes |
+| 2 | 2026-12-21 | 3 (two, then a third 50 minutes later) | 41, with the foreman's own test runs and a subagent's beside the tasks | After implementing: 21 runs, 2 to 69 s, mean 46 s; 18 passed, and the 3 that failed were the change's own. At delivery: 2 runs, 54 and 109 s, both passed. No step was killed. | yes |
 
 ### Batch 1: four tasks, 2026-12-21
 
@@ -572,3 +573,42 @@ whole suite themselves 0 times.
 - Usage: for about three minutes three model sessions ran at once (two tasks and the proposal on
   the copy), over the limit of two that the plan set.
 
+### Batch 2: three reference tasks on Opus 5.5, 2026-12-21
+
+`t-f98g2b` (`X-effort-log`), `t-hzj8ee` (`X-deliver-sync`) and `t-63586t` (`X-factory-ref`), with
+the implementer on `claude-opus-5-5` and everything else as in batch 1: the same prompts, the
+same reviewer (`gpt-6.2-sol`), the same machine. They were run to compare the two implementer
+models before the review stage is changed. All three are merged.
+
+| Task | Implementer visits | Implementer time | Reviews | Reported cost |
+| --- | --- | --- | --- | --- |
+| `t-f98g2b` | 6 | 55 min | 6, none approved; accepted by the owner at the visit limit | $35.21 |
+| `t-hzj8ee` | 6 | 89 min | 6, none approved; accepted by the owner at the visit limit | $48.09 |
+| `t-63586t` | 6 | 69 min | 6, none approved; taken from the worktree and merged by hand, with the owner's leave | $35.11 |
+
+**Against batch 1 (Opus 5).**
+
+| | Batch 1, Opus 5 (4 tasks) | Batch 2, Opus 5.5 (3 tasks) |
+| --- | --- | --- |
+| Reported cost of a task | $81 to $261 | $35 to $48 |
+| Implementer time for one visit | 10 to 18 min | 9 to 15 min |
+| Implementer visits | 5, 6, 6, 6 | 6, 6, 6 |
+| Approved by the reviewer | 2 of 4 | 0 of 3 |
+
+The newer model costs about a third for a task and is somewhat faster for a visit. It did not
+lower the number of rounds: every task reached the limit. In `t-hzj8ee` the reviews' high
+findings went 6, 5, 4, 6, 8 over five rounds, so repairing findings produced more findings. The
+number of rounds is set by the review, not by the implementer.
+
+**What else the batch showed**
+
+- Two pull requests that each passed CI alone broke `main` together (one removed a test helper
+  the other's tests use): `main` did not typecheck for 25 minutes. A merge queue prevents this;
+  until there is one, a pull request is brought up to date with `main` and checked again after
+  another one merged.
+- The forge does not apply `merge=union`: a pull request that adds decisions still shows as
+  conflicted there, and merges cleanly in a local checkout.
+- A test that caps how many modules each command loads was merged while the tasks ran, and each
+  of the three then went over it at merge. The caps were raised to what the features load.
+- `test/review/with-proof.test.ts` failed once on Linux CI with a missing temporary folder and
+  passed on the next run of the same code.
