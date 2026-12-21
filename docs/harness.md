@@ -422,9 +422,20 @@ refused one by one; what such a command changed is caught after the turn by the 
 ([execution.md](execution.md#turns-that-may-not-change-files)), which also covers an agent that
 never asks (284).
 
+### Which model a name means
+
+A worker's `model` goes to the agent as written, and the agent decides what a short name means.
+The Claude adapter bundles its own Claude Code, so `opus` is whatever that bundled version maps
+it to, not what the Claude Code installed on the machine does: adapter 0.66.0 (Claude Code
+2.1.220) ran `opus` as `claude-opus-5` and refused `claude-opus-5-5` outright, and this went
+unseen for days because the log held the name that was asked for. **Write the full model id**
+(`claude-opus-5-5`) where the exact model matters. The agent may report it back under its own
+name (`opus`); the driver accepts that when the agent took the id without an error (it refuses
+an id it does not know), and the turn's record keeps the id that was asked for (390).
+
 ### What each adapter asks about
 
-**Claude (`claude-agent-acp` 0.66.0).** The preset sends, on `session/new` and `session/load`:
+**Claude (`claude-agent-acp` 0.118.1; decision 390).** The preset sends, on `session/new` and `session/load`:
 
 ```json
 { "claudeCode": { "options": {
