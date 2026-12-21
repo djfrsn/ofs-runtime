@@ -224,7 +224,7 @@ declares for it and whether that source answers, and prints no token
 - **What is pushed:** exactly `refs/heads/<the task's branch>`, as one refspec. Ordinarily the source is
   the same branch (decision 234). With delivery rework the branch must match this attempt’s
   successful final check. The source is pinned to that commit so a later branch move cannot
-  change what reaches the remote (decision D-verify-1). The target branch is never pushed.
+  change what reaches the remote (decision 387). The target branch is never pushed.
 - **The branch name** comes from the task's log (`workspace.prepared`), never from a file an agent
   can write (decision 235).
 - **Where to:** the remote the task's checkout was cloned from. The runtime takes the one worktree
@@ -725,7 +725,7 @@ passes that gate, and what follows it is guarded.
 ## Delivery rework
 
 Set `x-ofs.deliver.rework` to the name of a writable sibling agent stage to send a failed
-delivery check back to someone who can fix it (decision D-verify-1). Put the commands in
+delivery check back to someone who can fix it (decision 387). Put the commands in
 the delivering stage's `x-ofs.checks`. See [the policy and example](verification.md).
 Omitting the option keeps the same-stage retry behaviour.
 
