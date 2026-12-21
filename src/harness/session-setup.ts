@@ -157,7 +157,8 @@ function currentValue(
 }
 
 export interface ConfigureContext {
-  process: AcpAgentProcess;
+  /** The two calls a session's settings are made with. */
+  process: Pick<AcpAgentProcess, "setConfigOption" | "setMode">;
   adapterName: string;
   adapter: AdapterConfig;
   worker: EffectiveWorker;
@@ -236,6 +237,23 @@ async function selectMode(
   );
 }
 
+/**
+ * An agent that took the model from its environment already reports it, under its own name
+ * (`claude-opus-5-5` in the environment reads back as `opus`). It accepted the request for the
+ * same id, and what it reports did not move: the environment had selected it.
+ */
+function keptEnvModel(
+  ctx: ConfigureContext,
+  before: SessionConfigOption,
+  selected: string | undefined,
+): selected is string {
+  return (
+    ctx.modelInEnv &&
+    selected !== undefined &&
+    selected === currentValue(before)
+  );
+}
+
 async function selectModel(
   ctx: ConfigureContext,
   options: SessionConfigOption[],
@@ -289,6 +307,17 @@ async function selectModel(
     );
   }
   const selected = currentValue(updated.find((o) => o.id === option.id));
+  if (keptEnvModel(ctx, option, selected)) {
+    ctx.emit?.({
+      type: "config",
+      sessionKey: ctx.sessionKey,
+      setting: "model",
+      requested: wanted,
+      selected,
+      via: "env",
+    });
+    return updated;
+  }
   if (selected === undefined || selected === currentValue(option)) {
     throw new HarnessError(
       "config",
