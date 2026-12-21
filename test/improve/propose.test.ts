@@ -692,10 +692,14 @@ describe("ofs improve: used signals", () => {
     const s = await setup();
     const record = (await improve(s, [GOOD])).record!;
     const repo = s.repo!;
+    const before = await report(s);
+    expect(before.excluded.used).toBe(0);
+    expect(before.openProposals[record.pattern.id]).toEqual([record.id]);
     git(repo, "merge", "-q", "--ff-only", record.git!.branch);
     expect((await list(s)).map((v) => v.current)).toEqual(["merged"]);
     const after = await report(s);
     expect(after.excluded.used).toBe(3);
+    expect(after.openProposals[record.pattern.id]).toBeUndefined();
     expect(after.patterns.some((p) => p.candidate)).toBe(false);
     expect(
       (
