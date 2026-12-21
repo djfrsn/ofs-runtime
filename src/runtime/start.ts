@@ -20,6 +20,7 @@ import {
 import type { MachineConfig, RegisteredFactory } from "../registry/config.js";
 import { taskFinallySteps } from "./finally.js";
 import { slotRequest } from "./machine.js";
+import { RecentMap } from "./recent-map.js";
 import { FactoryNotRunnableError, type Runtime } from "./runtime.js";
 import { runnable } from "./run.js";
 import { sleep } from "./sleep.js";
@@ -99,15 +100,27 @@ function sourceKeyOf(
   entry: RegisteredFactory,
   taskId: string,
 ): string {
+  const id = `${entry.id}/${taskId}`;
+  const known = sourceKeys.get(id);
+  if (known !== undefined) return known;
   try {
     const recorded = factorySource(runtime.store(entry), taskId);
-    return recorded?.source === "branch" && recorded.commit !== undefined
-      ? recorded.commit
-      : "worktree";
+    const key =
+      recorded?.source === "branch" && recorded.commit !== undefined
+        ? recorded.commit
+        : "worktree";
+    sourceKeys.set(id, key);
+    return key;
   } catch {
     return "worktree";
   }
 }
+
+/**
+ * A task's source is recorded when it is created and never changes, and the loop asks for it at
+ * every poll for every task of the store: it is read from the log once. A failed read is not kept.
+ */
+const sourceKeys = new RecentMap<string, string>(4096);
 
 /** What a skip sets aside: the whole factory, or the tasks of one source of its files. */
 function scope(entry: RegisteredFactory, source?: string): string {
