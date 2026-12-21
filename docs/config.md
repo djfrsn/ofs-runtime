@@ -23,6 +23,10 @@ factories:
   - id: docs-factory-8b07d4aa
     name: docs-factory
     path: /path/to/factories/docs
+    # Read the factory from what origin/main holds instead of the files in its folder
+    # (see "Where a factory is read from" below). Written by `ofs register --branch`.
+    source:
+      branch: origin/main
 
 # Repository -> local checkout (a git work tree). Key: owner/name, or forge:owner/name
 # when the factories on this machine declare the same owner/name on several forges.
@@ -150,7 +154,7 @@ prices:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`. |
+| `factories` | `[]` | Registered factories: `id`, `name`, absolute `path` of the folder holding `factory.yaml`, and `source` (optional): where the factory's files are read from. Left out, the working tree of `path`; `{ branch: <name> }`, the commit that branch of `path`'s repository names ([below](#where-a-factory-is-read-from)). A commit id, `HEAD`, a `refs/…` name and anything that is not a branch name are refused with the config's other problems. |
 | `checkouts` | `{}` | Repository key (`owner/name` or `forge:owner/name`) to the absolute path of its checkout. |
 | `adapters` | none | Passed to `resolveAdapters`: override any field of a preset, or add an adapter (a new one must set `command`). |
 | `defaultHarness` | `claude-code` | Harness type of the `model:` shorthand. |
@@ -185,6 +189,82 @@ prices:
   foreground `ofs run`, `ofs answer`, `ofs retry` and `ofs resume`; a foreground command that
   finds no free slot says so and waits. A slot whose process died or whose heartbeat stopped
   is taken over.
+
+## Where a factory is read from
+
+A registered factory's definition — `factory.yaml`, its workers, prompts, scorers and every
+other file of its folder — is read from one of two sources (decisions 414 to 417):
+
+- **The working tree** (the default, no `source`): the files in the registered folder as they
+  are, whatever branch is checked out and whatever is not committed. This is the way to try a
+  change to a factory from your own folder.
+- **A branch** (`source.branch`): the files of the factory's folder at the commit a branch of
+  that folder's repository names, never the working tree. Name a local branch (`main`) or a
+  remote-tracking one (`origin/main`); a commit id is refused, since the source is a name that
+  moves. A name is looked up as git looks it up: a local branch of that name first, then a
+  remote-tracking one. An alias is not a branch: `origin/HEAD`, or any symbolic ref, is refused
+  with the name of the branch it points to. This is the way to say "our factory is what is on
+  main".
+
+Set it with `ofs register <path> --branch <name>`, and change it later with the same command:
+`ofs register <path> --branch <other>` names another branch, and `ofs register <path>
+--worktree` goes back to the working tree. Registering again without either keeps the source the
+entry has. `ofs register` validates the factory from the source it sets, so a branch whose
+factory is not valid is refused, and so is a change of the source that would rename the factory
+(its id, and so its tasks, follow the name): change the source while the names agree. Registering
+a factory read from a branch again, after the branch moved to a commit that names it differently,
+is refused for the same reason. Changing the source of a factory registered already is for a
+person, like accepting a changed factory: inside a coding agent, or without an interactive
+terminal (unless `OFS_HUMAN_NON_INTERACTIVE=1`), `--branch` or `--worktree` that would change it is
+refused; registering it again as it is is not. A factory read from a branch may be registered by
+a path your checkout does not hold (the branch holds the folder); one read from the working tree
+needs the folder. When another command registers or unregisters the same folder while `ofs
+register` validates it, `ofs register` writes nothing and asks to be run again, rather than undo
+the other command. `ofs list` shows the source of each registered factory.
+
+With a branch, the commit is resolved when a task is created: a remote-tracking branch is fetched
+first (`git fetch <remote> +refs/heads/<branch>:refs/remotes/<remote>/<branch>`, ignoring the
+remote's configured mappings, with no tags, no submodules, no `FETCH_HEAD`, no prune and no
+hooks). When that fetch fails, the commit already there is used and the task's record says so,
+naming the remote and git's exit code (never git's own output, which can hold an address or a
+credential). The files of the factory's folder at that commit are copied out of git's objects
+(no checkout, replace objects ignored) into `$OFS_HOME/factory-sources/<hash of the
+path>/<commit>/`, written once and never changed; the runtime runs the factory from that copy.
+The copy keeps the repository's layout, and beside the factory's folder it holds every folder of
+the same repository that the factory's `x-ofs.sources` names by a relative `path` (such as
+`../components`, or `..\components` on Windows, where the loader reads it so), at the same
+commit, so its components resolve as they would in the working tree; a `path` outside the
+repository is not copied. The copy holds plain files only: a symbolic link, a file name that is
+not valid UTF-8 or not a plain relative name, or two names (of files, or of folders) that would
+be one on a case-insensitive file system refuse the task, and a submodule is left out; a name is
+copied as git holds it, a leading byte-order mark included. The copy lists its files and their
+sizes, and a copy that lost or cut one of them is copied again. Your checkout, index and branch
+are never touched; the fetch updates only that remote-tracking branch, and your checkout may be on
+a branch that does not hold the factory's folder at all, or holds a file or a symbolic link in its
+place (a link is not followed: the folder is the registered path in the repository). A branch that does not exist, or a folder that is not in a git repository,
+refuses the task (and `ofs register`) with a message that names `source.branch` and how to change
+it; when a factory is chosen by the checkout and none matches, that message is given for each
+factory whose branch could not be read.
+
+The task runs on that commit to its end: a later commit on the branch, or a change of the
+setting, affects new tasks only. A task created before this was recorded, or under the working
+tree, reads the working tree. What a retry or a resume does when the definition changed is the
+rule of [`execution.md`](execution.md#the-factory-a-task-runs-under). Every task records where
+its factory was read from (`ofs show`, `--json`, the MCP task record and the control room's
+`/api/task/<id>`).
+
+When the factory of a new task is chosen by the checkout `ofs run` (or the MCP `start_task`) is
+run in, a remote-tracking source is fetched first and its `factory.yaml` is read there, so a
+repository newly declared upstream chooses its factory; the task is created from the registry
+entry as it was chosen, on that commit, even if the branch or the setting moves meanwhile. Other
+commands that choose a factory (`ofs tasks`, `ofs show`, …) and `ofs doctor --offline` read the
+branch as last fetched, without fetching; in a partial clone they fetch no missing file either
+(`GIT_NO_LAZY_FETCH`), and a file the clone does not hold yet is reported; `ofs doctor
+--offline` validates the factory without fetching a git component source either. `ofs improve`
+reads its settings and scorers from the same source as the worker it runs, and `ofs improve
+--report` from the copy the control room reads. The control room fetches nothing and copies nothing: its map and its overview read the
+copy of the commit the branch names as last fetched, and report a commit not copied yet (a task
+created on it, or `ofs register`, copies it).
 
 ## Token prices and the estimated cost of a turn
 
@@ -338,6 +418,7 @@ $OFS_HOME/
   config.yaml                          # this file
   runtime.db                           # run slots and the `ofs start` lock and heartbeat
   cache/                               # fetched components (later)
+  factory-sources/<hash>/<commit>/     # a factory's folder at a commit of its source branch, read once
   factories/<id>/state.db              # one state store per factory: tasks, gates, events, sessions
   factories/<id>/blobs/                # long texts of the event log
   factories/<id>/commands/<task>/      # the outputs file of each command stage run (outside the worktrees)

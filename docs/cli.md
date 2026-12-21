@@ -96,7 +96,7 @@ gives it a step to run again, so that end is no longer its end. In the log that 
 and the control room's API for a task and for the task list carry a `resolved` object
 (`commit?`, `repo?`, `note`, `by`, `at`).
 
-### `ofs register <path> [--checkout owner/name=<dir> ...] [--json]`
+### `ofs register <path> [--checkout owner/name=<dir> ...] [--branch <name> | --worktree] [--json]`
 
 Validates the factory and records it in the machine config. Registering the same folder again
 refreshes its entry. Each `--checkout` maps a repository as `ofs checkout` does.
@@ -105,6 +105,20 @@ refreshes its entry. Each `--checkout` maps a repository as `ofs checkout` does.
 $ ofs register ../factories/web --checkout example-org/web=.
 registered web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
   repository example-org/web: /path/to/src/web
+```
+
+`--branch <name>` reads the factory from a branch of its folder's repository (`origin/main`,
+`main`) instead of the files in the folder, and validates it from there; `--worktree` goes back to
+the files in the folder. Given again, either one changes the source; without either the entry
+keeps the one it has. A commit id is refused, as is giving both. Changing the source of a
+factory registered already is human-only (refused inside a coding agent, and without an
+interactive terminal unless `OFS_HUMAN_NON_INTERACTIVE=1`). With `--branch`, the path may be a
+folder your checkout does not hold. See [`config.md`](config.md#where-a-factory-is-read-from).
+
+```console
+$ ofs register ../factories/web --branch origin/main
+updated web-factory (web-factory-3f9a1c2e) at /path/to/factories/web
+  source: branch origin/main, read at the commit it names when a task is created
 ```
 
 ### `ofs unregister <factory>`
@@ -138,9 +152,11 @@ example-org/web -> /path/to/src/web2
 
 ### `ofs list [--json]`
 
-Registered factories with their path, running and queued tasks, tasks waiting at a gate, tasks
-waiting to run a command again ([`execution.md`](execution.md#running-a-command-again-later)),
-and open gates.
+Registered factories with their path, where new tasks read the factory from (`source: the
+working tree`, or `source: branch origin/main, …`; field `source` with `--json`, present for a
+branch; [`config.md`](config.md#where-a-factory-is-read-from)), running and queued tasks, tasks
+waiting at a gate, tasks waiting to run a command again
+([`execution.md`](execution.md#running-a-command-again-later)), and open gates.
 
 ### `ofs doctor [--no-sessions] [--offline] [--json]`
 
@@ -178,6 +194,7 @@ that would, and says so in that check's own line instead of answering it:
 | `<factory> stacks` (`gh extension list`) | the same `gh` run, for the same reason |
 | the installation token of an `app` identity | one request to the forge; the key file is still checked — that it is in an allowed place, can be read and parses as a private key |
 | the program of a `command` identity | a program this machine declared to produce a token may well fetch one |
+| the fetch of a factory read from a remote-tracking branch | it asks the remote; the factory is checked at the branch as last fetched ([config.md](config.md#where-a-factory-is-read-from)) |
 | the `sign-in <adapter>` checks | each opens a session with the agent |
 
 What is left still answers the question that fails most often and needs nothing outside this
@@ -332,7 +349,7 @@ work is done, best written as given/when/then. The file is plain text in one of 
 
 A line that starts with `#` is a heading and is left out. The numbers in the file are not kept:
 the criteria are recorded on `task.created` as `{ id, text }` with the ids `AC1`, `AC2`, ... in
-the order of the file (decision D-criteria-1). `ofs show` lists them (field `criteria` with
+the order of the file (decision 418). `ofs show` lists them (field `criteria` with
 `--json`). Every implementing stage's prompt carries them as a section after the request, so the
 implementer builds and tests against the list, and a review answers each one by its id
 ([`review.md`](review.md#the-review-stage)). A file that is missing, holds no criterion, holds
@@ -349,7 +366,7 @@ $ ofs run "Add greet to src/greet.js" --criteria criteria.txt
 A factory can **require** them: with `x-ofs.request.criteria: required` in its `factory.yaml`, a
 request without criteria is refused before the task exists (exit 2), in the same words for
 `ofs run` and for the MCP tool `start_task`, naming the setting and `--criteria`
-(decision D-criteria-2).
+(decision 419).
 
 **`--effort <level>`** runs this task at that reasoning level, in place of the level the machine
 config gives the role (`roles.<role>.reasoningLevel`, [`config.md`](config.md)). Hard work can
@@ -693,7 +710,11 @@ The **ticket key** of the task on a line of its own when it carries one (`ticket
 control room's API); status, position (scope and phase), the digest of the factory the task runs
 under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
-what holds the task until a person acts (a line `held: ...` for each, field `holds` with
+where the factory was read from in one line (`factory read from: branch origin/main at
+1a2b3c4d5e6f`, or `the working tree, on main at …, 3 commits behind origin/main as last fetched,
+uncommitted changes in the factory's folder`, or `not recorded` for a task from before it was
+recorded; field `factorySource`, also in the MCP task record and the control room's API —
+[`execution.md`](execution.md#where-the-files-come-from)), what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), the reasoning level the task asked for when it asked for one
 (`effort: worker=high`, field `effort`), workspace, and for each repository the task
 branch **as the task's own log records it** (never rebuilt from the id, and never read from the

@@ -142,7 +142,7 @@ export function ownFactoryRules(
       stage: "review",
       reply: reply.done({
         verdict: "approved",
-        criteria: [{ id: "request", met: true, evidence: "scripted" }],
+        criteria: [{ id: "AC1", met: true, evidence: "scripted" }],
         findings: [],
       }),
     },
@@ -170,4 +170,16 @@ export function ownFactoryRules(
         }),
     },
   ];
+}
+
+/** The criteria a test gives this factory, which refuses a request without them. */
+export const OWN_CRITERIA = [
+  { id: "AC1", text: "The change does what the request asks." },
+];
+
+/** The same as the file `ofs run --criteria` reads. */
+export function ownCriteriaFile(dir: string): string {
+  const file = join(dir, "criteria.txt");
+  writeFileSync(file, `1. ${OWN_CRITERIA[0]?.text}\n`);
+  return file;
 }

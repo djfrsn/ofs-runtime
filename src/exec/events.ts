@@ -7,6 +7,7 @@ import type { HoldPayloadMap } from "./hold-types.js";
 import type { TurnGuardPayloadMap } from "./turn-guard-types.js";
 import type { DocumentPayloadMap } from "../documents/types.js";
 import type { GateNotePayloadMap } from "./gate-note-types.js";
+import type { FactorySourceRecord } from "./factory-source-types.js";
 import type { PostReviewPayloadMap } from "../review/post-types.js";
 import type { SessionConfigPayloadMap } from "./session-config-types.js";
 import type { Position } from "./position.js";
@@ -46,9 +47,8 @@ import type {
 export * from "./event-payloads.js";
 
 /**
- * The event log: one append-only log per factory, the source of truth of every run.
- * Every type and payload is documented in `docs/events.md`. Bump `EVENT_SCHEMA_VERSION` on any
- * incompatible change and keep readers able to read older versions.
+ * The event log: one append-only log per factory, the source of truth of every run (`docs/events.md`).
+ * Bump `EVENT_SCHEMA_VERSION` on any incompatible change and keep readers able to read older versions.
  */
 export const EVENT_SCHEMA_VERSION = 1;
 
@@ -86,9 +86,8 @@ export interface PayloadMap extends ModulePayloads {
     /**
      * The name of the task's branch, decided when it is created (`src/exec/task-branch.ts`):
      * `ofs/<key>-<task id>` with a ticket key, `ofs/<task id>` without. Absent in a log written
-     * by a version before the one that records it (the published 0.2.5 included), and
-     * such a task is on `ofs/<task id>` whenever its workspace is first
-     * prepared, key or no key (decision 404).
+     * by a version before the one that records it (the published 0.2.5 included), and such a
+     * task is on `ofs/<task id>` whenever its workspace is first prepared, key or no key (404).
      */
     branch?: string;
     /**
@@ -104,6 +103,8 @@ export interface PayloadMap extends ModulePayloads {
     onto?: TaskOnto;
     position: Position;
     factoryDigest?: string;
+    /** Where the factory was read from (docs/execution.md, 414); absent before it was recorded. */
+    factorySource?: FactorySourceRecord;
   };
   "task.completed": { result: Json };
   "task.failed": { reason: string; step: string };

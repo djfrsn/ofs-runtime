@@ -66,6 +66,9 @@ export function previousReviewHead(
   return reviewed.get(last);
 }
 
+/** The most files a repair is limited to by name: a command line holds only so many paths. */
+const MAX_OWN_PATHS = 200;
+
 /** What `repairDiff` reads: the task's workspace and diff, and the review whose commit it starts from. */
 export interface RepairAsk {
   workspace: Pick<PreparedWorkspace, "cwd" | "git">;
@@ -109,7 +112,21 @@ export async function repairDiff(ask: RepairAsk): Promise<RepairDiff> {
         bytes: 0,
       },
     };
-  const changed = await gitDiff(workspace.cwd, since, only.head);
+  // A task that merged its target since that review (`deliver.sync`, or the implementer's own
+  // merge) has the target's files between the two commits. They are not the repair: only the
+  // files of the task's own change are shown.
+  const sameBase = await git(workspace.cwd, [
+    "merge-base",
+    "--is-ancestor",
+    only.base,
+    since,
+  ]);
+  const own = sameBase.code === 0 ? [] : only.files.map((f) => f.path);
+  if (own.length > MAX_OWN_PATHS)
+    return none(
+      `the task merged its target branch since that review, and its own change has more than ${MAX_OWN_PATHS} files to tell apart from the target's`,
+    );
+  const changed = await gitDiff(workspace.cwd, since, only.head, own);
   const rendered = renderDiff(
     {
       available: true,

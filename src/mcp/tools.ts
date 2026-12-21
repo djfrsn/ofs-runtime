@@ -6,14 +6,14 @@
 import { z } from "zod";
 import { taskTicket } from "../deliver/state.js";
 import { documentsProblem } from "../documents/attach.js";
-import { criteriaOf } from "../exec/criteria.js";
+import { listedCriteria } from "../exec/criteria.js";
 import { parseEffort } from "../exec/effort.js";
 import { renderLogText } from "../exec/log.js";
 import type { RepoRef } from "../model/types.js";
+import { factoryRepositories } from "../registry/factory-repositories.js";
 import {
   findCheckout,
   selectFactory,
-  declaredRepositories,
   type SelectOptions,
 } from "../registry/registry.js";
 import {
@@ -289,7 +289,8 @@ export async function listFactoriesTool(
       const entry = config.factories.find((e) => e.id === f.id);
       const head: FactoryHead = { name: f.name, id: f.id, path: f.path };
       try {
-        const repos = entry ? await declaredRepositories(entry.path) : [];
+        // From the factory's source: a branch's factory.yaml as last fetched (414).
+        const repos = entry ? await factoryRepositories(entry) : [];
         head.repositories = repos.map((r) => ({
           repository: repoText(r),
           checkout: findCheckout(config, r) ?? null,
@@ -344,12 +345,8 @@ function startOptionsOf(
     if ("problem" in effort) throw new Error(`effort: ${effort.problem}`);
     start.effort = effort.effort;
   }
-  if (args.criteria !== undefined && args.criteria.length > 0) {
-    const parsed = criteriaOf(args.criteria);
-    if (parsed.criteria === undefined)
-      throw new Error(`criteria: the list ${parsed.problem}`);
-    start.criteria = parsed.criteria;
-  }
+  const criteria = listedCriteria(args.criteria);
+  if (criteria !== undefined) start.criteria = criteria;
   if (args.documents !== undefined && args.documents.length > 0) {
     const documents = args.documents.map((d) => ({
       name: d.name,
@@ -373,10 +370,15 @@ export async function startTaskTool(
   const select: SelectOptions = {
     cwd: args.cwd ?? runtime.cwd,
     env: runtime.env,
+    // A task is created: a branch source is fetched before its declarations choose, and the
+    // task is created on the commit they were read at (417).
+    fetched: new Map(),
   };
   if (args.factory !== undefined) select.factory = args.factory;
   const entry = await selectFactory(select);
   const start = startOptionsOf(args, entry.id);
+  // The entry as selected, with the commit its declarations were read at, goes with the task.
+  start.chosen = { entry, at: select.fetched?.get(entry.id) };
   let created;
   try {
     created = await startTask(runtime, start);

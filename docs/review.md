@@ -215,7 +215,7 @@ wrong with a change. The brief says, and the runtime holds every review to it:
 exactly when a criterion is not met or a finding has `blocks` other than `none`; `approved`
 otherwise. When the reviewer's own `verdict` disagrees, the derived one is used: the accepted
 outputs then also carry `verdictCorrected: true` and `reviewerVerdict` (what the reviewer wrote),
-so the log says that it was corrected (decision D-criteria-4). A factory's stage prompt can
+so the log says that it was corrected (decision 421). A factory's stage prompt can
 still add instructions, but no prompt rules the verdict: a rule such as "from the third review
 on, approve" has nothing to act on, and is not needed, since only the four blocking kinds send a
 change back.
@@ -238,7 +238,10 @@ the previous review of this stage saw (the `headCommit` of that review's `stage.
 entry skipped for low risk is no review) to the task's head, and after it the whole change. When
 that commit cannot be used — the task's workspace is not one git work tree, the log holds no
 commit for that review, or git no longer has it — the prompt says so with the reason and shows
-the whole change only. "Where this review stands" says of each earlier finding whether it
+the whole change only. A task that merged its target branch between the two reviews (a delivery
+that syncs, or the implementer's own merge) has the target's files between the two commits: the
+repair then shows only the files of the task's own change, and with more than 200 of them it is
+not shown, with that reason. "Where this review stands" says of each earlier finding whether it
 blocked and as what, and which criteria the review answered as not met.
 
 ### Why there is no adversarial review any more
@@ -249,7 +252,7 @@ check the fixes and that a low finding never blocks. Measured on seven tasks, a 
 five to six reviews: each one read the whole change again and could raise a new set of findings,
 so the findings did not converge and the wording alone did not hold. The adversarial brief was removed rather than kept as a second mode: what a
 review may send a change back for is now a rule of the runtime, the same for every factory
-(decision D-criteria-3). Reviews recorded under the old brief stay readable: their outputs have
+(decision 420). Reviews recorded under the old brief stay readable: their outputs have
 no `criteria` and no `blocks`, and every reader of the log takes them as they are.
 
 ## The most independent reviewer
@@ -547,7 +550,7 @@ same parts. The reviewer works in an empty directory, so it sees the change in t
 and cannot read the rest of the repository or run its checks; a replayed case has no expected
 outcome (`replayed`), and counts as neither planted nor clean in the catch rates. Without
 `maxVisits` the review is never told that it is the last one the task may make
-(decision D-criteria-5).
+(decision 422).
 
 A suite names its fixture generator in `cases.yaml` as `repository.generator`, a path relative
 to the suite directory. The benchmark runs that script with Node to build the repository, so a

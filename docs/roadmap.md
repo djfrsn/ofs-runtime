@@ -1341,6 +1341,44 @@ Until then the finishing line is kept short by other means: a task's branch is b
 date before the delivery check (key `X-deliver-sync`), the table of decisions merges by union,
 a batch is chosen by the files its tasks change, and finished tasks are merged one at a time.
 
+## After the plugin host: performance that is measured, not claimed
+
+Agreed with the owner on 2026-12-21 as a direction; a design note comes before any code. It is
+to be built as a plugin, as the second real user of the host's steps beside posting reviews
+([`design/plugins.md`](design/plugins.md)).
+
+**What it is.** A change that claims to be faster is checked by the runtime, as proof checks a
+criterion ([`proof.md`](proof.md)): what is measured is declared before the work starts, the
+runtime measures it, and what the agent reports about its own result is ignored.
+
+- **A scenario is declared up front**: a command or a request to a route, what is measured, how
+  many runs, and the target. Commands and routes first. A scripted series of steps in a page
+  comes later: it is the least repeatable kind, and counts will carry more weight there than time.
+- **The runtime measures the base commit and the change in one session**, the runs of the two
+  interleaved, alone in the queue of heavy steps. A result is never compared with a number
+  stored earlier: the machine's load changes more than many real improvements.
+- **The result has a spread**, and "no difference that can be told" is a result. Where a count
+  exists (modules loaded, processes started, requests, bytes, tokens) it is recorded beside the
+  time, because a count does not change with load.
+- **It is recorded as a fact on the task** and shown with it.
+- **Two uses.** A gate on a change that claims to be faster; and a guard on any change, with a
+  small fast set of scenarios that must not get slower.
+- **Hill climbing.** An agent is given the scenario and the target and works in a loop while the
+  runtime keeps the score. The scenario and its correctness checks are fixed before the loop
+  starts and the agent cannot change them: an agent that optimizes a number will otherwise
+  improve the number and not the product.
+
+**Several agents on one task.** The same request, starting commit and scenario are given to
+several configurations (a model each), as `ofs bench` already runs one task under several. All
+results are measured in one session with the base. A person is shown, per configuration, the
+measured gain with its spread, whether the correctness checks pass, the size of the change, the
+time and the cost, and picks one at a gate; a factory may declare a rule that picks when no
+person is there. The cost of every configuration is shown before the run starts.
+
+**The other branches are kept.** After the pick, an analysis may run, by default and with a
+model the user chooses: it reads the results that were not picked and says whether anything in
+them would improve the one that was.
+
 ## Not planned
 
 - **Runners, containers and remote sandboxes; network policy; hooks; secret injection.** A local

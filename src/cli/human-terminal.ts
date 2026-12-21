@@ -22,7 +22,7 @@ interface HumanTerminal {
  */
 export function humanTerminal(
   context: CliContext,
-  runtime: Runtime,
+  runtime: Pick<Runtime, "env">,
   action: string,
 ): HumanTerminal {
   assertHuman(runtime, action);

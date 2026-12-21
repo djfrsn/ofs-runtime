@@ -18,6 +18,7 @@ import { finallyStepsOf, type FinallyStep } from "../exec/finally-steps.js";
 import { factoryState } from "../exec/factory-digest.js";
 import type { Store } from "../exec/store.js";
 import type { RegisteredFactory } from "../registry/config.js";
+import { RecentMap } from "./recent-map.js";
 import type { Runtime } from "./runtime.js";
 
 /** factory.yaml with a `blueprint` mapping; anything else has no steps to read. */
@@ -25,31 +26,62 @@ const blueprintSchema = z.object({
   blueprint: z.record(z.string(), z.json()),
 });
 
-/** The file's steps, by factory path and modification time. */
-const cache = new Map<string, { mtimeMs: number; steps: FinallyStep[] }>();
+/**
+ * The `x-ofs.finally` steps of the task's own factory (415): the registered folder, or a
+ * branch task's commit, whose copy is written again from git when it is gone or lost its
+ * `factory.yaml` (no git runs while the copy is whole). Undefined when that source cannot be
+ * read, or a commit's copy holds a `factory.yaml` that cannot be read: that is not "no steps",
+ * so the caller runs the task, and the run says why it cannot. A working tree that cannot be
+ * read has no steps, as before.
+ */
+export async function taskFinallySteps(
+  runtime: Runtime,
+  entry: RegisteredFactory,
+  taskId: string,
+): Promise<FinallyStep[] | undefined> {
+  try {
+    const read = await runtime.source(entry, taskId, { withState: false });
+    const steps = readFinallySteps(read.root);
+    return read.key === "worktree" ? (steps ?? []) : steps;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
- * The `x-ofs.finally` steps declared in the factory at `path`, or an empty list when it declares
- * none, cannot be read, or holds something `ofs validate` refuses. Cached by the file's
- * modification time, as the control room caches the repositories it reads from the same file.
+ * The file's steps, by factory path and modification time. A factory read from a branch has a
+ * path per commit, so a long-lived runtime process keeps only the most recently read ones.
  */
-export function readFinallySteps(path: string): FinallyStep[] {
+const cache = new RecentMap<string, { mtimeMs: number; steps: FinallyStep[] }>(
+  64,
+);
+
+/**
+ * The `x-ofs.finally` steps declared in the factory at `path`: an empty list when it declares
+ * none or holds something `ofs validate` refuses, undefined when its `factory.yaml` cannot be
+ * read or parsed. Cached by the file's modification time, as the control room caches the
+ * repositories it reads from the same file.
+ */
+function readFinallySteps(path: string): FinallyStep[] | undefined {
   const file = join(path, "factory.yaml");
   let mtimeMs: number;
   try {
     mtimeMs = statSync(file).mtimeMs;
   } catch {
-    return [];
+    return undefined;
   }
   const cached = cache.get(path);
   if (cached && cached.mtimeMs === mtimeMs) return cached.steps;
-  let steps: FinallyStep[] = [];
+  let data: unknown;
   try {
-    const data = blueprintSchema.safeParse(parse(readFileSync(file, "utf8")));
-    if (data.success) steps = finallyStepsOf(data.data.blueprint);
+    data = parse(readFileSync(file, "utf8"));
   } catch {
-    steps = [];
+    return undefined;
   }
+  const blueprint = blueprintSchema.safeParse(data);
+  const steps = blueprint.success
+    ? finallyStepsOf(blueprint.data.blueprint)
+    : [];
   cache.set(path, { mtimeMs, steps });
   return steps;
 }
@@ -68,7 +100,7 @@ export async function underOwnFactory(
   const own = factoryState(store, taskId).digest;
   if (own === undefined) return false;
   try {
-    const use = await runtime.use(entry);
+    const use = await runtime.use(entry, taskId);
     try {
       return use.build.executor.digest === own;
     } finally {
@@ -82,6 +114,8 @@ export async function underOwnFactory(
 export interface FinallyForOptions {
   /** The machine's rule for the environment of commands the runtime runs (docs/config.md). */
   commands: CommandEnvRule;
+  /** The folder the task's factory is read from (414). Default: the registered folder. */
+  root?: string;
   /** Called before each step runs, so a command can print it. */
   onStep?: (step: FinallyStep) => void;
 }
@@ -96,7 +130,7 @@ export async function runFinallyForTask(
   taskId: string,
   options: FinallyForOptions,
 ): Promise<FinallyRunResult> {
-  const steps = readFinallySteps(entry.path);
+  const steps = readFinallySteps(options.root ?? entry.path) ?? [];
   if (steps.length === 0) return { ran: [], dangling: [] };
   const run: Parameters<typeof runFinallySteps>[0] = {
     store,
