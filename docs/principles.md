@@ -53,11 +53,22 @@ it costs. The targets those numbers are held to are the user's to set, not the r
 
 Ask of a change: what does it record, and can a person see from the record alone that it worked?
 
-## Built for developers
+## Built for developers and for agents
 
-This is a developer's tool first. Setup is short. A command says what it did. An error names what
-is wrong and the next step. Defaults are safe and need no configuration to be useful. Documents
-are current, and a new command or setting is documented in the change that adds it.
+This is a developer's tool first, and a developer rarely uses it alone: a coding agent works
+beside them. Both are users the tool is designed for.
+
+For a developer: setup is short. A command says what it did. An error names what is wrong and the
+next step. Defaults are safe and need no configuration to be useful. Documents are current, and
+a new command or setting is documented in the change that adds it.
+
+For an agent: the CLI and the MCP server are doors of the same rank as the control room, not
+additions to it. What a person can read, an agent can read, as structured data with stable
+names. What an agent may do, it can do without scraping text meant for people. A refusal tells an
+agent what it may do instead.
+
+One thing stays with people: a gate is answered by a person, or by a delegate a person declared
+([`CONTRIBUTING.md`](../CONTRIBUTING.md)). Agents are first-class users of everything else.
 
 ## Scoped work
 
