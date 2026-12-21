@@ -11,6 +11,7 @@ import type { ChildProcess } from "node:child_process";
 import { appendFileSync, statSync } from "node:fs";
 import { createRequire, syncBuiltinESMExports } from "node:module";
 import { basename, delimiter, join } from "node:path";
+import { promisify } from "node:util";
 import { expect } from "vitest";
 import { z } from "zod";
 
@@ -110,11 +111,21 @@ function pathOf(args: unknown[]): string {
 
 /** The same launcher, noting each launch first. */
 function counted(logFile: string, original: Launch): Launch {
-  return (...a) => {
+  const launch: Launch = (...a) => {
     const path = pathOf(a);
     record(logFile, a[0], a[1], path);
     return original(...a);
   };
+  // Node's custom exec/execFile promises return { stdout, stderr } and expose the
+  // child. Without the hook, promisify would resolve to stdout alone.
+  const custom = Object.getOwnPropertyDescriptor(original, promisify.custom);
+  if (custom && typeof custom.value === "function") {
+    Object.defineProperty(launch, promisify.custom, {
+      ...custom,
+      value: counted(logFile, custom.value),
+    });
+  }
+  return launch;
 }
 
 if (log !== undefined && log !== "") {
