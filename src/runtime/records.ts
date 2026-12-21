@@ -13,7 +13,11 @@ import type { TaskArtifact } from "../deliver/artifact-types.js";
 import type { TaskOnto, TaskStack } from "../deliver/stack-types.js";
 import type { TaskDelivery } from "../deliver/types.js";
 import { answererText } from "../exec/answerer.js";
-import { factoryHolds, factoryState } from "../exec/factory-digest.js";
+import {
+  factoryHolds,
+  factoryState,
+  type FactoryState,
+} from "../exec/factory-digest.js";
 import { gateHolds } from "../exec/gate-check.js";
 import type { TaskHold } from "../exec/hold-types.js";
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
@@ -217,10 +221,10 @@ export function taskSummary(
   };
   if (task.entryStage !== undefined) out.entryStage = task.entryStage;
   if (task.failureReason !== undefined) out.failureReason = task.failureReason;
-  const holds = taskHolds(store, task);
+  const state = factoryState(store, task.id);
+  const holds = taskHolds(store, task, state);
   if (holds.length > 0) out.holds = holds;
-  const { digest } = factoryState(store, task.id);
-  if (digest !== undefined) out.factoryDigest = digest;
+  if (state.digest !== undefined) out.factoryDigest = state.digest;
   if (task.retryDueAt !== undefined) out.retryDueAt = iso(task.retryDueAt);
   if (task.resolved !== undefined) out.resolved = task.resolved;
   // From the log, not from a column: there is no cache of a delivery (decision 295). One read
@@ -238,9 +242,16 @@ export function taskSummary(
 }
 
 /** What keeps an unfinished task where it is until a person acts (none for a finished one). */
-export function taskHolds(store: Store, task: TaskRecord): TaskHold[] {
+export function taskHolds(
+  store: Store,
+  task: TaskRecord,
+  state?: FactoryState,
+): TaskHold[] {
   if (TERMINAL_STATUSES.includes(task.status)) return [];
-  return [...gateHolds(store, task.id), ...factoryHolds(store, task.id)];
+  return [
+    ...gateHolds(store, task.id),
+    ...factoryHolds(state ?? factoryState(store, task.id)),
+  ];
 }
 
 /**

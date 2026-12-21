@@ -104,7 +104,6 @@ export function factoryState(store: Store, taskId: string): FactoryState {
     "factory.accepted",
     "factory.changed",
   ]);
-  const lastStep = store.lastSeqOf(taskId, "step.committed");
   const state: FactoryState = {};
   let pending: { seq: number; change: PendingChange } | undefined;
   for (const event of events) {
@@ -126,7 +125,10 @@ export function factoryState(store: Store, taskId: string): FactoryState {
     }
   }
   // A change the task continued past (the files went back to the task's digest) is not pending.
-  if (pending !== undefined && pending.seq > lastStep)
+  if (
+    pending !== undefined &&
+    pending.seq > store.lastSeqOf(taskId, "step.committed")
+  )
     state.pending = pending.change;
   return state;
 }
@@ -232,8 +234,7 @@ export async function checkFactoryDigest(
 }
 
 /** A change waiting for a person, as a hold of `ofs show` and the API. */
-export function factoryHolds(store: Store, taskId: string): TaskHold[] {
-  const { pending } = factoryState(store, taskId);
+export function factoryHolds({ pending }: FactoryState): TaskHold[] {
   if (pending === undefined) return [];
   return [
     {
