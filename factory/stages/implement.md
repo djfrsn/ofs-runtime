@@ -25,6 +25,9 @@ Do not stop to ask a question: no one answers during a stage. When the request l
 open, make the choice that fits the request and the code best, and name it in your summary as an
 assumption.
 
+The dependencies of the repository and of `ui/` are installed before your turn. Install again
+only after you changed a `package.json` or a lock file.
+
 Run focused tests for each behaviour you change. Use `npx vitest run <path>` for the runtime
 or `npm --prefix ui test -- <path>` for the page. Check adjacent consumers of shared code.
 For a review correction test the fix and its callers. For broad changes exercise every affected
