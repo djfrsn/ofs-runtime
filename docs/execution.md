@@ -1055,7 +1055,7 @@ starts, and the task fails with a reason that names the step, says what happened
 code, or that it timed out) and holds the tail of its output. The steps of `x-ofs.finally`
 run for that task as for any other failed task. `ofs retry` runs the setup again **from its
 first step**; when it passes, the first stage starts. A process that dies while a step runs
-leaves no `setup.ran` for it, so the next run runs that step again (decision D-setup-1).
+leaves no `setup.ran` for it, so the next run runs that step again (decision 441).
 
 A factory without `x-ofs.setup` runs nothing and logs no new event.
 
