@@ -63,8 +63,8 @@ jobs:
       - name: Unit tests
         if: always()
         run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json
-      - name: Failures by file
-        if: failure()
+      - name: Summarize unit test results
+        if: always()
         run: node .github/windows-summary.mjs vitest-report.json "Unit tests on Windows"
       - name: The gate rejects what it exists to reject
         if: always()
