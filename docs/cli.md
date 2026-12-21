@@ -689,6 +689,26 @@ nothing and could not be estimated says `cost: not reported (3 turns)` — never
 ([`events.md`](events.md#what-a-turn-cost)). With `--json` the same is the `cost` field
 (`reportedUsd?`, `estimatedUsd?`, `turns`, `reported`, `estimated`, `notReported`).
 
+The **reasoning effort** the agents reported for the task's turns is counted on the line after
+the cost, most turns first: `reported effort: medium (default) on 12 turns, not reported on 2
+turns`, followed by one line per completed turn in log order,
+`    #42 stage implement, visit 1, attempt 1: claude-code/opus, effort high (selected)`, the
+number being the turn's `turn.completed` in `ofs log` (a gate turn names its gate,
+`#57 gate ship at stage review, visit 1, attempt 1: …`, and a judge turn its judgement's
+conversation, `#80 judge score:quality:task:j-1a2b, attempt 1: …`). Each level is what the
+agent reported for the session the turn ran in and who decided it — `selected` when it is
+the level the runtime selected (the worker's, its role's or the task's `--effort`), `default`
+for any other, the agent's own — or `not reported` for an agent that
+offers no level and for a turn logged before the runtime recorded it
+([`harness.md`](harness.md), [`events.md`](events.md)). It is not the `effort:` line, which is
+what the task asked for. With `--json` the field `reportedEffort` lists every completed turn in
+log order (`event`, `seq`, `kind`, `stage?`, `visit?`, `gate?`, `session` (the conversation key
+without the task's prefix), `attempt`, `adapter?`, `model?`, `reasoning?` as
+`{ level, source }`, and `effort` in words), and the MCP tool `get_task` carries the count in
+words in its own `reportedEffort` and the per-turn lines in `turnEffort` (decision 407).
+A level is printed on one line: white space and control characters in it become one space;
+the JSON keeps it as the agent sent it.
+
 `ofs log` says the same per turn (see below).
 
 #### Where a task's time went: `ofs show <task> --times`
@@ -886,6 +906,21 @@ A header naming the task, its factory and its **ticket key** when it carries one
 with time and sequence number. With `--json` there is no header: its lines are one JSON event per
 line exactly as stored, and the key is in the `task.created` event among them. See
 [`events.md`](events.md).
+
+Each agent turn's line names, after the reply, the adapter and model it ran on and the
+**reasoning effort** its agent reported, with who decided it:
+`· claude-code/opus, effort medium (default)`, `effort high (selected)`, or `effort not
+reported` for an agent that offers no level and for a turn logged before the runtime recorded
+it. A level that changed between two turns of one session shows as two different levels on
+their lines. When the driver opens or loads a session it writes `session.configured`, whose
+line names the level as the session opened (`session implementer opened and configured ·
+claude-code/opus, effort high (selected)`; `opened, configuring it failed` when selecting its
+settings failed; `session implementer kept, its level changed · …` for a session the driver
+kept whose level the agent changed between turns), so a turn that fails still leaves its level
+in the log. With `--json` it is
+the event's `reasoning` field. The deterministic trace leaves the level out, as it leaves out
+the cost (decision 406), and leaves the `session.configured` line out entirely, as it
+does `turn.started`: whether a session was opened or loaded depends on process restarts.
 
 Each agent turn's line ends with what the turn cost: `$0.0124` when the adapter reported it,
 `~$0.0031 estimated` when the runtime worked it out from the turn's tokens and the model's price,

@@ -163,6 +163,9 @@ const event: z.ZodType<EventView> = z.looseObject({
   worker: z.string().exactOptional(),
   adapter: z.string().exactOptional(),
   model: z.string().exactOptional(),
+  reasoning: z
+    .object({ level: z.string(), source: z.string() })
+    .exactOptional(),
   type: z.string(),
   payload: z.unknown().exactOptional(),
 });

@@ -154,6 +154,7 @@ import {
   unlessUndone,
   type TurnGuardContext,
 } from "./turn-guard.js";
+import { reportedContext, sessionConfigured } from "./turn-cost.js";
 import { toolTime } from "./turn-times.js";
 import {
   checkStageOutputs,
@@ -2751,6 +2752,12 @@ export class Executor {
     const live = this.liveTurn(rs, sessionKey, appended);
     live.start();
     request.onToolCalls = (calls) => live.update(calls);
+    // A session the turn opens is recorded as it opens, with what its agent reported for it, so a
+    // turn that fails after that still leaves the level (405).
+    request.onSession = (opened, configured) => {
+      const event = sessionConfigured(request, opened, configured);
+      this.store.append(rs.task.id, [event], reportedContext(context, opened));
+    };
     // Like a check's duration, read from the machine's clock: the store's may be a test's.
     const began = Date.now();
     let result: TurnResult;
@@ -2773,10 +2780,8 @@ export class Executor {
     // is killed before this leaves its record, and the lease it stops renewing is what tells that
     // record from a turn that is running (`times-running.ts`).
     live.finish();
-    const ctx: EventContext =
-      result.model !== undefined
-        ? { ...context, model: result.model }
-        : context;
+    // The model and the reasoning level the agent reported, over what the factory asked for.
+    const ctx = reportedContext(context, result);
     const undone = trees
       ? await guardAfter(guard, guarded, trees, ctx)
       : undefined;

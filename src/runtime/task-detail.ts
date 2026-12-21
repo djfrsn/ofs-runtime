@@ -1,7 +1,7 @@
 /**
  * One task's full record: its summary (`records.ts`) with its position, its gates, its accepted
  * outputs, its workspace and worktrees, its documents, the `x-ofs.finally` steps that did not
- * succeed, and what its agent turns cost. What `ofs show`, the MCP tool `get_task` and the
+ * succeed, what its agent turns cost and the reasoning effort each ran at. What `ofs show`, the MCP tool `get_task` and the
  * control room's task page are built from.
  */
 import { storedDocuments, type DocumentVersion } from "../documents/log.js";
@@ -14,7 +14,12 @@ import {
   type Store,
   type TaskRecord,
 } from "../exec/store.js";
-import { sumTurnCosts, type TurnCostTotals } from "../exec/turn-cost.js";
+import {
+  sumTurnCosts,
+  turnEfforts,
+  type TurnCostTotals,
+  type TurnEffort,
+} from "../exec/turn-cost.js";
 import type { Json } from "../model/types.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import {
@@ -71,6 +76,13 @@ export interface TaskDetail extends TaskSummary {
    * for no transcript cost (`TaskDetailOptions.transcriptCost`).
    */
   cost?: TurnCostTotals;
+  /**
+   * Every completed agent turn of the task, in log order, with the reasoning level its agent
+   * reported for it and who decided it, or "not reported" (`turn-cost.ts`). Kept apart from
+   * `effort`, the level the task asked for. Absent when the caller asked for none
+   * (`TaskDetailOptions.reportedEffort`): the control room reads it per turn from the events.
+   */
+  reportedEffort?: TurnEffort[];
 }
 
 /**
@@ -118,6 +130,8 @@ function finallyProblems(store: Store, taskId: string): FinallyStepSummary[] {
 export interface TaskDetailOptions {
   /** `false` skips the cost sum, which reads every turn's full transcript. */
   transcriptCost?: boolean;
+  /** `false` skips the effort of each turn, which reads every completed turn's event. */
+  reportedEffort?: boolean;
   /** The machine's limit for a gate's note; the default of `gate-note-types.ts` without it. */
   noteStaleMinutes?: StaleMinutes;
   /**
@@ -182,6 +196,10 @@ export function taskDetail(
     finallyProblems: finallyProblems(store, task.id),
   };
   if (task.result !== undefined) detail.result = task.result;
+  if (options.reportedEffort !== false)
+    detail.reportedEffort = turnEfforts(
+      store.eventsOf(task.id, ["turn.completed"]),
+    );
   if (options.transcriptCost === false) return detail;
   detail.cost = sumTurnCosts(store.turns(task.id).map((turn) => turn.usage));
   return detail;
