@@ -1379,6 +1379,45 @@ person is there. The cost of every configuration is shown before the run starts.
 model the user chooses: it reads the results that were not picked and says whether anything in
 them would improve the one that was.
 
+## A task's setup, and environments an agent can use and restart
+
+Agreed with the owner on 2026-12-21 as a direction, in two parts; a design note comes before any
+code.
+
+**What there is today.** The runtime gives every task its own git worktree before the first
+agent turn. It runs no setup in it: dependencies are installed inside the check commands, or by
+the agent when it finds them missing. An agent that wants to try the application starts it
+itself. `ofs clean` removes the worktrees of ended tasks when a person runs it; nothing is tied
+to a task ending, and nothing times out.
+
+**Part 1, in the core: setup and teardown commands.** A factory declares commands that the
+runtime runs once after it made the worktree and once when the task ends, in every end state
+(delivered, cancelled, failed, timed out). The runtime owns the life of the worktree, so it owns
+these two moments. This pays off at once for a factory whose every check installs its
+dependencies again.
+
+**Part 2, as a plugin: environments.** A running instance of the application for the agent to
+use, which is also what a judge that uses the application as a person would needs.
+
+- **A factory declares which environments exist and their parts** (for example `web`, `api`,
+  `db`); a task or a stage asks for one. A task that changes documents asks for none.
+- **A provider starts and stops them behind one contract**: a dev server, a compose file and a
+  remote preview are three providers. The provider returns what the agent needs (an address, a
+  port, a database name), and the runtime hands out what parallel tasks would collide on.
+- **One way for the agent to restart, whatever is behind it.** After it changed code the agent
+  asks the runtime to restart the environment, or the parts of it that it names, from the parts
+  the factory declared. The same request works with every provider, and the restart is recorded
+  in the task's log.
+- **The runtime guarantees the cleanup, not the provider.** Each instance is recorded in the log
+  when it starts, so a restart of the runtime still knows what to stop. An instance is working
+  data ([`principles.md`](principles.md)): it ends with the task, and a time limit covers a task
+  that waits at a gate.
+
+**To settle in the design note:** whether an instance lives for the whole task or for a stage
+(the first holds memory while a task waits at a gate; the second starts more often); that an
+instance may have to stay up at the ship gate for a person to try the change, since shipped is
+not merged; and what an agent's restart may and may not touch.
+
 ## Not planned
 
 - **Runners, containers and remote sandboxes; network policy; hooks; secret injection.** A local
