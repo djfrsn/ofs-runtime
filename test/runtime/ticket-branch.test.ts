@@ -317,11 +317,16 @@ describe("a checkout several factories drive", () => {
       ).code,
     ).toBe(0);
 
-    // A key cannot be looked up: the command says which factories drive the checkout and asks
-    // for `--factory`, rather than reaching into a factory that drives none of it (D-key-2).
+    // A key cannot be looked up here, and the refusal is one a person can act on: `ofs show`
+    // takes no `--factory`, so it names the factories and the two ways out (D-key-2).
     const byKey = await s.run(["show", KEY]);
     expect(byKey.code).toBe(2);
-    expect(byKey.err).toContain("several registered factories drive");
+    expect(byKey.err).toContain(`${JSON.stringify(KEY)} names no task here`);
+    expect(byKey.err).toContain("shared-factory");
+    expect(byKey.err).toContain("shared-second-factory");
+    expect(byKey.err).toContain("Name the task by its task id");
+    expect(byKey.err).toContain("inside the folder of the factory you mean");
+    expect(byKey.err).not.toContain("--factory");
     // The task id still names the task, wherever the command runs.
     expect((await s.run(["show", taskId])).code).toBe(0);
   });

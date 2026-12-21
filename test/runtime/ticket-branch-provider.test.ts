@@ -137,9 +137,14 @@ describe("what a reader of a task's worktrees reports", () => {
     expect(taskWorktrees(dir).map((w) => w.branch)).toEqual([
       "ofs/written-by-an-agent",
     ]);
+    expect(taskWorktrees(dir, { branch }).map((w) => w.branch)).toEqual([
+      branch,
+    ]);
+    // A task created before the name was recorded is read on the branch a run would make for it,
+    // `ofs/<task id>`, and not on the manifest's either (decision D-key-3).
     expect(
-      taskWorktrees(dir, { created: branch }).map((w) => w.branch),
-    ).toEqual([branch]);
+      taskWorktrees(dir, { branch: `ofs/${taskId}` }).map((w) => w.branch),
+    ).toEqual([`ofs/${taskId}`]);
   });
 
   it("reports no worktree for a task whose log records none, and takes no checkout of another folder", async () => {

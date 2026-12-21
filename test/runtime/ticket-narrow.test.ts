@@ -16,7 +16,8 @@ import {
   useTemp,
   writeFactory,
 } from "./helpers.js";
-import { KEY, scratchHome, startKeyed } from "./ticket-helpers.js";
+import { KEY, scratchHome, startKeyed, stateDbOf } from "./ticket-helpers.js";
+import { tamper } from "./verify-helpers.js";
 
 const temp = useTemp();
 
@@ -136,6 +137,18 @@ describe("the commands that narrow by a task", () => {
     const verified = await s.run(["verify", KEY, "--factory", fresh]);
     expect(verified.code).toBe(2);
     expect(verified.err).toContain(`names no task of ${fresh}`);
+  });
+
+  it("says what is wrong with a store it cannot read, rather than that no task carries the key", async () => {
+    const s = await scratch("broken");
+    await start(s, "the slice", KEY);
+    // A state store of a schema this version does not know: the factory **has** state, so a
+    // lookup there must report the store, not answer that the key names no task.
+    tamper(stateDbOf(s), [`UPDATE schema_version SET version = ${2 ** 30}`]);
+    const byKey = await s.run(["verify", KEY, "--factory", s.factory]);
+    expect(byKey.code).not.toBe(0);
+    expect(byKey.err).toContain("schema version");
+    expect(byKey.err).not.toContain("names no task of");
   });
 
   it("takes a key with dots at ofs run and refuses one with a separator", async () => {

@@ -38,24 +38,25 @@ export interface StoreSource {
   factories(): RegisteredFactory[];
   store(entry: RegisteredFactory): Store;
   /**
-   * The store of one factory, or undefined when it cannot be read — a factory registered and
-   * never run has none (`ReadHome.tryStore`). A source that creates the store it is asked for
-   * (the `Runtime`) leaves this out.
+   * The store of one factory, or undefined when the factory has **no state yet** — a factory
+   * registered and never run (`ReadHome.storeOrNone`). State that cannot be read is a throw, not
+   * an undefined. A source that creates the store it is asked for (the `Runtime`) leaves this out.
    */
-  tryStore?(entry: RegisteredFactory): Store | undefined;
+  storeOrNone?(entry: RegisteredFactory): Store | undefined;
 }
 
 /**
  * The store of `entry` for a lookup, or undefined when the factory has no state yet: a task of it
  * can then be named by nothing, and the caller refuses rather than failing on the missing store.
+ * A store that exists and cannot be read still throws, with the reason.
  */
 export function storeOf(
   source: StoreSource,
   entry: RegisteredFactory,
 ): Store | undefined {
-  return source.tryStore === undefined
+  return source.storeOrNone === undefined
     ? source.store(entry)
-    : source.tryStore(entry);
+    : source.storeOrNone(entry);
 }
 
 /** An unknown or ambiguous task or gate id (a usage error). */

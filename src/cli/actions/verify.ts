@@ -54,8 +54,11 @@ function printAll(
   const differing = results.filter((r) => !r.consistent);
   for (const r of differing) {
     const kinds = [...new Set(r.differences.map((d) => d.kind))].join(", ");
+    // The task's ticket key beside its id, so a row says which slice of the plan it is.
+    const named =
+      r.ticket === undefined ? r.taskId : `${r.taskId} (ticket ${r.ticket})`;
     io.stdout(
-      `  ${r.factory.name} ${r.taskId}: ${r.differences.length} difference${r.differences.length === 1 ? "" : "s"} (${kinds})\n`,
+      `  ${r.factory.name} ${named}: ${r.differences.length} difference${r.differences.length === 1 ? "" : "s"} (${kinds})\n`,
     );
   }
   if (differing.length === 0) {

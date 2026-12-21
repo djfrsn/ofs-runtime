@@ -49,7 +49,7 @@ export function evidenceAction(
           sheet: null,
           summary,
         });
-      else io.stdout(renderTextSummary(events));
+      else io.stdout(renderTextSummary(events, taskName(taskId, ticket)));
       return EXIT.ok;
     }
     const file =

@@ -475,9 +475,10 @@ A key is looked up **in the factory the current directory chooses** — the one 
 `ofs run` would act on, inside its folder or in a checkout it drives — because a key is the name a
 person gave a slice of *that* factory's plan and two factories may use the same key. A command run
 outside every factory and every mapped checkout looks the key up across all registered factories
-instead. In a checkout **several** factories drive, a key names no task: the command refuses
-(exit 2) with the same message as `ofs run` there and asks for `--factory`. A command that is given
-a factory of its own (`--factory`) uses that one; `ofs accept` is not one of them — there
+instead. In a directory **several** factories drive, a key names no task: the command refuses
+(exit 2), names those factories, and says to use the task id or to run inside the folder of the
+factory you mean — most commands that take a task take no `--factory`. A command that is given a
+factory of its own (`--factory`) uses that one; `ofs accept` is not one of them — there
 `--factory` belongs to `--all`, and giving both a task and `--factory` is a usage error.
 
 A key exactly one task of the factory carries names that task. A key **several** tasks carry names
@@ -511,9 +512,11 @@ under (short; field
 `factoryDigest` with `--json`) and whether a change of the factory's files waits to be accepted,
 what holds the task until a person acts (a line `held: ...` for each, field `holds` with
 `--json`), workspace, and for each repository the task
-branch **as the task's own log records it** (never rebuilt from the id), the worktree path, the
+branch **as the task's own log records it** (never rebuilt from the id, and never read from the
+workspace manifest, which an agent can write), the worktree path, the
 base and head commits and a `git -C <checkout> log --oneline <base>..<branch>` command to look at
-the result from your checkout; the **pull request** the runtime delivered, when it delivered one
+the result from your checkout — the checkout a worktree that is still there names itself, so a
+rewritten manifest cannot send that command to another repository; the **pull request** the runtime delivered, when it delivered one
 (`pull request: <url> (#<number>, <head> into <base>, draft|ready, opened|updated at <time>)`;
 field `delivery` with `--json`, and the same record in `ofs tasks --json`, the MCP task record and
 the control room's API — see [`delivery.md`](delivery.md)); the task this one is **on top of**

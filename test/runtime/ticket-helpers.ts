@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { z } from "zod";
+import { factoryPaths } from "../../src/exec/home.js";
 import { registerFactory } from "../../src/registry/registry.js";
 import {
   cli,
@@ -48,6 +49,12 @@ export async function scratchHome(
     run: (args) =>
       cli(args, { home, cwd: home, driverFactory: drivers.factory }),
   };
+}
+
+/** The `state.db` of the scratch factory, for a fixture that writes what no runtime writes. */
+export function stateDbOf(s: Scratch): string {
+  return factoryPaths({ name: s.factory, root: s.dir }, { OFS_HOME: s.home })
+    .stateDb;
 }
 
 /** Starts a task with `--ticket key` (or without one) and returns its id. */

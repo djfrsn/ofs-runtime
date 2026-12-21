@@ -139,12 +139,23 @@ describe("the key in every reader", () => {
       home.close();
     }
 
-    // The rows still agree with the log: a key is read from the log and cached nowhere.
+    // The rows still agree with the log: a key is read from the log and cached nowhere. The
+    // result names the task by its id and its key, one task at a time and with `--all`.
     const verified = parseJson(
       Verification,
       (await s.run(["verify", withKey, "--json"])).out,
     );
     expect(verified.differences).toEqual([]);
+    expect(verified.ticket).toBe(KEY);
+    expect((await s.run(["verify", withKey])).out).toContain(
+      `task ${withKey} (ticket ${KEY}) in ${s.factory}`,
+    );
+    const all = parseJson(
+      z.looseObject({ tasks: z.array(Verification) }),
+      (await s.run(["verify", "--all", "--factory", s.factory, "--json"])).out,
+    );
+    expect(all.tasks.find((t) => t.taskId === withKey)?.ticket).toBe(KEY);
+    expect(all.tasks.find((t) => t.taskId === without)?.ticket).toBeUndefined();
   });
 });
 
@@ -318,13 +329,18 @@ describe("naming a task by its ticket key", () => {
     expect(document.out).toBe("# the slice\n");
 
     // `ofs evidence <key>` names the task it is of; this factory proves no criterion, so the
-    // command prints the text summary of its log.
+    // command prints the text summary of its log — which names it too.
     const evidence = await s.run(["evidence", KEY, "--json"]);
     expect(evidence.code, evidence.err).toBe(0);
     expect(parseJson(Evidence, evidence.out)).toMatchObject({
       task: taskId,
       ticket: KEY,
     });
+    const summary = await s.run(["evidence", KEY]);
+    expect(summary.code, summary.err).toBe(0);
+    expect(summary.out).toContain(
+      `task ${taskId} (ticket ${KEY}): no proof plan`,
+    );
 
     // `ofs accept <key>`: the factory's files changed since the task started (a worker's prompt).
     appendFileSync(

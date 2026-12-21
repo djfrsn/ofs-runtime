@@ -4,19 +4,19 @@
  *
  * A reader passes what the task's own log says (`loggedWorktrees`), and then the **log** says
  * which repositories the task has and what each one's folder, branch and base are (decision 235).
- * The workspace manifest is a file in the task folder, which an agent can write: a worktree that
- * is there is asked itself which checkout it belongs to, and the manifest is believed about
- * nothing but the checkout of a worktree that is gone. A task whose log holds no workspace yet
+ * The workspace manifest is a file in the task folder, which an agent can write: the checkout it
+ * records for a worktree that is there is **verified** against that worktree before any command
+ * acts in it, and the manifest is believed unchecked about nothing but a worktree that is gone. A task whose log holds no workspace yet
  * (one of an older version, or one whose preparation was cut short) is read from the manifest,
- * with the branch its own creation recorded where it has one.
+ * on the branch a run of it would use — the name its creation recorded, or `ofs/<task id>`.
  */
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { PreparedRepo } from "../exec/event-payloads.js";
 import type { Store } from "../exec/store.js";
-import { taskCreatedBranch } from "../exec/task-branch.js";
+import { taskBranchName, taskCreatedBranch } from "../exec/task-branch.js";
 import { workspaceRecord } from "../exec/workspace-record.js";
-import { git, gitSync } from "./git.js";
+import { git, gitSync, realPath } from "./git.js";
 import { readManifest } from "./manifest.js";
 
 /**
@@ -52,28 +52,31 @@ export interface TaskWorktreeSource {
    */
   logged?: readonly PreparedRepo[];
   /**
-   * The name of the task's branch as its `task.created` records it, for a task whose workspace
-   * the log does not record yet (its preparation was cut short). Its own branch name is still
-   * better than the manifest's, which an agent can write (decision D-key-3).
+   * The branch the runtime would put the task's worktrees on, for a task whose workspace the log
+   * does not record yet (its preparation was cut short): the name its `task.created` records, or
+   * `ofs/<task id>` for a task created before that name was recorded — which is the name a run
+   * would use. Either is better than the manifest's, which an agent can write (decision D-key-3).
    */
-  created?: string;
+  branch?: string;
 }
 
 /**
  * What the task's own log says about its worktrees, in one read of the two event types that say
- * it: the repositories its workspace was prepared with, and the branch its creation chose. Every
- * reader of a task's worktrees (`ofs show`, the control room, `ofs clean`) passes this.
+ * it: the repositories its workspace was prepared with, and the branch a run would put them on.
+ * Every reader of a task's worktrees (`ofs show`, the control room, `ofs clean`) passes this.
  */
 export function loggedWorktrees(
   store: Store,
   taskId: string,
 ): TaskWorktreeSource {
   const events = store.eventsOf(taskId, ["task.created", "workspace.prepared"]);
-  const out: TaskWorktreeSource = {};
+  // The name its creation recorded, else the one every task had before that was recorded: the
+  // same name `prepareWorkspace` would use, so no reader shows a branch a run would not make.
+  const out: TaskWorktreeSource = {
+    branch: taskCreatedBranch(events) ?? taskBranchName(taskId),
+  };
   const record = workspaceRecord(events);
   if (record !== undefined) out.logged = record.repos;
-  const created = taskCreatedBranch(events);
-  if (created !== undefined) out.created = created;
   return out;
 }
 
@@ -85,8 +88,7 @@ export function loggedWorktrees(
  *
  * With the log, an entry of a repository the log does not name is left out, a repository the
  * manifest has lost is still reported, and the manifest decides nothing but the folder of a
- * worktree it alone knows. Without it, the branch the task's creation recorded still wins over
- * the manifest's.
+ * worktree it alone knows. Without it, the branch a run would use wins over the manifest's.
  */
 function worktreeFacts(
   taskDir: string,
@@ -97,7 +99,7 @@ function worktreeFacts(
     return manifest.map((e) => ({
       repository: e.repo,
       dir: e.dir,
-      branch: source.created ?? e.branch,
+      branch: source.branch ?? e.branch,
       baseCommit: e.baseCommit,
       checkout: e.checkout,
     }));
@@ -109,9 +111,8 @@ function worktreeFacts(
       baseCommit: r.baseCommit,
     };
     // Only the manifest knows which checkout a worktree belongs to, and only its entry of this
-    // very worktree may say so. It is used for a worktree that is **gone** (`ofs clean` removed
-    // it, and where its branch lives is all that is left to report); a worktree that is there is
-    // asked itself, below.
+    // very worktree may say so — for a worktree that is there the path is verified against it
+    // below, and for one that is gone it is all that is left to report.
     const entry = manifest.find(
       (e) => e.repo === r.repository && e.dir === r.dir,
     );
@@ -120,20 +121,37 @@ function worktreeFacts(
   });
 }
 
-/**
- * The user's checkout a worktree belongs to, read from the worktree itself: its git common
- * directory. A worktree that is **there** is asked rather than believed, because the manifest is
- * a file an agent can write and a wrong path there would send `ofs show`'s head lookup and
- * `ofs clean`'s removal to another repository. Undefined when the folder is no git work tree.
- */
-function checkoutOf(path: string): string | undefined {
-  const common = gitSync(path, [
+/** The common git directory of a folder, or undefined when it is no git work tree. */
+function commonDirOf(dir: string): string | undefined {
+  const common = gitSync(dir, [
     "rev-parse",
     "--path-format=absolute",
     "--git-common-dir",
   ]);
-  if (common === undefined || basename(common) !== ".git") return undefined;
-  return dirname(common);
+  return common === undefined ? undefined : realPath(common);
+}
+
+/**
+ * The user's checkout a present worktree belongs to: the path recorded for it, **verified**
+ * against the worktree itself — the two must share one common git directory. The manifest is a
+ * file an agent can write, and a wrong path there would send `ofs show`'s head lookup and
+ * `ofs clean`'s removal to another repository; a path that does not verify is dropped, and those
+ * commands then work in the worktree itself.
+ *
+ * With nothing recorded (a manifest of an older version) the checkout is the folder of the common
+ * git directory, when that directory is a `.git` of its own. A checkout whose metadata lives
+ * elsewhere (`git init --separate-git-dir`) cannot be found that way — git itself reports the
+ * metadata folder as the main work tree — so there the recorded path is the only one there is.
+ */
+function checkoutOf(
+  path: string,
+  recorded: string | undefined,
+): string | undefined {
+  const common = commonDirOf(path);
+  if (common === undefined) return undefined;
+  if (recorded !== undefined)
+    return commonDirOf(recorded) === common ? recorded : undefined;
+  return basename(common) === ".git" ? dirname(common) : undefined;
 }
 
 /**
@@ -148,9 +166,10 @@ export function taskWorktrees(
   return worktreeFacts(taskDir, source).map((e) => {
     const path = join(taskDir, e.dir);
     const present = existsSync(path);
-    // A worktree that is there says which checkout it belongs to; one that is gone leaves only
-    // what its manifest entry recorded, which no command of the runtime acts in.
-    const checkout = present ? checkoutOf(path) : e.checkout;
+    // A worktree that is there is asked whether the recorded checkout is really its own; one that
+    // is gone leaves only what its manifest entry recorded, which no command of the runtime acts
+    // in (`ofs clean` reports it as absent and removes nothing).
+    const checkout = present ? checkoutOf(path, e.checkout) : e.checkout;
     const out: TaskWorktree = {
       repository: e.repository,
       path,

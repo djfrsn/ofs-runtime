@@ -229,7 +229,7 @@ async function printImproveReport(
   await readOnly(context, opts.factory, async (entry, home, env) => {
     const s = since(opts.since);
     const t = task(
-      () => home.tryStore(entry),
+      () => home.storeOrNone(entry),
       `${entry.name} (${entry.id})`,
       opts.task,
     );

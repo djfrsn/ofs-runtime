@@ -253,11 +253,9 @@ export function verifyTasks(
   const out: TaskVerificationResult[] = [];
   for (const { entry, store } of allStores(runtime)) {
     if (filter.factory && filter.factory.id !== entry.id) continue;
+    // Each result names the task as `ofs verify <task>` does: its id with its ticket key.
     for (const task of store.listTasks())
-      out.push({
-        factory: factoryRef(entry),
-        ...verifyTaskState(store, task.id),
-      });
+      out.push(verified(entry, store, task.id));
   }
   return out;
 }
@@ -344,6 +342,19 @@ export class ReadHome implements StoreSource {
           `the state store of ${entry.name} cannot be read`,
       );
     return store;
+  }
+
+  /**
+   * The store for a lookup of a task of this factory: **undefined** when the factory has no state
+   * yet (no task was ever created in it, so it holds no task of any name), and a throw when it
+   * has state that cannot be read — another version's schema, an entry that does not match its
+   * state, an I/O error. A reader must not turn those into "no such task" (`storeOf`).
+   */
+  storeOrNone(entry: RegisteredFactory): Store | undefined {
+    const store = this.tryStore(entry);
+    if (store !== undefined) return store;
+    if (this.failed.get(entry.id)?.kind === "missing") return undefined;
+    return this.store(entry);
   }
 
   /** The store, or undefined (the reason is kept for `problems()`). A missing store is tried again on the next call. */

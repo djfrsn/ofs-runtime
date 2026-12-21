@@ -13,6 +13,7 @@ import { RegistryError, selectFactory } from "../registry/registry.js";
 import type { RegisteredFactory } from "../registry/config.js";
 import {
   locateTask,
+  LookupError,
   noTaskNamed,
   storeOf,
   taskNamed,
@@ -27,11 +28,12 @@ export interface TaskRefWhere {
 
 /**
  * The factory the current directory identifies, or undefined when it identifies none. A directory
- * that identifies **several** is not one of them: the error is passed on, so the command refuses
- * (exit 2) and asks for `--factory` instead of looking the key up somewhere else.
+ * that identifies **several** is not one of them: the key cannot be looked up, and the refusal
+ * says what to do instead — most of the commands that take a task take no `--factory`.
  */
 async function factoryHere(
   where: TaskRefWhere,
+  named: string,
 ): Promise<RegisteredFactory | undefined> {
   try {
     const options: Parameters<typeof selectFactory>[0] = {};
@@ -39,9 +41,13 @@ async function factoryHere(
     if (where.env !== undefined) options.env = where.env;
     return await selectFactory(options);
   } catch (error) {
+    if (!(error instanceof RegistryError)) throw error;
     // Neither inside a registered factory nor in a checkout one drives: no factory is chosen.
-    if (error instanceof RegistryError && !error.ambiguous) return undefined;
-    throw error;
+    if (error.ambiguous === undefined) return undefined;
+    const names = error.ambiguous.map((f) => `${f.name} (${f.id})`).join(", ");
+    throw new LookupError(
+      `${JSON.stringify(named)} names no task here: this directory belongs to ${error.ambiguous.length} registered factories (${names}), and a ticket key of one of them cannot be told from another's. Name the task by its task id, or run the command inside the folder of the factory you mean`,
+    );
   }
 }
 
@@ -55,7 +61,7 @@ export async function taskIdOf(
   where: TaskRefWhere,
 ): Promise<string> {
   if (TASK_ID_PATTERN.test(named)) return named;
-  const entry = await factoryHere(where);
+  const entry = await factoryHere(where, named);
   if (entry === undefined) return locateTask(source, named).task.id;
   const label = `${entry.name} (${entry.id})`;
   const store = storeOf(source, entry);
