@@ -8,7 +8,11 @@ on:
   merge_group:
 
 jobs:
-  test:
+  linux-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [quality, browser]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,14 +28,28 @@ jobs:
         working-directory: ui
       - run: npm ci
       # The whole gate, the same command a person and the factory run (docs/quality.md).
-      - run: npm run check
+      - if: matrix.suite == 'quality'
+        run: npm run check
       # The control room in a real browser: Playwright's own Chromium on CI (a developer's
       # machine uses its installed Chrome; see docs/ui.md).
-      - run: npx playwright install --with-deps chromium
+      - if: matrix.suite == 'browser'
+        run: npx playwright install --with-deps chromium
       # Root prepare already built dist/ui/app on this checkout.
-      - run: npx vitest run --config vitest.browser.config.ts
+      - if: matrix.suite == 'browser'
+        run: npx vitest run --config vitest.browser.config.ts
         env:
           OFS_UI_BROWSER: chromium
+
+  # Keep the required check name and fail if either suite fails or is cancelled.
+  test:
+    needs: linux-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both Linux suites
+        env:
+          LINUX_RESULT: ${{ needs.linux-tests.result }}
+        run: test "$LINUX_RESULT" = success
 
   # The deterministic gate on Windows, each part as its own step so that one failure does not
   # hide the next. No browser tests. The tests run with the runner's TEMP, an 8.3 short name
