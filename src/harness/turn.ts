@@ -21,11 +21,9 @@ import type { AdapterConfig } from "./adapters.js";
 import type { HarnessEventListener } from "./events.js";
 import { commandPaths } from "./permissions.js";
 import type { LiveSession, SessionForTurn } from "./session-live.js";
+import { currentValue, findOption, reportedReasoning } from "./options.js";
 import {
   configureSession,
-  currentValue,
-  findOption,
-  reportedReasoning,
   type ConfigureContext,
   type SessionSettings,
 } from "./session-setup.js";

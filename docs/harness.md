@@ -15,6 +15,7 @@ through `@agentclientprotocol/sdk` (pinned 1.3.0). The layer implements the
 | `prices.ts` | What a model's tokens cost: the built-in table, the machine config's `prices` over it, and how a model id is matched. |
 | `turn-usage.ts` | The usage recorded for a turn: the tokens, this turn's share of a cumulative cost, and the estimate when no cost was reported. |
 | `session-setup.ts` | `_meta`, MCP servers, mode/model/reasoning selection, the first prompt. |
+| `options.ts` | A session's config options as the agent reports them: a select's values, the option a setting goes through, the level read back. |
 | `models.ts` | `listAdapterModels`: the models an agent offers here, read from one promptless session (`ofs models`). |
 | `driver.ts` | `AcpAgentDriver`: maps `sessionKey` to ACP sessions, answers permission requests. |
 | `permissions.ts` | The permission policy and its evaluation. |
@@ -250,7 +251,7 @@ turn reports no level, because the agent confirmed none: a mistyped level is not
 a model. An adapter without `reasoningVia.env` refuses the turn as before.
 
 Once the session is configured, the driver **reads the level back** from the same option the
-selection uses (`reasoningVia`, for every adapter that has one, `reportedReasoning` in `session-setup.ts`),
+selection uses (`reasoningVia`, for every adapter that has one, `reportedReasoning` in `options.ts`),
 whether or not it selected anything: `TurnResult.reasoning` is `{ level, source }`, the level
 the agent reports for the session, `selected` when that level is the worker's `reasoningLevel`
 (compared without case) and `default` for any other level, the agent's own. An agent that
