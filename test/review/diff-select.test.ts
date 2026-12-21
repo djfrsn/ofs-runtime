@@ -9,22 +9,26 @@ import { describe, expect, it } from "vitest";
 import { factoryPaths, taskWorkspacePath } from "../../src/exec/home.js";
 import { gitDiff, renderDiff, taskDiff } from "../../src/review/diff.js";
 import { chooseReviewer, reviewerCandidates } from "../../src/review/select.js";
+import { copyGitFixture } from "../helpers/repo-template.js";
 import { gitIn, useTemp } from "../runtime/helpers.js";
 
 const temp = useTemp();
 
 /** A repository with a base commit and a head commit that adds `greet.js`; returns both SHAs. */
 function repoWithChange(dir: string) {
-  mkdirSync(dir, { recursive: true });
-  gitIn(dir, "init", "-q", "-b", "main");
-  writeFileSync(join(dir, "README.md"), "# app\n");
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "base");
-  const base = gitIn(dir, "rev-parse", "HEAD");
-  writeFileSync(join(dir, "greet.js"), "export const hi = 1;\n");
-  gitIn(dir, "add", ".");
-  gitIn(dir, "commit", "-q", "-m", "head");
-  return { base, head: gitIn(dir, "rev-parse", "HEAD") };
+  copyGitFixture(dir, "review diff with one added file", (seed) => {
+    gitIn(seed, "init", "-q", "-b", "main");
+    writeFileSync(join(seed, "README.md"), "# app\n");
+    gitIn(seed, "add", ".");
+    gitIn(seed, "commit", "-q", "-m", "base");
+    writeFileSync(join(seed, "greet.js"), "export const hi = 1;\n");
+    gitIn(seed, "add", ".");
+    gitIn(seed, "commit", "-q", "-m", "head");
+  });
+  return {
+    base: gitIn(dir, "rev-parse", "HEAD^"),
+    head: gitIn(dir, "rev-parse", "HEAD"),
+  };
 }
 
 /** A workspace manifest entry of a task worktree. */

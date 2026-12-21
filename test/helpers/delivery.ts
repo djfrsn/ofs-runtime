@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
-import { copyRemote } from "./repo-template.js";
+import { copyCheckout, copyRemote } from "./repo-template.js";
 import { fakeGh, type FakeGh, type GhReply } from "./fake-gh.js";
 
 const IDENTITY = [
@@ -44,18 +44,16 @@ export function makeRemote(
   return copyRemote(bare, files);
 }
 
-/**
- * A clone of the remote as this machine's checkout. A clone is what a person has, and it is what
- * sets `refs/remotes/origin/HEAD`, from which the runtime takes the default target branch.
- */
-export function cloneCheckout(
-  dir: string,
-  remote: string,
+/** Independent copies of a bare remote and its initial clone, with Git's branch tracking. */
+export function makeDeliveryRepos(
+  remoteDir: string,
+  checkoutDir: string,
+  files: Record<string, string>,
   name = "demo-app",
-): string {
-  const checkout = join(dir, name);
-  git(dir, "clone", "-q", remote, checkout);
-  return checkout;
+) {
+  const remote = makeRemote(remoteDir, files, name);
+  const checkout = copyCheckout(join(checkoutDir, name), files, remote);
+  return { remote, checkout };
 }
 
 /** A commit on a branch of the remote, as another person's push would leave it. */

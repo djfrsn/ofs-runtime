@@ -12,12 +12,7 @@ import { reply, type FakeRule } from "../../src/exec/fake-agent.js";
 import type { IdentitySource } from "../../src/identity/config.js";
 import type { ForgeFetch } from "../../src/identity/forge.js";
 import { readConfig, writeConfig } from "../../src/registry/config.js";
-import {
-  cloneCheckout,
-  makeRemote,
-  setupGh,
-  writeDeliverFactory,
-} from "./delivery.js";
+import { makeDeliveryRepos, setupGh, writeDeliverFactory } from "./delivery.js";
 import { createsPr, NO_OPEN_PR, type GhCall, type GhReply } from "./fake-gh.js";
 import { cli, fakeDrivers } from "../runtime/helpers.js";
 
@@ -175,11 +170,14 @@ export async function setupIdentity(
     join(temp("factory"), options.name),
     spec,
   );
-  const remote = makeRemote(temp("remote"), {
-    "README.md": "# demo app\n",
-    "check-env.cjs": DUMP_SCRIPT,
-  });
-  const checkout = cloneCheckout(temp("checkout"), remote);
+  const { remote, checkout } = makeDeliveryRepos(
+    temp("remote"),
+    temp("checkout"),
+    {
+      "README.md": "# demo app\n",
+      "check-env.cjs": DUMP_SCRIPT,
+    },
+  );
   const registered = await cli(
     ["register", factory, "--checkout", `example/demo-app=${checkout}`],
     { home },
